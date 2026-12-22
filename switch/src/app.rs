@@ -34,26 +34,17 @@ fn create_switch_engine(
     save_root: &Path,
     context: &yu_render::wgpu::GpuContext,
 ) -> Result<Engine, String> {
-    let yusub = crate::yusub_bytes();
-    let romfs_translate = Path::new(SWITCH_ROMFS_DATA_ROOT).join("translate.json");
-    let translate_path = if yusub.is_none() && romfs_translate.is_file() {
-        Some(romfs_translate)
-    } else {
-        None
-    };
     let config = yu_host::EngineFactoryConfig {
         font_bytes: host_fonts(),
         prefetch_mb: Some(64),
         asset_cache_mb: Some(128),
-        yusub,
-        translate_path,
+        yusub: crate::yusub_bytes(),
     };
     yu_host::create_engine_configured(
         data_root,
         save_root,
         None,
         Some(context.clone()),
-        false,
         yu_engine::host_clock::local_now(),
         &config,
     )

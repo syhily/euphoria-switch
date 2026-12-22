@@ -142,7 +142,7 @@ fn save_restart_and_continue() {
     })
     .unwrap();
     let boot = || {
-        let mut e = yu_host::create_engine_with_gpu(&game, &saves.0, Some(ctx.clone()), false).unwrap();
+        let mut e = yu_host::create_engine_with_gpu(&game, &saves.0, Some(ctx.clone())).unwrap();
         tick(&mut e, 540);
         advance(&mut e, 53);
         let stats = e.aot_stats();

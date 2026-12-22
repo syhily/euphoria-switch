@@ -5,7 +5,7 @@ use anyhow::ensure;
 
 pub const COMMANDS: &[(&str, &str)] = &[
     ("review", "启动本地浏览器审校服务（支持路线连读、PR 审校）"),
-    ("pack", "将 v1/v2 译稿目录打包为游戏使用的 translate.json"),
+    ("pack", "将 v1/v2 译稿目录打包为单文件 translate.json"),
     ("validate", "数据完整性、名签、标点注册与注音检查"),
     ("rules", "术语规则审计、跨条落点核对与关联译文查询"),
     ("sync-names", "按 characters.jsonl 同步 v2 名签与识别标记"),
@@ -83,7 +83,7 @@ pub fn command_help(cmd: &str) -> Option<String> {
 }
 
 pub(crate) fn pack_translation_help() -> &'static str {
-    "pack-translation — 打包 v1/v2 译稿为游戏 translate.json\n\n\
+    "pack-translation — 打包 v1/v2 译稿为 translate.json\n\n\
      用法：\n  pack-translation [--input <dir>] [--output <file>]\n  \
      yu-translate pack [--input <dir>] [--output <file>]\n\n\
      选项：\n  \

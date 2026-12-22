@@ -66,7 +66,6 @@ reports are written to `%APPDATA%\Euphoria\` (`euphoria.log`, `boot.txt`, `error
 ```text
 --data <dir>      Game data directory (containing pac/*.ypf)
 --save <dir>      Save directory (default: <game>/save, or %APPDATA%\Euphoria\save if read-only)
---true-names      Show true character names in backlog
 --no-audio        Disable audio output
 --soft            Use CPU software rendering (GDI output, no GPU)
 --self-test <n>   Run n deterministic frames and exit

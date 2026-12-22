@@ -69,7 +69,6 @@ fn parse_args() -> Result<RunOptions, String> {
                     args.next().ok_or("--resources requires a directory path")?,
                 ));
             }
-            "--true-names" => options.launch.true_names = true,
             "--help" | "-h" => {
                 println!(
                     "euphoria-macos — native macOS host (AppKit + Metal + CoreAudio)\n\
@@ -78,7 +77,6 @@ fn parse_args() -> Result<RunOptions, String> {
                        --data <dir>       Game data directory (contains pac/*.ypf)\n\
                        --save <dir>       Save directory (default: ~/Library/Application Support/Euphoria HD/save)\n\
                        --resources <dir>  Reserved directory option\n\
-                       --true-names       Show true character names\n\
                      \n\
                      Controls (aligned with the original Windows game):\n\
                        Left click / Return / Space  advance text\n\

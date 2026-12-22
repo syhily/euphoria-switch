@@ -12,7 +12,6 @@ pub struct HostDirs {
     pub save_dir: PathBuf,
     pub data_root: PathBuf,
     pub font_roots: Vec<PathBuf>,
-    pub true_names: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -20,7 +19,6 @@ pub struct LaunchOptions {
     pub data_dir: Option<PathBuf>,
     pub save_dir: Option<PathBuf>,
     pub resources_dir: Option<PathBuf>,
-    pub true_names: bool,
 }
 
 pub fn application_support_dir() -> PathBuf {
@@ -159,7 +157,6 @@ impl HostDirs {
             support_dir,
             data_root,
             font_roots,
-            true_names: options.true_names || truthy_env("EUPHORIA_TRUE_NAMES"),
         })
     }
 
@@ -169,7 +166,6 @@ impl HostDirs {
             support_dir: self.support_dir.clone(),
             save_dir: self.save_dir.clone(),
             font_roots: self.font_roots.clone(),
-            true_names: self.true_names,
         }
     }
 
@@ -189,8 +185,4 @@ impl HostDirs {
         }
         fonts
     }
-}
-
-fn truthy_env(name: &str) -> bool {
-    std::env::var(name).is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"))
 }

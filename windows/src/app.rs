@@ -102,11 +102,6 @@ pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<
     } else {
         Some(decompress_z(YUSUB_Z)?)
     };
-    let translate_bytes = if yusub.is_some() {
-        None
-    } else {
-        Some(decompress_z(TRANSLATE_JSON_Z)?)
-    };
     let subtitle_files: Vec<(Vec<u8>, Vec<u8>)> = SUBTITLES
         .iter()
         .map(|(rel, z)| Ok((rel.as_bytes().to_vec(), decompress_z(z)?)))
@@ -136,12 +131,9 @@ pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<
         movie_backend: yu_model::event::MovieBackend::Builtin,
         patch,
         script_key: Some(SCRIPT_KEY),
-        translate: None,
-        translate_bytes,
         yusub,
         subtitle_store,
         local_time: yu_engine::host_clock::local_now(),
-        true_names: dirs.true_names,
         tuning,
         ..EngineOptions::default()
     };

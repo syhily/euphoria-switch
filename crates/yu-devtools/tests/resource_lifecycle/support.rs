@@ -32,7 +32,6 @@ pub(crate) fn boot(case: &str) -> (Saves, Engine) {
         &saves.0,
         None,
         Some(ctx),
-        false,
         yu_model::clock::HostLocalTime::new(2026, 11, 12, 12, 34, 20, 0),
     )
     .unwrap();

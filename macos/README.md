@@ -42,9 +42,8 @@ Window presentation uses Metal via shared `WindowPresenter` with aspect-ratio-pr
 
 ## Bundled Resources
 
-Fonts, Chinese UI image overrides, movie subtitles, and precompiled translations (`yusub`, or packed
-`translate.json` when game data is absent at build time) are zlib-compressed and embedded into the
-executable by `macos/build.rs`. Only the three bundled Chinese fonts are loaded (`host_fonts_only`);
+Fonts, Chinese UI image overrides, movie subtitles, and precompiled translations (`yusub`) are
+zlib-compressed and embedded into the executable by `macos/build.rs`. Only the three bundled Chinese fonts are loaded (`host_fonts_only`);
 system fonts are never enumerated. Precompiled `.metallib` libraries are placed in `Contents/Resources/metallib/`, and
 licenses are placed in `Contents/Resources/licenses/`.
 
@@ -71,7 +70,6 @@ to `~/Library/Application Support/Euphoria HD/`.
 ```text
 --data <dir>          Game data directory (containing pac/*.ypf)
 --save <dir>          Save directory (default: ~/Library/Application Support/Euphoria HD/save)
---true-names          Show true character names
 --help                Show usage
 ```
 

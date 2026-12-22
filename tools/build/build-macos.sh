@@ -129,18 +129,14 @@ if [ "$AOT" = "1" ]; then
     log "AOT enabled via YU_AOT_RS"
 fi
 
-log "packing Chinese translations and precompiling yusub for embedded binary resource"
+log "precompiling yusub for embedded binary resource"
 mkdir -p "$BUILD_ROOT"
-TR_JSON="$BUILD_ROOT/localization_translate.json"
 YUSUB_FILE="$BUILD_ROOT/localization.yusub"
 TOOL_TARGET="$ROOT/target/desktop-translation-tool"
-(cd "$ROOT" && CARGO_TARGET_DIR="$TOOL_TARGET" cargo run --locked --release --quiet -p yu-translate --bin pack-translation -- \
-    --input "$ROOT/localization/translate" \
-    --output "$TR_JSON")
 rm -f "$YUSUB_FILE"
 if [ -f "$ROOT/game/pac/bn.ypf" ]; then
     (cd "$ROOT" && CARGO_TARGET_DIR="$TOOL_TARGET" cargo run --locked --release --quiet -p yu-devtools --bin yu-yusub -- \
-        "$ROOT/game" "$TR_JSON" "$YUSUB_FILE")
+        "$ROOT/game" "$ROOT/localization/translate" "$YUSUB_FILE")
 fi
 
 export LIBZ_SYS_STATIC=0

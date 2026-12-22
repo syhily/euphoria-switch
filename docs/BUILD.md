@@ -21,7 +21,11 @@ the same precompiled DXIL shader modules as x86_64.
 | `SWITCH_KEYSET` | `$PWD/prod.keys`, then `$HOME/.switch/prod.keys` | Path to `prod.keys`; mounted read-only into Docker. |
 | `EUPHORIA_BUNDLE_GAME` | `auto` | `1` embeds `game/pac` and `ys*.dat` in the NSP, `0` omits them, `auto` bundles when `game/pac` exists. |
 | `EUPHORIA_AOT` | `auto` | `1` builds native script plans (requires `game/pac/bn.ypf`), `0` builds the interpreter-only binary, `auto` enables AOT when `game/pac/bn.ypf` exists. |
-| `EUPHORIA_YUSUB` | `auto` | `1` precompiles `translate.json` into `yusub` (`.yusub` file, embedded via `YU_YUSUB` in `switch/build.rs`) so the Switch loads pre-encoded translation tables and tunnel mapping at startup instead of parsing JSON and scanning all scripts on console; `auto` enables it when `game/pac/bn.ypf` exists. macOS and Windows builds (`build-macos.sh`, `build-windows.sh`) likewise precompile `.yusub` with `yu-yusub` and embed it compressed (`YUSUB_Z`) via `macos/build.rs` / `windows/build.rs` whenever `game/pac/bn.ypf` exists (falling back to embedded `translate.json` otherwise). |
+
+All platforms embed precompiled translations (`yusub`): when `game/pac/bn.ypf` exists at build time, `yu-yusub`
+compiles `localization/translate/` directly to `.yusub` (embedded via `YU_YUSUB` on Switch, or compressed as
+`YUSUB_Z` by `macos/build.rs` and `windows/build.rs`). Switch and desktop hosts load no `translate.json` from
+RomFS, SD card, or embedded bytes.
 
 Output: `dist/switch/euphoria-switch-<version>.nsp` (for example
 `dist/switch/euphoria-switch-2.0.0.nsp`) and `dist/switch/euphoria-switch.nacp`. The shared release
@@ -76,7 +80,7 @@ tools/decrypt/           Offline localization-patch decryption helpers (see DECR
 
 `switch/Cargo.lock` is generated/kept for the `switch/` workspace (`[patch.crates-io]` in
 `switch/Cargo.toml` points `libc` to the `switch` branch of `syhily/rust-libc`). Host helper binaries
-invoked during packaging (`shader-dksh-check`, `yu-aot`, `pack-translation`) build from the root
+invoked during packaging (`shader-dksh-check`, `yu-aot`, `yu-yusub`) build from the root
 `Cargo.toml` workspace; the Switch executable builds from `switch/Cargo.toml` with `-Zbuild-std`.
 The `switch/` package's Horizon-only modules (`app`, `display`, `gpu`, `presenter`) and libnx FFI
 implementations inside `switch/src/horizon/` (`FocusMonitor`, `LibnxPadIo`, `LibnxTouchIo`,
@@ -137,9 +141,7 @@ the linker command line — `tests/deko3d_flow/main.rs` therefore keeps a small 
    - `elf2nso` and `npdmtool` populate `exefs/`; `localization/icon.jpg` becomes the control icon.
    - RomFS staging: `switch/shaders/` (`manifest.tsv` and `*.dksh`) → `shaders/`,
      `LICENSE`/`NOTICE`/`licenses/` → `licenses/`,
-     `localization/assets/` → `game/resources/`, `localization/subtitles/` → `game/subtitles/`,
-     and, when `EUPHORIA_YUSUB=0`, packed `localization/translate/` → `game/translate.json` (via
-     `pack-translation`, used as fallback when no precompiled `.yusub` is embedded).
+     `localization/assets/` → `game/resources/`, `localization/subtitles/` → `game/subtitles/`.
      With `EUPHORIA_BUNDLE_GAME=1`, `game/pac/` (excluding `.DS_Store` and `*.bak`) and
      `game/yscfg.dat`/`game/yssfs.dat` (if present) go to `game/`. Bundling requires `game/pac/` to exist.
    - `hacbrewpack` assembles the NSP under `target/nsp/out/` and `build-switch.sh` moves it to
@@ -182,7 +184,7 @@ cost, but require the queue scratch budget and descriptor memory flags configure
 ## Container
 
 `tools/build/Dockerfile` extends `devkitpro/devkita64:20260219`, installs `deko3d`, host
-`libfreetype-dev`/`pkg-config` (needed when host-side build helpers such as `pack-translation` link
+`libfreetype-dev`/`pkg-config` (needed when host-side build helpers such as `yu-yusub` link
 `freetype-sys`), builds `hacBrewPack` at `HACBREWPACK_COMMIT`, and installs the pinned nightly with
 `rust-src`. `build-switch.sh` mounts the repository at `/work`, keeps the cargo registry cache in
 `target/cargo-home`, and passes `SWITCH_KEYSET` read-only at `/run/euphoria-switch/prod.keys`. The build

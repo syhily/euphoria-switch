@@ -11,4 +11,5 @@ pub use pack::SCHEMA_V1;
 pub use pack::SCHEMA_V2;
 pub use pack::pack;
 pub use pack::pack_cli;
+pub use pack::pack_value;
 pub(crate) use pack::scene_files;

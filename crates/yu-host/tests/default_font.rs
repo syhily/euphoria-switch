@@ -51,14 +51,12 @@ fn default_fontinfo_name_matches_opposans() {
         prefetch_mb: Some(64),
         asset_cache_mb: Some(128),
         yusub: None,
-        translate_path: None,
     };
     let mut engine = yu_host::create_engine_configured(
         &game,
         &saves,
         None,
         None,
-        false,
         yu_model::clock::HostLocalTime::new(2026, 12, 22, 12, 0, 0, 0),
         &config,
     )

@@ -4,19 +4,24 @@ mod read;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
-pub use load::load;
-pub use load::load_bytes;
+pub use load::compile;
+pub use load::compile_dir;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 use yu_format::Codec;
 use yu_format::json::Value;
 use yu_format::script::scenario::UnitKind;
 use yu_format::text::DisplayConfig;
 use yu_format::text::TunnelTable;
+use yu_model::code::table;
 use yu_model::tables::VarInit;
 use yu_vfs::DataSource;
 use yu_vm::TableSet;
 use yu_vm::translation::TranslationTable;
 
-use crate::Failure;
+pub(crate) fn err(detail: String) -> Diag {
+    Diag::fatal(table::INCOMPLETE, Boundary::Data).with_detail(detail)
+}
 
 #[derive(Clone, Debug)]
 pub struct LoadedTranslation {
@@ -110,7 +115,7 @@ pub fn encode_text(
     tunnel: Option<&TunnelTable>,
     origin: &str,
     report: &mut TranslationReport,
-) -> Result<Vec<u8>, Failure> {
+) -> Result<Vec<u8>, Diag> {
     if codec == Codec::Utf8 {
         return Ok(text.as_bytes().to_vec());
     }
@@ -135,7 +140,7 @@ pub fn encode_text(
             codec.as_str()
         );
         report.warnings.push(message.clone());
-        return Err(Failure::runtime(message));
+        return Err(err(message));
     }
     Ok(out)
 }
@@ -151,10 +156,10 @@ pub fn valid_tunnel_pair(pair: [u8; 2]) -> bool {
     lead && (standard || low)
 }
 
-fn collect_source_pairs(source: &dyn DataSource, script_key: [u8; 4]) -> Result<BTreeSet<[u8; 2]>, Failure> {
+fn collect_source_pairs(source: &dyn DataSource, script_key: [u8; 4]) -> Result<BTreeSet<[u8; 2]>, Diag> {
     let mut used = BTreeSet::new();
     let mut tables = TableSet::load(source, script_key)
-        .map_err(|d| Failure::runtime(format!("translation tunnel scan: failed to load the tables {d}")))?;
+        .map_err(|d| err(format!("translation tunnel scan: failed to load the tables {d}")))?;
     let ids: Vec<u32> = tables
         .boot
         .scripts
@@ -165,7 +170,7 @@ fn collect_source_pairs(source: &dyn DataSource, script_key: [u8; 4]) -> Result<
         .collect();
     for script_id in ids {
         let script = tables.load_script(source, script_id).map_err(|d| {
-            Failure::runtime(format!(
+            err(format!(
                 "translation tunnel scan: failed to load script {script_id}: {d}"
             ))
         })?;
@@ -185,19 +190,21 @@ fn collect_source_pairs(source: &dyn DataSource, script_key: [u8; 4]) -> Result<
     Ok(used)
 }
 
-fn collect_scenario_pairs(source: &dyn DataSource, used: &mut BTreeSet<[u8; 2]>) -> Result<(), Failure> {
+fn collect_scenario_pairs(source: &dyn DataSource, used: &mut BTreeSet<[u8; 2]>) -> Result<(), Diag> {
     let mut dirs = Vec::new();
-    crate::project::scenario_walk::find_scenario_dirs(source, &[], "", 0, None, &mut dirs)?;
+    yu_engine::project::scenario_walk::find_scenario_dirs(source, &[], "", 0, None, &mut dirs)
+        .map_err(|e| err(e.to_string()))?;
     for (dir_name, dir_bytes) in dirs {
         let mut files = Vec::new();
-        crate::project::scenario_walk::walk_files(source, &dir_bytes, &dir_name, 0, &mut files)?;
+        yu_engine::project::scenario_walk::walk_files(source, &dir_bytes, &dir_name, 0, &mut files)
+            .map_err(|e| err(e.to_string()))?;
         for (_rel, name_bytes) in files {
-            let key = yu_vfs::LookupKey::new(&name_bytes, crate::project::CODEC)
-                .map_err(|e| Failure::runtime(format!("translation tunnel scan: invalid script key {e}")))?;
+            let key = yu_vfs::LookupKey::new(&name_bytes, yu_engine::project::CODEC)
+                .map_err(|e| err(format!("translation tunnel scan: invalid script key {e}")))?;
             match source.open(&key) {
                 Ok(bytes) => collect_pairs(&bytes, used),
                 Err(diag) => {
-                    return Err(Failure::runtime(format!(
+                    return Err(err(format!(
                         "translation tunnel scan: failed to read script {}: {diag}",
                         String::from_utf8_lossy(&name_bytes)
                     )));
@@ -223,7 +230,7 @@ pub fn allocate_tunnel(
     chars: impl Iterator<Item = char>,
     base: Option<&TunnelTable>,
     source_pairs: &BTreeSet<[u8; 2]>,
-) -> Result<TunnelAllocation, Failure> {
+) -> Result<TunnelAllocation, Diag> {
     let mut used = source_pairs.clone();
     if let Some(base) = base {
         used.extend(base.pairs().map(|(pair, _)| pair));
@@ -247,7 +254,7 @@ pub fn allocate_tunnel(
             break;
         }
         let Some(pair) = chosen else {
-            return Err(Failure::runtime(format!(
+            return Err(err(format!(
                 "tunnel code space exhausted: character U+{:04X} ({ch:?}) has no free CP932 double-byte pair",
                 u32::from(ch)
             )));

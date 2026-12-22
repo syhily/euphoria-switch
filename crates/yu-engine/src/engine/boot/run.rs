@@ -65,63 +65,22 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     let mut display = patch_profile.display();
     let translation = if let Some(bytes) = opts.yusub.as_deref() {
         let aot = yu_vm::translation::yusub::Yusub::from_bytes(bytes)
-            .map_err(|d| Failure::runtime(format!("embedded translation AOT decode failed: {d}")))?;
-        let summary = format!(
-            "words={} scenario_units_files={} literals_sites={} calls={}",
+            .map_err(|d| Failure::runtime(format!("embedded yusub decode failed: {d}")))?;
+        log::info!(
+            target: "yu-cli::engine",
+            "translate: precompiled yusub (words={} scenario_files={} literals_sites={} calls={})",
             aot.table.word_count(),
             aot.table.scenario_count(),
             aot.table.literals_count(),
             aot.table.call_count(),
         );
-        log::info!(target: "yu-cli::engine", "translate: precompiled AOT ({summary})");
         display.default = aot.display.default;
         if aot.display.tunnel.is_some() {
             display.tunnel = aot.display.tunnel;
         }
         Some(aot.table)
-    } else if let Some(bytes) = opts.translate_bytes.as_deref() {
-        let loaded = crate::translation::load_bytes(
-            bytes,
-            "embedded translate.json",
-            &patch_profile,
-            source.as_ref(),
-            Some(aux.as_ref()),
-            script_key.bytes,
-            opts.true_names,
-        )?;
-        for warning in &loaded.report.warnings {
-            log::warn!(target: "yu-cli::engine", "translate: {warning}");
-        }
-        log::info!(
-            target: "yu-cli::engine",
-            "translate: {} (source=embedded bytes)",
-            loaded.report.summary()
-        );
-        display = loaded.display;
-        Some(loaded.table)
     } else {
-        match &opts.translate {
-            Some(path) => {
-                let loaded = crate::translation::load(
-                    path,
-                    &patch_profile,
-                    source.as_ref(),
-                    Some(aux.as_ref()),
-                    script_key.bytes,
-                    opts.true_names,
-                )?;
-                for warning in &loaded.report.warnings {
-                    log::warn!(target : "yu-cli::engine", "translate: {warning}");
-                }
-                log::info!(
-                    target : "yu-cli::engine", "translate: {} (source={})", loaded.report
-                    .summary(), path.display()
-                );
-                display = loaded.display;
-                Some(loaded.table)
-            }
-            None => None,
-        }
+        None
     };
     let patch_font = patch_profile.font.clone();
     let uif = patch_profile.uif.clone();

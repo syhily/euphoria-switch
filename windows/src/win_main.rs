@@ -87,7 +87,6 @@ fn show_help() {
     选项：\r\n\
       --data <dir>      游戏数据目录（含 pac/*.ypf）\r\n\
       --save <dir>      存档目录（默认 %APPDATA%\\Euphoria\\save）\r\n\
-      --true-names      剧情回顾中显示真名\r\n\
       --no-audio        关闭声音输出\r\n\
       --soft            使用 CPU 软件渲染（不使用 GPU）\r\n\
       --self-test <n>   跑 n 帧自检后退出（测试用）\r\n\
@@ -117,7 +116,6 @@ fn parse_args(args: &[String]) -> Result<RunOptions, String> {
                 i += 1;
                 options.launch.save_dir = Some(PathBuf::from(args.get(i).ok_or("--save requires a path")?));
             }
-            "--true-names" => options.launch.true_names = true,
             "--no-audio" => options.no_audio = true,
             "--soft" => {}
             "--self-test" => {

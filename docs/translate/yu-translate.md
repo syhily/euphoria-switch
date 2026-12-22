@@ -61,7 +61,7 @@
 
 ## 译稿位置与游戏预览
 
-[译稿目录](../../localization/translate/)使用 [`yuris-translate-2` 格式](https://github.com/NotFaceGUI/yuris-kernel/blob/44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4/.agents/skills/yuris-translation/references/schema.md)。游戏使用 `scenes/s<场号>.jsonl` 的主稿，`.jp.jsonl` 是日文原文，`.human.jsonl` 是真人参考。选项、匹配片段和角色表分别在 `choices/`、`literals/`、`characters/`。Switch 构建时用 `pack-translation` 把译稿打包进 NSP。
+[译稿目录](../../localization/translate/)使用 [`yuris-translate-2` 格式](https://github.com/NotFaceGUI/yuris-kernel/blob/44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4/.agents/skills/yuris-translation/references/schema.md)。游戏使用 `scenes/s<场号>.jsonl` 的主稿，`.jp.jsonl` 是日文原文，`.human.jsonl` 是真人参考。选项、匹配片段和角色表分别在 `choices/`、`literals/`、`characters/`。Switch 和桌面构建时用 `yu-yusub` 直接把译稿目录编译为二进制的 `yusub` 内嵌进程序（游戏运行时不再读取 `translate.json`）。
 
 Review 的游戏预览可调整窗口尺寸和字体。本机服务用 `yu_vm::TextState` 计算字形位置，离线页由浏览器估算。读取到 `game/pac/bn.ypf` 时，预览会显示脚本中的动态称呼插入位置。
 
@@ -108,7 +108,7 @@ Review 的游戏预览可调整窗口尺寸和字体。本机服务用 `yu_vm::T
 | `yu-translate routes [--name NAME]` | 校验人物线引用的区间确实存在正文条目，列出全部人物线或导出单线节点，并附带非阻断的节点说明提示（跨线跳转疑似冲突、线路自称不符、首尾引文过时） |
 | `yu-translate routes --check-notes` / `--fix-note-quotes` | `--check-notes` 把节点说明提示全部写到标准错误；`--fix-note-quotes` 只把节点说明末尾的「本节点区间（首句…末句…）」后缀按现稿区间首末句重写并原子写回 `scenes.md`，不改动区间和顺序，也不给原本没有后缀的节点强加后缀 |
 | `yu-translate quotes [--check \| --write]` | 检查或刷新文档中的显式引文标记；默认只检查并逐条打印失配位置（有差异返回 `1`），加 `--write` 按当前工作区现稿自动替换标记内引文 |
-| `yu-translate pack` | 打包主稿供游戏预览，默认输出 `target/translate/translate.json` |
+| `yu-translate pack` | 把译稿目录打包为单文件 `translate.json` 便于导出/检查（游戏运行时不读取），默认输出 `target/translate/translate.json` |
 
 ### 看报告
 

@@ -6,7 +6,6 @@ use std::path::PathBuf;
 pub struct LaunchOptions {
     pub data_dir: Option<PathBuf>,
     pub save_dir: Option<PathBuf>,
-    pub true_names: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -14,7 +13,6 @@ pub struct HostDirs {
     pub support_dir: PathBuf,
     pub save_dir: PathBuf,
     pub data_root: PathBuf,
-    pub true_names: bool,
 }
 
 pub fn support_dir() -> PathBuf {
@@ -116,13 +114,8 @@ impl HostDirs {
             save_dir,
             support_dir,
             data_root,
-            true_names: options.true_names || truthy_env("EUPHORIA_TRUE_NAMES"),
         })
     }
-}
-
-fn truthy_env(name: &str) -> bool {
-    std::env::var(name).is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"))
 }
 
 fn is_dir_writable(dir: &std::path::Path) -> bool {

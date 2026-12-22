@@ -1918,6 +1918,7 @@ version = "2.0.0"
 dependencies = [
  "log",
  "wgpu",
+ "yu-diag",
  "yu-engine",
  "yu-format",
  "yu-gfx",
@@ -1925,6 +1926,7 @@ dependencies = [
  "yu-model",
  "yu-render",
  "yu-test-support",
+ "yu-translate",
  "yu-vfs",
  "yu-vm",
 ]

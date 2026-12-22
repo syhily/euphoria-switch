@@ -446,10 +446,10 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
     } else {
         Some(decompress_z(YUSUB_Z)?)
     };
-    let patch = PatchSelection::parse(if yusub.is_none() && localized_scripts {
-        "gbk"
-    } else {
+    let patch = PatchSelection::parse(if !yusub.is_none() || !localized_scripts {
         "tunnel"
+    } else {
+        "gbk"
     })?;
     let font = FontChoice::HostFont(0);
 
@@ -472,11 +472,6 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
         );
     }
 
-    let translate_bytes = if yusub.is_some() {
-        None
-    } else {
-        Some(decompress_z(TRANSLATE_JSON_Z)?)
-    };
     let sys_root = dirs.data_root.clone();
     let mut tuning = yu_render::core::RenderTuning {
         prefetch: true,
@@ -507,12 +502,9 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
         movie_backend: yu_model::event::MovieBackend::Builtin,
         patch,
         script_key: Some(SCRIPT_KEY),
-        translate: None,
-        translate_bytes,
         yusub,
         subtitle_store,
         local_time: yu_engine::host_clock::local_now(),
-        true_names: dirs.true_names,
         tuning,
         ..EngineOptions::default()
     };

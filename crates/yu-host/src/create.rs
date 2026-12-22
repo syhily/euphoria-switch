@@ -12,20 +12,18 @@ pub struct EngineFactoryConfig {
     pub prefetch_mb: Option<usize>,
     pub asset_cache_mb: Option<usize>,
     pub yusub: Option<Vec<u8>>,
-    pub translate_path: Option<std::path::PathBuf>,
 }
 
 pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, String> {
-    create_engine_with_gpu(data_root, save_root, None, false)
+    create_engine_with_gpu(data_root, save_root, None)
 }
 
 pub fn create_engine_with_gpu(
     data_root: &Path,
     save_root: &Path,
     gpu_context: Option<yu_render::wgpu::GpuContext>,
-    true_names: bool,
 ) -> Result<Engine, String> {
-    create_engine_with_gpu_and_patch(data_root, save_root, None, gpu_context, true_names)
+    create_engine_with_gpu_and_patch(data_root, save_root, None, gpu_context)
 }
 
 pub fn create_engine_with_gpu_and_patch(
@@ -33,14 +31,12 @@ pub fn create_engine_with_gpu_and_patch(
     save_root: &Path,
     patch_root: Option<&Path>,
     gpu_context: Option<yu_render::wgpu::GpuContext>,
-    true_names: bool,
 ) -> Result<Engine, String> {
     create_engine_at(
         data_root,
         save_root,
         patch_root,
         gpu_context,
-        true_names,
         yu_engine::host_clock::local_now(),
     )
 }
@@ -50,7 +46,6 @@ pub fn create_engine_at(
     save_root: &Path,
     patch_root: Option<&Path>,
     gpu_context: Option<yu_render::wgpu::GpuContext>,
-    true_names: bool,
     local_time: Option<yu_model::HostLocalTime>,
 ) -> Result<Engine, String> {
     create_engine_configured(
@@ -58,7 +53,6 @@ pub fn create_engine_at(
         save_root,
         patch_root,
         gpu_context,
-        true_names,
         local_time,
         &EngineFactoryConfig::default(),
     )
@@ -69,7 +63,6 @@ pub fn create_engine_configured(
     save_root: &Path,
     patch_root: Option<&Path>,
     gpu_context: Option<yu_render::wgpu::GpuContext>,
-    true_names: bool,
     local_time: Option<yu_model::HostLocalTime>,
     config: &EngineFactoryConfig,
 ) -> Result<Engine, String> {
@@ -91,10 +84,9 @@ pub fn create_engine_configured(
     }
     let localized_scripts =
         data_root.join("ysbin").is_dir() || patch_root.is_some_and(|root| root.join("ysbin").is_dir());
-    let translation = config.translate_path.clone();
     let patch = yu_engine::patch::PatchSelection::parse(if localized_scripts {
         "gbk"
-    } else if config.yusub.is_some() || translation.is_some() {
+    } else if config.yusub.is_some() {
         "tunnel"
     } else {
         "original"
@@ -134,9 +126,7 @@ pub fn create_engine_configured(
         movie_backend: yu_model::event::MovieBackend::Builtin,
         patch,
         script_key: Some(yu_engine::SCRIPT_KEY),
-        translate: if config.yusub.is_some() { None } else { translation },
         yusub: config.yusub.clone(),
-        true_names,
         tuning,
         local_time,
         ..EngineOptions::default()

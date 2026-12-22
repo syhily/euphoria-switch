@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::path::Path;
 
+use yu_diag::Diag;
+use yu_engine::patch::PatchProfile;
 use yu_format::Codec;
-use yu_format::json;
 use yu_format::json::Value;
 use yu_format::text::DisplayConfig;
 use yu_format::text::TunnelTable;
@@ -11,8 +11,6 @@ use yu_vfs::DataSource;
 use yu_vm::translation::ScenarioUnit;
 use yu_vm::translation::TranslationTable;
 
-use crate::Failure;
-use crate::patch::PatchProfile;
 use crate::translation::LoadedTranslation;
 use crate::translation::Pending;
 use crate::translation::PendingTarget;
@@ -20,49 +18,41 @@ use crate::translation::TranslationReport;
 use crate::translation::allocate_tunnel;
 use crate::translation::collect_source_pairs;
 use crate::translation::encode_text;
+use crate::translation::err;
 use crate::translation::read::read_characters;
 use crate::translation::read::read_choices;
 use crate::translation::read::read_literals;
 use crate::translation::read::read_text;
 
-pub fn load(
-    path: &Path,
+pub fn compile_dir(
+    input: &std::path::Path,
     profile: &PatchProfile,
     source: &dyn DataSource,
-    _aux: Option<&dyn DataSource>,
     script_key: [u8; 4],
     true_names: bool,
-) -> Result<LoadedTranslation, Failure> {
-    load_bytes(
-        &std::fs::read(path)
-            .map_err(|e| Failure::runtime(format!("failed to read the translation file {}: {e}", path.display())))?,
-        path.display().to_string().as_str(),
+) -> Result<LoadedTranslation, Diag> {
+    let (document, _) = yu_translate::pack_value(input).map_err(err)?;
+    compile(
+        &document,
+        input.display().to_string().as_str(),
         profile,
         source,
-        _aux,
         script_key,
         true_names,
     )
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn load_bytes(
-    bytes: &[u8],
+pub fn compile(
+    document: &Value,
     label: &str,
     profile: &PatchProfile,
     source: &dyn DataSource,
-    _aux: Option<&dyn DataSource>,
     script_key: [u8; 4],
     true_names: bool,
-) -> Result<LoadedTranslation, Failure> {
-    let text = std::str::from_utf8(bytes)
-        .map_err(|e| Failure::runtime(format!("the translation file {label} is not UTF-8: {e}")))?;
-    let document = json::parse(text)
-        .map_err(|e| Failure::runtime(format!("the translation file {label} failed JSON parsing: {e}")))?;
-
+) -> Result<LoadedTranslation, Diag> {
     let schema = document.get("schema").and_then(Value::as_str).unwrap_or("");
     if schema != "yuris-translate-1" && schema != "yuris-translate-2" {
-        return Err(Failure::runtime(format!(
+        return Err(err(format!(
             "the schema of translation file {label} is not `yuris-translate-1` or `yuris-translate-2`",
         )));
     }
@@ -70,10 +60,10 @@ pub fn load_bytes(
     let mut report = TranslationReport::default();
     let codec = profile.text_default;
     let mut pending = Vec::new();
-    read_characters(&document, schema, &mut pending, &mut report, true_names)?;
-    read_choices(&document, &mut pending, &mut report)?;
-    read_literals(&document, &mut pending)?;
-    read_text(&document, &mut pending, &mut report)?;
+    read_characters(document, schema, &mut pending, &mut report, true_names)?;
+    read_choices(document, &mut pending, &mut report)?;
+    read_literals(document, &mut pending)?;
+    read_text(document, &mut pending, &mut report)?;
 
     pending.sort_by_key(|entry| u8::from(entry.codec.is_none() || entry.codec == Some(codec)));
 
@@ -89,7 +79,7 @@ pub fn load_bytes(
     let pending = winners;
     if pending.len() != before {
         report.warnings.push(format!(
-            "translate.json has {} same-position entries overwritten; only the final effective entry is encoded",
+            "translation source has {} same-position entries overwritten; only the final effective entry is encoded",
             before - pending.len()
         ));
     }
@@ -120,7 +110,7 @@ pub fn load_bytes(
                     }
                 }
             }
-            return Err(Failure::runtime(format!(
+            return Err(err(format!(
                 "the translated text has {} characters not encodable in {}; switch to a GBK/Big5/CP949/CP1252/UTF-8 patch or the CP932+tunnel route{detail}",
                 chars.len(),
                 codec.as_str()
@@ -134,14 +124,14 @@ pub fn load_bytes(
         }
         all_pairs.extend(pairs.iter().copied());
         let table = TunnelTable::from_pairs(all_pairs)
-            .map_err(|d| Failure::runtime(format!("failed to build the extended tunnel table: {d}")))?;
+            .map_err(|d| err(format!("failed to build the extended tunnel table: {d}")))?;
         report.tunnel_chars = pairs.len();
         tunnel = Some(table);
 
         if let Some(table) = tunnel.as_ref() {
             for (ch, pair) in &mapping {
                 if table.char_for(*pair) != Some(*ch) {
-                    return Err(Failure::runtime(format!(
+                    return Err(err(format!(
                         "tunnel assignment self-check failed: U+{:04X} is not mapped to {:02X}{:02X}",
                         u32::from(*ch),
                         pair[0],

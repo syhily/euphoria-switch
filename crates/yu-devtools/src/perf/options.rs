@@ -23,7 +23,6 @@ pub struct Options {
     pub graphics_profile: bool,
     pub gpu: bool,
     pub strict_transitions: bool,
-    pub true_names: bool,
     pub pump_cap: Option<usize>,
     pub unfused: bool,
     pub clock: yu_model::clock::HostLocalTime,
@@ -57,7 +56,6 @@ pub fn parse_args(mut args: impl Iterator<Item = String>) -> Options {
         graphics_profile: false,
         gpu: false,
         strict_transitions: false,
-        true_names: false,
         pump_cap: None,
         unfused: false,
         clock: replay_clock("12:34:20").expect("default 12:34:20 clock literal is valid"),
@@ -77,7 +75,6 @@ pub fn parse_args(mut args: impl Iterator<Item = String>) -> Options {
             "--graphics-profile" => opts.graphics_profile = true,
             "--gpu" => opts.gpu = true,
             "--strict" => opts.strict_transitions = true,
-            "--true-names" => opts.true_names = true,
             "--clock" => {
                 opts.clock = args
                     .next()

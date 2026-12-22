@@ -21,7 +21,6 @@ if [[ "${1:-}" != "--in-container" ]]; then
         -e SWITCH_KEYSET=/run/euphoria-switch/prod.keys \
         -e "EUPHORIA_BUNDLE_GAME=${EUPHORIA_BUNDLE_GAME:-auto}" \
         -e "EUPHORIA_AOT=${EUPHORIA_AOT:-auto}" \
-        -e "EUPHORIA_YUSUB=${EUPHORIA_YUSUB:-auto}" \
         -v "$KEYSET:/run/euphoria-switch/prod.keys:ro" \
         -v "$ROOT:/work" \
         -w /work \
@@ -63,23 +62,14 @@ fi
 
 STAGE_TRANSLATE="$ROOT/target/switch-translate"
 mkdir -p "$STAGE_TRANSLATE"
-TRANSLATE_JSON="$STAGE_TRANSLATE/translate.json"
-cargo run --manifest-path "$ROOT/Cargo.toml" --locked -q -p yu-translate --bin pack-translation -- \
-    --input "$ROOT/localization/translate" \
-    --output "$TRANSLATE_JSON"
-
-YUSUB=${EUPHORIA_YUSUB:-auto}
-case "$YUSUB" in
-    auto) if [[ -f "$ROOT/game/pac/bn.ypf" ]]; then YUSUB=1; else YUSUB=0; fi ;;
-    0|1) ;;
-    *) die "EUPHORIA_YUSUB must be auto, 0, or 1." ;;
-esac
-unset YU_YUSUB
-if [[ "$YUSUB" = "1" ]]; then
-    YUSUB_FILE="$STAGE_TRANSLATE/translate.yusub"
-    cargo run --manifest-path "$ROOT/Cargo.toml" --locked --quiet -p yu-devtools --bin yu-yusub -- \
-        "$ROOT/game" "$TRANSLATE_JSON" "$YUSUB_FILE"
+YUSUB_FILE="$STAGE_TRANSLATE/translate.yusub"
+if [[ -f "$ROOT/game/pac/bn.ypf" ]]; then
+    rm -f "$YUSUB_FILE"
+    cargo run --manifest-path "$ROOT/Cargo.toml" --locked --release --quiet -p yu-devtools --bin yu-yusub -- \
+        "$ROOT/game" "$ROOT/localization/translate" "$YUSUB_FILE"
     export YU_YUSUB="$YUSUB_FILE"
+else
+    unset YU_YUSUB
 fi
 
 cargo build --manifest-path "$SWITCH_DIR/Cargo.toml" --locked -p euphoria-switch --bin euphoria-switch --release $BUILD_STD "$@"
@@ -142,9 +132,6 @@ fi
 if [[ -d "$ROOT/localization/assets" ]]; then
     mkdir -p "$ROMFS/game/resources"
     rsync -a --exclude='.DS_Store' "$ROOT/localization/assets/" "$ROMFS/game/resources/"
-fi
-if [[ "$YUSUB" != "1" ]]; then
-    cp "$TRANSLATE_JSON" "$ROMFS/game/translate.json"
 fi
 
 args=(

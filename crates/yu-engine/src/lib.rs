@@ -13,7 +13,6 @@ pub mod movie;
 pub mod patch;
 pub mod project;
 pub mod subtitles;
-pub mod translation;
 pub mod uif;
 
 pub use yu_format::key::SCRIPT_KEY;

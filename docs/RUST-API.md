@@ -206,18 +206,21 @@ precondition, or behavior contract changes.
     literal, and scenario sections plus a shared byte pool with a tunnel digest; `from_bytes(bytes)` validates
     magic, version, codec id, ranges, UTF-8 file names, unit kinds, codepoints, and tunnel digest, returning
     `Err(Diag)` (`table.bad_magic`) on malformed input rather than panicking.
-  - `EngineOptions::yusub: Option<Vec<u8>>` takes precedence over `translate_bytes` and `translate` when set:
-    boot decodes it via `Yusub::from_bytes` and applies its `TunnelTable` without reading any `translate.json`
-    or scanning game scripts.
-  - `yu-devtools --bin yu-yusub <GAME_DATA_ROOT> <TRANSLATE_JSON> <OUTPUT.yusub>` builds a `.yusub` file on the
-    host by running `load_bytes` under the `tunnel` patch profile and verifying a `Yusub` roundtrip. Switch
-    `build.rs` embeds the file named by `YU_YUSUB` into the binary (`yusub_bytes()`); when `yusub` is embedded,
-    `create_switch_engine` passes it through `EngineFactoryConfig::yusub` and never loads external
-    `translate.json` overrides from `data_root` or `patch_root`. macOS and Windows `build.rs` embed a
-    compressed `.yusub` (`YUSUB_Z`, prebuilt via `yu-yusub` when `game/pac/bn.ypf` is present, or built in an
-    isolated `target/desktop-translation-tool` Cargo target dir) into `EngineOptions::yusub`, falling back to
-    `TRANSLATE_JSON_Z` (`translate_bytes`) when `.yusub` is unavailable. Custom translation/patch overrides
-    from external `patch_root`/`patch` directories are disabled on Switch, macOS, and Windows.
+  - `EngineOptions::yusub: Option<Vec<u8>>` is the only runtime translation input: boot decodes it via
+    `Yusub::from_bytes` and applies its `TunnelTable`, without reading `translate.json` or scanning game
+    scripts. `EngineOptions` has no `translate`, `translate_bytes`, or `true_names` fields, and `yu-engine`
+    contains no JSON translation loader (removed with `yu_engine::translation`).
+  - Offline `yusub` compilation lives in `yu-devtools::translation` (`compile_dir`, `compile`, `encode_text`,
+    `allocate_tunnel`, etc., returning `Result<_, yu_diag::Diag>`), shared by tests and
+    `yu-devtools --bin yu-yusub <GAME_DATA_ROOT> <TRANSLATE_DIR> <OUTPUT.yusub>`. `yu-yusub` reads the
+    `localization/translate` JSONL source directory directly in memory via `yu_translate::pack_value` (no
+    intermediate `translate.json`), compiles it under the `tunnel` patch profile, and verifies a `Yusub`
+    roundtrip. Switch `build.rs` embeds the file named by `YU_YUSUB` into the binary (`yusub_bytes()`), and
+    `create_switch_engine` passes it through `EngineFactoryConfig::yusub`. macOS and Windows `build.rs`
+    embed a compressed `.yusub` (`YUSUB_Z`, prebuilt via `yu-yusub` when `game/pac/bn.ypf` is present, or
+    built in an isolated `target/desktop-translation-tool` Cargo target dir) into `EngineOptions::yusub`
+    (empty when no `.yusub` can be built). Custom translation/patch overrides from external
+    `patch_root`/`patch` directories and RomFS `translate.json` are disabled on Switch, macOS, and Windows.
 - `SwitchPointerMotion` (`switch/src/display_flow.rs`) and `gamepad::pointer_stick_axis`:
   - `gamepad::axis_events` applies `pointer_stick_axis` (deadzone `POINTER_DEADZONE_RAW` = 4200 with rescaling
     to `[-1.0, 1.0]`) to the left stick axes 5/6, while axes 7/8 (right stick scroll) keep the raw 8000 deadzone.

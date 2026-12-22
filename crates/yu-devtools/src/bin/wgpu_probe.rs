@@ -43,15 +43,7 @@ fn main() {
 
     let project = Project::discover(root, None).expect("project");
     let localized_scripts = root.join("ysbin").is_dir();
-    let translation = root.join("translate.json");
-    let patch = yu_engine::patch::PatchSelection::parse(if localized_scripts {
-        "gbk"
-    } else if translation.is_file() {
-        "tunnel"
-    } else {
-        "original"
-    })
-    .unwrap();
+    let patch = yu_engine::patch::PatchSelection::parse(if localized_scripts { "gbk" } else { "original" }).unwrap();
     let tuning = yu_render::core::RenderTuning {
         prefetch: true,
         prefetch_mb: 192,
@@ -83,8 +75,6 @@ fn main() {
         movie_backend: yu_model::event::MovieBackend::Builtin,
         patch,
         script_key: Some([0x78, 0x1b, 0x73, 0x30]),
-        translate: translation.is_file().then_some(translation),
-        true_names: false,
         tuning,
         local_time: yu_engine::host_clock::local_now(),
         ..EngineOptions::default()

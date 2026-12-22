@@ -23,32 +23,6 @@ fn main() {
     }
 
     let tool_target = root.join("target/desktop-translation-tool");
-    let prebuilt = root.join("target/windows-build/localization_translate.json");
-    let translate_src = out_dir.join("localization_translate.json");
-    if prebuilt.is_file() {
-        fs::copy(&prebuilt, &translate_src).expect("copy prebuilt localization_translate.json");
-    } else {
-        let status = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-            .current_dir(&root)
-            .env("CARGO_TARGET_DIR", &tool_target)
-            .args([
-                "run",
-                "--locked",
-                "-q",
-                "-p",
-                "yu-translate",
-                "--bin",
-                "pack-translation",
-                "--",
-            ])
-            .arg("--input")
-            .arg(root.join("localization/translate"))
-            .arg("--output")
-            .arg(&translate_src)
-            .status()
-            .expect("run pack-translation");
-        assert!(status.success(), "pack-translation failed: {status}");
-    }
     let yusub_src = out_dir.join("localization.yusub");
     let _ = fs::remove_file(&yusub_src);
     let prebuilt_yusub = root.join("target/windows-build/localization.yusub");
@@ -70,14 +44,11 @@ fn main() {
                 "--",
             ])
             .arg(root.join("game"))
-            .arg(&translate_src)
+            .arg(root.join("localization/translate"))
             .arg(&yusub_src)
             .status()
             .expect("run yu-yusub");
-        if !status.success() {
-            println!("cargo:warning=yu-yusub failed ({status}); falling back to embedded JSON translation");
-            let _ = fs::remove_file(&yusub_src);
-        }
+        assert!(status.success(), "yu-yusub failed: {status}");
     }
     if prebuilt_yusub.is_file() {
         println!("cargo:rerun-if-changed={}", prebuilt_yusub.display());
@@ -101,13 +72,7 @@ fn main() {
             "pub static YUSUB_Z: &[u8] = include_bytes!({});\n",
             rust_string_literal(&yusub_z)
         ));
-        codegen.push_str("pub static TRANSLATE_JSON_Z: &[u8] = &[];\n");
     } else {
-        let translate_z = compress_bytes_to(&out_dir, "TRANSLATE_JSON_Z", &fs::read(&translate_src).unwrap());
-        codegen.push_str(&format!(
-            "pub static TRANSLATE_JSON_Z: &[u8] = include_bytes!({});\n",
-            rust_string_literal(&translate_z)
-        ));
         codegen.push_str("pub static YUSUB_Z: &[u8] = &[];\n");
     }
     for (sym, rel) in [

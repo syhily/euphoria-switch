@@ -20,6 +20,17 @@ pub struct Counts {
 }
 
 pub fn pack(input: &Path, output: &Path) -> Result<Counts, String> {
+    let (packed_value, counts) = pack_value(input)?;
+    let mut packed = json::to_compact(&packed_value);
+    packed.push('\n');
+    if let Some(parent) = output.parent() {
+        fs::create_dir_all(parent).map_err(|error| format!("failed to create {}: {error}", parent.display()))?;
+    }
+    fs::write(output, packed).map_err(|error| format!("failed to write {}: {error}", output.display()))?;
+    Ok(counts)
+}
+
+pub fn pack_value(input: &Path) -> Result<(Value, Counts), String> {
     let metadata_path = input.join("metadata.json");
     let metadata = read_json(&metadata_path)?;
     let schema = metadata.get("schema").and_then(Value::as_str);
@@ -55,13 +66,7 @@ pub fn pack(input: &Path, output: &Path) -> Result<Counts, String> {
     counts.text = text.len();
     root.insert("text".to_owned(), Value::Array(text));
 
-    let mut packed = json::to_compact(&Value::Object(root));
-    packed.push('\n');
-    if let Some(parent) = output.parent() {
-        fs::create_dir_all(parent).map_err(|error| format!("failed to create {}: {error}", parent.display()))?;
-    }
-    fs::write(output, packed).map_err(|error| format!("failed to write {}: {error}", output.display()))?;
-    Ok(counts)
+    Ok((Value::Object(root), counts))
 }
 
 pub(crate) fn scene_files(scenes_dir: &Path) -> Result<Vec<PathBuf>, String> {

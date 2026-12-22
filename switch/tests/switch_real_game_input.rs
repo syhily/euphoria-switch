@@ -32,8 +32,7 @@ impl TestRig {
         let _ = std::fs::remove_dir_all(&save_root);
         std::fs::create_dir_all(&save_root).unwrap();
         let engine =
-            yu_host::create_engine_at(&game, &save_root, None, None, false, yu_engine::host_clock::local_now())
-                .unwrap();
+            yu_host::create_engine_at(&game, &save_root, None, None, yu_engine::host_clock::local_now()).unwrap();
         let (tx, rx) = std::sync::mpsc::channel::<u64>();
         struct ChanPadIo(std::sync::mpsc::Receiver<u64>, u64);
         impl PadIo for ChanPadIo {

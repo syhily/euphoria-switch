@@ -16,15 +16,20 @@ fn boot(name: &str) -> Engine {
     let game = root.join("game");
     let mut proj = Project::discover(&game, None).unwrap();
     proj.clear_update_packs();
-    let tj = root.join("target/windows-build/localization_translate.json");
-    assert!(tj.is_file(), "missing packed translate.json at {}", tj.display());
+    let yusub_path = root.join("target/windows-build/localization.yusub");
+    let yusub = std::fs::read(&yusub_path).unwrap_or_else(|e| {
+        panic!(
+            "missing precompiled yusub at {} (run tools/build/build-windows.sh or yu-yusub): {e}",
+            yusub_path.display()
+        )
+    });
     let opts = EngineOptions {
         backend: Backend::Soft,
         render: false,
         save_root: Some(root.join(format!("target/bt-save-{name}-{}", std::process::id()))),
         script_key: Some(yu_engine::SCRIPT_KEY),
         patch: PatchSelection::parse("tunnel").unwrap(),
-        translate: Some(tj),
+        yusub: Some(yusub),
         ..EngineOptions::default()
     };
     let mut e = Engine::new(proj, opts).unwrap();
