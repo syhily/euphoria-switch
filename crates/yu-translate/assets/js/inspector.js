@@ -1,5 +1,23 @@
+import { blindInspector } from './blind.js';
+import { batch, columnText } from './delivery.js';
+import { fusionEditor } from './fusion.js';
+import { guideLabels, guideText, lineAddress, sceneGuides } from './guidance.js';
+import { conflictByText, conflictCard, makeMemory, sourceLink } from './notebook.js';
+import { makeAnnotation, openNotes, riskDetails, risks, routeOf, sceneStatus } from './proof.js';
+import { proposalDetails } from './proposals.js';
+import { gamePreview, passControl, preflight, renderPasses } from './quality.js';
+import { deferEntry, readingTargets } from './reading.js';
+import { indexRelated, relatedTranslations } from './related.js';
+import { $, baseLabel, button, change, choiceLabel, choicesFor, contains, element, entryNodes, finalText, isCustomChoice, library, makeCitation, makeConstraintDetails, makeSourceDetails, narrow, notify, offline, patch, review, saveState, setChoices, state } from './review.js';
+import { revisionDetails } from './revisions.js';
+import { termGuide } from './terms.js';
+import { appendLineVoices } from './voices.js';
+import { dynamicAddress, groupEntries, inspectTab, nameSeparator, originalCards, post, qaCache, selectKey, selectedKey, setInspectTab, setZen } from './workbench.js';
+
 const corpusIndex = new Map();
+
 const strictTerms = [];
+
 function initializeCorpus() {
   indexRelated();
   const slots = review.slots || {};
@@ -71,17 +89,21 @@ function stageOf(key) {
 function sourceBody(jp) {
   return jp.replace(/^[^「『（]{1,22}[「『（]/u,'').replace(/≪([^／≫]+)／[^≫]*≫/gu,'$1').replace(/[」』）]$/u,'').trim();
 }
+
 function recipient(key) {
   const entry=library.entries.get(key)?.entry;
   return (entry?.addresses||[]).map(a=>review.constraints.documents[a.doc]?.recipient).filter(Boolean).join('、');
 }
+
 function sameRecipient(a,b){return !!recipient(a) && recipient(a)===recipient(b);}
+
 function contextWeight(a,b) {
   const sameSpeaker=speakerOf(a)&&speakerOf(a)===speakerOf(b);
   const nearby=corpusIndex.get(a),other=corpusIndex.get(b);
   const adjacent=['prev','next'].every(k=>nearby?.[k] && corpusIndex.get(nearby[k])?.jp===corpusIndex.get(other?.[k])?.jp);
   return (sameSpeaker?5:0)+(sameRecipient(a,b)?4:0)+(stageOf(a)===stageOf(b)?2:0)+(routeOf(a)===routeOf(b)?1:0)+(adjacent?8:0);
 }
+
 function contextFor(key) {
   const box=element('details','context');
   const ref=library.entries.get(key),item=corpusIndex.get(key);
@@ -99,7 +121,7 @@ function contextFor(key) {
 
 function closeInspector() {
   $('inspector').hidden = true;
-  inspectTab = '';
+  setInspectTab('');
   document.body.classList.remove('inspecting');
 }
 
@@ -111,7 +133,7 @@ function inspect(key, tab = 'source', arg = '') {
   const anchor = entryNodes.get(key);
   const before = anchor && anchor.getBoundingClientRect().top;
   selectKey(key);
-  inspectTab = tab;
+  setInspectTab(tab);
   $('inspector').hidden = false;
   document.body.classList.add('inspecting');
   $('cursor').textContent = `${scene.id} · ${lineAddress(entry)}`;
@@ -267,7 +289,7 @@ function editor(body,scene,entry,base) {
   qa.setAttribute('role','status');
   const accept = button('采用修改', () => {
     if (!target.value.trim() || state.locks[key] || state.finished[scene.id]) { notify('请先解除锁定或重开本场'); return; }
-    inspectTab = 'source';
+    setInspectTab('source');
     setChoices(scene,[key],{kind:'custom',base,text:target.value},target.dataset.fused?'逐处融合':null);
   });
   accept.className = 'primary';
@@ -384,3 +406,21 @@ function versions(body,scene,entry) {
   draw();
   body.append(view);
 }
+
+export {
+  checkChoice,
+  closeInspector,
+  contextFor,
+  contextWeight,
+  corpusIndex,
+  currentText,
+  initializeCorpus,
+  inspect,
+  recipient,
+  recount,
+  sameRecipient,
+  sourceBody,
+  speakerOf,
+  stageOf,
+  strictTerms,
+};

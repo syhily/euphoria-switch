@@ -115,6 +115,11 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         examples.lines().count(),
         addresses.lines().count()
     )?;
+    let (unused_variants, term_variants) = crate::tools::qa::unused_term_variants(&docs, &c);
+    writeln!(
+        summary,
+        "- Term variants unused in body: {unused_variants} (term_variants.tsv, non-blocking)"
+    )?;
     summary.push_str(&small);
     for (name, data) in [
         ("all_issues.tsv", issues.iter().map(Issue::line).collect()),
@@ -124,6 +129,7 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         ("pipeline.tsv", pipeline.issues.iter().map(Issue::line).collect()),
         ("duplicate.tsv", duplicates),
         ("decision_dup.tsv", warnings.concat()),
+        ("term_variants.tsv", term_variants),
         ("summary.md", summary.clone()),
     ] {
         files.push((out.join(name), data.into_bytes()));

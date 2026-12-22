@@ -1,3 +1,9 @@
+import { contextWeight, sameRecipient, sourceBody, speakerOf, stageOf, strictTerms } from './inspector.js';
+import { conflicts } from './notebook.js';
+import { memoryAllowed, routeOf } from './proof.js';
+import { choicesFor, finalText } from './review.js';
+import { prefs } from './workbench.js';
+
 class TranslationLibrary {
   constructor(corpus, scenes) {
     this.entries = new Map();
@@ -130,3 +136,7 @@ class TranslationLibrary {
     return result.sort((a,b) => rank[a.priority] - rank[b.priority]);
   }
 }
+
+export {
+  TranslationLibrary,
+};

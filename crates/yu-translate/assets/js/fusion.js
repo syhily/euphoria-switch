@@ -1,3 +1,7 @@
+import { currentText } from './inspector.js';
+import { baseLabel, button, element, library } from './review.js';
+import { dynamicAddress } from './workbench.js';
+
 function fusionEditor(body,entry,base,target) {
   if (!entry.diff || entry.before==null || entry.after==null) return;
   const box=element('details','related fusion');
@@ -31,3 +35,7 @@ function fusionEditor(body,entry,base,target) {
   box.append(element('small','',`勾选取${baseLabel('new')}，取消取${baseLabel('old')}。∅ 表示空。`),preview,fill,undo);
   body.append(box);
 }
+
+export {
+  fusionEditor,
+};

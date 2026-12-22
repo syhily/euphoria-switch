@@ -1,3 +1,9 @@
+import { chainContinuousActive, chainPendingItems, updateChainActiveScene } from './chains.js';
+import { deliveryEntries, preview } from './delivery.js';
+import { closeInspector, inspect } from './inspector.js';
+import { change, choicesFor, filteredScenes, library, notify, patch, refreshEntries, sceneById, selectScene, state, visibleEntries } from './review.js';
+import { groupEntries, inspectTab, pinned, remember, selectKey, selectedKey, setSelectedKey } from './workbench.js';
+
 let readingTargets = new Set();
 
 function readingGroups(scene, targets) {
@@ -52,8 +58,8 @@ function pending(step=1) {
   const tab=pinned && inspectTab;
   remember();
   if (scene!==current) selectScene(scene.id);
-  if (state.reviewMode==='game' || !entryNodes.has(next.key)) {
-    selectedKey=next.key;
+  if (state.reviewMode==='game') {
+    setSelectedKey(next.key);
     refreshEntries();
   }
   selectKey(next.key,true);
@@ -69,3 +75,16 @@ function deferEntry(key) {
   change(defer?'暂缓本句':'恢复本句',[patch('deferred',key,defer?new Date().toISOString():null)]);
   if (defer) pending();
 }
+
+function setReadingTargets(value) {
+  readingTargets = value;
+}
+
+export {
+  deferEntry,
+  pending,
+  queueEntries,
+  readingGroups,
+  readingTargets,
+  setReadingTargets,
+};

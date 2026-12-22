@@ -1,3 +1,8 @@
+import { currentText } from './inspector.js';
+import { locate, sourceLink } from './notebook.js';
+import { $, button, change, element, makeCitation, patch, review, state } from './review.js';
+import { dynamicAddresses } from './workbench.js';
+
 function revisionList() {
   const panel=$('rule-review');
   const rows=Object.entries(state.ruleReview);
@@ -57,3 +62,8 @@ function revisionDetails(body,entry,paragraph) {
     body.append(details);
   }
 }
+
+export {
+  revisionDetails,
+  revisionList,
+};

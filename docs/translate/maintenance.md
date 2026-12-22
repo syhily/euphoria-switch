@@ -73,7 +73,7 @@
 
 ## 提交前校验
 
-安装 [pre-commit](https://pre-commit.com)（`brew install pre-commit` 或 `pipx install pre-commit`）后，每次克隆执行一次 `pre-commit install` 启用提交钩子；钩子定义在仓库根目录的 `.pre-commit-config.yaml`。从仓库根目录运行以下命令：
+安装 [pre-commit](https://pre-commit.com)（`brew install pre-commit` 或 `pipx install pre-commit`）后，每次克隆执行一次 `pre-commit install` 启用提交钩子；钩子定义在仓库根目录的 `.pre-commit-config.yaml`。其中 `translation-contracts` 钩子调用 `tools/build/yu-translate-cli.sh rules --check --strict --staged`：脚本复用 `--profile fast` 的 `target/fast/yu-translate`（缺失或工具源码更新时才构建），因此日常提交直接运行优化构建，不需要每次重编 `target/debug/` 版本。从仓库根目录运行以下命令：
 
 | 检查范围 | 命令 |
 | --- | --- |
@@ -86,3 +86,12 @@
 提交钩子只对暂存了 `docs/translate/contracts/*.md` 的提交运行 `rules --check --strict --staged`（读取 Git 暂存区内容，与 HEAD 对比新增的译文阻断项和跨条落点检查；落点条目未改但源片段改动时也会重查落点）。因此工作区全稿中早已存在的违规不会被 `--staged` 报出；若要清理全稿存量违规，请运行不带 `--staged` 的 `yu-translate rules --check --strict` 或 `yu-translate qa --strict`。删除规则、降低等级或调整豁免时，核对列出的新旧内容，确认后把提示给出的 `YU_TRANSLATE_CONFIRM=确认码` 放在本次 `git commit` 命令前。结构错误及新增违规须修复并重新暂存。
 
 改完契约后，按[处理规范变更](yu-translate.md#处理规范变更)复核受影响的译文。
+
+修改译文后若要同步契约里的引文，可使用两类工具（见[显式引文标记同步](yu-translate.md#显式引文标记同步)与 `yu-translate routes --help`）：
+
+1. `scenes.md` 的「人物线连读」节点说明若带「本节点区间（首句…末句…）」后缀，运行 `yu-translate routes --fix-note-quotes` 自动按现稿区间首末句刷新。运行 `yu-translate routes` 时也会顺带打印非阻断的节点说明检查提示（跨线跳转疑似冲突、线路自称不符、首尾引文过时），这些提示不影响 `routes` 的返回码。
+2. 其他散文中的精确引文，可包上 HTML 注释标记，然后运行 `yu-translate quotes` 核对、或 `yu-translate quotes --write` 自动同步（围栏代码块内的示例文本会被工具忽略）：
+
+   ```markdown
+   <!-- yu:q s375:pc56 -->「菜月：“‘声音’说过，房间里只能进两个人，一个一个轮着进也不行……”」<!-- /yu:q -->
+   ```没有标记的引号文字（术语名、概念概括、反面示例）工具不做猜测性比对，以免误报。

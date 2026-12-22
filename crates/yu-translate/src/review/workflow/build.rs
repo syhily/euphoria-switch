@@ -280,7 +280,7 @@ impl Review {
         progress::stage("restoring session progress");
         store.restore(&mut public, &docs, &scenes)?;
         progress::stage("rendering page");
-        let page = render::html(&public)?;
+        let page = render::html(&public, opt.offline)?;
         storage::write(&opt.output, Some(&page))?;
         let took = progress::seconds().map_or_default(|secs| format!(" (took {secs:.1}s)"));
         println!(

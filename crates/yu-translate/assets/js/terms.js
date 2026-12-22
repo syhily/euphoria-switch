@@ -1,3 +1,9 @@
+import { currentText } from './inspector.js';
+import { sourceLink } from './notebook.js';
+import { verdict } from './proof.js';
+import { button, docFor, element, makeCitation, review } from './review.js';
+import { originalCards } from './workbench.js';
+
 function termGuide(node,entry,editor) {
   const cards=(originalCards.get(entry.key)||entry.constraints).filter(c=>c.source && c.level && c.level!=='hard' && entry.japanese.includes(c.source));
   if (!cards.length) return;
@@ -35,3 +41,7 @@ function termGuide(node,entry,editor) {
   if(editor) node.append(box);
   else {node.querySelector('.jp').replaceWith(jp);node.append(box);}
 }
+
+export {
+  termGuide,
+};

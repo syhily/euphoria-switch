@@ -25,9 +25,9 @@
 .entry[data-review-state] ins { background:var(--ins-state-bg); color:var(--ins-state-ink); }
 :root[data-highlight="关闭"] .entry[data-review-state] :is(ins,del), body.plain .entry[data-review-state] :is(ins,del) { color:inherit; background:transparent; text-decoration:none; }
 body.plain .entry[data-review-state] { background:transparent; box-shadow:none; }
-.part[data-part-state="pending"] { background:color-mix(in oklab, var(--pending-bg-active) 72%, transparent); border-radius:.2rem; }
-.part[data-part-state="done"] { background:color-mix(in oklab, var(--done-bg-active) 78%, transparent); border-radius:.2rem; }
-.result-tag { display:inline-block; margin-inline-end:.38rem; padding:0 .34rem; border-radius:.24rem; font-size:.72rem; line-height:1.45; font-weight:600; vertical-align:.08em; }
+.part[data-part-state="pending"] { background:color-mix(in oklab, var(--pending-bg-active) 72%, transparent); border-radius: 4px; }
+.part[data-part-state="done"] { background:color-mix(in oklab, var(--done-bg-active) 78%, transparent); border-radius: 4px; }
+.result-tag { display:inline-block; margin-inline-end:.38rem; padding:0 .34rem; border-radius: 4px; font-size:.72rem; line-height:1.45; font-weight:600; vertical-align:.08em; }
 .custom-tag { background:var(--tag-custom-bg); color:var(--tag-custom-ink); }
 .adopt-tag { background:var(--tag-adopt-bg); color:var(--tag-adopt-ink); }
 .keep-tag { background:var(--tag-keep-bg); color:var(--tag-keep-ink); }
@@ -49,7 +49,7 @@ body[data-review-mode="blind"] .side { background:transparent; color:inherit; }
 .part.context-only.active-part { color:inherit; }
 .pr-status { display:block; color:var(--accent); white-space:normal; font-size:.7rem; }
 .pr-feedback textarea { display:block; width:100%; margin-block:.45rem; }
-.pr-destinations { display:flex; align-items:center; flex-wrap:wrap; gap:.3rem .9rem; margin:0; padding:.25rem .65rem; border:1px solid var(--line); border-radius:.4rem; }
+.pr-destinations { display:flex; align-items:center; flex-wrap:wrap; gap:.3rem .9rem; margin:0; padding:.25rem .65rem; border:1px solid var(--line); border-radius: 4px; }
 .pr-destinations legend { padding-inline:.25rem; font-size:.8rem; color:var(--muted); }
 .pr-destinations label { display:inline-flex; align-items:center; gap:.3rem; min-height:2.1rem; }
 @media (pointer:coarse) { .pr-destinations label { min-height:3rem; } }

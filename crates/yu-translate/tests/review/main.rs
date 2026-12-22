@@ -1,5 +1,6 @@
 mod build;
 mod documents;
+mod frontend;
 mod guides;
 mod layout;
 mod pr_review;

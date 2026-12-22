@@ -1,14 +1,42 @@
+import { bindRouteLines, chainBatchVisible, chainBuildModel, chainContinuousActive, chainGoToScene, chainSceneOrder, currentRouteLine, exitRouteMode, refreshChainBatchBar, refreshChainHeader, renderChainScene, routeModeActive, syncRouteChrome, updateChainActiveScene, updateRouteSummaryText } from './chains.js';
+import { batch, bindDelivery, canBatch, deliveryEntries, drawHeadings, preview, previewRequest, setPreview, setPreviewRequest } from './delivery.js';
+import { appendSceneGuides, guideText, lineAddress, renderBrief, sceneGuides } from './guidance.js';
+import { checkChoice, closeInspector, currentText, initializeCorpus, inspect, recount } from './inspector.js';
+import { bindLayout, resetLayout } from './layout.js';
+import { TranslationLibrary } from './library.js';
+import { bindNotebook, bookGroups, bookWrites, conflictByText, desk, persistBook, refreshDesk, sourceLink } from './notebook.js';
+import { openRisks, riskGroup, riskInbox, sceneStatus, verdict } from './proof.js';
+import { bindProposal, hasTargetDelta, prTarget, proposalDeltaCounts, updateProposalTarget } from './proposals.js';
+import { gameReader, preflight, renderPasses, withRechecks } from './quality.js';
+import { pending, readingGroups } from './reading.js';
+import { bindRecovery, requireSync } from './recovery.js';
+import { revisionList } from './revisions.js';
+import { VirtualList } from './vlist.js';
+import { voicePanel } from './voices.js';
+import { bindWorkspace, inspectTab, keys, originalCards, paragraph, post, prefs, remember, saveProject, selectKey, selectedKey, setSyncReady, setZen, syncChain, syncTimer } from './workbench.js';
+
 const $ = id => document.getElementById(id);
+
 const review = JSON.parse($("review-data").textContent);
+
 const storageKey = `translation-review:${review.reviewId}`;
+
 const tabs = [...document.querySelectorAll('[role="tab"]')];
+
 const panel = $("scene-panel");
+
 const entriesNode = $("entries");
+
 const jump = $("scene-jump");
+
 const message = $("commit-message");
+
 const offline = location.protocol === "file:";
+
 const entryNodes = new Map();
+
 const sceneById = new Map(review.scenes.map(scene => [scene.id, scene]));
+
 const stages = [...new Set(review.scenes.map(scene => scene.stage))];
 
 const state = {
@@ -17,16 +45,10 @@ const state = {
   constraintFilter: "all", activeBlock: null, diffOnly: false, query: "", routeLine: "", routeContinuous: true,
   message: review.pr ? `chore(translate): review PR #${review.pr.number}` : "chore(translate): review translations"
 };
-Object.assign(state, { checks: {}, syncRevision: review.sessionRevision }, review.resume, review.notebook);
-const library = new TranslationLibrary(review.corpus, review.scenes);
-let busy = false;
 
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey));
-  if (saved && saved.reviewId === review.reviewId) Object.assign(state, saved);
-} catch (error) {
-  $("save-indicator").textContent = "草稿读取失败";
-}
+const library = new TranslationLibrary(review.corpus, review.scenes);
+
+let busy = false;
 
 function notify(text, error = false) {
   $("status").textContent = error ? "" : text;
@@ -62,9 +84,9 @@ function change(label, patches, redraw = true, origin = null) {
   }
   if (changes.some(([group])=>group==='choices')) {
     if (changes.some(([group,,,value])=>group==='choices' && isCustomChoice(value))) state.right='adopted';
-    previewRequest++;
+    setPreviewRequest(previewRequest + 1);
     if (state.reviewMode === 'delivery') state.reviewMode = review.pr ? 'proposal' : 'compare';
-    preview=null;
+    setPreview(null);
   }
   const action = { label, changes, scene: state.activeScene };
   applyChanges(action, true);
@@ -110,7 +132,7 @@ function travel(forward) {
     }
     if (!action.disk) {
       if (state.reviewMode === 'delivery') state.reviewMode = review.pr ? 'proposal' : 'compare';
-      previewRequest++;
+      setPreviewRequest(previewRequest + 1);
       applyChanges(action, forward);
     }
     (forward ? state.past : state.future).push(from.pop());
@@ -528,14 +550,138 @@ function visibleEntries(scene) {
   return scene.entries.filter((entry, index) => (!state.diffOnly || entry.changed) && matchesSearch(scene, entry) && matchesConstraint(entry, index, scene));
 }
 
-function refreshEntries() {
+let lastSingleSceneSig = "";
+
+function groupForKeyInList(groups, key) {
+  for (const g of groups) if (g.some(e => e.key === key)) return g;
+  return null;
+}
+
+function refreshPatchedRows(action) {
+  if (!action || !Array.isArray(action.changes) || !action.changes.length) return false;
+  const allowed = new Set(["choices", "provenance", "deferred", "flags", "locks", "notes", "approved"]);
+  if (!action.changes.every(([g]) => allowed.has(g))) return false;
+  const touched = new Map();
+  for (const [g, key] of action.changes) {
+    if (g !== "provenance") {
+      const ref = library.entries.get(key);
+      if (ref) touched.set(ref.scene.id, ref.scene);
+    }
+  }
+  if (!touched.size) return true;
+
+  const renderSingle = !chainContinuousActive() && VirtualList.isActive();
+  if (!chainContinuousActive() && !renderSingle && !entryNodes.size) return false;
+
+  const singleScene = !chainContinuousActive() ? sceneById.get(state.activeScene) : null;
+  const singleVisible = singleScene && !renderSingle ? visibleEntries(singleScene) : null;
+  const singleGroups = singleVisible ? readingGroups(singleScene, singleVisible) : null;
+
+  for (const [sid, scene] of touched) {
+    const keys = action.changes.filter(([, k]) => library.entries.get(k)?.scene?.id === sid).map(([, k]) => k);
+    for (const key of keys) {
+      let node = entryNodes.get(key);
+      if (!node && VirtualList.isActive()) node = null;
+      if (!node || !node.isConnected) continue;
+      if (chainContinuousActive() && !node.querySelector(`.part[data-key="${CSS.escape(key)}"]`)) continue;
+      let group = singleGroups ? groupForKeyInList(singleGroups, key) : null;
+      if (!group) {
+        if (VirtualList.isActive()) {
+          const items = VirtualList.items();
+          for (const it of items) {
+            if (it.kind === "group" && it.group.some(e => e.key === key)) { group = it.group; break; }
+          }
+        }
+        if (!group) group = (library.entries.get(key)?.paragraph || [library.entries.get(key).entry]);
+      }
+      const owner = library.entries.get(key)?.scene || scene;
+      const fresh = paragraph(owner, group);
+      const idx = node.dataset.vi;
+      if (idx !== undefined) fresh.dataset.vi = idx;
+      for (const e of group) entryNodes.set(e.key, fresh);
+      node.replaceWith(fresh);
+    }
+  }
+
+  for (const node of entriesNode.querySelectorAll(".entry.current")) node.classList.remove("current");
+  for (const lbl of entriesNode.querySelectorAll(".line-number.active-line")) lbl.classList.remove("active-line");
+  const sel = entryNodes.get(selectedKey);
+  if (sel) {
+    sel.classList.add("current");
+    for (const part of sel.querySelectorAll(".part")) part.classList.toggle("active-part", part.dataset.key === selectedKey);
+    for (const label of sel.querySelectorAll(".line-number")) {
+      label.classList.toggle("active-line", (label.dataset.keys || "").split(" ").includes(selectedKey));
+    }
+  }
+  if (chainContinuousActive()) {
+    const filterActive = state.diffOnly || state.constraintFilter !== "all" || Boolean(state.query);
+    if (filterActive) return false;
+    const m = chainBuildModel();
+    refreshChainHeader(m);
+    refreshChainBatchBar(m);
+  }
+  updateProgress();
+  return true;
+}
+
+function refreshEntries(action) {
+  if (refreshPatchedRows(action)) return;
   if (chainContinuousActive()) {
     refreshDesk();
     drawHeadings();
-    renderChainScene();
+    renderChainScene({ preserveScroll: true });
     updateProgress();
     return;
   }
+  if (state.reviewMode !== "game") {
+    const wasSingle = VirtualList.isActive() && panel.dataset.vlistScene === state.activeScene;
+    refreshDesk();
+    if (panel.hidden) { updateProgress(); return; }
+    drawHeadings();
+    const visible = visibleEntries(sceneById.get(state.activeScene));
+    entryNodes.clear();
+    const groups = readingGroups(sceneById.get(state.activeScene), visible);
+    const items = groups.map(group => ({
+      kind: "group",
+      hKey: `s:${group[0].key}:${group.length}`,
+      sceneId: state.activeScene,
+      group,
+      render: () => paragraph(sceneById.get(state.activeScene), group),
+    }));
+    panel.dataset.vlistScene = state.activeScene;
+    if (items.length) {
+      const idx = VirtualList.isActive() && wasSingle ? items.findIndex(it => it.group.some(g => g.key === selectedKey)) : 0;
+      VirtualList.mount({
+        items,
+        startIndex: wasSingle ? 0 : 0,
+        onAfterRender: () => {
+          for (const node of entriesNode.querySelectorAll(".entry")) {
+            const on = Array.from(node.querySelectorAll(".part")).some(p => p.dataset.key === selectedKey);
+            node.classList.toggle("current", on);
+          }
+        },
+      });
+      if (wasSingle && state.cursor) VirtualList.ensureKeyMounted(state.cursor, "top");
+      if (inspectTab && entryNodes.has(selectedKey)) inspect(selectedKey, inspectTab);
+    } else {
+      VirtualList.unmount();
+      entriesNode.replaceChildren();
+      closeInspector();
+    }
+    $("empty-filter").hidden = visible.length > 0;
+    const scene = sceneById.get(state.activeScene);
+    const count = visible.filter(entry => entry.changed).length;
+    const eligible = visible.filter(e => e.initialChange && canBatch(scene, e, $("override").checked)).length;
+    $("scope").textContent = `${count} 条变更 · 可批选 ${eligible}`;
+    $("scene-old").disabled = $("scene-new").disabled = !eligible || state.reviewMode === "delivery";
+    $("scene-clear").disabled = state.reviewMode === "blind" || !$("override").checked || !count || state.reviewMode === "delivery";
+    for (const base of ["old", "new"]) $("scene-" + base).textContent = ($("override").checked ? "覆盖为" : "剩余选") + baseLabel(base);
+    updateProgress();
+    return;
+  }
+  VirtualList.unmount();
+  delete panel.dataset.vlistScene;
+
   const scene = sceneById.get(state.activeScene);
   refreshDesk();
   if (panel.hidden || !scene) { updateProgress(); return; }
@@ -631,8 +777,7 @@ function applyFilters(revealTab = true) {
     button.setAttribute("aria-pressed", String(button.dataset.category === state.category));
   }
   $("stage-filter").value = state.stage;
-  $("route-line-filter").value = state.routeLine || "";
-  $("route-cont-check").checked = state.routeContinuous !== false;
+  $("workspace-mode").value = state.full ? "full" : "changes";
   const visibleScenes = filteredScenes();
   for (const scene of visibleScenes) {
     const tab = tabs.find(t => t.dataset.scene === scene.id);
@@ -640,6 +785,7 @@ function applyFilters(revealTab = true) {
   }
   const visibleIds = new Set(visibleScenes.map(scene => scene.id));
   for (const tab of tabs) tab.hidden = !visibleIds.has(tab.dataset.scene);
+  syncRouteChrome(visibleScenes);
   buildJump(visibleScenes);
   $("no-scenes").hidden = visibleScenes.length > 0;
   panel.hidden = visibleScenes.length === 0;
@@ -655,7 +801,7 @@ function applyFilters(revealTab = true) {
     renderScene(sceneById.get(activeId));
     updateProgress();
   } else {
-    selectScene(activeId, false, revealTab);
+    selectScene(activeId, false, !routeModeActive() && revealTab);
   }
   updateRouteSummaryText();
 }
@@ -703,25 +849,7 @@ function showPanel(id, expanded) {
   control.setAttribute("aria-expanded", String(expanded));
 }
 
-for (const id of ["toggle-nav", "toggle-guide", "toggle-filters", "toggle-write"]) {
-  const control = $(id);
-  control.onclick = () => {
-    setZen(false);
-    if (id === 'toggle-nav' && inspectTab && matchMedia('(max-width:82rem)').matches) {
-      closeInspector();
-      showPanel(id,true);
-      if (narrow.matches) window.scrollTo(0,0);
-      return;
-    }
-    const expanded = control.getAttribute("aria-expanded") !== "true";
-    showPanel(id, expanded);
-    if (id === "toggle-write" && expanded) preflight();
-    if (expanded && (id === "toggle-write" || id === "toggle-nav" && narrow.matches)) window.scrollTo(0, 0);
-  };
-}
 const narrow = window.matchMedia("(max-width: 60rem)");
-showPanel("toggle-nav", !narrow.matches);
-narrow.addEventListener("change", () => showPanel("toggle-nav", !narrow.matches));
 
 function goToScene(id) {
   remember();
@@ -734,39 +862,7 @@ function goToScene(id) {
   if (narrow.matches) showPanel("toggle-nav", false);
   $("scene-title").scrollIntoView({ block: "start" });
 }
-for (const tab of tabs) {
-  const scene = sceneById.get(tab.dataset.scene);
-  const progress = element("progress");
-  progress.max = scene.changeCount;
-  progress.setAttribute("aria-label", `${scene.id} 进度`);
-  const {lead} = sceneGuides(scene);
-  const keyScene = lead && ['key','emotion'].includes(lead.kind);
-  tab.append(element("span", "sample", keyScene ? lead.title : scene.sample || scene.stage), progress);
-  if (keyScene) tab.title = `${lead.title} · ${lead.excerpt}`;
-  tab.addEventListener("click", () => goToScene(scene.id));
-  tab.addEventListener("keydown", event => {
-    const visible = tabs.filter(t => !t.hidden);
-    const idx = visible.indexOf(tab);
-    const to = { ArrowDown: idx + 1, ArrowRight: idx + 1, ArrowLeft: idx - 1, ArrowUp: idx - 1, Home: 0, End: visible.length - 1 }[event.key];
-    if (to === undefined) return;
-    event.preventDefault();
-    selectScene(visible[(to + visible.length) % visible.length].dataset.scene, true);
-  });
-}
-for (const stage of stages) $("stage-filter").append(new Option(stage, stage));
-$("category-count-all").textContent = review.scenes.length;
-$("category-count-h").textContent = review.scenes.filter(s => s.hReview).length;
-$("category-count-non-h").textContent = review.scenes.filter(s => !s.hReview).length;
-$("category-count-emotional").textContent = review.scenes.filter(s => s.emotional).length;
-for (const b of document.querySelectorAll("[data-category]")) b.onclick = () => { state.category = b.dataset.category; applyFilters(); };
-$("stage-filter").onchange = event => { state.stage = event.target.value; applyFilters(); };
-jump.onchange = () => goToScene(jump.value);
-$("search").value = state.query;
-$("search").oninput = event => {
-  state.query = event.target.value.trim().toLowerCase();
-  state.activeBlock = null;
-  applyFilters();
-};
+
 function clearFilters() {
   state.query = $("search").value = "";
   state.constraintFilter = "all";
@@ -774,32 +870,6 @@ function clearFilters() {
   state.diffOnly = false;
   applyFilters();
 }
-$("reset-search").onclick = () => { state.category = state.stage = "all"; state.routeLine = ""; if ($("route-line-filter")) $("route-line-filter").value = ""; clearFilters(); };
-$("clear-filter").onclick = clearFilters;
-for (const kind of ["old", "new", "clear"]) $("scene-" + kind).onclick = () => {
-  if (chainContinuousActive()) { chainBatchVisible(kind); return; }
-  const scene = sceneById.get(state.activeScene);
-  const visible=visibleEntries(scene);
-  if (kind==='clear') {
-    if ($('override').checked) setChoices(scene,visible.filter(e=>!state.locks[e.key]).map(e=>e.key),null);
-  } else batch(scene,visible,kind,$('override').checked);
-  $('override').checked=false;
-  refreshEntries();
-};
-$("diff-only").onchange = e => { state.diffOnly = e.target.checked; rerender(); };
-$("constraint-filter").onchange = e => { state.constraintFilter = e.target.value; applyFilters(); };
-$("clear-block").onclick = () => { state.activeBlock = null; rerender(); };
-$('deferred-list').onclick=()=>{
-    if (!Object.keys(state.deferred).length) {notify('按 D 暂缓当前条目');return;}
-    remember();state.full=true;$('workspace-mode').value='full';state.query=$('search').value='';
-    state.category=state.stage='all'; state.diffOnly=false;state.activeBlock=null;state.constraintFilter='deferred';
-    if (state.reviewMode === 'delivery') state.reviewMode = review.pr ? 'proposal' : 'compare';
-    applyFilters();
-  };
-$("next-pending").onclick = () => pending();
-$("undo").onclick = () => travel(false);
-$("redo").onclick = () => travel(true);
-document.addEventListener("keydown", keys);
 
 function refreshReview(reason = "") {
   if (busy || offline) return;
@@ -876,56 +946,212 @@ function send(commit, choices, done) {
     updateProgress();
   });
 }
-message.value = state.message;
-message.oninput = () => { state.message = message.value; saveState(); updateProgress(); };
-$("apply-button").onclick = () => send(false, Object.assign({}, state.choices));
-$("commit-review").onclick = () => send(true, state.choices);
-$("refresh-review").disabled = offline;
-$("refresh-review").onclick = () => refreshReview();
-review.constraints.modes.push({id:'blind',description:'按段随机交换两稿，点击片段或按 O / P 选择 A / B，选后揭示来源。'});
-review.constraints.modes.push({id:'focus',description:'连续阅读采用稿，点击一句对照各稿。'});
-bindProposal();
-if (offline) $("commit-context").textContent = "通过本机服务打开即可回写和提交";
-if (review.lastCommit) {
-  const link = $("commit-result");
-  link.hidden = false;
-  const last = review.lastCommit;
-  if (last.target === "sync" && review.pr) {
-    const base = review.pr.baseRefName;
-    if (last.local && last.source) link.textContent = `已同步 · ${base} ${last.local.slice(0, 7)} / PR ${last.source.slice(0, 7)}`;
-    else if (last.local) link.textContent = `已同步 · ${base} ${last.local.slice(0, 7)}（PR 已一致）`;
-    else if (last.source) link.textContent = `已同步 · PR ${last.source.slice(0, 7)}（${base} 已一致）`;
-    else link.textContent = `已同步 ${last.hash.slice(0, 12)}`;
-  } else {
-    link.textContent = `已提交 ${last.hash.slice(0, 12)}`;
-  }
-  if (last.url) {
-    link.href = last.url;
-    link.target = "_blank";
-    link.rel = "noopener";
+
+function setBusy(value) {
+  busy = value;
+}
+
+function initReviewState() {
+  Object.assign(state, { checks: {}, syncRevision: review.sessionRevision }, review.resume, review.notebook);
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    if (saved && saved.reviewId === review.reviewId) Object.assign(state, saved);
+  } catch (error) {
+    $("save-indicator").textContent = "草稿读取失败";
   }
 }
-bindDelivery();
-bindWorkspace();
-bindRecovery();
-bindLayout();
-$('risk-inbox').addEventListener('toggle',riskInbox);
-initializeCorpus();
-bindRouteLines();
-bindNotebook();
-if (review.scenes.length) {
-  applyFilters();
-  syncReady = true;
-  if (state.cursor) selectKey(state.cursor);
-  if (state.anchor && entryNodes.has(state.anchor.key)) {
-    const anchor = entryNodes.get(state.anchor.key);
-    window.scrollBy(0, anchor.getBoundingClientRect().top - state.anchor.top);
+
+function bindReviewEvents() {
+  for (const id of ["toggle-nav", "toggle-guide", "toggle-filters", "toggle-write"]) {
+    const control = $(id);
+    control.onclick = () => {
+      setZen(false);
+      if (id === 'toggle-nav' && inspectTab && matchMedia('(max-width:82rem)').matches) {
+        closeInspector();
+        showPanel(id,true);
+        if (narrow.matches) window.scrollTo(0,0);
+        return;
+      }
+      const expanded = control.getAttribute("aria-expanded") !== "true";
+      showPanel(id, expanded);
+      if (id === "toggle-write" && expanded) preflight();
+      if (expanded && (id === "toggle-write" || id === "toggle-nav" && narrow.matches)) window.scrollTo(0, 0);
+    };
   }
-  if (review.stale.length) notify(`已跳过外部变更的草稿：${review.stale.join('、')}`,true);
+  showPanel("toggle-nav", !narrow.matches);
+  narrow.addEventListener("change", () => showPanel("toggle-nav", !narrow.matches));
+  for (const tab of tabs) {
+    const scene = sceneById.get(tab.dataset.scene);
+    const progress = element("progress");
+    progress.max = scene.changeCount;
+    progress.setAttribute("aria-label", `${scene.id} 进度`);
+    const {lead} = sceneGuides(scene);
+    const keyScene = lead && ['key','emotion'].includes(lead.kind);
+    tab.append(element("span", "sample", keyScene ? lead.title : scene.sample || scene.stage), progress);
+    if (keyScene) tab.title = `${lead.title} · ${lead.excerpt}`;
+    tab.addEventListener("click", () => goToScene(scene.id));
+    tab.addEventListener("keydown", event => {
+      const visible = tabs.filter(t => !t.hidden);
+      const idx = visible.indexOf(tab);
+      const to = { ArrowDown: idx + 1, ArrowRight: idx + 1, ArrowLeft: idx - 1, ArrowUp: idx - 1, Home: 0, End: visible.length - 1 }[event.key];
+      if (to === undefined) return;
+      event.preventDefault();
+      selectScene(visible[(to + visible.length) % visible.length].dataset.scene, true);
+    });
+  }
+  for (const stage of stages) $("stage-filter").append(new Option(stage, stage));
+  $("category-count-all").textContent = review.scenes.length;
+  $("category-count-h").textContent = review.scenes.filter(s => s.hReview).length;
+  $("category-count-non-h").textContent = review.scenes.filter(s => !s.hReview).length;
+  $("category-count-emotional").textContent = review.scenes.filter(s => s.emotional).length;
+  for (const b of document.querySelectorAll("[data-category]")) b.onclick = () => { state.category = b.dataset.category; applyFilters(); };
+  $("stage-filter").onchange = event => { state.stage = event.target.value; applyFilters(); };
+  jump.onchange = () => goToScene(jump.value);
+  $("search").value = state.query;
+  $("search").oninput = event => {
+    state.query = event.target.value.trim().toLowerCase();
+    state.activeBlock = null;
+    applyFilters();
+  };
+  $("reset-search").onclick = () => { state.category = state.stage = "all"; exitRouteMode(); clearFilters(); };
+  $("clear-filter").onclick = clearFilters;
+  for (const kind of ["old", "new", "clear"]) $("scene-" + kind).onclick = () => {
+    if (chainContinuousActive()) { chainBatchVisible(kind); return; }
+    const scene = sceneById.get(state.activeScene);
+    const visible=visibleEntries(scene);
+    if (kind==='clear') {
+      if ($('override').checked) setChoices(scene,visible.filter(e=>!state.locks[e.key]).map(e=>e.key),null);
+    } else batch(scene,visible,kind,$('override').checked);
+    $('override').checked=false;
+    refreshEntries();
+  };
+  $("diff-only").onchange = e => { state.diffOnly = e.target.checked; rerender(); };
+  $("constraint-filter").onchange = e => { state.constraintFilter = e.target.value; applyFilters(); };
+  $("clear-block").onclick = () => { state.activeBlock = null; rerender(); };
+  $('deferred-list').onclick=()=>{
+      if (!Object.keys(state.deferred).length) {notify('按 D 暂缓当前条目');return;}
+      remember();state.full=true;$('workspace-mode').value='full';state.query=$('search').value='';
+      state.category=state.stage='all'; state.diffOnly=false;state.activeBlock=null;state.constraintFilter='deferred';
+      if (state.reviewMode === 'delivery') state.reviewMode = review.pr ? 'proposal' : 'compare';
+      applyFilters();
+    };
+  $("next-pending").onclick = () => pending();
+  $("undo").onclick = () => travel(false);
+  $("redo").onclick = () => travel(true);
+  document.addEventListener("keydown", keys);
+  message.value = state.message;
+  message.oninput = () => { state.message = message.value; saveState(); updateProgress(); };
+  $("apply-button").onclick = () => send(false, Object.assign({}, state.choices));
+  $("commit-review").onclick = () => send(true, state.choices);
+  $("refresh-review").disabled = offline;
+  $("refresh-review").onclick = () => refreshReview();
+  review.constraints.modes.push({id:'blind',description:'按段随机交换两稿，点击片段或按 O / P 选择 A / B，选后揭示来源。'});
+  review.constraints.modes.push({id:'focus',description:'连续阅读采用稿，点击一句对照各稿。'});
+  bindProposal();
+  if (offline) $("commit-context").textContent = "通过本机服务打开即可回写和提交";
+  if (review.lastCommit) {
+    const link = $("commit-result");
+    link.hidden = false;
+    const last = review.lastCommit;
+    if (last.target === "sync" && review.pr) {
+      const base = review.pr.baseRefName;
+      if (last.local && last.source) link.textContent = `已同步 · ${base} ${last.local.slice(0, 7)} / PR ${last.source.slice(0, 7)}`;
+      else if (last.local) link.textContent = `已同步 · ${base} ${last.local.slice(0, 7)}（PR 已一致）`;
+      else if (last.source) link.textContent = `已同步 · PR ${last.source.slice(0, 7)}（${base} 已一致）`;
+      else link.textContent = `已同步 ${last.hash.slice(0, 12)}`;
+    } else {
+      link.textContent = `已提交 ${last.hash.slice(0, 12)}`;
+    }
+    if (last.url) {
+      link.href = last.url;
+      link.target = "_blank";
+      link.rel = "noopener";
+    }
+  }
+  bindDelivery();
+  bindWorkspace();
+  bindRecovery();
+  bindLayout();
+  $('risk-inbox').addEventListener('toggle',riskInbox);
+  initializeCorpus();
+  bindRouteLines();
+  bindNotebook();
+  if (review.scenes.length) {
+    applyFilters();
+    setSyncReady(true);
+    if (chainContinuousActive() && review.initialRoute === state.routeLine) {
+      const firstSection = entriesNode.querySelector(".route-chapter");
+      if (firstSection) firstSection.scrollIntoView({ block: "start" });
+    } else {
+      if (state.cursor && VirtualList.isActive()) VirtualList.ensureKeyMounted(state.cursor, "center");
+      if (state.cursor) selectKey(state.cursor);
+      if (state.anchor && entryNodes.has(state.anchor.key)) {
+        const anchor = entryNodes.get(state.anchor.key);
+        window.scrollBy(0, anchor.getBoundingClientRect().top - state.anchor.top);
+      }
+    }
+    if (review.stale.length) notify(`已跳过外部变更的草稿：${review.stale.join('、')}`,true);
+  }
+  else {
+    $("review-complete").hidden = false;
+    panel.hidden = true;
+    $("next-pending").disabled = true;
+    updateProgress();
+  }
 }
-else {
-  $("review-complete").hidden = false;
-  panel.hidden = true;
-  $("next-pending").disabled = true;
-  updateProgress();
-}
+
+export {
+  $,
+  activeIssue,
+  appendDiff,
+  applyFilters,
+  baseLabel,
+  bindReviewEvents,
+  busy,
+  button,
+  change,
+  choiceLabel,
+  choicesFor,
+  clearFilters,
+  contains,
+  docFor,
+  element,
+  entriesNode,
+  entryNodes,
+  filteredScenes,
+  finalText,
+  initReviewState,
+  isCustomChoice,
+  isResolvedIssue,
+  jump,
+  library,
+  makeCitation,
+  makeConstraintDetails,
+  makeSourceDetails,
+  matchesConstraint,
+  matchesSearch,
+  narrow,
+  notify,
+  offline,
+  panel,
+  patch,
+  refreshEntries,
+  refreshReview,
+  renderScene,
+  renderSceneConstraints,
+  rerender,
+  review,
+  reviewedCount,
+  saveState,
+  sceneById,
+  selectScene,
+  setBusy,
+  setChoices,
+  showPanel,
+  state,
+  storageKey,
+  tabs,
+  travel,
+  updateProgress,
+  visibleEntries,
+};

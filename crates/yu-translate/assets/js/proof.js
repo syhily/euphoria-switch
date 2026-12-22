@@ -1,18 +1,29 @@
+import { currentText, inspect, speakerOf } from './inspector.js';
+import { conflictByText, desk, locate, sourceLink } from './notebook.js';
+import { queueEntries } from './reading.js';
+import { $, activeIssue, applyFilters, button, change, choicesFor, contains, element, finalText, isCustomChoice, isResolvedIssue, library, patch, review, saveState, selectScene, state } from './review.js';
+import { prefs, qaCache, remember, selectKey } from './workbench.js';
+
 let noteSelection = null;
+
 function notesFor(key) {
   const saved = state.notes[key];
   return Array.isArray(saved) ? saved : saved ? [saved] : [];
 }
+
 function allNotes() {
   const result = [];
   for (const key of Object.keys(state.notes)) for (const note of notesFor(key)) result.push([key,note]);
   return result;
 }
+
 function notePending(key,note) {
   const ref=library.entries.get(key);
   return !note.done || Boolean(ref && (currentText(key)!==note.cn || ref.entry.japanese!==note.jp));
 }
+
 function openNotes(key) { return notesFor(key).filter(note=>notePending(key,note)); }
+
 function updateNote(key,old,next) {
   const notes=notesFor(key).slice();
   if (old) {
@@ -24,6 +35,7 @@ function updateNote(key,old,next) {
   if (state.drafts[`note:${key}`]) changes.push(patch('drafts',`note:${key}`,null));
   change(`${key} · 更新批注`,changes);
 }
+
 function noteCard(key,note) {
   const card=element('article','desk-card');
   const pending=notePending(key,note);
@@ -44,6 +56,7 @@ function noteCard(key,note) {
   card.append(button('删除',()=>updateNote(key,note,null)));
   return card;
 }
+
 function makeAnnotation(scene,entry,arg) {
   const key=entry.key, saved=typeof arg==='object'?arg:null;
   const draftKey=`note:${key}`;
@@ -80,6 +93,7 @@ function verdict(entry,card,text) {
   if (text===entry.after) return card.afterVerdict || '未命中';
   return '待校验';
 }
+
 function quantities(text) {
   const digit='零一二三四五六七八九';
   function number(token) {
@@ -98,7 +112,9 @@ function quantities(text) {
   });
   return result.sort().join('、');
 }
+
 const riskCache=new WeakMap();
+
 function risks(entry,text) {
   if (text==null || !entry.japanese) return [];
   const cached=riskCache.get(entry);
@@ -129,16 +145,20 @@ function risks(entry,text) {
   riskCache.set(entry,{text,prev,cards:entry.constraints,items});
   return items;
 }
+
 function riskGroup(message) {
   return message.split(/[：·]/)[0].trim() + (message.startsWith('复核：') ? ' · '+message.slice(3).split(' →')[0] : '');
 }
+
 function checkedRisk(entry,message) {
   const item=state.riskChecks[entry.key]?.[message];
   return item?.text===currentText(entry.key) && item?.jp===entry.japanese ? item : null;
 }
+
 function openRisks(entry) {
   return risks(entry,currentText(entry.key)).filter(message=>!checkedRisk(entry,message));
 }
+
 function riskDetails(entry) {
   const area=element('div','risk-details');
   const text=currentText(entry.key);
@@ -162,6 +182,7 @@ function riskDetails(entry) {
   }
   return area;
 }
+
 function riskInbox() {
   const list=$('risk-groups');list.replaceChildren();
   if (!$('risk-inbox').open) return;
@@ -210,11 +231,13 @@ function routeOf(key) {
   const ref=library.entries.get(key);
   return ref ? ref.scene.route : review.routes[key.split(':')[1]] || '';
 }
+
 function memoryAllowed(key) {
   const kind=speakerOf(key)?'对白':'旁白';
   return (!prefs.memoryType || prefs.memoryType==='全部类型' || prefs.memoryType===kind) &&
     (!prefs.memoryRoute || prefs.memoryRoute==='全部路线' || prefs.memoryRoute===routeOf(key));
 }
+
 function memoryFilters(container,refresh) {
   const routes=[...new Set(Object.values(review.routes).concat(review.scenes.map(s=>s.route)).filter(Boolean))];
   const controls=element('div','memory-options');
@@ -228,3 +251,27 @@ function memoryFilters(container,refresh) {
   }
   container.append(controls);
 }
+
+function setNoteSelection(value) {
+  noteSelection = value;
+}
+
+export {
+  allNotes,
+  makeAnnotation,
+  memoryAllowed,
+  memoryFilters,
+  noteCard,
+  notePending,
+  notesFor,
+  openNotes,
+  openRisks,
+  riskDetails,
+  riskGroup,
+  riskInbox,
+  risks,
+  routeOf,
+  sceneStatus,
+  setNoteSelection,
+  verdict,
+};

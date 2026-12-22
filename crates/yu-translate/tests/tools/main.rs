@@ -1,5 +1,6 @@
 mod qa;
 mod support;
+mod sync;
 
 pub(crate) use support::*;
 

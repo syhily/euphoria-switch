@@ -1,9 +1,24 @@
+import { chainContinuousActive, chainNodeContainsKey, currentRouteLine, exitRouteMode, renderChainScene, routeModeActive, setRouteContinuous, updateChainActiveScene } from './chains.js';
+import { diffText } from './delivery.js';
+import { closeInspector, contextFor, inspect } from './inspector.js';
+import { allNotes, memoryAllowed, memoryFilters, noteCard, notePending } from './proof.js';
+import { addVariants } from './quality.js';
+import { $, applyFilters, button, change, element, entryNodes, finalText, library, offline, patch, review, saveState, selectScene, setChoices, showPanel, state, updateProgress } from './review.js';
+import { VirtualList } from './vlist.js';
+import { prefs, remember, selectKey, selectedKey } from './workbench.js';
+
 const bookGroups = ["notes", "approved", "accepted"];
+
 let savingBook = Promise.resolve();
+
 let bookWrites = 0;
+
 let conflicts = [];
+
 let conflictByText = new Map();
+
 let desk = "";
+
 let pageSize = 20;
 
 function persistBook(action) {
@@ -36,13 +51,21 @@ function locate(key, annotate = false) {
   const ref = library.entries.get(key);
   if (!ref) return;
   remember();
+  if (routeModeActive() && !currentRouteLine().nodes.some(n => n.sceneId === ref.scene.id)) {
+    exitRouteMode();
+  }
   if (chainContinuousActive() && currentRouteLine().nodes.some(n => n.sceneId === ref.scene.id)) {
     openDesk("");
     closeInspector();
     const line = currentRouteLine();
-    const order = chainSceneOrder(line);
-    if (!chainNodeContainsKey(line, key)) { state.routeContinuous = false; $("route-cont-check").checked = false; applyFilters(); selectScene(ref.scene.id); selectKey(key, true); inspect(key, annotate ? 'note' : 'source'); return; }
+    if (!chainNodeContainsKey(line, key)) { setRouteContinuous(false); selectScene(ref.scene.id); selectKey(key, true); inspect(key, annotate ? 'note' : 'source'); return; }
     updateChainActiveScene(ref.scene.id);
+    if (VirtualList.isActive()) {
+      VirtualList.ensureKeyMounted(key, 'center');
+      selectKey(key, false);
+      inspect(key, annotate ? 'note' : 'source');
+      return;
+    }
     let node = entryNodes.get(key);
     if (!node) { renderChainScene(); node = entryNodes.get(key); }
     if (node) {
@@ -62,7 +85,9 @@ function locate(key, annotate = false) {
   openDesk("");
   applyFilters();
   showPanel("toggle-guide", false);
+  if (VirtualList.isActive()) VirtualList.ensureKeyMounted(key, 'center');
   const node = entryNodes.get(key);
+  if (!node) return;
   node.focus({ preventScroll: true });
   inspect(key, annotate ? 'note' : 'source');
   requestAnimationFrame(() => {
@@ -239,3 +264,20 @@ function bindNotebook() {
   $("book-status").textContent = state.bookError || (offline ? "校勘簿仅存浏览器" : "");
   refreshDesk();
 }
+
+export {
+  bindNotebook,
+  bookGroups,
+  bookWrites,
+  conflictByText,
+  conflictCard,
+  conflicts,
+  desk,
+  locate,
+  makeMemory,
+  openDesk,
+  persistBook,
+  refreshDesk,
+  renderDesk,
+  sourceLink,
+};

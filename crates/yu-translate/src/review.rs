@@ -1,3 +1,4 @@
+mod bundle;
 mod contract;
 mod corpus;
 pub mod documents;
@@ -40,7 +41,7 @@ pub const AUX: [&str; 2] = [
 ];
 const HELP: &str = "yu-translate review [OPTIONS] [PATH ...]
   --full           review full manuscript (including unchanged scenes)
-  --route NAME     review a route line by name (loads all scenes of that route; list with `yu-translate routes`)
+  --route NAME     open review on a route line (all route-line scenes preloaded for switching; list with `yu-translate routes`)
   --base REV       comparison base, default HEAD
   --pr NUMBER      compare current manuscript with GitHub PR by key using local contracts
   --target MODE    sync (PR default: update main branch and PR), local (adopt locally only), source (push source branch only), feedback (GitHub review feedback)
@@ -57,6 +58,7 @@ pub struct Options {
     root: PathBuf,
     pub base: String,
     pub paths: Vec<String>,
+    pub extra_paths: Vec<String>,
     full: bool,
     pub output: PathBuf,
     host: String,
@@ -75,6 +77,7 @@ impl Options {
             project,
             base: "HEAD".into(),
             paths: vec![],
+            extra_paths: vec![],
             full: false,
             output: "target/review/git-review/index.html".into(),
             host: "127.0.0.1".into(),
@@ -185,6 +188,32 @@ fn now() -> Result<String> {
     Ok(time::OffsetDateTime::now_utc().format(&time::format_description::well_known::Rfc3339)?)
 }
 
+pub(crate) fn route_sids(docs: &documents::Index) -> std::collections::BTreeSet<u32> {
+    docs.routes_order
+        .iter()
+        .flat_map(|line| line.nodes.iter().map(|n| n.sid))
+        .collect()
+}
+
+pub(crate) fn ensure_route_paths(opt: &mut Options, docs: &documents::Index, route_name: Option<&str>) -> Result<()> {
+    let sids = route_sids(docs);
+    if let Some(name) = route_name {
+        docs.route_line(name)
+            .with_context(|| format!("unknown route line {name:?}; list with `yu-translate routes`"))?;
+    }
+    let mut extra = opt.extra_paths.clone();
+    for file in AUX {
+        extra.push(file.into());
+    }
+    for sid in sids {
+        extra.push(format!("{SCENES}/s{sid}.jsonl"));
+    }
+    extra.sort();
+    extra.dedup();
+    opt.extra_paths = extra;
+    Ok(())
+}
+
 pub(crate) fn expand_route_paths(opt: &mut Options) -> Result<()> {
     let Some(route_name) = opt.route.clone() else {
         return Ok(());
@@ -194,17 +223,7 @@ pub(crate) fn expand_route_paths(opt: &mut Options) -> Result<()> {
     } else {
         documents::Index::load(&opt.project)?
     };
-    let sids: std::collections::BTreeSet<u32> = docs
-        .route_line(&route_name)
-        .with_context(|| format!("unknown route line {route_name:?}; list with `yu-translate routes`"))?
-        .nodes
-        .iter()
-        .map(|n| n.sid)
-        .collect();
-    opt.paths.retain(|p| AUX.contains(&p.as_str()));
-    for sid in sids {
-        opt.paths.push(format!("{SCENES}/s{sid}.jsonl"));
-    }
+    ensure_route_paths(opt, &docs, Some(&route_name))?;
     opt.full = true;
     Ok(())
 }

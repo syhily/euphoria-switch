@@ -1,8 +1,18 @@
+import { blindBase } from './blind.js';
+import { closeInspector } from './inspector.js';
+import { openNotes } from './proof.js';
+import { prTarget, targetHead } from './proposals.js';
+import { requireSync } from './recovery.js';
+import { $, appendDiff, applyFilters, busy, button, choicesFor, clearFilters, element, finalText, isCustomChoice, notify, offline, panel, refreshEntries, refreshReview, rerender, review, saveState, sceneById, setBusy, setChoices, showPanel, state, updateProgress } from './review.js';
+import { post, prefs, saveProject, syncChain } from './workbench.js';
+
 const viewColumns = {
   compare: ['old','new'], original: ['jp','adopted'], triple: ['jp','old','adopted'], human: ['jp','human','adopted'],
   blind:['a','b'], focus:['final'], game: ['final'], final: ['final'], cold: ['final'], read: ['final'], voice: ['jp','adopted'], delivery: ['head','commit']
 };
+
 const columnNames = { a:'译文 A', b:'译文 B', human:'真人参考', old:'现有译稿', new:'工作稿', adopted:'当前采用稿', result:'最终改动', jp:'日文原文', head:'当前 HEAD', commit:'实际提交稿' };
+
 let preview = null, previewRequest = 0, deliverySide = 'local';
 
 function columns() {
@@ -21,30 +31,72 @@ function columns() {
   return cols;
 }
 
-function diffText(target, before, after, base) {
-  const a = Array.from(before || ''), b = Array.from(after || '');
-  if (before === after) { target.textContent = before; return; }
-  const values = base === 'old' ? a : b;
+const diffCache = new Map();
+
+function diffCachePut(key, htmlFrag) {
+  if (diffCache.size >= 4000) {
+    const first = diffCache.keys().next().value;
+    diffCache.delete(first);
+  }
+  diffCache.set(key, htmlFrag);
+}
+
+function buildDiffFragment(before, after, base) {
+  const frag = document.createDocumentFragment();
+  if (before === after || !after) { frag.append(document.createTextNode(after || '')); return frag; }
+  if (!before) { frag.append(element('ins', '', after)); return frag; }
+  const a = Array.from(before), b = Array.from(after);
+  let p = 0;
+  const lim = Math.min(a.length, b.length);
+  while (p < lim && a[p] === b[p]) p++;
+  if (p > 0) frag.append(document.createTextNode(a.slice(0, p).join('')));
+  let ea = a.length, eb = b.length;
+  while (ea > p && eb > p && a[ea - 1] === b[eb - 1]) { ea--; eb--; }
+  const sa = a.slice(p, ea), sb = b.slice(p, eb);
+  const target = document.createElement('span');
   const same = new Set();
-  if (a.length * b.length < 500000) {
-    const table = Array.from({length:a.length+1}, () => new Uint32Array(b.length+1));
-    for (let i=a.length-1;i>=0;i--) for (let j=b.length-1;j>=0;j--) {
-      table[i][j] = a[i] === b[j] ? table[i+1][j+1]+1 : Math.max(table[i+1][j],table[i][j+1]);
+  if (sa.length * sb.length < 120000) {
+    const table = Array.from({length:sa.length+1}, () => new Uint32Array(sb.length+1));
+    for (let i=sa.length-1;i>=0;i--) for (let j=sb.length-1;j>=0;j--) {
+      table[i][j] = sa[i] === sb[j] ? table[i+1][j+1]+1 : Math.max(table[i+1][j],table[i][j+1]);
     }
     let i=0,j=0;
-    while (i<a.length && j<b.length) {
-      if (a[i] === b[j]) { same.add(base === 'old' ? i : j); i++; j++; }
+    while (i<sa.length && j<sb.length) {
+      if (sa[i] === sb[j]) { same.add(base === 'old' ? i : j); i++; j++; }
       else if (table[i+1][j] >= table[i][j+1]) i++;
       else j++;
     }
   }
+  const values = base === 'old' ? sa : sb;
   for (let i=0;i<values.length;) {
     let end=i+1;
     while (end<values.length && same.has(i) === same.has(end)) end++;
     const text = values.slice(i,end).join('');
-    target.append(same.has(i) ? text : element(base === 'old' ? 'del' : 'ins','',text));
+    if (same.has(i) || i < end) {
+      if (same.has(i)) target.append(document.createTextNode(text));
+      else target.append(element(base === 'old' ? 'del' : 'ins', '', text));
+    }
     i=end;
   }
+  for (const ch of target.childNodes) frag.append(ch.cloneNode(true));
+  if (ea < a.length) frag.append(document.createTextNode(a.slice(ea).join('')));
+  return frag;
+}
+
+function diffText(target, before, after, base) {
+  before = before || '';
+  after = after || '';
+  if (before === after || !before || !after) {
+    if (base !== 'old' || !after) { target.textContent = after; return; }
+    if (!before) { target.append(element('ins', '', after)); return; }
+  }
+  const key = `${base}\u0000${before}\u0000${after}`;
+  let cached = diffCache.get(key);
+  if (!cached) {
+    cached = buildDiffFragment(before, after, base);
+    diffCachePut(key, cached);
+  }
+  target.append(cached.cloneNode(true));
 }
 
 function columnText(part,scene,e,base) {
@@ -78,6 +130,7 @@ function columnText(part,scene,e,base) {
   const side = base === 'old' || base === 'head' ? 'old' : 'new';
   const value = side === 'old' ? old : next;
   if (value == null) { part.append(element('span','missing-text',side === 'old' ? '（新增）' : '（删除）')); return; }
+  if (old === next || (side === 'old' && value === e.before && next === e.before)) { part.textContent = value; return; }
   if (old === e.before && next === e.after && e.diff) appendDiff(part,value,e.diff,side);
   else diffText(part,old,next,side);
 }
@@ -215,7 +268,7 @@ function finishScene() {
   const sid=state.activeScene;
   if (busy || offline) return;
   saveProject(true);
-  busy=true;
+  setBusy(true);
   document.querySelector('main').inert=true;
   const before=state.applied;
   syncChain.then(requireSync).then(()=>post('finish',{revision:state.syncRevision,previous:before,choices:state.choices,scene:sid})).then(result=>{
@@ -228,7 +281,7 @@ function finishScene() {
     notify(`${sid} 已恢复现有稿并结案，可撤销`);
     applyFilters();
   }).catch(error=>notify(error.message,true)).then(()=>{
-    busy=false;document.querySelector('main').inert=false;saveState();saveProject(true);updateProgress();
+    setBusy(false);document.querySelector('main').inert=false;saveState();saveProject(true);updateProgress();
   });
 }
 
@@ -246,3 +299,29 @@ function bindDelivery() {
   $('override').checked=false;
   $('finished-list').onclick=()=>{state.full=true;$('workspace-mode').value='full';clearFilters();};
 }
+
+function setPreview(value) {
+  preview = value;
+}
+
+function setPreviewRequest(value) {
+  previewRequest = value;
+}
+
+export {
+  batch,
+  bindDelivery,
+  canBatch,
+  columnNames,
+  columnText,
+  columns,
+  deliveryEntries,
+  diffText,
+  drawHeadings,
+  preview,
+  previewRequest,
+  setPreview,
+  setPreviewRequest,
+  setView,
+  viewColumns,
+};

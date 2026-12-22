@@ -25,7 +25,13 @@ pub(crate) fn collect_paths_and_snapshots(
     let skipped = vec![];
     let mut paths = git::paths(opt, base)?;
     paths.extend(store.paths());
-    let aux = opt.paths.iter().chain(&paths).any(|s| AUX.contains(&s.as_str()));
+    paths.extend(opt.extra_paths.iter().cloned());
+    let aux = opt
+        .paths
+        .iter()
+        .chain(&opt.extra_paths)
+        .chain(&paths)
+        .any(|s| AUX.contains(&s.as_str()));
     if aux {
         paths.extend(AUX.map(str::to_owned));
     }

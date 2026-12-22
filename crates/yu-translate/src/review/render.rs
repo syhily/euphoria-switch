@@ -5,39 +5,11 @@ use anyhow::Result;
 use anyhow::bail;
 use serde_json::Value;
 
+use super::bundle::inline_css;
+use super::bundle::js_modules_json;
+
 const TEMPLATE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/review.html"));
-macro_rules! bundle {($($file:literal),+) => {concat!($(include_str!(concat!("../../assets/",$file)),"\n"),+)}}
-const CSS: &str = bundle!(
-    "css/review.css",
-    "css/edition.css",
-    "css/workbench.css",
-    "css/delivery.css",
-    "css/guidance.css",
-    "css/theme.css"
-);
-const JS: &str = bundle!(
-    "js/record.js",
-    "js/recovery.js",
-    "js/layout.js",
-    "js/blind.js",
-    "js/reading.js",
-    "js/fusion.js",
-    "js/terms.js",
-    "js/library.js",
-    "js/notebook.js",
-    "js/workbench.js",
-    "js/inspector.js",
-    "js/related.js",
-    "js/quality.js",
-    "js/delivery.js",
-    "js/proof.js",
-    "js/guidance.js",
-    "js/voices.js",
-    "js/revisions.js",
-    "js/proposals.js",
-    "js/chains.js",
-    "js/review.js"
-);
+
 fn escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -46,7 +18,7 @@ fn escape(s: &str) -> String {
         .replace('\'', "&#x27;")
 }
 
-pub(super) fn html(data: &Value) -> Result<Vec<u8>> {
+pub(super) fn html(data: &Value, offline: bool) -> Result<Vec<u8>> {
     let scenes = data["scenes"].as_array().context("missing scene list")?;
     let mut tabs = String::new();
     let mut total = 0;
@@ -70,15 +42,13 @@ pub(super) fn html(data: &Value) -> Result<Vec<u8>> {
             if i == 0 { 0 } else { -1 }
         )?;
     }
-    let mut page = String::with_capacity(CSS.len() + JS.len() + tabs.len() + TEMPLATE.len());
+    let mut page = String::with_capacity(TEMPLATE.len() + tabs.len() + 256_000);
     let mut rest = TEMPLATE;
     while let Some((prefix, tail)) = rest.split_once("{{") {
         page.push_str(prefix);
         let (name, next) = tail.split_once("}}").context("incomplete template marker")?;
         rest = next;
         match name {
-            "CSS" => page.push_str(CSS),
-            "JS" => page.push_str(JS),
             "DATA" => {
                 let mut bytes = ScriptSafe(page.into_bytes());
                 serde_json::to_writer(&mut bytes, data)?;
@@ -99,7 +69,58 @@ pub(super) fn html(data: &Value) -> Result<Vec<u8>> {
         }
     }
     page.push_str(rest);
+    if offline {
+        page = inline_page(&page);
+    }
     Ok(page.into_bytes())
+}
+
+fn inline_page(page: &str) -> String {
+    let css = inline_css().unwrap_or_default();
+    let with_style = page.replacen(
+        r#"<link rel="stylesheet" href="/assets/css/main.css">"#,
+        &format!("<style>\n{css}\n</style>"),
+        1,
+    );
+    let mut modules_json = String::new();
+    serde_json::to_writer(&mut ScriptSafeBuf(&mut modules_json), &js_modules_json()).unwrap_or_default();
+    let boot = format!(
+        r#"<script id="yu-modules" type="application/json">{modules_json}</script>
+<script>
+const sources = JSON.parse(document.getElementById("yu-modules").textContent);
+const names = Object.keys(sources);
+const urls = {{}};
+for (const name of names) {{
+  const code = sources[name].replace(/(["'])\.\/([A-Za-z0-9_-]+\.js)\1/g, "$1yu-mod/$2$1");
+  urls[name] = URL.createObjectURL(new Blob([code], {{ type: "text/javascript" }}));
+}}
+const mapEl = document.createElement("script");
+mapEl.type = "importmap";
+mapEl.textContent = JSON.stringify({{ imports: Object.fromEntries(names.map(name => ["yu-mod/" + name, urls[name]])) }});
+document.head.appendChild(mapEl);
+import(urls["main.js"]);
+</script>"#
+    );
+    with_style.replacen(r#"<script type="module" src="/assets/js/main.js"></script>"#, &boot, 1)
+}
+
+struct ScriptSafeBuf<'a>(&'a mut String);
+
+impl std::io::Write for ScriptSafeBuf<'_> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let text = std::str::from_utf8(buf).map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidData))?;
+        let escaped = text
+            .replace('&', r"\u0026")
+            .replace('<', r"\u003c")
+            .replace('>', r"\u003e")
+            .replace('\u{2028}', r"\u2028")
+            .replace('\u{2029}', r"\u2029");
+        self.0.push_str(&escaped);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 struct ScriptSafe(Vec<u8>);
@@ -130,5 +151,21 @@ impl std::io::Write for ScriptSafe {
     }
     fn flush(&mut self) -> std::io::Result<()> {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offline_html_inlines_style_and_native_module_map() {
+        let page = r#"<link rel="stylesheet" href="/assets/css/main.css">
+<script type="module" src="/assets/js/main.js"></script>"#;
+        let out = inline_page(page);
+        assert!(out.contains("<style>"));
+        assert!(out.contains(r#"id="yu-modules""#));
+        assert!(out.contains("importmap"));
+        assert!(!out.contains(r#"src="/assets/"#));
     }
 }

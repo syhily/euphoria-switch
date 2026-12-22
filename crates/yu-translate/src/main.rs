@@ -14,7 +14,8 @@ fn main() {
             }
         }
         Some(
-            "layout" | "validate" | "rules" | "sync-names" | "qa" | "split" | "merge" | "normalize" | "scan" | "routes",
+            "layout" | "validate" | "rules" | "sync-names" | "qa" | "split" | "merge" | "normalize" | "scan" | "routes"
+            | "quotes",
         ) => {
             let command = args.next().unwrap();
             match yu_translate::tools::run(&command, args) {

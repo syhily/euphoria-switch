@@ -50,6 +50,11 @@ pub fn handle(mut req: Request, review: &mut Review) {
                 return respond(req, 200, "text/html; charset=utf-8", &review.page);
             }
             "/api/status" => return json_response(req, 200, json!({"reviewId":review.id})),
+            _ if path.starts_with("/assets/") => {
+                if let Some((mime, body)) = super::bundle::asset(&path[8..]) {
+                    return respond(req, 200, mime, body.as_bytes());
+                }
+            }
             "/MiSans.ttf" | "/OPPOSans.ttf" | "/OPPOSerif.ttf" => {
                 if let Ok(bytes) = std::fs::read(review.opt.root.join("localization/fonts").join(&path[1..])) {
                     return respond(req, 200, "font/ttf", &bytes);

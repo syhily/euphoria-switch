@@ -1,3 +1,9 @@
+import { columnNames, previewRequest, setPreview, setPreviewRequest, viewColumns } from './delivery.js';
+import { currentText } from './inspector.js';
+import { allNotes, notePending } from './proof.js';
+import { $, applyFilters, button, choicesFor, element, library, offline, refreshEntries, review, saveState, state } from './review.js';
+import { post } from './workbench.js';
+
 function prTarget() {
   if (!review.pr) return 'local';
   if (review.pr.target === 'feedback') return 'feedback';
@@ -111,7 +117,7 @@ function bindProposal() {
       radio.onchange=()=>{
         state.prTarget=value;
         state.prTargetV2=true;
-        previewRequest++;preview=null;
+        setPreviewRequest(previewRequest + 1);setPreview(null);
         if (state.reviewMode==='delivery') state.reviewMode='proposal';
         saveState();updateProposalTarget();refreshEntries();
       };
@@ -163,3 +169,14 @@ function bindProposal() {
   form.append(event,fill,body,element('small','',`审校结论适用于整个 PR，包括 ${pr.excluded.length} 个范围外文件。仅发送以上正文。`),sendReview,status);
   $('preflight').before(form);
 }
+
+export {
+  bindProposal,
+  hasTargetDelta,
+  prTarget,
+  proposalDeltaCounts,
+  proposalDetails,
+  targetHead,
+  updateProposalTarget,
+  willCommit,
+};

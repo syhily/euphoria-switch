@@ -1,10 +1,31 @@
+import { blindBase } from './blind.js';
+import { chainContinuousActive, updateChainActiveScene } from './chains.js';
+import { columnNames, columnText, columns, preview } from './delivery.js';
+import { lineAddress } from './guidance.js';
+import { closeInspector, inspect } from './inspector.js';
+import { bookGroups, desk, openDesk, renderDesk } from './notebook.js';
+import { setNoteSelection } from './proof.js';
+import { renderPasses, showVoices } from './quality.js';
+import { deferEntry, pending, readingTargets } from './reading.js';
+import { setSyncFailure, setSyncPending, syncPending } from './recovery.js';
+import { $, activeIssue, applyFilters, baseLabel, busy, button, change, choicesFor, contains, element, entriesNode, entryNodes, isCustomChoice, isResolvedIssue, library, notify, offline, panel, patch, refreshEntries, rerender, review, saveState, sceneById, setChoices, showPanel, state, storageKey, travel } from './review.js';
+import { gsSyncSelects } from './select.js';
+import { VirtualList } from './vlist.js';
+
 const defaults = { numbering: 'global', size: 18, leading: 1.9, spacing: 10, width: 1360, face: '系统黑体', highlight: '柔和', theme: '浅色', auto: false, showJp: true, showHuman: false, columns: 34, lines: 4, gameFont: 'MiSans', gameSize: 20, gameWidth: 704, gameHeight: 100, gameLeading: 24, address: '', revealName: '遮蔽' };
+
 let prefs = Object.assign({}, defaults);
+
 let syncTimer, syncChain = Promise.resolve(), syncReady = false;
+
 let historyIndex = -1;
+
 const locations = [];
+
 let selectedKey = '', inspectTab = '', pinned = false;
+
 const qaCache = new Map();
+
 const originalCards = new Map();
 
 function dynamicAddresses() {
@@ -34,7 +55,7 @@ function post(route, payload) {
 function saveProject(now = false) {
   if (offline || !syncReady || busy) return syncChain;
   clearTimeout(syncTimer);
-  const pending=++syncPending;
+  const pending=setSyncPending(syncPending + 1);
   if (!now) {
     syncTimer = setTimeout(() => saveProject(true), 400);
     return syncChain;
@@ -45,11 +66,11 @@ function saveProject(now = false) {
     return post('session', { state: copy, preferences: prefs, revision: state.syncRevision });
   }).then(data => {
     state.syncRevision = data.revision;
-    syncFailure='';
-    if (pending===syncPending) syncPending=0;
+    setSyncFailure('');
+    if (pending===syncPending) setSyncPending(0);
     $('sync').textContent = '进度已保存';
     try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (error) { $('sync').textContent = '进度已存本机'; }
-  }).catch(error => { syncFailure=error.message; $('sync').textContent = `同步失败，回写前请重试：${error.message}`; });
+  }).catch(error => { setSyncFailure(error.message); $('sync').textContent = `同步失败，回写前请重试：${error.message}`; });
   return syncChain;
 }
 
@@ -62,7 +83,9 @@ function setting(label, name, values, run) {
   for (const value of values) select.append(new Option(value, value));
   select.value = prefs[name];
   select.onchange = () => {
-    prefs[name] = typeof defaults[name] === 'number' ? Number(select.value) : select.value;
+    const next = typeof defaults[name] === 'number' ? Number(select.value) : select.value;
+    if (name === 'theme') { setTheme(next); return; }
+    prefs[name] = next;
     run();
     saveState();
   };
@@ -122,11 +145,29 @@ function applyTheme() {
   }
 }
 
+let themeTransition = null;
+
 function setTheme(theme) {
+  if (theme === prefs.theme) return;
   prefs.theme = theme;
-  applyTheme();
-  const select = $('pref-theme');
-  if (select) select.value = prefs.theme;
+  const apply = () => {
+    applyTheme();
+    const select = $('pref-theme');
+    if (select) { select.value = prefs.theme; gsSyncSelects(); }
+    saveState();
+  };
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || typeof document.startViewTransition !== 'function') {
+    apply();
+    return;
+  }
+  if (themeTransition) themeTransition.skipTransition();
+  document.documentElement.classList.add("vt-busy");
+  themeTransition = document.startViewTransition(apply);
+  themeTransition.finished.catch(() => {}).finally(() => {
+    themeTransition = null;
+    document.documentElement.classList.remove("vt-busy");
+  });
 }
 
 function setZen(on) {
@@ -150,6 +191,18 @@ function bindWorkspace() {
   };
   const measureHead = () => document.documentElement.style.setProperty('--manuscript-head', `${$('manuscript-head').offsetHeight}px`);
   new ResizeObserver(measureHead).observe($('manuscript-head'));
+  const toolbarEl = document.querySelector('.toolbar');
+  const measureToolbar = () => {
+    const root = document.documentElement;
+    root.style.removeProperty('--header');
+    const declared = parseFloat(getComputedStyle(root).getPropertyValue('--header')) || 0;
+    const actual = toolbarEl.offsetHeight;
+    if (!document.body.classList.contains('zen') && Math.abs(actual - declared) > 1) {
+      root.style.setProperty('--header', `${actual}px`);
+    }
+  };
+  new ResizeObserver(measureToolbar).observe(toolbarEl);
+  document.getElementById('zen').addEventListener('click', () => requestAnimationFrame(measureToolbar));
   for (const spec of [['字号', 'size', [16,17,18,19,20,22,24]], ['行高', 'leading', [1.55,1.75,1.9,2.1,2.3]], ['段距', 'spacing', [4,8,10,14,18,24]]]) {
     $('type-controls').append(setting(...spec, applyTypography));
   }
@@ -193,7 +246,7 @@ function bindWorkspace() {
     timer = setTimeout(() => {
       if (!syncReady || panel.hidden || desk) return;
       const edge = $('manuscript-head').getBoundingClientRect().bottom;
-      const row = [...entriesNode.children].find(el => el.getBoundingClientRect().bottom > edge);
+      const row = [...entriesNode.querySelectorAll('.entry')].find(el => el.getBoundingClientRect().bottom > edge);
       if (row) {
         state.anchor = { key: row.dataset.key, top: row.getBoundingClientRect().top };
         saveProject();
@@ -207,14 +260,14 @@ function bindWorkspace() {
     const token = event.target.closest('[data-key]');
     if (state.reviewMode==='delivery') return;
     const key=token ? token.dataset.key : selectedKey;
-    noteSelection={key,text:selected};
+    setNoteSelection({key,text:selected});
     inspect(key,'lookup',selected);
   });
 }
 
 function position() {
   const value = { key: selectedKey, y: window.scrollY, tab: inspectTab, desk, q: $('desk-search').value, filter: $('desk-filter').value, offset: $('desk-list').scrollTop };
-  for (const name of ['full','right','category','stage','activeScene','query','diffOnly','activeBlock','reviewMode','constraintFilter']) value[name] = state[name];
+  for (const name of ['full','right','category','stage','activeScene','query','diffOnly','activeBlock','reviewMode','constraintFilter','routeLine','routeContinuous']) value[name] = state[name];
   return value;
 }
 
@@ -231,16 +284,19 @@ function navigate(direction) {
   if (!to || historyIndex < 0) return;
   locations[historyIndex] = position();
   historyIndex += direction;
-  for (const name of ['full','right','category','stage','activeScene','query','diffOnly','activeBlock','reviewMode','constraintFilter']) state[name] = to[name];
+  for (const name of ['full','right','category','stage','activeScene','query','diffOnly','activeBlock','reviewMode','constraintFilter','routeLine','routeContinuous']) state[name] = to[name];
   if (state.reviewMode === 'delivery' && !preview) state.reviewMode = review.pr ? 'proposal' : 'compare';
   $('workspace-mode').value=state.full?'full':'changes';
   $('search').value = state.query;
   closeInspector();
   openDesk('');
   applyFilters();
-  if (entryNodes.has(to.key) && state.reviewMode !== 'delivery') {
-    selectKey(to.key);
-    if (to.tab) inspect(to.key, to.tab);
+  if (state.reviewMode !== 'delivery') {
+    if (VirtualList.isActive() && !entryNodes.has(to.key)) VirtualList.ensureKeyMounted(to.key, "center");
+    if (entryNodes.has(to.key)) {
+      selectKey(to.key);
+      if (to.tab) inspect(to.key, to.tab);
+    }
   }
   if (to.desk) {
     openDesk(to.desk);
@@ -255,11 +311,20 @@ function navigate(direction) {
 }
 
 function selectKey(key, scroll = false) {
-  const node = entryNodes.get(key);
-  if (!node) return;
-  const previous = entryNodes.get(selectedKey);
-  if (previous) previous.classList.remove('current');
+  const prevKey = selectedKey;
+  if (VirtualList.isActive() && (scroll || state.reviewMode === 'focus')) {
+    const mounted = entryNodes.get(key);
+    const mh = $('manuscript-head');
+    const topEdge = mh ? mh.getBoundingClientRect().bottom + 6 : 70;
+    if (!mounted || mounted.getBoundingClientRect().top < topEdge || mounted.getBoundingClientRect().bottom > window.innerHeight - 60) {
+      VirtualList.ensureKeyMounted(key, 'nearest');
+    }
+  }
   selectedKey = state.cursor = key;
+  const node = entryNodes.get(key);
+  if (!node) { saveProject(); return; }
+  const previous = prevKey ? entryNodes.get(prevKey) : null;
+  if (previous) previous.classList.remove('current');
   if (chainContinuousActive()) {
     const owner = library.entries.get(key)?.scene;
     if (owner && owner.id !== state.activeScene) updateChainActiveScene(owner.id);
@@ -304,7 +369,7 @@ function keys(event) {
     return;
   }
   if (k === 'n') { pending(event.shiftKey ? -1 : 1); return; }
-  const all = [...entryNodes.keys()].filter(k=>readingTargets.has(k));
+  const all = VirtualList.isActive() ? VirtualList.keyOrder() : [...entryNodes.keys()].filter(k=>readingTargets.has(k));
   const ownerOf = key => library.entries.get(key)?.scene || sceneById.get(state.activeScene);
   if (k === 'j' || k === 'k') {
     const at = all.indexOf(selectedKey);
@@ -448,3 +513,42 @@ function paragraph(scene, group) {
   row.append(pair);
   return row;
 }
+
+function setInspectTab(value) {
+  inspectTab = value;
+}
+
+function setSelectedKey(value) {
+  selectedKey = value;
+}
+
+function setSyncReady(value) {
+  syncReady = value;
+}
+
+export {
+  bindWorkspace,
+  dynamicAddress,
+  dynamicAddresses,
+  groupEntries,
+  inspectTab,
+  keys,
+  nameSeparator,
+  originalCards,
+  paragraph,
+  pinned,
+  post,
+  prefs,
+  qaCache,
+  remember,
+  saveProject,
+  selectKey,
+  selectedKey,
+  setInspectTab,
+  setSelectedKey,
+  setSyncReady,
+  setZen,
+  setting,
+  syncChain,
+  syncTimer,
+};

@@ -25,12 +25,13 @@ pub(crate) use normalize::spacing_needed;
 
 mod proof;
 pub mod qa;
+pub mod quotes;
 pub mod routes;
 pub mod scan;
 pub mod split;
 pub mod validate;
 
-pub const HELP: &str = "yu-translate validate    data integrity, name tags, punctuation registration, and ruby\nyu-translate rules       terminology rules and related translations\nyu-translate sync-names  sync v2 character name tags and recognition marks\nyu-translate layout      full paragraph layout and font checks\nyu-translate qa          quality report, duplicate translations, decision consistency\nyu-translate split       split text*.jsonl or check scenes\nyu-translate merge       export, compare, decide, apply, and progress\nyu-translate normalize   normalize punctuation and CJK/Latin spacing\nyu-translate scan        special expressions and multi-version divergence\nyu-translate routes      list character route chains (personality lines) and their scene scopes\nrun yu-translate <command> --help for options";
+pub const HELP: &str = "yu-translate validate    data integrity, name tags, punctuation registration, and ruby\nyu-translate rules       terminology rules and related translations\nyu-translate sync-names  sync v2 character name tags and recognition marks\nyu-translate layout      full paragraph layout and font checks\nyu-translate qa          quality report, duplicate translations, decision consistency\nyu-translate split       split text*.jsonl or check scenes\nyu-translate merge       export, compare, decide, apply, and progress\nyu-translate normalize   normalize punctuation and CJK/Latin spacing\nyu-translate scan        special expressions and multi-version divergence\nyu-translate routes      list character route chains (personality lines) and their scene scopes\nyu-translate quotes      check or refresh <!-- yu:q ... --> quote markers from current manuscript\nrun yu-translate <command> --help for options";
 
 pub struct Project {
     pub root: PathBuf,
@@ -216,7 +217,8 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
             "split" => "check only by default; --apply writes scenes/",
             "normalize" => "check only by default",
             "scan" => "multiple SIDs are discrete scenes",
-            "routes" => "[--name NAME]",
+            "routes" => "[--name NAME] [--check-notes | --fix-note-quotes]",
+            "quotes" => "[--check | --write]",
             "merge" => {
                 "<subcommand>\n  dump SID [END]                        three-version comparison\n  export SID [END] | export --todo      export comparison text\n  scan SID [END]                        name/number/symbol check\n  proof negation|direction [SID [END]]  negation/causative/passive check\n  decide SID < decisions.tsv            replace decisions for scene\n  apply [SID [END]] [--check]           apply decisions; --check previews only\n  progress SID mt|hu|mix [note]         record review progress"
             }
@@ -249,6 +251,7 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
         "merge" => merge::run(&project, args),
         "scan" => scan::run(&project, args),
         "routes" => routes::run(&project, args),
+        "quotes" => quotes::run(&project, args),
         _ => bail!("unknown command {cmd}"),
     }
 }

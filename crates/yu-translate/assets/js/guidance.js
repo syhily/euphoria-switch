@@ -1,4 +1,10 @@
+import { locate, sourceLink } from './notebook.js';
+import { sceneLinks } from './related.js';
+import { $, button, element, makeCitation, review, sceneById, showPanel, state } from './review.js';
+import { prefs } from './workbench.js';
+
 const guideLabels = { key:'本场要点', emotion:'本场要点', stage:'阶段声线', sequence:'前后场连读', voice:'角色转折' };
+
 const briefCache = new WeakMap();
 
 function sceneGuides(scene) {
@@ -162,3 +168,14 @@ function passGuidance(box) {
   }
   if (group.childElementCount) box.append(group);
 }
+
+export {
+  appendSceneGuides,
+  guideLabels,
+  guideText,
+  lineAddress,
+  lineLink,
+  passGuidance,
+  renderBrief,
+  sceneGuides,
+};

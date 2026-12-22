@@ -1,3 +1,8 @@
+import { guideText, lineLink } from './guidance.js';
+import { corpusIndex, recipient } from './inspector.js';
+import { sourceLink } from './notebook.js';
+import { element, library, makeCitation, review, state } from './review.js';
+
 function voicePanel(scene, entry = null) {
   const panel = element('section','voice-guide');
   const title = entry ? '本句声线' : '本场声线';
@@ -77,3 +82,8 @@ function appendLineVoices(body,scene,entry) {
     body.append(voicePanel(scene,entry));
   }
 }
+
+export {
+  appendLineVoices,
+  voicePanel,
+};

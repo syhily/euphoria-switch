@@ -1,9 +1,16 @@
+import { setView } from './delivery.js';
+import { readingTargets } from './reading.js';
+import { baseLabel, button, choiceLabel, choicesFor, element, library, setChoices } from './review.js';
+import { dynamicAddress } from './workbench.js';
+
 const blindOrder=new Map();
+
 function blindBase(entry,side) {
   const group=library.entries.get(entry.key).paragraph;
   if (!blindOrder.has(group)) blindOrder.set(group,crypto.getRandomValues(new Uint8Array(1))[0]%2);
   return (side==='a')!==Boolean(blindOrder.get(group))?'old':'new';
 }
+
 function blindInspector(body,scene,entry,group) {
   const key=entry.key;
   const choice=choicesFor(scene.id)[key];
@@ -24,3 +31,8 @@ function blindInspector(body,scene,entry,group) {
   if (choice) body.append(element('p','',choiceLabel(choice)),button('清除选择',()=>setChoices(scene,[key],null)));
   body.append(button('返回焦点校对',()=>setView('focus')));
 }
+
+export {
+  blindBase,
+  blindInspector,
+};

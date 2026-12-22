@@ -1,7 +1,15 @@
+import { currentText, inspect } from './inspector.js';
+import { locate } from './notebook.js';
+import { preflight } from './quality.js';
+import { $, button, offline, review } from './review.js';
+import { dynamicAddresses, groupEntries, post, prefs } from './workbench.js';
+
 let layoutReport=null;
+
 function layoutSettings() {
   return {font:prefs.gameFont,width:prefs.gameWidth,height:prefs.gameHeight,size:prefs.gameSize,leading:Math.max(prefs.gameSize,prefs.gameLeading)};
 }
+
 function layoutItems(scene) {
   return groupEntries(scene.entries).flatMap(group=>{
     const names=group.some(e=>e.slot)&&dynamicAddresses().length?dynamicAddresses():[''];
@@ -11,12 +19,14 @@ function layoutItems(scene) {
     });
   });
 }
+
 function resetLayout() {
   if (!layoutReport) return;
   layoutReport=null;
   $('layout-items').replaceChildren();
   $('layout-status').textContent='采用稿或排版参数已变更，请重新检查';
 }
+
 function bindLayout() {
   const scan=$('scan-layout'),status=$('layout-status'),list=$('layout-items');
   scan.disabled=offline;
@@ -52,3 +62,10 @@ function bindLayout() {
     finally {scan.disabled=false;}
   });
 }
+
+export {
+  bindLayout,
+  layoutReport,
+  layoutSettings,
+  resetLayout,
+};

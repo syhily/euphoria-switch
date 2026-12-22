@@ -325,30 +325,75 @@ fn route_lines_export_validate_and_filter() -> Result<()> {
     let dir = f.root().join("docs/translate/contracts");
     fs::write(
         dir.join("scenes.md"),
-        "## 分段索引\n### seg01\n| 场景 | H 行 | 主要说话人 | 样例 key |\n| --- | ---: | --- | --- |\n| s1 | 0 | 惠辅 | `word:s1:pc1` |\n\n## 人物线连读\n\n<!-- yu:table scenes.routes_order -->\n\n| 人物线 | 顺序 | 区间 | 衔接与审校说明 |\n| --- | ---: | --- | --- |\n| 测试线 | 1 | s1:pc1 | 只看第一句 |\n\n<!-- yu:end -->\n",
+        "## 分段索引\n### seg01\n| 场景 | H 行 | 主要说话人 | 样例 key |\n| --- | ---: | --- | --- |\n| s1 | 0 | 惠辅 | `word:s1:pc1` |\n| s2 | 0 | 惠辅 | `word:s2:pc1` |\n\n## 人物线连读\n\n<!-- yu:table scenes.routes_order -->\n\n| 人物线 | 顺序 | 区间 | 衔接与审校说明 |\n| --- | ---: | --- | --- |\n| 测试线 | 1 | s1:pc1 | 只看第一句 |\n| 测试二线 | 1 | s2:pc1 | 另一条线 |\n\n<!-- yu:end -->\n",
+    )?;
+    let s2 = f.root().join("localization/translate/scenes/s2.jsonl");
+    fs::write(
+        &s2,
+        serialize(&[json!({"key":"word:s2:pc1","translation":"二线句","pc":1})]),
+    )?;
+    fs::write(
+        s2.with_extension("jp.jsonl"),
+        serialize(&[json!({"key":"word:s2:pc1","japanese":"二行目"})]),
     )?;
     let r = f.review()?;
     let p = public(&r);
-    assert_eq!(p["routeLines"][0]["name"], json!("测试线"));
-    assert_eq!(p["routeLines"][0]["nodes"].as_array().unwrap().len(), 1);
-    assert_eq!(p["routeLines"][0]["nodes"][0]["label"], json!("s1:pc1"));
+    let line = p["routeLines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["name"] == json!("测试线"))
+        .unwrap();
+    assert_eq!(line["nodes"].as_array().unwrap().len(), 1);
+    assert_eq!(line["nodes"][0]["label"], json!("s1:pc1"));
+    let html = std::str::from_utf8(&r.page)?;
+    assert!(html.contains("id=\"route-menu\""));
+    assert!(!html.contains("id=\"route-line-filter\""));
+    assert!(!html.contains("id=\"route-cont-check\""));
 
     let mut opt = f.opt.clone();
     opt.route = Some("测试线".into());
     let r2 = yu_translate::review::workflow::Review::build(opt.clone(), None)?;
-    assert_eq!(
-        r2.opt
-            .paths
-            .iter()
-            .filter(|p| p.starts_with("localization/translate/scenes/"))
-            .count(),
-        1
+    let p2 = public(&r2);
+    assert_eq!(p2["initialRoute"], json!("测试线"));
+    let loaded_ids: Vec<&str> = p2["scenes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["id"].as_str())
+        .collect();
+    assert!(loaded_ids.contains(&"s1"));
+    assert!(loaded_ids.contains(&"s2"));
+
+    let mut plain_opt = f.opt.clone();
+    plain_opt.paths = vec!["localization/translate/scenes/s1.jsonl".to_owned()];
+    let mut plain = yu_translate::review::workflow::Review::build(plain_opt, None)?;
+    assert!(plain.scenes.contains_key("s1"));
+    assert!(!plain.scenes.contains_key("s2"));
+    let refreshed = plain.dispatch(
+        "refresh",
+        json!({
+            "reviewId": plain.id,
+            "route": "测试二线",
+            "state": { "routeLine": "测试二线", "routeContinuous": true },
+            "preferences": {},
+        }),
+    );
+    assert!(refreshed.is_ok(), "{refreshed:?}");
+    assert!(plain.scenes.contains_key("s1"));
+    assert!(plain.scenes.contains_key("s2"));
+    let reloaded = public(&plain);
+    assert_eq!(reloaded["resume"]["routeLine"], json!("测试二线"));
+    assert!(
+        plain
+            .dispatch("refresh", json!({"reviewId": plain.id, "route": "不存在线"}))
+            .is_err()
     );
 
     opt.route = Some("不存在的人物线".into());
     assert!(yu_translate::review::workflow::Review::build(opt, None).is_err());
 
-    let bad = fs::read_to_string(dir.join("scenes.md"))?.replace("s1:pc1", "s1:pc999");
+    let bad = fs::read_to_string(dir.join("scenes.md"))?.replacen("| s1:pc1 |", "| s1:pc999 |", 1);
     fs::write(dir.join("scenes.md"), bad)?;
     let mut opt3 = f.opt;
     opt3.route = Some("测试线".into());

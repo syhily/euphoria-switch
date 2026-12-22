@@ -1,3 +1,11 @@
+import { currentText } from './inspector.js';
+import { layoutReport } from './layout.js';
+import { locate } from './notebook.js';
+import { notesFor, openNotes, openRisks } from './proof.js';
+import { hasTargetDelta, prTarget, targetHead } from './proposals.js';
+import { downloadRecord } from './recovery.js';
+import { button, choiceLabel, element, library, review, showPanel, state } from './review.js';
+
 function deliveryRecord(blockers, pending) {
   const items=[];
   const target=prTarget();
@@ -19,6 +27,7 @@ function deliveryRecord(blockers, pending) {
     scenes:new Set(included.map(i=>i.sid)).size,paragraphs:new Set(included.map(i=>i.paragraph)).size,
     changes:included.length,blockers,pending,deferred:state.deferred,layout:layoutReport?.complete?layoutReport:null,items};
 }
+
 function recordPanel(blockers,pending) {
   const data=deliveryRecord(blockers,pending);
   const panel=element('details');
@@ -48,3 +57,7 @@ function recordPanel(blockers,pending) {
   }
   return panel;
 }
+
+export {
+  recordPanel,
+};

@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' blob:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
   <title>{{TITLE}}</title>
-  <style>{{CSS}}</style>
+  <link rel="stylesheet" href="/assets/css/main.css">
 </head>
 <body>
   <a class="skip-link" href="#scene-title">跳到译稿</a>
@@ -24,6 +24,9 @@
     <header class="toolbar">
       <button id="toggle-nav" aria-controls="directory" aria-expanded="true" aria-label="场景目录"><svg><use href="#sidebar"/></svg></button>
       <h1><span id="review-title">{{TITLE}}</span><a id="pr-link" hidden target="_blank" rel="noopener"></a></h1>
+      <div class="route-menu" role="group" aria-label="路线连读">
+        <label for="route-menu">路线</label><select id="route-menu" aria-label="选择人物路线从头读到尾"></select><button type="button" id="exit-route" hidden>退出路线</button>
+      </div>
       <div class="progress-copy"><strong id="progress-text"></strong><span id="progress-percent"></span><progress aria-label="总审校进度" id="review-progress" max="{{CHANGE_COUNT}}" value="0"></progress></div>
       <div class="history"><button id="back" aria-label="返回阅读位置" disabled>←</button><button id="forward" aria-label="前进" disabled>→</button><button id="refresh-review" title="拉取最新仓库或 PR 状态并刷新审校页">刷新</button><button id="preferences" aria-controls="settings" aria-expanded="false">排版</button><button id="zen" aria-pressed="false">专注</button><button id="theme-toggle" aria-label="黑夜模式" aria-pressed="false" title="切换黑夜模式"><svg><use href="#moon"/></svg><span>夜间</span></button><button id="undo" aria-label="撤销" disabled><svg><use href="#undo-icon"/></svg><span>撤销</span></button><button id="redo" aria-label="重做" disabled><svg class="mirror"><use href="#undo-icon"/></svg><span>重做</span></button></div>
       <button class="primary" id="next-pending">下一条待审 <kbd>N</kbd></button>
@@ -62,6 +65,7 @@
     </section>
     <div class="workspace">
       <nav class="scene-navigation" id="directory" aria-label="场景导航">
+        <div id="route-sidebar-head" hidden></div>
         <div class="desk-nav" role="group" aria-label="校勘工具">
           <button id="deferred-list">暂缓</button>
           <button id="passes" aria-expanded="false" aria-controls="pass-panel"><svg><use href="#check"/></svg>三审进度</button>
@@ -91,9 +95,6 @@
           </div>
           <div class="selects"><label class="sr" for="stage-filter">剧情阶段</label><select id="stage-filter"><option value="all">全部阶段</option></select>
           <label class="sr" for="scene-jump">跳到场景</label><select id="scene-jump"></select></div>
-          <label class="sr" for="route-line-filter">人物线</label><select id="route-line-filter"><option value="">按单场审校（不限人物线）</option></select>
-          <label class="route-cont"><input type="checkbox" id="route-cont-check" checked> 跨场连续连读（按本线区间）</label>
-          <p id="route-line-summary" class="route-line-summary"></p>
           <p id="filter-summary"></p>
         </details>
         <div class="tablist" role="tablist" aria-orientation="vertical" aria-label="变更场景" id="scene-tabs">{{TABS}}</div>
@@ -138,6 +139,6 @@
     <footer><span id="sync" role="status"></span><span id="save-indicator"></span><span id="book-status"></span><span role="status" id="status"></span><span class="hint">点击句子查看原文与工具　·　O 现有稿　P 变更稿　F 标记　Esc 收起</span></footer>
   </main>
   <script id="review-data" type="application/json">{{DATA}}</script>
-  <script type="module">{{JS}}</script>
+  <script type="module" src="/assets/js/main.js"></script>
 </body>
 </html>

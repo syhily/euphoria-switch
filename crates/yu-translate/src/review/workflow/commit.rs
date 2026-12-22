@@ -159,6 +159,10 @@ impl Review {
     }
     pub fn dispatch(&mut self, route: &str, p: Value) -> Result<Value> {
         if route == "refresh" {
+            let requested_route = p["route"].as_str().map(str::to_owned);
+            if let Some(name) = requested_route.as_deref() {
+                crate::review::ensure_route_paths(&mut self.opt, &self.docs, Some(name))?;
+            }
             if p["reviewId"] == self.id
                 && p.get("state").is_some_and(Value::is_object)
                 && p.get("preferences").is_some_and(Value::is_object)

@@ -1,3 +1,14 @@
+import { canBatch } from './delivery.js';
+import { passGuidance } from './guidance.js';
+import { contextFor, currentText, inspect, speakerOf } from './inspector.js';
+import { layoutReport, layoutSettings, resetLayout } from './layout.js';
+import { locate, sourceLink } from './notebook.js';
+import { openNotes, openRisks, sceneStatus } from './proof.js';
+import { prTarget, targetHead, willCommit } from './proposals.js';
+import { recordPanel } from './record.js';
+import { $, button, change, choiceLabel, choicesFor, contains, element, entryNodes, isCustomChoice, isResolvedIssue, library, notify, offline, patch, refreshEntries, review, reviewedCount, sceneById, showPanel, state } from './review.js';
+import { dynamicAddresses, groupEntries, nameSeparator, post, prefs, qaCache, saveProject, selectedKey, setSelectedKey, setting } from './workbench.js';
+
 function withRechecks(patches) {
   const invalidated = new Map();
   for (const [group,key,before,after] of patches) {
@@ -310,13 +321,13 @@ function gameReader(scene, groups, index) {
   const article = element('article', 'entry game-reader');
   article.tabIndex = -1;
   article.dataset.key = group[0].key;
-  if (!group.some(e => e.key === selectedKey)) selectedKey = group[0].key;
+  if (!group.some(e => e.key === selectedKey)) setSelectedKey(group[0].key);
   for (const entry of group) entryNodes.set(entry.key, article);
   const nav = element('div', 'tool-actions');
   for (const [id,label,step] of [['game-prev','上一段',-1],['game-next','下一段',1]]) {
     const target = groups[index + step];
     const move = button(label, () => {
-      selectedKey = state.cursor = target[0].key;
+      setSelectedKey(state.cursor = target[0].key);
       refreshEntries();
       saveProject();
     });
@@ -329,3 +340,14 @@ function gameReader(scene, groups, index) {
   gamePreview(article,group);
   return article;
 }
+
+export {
+  addVariants,
+  gamePreview,
+  gameReader,
+  passControl,
+  preflight,
+  renderPasses,
+  showVoices,
+  withRechecks,
+};

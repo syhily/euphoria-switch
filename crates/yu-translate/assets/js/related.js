@@ -1,5 +1,14 @@
+import { contextFor, contextWeight, corpusIndex, currentText, recipient, speakerOf, stageOf } from './inspector.js';
+import { sourceLink } from './notebook.js';
+import { routeOf } from './proof.js';
+import { withRechecks } from './quality.js';
+import { busy, button, change, choicesFor, element, library, makeCitation, offline, review, state } from './review.js';
+import { post, qaCache } from './workbench.js';
+
 const groupsByKey = new Map();
+
 const sceneLinks = new Map();
+
 function indexRelated() {
   for (const link of review.sceneLinks) {
     const group = `${link.exact ? '逐字' : '对读'} · ${link.title}`;
@@ -176,3 +185,9 @@ function relatedGroup(list, current, group) {
   list.append(label,element('p','','逐条核对，修改会勾选该句。切换译法筛选会保留已勾选项。'),apply,status,results);
   render();
 }
+
+export {
+  indexRelated,
+  relatedTranslations,
+  sceneLinks,
+};

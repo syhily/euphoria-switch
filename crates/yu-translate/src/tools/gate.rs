@@ -178,7 +178,7 @@ fn compare(current: &Draft, base: Option<&Draft>, strict: bool) -> Result<i32> {
         let token = &hash(serde_json::to_string(&risks)?.as_bytes())[..16];
         if std::env::var("YU_TRANSLATE_CONFIRM").as_deref() != Ok(token) {
             eprintln!(
-                "Constraints were removed or relaxed. After review, set YU_TRANSLATE_CONFIRM={token} git commit … for this commit only"
+                "Constraints were removed or relaxed (deleted/renamed rules, lowered levels, changed terminology, or any edit to a context override's translation column also requires confirmation; keep the translation column unchanged when only editing its reason). After review, set YU_TRANSLATE_CONFIRM={token} git commit … for this commit only"
             );
             failed = true;
         }
