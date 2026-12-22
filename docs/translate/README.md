@@ -36,5 +36,5 @@ yu-translate review --full
 
 ## 文档分两类
 
-- **顶层指南**：可自由增删文件、调整标题和表格。只改这些文档时，Git 跳过翻译检查。
+- **顶层指南**：可自由增删文件、调整标题和表格。只改这些文档时不触发 `translation-contracts` 提交钩子（`markdownlint` 仍会检查所有 `.md` 文件）。
 - **[contracts/](contracts/)**：`yu-translate` 编译的规则与 Review 引用的审校资料。按[维护说明](maintenance.md#修改规范时)编辑，提交时校验暂存内容。
