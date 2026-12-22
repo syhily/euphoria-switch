@@ -157,10 +157,10 @@ configured `perWarpScratchMemorySize` (selected by `open_plan.rs` from the max c
 `per_warp_scratch_sz` in the shipped DKSH manifest, clamped to `MAX_PER_WARP_SCRATCH_BYTES` = 64 KiB in
 `budget.rs`) and enforced by `CodeMemory::load` via `scratch_within_budget`, so an over-budget compute
 shader fails pipeline linkage instead of aborting inside deko3d `ComputeQueue::bindShader` (deko3d's
-`SetShaderLocalMemoryWindow` is fixed at 16 MiB). On Horizon, `yu_host::create_engine_configured` sets
-`RenderTuning::exact_compute = false` so scene layers use the fragment quad compositor (the path verified
-on hardware in 1.0.0) rather than the stack-heavy `exact_compose` kernel; `text_glyph` (2 KiB/warp) remains
-within the queue budget.
+`SetShaderLocalMemoryWindow` is fixed at 16 MiB). `exact_compose` (kept low by libuam's
+small-indirect-array GPR lowering patch instead of 326 KiB/warp) and `text_glyph` both remain well
+within the queue budget, and `yu_host::create_engine_configured` keeps `RenderTuning::exact_compute`
+enabled on Horizon.
 
 Pipeline-creation and uncaptured wgpu errors, Rust panics, and fatal CPU exceptions
 (`switch/src/horizon/exception.rs`) are written to `sdmc:/switch/euphoria/error.txt` on Horizon
