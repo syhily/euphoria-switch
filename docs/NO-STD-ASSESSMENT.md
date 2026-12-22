@@ -22,18 +22,19 @@ mandatory, start with a 1–2 week proof of concept for Route B2 (§4) before to
 The Switch target today is:
 
 - Custom target `switch/aarch64-nintendo-switch-newlib.json`, linked against devkitA64 newlib, libnx,
-  deko3d, zlib, and static `switch-sdl2`.
+  deko3d, and zlib.
 - `nightly-2026-11-25` with `-Zbuild-std=std,panic_abort` and the `syhily/rust-libc` `switch` branch.
-- Platform glue lives in `switch/src/horizon/` and `crates/yu-save/src/horizon.rs` (`romfs.rs` `RomFs`, `crates/yu-save/src/horizon.rs` `SystemSave` and
+- Platform glue lives in `switch/src/horizon/` and `crates/yu-save/src/horizon.rs`
+  (`romfs.rs` `RomFs`, `crates/yu-save/src/horizon.rs` `SystemSave` and
   `commit_save_device`, `src/random.rs` `getrandom` custom backends, `src/sysconf.rs`,
   `src/exception.rs` `install_exception_handler` and fault/abort wrappers, `src/pad.rs` / `src/touch.rs`
   `InputDevices` controller/touch/`appletMainLoop` polling, and `src/thread.rs` the `__wrap_pthread_create`
   / `__real_pthread_create` wrapper, `tpidr_el0` thread-pointer trampoline, and applet exit hook via
   `libnx`/`libc` FFI). The `horizon` module is gated on `target_os = "horizon"` and uses only `getrandom`
-  0.2/0.3 and `libc` (under `target_os = "horizon"`). SDL2 (`sdl2` 0.39, a dependency of the `switch/` package)
-  is used for `AudioQueue` audio output only (`switch/src/audio/output.rs`), initialized in
-  `switch/src/display.rs`; gamepad and touch input do not use SDL2. There are no project-owned `.c`
-  sources in `crates/` or `switch/`.
+  0.2/0.3 and `libc` (under `target_os = "horizon"`). Audio output uses libnx `audout` directly via FFI
+  (`switch/src/audio/output.rs`, `switch/src/audio/queue.rs`); gamepad and touch input also use libnx
+  directly. There are no project-owned `.c` sources in `crates/` or `switch/`.
+
 - Rendering uses `wgpu` 31 and `naga` 31. On Horizon, `switch/` passes a deko3d `wgpu::Instance` (the
   first-party `wgpu-hal` 31 backend module `switch::deko3d` on deko3d, with `default-features = false`
   for `wgpu-hal`/`wgpu-types`) and constructs its `wgpu::Instance` via `deko3d::into_wgpu_instance` in
@@ -95,7 +96,7 @@ Inspected sources: `nx` tag `0.6.0`, `cargo-nx` 0.2.0, `examples`, and `setup-gu
 | Gap | Impact | Detail |
 | --- | --- | --- |
 | No deko3d / wgpu backend | Highest risk | `nx::gpu` is a CPU framebuffer 2D canvas, not deko3d command queues, pipelines, or shader resources. The game renderer must keep deko3d + our `wgpu-hal` backend or be rewritten. |
-| Unproven coexistence with libnx / SDL2 / deko3d | High | `nx` has its own `rrt0`, service state, allocator, and threads, while deko3d and C libraries are built on libnx/newlib. Startup/service/symbol conflicts must be tested in a PoC. |
+| Unproven coexistence with libnx / deko3d | High | `nx` has its own `rrt0`, service state, allocator, and threads, while deko3d and C libraries are built on libnx/newlib. Startup/service/symbol conflicts must be tested in a PoC. |
 | Audio is low-level IPC only | Medium–high | `nx::service::audio` exposes raw `IAudioOutManagerClient`/`IAudioOut` calls (`append_buffer`, `get_released_buffers`, `register_buffer_event`) with no ring buffer, mixer thread, or event-wait wrapper. |
 | Filesystem API is not `std::fs` | Medium | No `Path`/`PathBuf` or `std::io::{Read, Seek}`; hundreds of path/file call sites in `yu-engine`/`yu-vfs`/`yu-save` would move to a custom path/FS trait. |
 | No ready-made SaveData wrapper | Medium | System SaveData mount/create/commit must be implemented over `fsp` IPC or kept via a libnx bridge. |
@@ -118,7 +119,7 @@ Inspected sources: `nx` tag `0.6.0`, `cargo-nx` 0.2.0, `examples`, and `setup-gu
 - **Route B2 — full `no_std` Rust binary over libnx/newlib FFI (hybrid)**
   - Final Rust binary is `#![no_std]` + `alloc` with `#[no_main]`/C `main` (or libnx CRT entry) and its own
     `#[panic_handler]` and `GlobalAlloc`, **without linking Rust `std` or the `libc` crate**, while still
-    linking devkitA64 newlib, libnx, deko3d, FreeType, zlib, and SDL2.
+    linking devkitA64 newlib, libnx, deko3d, FreeType, and zlib.
   - Bridges: allocator over `malloc`/`free`/`memalign` or `svcSetHeapSize`; threads via pthread/libnx
     (reusing the thread-pointer logic in `switch/src/horizon/thread.rs`) and futex/atomics for Mutex;
     files/time via narrow C ABI wrappers over newlib POSIX calls.
@@ -133,7 +134,7 @@ Inspected sources: `nx` tag `0.6.0`, `cargo-nx` 0.2.0, `examples`, and `setup-gu
 | Removes `libc` crate patch | No | Yes | Yes |
 | Removes C newlib dependency | No | Yes | No |
 | Reuses deko3d / wgpu renderer | Yes | High risk / needs bridge | Yes |
-| Reuses SDL2 audio / FreeType | Yes | Mostly no (SDL2 audio only; input already via `switch/src/horizon`/libnx) | Yes |
+| Reuses libnx `audout` audio / FreeType | Yes | Mostly no (libnx `audout` audio FFI; input already via `switch/src/horizon`/libnx) | Yes |
 | Platform API maturity | High | Low–medium (`nx` 0.6.0 gaps) | High (mature C SDK) |
 | Recommendation | **Default** | Only for explicit pure-Rust investment | First choice if `no_std` is mandatory |
 
@@ -165,7 +166,7 @@ Inspected sources: `nx` tag `0.6.0`, `cargo-nx` 0.2.0, `examples`, and `setup-gu
    - Reconfigure `wgpu` without default `std` features; verify `wgpu-core`/`wgpu-hal` with the deko3d HAL;
      replace `pollster`. Replace `parking_lot` in `switch::deko3d`.
    - Replace Switch entry (`switch/src/main.rs`), panic/exception reporting (`switch/src/main.rs`,
-     `switch/src/horizon/exception.rs`), SDL2 audio wiring (`switch/src/audio/`), and input/display
+     `switch/src/horizon/exception.rs`), `audout` audio wiring (`switch/src/audio/`), and input/display
      (`switch/src/display.rs`, `switch/src/horizon/pad.rs`/`touch.rs`) with `no_std` equivalents, and adapt
      SaveData mounting (`crates/yu-save/src/horizon.rs`). Remaining shared host helpers in `yu-host` (`create.rs`,
      `cursor.rs`, `cursor_sync.rs`, `emergency.rs`, `input.rs`, `pointer.rs`, `viewport.rs`) also use `std`
@@ -184,6 +185,6 @@ Inspected sources: `nx` tag `0.6.0`, `cargo-nx` 0.2.0, `examples`, and `setup-gu
 | `nx` conflicts with deko3d/libnx startup or services | High | Phase 0 gate before any production migration; fall back to B2 or A |
 | `wgpu` 31 with default features disabled breaks custom HAL integration | Medium–high | Standalone `cargo check` + on-device triangle PoC early; carry minimal patches or evaluate direct deko3d wrapper |
 | Thread/TLS/panic/allocator crashes on Horizon | Medium–high | Reuse proven thread-pointer trampoline (`switch/src/horizon/thread.rs`); stress-test in Phase 0; preserve `error.txt` panic reporting |
-| FreeType / SDL2 / audio decoder behavior or performance changes after replacement | Medium–high | Keep C libraries via FFI in B2; for B1 replacements, gate on decode/render fixture comparisons |
+| FreeType / `audout` / audio decoder behavior or performance changes after replacement | Medium–high | Keep C libraries via FFI in B2; for B1 replacements, gate on decode/render fixture comparisons |
 | Underestimated scope (`std::fs`/`Path` and channel blast radius) | Medium | `BytePath`/FS trait first, crate-by-crate merge, Phase 0 gate controls go/no-go |
 | Nightly / `nx` API churn | Medium | Pin toolchain and `nx` commit in Docker/CI; never track floating `main` |

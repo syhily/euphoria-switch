@@ -6,7 +6,7 @@ pub const DEVICE_FRAMES: usize = 1024;
 pub const TARGET_QUEUE_MS: u32 = 50;
 pub const TARGET_FRAMES: usize = (RATE as usize) * (TARGET_QUEUE_MS as usize) / 1000;
 
-const BYTES_PER_FRAME: usize = CHANNELS * size_of::<i16>();
+pub const BYTES_PER_FRAME: usize = CHANNELS * size_of::<i16>();
 
 #[derive(Default)]
 pub struct PumpTracker {

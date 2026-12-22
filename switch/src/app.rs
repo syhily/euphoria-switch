@@ -76,7 +76,7 @@ pub fn run() -> Result<(), String> {
 
     let mut engine = create_switch_engine(Path::new(data_root), Path::new(save_root), &context)?;
     log::info!("engine created and entering main loop");
-    let audio = Audio::new(&display.sdl().audio()?)?;
+    let audio = Audio::new()?;
     engine.attach_audio(Box::new(audio));
     let started = Instant::now();
     let mut app_loop = AppLoop::new(started);

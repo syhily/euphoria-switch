@@ -1,13 +1,10 @@
 # Controls
 
-On Horizon the port reads the controller and touchscreen directly through libnx, without SDL joystick or
-controller windows. `switch/src/display.rs` calls `sdl2::init()` (`SDL_Init(0)`) and passes the `Sdl` handle
-to `Audio::new` (`switch/src/audio.rs`, `audio/output.rs` `AudioQueue`) so SDL's audio subsystem is available;
-it never creates an SDL window or `GameControllerSubsystem` (an SDL window on Switch binds an EGL surface to
-`nwindowGetDefault()`, which conflicts with the deko3d swapchain, and opening SDL joysticks can invoke
-Nintendo's controller-pairing applet). Hardware polling is encapsulated in
-`switch::horizon::InputDevices` (`switch/src/horizon/pad.rs`, `touch.rs`), returning an `InputSnapshot`
-(`buttons`, `axes`, `touch`, `quit`):
+On Horizon the port reads the controller and touchscreen directly through libnx, with no SDL window,
+joystick, or audio subsystem. Audio playback (`switch/src/audio/output.rs`, `audio/queue.rs`) uses libnx's
+`audout` service directly without touching video surfaces or controller-pairing applets. Hardware polling is
+encapsulated in `switch::horizon::InputDevices` (`switch/src/horizon/pad.rs`, `touch.rs`), returning an
+`InputSnapshot` (`buttons`, `axes`, `touch`, `quit`):
 
 - `switch/src/horizon/pad/platform.rs` (exported via `pad.rs`): `padConfigureInput(1, 0x1f)`
   (`HidNpadStyleSet_NpadStandard`: Pro Controller,
@@ -22,7 +19,7 @@ Nintendo's controller-pairing applet). Hardware polling is encapsulated in
   is true, and `GpuPresenter::present` resizes and reconfigures the surface before drawing.
 - A libnx `appletHook` (`switch/src/horizon/focus/platform.rs`) tracks focus state (`OnFocusState` / `OnResume`).
   While unfocused (`snapshot.suspended == true`), `Display` releases held pointer/scroll/touch state and
-  `app::run` suspends the engine (`set_host_suspended(true)`: releases held inputs, pauses SDL audio, stops
+  `app::run` suspends the engine (`set_host_suspended(true)`: releases held inputs, pauses audio, stops
   ticking and presenting) until focus returns, where the clock is reset and audio resumes.
 
 ## Input mapping chain

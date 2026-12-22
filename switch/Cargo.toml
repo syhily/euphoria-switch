@@ -24,7 +24,6 @@ raw-window-handle.workspace = true
 wgpu.workspace = true
 wgpu-hal = { workspace = true, default-features = false }
 wgpu-types = { workspace = true, default-features = false }
-sdl2 = { version = "0.39", features = ["static-link", "use-pkgconfig"] }
 yu-engine = { path = "../crates/yu-engine" }
 yu-format = { path = "../crates/yu-format" }
 yu-host = { path = "../crates/yu-host" }
