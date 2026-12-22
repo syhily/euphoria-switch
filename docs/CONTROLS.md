@@ -6,13 +6,13 @@ to `Audio::new` (`switch/src/audio.rs`, `audio/output.rs` `AudioQueue`) so SDL's
 it never creates an SDL window or `GameControllerSubsystem` (an SDL window on Switch binds an EGL surface to
 `nwindowGetDefault()`, which conflicts with the deko3d swapchain, and opening SDL joysticks can invoke
 Nintendo's controller-pairing applet). Hardware polling is encapsulated in
-`yu_horizon::InputDevices` (`crates/yu-horizon/src/pad.rs`, `touch.rs`), returning an `InputSnapshot`
+`switch::horizon::InputDevices` (`switch/src/horizon/pad.rs`, `touch.rs`), returning an `InputSnapshot`
 (`buttons`, `axes`, `touch`, `quit`):
 
-- `crates/yu-horizon/src/pad.rs`: `padConfigureInput(1, 0x1f)` (`HidNpadStyleSet_NpadStandard`: Pro Controller,
+- `switch/src/horizon/pad.rs`: `padConfigureInput(1, 0x1f)` (`HidNpadStyleSet_NpadStandard`: Pro Controller,
   Handheld, dual Joy-Con, and single left/right Joy-Con styles) and `padInitializeWithMask` for
   `HidNpadIdType_No1 | HidNpadIdType_Handheld` (bits `0` and `32`, equivalent to libnx `padInitializeDefault`).
-- `crates/yu-horizon/src/touch.rs`: `hidInitializeTouchScreen` and `hidGetTouchScreenStates` (first active
+- `switch/src/horizon/touch.rs`: `hidInitializeTouchScreen` and `hidGetTouchScreenStates` (first active
   touch point).
 - `InputDevices::poll()` calls `appletMainLoop()` first each frame; when it returns `false` (e.g. HOME-menu
   quit), `snapshot.quit` is `true`, `Display` emits `YuEvent::quit()` (kind `0`), sets `quit`, and the
@@ -173,7 +173,7 @@ These use the game's own keyboard/button hotkeys (verified in `es_gamemain.yst` 
 
 ## Touch
 
-`TouchScreen::poll` (`crates/yu-horizon/src/touch.rs`) calls `hidGetTouchScreenStates(&mut state, 1)` and
+`TouchScreen::poll` (`switch/src/horizon/touch.rs`) calls `hidGetTouchScreenStates(&mut state, 1)` and
 returns `Some((x, y))` from `touches[0]` when the returned sample count is nonzero and `state.count > 0`,
 else `None`; `InputDevices::poll()` exposes it as `InputSnapshot.touch`. In `Display::poll_events`:
 

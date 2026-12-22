@@ -139,7 +139,7 @@ Corpus micro-test locations (verified directly from compiled YSTB `pc`/line tabl
     `0, 1, 2, 3, 4, None`). `enable_emergency_escape(engine)` reads that variable and writes `1` via
     `Engine::write_variable` when current mode is `0`.
   - Input/startup wiring: controller Minus (`HidNpadButton_Minus`, bit `11`) is slot `4` in
-    `crates/yu-horizon/src/pad.rs` (`PHYSICAL_BUTTONS`), and `pad_button_code(4)` returns `6`, which
+    `switch/src/horizon/pad.rs` (`PHYSICAL_BUTTONS`), and `pad_button_code(4)` returns `6`, which
     `button_names` (`switch/src/input.rs`) maps to `&["KEY_ESC"]`. `button_names` also keeps
     `14 => &["MOUSE_R", "KEY_ESC"]` for compatibility, although no Horizon button slot maps to `14`.
     `switch/src/app.rs` calls `enable_emergency_escape(&mut engine)` each loop iteration.

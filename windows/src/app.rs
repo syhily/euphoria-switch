@@ -14,10 +14,12 @@ use yu_engine::engine::EngineOptions;
 use yu_engine::engine::FontChoice;
 use yu_engine::patch::PatchSelection;
 use yu_engine::project::Project;
-use yu_render::wgpu::DeviceOptions;
 use yu_render::wgpu::GpuContext;
 
 use crate::audio::WinAudio;
+pub(crate) use crate::dx12_init::create_cpu_composition_with_d3d12_present;
+pub(crate) use crate::dx12_init::create_dx12_gpu_context;
+pub(crate) use crate::dx12_init::dxc_path as bundled_dxc_path;
 use crate::input;
 use crate::paths::HostDirs;
 use crate::paths::LaunchOptions;
@@ -30,7 +32,6 @@ include!(concat!(env!("OUT_DIR"), "/embedded_assets.rs"));
 
 pub const WINDOW_TITLE: &str = "Euphoria HD";
 const DEFAULT_FONT_FAMILY_FALLBACK: &str = yu_engine::engine::DEFAULT_HOST_FONT_FAMILY;
-const DXC_STAMP: &str = "dxc-1.8.2502-v2";
 
 #[derive(Debug, Clone, Default)]
 pub struct RunOptions {
@@ -40,7 +41,7 @@ pub struct RunOptions {
     pub no_audio: bool,
 }
 
-fn decompress_z(bytes: &[u8]) -> Result<Vec<u8>, String> {
+pub(crate) fn decompress_z(bytes: &[u8]) -> Result<Vec<u8>, String> {
     let mut dec = ZlibDecoder::new(bytes);
     let mut out = Vec::new();
     dec.read_to_end(&mut out)
@@ -72,7 +73,7 @@ fn install_embedded_overlays(dirs: &HostDirs, project: &mut Project) -> Result<(
     Ok(())
 }
 
-fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<Engine, String> {
+pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<Engine, String> {
     let mut project = Project::discover(&dirs.data_root, None).map_err(|e| format!("project discover: {e}"))?;
     project.clear_update_packs();
     install_embedded_overlays(dirs, &mut project)?;
@@ -166,7 +167,7 @@ fn sync_window_with_engine(
     window: &mut WinWindow,
     engine: &mut Engine,
     sync: &mut WindowSync,
-    input_state: Option<&mut HostInputState>,
+    input_state: Option<&mut input::HostInputState>,
 ) {
     if let Some((vw, vh)) = engine
         .gfx_state()
@@ -361,278 +362,6 @@ fn handle_engine_dialogs(window: &WinWindow, engine: &mut Engine) {
             log::warn!("answer_dialog failed: {e}");
             break;
         }
-    }
-}
-
-fn is_software_adapter(info: &wgpu::AdapterInfo) -> bool {
-    if info.device_type == wgpu::DeviceType::Cpu {
-        return true;
-    }
-    let n = info.name.to_ascii_lowercase();
-    n.contains("warp")
-        || n.contains("basic render")
-        || n.contains("llvmpipe")
-        || n.contains("swiftshader")
-        || n.contains("software")
-}
-
-fn pick_dx12_adapter_names() -> (Vec<String>, Vec<String>) {
-    let backends = wgpu::Backends::DX12;
-    let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
-    desc.backends = backends;
-    let instance = wgpu::Instance::new(desc);
-    let adapters = pollster::block_on(instance.enumerate_adapters(backends));
-    let mut hardware = Vec::new();
-    let mut software = Vec::new();
-    for adapter in &adapters {
-        let info = adapter.get_info();
-        log::info!("D3D12 candidate adapter: {} type={:?}", info.name, info.device_type);
-        if is_software_adapter(&info) {
-            software.push(info.name);
-        } else {
-            hardware.push(info.name);
-        }
-    }
-    (hardware, software)
-}
-
-static PRELOADED_DXC: std::sync::OnceLock<Result<std::path::PathBuf, String>> = std::sync::OnceLock::new();
-
-fn bundled_dxc_path(dirs: &HostDirs) -> Result<std::path::PathBuf, String> {
-    if DXCOMPILER_DLL_Z.is_empty() || DXIL_DLL_Z.is_empty() {
-        return Err("bundled dxcompiler.dll not embedded".to_string());
-    }
-    if let Some(res) = PRELOADED_DXC.get() {
-        return res.clone();
-    }
-    let res = (|| -> Result<std::path::PathBuf, String> {
-        let dir = dirs.support_dir.join("d3d");
-        fs::create_dir_all(&dir).map_err(|e| format!("create d3d cache dir failed: {e}"))?;
-        let dxc_path = dir.join("dxcompiler.dll");
-        let dxil_path = dir.join("dxil.dll");
-        let stamp_path = dir.join(".stamp");
-        let stamp_ok = fs::read_to_string(&stamp_path).ok().as_deref() == Some(DXC_STAMP)
-            && dxc_path.is_file()
-            && dxil_path.is_file();
-        if !stamp_ok {
-            let dxil_bytes = decompress_z(DXIL_DLL_Z)?;
-            let dxc_bytes = decompress_z(DXCOMPILER_DLL_Z)?;
-            fs::write(&dxil_path, &dxil_bytes).map_err(|e| format!("write dxil.dll failed: {e}"))?;
-            fs::write(&dxc_path, &dxc_bytes).map_err(|e| format!("write dxcompiler.dll failed: {e}"))?;
-            fs::write(&stamp_path, DXC_STAMP).map_err(|e| format!("write d3d stamp failed: {e}"))?;
-        }
-        preload_dll(&dxil_path)?;
-        preload_dll(&dxc_path)?;
-        Ok(dxc_path)
-    })();
-    let _ = PRELOADED_DXC.set(res.clone());
-    res
-}
-
-fn preload_dll(path: &std::path::Path) -> Result<(), String> {
-    #[cfg(not(windows))]
-    let _ = path;
-    #[cfg(windows)]
-    // SAFETY: wide is a NUL-terminated UTF-16 path buffer that stays alive across the synchronous LoadLibraryW call.
-    unsafe {
-        let wide: Vec<u16> = path
-            .to_string_lossy()
-            .encode_utf16()
-            .chain(std::iter::once(0))
-            .collect();
-        // SAFETY: wide is a NUL-terminated UTF-16 path to a staged DLL kept alive for the synchronous LoadLibraryW
-        // call.
-        let h = windows_sys::Win32::System::LibraryLoader::LoadLibraryW(wide.as_ptr());
-        if h.is_null() {
-            let err = windows_sys::Win32::Foundation::GetLastError();
-            return Err(format!(
-                "LoadLibraryW failed for {} (win32 error {err})",
-                path.display()
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn create_gpu_context_with(dxc_path: Option<std::path::PathBuf>, adapter_name: &str) -> Result<GpuContext, String> {
-    GpuContext::new(&DeviceOptions {
-        backends: Some(wgpu::Backends::DX12),
-        adapter_name: Some(adapter_name.to_string()),
-        dxc_compiler_path: dxc_path,
-        ..DeviceOptions::default()
-    })
-    .map_err(|e| format!("D3D12 adapter={adapter_name}: {e}"))
-}
-
-fn create_cpu_composition_with_d3d12_present(
-    dirs: &HostDirs,
-    dxc_path: Option<std::path::PathBuf>,
-    window: &WinWindow,
-) -> Result<
-    (
-        GpuContext,
-        Box<DxPresenter>,
-        Engine,
-        std::sync::Arc<yu_render::core::Surface>,
-    ),
-    String,
-> {
-    crate::seh_guard::run_guarded(|| -> Result<(GpuContext, Box<DxPresenter>, Engine, std::sync::Arc<yu_render::core::Surface>), String> {
-        let mut ctx = create_dx12_gpu_context(dirs, dxc_path.clone())?;
-        ctx.text_storage = false;
-        ctx.error_file = Some(dirs.support_dir.join("gpu-error.txt"));
-        let (raw_display, raw_window) = window.surface_handles();
-        let presenter = DxPresenter::new(&ctx, raw_display, raw_window, window.client_size())?;
-        let mut engine = build_engine(dirs, None)?;
-        let first = engine.tick().map_err(|e| format!("initial CPU composition tick failed: {e}"))?;
-        Ok((ctx, Box::new(presenter), engine, first.surface))
-    })
-}
-
-fn create_dx12_gpu_context(_dirs: &HostDirs, dxc_path: Option<std::path::PathBuf>) -> Result<GpuContext, String> {
-    let (hardware, software) = pick_dx12_adapter_names();
-    let mut last_err = String::new();
-    for adapter_name in hardware.iter().chain(software.iter()) {
-        match create_gpu_context_with(dxc_path.clone(), adapter_name) {
-            Ok(ctx) => {
-                log::info!(
-                    "using D3D12 adapter: {} ({:?})",
-                    ctx.adapter_info.name,
-                    ctx.adapter_info.device_type
-                );
-                return Ok(ctx);
-            }
-            Err(e) => {
-                log::warn!("D3D12 adapter init failed: {e}");
-                last_err = e;
-            }
-        }
-    }
-    if last_err.is_empty() {
-        last_err = "no D3D12 adapter found".to_string();
-    }
-    Err(format!("D3D12 设备初始化失败：{last_err}"))
-}
-
-#[derive(Default)]
-struct HostInputState {
-    input: yu_host::input::HostInputBuffer,
-    tray_events: Vec<TrayEventKind>,
-}
-
-impl std::ops::Deref for HostInputState {
-    type Target = yu_host::input::HostInputBuffer;
-    fn deref(&self) -> &Self::Target {
-        &self.input
-    }
-}
-
-impl std::ops::DerefMut for HostInputState {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.input
-    }
-}
-
-impl HostInputState {
-    fn drain_tray_events(&mut self) -> Vec<TrayEventKind> {
-        std::mem::take(&mut self.tray_events)
-    }
-}
-
-fn apply_raw_event(event: &RawInputEvent, window: &mut WinWindow, engine: &mut Engine, state: &mut HostInputState) {
-    match event {
-        RawInputEvent::Quit => {
-            state.quit = true;
-        }
-        RawInputEvent::FocusLost => state.release_all_held(engine),
-        RawInputEvent::AppActiveState(active) => {
-            window.app_active = *active;
-            if !active {
-                state.release_all_held(engine);
-            }
-        }
-        RawInputEvent::HostMinimizeButton => {
-            engine.request_window_minimize();
-        }
-        RawInputEvent::HostMaximizeToggle => {
-            window.apply_toggle_maximize();
-        }
-        RawInputEvent::HostRestoreButton => {
-            window.set_maximized(false);
-        }
-        RawInputEvent::WindowMinimizedState(min) => {
-            if !*min {
-                window.tray_hidden = false;
-                engine.set_window_host_state(
-                    0,
-                    yu_gfx::WindowHostState {
-                        minimized: Some(false),
-                        ..Default::default()
-                    },
-                );
-            } else {
-                engine.set_window_host_state(
-                    0,
-                    yu_gfx::WindowHostState {
-                        minimized: Some(true),
-                        ..Default::default()
-                    },
-                );
-            }
-        }
-        RawInputEvent::WindowActiveState(_) => {}
-        RawInputEvent::HostMenuCommand(id) => {
-            if *id == i64::from(crate::window::IDM_RESET_WINDOW_SIZE) {
-                window.reset_to_default_size();
-                let (w, h) = window.client_size_logical();
-                engine.set_window_host_state(
-                    0,
-                    yu_gfx::WindowHostState {
-                        client_size: Some(yu_gfx::SizeU32 { width: w, height: h }),
-                        ..Default::default()
-                    },
-                );
-            } else {
-                engine.set_menu_code(*id);
-            }
-        }
-        RawInputEvent::Tray(kind) => {
-            state.tray_events.push(match kind {
-                TrayEventKind::LeftDown => TrayEventKind::LeftDown,
-                TrayEventKind::LeftUp => TrayEventKind::LeftUp,
-                TrayEventKind::DoubleClick => TrayEventKind::DoubleClick,
-                TrayEventKind::ContextMenu => TrayEventKind::ContextMenu,
-            });
-        }
-        RawInputEvent::Key { vk, down, repeat } => {
-            if let Some(name) = input::button_name_for_vk(*vk) {
-                state.press_key_filtered(&name, *down, *repeat);
-            }
-        }
-        RawInputEvent::MouseMoved { point } => {
-            let (vw, vh) = window.client_size();
-            let vp = engine.viewport();
-            if let Some(pos) =
-                input::client_point_to_game(point.x, point.y, f64::from(vw), f64::from(vh), vp.width, vp.height)
-            {
-                state.set_cursor(pos);
-            }
-        }
-        RawInputEvent::MouseButton { button, down, point } => {
-            let (vw, vh) = window.client_size();
-            let vp = engine.viewport();
-            if let Some(pos) =
-                input::client_point_to_game(point.x, point.y, f64::from(vw), f64::from(vh), vp.width, vp.height)
-            {
-                state.set_cursor(pos);
-            }
-            state.update_key_state(button, *down);
-        }
-        RawInputEvent::Wheel { delta } => {
-            let count = (delta.unsigned_abs() as i32 / 120).clamp(1, 6) as usize;
-            state.queue_scroll(*delta > 0, count);
-        }
-        RawInputEvent::ClosePopupMenu => {}
     }
 }
 
@@ -914,7 +643,7 @@ pub fn run(options: RunOptions) -> Result<(), String> {
     let frame_interval = Duration::from_micros(16_666);
     let started = Instant::now();
     let mut next_frame = Instant::now();
-    let mut input_state = HostInputState::default();
+    let mut input_state = input::HostInputState::default();
     let mut visibility = yu_host::cursor::PointerVisibility::new((512, 384));
     let mut sync = WindowSync::default();
     let mut user_close_requested = false;
@@ -930,7 +659,7 @@ pub fn run(options: RunOptions) -> Result<(), String> {
             if matches!(event, RawInputEvent::Quit) {
                 user_close_requested = true;
             }
-            apply_raw_event(&event, &mut window, &mut engine, &mut input_state);
+            input::apply_raw_event(&event, &mut window, &mut engine, &mut input_state);
         }
         if input_state.quit {
             if engine.lifecycle().is_terminal() {
@@ -1161,7 +890,7 @@ fn sleep_until_next_tick(target: Instant, interval: Duration) -> Instant {
 
 fn warp_game_cursor_to_client(window: &WinWindow, gx: i64, gy: i64, game_w: u32, game_h: u32) {
     let (vw, vh) = window.client_size();
-    let rect = input::fit_viewport(f64::from(vw), f64::from(vh), f64::from(game_w), f64::from(game_h));
+    let rect = yu_host::viewport::fit_viewport_rect(f64::from(vw), f64::from(vh), f64::from(game_w), f64::from(game_h));
     let nx = (gx as f64 + 0.5) / f64::from(game_w.max(1));
     let ny = (gy as f64 + 0.5) / f64::from(game_h.max(1));
     let x = (rect.x + nx * rect.width).round() as i32;

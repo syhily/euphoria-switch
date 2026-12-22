@@ -3,7 +3,6 @@ use std::time::Instant;
 
 use sdl2::Sdl;
 use yu_engine::engine::Engine;
-use yu_horizon::InputDevices;
 use yu_host::config_visible;
 use yu_host::cursor_sync::sync_cursor_state;
 use yu_host::input::PointerMotion;
@@ -14,6 +13,7 @@ use yu_host::input::map_coordinate;
 use yu_host::input::wheel_button;
 use yu_host::input::wheel_direction;
 
+use crate::horizon::InputDevices;
 use crate::input::ButtonAction;
 use crate::input::CODE_ENTER;
 use crate::input::CODE_PREV_SELECT;

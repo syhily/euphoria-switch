@@ -205,8 +205,3 @@ impl DerefMut for Contents {
         &mut self.map
     }
 }
-
-fn fnv_mix(hash: &mut u64, value: u64) {
-    *hash ^= value;
-    *hash = hash.wrapping_mul(0x100_0000_01b3);
-}

@@ -34,7 +34,9 @@ yu-shader = { path = "../crates/yu-shader" }
 yu-sound = { path = "../crates/yu-sound" }
 
 [target.'cfg(target_os = "horizon")'.dependencies]
-yu-horizon = { path = "../crates/yu-horizon" }
+libc = "0.2"
+getrandom = { version = "0.2", features = ["custom"] }
+getrandom03 = { package = "getrandom", version = "0.3" }
 
 [build-dependencies]
 rusty_png = "0.3"

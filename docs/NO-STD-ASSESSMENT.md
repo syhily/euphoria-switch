@@ -24,12 +24,12 @@ The Switch target today is:
 - Custom target `switch/aarch64-nintendo-switch-newlib.json`, linked against devkitA64 newlib, libnx,
   deko3d, zlib, and static `switch-sdl2`.
 - `nightly-2026-11-25` with `-Zbuild-std=std,panic_abort` and the `syhily/rust-libc` `switch` branch.
-- Platform glue lives in `crates/yu-horizon/` (`src/romfs.rs` `RomFs`, `src/save.rs` `SystemSave` and
+- Platform glue lives in `switch/src/horizon/` and `crates/yu-save/src/horizon.rs` (`romfs.rs` `RomFs`, `crates/yu-save/src/horizon.rs` `SystemSave` and
   `commit_save_device`, `src/random.rs` `getrandom` custom backends, `src/sysconf.rs`,
   `src/exception.rs` `install_exception_handler` and fault/abort wrappers, `src/pad.rs` / `src/touch.rs`
   `InputDevices` controller/touch/`appletMainLoop` polling, and `src/thread.rs` the `__wrap_pthread_create`
   / `__real_pthread_create` wrapper, `tpidr_el0` thread-pointer trampoline, and applet exit hook via
-  `libnx`/`libc` FFI). `yu-horizon` is `#![cfg(target_os = "horizon")]` and depends only on `getrandom`
+  `libnx`/`libc` FFI). The `horizon` module is gated on `target_os = "horizon"` and uses only `getrandom`
   0.2/0.3 and `libc` (under `target_os = "horizon"`). SDL2 (`sdl2` 0.39, a dependency of the `switch/` package)
   is used for `AudioQueue` audio output only (`switch/src/audio/output.rs`), initialized in
   `switch/src/display.rs`; gamepad and touch input do not use SDL2. There are no project-owned `.c`
@@ -120,7 +120,7 @@ Inspected sources: `nx` tag `0.6.0`, `cargo-nx` 0.2.0, `examples`, and `setup-gu
     `#[panic_handler]` and `GlobalAlloc`, **without linking Rust `std` or the `libc` crate**, while still
     linking devkitA64 newlib, libnx, deko3d, FreeType, zlib, and SDL2.
   - Bridges: allocator over `malloc`/`free`/`memalign` or `svcSetHeapSize`; threads via pthread/libnx
-    (reusing the thread-pointer logic in `crates/yu-horizon/src/thread.rs`) and futex/atomics for Mutex;
+    (reusing the thread-pointer logic in `switch/src/horizon/thread.rs`) and futex/atomics for Mutex;
     files/time via narrow C ABI wrappers over newlib POSIX calls.
   - Eliminates Rust `std` and the `libc` crate, avoids the biggest B1 risks (nx/deko3d conflict, replacing
     C rendering/fonts/audio stack), and allows crate-by-crate migration. Est. 8–14 person-weeks.
@@ -133,7 +133,7 @@ Inspected sources: `nx` tag `0.6.0`, `cargo-nx` 0.2.0, `examples`, and `setup-gu
 | Removes `libc` crate patch | No | Yes | Yes |
 | Removes C newlib dependency | No | Yes | No |
 | Reuses deko3d / wgpu renderer | Yes | High risk / needs bridge | Yes |
-| Reuses SDL2 audio / FreeType | Yes | Mostly no (SDL2 audio only; input already via `yu-horizon`/libnx) | Yes |
+| Reuses SDL2 audio / FreeType | Yes | Mostly no (SDL2 audio only; input already via `switch/src/horizon`/libnx) | Yes |
 | Platform API maturity | High | Low–medium (`nx` 0.6.0 gaps) | High (mature C SDK) |
 | Recommendation | **Default** | Only for explicit pure-Rust investment | First choice if `no_std` is mandatory |
 
@@ -156,7 +156,7 @@ Inspected sources: `nx` tag `0.6.0`, `cargo-nx` 0.2.0, `examples`, and `setup-gu
      partial seam).
    - Abstract font/image/audio decoders; route float math through `libm`.
 3. **Phase 2 — platform layer and engine core (3–5 weeks)**
-   - Extend `yu-horizon` (currently Horizon OS/FFI bindings only, `#![cfg(target_os = "horizon")]`) to
+   - Extend `switch/src/horizon` (currently Horizon OS/FFI bindings only, `#![cfg(target_os = "horizon")]`) to
      also own threads, channels, mutexes/condvars, time, and config/env switches (`random`/`sysconf` are
      already there); remove direct `std::thread`/`std::fs`/`std::time` from `yu-engine` and `yu-render`.
    - Migrate prefetch, parallel decode, prewarm, and audio mixer threads. Verify `no_std` target builds
@@ -165,9 +165,9 @@ Inspected sources: `nx` tag `0.6.0`, `cargo-nx` 0.2.0, `examples`, and `setup-gu
    - Reconfigure `wgpu` without default `std` features; verify `wgpu-core`/`wgpu-hal` with the deko3d HAL;
      replace `pollster`. Replace `parking_lot` in `switch::deko3d`.
    - Replace Switch entry (`switch/src/main.rs`), panic/exception reporting (`switch/src/main.rs`,
-     `crates/yu-horizon/src/exception.rs`), SDL2 audio wiring (`switch/src/audio/`), and input/display
-     (`switch/src/display.rs`, `yu-horizon/src/pad.rs`/`touch.rs`) with `no_std` equivalents, and adapt
-     SaveData mounting (`yu-horizon/src/save.rs`). Remaining shared host helpers in `yu-host` (`create.rs`,
+     `switch/src/horizon/exception.rs`), SDL2 audio wiring (`switch/src/audio/`), and input/display
+     (`switch/src/display.rs`, `switch/src/horizon/pad.rs`/`touch.rs`) with `no_std` equivalents, and adapt
+     SaveData mounting (`crates/yu-save/src/horizon.rs`). Remaining shared host helpers in `yu-host` (`create.rs`,
      `cursor.rs`, `cursor_sync.rs`, `emergency.rs`, `input.rs`, `pointer.rs`, `viewport.rs`) also use `std`
      and must be ported or gated.
    - Verify ELF→NSO/NSP, RomFS, NPDM permissions, and system SaveData mount match current output.
@@ -183,7 +183,7 @@ Inspected sources: `nx` tag `0.6.0`, `cargo-nx` 0.2.0, `examples`, and `setup-gu
 | --- | --- | --- |
 | `nx` conflicts with deko3d/libnx startup or services | High | Phase 0 gate before any production migration; fall back to B2 or A |
 | `wgpu` 31 with default features disabled breaks custom HAL integration | Medium–high | Standalone `cargo check` + on-device triangle PoC early; carry minimal patches or evaluate direct deko3d wrapper |
-| Thread/TLS/panic/allocator crashes on Horizon | Medium–high | Reuse proven thread-pointer trampoline (`crates/yu-horizon/src/thread.rs`); stress-test in Phase 0; preserve `error.txt` panic reporting |
+| Thread/TLS/panic/allocator crashes on Horizon | Medium–high | Reuse proven thread-pointer trampoline (`switch/src/horizon/thread.rs`); stress-test in Phase 0; preserve `error.txt` panic reporting |
 | FreeType / SDL2 / audio decoder behavior or performance changes after replacement | Medium–high | Keep C libraries via FFI in B2; for B1 replacements, gate on decode/render fixture comparisons |
 | Underestimated scope (`std::fs`/`Path` and channel blast radius) | Medium | `BytePath`/FS trait first, crate-by-crate merge, Phase 0 gate controls go/no-go |
 | Nightly / `nx` API churn | Medium | Pin toolchain and `nx` commit in Docker/CI; never track floating `main` |

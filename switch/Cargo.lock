@@ -290,6 +290,8 @@ name = "euphoria-switch"
 version = "2.0.0"
 dependencies = [
  "arrayvec",
+ "getrandom 0.2.17",
+ "getrandom 0.3.4",
  "libc",
  "log",
  "naga",
@@ -301,7 +303,6 @@ dependencies = [
  "wgpu-hal",
  "wgpu-types",
  "yu-engine",
- "yu-horizon",
  "yu-host",
  "yu-model",
  "yu-render",
@@ -1867,15 +1868,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "yu-horizon"
-version = "2.0.0"
-dependencies = [
- "getrandom 0.2.17",
- "getrandom 0.3.4",
- "libc",
-]
-
-[[package]]
 name = "yu-host"
 version = "2.0.0"
 dependencies = [
@@ -1927,7 +1919,6 @@ version = "2.0.0"
 dependencies = [
  "yu-diag",
  "yu-format",
- "yu-horizon",
  "yu-model",
 ]
 

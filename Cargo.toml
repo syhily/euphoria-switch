@@ -2,11 +2,9 @@
 resolver = "2"
 members = [
     "crates/yu-engine",
-    "crates/yu-export",
     "crates/yu-font",
     "crates/yu-format",
     "crates/yu-gfx",
-    "crates/yu-horizon",
     "crates/yu-host",
     "crates/yu-diag",
     "crates/yu-render",

@@ -1,3 +1,141 @@
+use yu_engine::engine::Engine;
+
+use crate::window::RawInputEvent;
+use crate::window::TrayEventKind;
+use crate::window::WinWindow;
+
+#[derive(Default)]
+pub(crate) struct HostInputState {
+    input: yu_host::input::HostInputBuffer,
+    pub(crate) tray_events: Vec<TrayEventKind>,
+}
+
+impl std::ops::Deref for HostInputState {
+    type Target = yu_host::input::HostInputBuffer;
+    fn deref(&self) -> &Self::Target {
+        &self.input
+    }
+}
+
+impl std::ops::DerefMut for HostInputState {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.input
+    }
+}
+
+impl HostInputState {
+    pub(crate) fn drain_tray_events(&mut self) -> Vec<TrayEventKind> {
+        std::mem::take(&mut self.tray_events)
+    }
+}
+
+pub(crate) fn apply_raw_event(
+    event: &RawInputEvent,
+    window: &mut WinWindow,
+    engine: &mut Engine,
+    state: &mut HostInputState,
+) {
+    match event {
+        RawInputEvent::Quit => {
+            state.quit = true;
+        }
+        RawInputEvent::FocusLost => state.release_all_held(engine),
+        RawInputEvent::AppActiveState(active) => {
+            window.app_active = *active;
+            if !active {
+                state.release_all_held(engine);
+            }
+        }
+        RawInputEvent::HostMinimizeButton => {
+            engine.request_window_minimize();
+        }
+        RawInputEvent::HostMaximizeToggle => {
+            window.apply_toggle_maximize();
+        }
+        RawInputEvent::HostRestoreButton => {
+            window.set_maximized(false);
+        }
+        RawInputEvent::WindowMinimizedState(min) => {
+            if !*min {
+                window.tray_hidden = false;
+                engine.set_window_host_state(
+                    0,
+                    yu_gfx::WindowHostState {
+                        minimized: Some(false),
+                        ..Default::default()
+                    },
+                );
+            } else {
+                engine.set_window_host_state(
+                    0,
+                    yu_gfx::WindowHostState {
+                        minimized: Some(true),
+                        ..Default::default()
+                    },
+                );
+            }
+        }
+        RawInputEvent::WindowActiveState(_) => {}
+        RawInputEvent::HostMenuCommand(id) => {
+            if *id == i64::from(crate::window::IDM_RESET_WINDOW_SIZE) {
+                window.reset_to_default_size();
+                let (w, h) = window.client_size_logical();
+                engine.set_window_host_state(
+                    0,
+                    yu_gfx::WindowHostState {
+                        client_size: Some(yu_gfx::SizeU32 { width: w, height: h }),
+                        ..Default::default()
+                    },
+                );
+            } else {
+                engine.set_menu_code(*id);
+            }
+        }
+        RawInputEvent::Tray(kind) => {
+            state.tray_events.push(*kind);
+        }
+        RawInputEvent::Key { vk, down, repeat } => {
+            if let Some(name) = button_name_for_vk(*vk) {
+                state.press_key_filtered(&name, *down, *repeat);
+            }
+        }
+        RawInputEvent::MouseMoved { point } => {
+            let (vw, vh) = window.client_size();
+            let vp = engine.viewport();
+            if let Some(pos) = yu_host::viewport::window_point_to_game(
+                point.x,
+                point.y,
+                f64::from(vw),
+                f64::from(vh),
+                vp.width,
+                vp.height,
+            ) {
+                state.set_cursor(pos);
+            }
+        }
+        RawInputEvent::MouseButton { button, down, point } => {
+            let (vw, vh) = window.client_size();
+            let vp = engine.viewport();
+            if let Some(pos) = yu_host::viewport::window_point_to_game(
+                point.x,
+                point.y,
+                f64::from(vw),
+                f64::from(vh),
+                vp.width,
+                vp.height,
+            ) {
+                state.set_cursor(pos);
+            }
+            state.update_key_state(button, *down);
+        }
+        RawInputEvent::Wheel { delta } => {
+            let count = (delta.unsigned_abs() as i32 / 120).clamp(1, 6) as usize;
+            state.queue_scroll(*delta > 0, count);
+        }
+        RawInputEvent::ClosePopupMenu => {}
+    }
+}
+
 pub fn button_name_for_vk(vk: u16) -> Option<String> {
     let base: &str = match vk {
         0x41..=0x5a => {
@@ -67,23 +205,6 @@ pub fn button_name_for_vk(vk: u16) -> Option<String> {
     Some(format!("KEY_{base}"))
 }
 
-pub use yu_host::viewport::ViewportRect;
-
-pub fn fit_viewport(out_w: f64, out_h: f64, game_w: f64, game_h: f64) -> ViewportRect {
-    yu_host::viewport::fit_viewport_rect(out_w, out_h, game_w, game_h)
-}
-
-pub fn client_point_to_game(
-    x: f64,
-    y_from_top: f64,
-    view_w: f64,
-    view_h: f64,
-    game_w: u32,
-    game_h: u32,
-) -> Option<(i64, i64)> {
-    yu_host::viewport::window_point_to_game(x, y_from_top, view_w, view_h, game_w, game_h)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -123,9 +244,9 @@ mod tests {
 
     #[test]
     fn window_point_maps_into_aspect_fitted_game_viewport() {
-        let (cx, cy) = client_point_to_game(640.0, 360.0, 1280.0, 720.0, 1024, 768).unwrap();
+        let (cx, cy) = yu_host::viewport::window_point_to_game(640.0, 360.0, 1280.0, 720.0, 1024, 768).unwrap();
         assert!((cx - 512).abs() <= 1);
         assert!((cy - 384).abs() <= 1);
-        assert!(client_point_to_game(10.0, 10.0, 1280.0, 720.0, 1024, 768).is_none());
+        assert!(yu_host::viewport::window_point_to_game(10.0, 10.0, 1280.0, 720.0, 1024, 768).is_none());
     }
 }

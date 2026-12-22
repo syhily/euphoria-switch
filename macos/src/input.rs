@@ -1,3 +1,10 @@
+use yu_engine::engine::Engine;
+use yu_gfx::SizeU32;
+use yu_gfx::WindowHostState;
+
+use crate::window::MacWindow;
+use crate::window::RawInputEvent;
+
 pub mod vk {
     pub const ANSI_A: u16 = 0x00;
     pub const ANSI_S: u16 = 0x01;
@@ -242,6 +249,139 @@ pub fn window_point_to_game(
 
 pub fn game_point_to_window(gx: i64, gy: i64, view_w: f64, view_h: f64, game_w: u32, game_h: u32) -> (f64, f64) {
     yu_host::viewport::game_point_to_window(gx, gy, view_w, view_h, game_w, game_h)
+}
+
+thread_local! {
+    static DOCK_REOPEN_PENDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub(crate) fn handle_dock_reopen(window: &MacWindow, engine: &mut Engine) {
+    let requested = DOCK_REOPEN_PENDING.with(|cell| cell.replace(false));
+    if !requested {
+        return;
+    }
+    let tray_enabled = engine.tray_state().is_some_and(|t| t.enabled);
+    if tray_enabled {
+        yu_host::tray::restore_from_tray(engine);
+        window.restore_from_minimize();
+    } else if window.is_minimized() {
+        window.restore_from_minimize();
+    } else {
+        window.focus_window();
+    }
+}
+
+pub(crate) fn apply_raw_event(
+    event: &RawInputEvent,
+    window: &mut MacWindow,
+    engine: &mut Engine,
+    state: &mut yu_host::input::HostInputBuffer,
+) {
+    match event {
+        RawInputEvent::Quit => {
+            state.quit = true;
+        }
+        RawInputEvent::FocusLost => state.release_all_held(engine),
+        RawInputEvent::FocusGained => {}
+        RawInputEvent::HostMinimizeButton => {
+            engine.request_window_minimize();
+        }
+        RawInputEvent::HostZoomToggle => {
+            window.apply_toggle_maximize();
+        }
+        RawInputEvent::ResetWindowSize => {
+            window.reset_to_default_size();
+            let (w, h) = window.client_size();
+            engine.set_window_host_state(
+                0,
+                WindowHostState {
+                    client_size: Some(SizeU32 { width: w, height: h }),
+                    ..Default::default()
+                },
+            );
+        }
+        RawInputEvent::MinimizedChanged(min) => {
+            if !*min {
+                engine.set_window_host_state(
+                    0,
+                    WindowHostState {
+                        minimized: Some(false),
+                        ..Default::default()
+                    },
+                );
+                if engine.tray_state().is_some_and(|t| t.enabled) {
+                    yu_host::tray::restore_from_tray(engine);
+                }
+            } else {
+                engine.set_window_host_state(
+                    0,
+                    WindowHostState {
+                        minimized: Some(true),
+                        ..Default::default()
+                    },
+                );
+            }
+        }
+        RawInputEvent::FullscreenChanged(fullscreen) => {
+            engine.set_window_host_state(
+                0,
+                WindowHostState {
+                    fullscreen: Some(i64::from(*fullscreen)),
+                    ..Default::default()
+                },
+            );
+        }
+        RawInputEvent::ReopenRequested => {
+            DOCK_REOPEN_PENDING.with(|cell| cell.set(true));
+        }
+        RawInputEvent::TrayMenuCommand(code) => {
+            if *code > 0 {
+                engine.set_menu_code(*code);
+            }
+        }
+        RawInputEvent::FullscreenToggle => window.toggle_fullscreen(),
+        RawInputEvent::Key { keycode, down, repeat } => {
+            if *keycode == vk::COMMAND {
+                if *down {
+                    state.release_all_held(engine);
+                }
+                return;
+            }
+            if let Some(name) = button_name_for_keycode(*keycode) {
+                state.press_key_filtered(&name, *down, *repeat);
+            }
+        }
+        RawInputEvent::MouseMoved { point } => {
+            if !window.cursor_in_client() {
+                state.last_sent_cursor = Some(state.cursor);
+                return;
+            }
+            let (vw, vh) = window.view_size_points();
+            let viewport = engine.viewport();
+            if let Some(pos) = window_point_to_game(point.x, point.y_from_top, vw, vh, viewport.width, viewport.height)
+            {
+                state.set_cursor(pos);
+            }
+        }
+        RawInputEvent::MouseButton {
+            button_number,
+            down,
+            point,
+        } => {
+            let (vw, vh) = window.view_size_points();
+            let viewport = engine.viewport();
+            if let Some(pos) = window_point_to_game(point.x, point.y_from_top, vw, vh, viewport.width, viewport.height)
+            {
+                state.set_cursor(pos);
+            }
+            let name = crate::window::mouse_button_name(*button_number);
+            state.update_key_state(name, *down);
+        }
+        RawInputEvent::Scroll { delta_y } => {
+            let count = (*delta_y).abs().round().clamp(1.0, 6.0) as usize;
+            state.queue_scroll(*delta_y > 0.0, count);
+        }
+    }
 }
 
 #[cfg(test)]

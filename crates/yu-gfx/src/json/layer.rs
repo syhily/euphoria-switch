@@ -158,7 +158,7 @@ pub(super) fn blend(out: &mut String, b: BlendMode) {
     out.push_str(",\"confidence\":");
     esc_str(out, b.confidence().as_str());
     out.push_str(",\"path\":");
-    esc_str(out, if b.needs_shader() { "shader" } else { "fixed" });
+    out.push_str("\"fixed\"");
     out.push('}');
 }
 

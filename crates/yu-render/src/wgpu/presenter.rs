@@ -13,8 +13,6 @@ pub struct WindowPresenter {
     needs_present: bool,
     cpu_texture: Option<wgpu::Texture>,
     cpu_bind_group: Option<wgpu::BindGroup>,
-    cpu_bind_group_tex_id: Option<u64>,
-    cpu_texture_id: u64,
 }
 
 impl WindowPresenter {
@@ -138,8 +136,6 @@ impl WindowPresenter {
             needs_present: true,
             cpu_texture: None,
             cpu_bind_group: None,
-            cpu_bind_group_tex_id: None,
-            cpu_texture_id: 1,
         })
     }
 
@@ -159,72 +155,44 @@ impl WindowPresenter {
             return Err("invalid RGBA frame dimensions".to_string());
         }
         self.ensure_cpu_texture(ctx, src_w, src_h);
-        if let Some(tex) = &self.cpu_texture {
-            ctx.queue.write_texture(
-                wgpu::TexelCopyTextureInfo {
-                    texture: tex,
-                    mip_level: 0,
-                    origin: wgpu::Origin3d::ZERO,
-                    aspect: wgpu::TextureAspect::All,
-                },
-                &rgba[..(src_w as usize) * (src_h as usize) * 4],
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(src_w * 4),
-                    rows_per_image: Some(src_h),
-                },
-                wgpu::Extent3d {
-                    width: src_w,
-                    height: src_h,
-                    depth_or_array_layers: 1,
-                },
-            );
+        let Some(tex) = self.cpu_texture.as_ref() else {
+            return Ok(false);
+        };
+        ctx.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &rgba[..(src_w as usize) * (src_h as usize) * 4],
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(src_w * 4),
+                rows_per_image: Some(src_h),
+            },
+            wgpu::Extent3d {
+                width: src_w,
+                height: src_h,
+                depth_or_array_layers: 1,
+            },
+        );
+        if self.cpu_bind_group.is_none() {
+            self.cpu_bind_group = Some(self.make_bind_group(ctx, tex, "cpu frame present bind group"));
         }
-        let id = self.cpu_texture_id;
-        if let Some(tex) = self.cpu_texture.clone() {
-            self.present_texture_with(ctx, id, &tex, src_w, src_h, None)
-        } else {
-            Ok(false)
+        let out = self.draw_frame(ctx, (src_w, src_h), self.cpu_bind_group.as_ref(), None)?;
+        if out {
+            self.needs_present = false;
         }
-    }
-
-    pub fn present_texture_with(
-        &mut self,
-        ctx: &GpuContext,
-        tex_id: u64,
-        texture: &wgpu::Texture,
-        tex_w: u32,
-        tex_h: u32,
-        overlay: Option<PresentOverlay<'_>>,
-    ) -> Result<bool, String> {
-        if self.cpu_bind_group.is_none() || self.cpu_bind_group_tex_id != Some(tex_id) {
-            let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-            self.cpu_bind_group = Some(ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("cpu frame present bind group"),
-                layout: &self.bind_group_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&self.sampler),
-                    },
-                ],
-            }));
-            self.cpu_bind_group_tex_id = Some(tex_id);
-        }
-        let bg = self.cpu_bind_group.clone();
-        self.present_with_bind_group(ctx, tex_w, tex_h, bg.as_ref(), overlay)
+        Ok(out)
     }
 
     fn ensure_cpu_texture(&mut self, ctx: &GpuContext, width: u32, height: u32) {
-        let reusable = self
+        if self
             .cpu_texture
             .as_ref()
-            .is_some_and(|t| t.width() == width && t.height() == height);
-        if reusable {
+            .is_some_and(|t| t.width() == width && t.height() == height)
+        {
             return;
         }
         self.cpu_texture = Some(ctx.device.create_texture(&wgpu::TextureDescriptor {
@@ -243,33 +211,56 @@ impl WindowPresenter {
             view_formats: &[],
         }));
         self.cpu_bind_group = None;
-        self.cpu_bind_group_tex_id = None;
-        self.cpu_texture_id = self.cpu_texture_id.wrapping_add(1).max(1);
     }
 
-    pub fn present_with_bind_group(
-        &mut self,
+    fn make_bind_group(&self, ctx: &GpuContext, texture: &wgpu::Texture, label: &str) -> wgpu::BindGroup {
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(label),
+            layout: &self.bind_group_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+            ],
+        })
+    }
+
+    fn acquire_frame(&self, ctx: &GpuContext) -> Result<Option<wgpu::SurfaceTexture>, String> {
+        match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
+                Ok(Some(frame))
+            }
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                self.surface.configure(&ctx.device, &self.config);
+                match self.surface.get_current_texture() {
+                    wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
+                        Ok(Some(frame))
+                    }
+                    other => Err(format!("surface texture reacquire failed: {other:?}")),
+                }
+            }
+            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => Ok(None),
+            other => Err(format!("surface texture acquire failed: {other:?}")),
+        }
+    }
+
+    fn draw_frame(
+        &self,
         ctx: &GpuContext,
-        tex_w: u32,
-        tex_h: u32,
+        (tex_w, tex_h): (u32, u32),
         bind_group: Option<&wgpu::BindGroup>,
         overlay: Option<PresentOverlay<'_>>,
     ) -> Result<bool, String> {
         let drawable_w = self.config.width.max(1);
         let drawable_h = self.config.height.max(1);
-        let frame = match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
-            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
-                self.surface.configure(&ctx.device, &self.config);
-                match self.surface.get_current_texture() {
-                    wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
-                        frame
-                    }
-                    other => return Err(format!("surface texture reacquire failed: {other:?}")),
-                }
-            }
-            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => return Ok(false),
-            other => return Err(format!("surface texture acquire failed: {other:?}")),
+        let Some(frame) = self.acquire_frame(ctx)? else {
+            return Ok(false);
         };
         let target_view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
         let mut encoder = ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -322,7 +313,6 @@ impl WindowPresenter {
         }
         ctx.queue.submit([encoder.finish()]);
         ctx.queue.present(frame);
-        self.needs_present = false;
         Ok(true)
     }
 
@@ -330,28 +320,6 @@ impl WindowPresenter {
         self.bound_screen_id = None;
         self.screen_bind_group = None;
         self.needs_present = true;
-    }
-
-    pub fn ensure_screen_bind_group(&mut self, ctx: &GpuContext, screen: (u64, u32, u32, &wgpu::Texture)) {
-        let (id, _, _, texture) = screen;
-        if self.bound_screen_id != Some(id) {
-            let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-            self.screen_bind_group = Some(ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("window screen bind group"),
-                layout: &self.bind_group_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&self.sampler),
-                    },
-                ],
-            }));
-            self.bound_screen_id = Some(id);
-        }
     }
 
     pub fn present(
@@ -381,81 +349,18 @@ impl WindowPresenter {
         if !self.needs_present && !content_changed {
             return Ok(false);
         }
-        let Some(screen_tuple) = screen else {
+        let Some((id, tex_w, tex_h, texture)) = screen else {
             return Ok(false);
         };
-        let (_, tex_w, tex_h, _) = screen_tuple;
-        let drawable_w = self.config.width.max(1);
-        let drawable_h = self.config.height.max(1);
-        let frame = match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
-            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
-                self.surface.configure(&ctx.device, &self.config);
-                match self.surface.get_current_texture() {
-                    wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
-                        frame
-                    }
-                    other => return Err(format!("surface texture reacquire failed: {other:?}")),
-                }
-            }
-            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => return Ok(false),
-            other => return Err(format!("surface texture acquire failed: {other:?}")),
-        };
-
-        let target_view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let mut encoder = ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("window present encoder"),
-        });
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("window present pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &target_view,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                occlusion_query_set: None,
-                timestamp_writes: None,
-                multiview_mask: None,
-            });
-            self.ensure_screen_bind_group(ctx, screen_tuple);
-            if let Some(bind_group) = self.screen_bind_group.as_ref() {
-                let rect = fit_viewport_rect(
-                    f64::from(drawable_w),
-                    f64::from(drawable_h),
-                    f64::from(tex_w),
-                    f64::from(tex_h),
-                );
-                pass.set_pipeline(&self.pipeline);
-                pass.set_bind_group(0, bind_group, &[]);
-                pass.set_viewport(
-                    rect.x as f32,
-                    rect.y as f32,
-                    rect.width as f32,
-                    rect.height as f32,
-                    0.0,
-                    1.0,
-                );
-                pass.draw(0..3, 0..1);
-            }
-            if let Some(overlay) = overlay {
-                pass.set_pipeline(overlay.pipeline);
-                pass.set_bind_group(0, overlay.bind_group, &[]);
-                if let Some((x, y, w, h)) = overlay.viewport {
-                    pass.set_viewport(x, y, w, h, 0.0, 1.0);
-                }
-                pass.draw(0..3, 0..1);
-            }
+        if self.bound_screen_id != Some(id) {
+            self.screen_bind_group = Some(self.make_bind_group(ctx, texture, "window screen bind group"));
+            self.bound_screen_id = Some(id);
         }
-        ctx.queue.submit([encoder.finish()]);
-        ctx.queue.present(frame);
-        self.needs_present = false;
-        Ok(true)
+        let out = self.draw_frame(ctx, (tex_w, tex_h), self.screen_bind_group.as_ref(), overlay)?;
+        if out {
+            self.needs_present = false;
+        }
+        Ok(out)
     }
 }
 
@@ -465,26 +370,5 @@ pub struct PresentOverlay<'a> {
     pub viewport: Option<(f32, f32, f32, f32)>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ViewportRect {
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
-}
-
-pub fn fit_viewport_rect(out_w: f64, out_h: f64, game_w: f64, game_h: f64) -> ViewportRect {
-    let out_w = out_w.max(1.0);
-    let out_h = out_h.max(1.0);
-    let game_w = game_w.max(1.0);
-    let game_h = game_h.max(1.0);
-    let scale = (out_w / game_w).min(out_h / game_h);
-    let width = game_w * scale;
-    let height = game_h * scale;
-    ViewportRect {
-        x: (out_w - width) * 0.5,
-        y: (out_h - height) * 0.5,
-        width,
-        height,
-    }
-}
+pub use yu_gfx::ViewportRect;
+pub use yu_gfx::fit_viewport_rect;

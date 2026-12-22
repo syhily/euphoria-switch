@@ -56,7 +56,7 @@ tools/decrypt/           Offline localization-patch decryption helpers (see DECR
 `switch/Cargo.toml` points `libc` to the `switch` branch of `syhily/rust-libc`). Host helper binaries
 invoked during packaging (`shader-dksh-check`, `yu-aot`, `pack-translation`) build from the root
 `Cargo.toml` workspace; the Switch executable builds from `switch/Cargo.toml` with `-Zbuild-std`.
-The `switch/` package's Horizon-only modules (`app`, `display`, `gpu`, `presenter`) and `yu-horizon`
+The `switch/` package's Horizon-only modules (`app`, `display`, `gpu`, `presenter`) and the in-crate `horizon` module (`switch/src/horizon/`)
 dependency are gated on `target_os = "horizon"`, so `switch::deko3d` and the `tests/inline` suite also
 build and run on a host target (`cargo test --manifest-path switch/Cargo.toml --test inline`).
 
@@ -101,7 +101,7 @@ At runtime the renderer looks up each shader by the SHA-256 of its generated GLS
 `romfs:/shaders/manifest.tsv` (`switch/src/deko3d/pipeline/shader.rs`). There is no
 runtime shader compiler fallback: a missing DKSH entry fails pipeline linkage, which wgpu reports as
 a validation/pipeline creation error; pipeline-creation and uncaptured wgpu errors, Rust panics, and
-fatal CPU exceptions (`crates/yu-horizon/src/exception.rs`) are written to
+fatal CPU exceptions (`switch/src/horizon/exception.rs`) are written to
 `sdmc:/switch/euphoria/error.txt` on Horizon ([UAM.md](UAM.md#hardware-check)).
 
 ## Container
@@ -118,14 +118,14 @@ image via `./switch/uam/docker-build.sh`.
 
 Platform-specific pieces inside shared crates use Rust target cfg gating (the same pattern `yu-vfs` uses for Windows):
 
-- `crates/yu-horizon` is the libnx OS binding crate (analogous to `windows-sys` on Windows;
+- `switch/src/horizon/` holds the libnx OS bindings (analogous to `windows-sys` on Windows;
   `#![cfg(target_os = "horizon")]`),
   exporting `SystemSave`/`commit_save_device`, `RomFs`, `install_exception_handler`, and `InputDevices`
   (pad + touch + `appletMainLoop` polling). `crates/yu-save` and `switch/` declare it under
   `[target.'cfg(target_os = "horizon")'.dependencies]`; `yu-save` calls
-  `yu_horizon::commit_save_device()` from a `#[cfg(target_os = "horizon")]` helper so `SAVE`/`FILEACT`
+  `yu_save::commit_save_device()` from a `#[cfg(target_os = "horizon")]` helper so `SAVE`/`FILEACT`
   writes flush Horizon SaveData via `fsdevCommitDevice("save")` without unsafe code in `yu-save` and
-  without runtime hooks. Switch pad/touch polling lives in `crates/yu-horizon/src/pad.rs` and `touch.rs`,
+  without runtime hooks. Switch pad/touch polling lives in `switch/src/horizon/pad.rs` and `touch.rs`,
   driven from `switch/src/display.rs` via `InputDevices::poll()`.
 - `crates/yu-render` `DeviceOptions` accepts an optional `instance: Option<wgpu::Instance>` and
   `error_file: Option<PathBuf>`. `switch/src/gpu.rs` passes
@@ -148,6 +148,6 @@ Platform-specific pieces inside shared crates use Rust target cfg gating (the sa
   devkitPro's `switch-sdl2` through `PKG_CONFIG_aarch64_nintendo_switch_newlib` from
   `tools/build/env-switch.sh`. The Switch host creates no SDL window (switch-sdl2 binds every SDL
   window to an EGL surface on `nwindowGetDefault()`, conflicting with the deko3d presentation surface).
-  SDL is used for audio only; gamepad input (`crates/yu-horizon/src/pad.rs`) and touch input
-  (`crates/yu-horizon/src/touch.rs`) use libnx directly. Fonts are embedded via `include_bytes!`
+  SDL is used for audio only; gamepad input (`switch/src/horizon/pad.rs`) and touch input
+  (`switch/src/horizon/touch.rs`) use libnx directly. Fonts are embedded via `include_bytes!`
   on Horizon so startup does not read ~79 MiB of TTFs from RomFS into heap memory.

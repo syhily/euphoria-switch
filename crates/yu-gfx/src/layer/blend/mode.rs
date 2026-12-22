@@ -156,9 +156,4 @@ impl BlendMode {
             | Self::PinLight => BlendConfidence::Unsupported,
         }
     }
-
-    #[allow(clippy::unused_self)]
-    pub const fn needs_shader(self) -> bool {
-        false
-    }
 }

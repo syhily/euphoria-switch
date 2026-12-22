@@ -119,7 +119,6 @@ impl GfxState {
             }
             let (x, y) = (layer.transform.x, layer.transform.y);
             if layer.status != LayerStatus::Executable
-                || layer.blend.needs_shader()
                 || layer.blend.engine_effective() != layer.blend
                 || (layer.transform.affine.cx != 0.0
                     || layer.transform.affine.cy != 0.0

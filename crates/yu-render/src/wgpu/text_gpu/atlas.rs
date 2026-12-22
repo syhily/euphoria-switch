@@ -7,6 +7,7 @@ use yu_diag::Diag;
 
 use crate::core::report::code_diag;
 use crate::wgpu::device::GpuContext;
+use crate::wgpu::plan::fnv_mix;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct GlyphAtlasKey {
@@ -33,11 +34,6 @@ impl GlyphAtlasKey {
             pixels: hash,
         }
     }
-}
-
-fn fnv_mix(hash: &mut u64, value: u64) {
-    *hash ^= value;
-    *hash = hash.wrapping_mul(0x100_0000_01b3);
 }
 
 pub struct GlyphKeyCache {

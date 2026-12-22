@@ -13,8 +13,6 @@ use windows_sys::Win32::Graphics::Gdi::SetStretchBltMode;
 use windows_sys::Win32::Graphics::Gdi::StretchDIBits;
 use windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect;
 
-use crate::input::fit_viewport;
-
 pub struct GdiPresenter;
 
 impl GdiPresenter {
@@ -35,7 +33,8 @@ impl GdiPresenter {
             }
             let cw = (rect.right - rect.left).max(1);
             let ch = (rect.bottom - rect.top).max(1);
-            let vp = fit_viewport(f64::from(cw), f64::from(ch), f64::from(src_w), f64::from(src_h));
+            let vp =
+                yu_host::viewport::fit_viewport_rect(f64::from(cw), f64::from(ch), f64::from(src_w), f64::from(src_h));
             let dc = GetDC(hwnd as *mut _);
             if dc.is_null() {
                 return;

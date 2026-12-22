@@ -294,3 +294,27 @@ pub struct WindowHostState {
     pub client_size: Option<SizeU32>,
     pub pos: Option<(i64, i64)>,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ViewportRect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+pub fn fit_viewport_rect(out_w: f64, out_h: f64, game_w: f64, game_h: f64) -> ViewportRect {
+    let out_w = out_w.max(1.0);
+    let out_h = out_h.max(1.0);
+    let game_w = game_w.max(1.0);
+    let game_h = game_h.max(1.0);
+    let scale = (out_w / game_w).min(out_h / game_h);
+    let width = game_w * scale;
+    let height = game_h * scale;
+    ViewportRect {
+        x: (out_w - width) * 0.5,
+        y: (out_h - height) * 0.5,
+        width,
+        height,
+    }
+}

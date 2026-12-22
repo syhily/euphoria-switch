@@ -156,21 +156,21 @@ are included below):
 
 | Layer | Crate and direct `yu-*` normal dependencies (target- or feature-gated ones noted; dev-dependencies omitted here except where noted) |
 | --- | --- |
-| 0 | `yu-diag` (`Diag` records; none), `yu-horizon` (libnx bindings, `#![cfg(target_os = "horizon")]`; no `yu-*` dependencies), `yu-shader` (GLSL generation and libuam bindings; none) |
+| 0 | `yu-diag` (`Diag` records; none), `yu-shader` (GLSL generation and libuam bindings; none) |
 | 1 | `yu-font` (`yu-diag`), `yu-format` (`yu-diag`) |
 | 2 | `yu-model` (`yu-diag`, `yu-format`), `yu-vfs` (`yu-diag`, `yu-format`) |
-| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`, plus `yu-horizon` under `target_os = "horizon"`), `yu-sound` (`yu-diag`, `yu-model`), `yu-test-support` (`yu-format`, `yu-model`, `yu-vfs`), `yu-translate` (`yu-format`, `yu-model`, `yu-vfs`) |
+| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`; owns Horizon save mount/commit in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-model`), `yu-test-support` (`yu-format`, `yu-model`, `yu-vfs`), `yu-translate` (`yu-format`, `yu-model`, `yu-vfs`) |
 | 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu`; bins `shader-dksh`/`shader-dksh-check`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-test-support`, `yu-vfs`; bins `yu-aot` and `aot-fixture`) |
 | 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-soft,backend-wgpu`, `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`) |
-| 6 | `yu-export` (`yu-engine`, `yu-format`, `yu-model`, `yu-vfs`, `yu-vm`; bins `yu-export` and `yu-unpack`), `yu-host` (`yu-engine`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-sound`; pure platform-neutral helpers only) |
-| 7 | `yu-devtools` (`yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`, `yu-vm`; `yu-gfx` with `capture-probe` and `yu-test-support` are dev-dependencies) |
+| 6 | `yu-host` (`yu-engine`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-sound`; pure platform-neutral helpers only) |
+| 7 | `yu-devtools` (`yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`, `yu-vm`; offline scenario/unpack export lives in `yu_devtools::export` with `yu-export` and `yu-unpack` bins; `yu-gfx` with `capture-probe` and `yu-test-support` are dev-dependencies) |
 
 The `shader-dksh` binary in `yu-render` (`shader-compiler` feature) compiles pipeline stages to DKSH via
 libuam and is run by `switch/uam/docker-build.sh` into `switch/shaders/`. The Switch platform package
 `euphoria-switch` lives in its own single-member workspace under `switch/` rather than `crates/`; its
 deko3d `wgpu-hal` backend is the in-package module `switch/src/deko3d.rs` (`switch/src/deko3d/`), not a
-separate crate. Its dependencies on `yu-horizon` (Horizon target only), `yu-engine`, `yu-host`, `yu-model`,
-`yu-render`, `yu-save`, `yu-shader`, and `yu-sound` mirror the shared crates above.
+separate crate. Its dependencies on `yu-engine`, `yu-host`, `yu-model`, `yu-render`, `yu-save`, `yu-shader`, and `yu-sound`
+mirror the shared crates above; libnx OS bindings live in `switch/src/horizon.rs` (`switch/src/horizon/`) behind `cfg(target_os = "horizon")`.
 The NSP build runs `shader-dksh-check` (`backend-wgpu` feature) to verify that committed set ([UAM.md](UAM.md));
 `switch/` links `yu-shader` (for GLSL generation) and loads the precompiled `.dksh` files.
 

@@ -1,6 +1,6 @@
 #[cfg(target_os = "horizon")]
 fn main() {
-    yu_horizon::install_exception_handler();
+    euphoria_switch::horizon::install_exception_handler();
     let _ = std::fs::create_dir_all(euphoria_switch::SWITCH_DIAG_DIR);
     std::panic::set_hook(Box::new(|info| {
         let _ = std::fs::create_dir_all(euphoria_switch::SWITCH_DIAG_DIR);

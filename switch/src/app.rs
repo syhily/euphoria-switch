@@ -16,7 +16,7 @@ use crate::gpu;
 use crate::host_fonts;
 use crate::presenter::GpuPresenter;
 
-fn migrate_legacy_saves(save: &yu_horizon::SystemSave) {
+fn migrate_legacy_saves(save: &yu_save::SystemSave) {
     let system_has_saves = std::fs::read_dir(SWITCH_SAVE_ROOT).is_ok_and(|entries| {
         entries
             .flatten()
@@ -65,16 +65,16 @@ fn create_switch_engine(
 }
 
 pub fn run() -> Result<(), String> {
-    yu_horizon::install_exception_handler();
+    crate::horizon::install_exception_handler();
 
-    let (system_save, save_root): (Option<yu_horizon::SystemSave>, &str) = match yu_horizon::SystemSave::mount() {
+    let (system_save, save_root): (Option<yu_save::SystemSave>, &str) = match yu_save::SystemSave::mount() {
         Ok(save) => (Some(save), SWITCH_SAVE_ROOT),
         Err(_) => (None, SWITCH_LEGACY_SAVE_ROOT),
     };
     if let Some(save) = &system_save {
         migrate_legacy_saves(save);
     }
-    let romfs = yu_horizon::RomFs::mount();
+    let romfs = crate::horizon::RomFs::mount();
     let mounted = romfs.is_some();
     let (data_root, patch_root) = if mounted && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
         (SWITCH_ROMFS_DATA_ROOT, None)

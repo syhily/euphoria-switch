@@ -6,6 +6,8 @@ pub mod deko3d;
 pub mod display;
 #[cfg(target_os = "horizon")]
 pub mod gpu;
+#[cfg(target_os = "horizon")]
+pub mod horizon;
 pub mod input;
 #[cfg(target_os = "horizon")]
 pub mod presenter;

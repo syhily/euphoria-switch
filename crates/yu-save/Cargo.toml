@@ -10,9 +10,6 @@ yu-format = { path = "../yu-format" }
 yu-diag = { path = "../yu-diag" }
 yu-model = { path = "../yu-model" }
 
-[target.'cfg(target_os = "horizon")'.dependencies]
-yu-horizon = { path = "../yu-horizon" }
-
 [dev-dependencies]
 
 [lints]

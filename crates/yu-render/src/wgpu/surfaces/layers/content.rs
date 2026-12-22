@@ -3,9 +3,9 @@ use std::rc::Rc;
 
 use yu_gfx::LayerId;
 
+use crate::wgpu::plan::fnv_mix;
 use crate::wgpu::surfaces::Content;
 use crate::wgpu::surfaces::TexRef;
-use crate::wgpu::surfaces::fnv_mix;
 use crate::wgpu::surfaces::layers::LayerSurfaces;
 
 impl LayerSurfaces {

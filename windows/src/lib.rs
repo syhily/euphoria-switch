@@ -2,6 +2,7 @@ pub mod app;
 pub mod audio;
 pub mod crash;
 pub mod cursor;
+pub mod dx12_init;
 pub mod gdi_present;
 pub mod input;
 pub mod input_dialog;

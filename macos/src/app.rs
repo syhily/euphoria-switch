@@ -27,9 +27,7 @@ use crate::paths::application_support_dir;
 use crate::paths::is_game_data_dir;
 use crate::present::MetalPresenter;
 use crate::window::MacWindow;
-use crate::window::RawInputEvent;
 use crate::window::WINDOW_TITLE;
-use crate::window::mouse_button_name;
 
 include!(concat!(env!("OUT_DIR"), "/embedded_assets.rs"));
 
@@ -167,7 +165,7 @@ pub fn run(options: RunOptions) -> Result<(), String> {
 
     let frame_interval = Duration::from_micros(16_666);
     let mut next_frame = Instant::now();
-    let mut input_state = new_host_input_state();
+    let mut input_state = yu_host::input::HostInputBuffer::new((512, 384));
     let mut visibility = yu_host::cursor::PointerVisibility::new((512, 384));
     let mut sync = WindowSync::default();
     let started = Instant::now();
@@ -179,7 +177,7 @@ pub fn run(options: RunOptions) -> Result<(), String> {
         handle_engine_dialogs(&window, &mut engine);
 
         for event in window.poll_events() {
-            apply_raw_event(&event, &mut window, &mut engine, &mut input_state);
+            input::apply_raw_event(&event, &mut window, &mut engine, &mut input_state);
         }
         if input_state.quit {
             if engine.lifecycle().is_terminal() {
@@ -190,7 +188,7 @@ pub fn run(options: RunOptions) -> Result<(), String> {
             input_state.release_all_held(&mut engine);
         }
 
-        handle_dock_reopen(&window, &mut engine);
+        input::handle_dock_reopen(&window, &mut engine);
         input_state.flush(&mut engine);
 
         let host_min = window.is_minimized();
@@ -304,26 +302,6 @@ struct WindowSync {
     cursor_kind: i64,
     cursor_asset: Vec<u8>,
     cursor_custom: Option<(u32, u32, Vec<u8>, u32, u32)>,
-}
-
-thread_local! {
-    static DOCK_REOPEN_PENDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-fn handle_dock_reopen(window: &MacWindow, engine: &mut Engine) {
-    let requested = DOCK_REOPEN_PENDING.with(|cell| cell.replace(false));
-    if !requested {
-        return;
-    }
-    let tray_enabled = engine.tray_state().is_some_and(|t| t.enabled);
-    if tray_enabled {
-        restore_from_tray_direct(engine);
-        window.restore_from_minimize();
-    } else if window.is_minimized() {
-        window.restore_from_minimize();
-    } else {
-        window.focus_window();
-    }
 }
 
 fn sync_window_with_engine(window: &mut MacWindow, engine: &mut Engine, sync: &mut WindowSync) {
@@ -442,9 +420,6 @@ fn show_engine_menu(window: &mut MacWindow, engine: &mut Engine, root_id: &[u8])
     }
 }
 
-fn restore_from_tray_direct(engine: &mut Engine) {
-    yu_host::tray::restore_from_tray(engine);
-}
 fn load_tray_icon_png(engine: &Engine, icon_id: &[u8]) -> Vec<u8> {
     yu_host::tray::tray_icon_surface(engine, icon_id)
         .and_then(|surface| yu_render::core::png::png_bytes(&surface).ok())
@@ -584,20 +559,15 @@ fn write_boot_marker(dirs: &HostDirs, stage: &str) {
     let _ = fs::write(dirs.support_dir.join("boot.txt"), format!("{stage}\n"));
 }
 
-type HostInputState = yu_host::input::HostInputBuffer;
-
-fn new_host_input_state() -> HostInputState {
-    HostInputState::new((512, 384))
-}
-
 thread_local! {
-    static INPUT_RELEASE_HOOK: std::cell::RefCell<Option<*mut HostInputState>> = const { std::cell::RefCell::new(None) };
+    static INPUT_RELEASE_HOOK: std::cell::RefCell<Option<*mut yu_host::input::HostInputBuffer>> = const { std::cell::RefCell::new(None) };
 }
 
 fn input_release_hook(engine: &mut Engine) {
     INPUT_RELEASE_HOOK.with(|h| {
         if let Some(ptr) = *h.borrow() {
-            // SAFETY: pointer refers to the live HostInputState on this thread, registered for the run loop duration.
+            // SAFETY: pointer refers to the live yu_host::input::HostInputBuffer on this thread, registered for the run
+            // loop duration.
             unsafe { (*ptr).release_all_held(engine) };
         }
     });
@@ -608,116 +578,6 @@ struct HookGuard;
 impl Drop for HookGuard {
     fn drop(&mut self) {
         INPUT_RELEASE_HOOK.with(|h| *h.borrow_mut() = None);
-    }
-}
-
-fn apply_raw_event(event: &RawInputEvent, window: &mut MacWindow, engine: &mut Engine, state: &mut HostInputState) {
-    match event {
-        RawInputEvent::Quit => {
-            state.quit = true;
-        }
-        RawInputEvent::FocusLost => state.release_all_held(engine),
-        RawInputEvent::FocusGained => {}
-        RawInputEvent::HostMinimizeButton => {
-            engine.request_window_minimize();
-        }
-        RawInputEvent::HostZoomToggle => {
-            window.apply_toggle_maximize();
-        }
-        RawInputEvent::ResetWindowSize => {
-            window.reset_to_default_size();
-            let (w, h) = window.client_size();
-            engine.set_window_host_state(
-                0,
-                yu_gfx::WindowHostState {
-                    client_size: Some(yu_gfx::SizeU32 { width: w, height: h }),
-                    ..Default::default()
-                },
-            );
-        }
-        RawInputEvent::MinimizedChanged(min) => {
-            if !*min {
-                engine.set_window_host_state(
-                    0,
-                    yu_gfx::WindowHostState {
-                        minimized: Some(false),
-                        ..Default::default()
-                    },
-                );
-                if engine.tray_state().is_some_and(|t| t.enabled) {
-                    restore_from_tray_direct(engine);
-                }
-            } else {
-                engine.set_window_host_state(
-                    0,
-                    yu_gfx::WindowHostState {
-                        minimized: Some(true),
-                        ..Default::default()
-                    },
-                );
-            }
-        }
-        RawInputEvent::FullscreenChanged(fullscreen) => {
-            engine.set_window_host_state(
-                0,
-                yu_gfx::WindowHostState {
-                    fullscreen: Some(i64::from(*fullscreen)),
-                    ..Default::default()
-                },
-            );
-        }
-        RawInputEvent::ReopenRequested => {
-            DOCK_REOPEN_PENDING.with(|cell| cell.set(true));
-        }
-        RawInputEvent::TrayMenuCommand(code) => {
-            if *code > 0 {
-                engine.set_menu_code(*code);
-            }
-        }
-        RawInputEvent::FullscreenToggle => window.toggle_fullscreen(),
-        RawInputEvent::Key { keycode, down, repeat } => {
-            if *keycode == input::vk::COMMAND {
-                if *down {
-                    state.release_all_held(engine);
-                }
-                return;
-            }
-            if let Some(name) = input::button_name_for_keycode(*keycode) {
-                state.press_key_filtered(&name, *down, *repeat);
-            }
-        }
-        RawInputEvent::MouseMoved { point } => {
-            if !window.cursor_in_client() {
-                state.last_sent_cursor = Some(state.cursor);
-                return;
-            }
-            let (vw, vh) = window.view_size_points();
-            let viewport = engine.viewport();
-            if let Some(pos) =
-                input::window_point_to_game(point.x, point.y_from_top, vw, vh, viewport.width, viewport.height)
-            {
-                state.set_cursor(pos);
-            }
-        }
-        RawInputEvent::MouseButton {
-            button_number,
-            down,
-            point,
-        } => {
-            let (vw, vh) = window.view_size_points();
-            let viewport = engine.viewport();
-            if let Some(pos) =
-                input::window_point_to_game(point.x, point.y_from_top, vw, vh, viewport.width, viewport.height)
-            {
-                state.set_cursor(pos);
-            }
-            let name = mouse_button_name(*button_number);
-            state.update_key_state(name, *down);
-        }
-        RawInputEvent::Scroll { delta_y } => {
-            let count = (*delta_y).abs().round().clamp(1.0, 6.0) as usize;
-            state.queue_scroll(*delta_y > 0.0, count);
-        }
     }
 }
 

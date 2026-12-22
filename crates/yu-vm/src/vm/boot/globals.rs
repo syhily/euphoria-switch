@@ -40,7 +40,7 @@ impl Vm {
         r
     }
 
-    pub(crate) fn apply_global_initial_values(&mut self) {
+    pub fn apply_global_initial_values(&mut self) {
         let sys_count = self.sys_count;
         let records: Vec<_> = self
             .tables
@@ -63,7 +63,7 @@ impl Vm {
         }
     }
 
-    pub(crate) fn apply_script_locals(&mut self, script_id: u32) {
+    pub fn apply_script_locals(&mut self, script_id: u32) {
         let records: Vec<_> = self.tables.boot.vars.locals_of(script_id as u16).cloned().collect();
         for r in records {
             let Some(ty) = r.elem_type() else { continue };

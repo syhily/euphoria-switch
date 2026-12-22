@@ -171,7 +171,7 @@ fn source_asset_key<'a>(frame: &'a CompositorFrame, id: &LayerId) -> Option<&'a 
     }
 }
 
-fn fnv_mix(hash: &mut u64, value: u64) {
+pub(crate) fn fnv_mix(hash: &mut u64, value: u64) {
     *hash ^= value;
     *hash = hash.wrapping_mul(0x100_0000_01b3);
 }

@@ -1,7 +1,9 @@
-#![forbid(unsafe_code)]
+#![cfg_attr(not(target_os = "horizon"), forbid(unsafe_code))]
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 pub mod error;
 pub mod fs;
+#[cfg(target_os = "horizon")]
+mod horizon;
 mod host;
 pub mod image_block;
 pub mod state;
@@ -10,6 +12,8 @@ pub use fs::FsEntry;
 pub use fs::NativeSaveFs;
 pub use fs::SaveFs;
 pub use fs::SaveFsHandle;
+#[cfg(target_os = "horizon")]
+pub use horizon::SystemSave;
 pub use host::SaveHost;
 pub use state::ReservedFact;
 pub use state::SaveSnapshot;
