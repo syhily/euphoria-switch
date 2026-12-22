@@ -99,6 +99,32 @@ fn rasterizer_falls_back_to_first_face_without_installed_engine_default_fonts() 
 }
 
 #[test]
+fn rasterizer_prefers_opposans_even_when_listed_second_and_renders_kana_via_fallback() {
+    let oppo = std::sync::Arc::new(repo_bytes!("/localization/fonts/OPPOSans.ttf").to_vec());
+    let misans = std::sync::Arc::new(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec());
+    let mut ordered_second = SubtitleRasterizer::new(&[misans.clone(), oppo.clone()], 768).unwrap();
+    let mut oppo_only = SubtitleRasterizer::new(&[oppo], 768).unwrap();
+    let mut misans_first = SubtitleRasterizer::new(&[misans], 768).unwrap();
+
+    let han = "纯白暗阎牢笼";
+    let a = ordered_second.render(han);
+    let b = oppo_only.render(han);
+    let c = misans_first.render(han);
+    assert_eq!(a.width, b.width, "OPPO Sans should be the primary subtitle face");
+    assert_eq!(
+        a.rgba, b.rgba,
+        "listing MiSans first must not change Chinese glyph shapes"
+    );
+    assert_ne!(a.rgba, c.rgba, "MiSans renders Chinese with a different typeface");
+
+    let kana = ordered_second.render("あいうえお");
+    assert!(
+        kana.rgba.chunks_exact(4).any(|px| px[3] > 0),
+        "kana must render via fallback face"
+    );
+}
+
+#[test]
 fn rasterizer_rejects_missing_font_bytes() {
     let err = match SubtitleRasterizer::new(&[], 720) {
         Ok(_) => panic!("empty font list must be rejected"),

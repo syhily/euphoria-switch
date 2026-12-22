@@ -19,15 +19,20 @@ pub struct SubtitleRasterizer {
 
 impl SubtitleRasterizer {
     pub fn new(font_bytes: &[std::sync::Arc<Vec<u8>>], viewport_h: i64) -> Result<Self, String> {
-        let Some(bytes) = font_bytes.first() else {
+        if font_bytes.is_empty() {
             return Err("no host font bytes (not injected by the host); subtitles disabled".to_string());
-        };
-        let source = FontSource::from_embedded_bytes_list(std::slice::from_ref(bytes))
-            .map_err(|d| format!("font parse failed: {d}"))?;
-        let face = source
-            .default_face()
-            .or_else(|_| source.catalog().first().map(|entry| entry.face).ok_or(()))
-            .map_err(|()| "the font source has no faces".to_string())?;
+        }
+        let source = FontSource::from_embedded_bytes_list(font_bytes).map_err(|d| format!("font parse failed: {d}"))?;
+        let preferred_key = yu_font::source::normalize_name(crate::engine::DEFAULT_HOST_FONT_FAMILY);
+        let preferred = source
+            .embedded_families()
+            .into_iter()
+            .find(|(_, name)| yu_font::source::normalize_name(name) == preferred_key)
+            .map(|(id, _)| id);
+        let face = preferred
+            .or_else(|| source.default_face().ok())
+            .or_else(|| source.catalog().first().map(|entry| entry.face))
+            .ok_or_else(|| "the font source has no faces".to_string())?;
         let scale = viewport_h.max(1) as f64 / 806.0;
         let sy = ((30.0 * scale).round() as i64).clamp(16, 64) as u16;
         let outline_px = ((3.0 * scale).round() as i64).clamp(1, 6) as u8;
@@ -42,6 +47,7 @@ impl SubtitleRasterizer {
         });
 
         let mut renderer = FontRenderer::new(source, CacheLimits::default());
+        renderer.set_fallback(true);
         if renderer.render_glyph('永', &style, StylePolicy::Strict).is_err() {
             style.outline = None;
         }

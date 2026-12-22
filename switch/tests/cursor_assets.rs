@@ -87,6 +87,19 @@ fn embedded_host_fonts_are_valid_non_empty_sfnt_faces() {
 }
 
 #[test]
+fn opposans_is_first_embedded_font_and_preferred_default() {
+    use yu_engine::engine::FontChoice;
+    use yu_engine::engine::preferred_host_font_choice;
+
+    let fonts = euphoria_switch::host_fonts();
+    assert_eq!(
+        &fonts[0][..],
+        include_bytes!("../../localization/fonts/OPPOSans.ttf").as_slice()
+    );
+    assert_eq!(preferred_host_font_choice(&fonts), FontChoice::HostFont(0));
+}
+
+#[test]
 fn padded_cursor_rows_unpack_back_to_exact_tight_pixels() {
     let out_dir = std::path::PathBuf::from(env!("OUT_DIR"));
     let meta = std::fs::read_to_string(out_dir.join("pointer_meta.rs")).unwrap();

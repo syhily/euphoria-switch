@@ -48,8 +48,8 @@ pub const fn exception_kind_label(error_desc: u32) -> &'static str {
 
 pub fn host_fonts() -> Vec<std::sync::Arc<Vec<u8>>> {
     vec![
-        std::sync::Arc::new(include_bytes!("../../localization/fonts/MiSans.ttf").to_vec()),
         std::sync::Arc::new(include_bytes!("../../localization/fonts/OPPOSans.ttf").to_vec()),
+        std::sync::Arc::new(include_bytes!("../../localization/fonts/MiSans.ttf").to_vec()),
         std::sync::Arc::new(include_bytes!("../../localization/fonts/OPPOSerif.ttf").to_vec()),
     ]
 }

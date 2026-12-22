@@ -102,7 +102,7 @@ pub fn run() -> Result<(), String> {
             LoopAction::Tick => {}
         }
 
-        let frame = engine.tick_realtime().map_err(|error| error.to_string())?;
+        engine.tick_realtime().map_err(|error| error.to_string())?;
         display.follow_engine_cursor(engine.cursor());
         let cursor = display.cursor_position();
         let visible = visibility.visible(
