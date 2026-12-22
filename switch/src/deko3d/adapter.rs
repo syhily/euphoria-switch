@@ -47,11 +47,6 @@ use crate::deko3d::ffi::dkMemBlockGetCpuAddr;
 use crate::deko3d::ffi::dkQueueCreate;
 use crate::deko3d::ffi::dkQueueDestroy;
 use crate::deko3d::ffi::dkSamplerDescriptorInitialize;
-use crate::deko3d::inline::dkDeviceMakerDefaults;
-use crate::deko3d::inline::dkImageLayoutMakerDefaults;
-use crate::deko3d::inline::dkImageViewDefaults;
-use crate::deko3d::inline::dkQueueMakerDefaults;
-use crate::deko3d::inline::dkSamplerDefaults;
 use crate::deko3d::mem_block;
 use crate::deko3d::queue::Queue;
 use crate::deko3d::shared::CodeMemory;
@@ -146,16 +141,13 @@ impl hal::Adapter for Adapter {
         _limits: &wgt::Limits,
         _memory_hints: &wgt::MemoryHints,
     ) -> DeviceResult<hal::OpenDevice<Api>> {
-        let mut dm = unsafe { core::mem::zeroed::<DkDeviceMaker>() };
-
-        unsafe { dkDeviceMakerDefaults(&mut dm) };
+        let mut dm = DkDeviceMaker::defaults();
         dm.cbDebug = Some(debug_callback);
         let device = unsafe { dkDeviceCreate(&dm) };
         if device.is_null() {
             return Err(hal::DeviceError::Lost);
         }
-        let mut qm = unsafe { core::mem::zeroed::<DkQueueMaker>() };
-        unsafe { dkQueueMakerDefaults(&mut qm, device) };
+        let mut qm = DkQueueMaker::defaults(device);
         qm.flags = DkQueueFlags_Graphics | DkQueueFlags_Compute | DkQueueFlags_HighPrio;
         let queue = unsafe { dkQueueCreate(&qm) };
         let zeros = unsafe {
@@ -224,8 +216,8 @@ impl hal::Adapter for Adapter {
             descriptors: Mutex::new(Descriptors {
                 images,
                 samplers,
-                free_images: (0..MAX_IMAGES).rev().collect(),
-                free_samplers: (1..MAX_SAMPLERS).rev().collect(),
+                free_images: crate::deko3d::slots::SlotPool::new(MAX_IMAGES, true),
+                free_samplers: crate::deko3d::slots::SlotPool::new(MAX_SAMPLERS, true),
             }),
             ubo,
             placeholder_mem,
@@ -307,24 +299,21 @@ unsafe fn init_placeholder_descriptors(
     placeholder_mem: DkMemBlock,
 ) {
     unsafe {
-        let mut maker = core::mem::zeroed::<DkImageLayoutMaker>();
-        dkImageLayoutMakerDefaults(&mut maker, device);
+        let mut maker = DkImageLayoutMaker::defaults(device);
         maker.format = DkImageFormat::DkImageFormat_RGBA8_Unorm;
         maker.dimensions = [1, 1, 1];
-        let mut layout = core::mem::zeroed::<DkImageLayout>();
+        let mut layout = DkImageLayout::default();
         dkImageLayoutInitialize(&mut layout, &maker);
-        let mut image = core::mem::zeroed::<DkImage>();
+        let mut image = DkImage::default();
         dkImageInitialize(&mut image, &layout, placeholder_mem, 0);
         let cpu = dkMemBlockGetCpuAddr(placeholder_mem).cast::<u32>();
         *cpu = 0;
 
-        let mut view = core::mem::zeroed::<DkImageView>();
-        dkImageViewDefaults(&mut view, &image);
+        let view = DkImageView::defaults(&image);
         let img_desc = dkMemBlockGetCpuAddr(images).cast::<DkImageDescriptor>();
         dkImageDescriptorInitialize(img_desc, &view, false, false);
 
-        let mut sampler = core::mem::zeroed::<DkSampler>();
-        dkSamplerDefaults(&mut sampler);
+        let sampler = DkSampler::default();
         let smp_desc = dkMemBlockGetCpuAddr(samplers).cast::<DkSamplerDescriptor>();
         dkSamplerDescriptorInitialize(smp_desc, &sampler);
     }

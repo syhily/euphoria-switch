@@ -7,7 +7,7 @@
 | `./tools/build/build-switch.sh` | Builds the `euphoria-switch-devkit` Docker image and runs the Switch build and NSP packaging inside it. |
 | `./tools/build/build-switch.sh --in-container` | Runs the build and packaging directly in a devkitPro shell (skips the Docker wrapper). Extra args after this are forwarded to `cargo build`. |
 | `./tools/build/build-windows.sh` | Cross-builds the Windows host from `windows/` and packages `dist/windows/`. |
-| `./tools/build/build-macos.sh` | Builds the Universal macOS binary and `.app` bundle from `macos/`. |
+| `./tools/build/build-macos.sh` | Builds the Universal macOS binary from `macos/` and packages both headless and full `.dmg` images. |
 | `./tools/build/review.sh` | Builds `yu-translate` into `target/fast/` when stale and runs `yu-translate review` (localization review). |
 
 | Variable | Default | Meaning |
@@ -21,8 +21,22 @@ Output: `dist/switch/euphoria-switch-<version>.nsp` (for example
 version lives in `tools/build/version.sh` (`APP_VERSION`), sourced by all three platform build scripts
 (`build-switch.sh`, `build-macos.sh`, `build-windows.sh`).
 
-For a program-only build (`EUPHORIA_BUNDLE_GAME=0`), copy `game/` to
+For a program-only Switch build (`EUPHORIA_BUNDLE_GAME=0`), copy `game/` to
 `sdmc:/switch/euphoria/game/` on the SD card.
+
+### macOS packages
+
+`./tools/build/build-macos.sh` compiles the Universal (`x86_64` + `arm64`) binary once and writes under `dist/macos/`:
+
+- `Euphoria HD-<version>-macOS-universal-headless.dmg`: program-only image with no `Contents/Resources/game` directory.
+  On first launch it prompts with an `NSAlert` and opens `NSOpenPanel` for the original game folder, then remembers the
+  validated path in `~/Library/Application Support/Euphoria HD/game_dir.txt` (override anytime with `--data <dir>` or
+  `EUPHORIA_DATA_DIR`).
+- `Euphoria HD-<version>-macOS-universal.dmg`: full image bundling `game/pac` plus `game/yscfg.dat` and `game/yssfs.dat`.
+
+`EUPHORIA_MACOS_BUNDLE_GAME` defaults to `1` (`0` skips the full image, `auto` builds it when `game/pac` exists); the
+headless image is built in every case. `EUPHORIA_MACOS_DMG=0` skips DMG creation, `EUPHORIA_MACOS_AOT=0|1|auto` controls
+script AOT (default `auto`), and `EUPHORIA_MACOS_PRECOMPILE_SHADERS=0|1` controls Metal `.metallib` precompilation.
 
 ## Repository layout
 
@@ -41,7 +55,8 @@ switch/                  Nintendo Switch platform package `euphoria-switch` (own
                          workspace with Cargo.toml and Cargo.lock): src/ (main.rs, lib.rs, app.rs,
                          display.rs, input.rs, gpu.rs, presenter.rs, audio.rs, viewport.rs),
                          src/deko3d.rs and src/deko3d/ (the deko3d wgpu-hal backend module inside the
-                         package), tests/inline/main.rs (host-runnable inline helper tests), build.rs
+                         package, with deko3d/ffi.rs bindings and host-runnable tests under
+                         tests/ for ffi, deko3d, input, gamepad, viewport, audio pump, and DKSH logic), build.rs
                          (cursor overlay baking and Horizon deko3d link flags), shaders/,
                          application.json, aarch64-nintendo-switch-newlib.json, uam/ (Switch-only
                          libuam image and shader regeneration scripts, see UAM.md)
@@ -57,8 +72,8 @@ tools/decrypt/           Offline localization-patch decryption helpers (see DECR
 invoked during packaging (`shader-dksh-check`, `yu-aot`, `pack-translation`) build from the root
 `Cargo.toml` workspace; the Switch executable builds from `switch/Cargo.toml` with `-Zbuild-std`.
 The `switch/` package's Horizon-only modules (`app`, `display`, `gpu`, `presenter`) and the in-crate `horizon` module (`switch/src/horizon/`)
-dependency are gated on `target_os = "horizon"`, so `switch::deko3d` and the `tests/inline` suite also
-build and run on a host target (`cargo test --manifest-path switch/Cargo.toml --test inline`).
+dependency are gated on `target_os = "horizon"`, so `switch::deko3d` and its `tests/` suites also
+build and run on a host target (`cargo test --manifest-path switch/Cargo.toml --tests`).
 
 ## Build steps
 
@@ -125,7 +140,7 @@ Platform-specific pieces inside shared crates use Rust target cfg gating (the sa
   `[target.'cfg(target_os = "horizon")'.dependencies]`; `yu-save` calls
   `yu_save::commit_save_device()` from a `#[cfg(target_os = "horizon")]` helper so `SAVE`/`FILEACT`
   writes flush Horizon SaveData via `fsdevCommitDevice("save")` without unsafe code in `yu-save` and
-  without runtime hooks. Switch pad/touch polling lives in `switch/src/horizon/pad.rs` and `touch.rs`,
+  without runtime hooks. Switch pad/touch hardware polling lives in `switch/src/horizon/pad.rs` and `touch.rs` (button and stick decoding in `switch/src/gamepad.rs`),
   driven from `switch/src/display.rs` via `InputDevices::poll()`.
 - `crates/yu-render` `DeviceOptions` accepts an optional `instance: Option<wgpu::Instance>` and
   `error_file: Option<PathBuf>`. `switch/src/gpu.rs` passes
@@ -148,6 +163,6 @@ Platform-specific pieces inside shared crates use Rust target cfg gating (the sa
   devkitPro's `switch-sdl2` through `PKG_CONFIG_aarch64_nintendo_switch_newlib` from
   `tools/build/env-switch.sh`. The Switch host creates no SDL window (switch-sdl2 binds every SDL
   window to an EGL surface on `nwindowGetDefault()`, conflicting with the deko3d presentation surface).
-  SDL is used for audio only; gamepad input (`switch/src/horizon/pad.rs`) and touch input
+  SDL is used for audio only; gamepad input (`switch/src/horizon/pad.rs` polling, `switch/src/gamepad.rs` mapping) and touch input
   (`switch/src/horizon/touch.rs`) use libnx directly. Fonts are embedded via `include_bytes!` on Horizon
   (and are not duplicated into `romfs/fonts/`) so startup does not read ~79 MiB of TTFs from RomFS into heap memory.

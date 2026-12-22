@@ -9,10 +9,12 @@ use wgpu_hal as hal;
 use wgpu_types as wgt;
 
 use crate::deko3d::DeviceResult;
+use crate::deko3d::ffi;
 use crate::deko3d::ffi::DK_MEMBLOCK_ALIGNMENT;
 use crate::deko3d::ffi::DK_NUM_IMAGE_BINDINGS;
 use crate::deko3d::ffi::DK_NUM_TEXTURE_BINDINGS;
 use crate::deko3d::ffi::DkBarrier;
+use crate::deko3d::ffi::DkBufExtents;
 use crate::deko3d::ffi::DkCmdBuf;
 use crate::deko3d::ffi::DkCmdBufMaker;
 use crate::deko3d::ffi::DkCmdList;
@@ -35,15 +37,14 @@ use crate::deko3d::ffi::dkCmdBufBindImageDescriptorSet;
 use crate::deko3d::ffi::dkCmdBufBindImages;
 use crate::deko3d::ffi::dkCmdBufBindSamplerDescriptorSet;
 use crate::deko3d::ffi::dkCmdBufBindTextures;
+use crate::deko3d::ffi::dkCmdBufBindUniformBuffers;
 use crate::deko3d::ffi::dkCmdBufCreate;
 use crate::deko3d::ffi::dkCmdBufDestroy;
 use crate::deko3d::ffi::dkCmdBufFinishList;
 use crate::deko3d::ffi::dkCmdBufPushConstants;
 use crate::deko3d::ffi::dkMemBlockDestroy;
-use crate::deko3d::inline::dkCmdBufBindUniformBuffer;
-use crate::deko3d::inline::dkCmdBufMakerDefaults;
-use crate::deko3d::inline::dkMakeImageHandle;
-use crate::deko3d::inline::dkMakeTextureHandle;
+use crate::deko3d::ffi::make_image_handle;
+use crate::deko3d::ffi::make_texture_handle;
 use crate::deko3d::pipeline::PUSH_CONSTANT_OFFSET;
 use crate::deko3d::pipeline::PUSH_CONSTANT_SIZE;
 use crate::deko3d::pipeline::PUSH_CONSTANT_SLOT;
@@ -105,8 +106,8 @@ unsafe extern "C" fn add_memory(user: *mut c_void, cmdbuf: DkCmdBuf, min_size: u
 
 #[derive(Debug)]
 pub(crate) struct DummyTarget {
+    pub(crate) _image: Box<ffi::DkImage>,
     pub(crate) memory: DkMemBlock,
-    pub(crate) view: DkImageView,
     pub(crate) width: u32,
     pub(crate) height: u32,
 }
@@ -122,7 +123,7 @@ pub struct CommandEncoder {
     entries: u32,
     barrier_pending: bool,
     state: DrawState,
-    pub(crate) dummy_rt: Option<DummyTarget>,
+    pub(crate) dummy_rt: Vec<DummyTarget>,
 }
 
 unsafe impl Send for CommandEncoder {}
@@ -142,8 +143,7 @@ impl CommandEncoder {
             device,
             blocks: Vec::new(),
         });
-        let mut maker = unsafe { core::mem::zeroed::<DkCmdBufMaker>() };
-        unsafe { dkCmdBufMakerDefaults(&mut maker, device) };
+        let mut maker = DkCmdBufMaker::defaults(device);
         maker.userData = core::ptr::from_mut(&mut *memory).cast();
         maker.cbAddMem = Some(add_memory);
         let cmdbuf = unsafe { dkCmdBufCreate(&maker) };
@@ -160,7 +160,7 @@ impl CommandEncoder {
             entries: 0,
             barrier_pending: false,
             state: DrawState::default(),
-            dummy_rt: None,
+            dummy_rt: Vec::new(),
         })
     }
 
@@ -227,7 +227,7 @@ impl CommandEncoder {
                 let sampler = m
                     .and_then(|m| e.samplers.get(m as usize).copied().flatten())
                     .unwrap_or(0);
-                let h = unsafe { dkMakeTextureHandle(image, sampler) };
+                let h = make_texture_handle(image, sampler);
                 let Some(bound) = e.bound_textures[s].get_mut(unit as usize) else {
                     continue;
                 };
@@ -237,7 +237,7 @@ impl CommandEncoder {
                 }
             }
             for &i in &e.sampling.images {
-                let h = unsafe { dkMakeImageHandle(e.images.get(i as usize).copied().flatten().unwrap_or(0)) };
+                let h = make_image_handle(e.images.get(i as usize).copied().flatten().unwrap_or(0));
                 let Some(bound) = e.bound_images[s].get_mut(i as usize) else {
                     continue;
                 };
@@ -256,14 +256,20 @@ impl CommandEncoder {
         self.state.first_instance_written = Some(first);
         let (ubo, size) = self.addrs.ubo;
         let c = self.cmd();
+        // SAFETY: c is a live command buffer handle and first points to 4 readable bytes on the stack.
         unsafe { dkCmdBufPushConstants(c, ubo, size, 0, 4, core::ptr::from_ref(&first).cast()) };
     }
 
     fn bind_push_constants(&mut self) {
         let c = self.cmd();
         let gpu = self.addrs.ubo.0 + PUSH_CONSTANT_OFFSET;
+        let extents = DkBufExtents {
+            addr: gpu,
+            size: PUSH_CONSTANT_SIZE,
+        };
         for &stage in self.stages() {
-            unsafe { dkCmdBufBindUniformBuffer(c, stage, PUSH_CONSTANT_SLOT, gpu, PUSH_CONSTANT_SIZE) };
+            // SAFETY: c is a live command buffer handle and extents points to a valid DkBufExtents.
+            unsafe { dkCmdBufBindUniformBuffers(c, stage, PUSH_CONSTANT_SLOT, &extents, 1) };
         }
     }
 
@@ -299,7 +305,7 @@ impl Drop for CommandEncoder {
             for (b, _) in self.memory.blocks.drain(..) {
                 dkMemBlockDestroy(b);
             }
-            if let Some(dummy) = self.dummy_rt.take() {
+            for dummy in self.dummy_rt.drain(..) {
                 dkMemBlockDestroy(dummy.memory);
             }
         }

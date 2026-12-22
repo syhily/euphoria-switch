@@ -13,7 +13,6 @@ use crate::deko3d::DkSampler;
 use crate::deko3d::DkWrapMode;
 use crate::deko3d::Resource;
 use crate::deko3d::TextureView;
-use crate::deko3d::dkSamplerDefaults;
 use crate::deko3d::pipeline::BindGroup;
 use crate::deko3d::pipeline::BindGroupLayout;
 use crate::deko3d::pipeline::BoundResource;
@@ -106,11 +105,7 @@ impl Device {
     }
 
     pub(crate) fn new_sampler(&self, desc: &hal::SamplerDescriptor) -> Result<Sampler, hal::DeviceError> {
-        let mut s = unsafe {
-            let mut m = core::mem::MaybeUninit::<DkSampler>::uninit();
-            dkSamplerDefaults(m.as_mut_ptr());
-            m.assume_init()
-        };
+        let mut s = DkSampler::default();
         let filter = |f: wgt::FilterMode| match f {
             wgt::FilterMode::Nearest => DkFilter::DkFilter_Nearest,
             wgt::FilterMode::Linear => DkFilter::DkFilter_Linear,

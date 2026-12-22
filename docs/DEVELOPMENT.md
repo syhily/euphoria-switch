@@ -175,8 +175,8 @@ never `foo/mod.rs`. Large modules are split by responsibility (`cg/apply.rs`, `f
 suffix. Namespace-only groupings (such as diagnostic error-code tables) live in a child file declared
 with `pub mod code;` (e.g. `crates/yu-gfx/src/error.rs` + `error/code.rs`) rather than a multi-dozen-line
 inline `mod` block. Per-format siblings sit under namespace modules (`crates/yu-format/src/script.rs`,
-`image.rs`, `movie.rs`, `save.rs`). Soft `src`/`tests` size guidelines (~450/~500 lines) exist but
-generated files such as `switch/src/deko3d/ffi.rs` exceed them.
+`image.rs`, `movie.rs`, `save.rs`). Soft `src`/`tests` size guidelines (~450/~500 lines) exist; the
+large table-style FFI definition file `switch/src/deko3d/ffi.rs` is an exception and exceeds them.
 
 File-level `mod` declarations (`mod foo;`, excluding inline `mod` blocks and `#[cfg(test)]` mods) sit at
 the top of the file, immediately followed by contiguous `use` and `pub use` imports above `fn`/type/`impl`/

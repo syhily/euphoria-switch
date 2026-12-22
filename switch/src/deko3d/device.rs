@@ -57,8 +57,6 @@ use crate::deko3d::ffi::dkImageLayoutGetSize;
 use crate::deko3d::ffi::dkImageLayoutInitialize;
 use crate::deko3d::ffi::dkMemBlockDestroy;
 use crate::deko3d::ffi::dkMemBlockGetGpuAddr;
-use crate::deko3d::inline::dkImageLayoutMakerDefaults;
-use crate::deko3d::inline::dkImageViewDefaults;
 use crate::deko3d::mem_block;
 use crate::deko3d::shared::Pending;
 use crate::deko3d::stats;
@@ -91,8 +89,7 @@ impl hal::Device for Device {
     unsafe fn create_texture(&self, desc: &hal::TextureDescriptor) -> DeviceResult<Texture> {
         let dk = self.shared.device;
         let format = conv::dk_format(desc.format).ok_or(hal::DeviceError::Unexpected)?;
-        let mut maker = unsafe { core::mem::zeroed::<DkImageLayoutMaker>() };
-        unsafe { dkImageLayoutMakerDefaults(&mut maker, dk) };
+        let mut maker = DkImageLayoutMaker::defaults(dk);
         maker.type_ = conv::image_type(desc);
         maker.format = format;
         maker.msMode = conv::ms_mode(desc.sample_count);
@@ -133,7 +130,7 @@ impl hal::Device for Device {
             let (_, block_height) = desc.format.block_dimensions();
             let gobs = desc.size.height.div_ceil(block_height).div_ceil(8);
             maker.flags |= DkImageFlags_CustomTileSize;
-            maker.__bindgen_anon_1.tileSize = match gobs {
+            maker.stride.tileSize = match gobs {
                 0..=1 => DkTileSize::DkTileSize_OneGob,
                 2 => DkTileSize::DkTileSize_TwoGobs,
                 3..=4 => DkTileSize::DkTileSize_FourGobs,
@@ -146,14 +143,14 @@ impl hal::Device for Device {
             maker.flags |= DkImageFlags_HwCompression;
         }
 
-        let mut layout = unsafe { core::mem::zeroed::<DkImageLayout>() };
+        let mut layout = DkImageLayout::default();
         unsafe { dkImageLayoutInitialize(&mut layout, &maker) };
         let alignment = (unsafe { dkImageLayoutGetAlignment(&layout) } as u64).max(DK_MEMBLOCK_ALIGNMENT as u64);
         let size = align_up(unsafe { dkImageLayoutGetSize(&layout) }, alignment);
         let size = u32::try_from(size).map_err(|_| hal::DeviceError::OutOfMemory)?;
         let memory = unsafe { mem_block(dk, size, DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image) }
             .ok_or(hal::DeviceError::OutOfMemory)?;
-        let mut image = Box::new(unsafe { core::mem::zeroed::<DkImage>() });
+        let mut image = Box::new(DkImage::default());
         unsafe { dkImageInitialize(&mut *image, &layout, memory, 0) };
         Ok(Texture {
             image,
@@ -182,8 +179,7 @@ impl hal::Device for Device {
         texture: &Texture,
         desc: &hal::TextureViewDescriptor,
     ) -> DeviceResult<TextureView> {
-        let mut view = unsafe { core::mem::zeroed::<DkImageView>() };
-        unsafe { dkImageViewDefaults(&mut view, &*texture.image) };
+        let mut view = DkImageView::defaults(&*texture.image);
         view.type_ = conv::view_type(desc.dimension, texture.samples > 1);
         if desc.format != texture.format {
             view.format = conv::dk_format(desc.format).ok_or(hal::DeviceError::Unexpected)?;
@@ -220,14 +216,14 @@ impl hal::Device for Device {
     }
     unsafe fn destroy_texture_view(&self, view: TextureView) {
         if let Some(d) = view.descriptor {
-            self.shared.descriptors.lock().free_images.push(d);
+            self.shared.descriptors.lock().free_images.release(d);
         }
     }
     unsafe fn create_sampler(&self, desc: &hal::SamplerDescriptor) -> DeviceResult<Sampler> {
         self.new_sampler(desc)
     }
     unsafe fn destroy_sampler(&self, sampler: Sampler) {
-        self.shared.descriptors.lock().free_samplers.push(sampler.descriptor);
+        self.shared.descriptors.lock().free_samplers.release(sampler.descriptor);
     }
     unsafe fn create_command_encoder(
         &self,

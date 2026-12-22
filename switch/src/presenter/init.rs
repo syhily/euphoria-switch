@@ -25,9 +25,10 @@ impl GpuPresenter {
         let mut window = WindowPresenter::new(ctx, surface, (width, height), "Switch present", 1)?;
         let capabilities = window.surface.get_capabilities(&ctx.adapter);
         if !capabilities.present_modes.contains(&wgpu::PresentMode::Fifo)
-            && capabilities.present_modes.contains(&wgpu::PresentMode::AutoVsync)
+            && capabilities.present_modes.contains(&wgpu::PresentMode::Immediate)
+            && window.config.present_mode != wgpu::PresentMode::Immediate
         {
-            window.config.present_mode = wgpu::PresentMode::AutoVsync;
+            window.config.present_mode = wgpu::PresentMode::Immediate;
             window.surface.configure(&ctx.device, &window.config);
         }
 

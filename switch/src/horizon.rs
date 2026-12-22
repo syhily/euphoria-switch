@@ -1,6 +1,6 @@
 mod exception;
 pub mod focus;
-mod pad;
+pub mod pad;
 mod random;
 mod romfs;
 mod sysconf;

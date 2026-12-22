@@ -1,5 +1,5 @@
 mod output;
-mod pump;
+pub mod pump;
 
 use std::sync::Arc;
 use std::sync::Mutex;

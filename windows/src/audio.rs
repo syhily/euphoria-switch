@@ -30,10 +30,10 @@ use yu_sound::SoundState;
 const RATE: u32 = 48_000;
 const CHANNELS: usize = 2;
 const NUM_BUFFERS: usize = 8;
-const BUFFER_MS: u32 = 20;
-const FRAMES_PER_BUFFER: usize = RATE as usize * BUFFER_MS as usize / 1000;
+pub const BUFFER_MS: u32 = 20;
+pub const FRAMES_PER_BUFFER: usize = RATE as usize * BUFFER_MS as usize / 1000;
 const BYTES_PER_BUFFER: usize = FRAMES_PER_BUFFER * CHANNELS * 2;
-const TARGET_QUEUED_MS: u32 = 100;
+pub const TARGET_QUEUED_MS: u32 = 100;
 const WAKE_TIMEOUT_MS: u32 = 40;
 
 struct Slot {
@@ -349,22 +349,5 @@ impl Drop for WinAudio {
             let _ = waveOutClose(self.handle);
             CloseHandle(self.event);
         }
-    }
-}
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used)]
-mod tests {
-    use super::BUFFER_MS;
-    use super::FRAMES_PER_BUFFER;
-    use super::TARGET_QUEUED_MS;
-    use super::queued_latency_ms;
-
-    #[test]
-    fn latency_tracks_queued_buffers() {
-        assert_eq!(queued_latency_ms(0), 0);
-        assert_eq!(queued_latency_ms(5), 100);
-        assert!(queued_latency_ms(4) <= TARGET_QUEUED_MS);
-        assert_eq!(FRAMES_PER_BUFFER * BUFFER_MS as usize, 960 * 20);
     }
 }

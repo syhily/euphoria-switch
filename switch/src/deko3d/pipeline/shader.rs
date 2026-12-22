@@ -53,15 +53,10 @@ impl Device {
             .load(&stage.key, &dksh)
             .ok_or_else(|| hal::PipelineError::Linkage(wgt_stage(naga_stage), "code memory full".into()))?;
 
-        let word = |at: usize| {
-            dksh.get(at..at + 4)
-                .map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-        };
-        let programs = word(16) as usize;
-        Ok(CompiledStage {
-            shader,
-            cost: (word(programs + 8), word(programs + 20), word(12)),
-        })
+        let cost = crate::deko3d::dksh::parse_dksh(&dksh)
+            .and_then(|layout| crate::deko3d::dksh::program_cost(&layout, &dksh))
+            .map_or((0, 0, 0), |c| (c.num_gprs, c.per_warp_scratch_bytes, c.code_size_bytes));
+        Ok(CompiledStage { shader, cost })
     }
 }
 

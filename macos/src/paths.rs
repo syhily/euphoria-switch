@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 pub const GAME_TITLE: &str = "Euphoria HD";
 pub const SUPPORT_DIR_NAME: &str = "Euphoria HD";
+const SAVED_GAME_DIR_FILE: &str = "game_dir.txt";
 
 #[derive(Debug, Clone)]
 pub struct HostDirs {
@@ -64,15 +65,36 @@ pub fn normalize_game_dir(picked: &Path) -> PathBuf {
     if is_game_data_dir(picked) {
         return picked.to_path_buf();
     }
+    if picked.file_name().is_some_and(|name| name == "pac")
+        && let Some(parent) = picked.parent()
+        && is_game_data_dir(parent)
+    {
+        return parent.to_path_buf();
+    }
     let sub_game = picked.join("game");
     if is_game_data_dir(&sub_game) {
         return sub_game;
     }
-    let sub_pac_parent = picked.join("pac");
-    if sub_pac_parent.is_dir() {
-        return picked.to_path_buf();
-    }
     picked.to_path_buf()
+}
+
+pub fn resolve_picked_game_dir(picked: &Path) -> Option<PathBuf> {
+    let normalized = normalize_game_dir(picked);
+    is_game_data_dir(&normalized).then_some(normalized)
+}
+
+pub fn saved_game_data_dir(support_dir: &Path) -> Option<PathBuf> {
+    let text = fs::read_to_string(support_dir.join(SAVED_GAME_DIR_FILE)).ok()?;
+    let trimmed = text.trim();
+    (!trimmed.is_empty()).then(|| PathBuf::from(trimmed))
+}
+
+pub fn remember_game_data_dir(support_dir: &Path, data_root: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(support_dir)?;
+    fs::write(
+        support_dir.join(SAVED_GAME_DIR_FILE),
+        format!("{}\n", data_root.display()),
+    )
 }
 
 impl HostDirs {
@@ -102,6 +124,9 @@ impl HostDirs {
         if let Some(res) = &resources_dir {
             data_candidates.push(res.join("game"));
         }
+        if let Some(saved) = saved_game_data_dir(&support_dir) {
+            data_candidates.push(saved);
+        }
         data_candidates.push(support_dir.join("game"));
         if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
             data_candidates.push(
@@ -121,7 +146,7 @@ impl HostDirs {
         }
 
         let data_root = if let Some(explicit) = &options.data_dir {
-            explicit.clone()
+            normalize_game_dir(explicit)
         } else {
             data_candidates
                 .iter()
@@ -191,28 +216,4 @@ impl HostDirs {
 
 fn truthy_env(name: &str) -> bool {
     std::env::var(name).is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"))
-}
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used)]
-mod tests {
-    use super::fs;
-    use super::is_game_data_dir;
-
-    #[test]
-    fn loose_and_packed_data_dirs_are_recognized() {
-        let base = std::env::temp_dir().join(format!("euphoria-macos-paths-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&base);
-        let packed = base.join("packed");
-        fs::create_dir_all(packed.join("pac")).unwrap();
-        fs::write(packed.join("pac/bn.ypf"), b"YPF\0").unwrap();
-        assert!(is_game_data_dir(&packed));
-
-        let loose = base.join("loose");
-        fs::create_dir_all(loose.join("ysbin")).unwrap();
-        assert!(is_game_data_dir(&loose));
-        assert!(!is_game_data_dir(&base.join("missing")));
-
-        fs::remove_dir_all(&base).unwrap();
-    }
 }

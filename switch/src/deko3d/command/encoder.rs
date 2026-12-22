@@ -28,14 +28,9 @@ use crate::deko3d::command::buffer_needs_barrier;
 use crate::deko3d::command::copy::copy_buffer_texture;
 use crate::deko3d::command::copy::subresource_view;
 use crate::deko3d::command::texture_needs_barrier;
-use crate::deko3d::dkCmdBufBindStorageBuffer;
-use crate::deko3d::dkCmdBufBindVtxBuffer;
-use crate::deko3d::dkCmdBufClearColorFloat;
-use crate::deko3d::dkCmdBufClearColorSint;
-use crate::deko3d::dkCmdBufClearColorUint;
-use crate::deko3d::dkColorWriteStateDefaults;
-use crate::deko3d::dkDepthStencilStateDefaults;
+use crate::deko3d::ffi::DK_MEMBLOCK_ALIGNMENT;
 use crate::deko3d::ffi::DkBarrier;
+use crate::deko3d::ffi::DkBufExtents;
 use crate::deko3d::ffi::DkIdxFormat;
 use crate::deko3d::ffi::DkImageView;
 use crate::deko3d::ffi::DkInvalidateFlags_Image;
@@ -51,9 +46,13 @@ use crate::deko3d::ffi::dkCmdBufBindMultisampleState;
 use crate::deko3d::ffi::dkCmdBufBindRasterizerState;
 use crate::deko3d::ffi::dkCmdBufBindRenderTargets;
 use crate::deko3d::ffi::dkCmdBufBindShaders;
+use crate::deko3d::ffi::dkCmdBufBindStorageBuffers;
+use crate::deko3d::ffi::dkCmdBufBindUniformBuffers;
 use crate::deko3d::ffi::dkCmdBufBindVtxAttribState;
 use crate::deko3d::ffi::dkCmdBufBindVtxBufferState;
+use crate::deko3d::ffi::dkCmdBufBindVtxBuffers;
 use crate::deko3d::ffi::dkCmdBufClear;
+use crate::deko3d::ffi::dkCmdBufClearColor;
 use crate::deko3d::ffi::dkCmdBufClearDepthStencil;
 use crate::deko3d::ffi::dkCmdBufCopyBuffer;
 use crate::deko3d::ffi::dkCmdBufCopyImage;
@@ -74,7 +73,6 @@ use crate::deko3d::ffi::dkCmdBufSetScissors;
 use crate::deko3d::ffi::dkCmdBufSetStencil;
 use crate::deko3d::ffi::dkCmdBufSetViewports;
 use crate::deko3d::ffi::dkMemBlockDestroy;
-use crate::deko3d::inline::dkCmdBufBindUniformBuffer;
 use crate::deko3d::pipeline::BindGroup;
 use crate::deko3d::pipeline::ComputePipeline;
 use crate::deko3d::pipeline::FIRST_INSTANCE_SLOT;
@@ -86,14 +84,9 @@ use crate::deko3d::pipeline::RenderPipeline;
 
 impl CommandEncoder {
     fn dummy_target_view(&mut self, width: u32, height: u32) -> DeviceResult<DkImageView> {
-        if let Some(dummy) = self.dummy_rt.as_ref()
-            && dummy.width >= width
-            && dummy.height >= height
-        {
-            return Ok(dummy.view);
+        if let Some(dummy) = self.dummy_rt.iter().find(|d| d.width >= width && d.height >= height) {
+            return Ok(DkImageView::defaults(&*dummy._image));
         }
-        use crate::deko3d::ffi::DK_MEMBLOCK_ALIGNMENT;
-        use crate::deko3d::ffi::DkImage;
         use crate::deko3d::ffi::DkImageFlags_UsageRender;
         use crate::deko3d::ffi::DkImageFormat;
         use crate::deko3d::ffi::DkImageLayout;
@@ -104,41 +97,35 @@ impl CommandEncoder {
         use crate::deko3d::ffi::dkImageLayoutGetAlignment;
         use crate::deko3d::ffi::dkImageLayoutGetSize;
         use crate::deko3d::ffi::dkImageLayoutInitialize;
-
-        let device = self.memory.device;
-        use crate::deko3d::inline::dkImageLayoutMakerDefaults;
-        use crate::deko3d::inline::dkImageViewDefaults;
         use crate::deko3d::mem_block;
 
-        unsafe {
-            if let Some(old) = self.dummy_rt.take() {
-                dkMemBlockDestroy(old.memory);
-            }
-
-            let mut maker = core::mem::zeroed::<DkImageLayoutMaker>();
-            dkImageLayoutMakerDefaults(&mut maker, device);
-            maker.format = DkImageFormat::DkImageFormat_RGBA8_Unorm;
-            maker.flags = DkImageFlags_UsageRender;
-            maker.dimensions = [width.max(64), height.max(64), 1];
-            let mut layout = core::mem::zeroed::<DkImageLayout>();
-            dkImageLayoutInitialize(&mut layout, &maker);
-            let alignment = (dkImageLayoutGetAlignment(&layout) as u64).max(DK_MEMBLOCK_ALIGNMENT as u64);
-            let size = u32::try_from(align_up(dkImageLayoutGetSize(&layout), alignment))
-                .map_err(|_| hal::DeviceError::OutOfMemory)?;
-            let memory = mem_block(device, size, DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image)
-                .ok_or(hal::DeviceError::OutOfMemory)?;
-            let mut image = core::mem::zeroed::<DkImage>();
-            dkImageInitialize(&mut image, &layout, memory, 0);
-            let mut view = core::mem::zeroed::<DkImageView>();
-            dkImageViewDefaults(&mut view, &image);
-            self.dummy_rt = Some(crate::deko3d::command::DummyTarget {
-                memory,
-                view,
-                width: width.max(64),
-                height: height.max(64),
-            });
-            Ok(view)
-        }
+        let device = self.memory.device;
+        let mut maker = DkImageLayoutMaker::defaults(device);
+        maker.format = DkImageFormat::DkImageFormat_RGBA8_Unorm;
+        maker.flags = DkImageFlags_UsageRender;
+        maker.dimensions = [width.max(64), height.max(64), 1];
+        let mut layout = DkImageLayout::default();
+        // SAFETY: layout is writable storage and maker is a valid layout maker.
+        unsafe { dkImageLayoutInitialize(&mut layout, &maker) };
+        // SAFETY: layout was initialized above.
+        let alignment = (unsafe { dkImageLayoutGetAlignment(&layout) } as u64).max(DK_MEMBLOCK_ALIGNMENT as u64);
+        // SAFETY: layout was initialized above.
+        let raw_size = unsafe { dkImageLayoutGetSize(&layout) };
+        let size = u32::try_from(align_up(raw_size, alignment)).map_err(|_| hal::DeviceError::OutOfMemory)?;
+        // SAFETY: device is a live deko3d device handle.
+        let memory = unsafe { mem_block(device, size, DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image) }
+            .ok_or(hal::DeviceError::OutOfMemory)?;
+        let mut image = Box::new(crate::deko3d::ffi::DkImage::default());
+        // SAFETY: image is heap-allocated writable storage and layout/memory are live and sized to fit.
+        unsafe { dkImageInitialize(&mut *image, &layout, memory, 0) };
+        let view = DkImageView::defaults(&*image);
+        self.dummy_rt.push(crate::deko3d::command::DummyTarget {
+            _image: image,
+            memory,
+            width: width.max(64),
+            height: height.max(64),
+        });
+        Ok(view)
     }
 }
 
@@ -377,8 +364,7 @@ impl hal::CommandEncoder for CommandEncoder {
                 1,
             );
 
-            let mut write_all = core::mem::zeroed::<DkColorWriteState>();
-            dkColorWriteStateDefaults(&mut write_all);
+            let write_all = DkColorWriteState::default();
             dkCmdBufBindColorWriteState(c, &write_all);
         }
         for (i, a) in desc.color_attachments.iter().enumerate() {
@@ -389,17 +375,23 @@ impl hal::CommandEncoder for CommandEncoder {
             let k = a.clear_value;
             let i = i as u32;
             unsafe {
-                match a.target.view.format.sample_type(None, None) {
-                    Some(wgt::TextureSampleType::Uint) => {
-                        dkCmdBufClearColorUint(c, i, DkColorMask_RGBA, k.r as u32, k.g as u32, k.b as u32, k.a as u32)
-                    }
-                    Some(wgt::TextureSampleType::Sint) => {
-                        dkCmdBufClearColorSint(c, i, DkColorMask_RGBA, k.r as i32, k.g as i32, k.b as i32, k.a as i32)
-                    }
-                    _ => {
-                        dkCmdBufClearColorFloat(c, i, DkColorMask_RGBA, k.r as f32, k.g as f32, k.b as f32, k.a as f32)
-                    }
-                }
+                let clear_values: [u32; 4] = match a.target.view.format.sample_type(None, None) {
+                    Some(wgt::TextureSampleType::Uint) => [k.r as u32, k.g as u32, k.b as u32, k.a as u32],
+                    Some(wgt::TextureSampleType::Sint) => [
+                        k.r as i32 as u32,
+                        k.g as i32 as u32,
+                        k.b as i32 as u32,
+                        k.a as i32 as u32,
+                    ],
+                    _ => [
+                        (k.r as f32).to_bits(),
+                        (k.g as f32).to_bits(),
+                        (k.b as f32).to_bits(),
+                        (k.a as f32).to_bits(),
+                    ],
+                };
+                // SAFETY: c is a live command buffer handle and clear_values points to 4 valid u32 values.
+                dkCmdBufClearColor(c, i, DkColorMask_RGBA, clear_values.as_ptr().cast())
             }
         }
         if let Some(d) = &desc.depth_stencil_attachment {
@@ -409,8 +401,7 @@ impl hal::CommandEncoder for CommandEncoder {
                 d.stencil_ops.contains(hal::AttachmentOps::LOAD_CLEAR) && d.target.view.format.has_stencil_aspect();
             if clear_depth || clear_stencil {
                 unsafe {
-                    let mut ds = core::mem::zeroed::<DkDepthStencilState>();
-                    dkDepthStencilStateDefaults(&mut ds);
+                    let mut ds = DkDepthStencilState::default();
                     ds.set_depthWriteEnable(clear_depth as u32);
                     ds.set_stencilTestEnable(clear_stencil as u32);
                     dkCmdBufBindDepthStencilState(c, &ds);
@@ -456,13 +447,17 @@ impl hal::CommandEncoder for CommandEncoder {
                 Kind::Uniform { gpu, size, dynamic } => {
                     let gpu = gpu + dynamic_offset(dynamic, &mut offsets);
                     for &stage in self.stages() {
-                        unsafe { dkCmdBufBindUniformBuffer(c, stage, slot, gpu, size) };
+                        let extents = DkBufExtents { addr: gpu, size };
+                        // SAFETY: c is a live command buffer handle and extents is a valid stack DkBufExtents.
+                        unsafe { dkCmdBufBindUniformBuffers(c, stage, slot, &extents, 1) };
                     }
                 }
                 Kind::Storage { gpu, size, dynamic } => {
                     let gpu = gpu + dynamic_offset(dynamic, &mut offsets);
                     for &stage in self.stages() {
-                        unsafe { dkCmdBufBindStorageBuffer(c, stage, slot, gpu, size) };
+                        let extents = DkBufExtents { addr: gpu, size };
+                        // SAFETY: c is a live command buffer handle and extents is a valid stack DkBufExtents.
+                        unsafe { dkCmdBufBindStorageBuffers(c, stage, slot, &extents, 1) };
                     }
                 }
                 Kind::SampledTexture { descriptor } => {
@@ -530,7 +525,12 @@ impl hal::CommandEncoder for CommandEncoder {
             dkCmdBufBindVtxAttribState(c, p.attribs.as_ptr(), p.attribs.len() as u32);
             dkCmdBufBindVtxBufferState(c, p.vertex_buffers.as_ptr(), p.vertex_buffers.len() as u32);
             if p.first_instance {
-                dkCmdBufBindUniformBuffer(c, DkStage::DkStage_Vertex, FIRST_INSTANCE_SLOT, self.addrs.ubo.0, 256);
+                let extents = DkBufExtents {
+                    addr: self.addrs.ubo.0,
+                    size: 256,
+                };
+                // SAFETY: c is a live command buffer handle and extents is a valid stack DkBufExtents.
+                dkCmdBufBindUniformBuffers(c, DkStage::DkStage_Vertex, FIRST_INSTANCE_SLOT, &extents, 1);
             }
         }
         if p.push_constants {
@@ -570,7 +570,12 @@ impl hal::CommandEncoder for CommandEncoder {
         } else {
             binding.size
         };
-        unsafe { dkCmdBufBindVtxBuffer(c, index, binding.buffer().gpu + binding.offset, size as u32) };
+        let extents = DkBufExtents {
+            addr: binding.buffer().gpu + binding.offset,
+            size: size as u32,
+        };
+        // SAFETY: c is a live command buffer handle and extents is a valid stack DkBufExtents.
+        unsafe { dkCmdBufBindVtxBuffers(c, index, &extents, 1) };
     }
     unsafe fn set_viewport(&mut self, rect: &hal::Rect<f32>, depth_range: Range<f32>) {
         let c = self.cmd();

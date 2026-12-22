@@ -16,6 +16,9 @@ Nintendo's controller-pairing applet). Hardware polling is encapsulated in
   touch point).
 - `InputDevices::poll()` calls `appletMainLoop()` first each frame; when it returns `false` (e.g. HOME-menu
   quit), `snapshot.quit` is `true`, `Display` sets `quit`, and the main loop exits cleanly.
+- Dock / TV resolution changes are handled even while the game screen is idle: `app::run` presents when
+  either `frame.report.rendered` or `presenter.needs_resize()` (swapchain size differs from `NxWindow`)
+  is true, and `GpuPresenter::present` resizes and reconfigures the surface before drawing.
 - A libnx `appletHook` (`switch/src/horizon/focus.rs`) tracks focus state (`OnFocusState` / `OnResume`).
   While unfocused (`snapshot.suspended == true`), `Display` releases held pointer/scroll/touch state and
   `app::run` suspends the engine (`set_host_suspended(true)`: releases held inputs, pauses SDL audio, stops
@@ -28,7 +31,7 @@ Each frame `Display::poll_events` calls `self.input.poll()` (`InputDevices::poll
 `InputSnapshot` into `YuEvent`s (touch into cursor + button events in `Display`), and dispatches them to
 the engine before moving the pointer and updating scroll:
 
-1. **Buttons** (`pad.rs` `PHYSICAL_BUTTONS`, 17 slots: legacy slots `0`–`14` plus slots `15`–`16` for ZL/ZR):
+1. **Buttons** (`switch/src/gamepad.rs` `PHYSICAL_BUTTONS`, 17 slots: legacy slots `0`–`14` plus slots `15`–`16` for ZL/ZR):
    libnx button bits map to fixed slot indices `0`–`16`. Only transitions (`buttons_cur ^ buttons_old`)
    emit `(slot, pressed)` entries in `InputSnapshot.buttons` (emitted as kind `3` pad-button `YuEvent`s by
    `Display`); holding a button does not repeat menu actions. Slot `5` has mask `0` and produces no events.
@@ -146,7 +149,7 @@ These use the game's own keyboard/button hotkeys (verified in `es_gamemain.yst` 
 
 ## Sticks, D-pad, and pointer movement
 
-- **Left stick** (`self.pad.sticks[0]` inside `PadInput::update` in `pad.rs`): emits axis `(5, x)` and
+- **Left stick** (`self.pad.sticks[0]` inside `PadInput::update` in `pad.rs`): emits axis `(5, x)` (computed in `gamepad.rs` `axis_events`) and
   `(6, -y)` in `InputSnapshot.axes` (dispatched by `Display` as kind `5` and kind `6` axis events).
   libnx reports positive stick Y upward; SDL's Switch backend negates stick Y for `LeftY`/`RightY`, and
   `pad.rs` applies the same negation so screen Y (downward positive) moves in the expected direction:

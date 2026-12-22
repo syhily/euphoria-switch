@@ -1,9 +1,11 @@
 #[cfg(target_os = "horizon")]
 pub mod app;
 pub mod audio;
+pub mod cursor_overlay;
 pub mod deko3d;
 #[cfg(target_os = "horizon")]
 pub mod display;
+pub mod gamepad;
 #[cfg(target_os = "horizon")]
 pub mod gpu;
 #[cfg(target_os = "horizon")]

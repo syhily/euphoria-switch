@@ -108,7 +108,7 @@ pub fn run() -> Result<(), String> {
             |code| engine.input_counter(i64::from(code)).unwrap_or(0),
             started.elapsed().as_millis() as u64,
         );
-        if frame.report.rendered {
+        if frame.report.rendered || presenter.needs_resize() {
             let hand = yu_host::cursor::pointer_hand(engine.input_settings(), engine.last_frame(), cursor);
             presenter.present(&context, &engine, cursor, hand, visible)?;
         }

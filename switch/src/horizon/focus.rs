@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 const HOOK_ON_FOCUS_STATE: u32 = 0;
 const HOOK_ON_RESUME: u32 = 4;
-const FOCUS_STATE_IN_FOCUS: u32 = 1;
+const FOCUS_STATE_IN_FOCUS: u8 = 1;
 
 #[repr(C)]
 struct AppletHookCookie {
@@ -22,7 +22,7 @@ unsafe extern "C" {
         param: *mut c_void,
     );
     fn appletUnhook(cookie: *mut AppletHookCookie);
-    fn appletGetFocusState() -> u32;
+    fn appletGetFocusState() -> u8;
 }
 
 unsafe extern "C" fn focus_hook(hook: u32, param: *mut c_void) {
