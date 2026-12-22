@@ -29,10 +29,13 @@ unsafe extern "C" fn focus_hook(hook: u32, param: *mut c_void) {
     if hook != HOOK_ON_FOCUS_STATE && hook != HOOK_ON_RESUME || param.is_null() {
         return;
     }
+    // SAFETY: libnx appletHook passes the registered `param` pointer to callbacks; it points into the `Arc<AtomicBool>`
+    // kept alive by FocusMonitor.
     let flag = unsafe { &*(param.cast::<AtomicBool>()) };
     let in_focus = if hook == HOOK_ON_RESUME {
         true
     } else {
+        // SAFETY: appletGetFocusState takes no arguments and is safe to call from applet hooks.
         let state = unsafe { appletGetFocusState() };
         state == FOCUS_STATE_IN_FOCUS
     };
@@ -45,6 +48,7 @@ pub struct FocusMonitor {
     installed: bool,
 }
 
+// SAFETY: `cookie` registration is fixed on the heap and callbacks only write to `AtomicBool`.
 unsafe impl Send for FocusMonitor {}
 
 impl FocusMonitor {
@@ -56,6 +60,7 @@ impl FocusMonitor {
             callback: None,
             param: core::ptr::null_mut(),
         });
+        // SAFETY: `cookie` is heap-allocated and kept in `self.cookie` until Drop unhooks; `param` outlives the hook.
         let installed = unsafe {
             let initial = appletGetFocusState();
             in_focus.store(initial == FOCUS_STATE_IN_FOCUS, Ordering::Release);
@@ -77,6 +82,7 @@ impl FocusMonitor {
 impl Drop for FocusMonitor {
     fn drop(&mut self) {
         if self.installed {
+            // SAFETY: `cookie` was registered with appletHook and is only unhooked once here before storage is freed.
             unsafe {
                 appletUnhook(&mut *self.cookie);
             }

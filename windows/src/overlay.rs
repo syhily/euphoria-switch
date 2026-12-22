@@ -121,6 +121,8 @@ fn missing_err(path: &LookupKey) -> yu_diag::Diag {
 
 #[cfg(test)]
 mod tests {
+    use yu_vfs::DataSource;
+
     use super::EmbeddedOverlay;
     use super::LookupKey;
 
