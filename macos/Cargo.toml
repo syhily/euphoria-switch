@@ -18,6 +18,11 @@ path = "src/lib.rs"
 name = "euphoria-macos"
 path = "src/main.rs"
 
+[[bin]]
+name = "macos-self-test"
+path = "tests/self_test/bin.rs"
+test = false
+
 [dependencies]
 flate2 = "1"
 yu-engine = { path = "../crates/yu-engine" }
@@ -36,7 +41,7 @@ wgpu = { version = "31", default-features = false, features = ["std", "metal", "
 pollster = "0.4"
 raw-window-handle = "0.6"
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSString", "NSGeometry", "NSDate", "NSThread", "NSNotification", "NSBundle", "NSRunLoop", "NSData"] }
+objc2-foundation = { version = "0.3", features = ["NSString", "NSGeometry", "NSDate", "NSThread", "NSNotification", "NSBundle", "NSRunLoop", "NSData", "NSURL", "NSArray", "NSLocale"] }
 objc2-app-kit = { version = "0.3", features = [
     "NSApplication",
     "NSWindow",

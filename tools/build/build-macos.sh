@@ -178,10 +178,42 @@ mkdir -p "$BUILD_ROOT"
     --input "$ROOT/localization/translate" \
     --output "$BUILD_ROOT/localization_translate.json")
 
-log "assembling ${APP_DIR}"
+BUNDLE=${EUPHORIA_MACOS_BUNDLE_GAME:-1}
+case "$BUNDLE" in
+    auto) if [ -d "$ROOT/game/pac" ]; then BUNDLE=1; else BUNDLE=0; fi ;;
+    0|1) ;;
+    *) die "EUPHORIA_MACOS_BUNDLE_GAME must be auto, 0, or 1" ;;
+esac
+
+DMG=${EUPHORIA_MACOS_DMG:-1}
+case "$DMG" in
+    0|1) ;;
+    *) die "EUPHORIA_MACOS_DMG must be 0 or 1" ;;
+esac
+
+FULL_DMG_OUT="$DIST_DIR/${APP_NAME}-${VERSION}-macOS-universal.dmg"
+HEADLESS_DMG_OUT="$DIST_DIR/${APP_NAME}-${VERSION}-macOS-universal-headless.dmg"
+
+create_dmg() {
+    local volname="$1"
+    local out="$2"
+    local stage_dir="$BUILD_ROOT/dmg-stage"
+    rm -rf "$stage_dir"
+    mkdir -p "$stage_dir"
+    ditto "$APP_DIR" "$stage_dir/$APP_NAME.app"
+    ln -s /Applications "$stage_dir/Applications"
+    rm -f "$out"
+    log "creating compressed DMG image: $out"
+    hdiutil create -quiet -fs HFS+ -format UDZO -srcfolder "$stage_dir" -volname "$volname" "$out"
+    rm -rf "$stage_dir"
+    hdiutil verify -quiet "$out"
+    log "archive: $out"
+}
+
+log "assembling ${APP_DIR} (headless layout without game/)"
 rm -rf "$APP_DIR" "$DIST_DIR/Euphoria.app"
-rm -f "$DIST_DIR/Euphoria-${VERSION}-macOS-universal.zip" "$DIST_DIR/Euphoria HD-${VERSION}-macOS-universal.zip" "$DIST_DIR/${APP_NAME}-${VERSION}-macOS-universal.dmg"
-mkdir -p "$CONTENTS_DIR/MacOS" "$RESOURCES_DIR/licenses" "$GAME_RESOURCE_DIR"
+rm -f "$DIST_DIR/Euphoria-${VERSION}-macOS-universal.zip" "$DIST_DIR/Euphoria HD-${VERSION}-macOS-universal.zip" "$FULL_DMG_OUT" "$HEADLESS_DMG_OUT"
+mkdir -p "$CONTENTS_DIR/MacOS" "$RESOURCES_DIR/licenses"
 cp "$UNIVERSAL_BIN" "$CONTENTS_DIR/MacOS/$EXECUTABLE"
 chmod 755 "$CONTENTS_DIR/MacOS/$EXECUTABLE"
 
@@ -197,25 +229,6 @@ if [ "$PRECOMPILE_SHADERS" = "1" ]; then
     mkdir -p "$RESOURCES_DIR/metallib"
     (cd "$MACOS_DIR/tools/metallib-pack" && RUSTUP_TOOLCHAIN="$TOOLCHAIN" cargo run --release --quiet -- \
         "$ROOT/crates/yu-render/src/wgpu/shaders" "$RESOURCES_DIR/metallib")
-fi
-
-for name in yscfg.dat yssfs.dat; do
-    if [ -f "$ROOT/game/$name" ]; then
-        cp "$ROOT/game/$name" "$GAME_RESOURCE_DIR/$name"
-    fi
-done
-
-BUNDLE=${EUPHORIA_MACOS_BUNDLE_GAME:-1}
-case "$BUNDLE" in
-    auto) if [ -d "$ROOT/game/pac" ]; then BUNDLE=1; else BUNDLE=0; fi ;;
-    0|1) ;;
-    *) die "EUPHORIA_MACOS_BUNDLE_GAME must be auto, 0, or 1" ;;
-esac
-if [ "$BUNDLE" = "1" ]; then
-    [ -d "$ROOT/game/pac" ] || die "EUPHORIA_MACOS_BUNDLE_GAME=1 requires local game/pac"
-    log "bundling game/pac into the app bundle (several GB)"
-    mkdir -p "$GAME_RESOURCE_DIR/pac"
-    rsync -a --exclude='.DS_Store' --exclude='*.bak' "$ROOT/game/pac/" "$GAME_RESOURCE_DIR/pac/"
 fi
 
 if [ -f "$ROOT/localization/icon.jpg" ]; then
@@ -241,7 +254,14 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>ja</string>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>zh-Hans</string>
+        <string>zh-Hant</string>
+        <string>ja</string>
+    </array>
     <key>CFBundleExecutable</key>
     <string>${EXECUTABLE}</string>
     <key>CFBundleIconFile</key>
@@ -269,24 +289,40 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
 </dict>
 </plist>
 EOF
+
+for locale in en zh-Hans zh-Hant ja; do
+    LP="$RESOURCES_DIR/${locale}.lproj"
+    mkdir -p "$LP"
+    cat > "$LP/InfoPlist.strings" <<EOF
+"CFBundleName" = "${APP_NAME}";
+"CFBundleDisplayName" = "${APP_NAME}";
+EOF
+done
 plutil -lint "$CONTENTS_DIR/Info.plist" >/dev/null || die "Info.plist is invalid"
 
 codesign --force --deep --sign - --timestamp=none "$APP_DIR" >/dev/null
 codesign --verify --deep --strict "$APP_DIR" >/dev/null 2>&1 || log "ad-hoc codesign verification warning (non-fatal locally)"
 
-if [ "${EUPHORIA_MACOS_DMG:-1}" = "1" ]; then
-    DMG_OUT="$DIST_DIR/${APP_NAME}-${VERSION}-macOS-universal.dmg"
-    STAGE_DIR="$BUILD_ROOT/dmg-stage"
-    rm -rf "$STAGE_DIR"
-    mkdir -p "$STAGE_DIR"
-    ditto "$APP_DIR" "$STAGE_DIR/$APP_NAME.app"
-    ln -s /Applications "$STAGE_DIR/Applications"
-    rm -f "$DMG_OUT"
-    log "creating compressed DMG image: $DMG_OUT"
-    hdiutil create -quiet -fs HFS+ -format UDZO -srcfolder "$STAGE_DIR" -volname "$APP_NAME" "$DMG_OUT"
-    rm -rf "$STAGE_DIR"
-    hdiutil verify -quiet "$DMG_OUT"
-    log "archive: $DMG_OUT"
+[ ! -e "$GAME_RESOURCE_DIR" ] || die "headless bundle must not contain $GAME_RESOURCE_DIR"
+if [ "$DMG" = "1" ]; then
+    create_dmg "$APP_NAME Headless" "$HEADLESS_DMG_OUT"
+fi
+
+if [ "$BUNDLE" = "1" ]; then
+    [ -d "$ROOT/game/pac" ] || die "EUPHORIA_MACOS_BUNDLE_GAME=1 requires local game/pac"
+    log "bundling game data into the app bundle (several GB)"
+    mkdir -p "$GAME_RESOURCE_DIR/pac"
+    for name in yscfg.dat yssfs.dat; do
+        if [ -f "$ROOT/game/$name" ]; then
+            cp "$ROOT/game/$name" "$GAME_RESOURCE_DIR/$name"
+        fi
+    done
+    rsync -a --exclude='.DS_Store' --exclude='*.bak' "$ROOT/game/pac/" "$GAME_RESOURCE_DIR/pac/"
+    codesign --force --deep --sign - --timestamp=none "$APP_DIR" >/dev/null
+    codesign --verify --deep --strict "$APP_DIR" >/dev/null 2>&1 || log "ad-hoc codesign verification warning (non-fatal locally)"
+    if [ "$DMG" = "1" ]; then
+        create_dmg "$APP_NAME" "$FULL_DMG_OUT"
+    fi
 fi
 
 log "done: $APP_DIR"

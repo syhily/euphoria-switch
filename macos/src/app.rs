@@ -1,7 +1,5 @@
 use std::fs;
 use std::io::Read;
-use std::path::Path;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
@@ -20,6 +18,7 @@ use yu_render::wgpu::GpuContext;
 
 use crate::audio::MacAudio;
 use crate::input;
+use crate::locale::system_ui_language;
 use crate::paths::GAME_TITLE;
 use crate::paths::HostDirs;
 use crate::paths::LaunchOptions;
@@ -36,12 +35,10 @@ const EMBEDDED_FONTS_Z: [&[u8]; 3] = [MISANS_Z, OPPOSANS_Z, OPPOSERIF_Z];
 #[derive(Debug, Clone, Default)]
 pub struct RunOptions {
     pub launch: LaunchOptions,
-    pub self_test_frames: Option<u32>,
-    pub screenshot: Option<PathBuf>,
-    pub visual_audit: Option<PathBuf>,
 }
 
 pub fn run(options: RunOptions) -> Result<(), String> {
+    let prompts = system_ui_language().startup_prompts();
     let mut dirs = match HostDirs::resolve(&options.launch) {
         Ok(dirs) => dirs,
         Err(error) => {
@@ -53,28 +50,21 @@ pub fn run(options: RunOptions) -> Result<(), String> {
     };
     if !is_game_data_dir(&dirs.data_root) {
         let prompt_window = MacWindow::create(GAME_TITLE, 1024, 768);
-        prompt_window.present_alert(
-            "Game Data Required",
-            &format!(
-                "Bundled game data was not found at {}.\n\nChoose the folder containing the game's pac directory on the next screen (or cancel to quit).",
-                dirs.data_root.display()
-            ),
-        );
-        let mut chosen = None;
-        for _ in 0..3 {
-            if let Some(dir) = prompt_window.pick_game_data_dir() {
-                chosen = Some(dir);
-                break;
-            }
-        }
+        let confirmed = prompt_window.confirm_alert(prompts.title, prompts.message, &[prompts.confirm, prompts.cancel]);
+        let chosen = if confirmed {
+            prompt_window.pick_game_data_dir(&prompts)
+        } else {
+            None
+        };
+        prompt_window.dismiss();
         let Some(data_root) = chosen else {
-            let error = format!(
-                "game data was not found or selected; launch with --data <dir> or place game data in {}",
-                application_support_dir().join("game").display()
-            );
+            let error = format!("{}{}", prompts.cancelled_error, dirs.support_dir.join("game").display());
             report_startup_error(&error);
             return Err(error);
         };
+        if let Err(error) = crate::paths::remember_game_data_dir(&dirs.support_dir, &data_root) {
+            log::warn!("failed to save selected game directory: {error}");
+        }
         dirs = dirs.with_data_root(data_root);
     }
 
@@ -104,25 +94,16 @@ pub fn run(options: RunOptions) -> Result<(), String> {
     let mut presenter = MetalPresenter::new(&ctx, window.content_view_ptr(), window.backing_size())?;
     write_boot_marker(&dirs, "04 Metal surface configured");
 
-    let mut engine = match build_engine(&dirs, &ctx) {
+    let mut engine = match build_game_engine(&dirs, &ctx) {
         Ok(engine) => engine,
         Err(error) => {
             report_startup_error(&error);
-            if options.self_test_frames.is_none() {
-                window.present_alert(GAME_TITLE, &error);
-            }
+            window.present_alert(GAME_TITLE, &error);
             return Err(error);
         }
     };
     window.set_title(WINDOW_TITLE);
-    {
-        let normal = decompress_z(POINTER_NORMAL_Z).ok();
-        let click = decompress_z(POINTER_CLICK_Z).ok();
-        if normal.is_none() || click.is_none() {
-            log::warn!("failed to decompress embedded pointer cursors");
-        }
-        window.install_builtin_cursors(normal.as_deref(), click.as_deref());
-    }
+    install_builtin_cursors(&mut window);
     if let Err(error) = yu_host::create::prewarm_engine_assets(&mut engine) {
         log::warn!("asset prewarm failed: {error}");
     }
@@ -135,33 +116,6 @@ pub fn run(options: RunOptions) -> Result<(), String> {
         Err(error) => log::warn!("audio init failed, continuing without audio output: {error}"),
     }
     write_boot_marker(&dirs, "05 engine and audio ready");
-
-    if let Some(dir) = options.visual_audit.as_deref() {
-        let result = crate::visual_audit::run_visual_audit(&mut window, &ctx, &mut presenter, &mut engine, dir);
-        if let Err(error) = &result {
-            let _ = fs::write(dirs.support_dir.join("error.txt"), error);
-        } else {
-            write_boot_marker(&dirs, "99 visual-audit clean exit");
-        }
-        return result;
-    }
-
-    if let Some(frames) = options.self_test_frames {
-        let result = run_self_test(
-            &mut window,
-            &ctx,
-            &mut presenter,
-            &mut engine,
-            frames,
-            options.screenshot.as_deref(),
-        );
-        if let Err(error) = &result {
-            let _ = fs::write(dirs.support_dir.join("error.txt"), error);
-        } else {
-            write_boot_marker(&dirs, "99 self-test clean exit");
-        }
-        return result;
-    }
 
     let frame_interval = Duration::from_micros(16_666);
     let mut next_frame = Instant::now();
@@ -459,7 +413,16 @@ pub fn embedded_font_bytes() -> Result<Vec<Arc<Vec<u8>>>, String> {
     EMBEDDED_FONTS_Z.iter().map(|z| decompress_z(z).map(Arc::new)).collect()
 }
 
-fn build_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, String> {
+pub fn install_builtin_cursors(window: &mut MacWindow) {
+    let normal = decompress_z(POINTER_NORMAL_Z).ok();
+    let click = decompress_z(POINTER_CLICK_Z).ok();
+    if normal.is_none() || click.is_none() {
+        log::warn!("failed to decompress embedded pointer cursors");
+    }
+    window.install_builtin_cursors(normal.as_deref(), click.as_deref());
+}
+
+pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, String> {
     let mut project = Project::discover(&dirs.data_root, None).map_err(|error| format!("project discover: {error}"))?;
     project.clear_update_packs();
 
@@ -614,93 +577,4 @@ fn cursor_over_button(engine: &Engine, cursor: (i64, i64)) -> bool {
         }
     }
     false
-}
-
-fn run_self_test(
-    window: &mut MacWindow,
-    ctx: &GpuContext,
-    presenter: &mut MetalPresenter,
-    engine: &mut Engine,
-    frames: u32,
-    screenshot: Option<&Path>,
-) -> Result<(), String> {
-    let interval = Duration::from_micros(16_666);
-    let mut next_frame = Instant::now();
-    let target_path = screenshot.map(Path::to_path_buf);
-    let mut last_width = 0u32;
-    let mut last_height = 0u32;
-
-    let max_frames = if target_path.is_some() {
-        frames.saturating_add(600).max(600)
-    } else {
-        frames
-    };
-    let mut sync = WindowSync::default();
-    let mut i = 0u32;
-    while i < max_frames {
-        window.pump_once();
-        engine
-            .tick()
-            .map_err(|error| format!("self-test tick {i} failed: {error}"))?;
-        sync_window_with_engine(window, engine, &mut sync);
-        if i % 5 == 0 || i + 1 == max_frames {
-            let (bw, bh) = window.backing_size();
-            presenter.resize(&ctx.device, bw, bh);
-            presenter.present(ctx, engine)?;
-        }
-
-        if i + 1 >= frames
-            && let (Some(path), Some((_, width, height, texture))) = (
-                target_path.as_ref(),
-                engine.wgpu_renderer().and_then(|r| r.screen_target()),
-            )
-        {
-            let rgba = yu_render::wgpu::readback::dump_texture(ctx, texture, width, height)
-                .map_err(|error| format!("read GPU screen target: {error}"))?;
-            let non_black = rgba
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .filter(|px| px[0] > 8 || px[1] > 8 || px[2] > 8)
-                .count();
-            last_width = width;
-            last_height = height;
-            if non_black > 0 {
-                let surface = yu_render::core::Surface { width, height, rgba };
-                yu_render::core::png::write_png(path, &surface)
-                    .map_err(|error| format!("write self-test screenshot {}: {error}", path.display()))?;
-                println!(
-                    "self-test screen_target: frame={} size={}x{} non_black_px={} layers={} png={}",
-                    i + 1,
-                    width,
-                    height,
-                    non_black,
-                    engine.last_report().layers,
-                    path.display()
-                );
-                return Ok(());
-            }
-        }
-
-        next_frame += interval;
-        let now = Instant::now();
-        if next_frame > now {
-            std::thread::sleep((next_frame - now).min(Duration::from_millis(2)));
-        } else {
-            next_frame = now;
-        }
-        i += 1;
-    }
-
-    if let Some(path) = target_path {
-        return Err(format!(
-            "GPU screen target remained entirely black through frame {max_frames} (last size {last_width}x{last_height}); see {}",
-            path.display()
-        ));
-    }
-    println!(
-        "self-test ok: frames={} (Metal pipeline presented without error)",
-        frames
-    );
-    Ok(())
 }

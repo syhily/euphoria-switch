@@ -31,6 +31,7 @@ use objc2_foundation::NSPoint;
 use objc2_foundation::NSRect;
 use objc2_foundation::NSSize;
 use objc2_foundation::NSString;
+use objc2_foundation::NSURL;
 use objc2_foundation::ns_string;
 use objc2_quartz_core::CAMetalLayer;
 pub use yu_host::dialog::DialogAnswer;
@@ -521,55 +522,75 @@ impl MacWindow {
         crate::menu::take_tray_menu_codes()
     }
 
-    pub fn pick_game_data_dir(&self) -> Option<std::path::PathBuf> {
-        let panel = NSOpenPanel::openPanel(self.mtm);
-        panel.setTitle(Some(&NSString::from_str("Select Euphoria Game Folder")));
-        panel.setPrompt(Some(&NSString::from_str("Open")));
-        panel.setMessage(Some(&NSString::from_str(
-            "Select the game folder containing pac/ (with .ypf files) or ysbin/. You can also select the pac folder itself.",
-        )));
-        panel.setCanChooseDirectories(true);
-        panel.setCanChooseFiles(false);
-        panel.setAllowsMultipleSelection(false);
-        if panel.runModal() != 1 {
-            return None;
-        }
-        let urls = panel.URLs();
-        let first = urls.firstObject()?;
-        let path_str = first.path()?.to_string();
-        let mut picked = std::path::PathBuf::from(path_str);
-        if picked.file_name().is_some_and(|n| n == "pac")
-            && picked.is_dir()
-            && let Some(parent) = picked.parent()
-        {
-            picked = parent.to_path_buf();
-        }
-        let normalized = paths::normalize_game_dir(&picked);
-        if paths::is_game_data_dir(&normalized) {
-            Some(normalized)
-        } else {
+    pub fn pick_game_data_dir(&self, texts: &crate::locale::StartupPromptTexts) -> Option<std::path::PathBuf> {
+        loop {
+            let panel = NSOpenPanel::openPanel(self.mtm);
+            panel.setTitle(Some(&NSString::from_str(texts.picker_title)));
+            panel.setPrompt(Some(&NSString::from_str(texts.picker_prompt)));
+            panel.setMessage(Some(&NSString::from_str(texts.picker_message)));
+            panel.setCanChooseDirectories(true);
+            panel.setCanChooseFiles(false);
+            panel.setAllowsMultipleSelection(false);
+            let initial_dir = paths::saved_game_data_dir(&paths::application_support_dir())
+                .or_else(|| std::env::var_os("HOME").map(std::path::PathBuf::from));
+            if let Some(dir) = initial_dir {
+                let url = NSURL::fileURLWithPath(&NSString::from_str(&dir.to_string_lossy()));
+                panel.setDirectoryURL(Some(&url));
+            }
+            if panel.runModal() != 1 {
+                return None;
+            }
+            let urls = panel.URLs();
+            let path_str = urls.firstObject().and_then(|url| url.path())?;
+            let picked = std::path::PathBuf::from(path_str.to_string());
+            if let Some(normalized) = paths::resolve_picked_game_dir(&picked) {
+                return Some(normalized);
+            }
             self.present_alert(
-                "Game Data Not Found",
+                texts.invalid_title,
                 &format!(
-                    "The selected folder ({}) does not contain pac/*.ypf or unpacked game data directories (ysbin, cg, ...).",
-                    picked.display()
+                    "{}{}{}",
+                    texts.invalid_message_prefix,
+                    picked.display(),
+                    texts.invalid_message_suffix
                 ),
             );
-            None
         }
     }
 
     pub fn present_alert(&self, title: &str, message: &str) {
-        let hidden = self.is_minimized();
-        if hidden {
+        self.run_alert(title, message, &[]);
+    }
+
+    pub fn confirm_alert(&self, title: &str, message: &str, buttons: &[&str]) -> bool {
+        self.run_alert(title, message, buttons)
+    }
+
+    fn run_alert(&self, title: &str, message: &str, buttons: &[&str]) -> bool {
+        if self.is_minimized() {
             self.window.orderFrontRegardless();
         }
+        self.window.makeKeyAndOrderFront(None);
+        let app = NSApplication::sharedApplication(self.mtm);
+        #[allow(deprecated)]
+        app.activateIgnoringOtherApps(true);
         let alert = NSAlert::new(self.mtm);
         alert.setAlertStyle(NSAlertStyle::Warning);
         alert.setMessageText(&NSString::from_str(title));
         alert.setInformativeText(&NSString::from_str(message));
-        alert.runModal();
+        for label in buttons {
+            alert.addButtonWithTitle(&NSString::from_str(label));
+        }
+        let response = alert.runModal();
+        buttons.is_empty() || response == NSAlertFirstButtonReturn
     }
+
+    pub fn dismiss(&self) {
+        self.window.orderOut(None);
+        self.window.close();
+        crate::window_delegate::drain_all_events();
+    }
+
     pub fn present_dialog_with_tunnel(
         &self,
         request: &yu_vm::dialog::DialogRequest,

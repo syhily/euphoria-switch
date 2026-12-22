@@ -2,13 +2,12 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
+use euphoria_macos::present::MetalPresenter;
+use euphoria_macos::window::MacWindow;
 use yu_engine::engine::Engine;
 use yu_render::core::Surface;
 use yu_render::wgpu::GpuContext;
 use yu_render::wgpu::readback;
-
-use crate::present::MetalPresenter;
-use crate::window::MacWindow;
 
 struct PageShot {
     name: String,
@@ -18,7 +17,7 @@ struct PageShot {
     opaque_ratio: f64,
 }
 
-pub fn run_visual_audit(
+pub(crate) fn run_visual_audit(
     window: &mut MacWindow,
     ctx: &GpuContext,
     presenter: &mut MetalPresenter,

@@ -11,7 +11,7 @@ Run from the repository root on macOS:
 ```sh
 ./tools/build/build-macos.sh
 
-# Smaller bundle without embedded pac/ data (requires external game data)
+# Only the bundle without embedded game/ data (skip full DMG)
 EUPHORIA_MACOS_BUNDLE_GAME=0 ./tools/build/build-macos.sh
 ```
 
@@ -19,14 +19,20 @@ Prerequisites: Xcode or Command Line Tools (Metal toolchain and C compiler), `cm
 `nightly-2026-11-25` and the `x86_64-apple-darwin` / `aarch64-apple-darwin` targets automatically). FreeType is built
 statically per architecture so the universal binary links only Apple system libraries.
 
-Outputs under `dist/macos/`:
+Outputs under `dist/macos/` (one Universal binary build produces both disk images by default):
 
-- `Euphoria HD.app` — Universal (`x86_64` + `arm64`) application bundle with ad-hoc codesign
-- `Euphoria HD-<version>-macOS-universal.dmg` — distributable disk image (disable with `EUPHORIA_MACOS_DMG=0`)
+- `Euphoria HD-<version>-macOS-universal-headless.dmg` — program-only disk image without `game/` (users pick their original
+  game folder on first launch)
+- `Euphoria HD-<version>-macOS-universal.dmg` — full disk image with `game/pac`, `yscfg.dat`, and `yssfs.dat` embedded
+- `Euphoria HD.app` — Universal (`x86_64` + `arm64`) application bundle with ad-hoc codesign; left in the bundled layout
+  when `game/` is present locally, otherwise in the headless layout
+
+Both DMGs are disabled with `EUPHORIA_MACOS_DMG=0`.
 
 Optional environment variables:
 
-- `EUPHORIA_MACOS_BUNDLE_GAME=0|1` — embed `game/pac` into the bundle (default `1`)
+- `EUPHORIA_MACOS_BUNDLE_GAME=0|1|auto` — also build the full DMG with embedded `game/` data (default `1`; `auto` bundles
+  when `game/pac` exists). The headless DMG is always produced.
 - `EUPHORIA_MACOS_AOT=0|1|auto` — script AOT compilation (default `auto`, enabled when `game/pac/bn.ypf` exists)
 - `EUPHORIA_MACOS_PRECOMPILE_SHADERS=0|1` — precompile Metal `.metallib` libraries via `metallib-pack` (default `1`;
   missing shader entries fall back to runtime WGSL)
@@ -43,17 +49,21 @@ licenses are placed in `Contents/Resources/licenses/`.
 
 ## Running
 
-Place `Euphoria HD.app` in a directory or run it directly; by default `game/pac` is bundled so double-clicking works.
-Game data lookup order:
+Place `Euphoria HD.app` in a directory or run it directly. In the headless DMG `Contents/Resources/game` is omitted, so
+on first launch the app shows an alert reminding you to select the original game folder, then opens a folder picker
+(`NSOpenPanel`). Both prompts and the system folder picker follow the macOS preferred language (Simplified Chinese,
+Traditional Chinese, Japanese, or English fallback). You can pick the folder containing `pac/` (or `game/`), or `pac/`
+itself; the choice is validated and saved to `~/Library/Application Support/Euphoria HD/game_dir.txt` so subsequent launches
+find it automatically. Game data lookup order:
 
 1. `--data <dir>` or `EUPHORIA_DATA_DIR`
 2. `Contents/Resources/game` inside the `.app` bundle
-3. `~/Library/Application Support/Euphoria HD/game` (then `~/Library/Application Support/Euphoria/game`)
-4. `game/` under the current working directory
+3. The directory saved in `~/Library/Application Support/Euphoria HD/game_dir.txt`
+4. `~/Library/Application Support/Euphoria HD/game` (then `~/Library/Application Support/Euphoria/game`)
+5. `game/` under the current working directory
 
-If no game data is found, the app shows an `NSAlert` and opens a folder picker (`NSOpenPanel`). Saves are written to
-`~/Library/Application Support/Euphoria HD/save`; diagnostics (`boot.txt`, `error.txt`) are written to
-`~/Library/Application Support/Euphoria HD/`.
+Saves are written to `~/Library/Application Support/Euphoria HD/save`; diagnostics (`boot.txt`, `error.txt`) are written
+to `~/Library/Application Support/Euphoria HD/`.
 
 ### CLI Options
 
@@ -61,9 +71,6 @@ If no game data is found, the app shows an `NSAlert` and opens a folder picker (
 --data <dir>          Game data directory (containing pac/*.ypf)
 --save <dir>          Save directory (default: ~/Library/Application Support/Euphoria HD/save)
 --true-names          Show true character names
---self-test <n>       Run n deterministic frames on Metal and exit
---screenshot <p>      Save a PNG screenshot of the GPU screen target
---visual-audit <dir>  Run automated page visual audit and write screenshots/report
 --help                Show usage
 ```
 
@@ -87,8 +94,17 @@ camouflage titles appear only while the camouflage screen is active).
 ## Tests
 
 ```sh
-cargo test --manifest-path macos/Cargo.toml --lib
+cargo test --manifest-path macos/Cargo.toml --tests --locked
 
 # Static checks (clippy with root lint policy)
 bash tools/rust-lints.sh clippy-macos
+```
+
+GPU smoke and visual-audit checks live under `tests/self_test/` and run as a separate `macos-self-test` binary on the
+main thread (not part of the packaged app):
+
+```sh
+cargo build --release --manifest-path macos/Cargo.toml --bin macos-self-test --locked
+./macos/target/release/macos-self-test --data game --self-test 120 --screenshot target/macos-self-test.png
+./macos/target/release/macos-self-test --data game --visual-audit target/macos-visual-audit
 ```
