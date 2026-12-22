@@ -6,16 +6,61 @@ WIN_DIR=$(cd "$(dirname "$0")/../../windows" && pwd)
 ROOT=$(cd "$WIN_DIR/.." && pwd)
 
 TOOLCHAIN="nightly-2026-11-25"
-TARGET="x86_64-pc-windows-gnu"
+ARCH="${EUPHORIA_WINDOWS_ARCH:-x86_64}"
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --arch)
+            [ "$#" -ge 2 ] || { printf '[build-windows] error: --arch requires x86_64 or arm64\n' >&2; exit 1; }
+            ARCH="$2"
+            shift 2
+            ;;
+        --arch=*)
+            ARCH="${1#*=}"
+            shift
+            ;;
+        -h|--help)
+            printf 'usage: %s [--arch x86_64|arm64]\n' "$0"
+            exit 0
+            ;;
+        *)
+            printf '[build-windows] error: unknown argument: %s\n' "$1" >&2
+            exit 1
+            ;;
+    esac
+done
+
+case "$ARCH" in
+    x86_64)
+        TARGET="x86_64-pc-windows-gnu"
+        ZIG_TARGET="x86_64-windows-gnu"
+        CMAKE_PROCESSOR="AMD64"
+        PE_MACHINE="0x8664"
+        PKG_SUBDIR="Euphoria"
+        DEFAULT_WORKSPACE_TARGET="$ROOT/target/windows-gnu-target"
+        ;;
+    arm64)
+        TARGET="aarch64-pc-windows-gnullvm"
+        ZIG_TARGET="aarch64-windows-gnu"
+        CMAKE_PROCESSOR="ARM64"
+        PE_MACHINE="0xaa64"
+        PKG_SUBDIR="Euphoria-arm64"
+        DEFAULT_WORKSPACE_TARGET="$ROOT/target/windows-arm64-target"
+        ;;
+    *)
+        printf '[build-windows] error: unsupported --arch: %s (expected x86_64 or arm64)\n' "$ARCH" >&2
+        exit 1
+        ;;
+esac
+
 source "$SCRIPT_DIR/version.sh"
 VERSION="$APP_VERSION"
 DIST_DIR="${EUPHORIA_WINDOWS_DIST:-$ROOT/dist/windows}"
-PKG_DIR="$DIST_DIR/Euphoria"
-ZIP_OUT="$DIST_DIR/Euphoria-${VERSION}-Windows-x86_64.zip"
+PKG_DIR="$DIST_DIR/$PKG_SUBDIR"
+ZIP_OUT="$DIST_DIR/Euphoria-${VERSION}-Windows-${ARCH}.zip"
 
 BUILD_ROOT="$ROOT/target/windows-build"
-TOOLS_DIR="$BUILD_ROOT/tools"
-WORKSPACE_TARGET="${CARGO_TARGET_DIR:-$ROOT/target/windows-gnu-target}"
+TOOLS_DIR="$BUILD_ROOT/tools-$ARCH"
+WORKSPACE_TARGET="${CARGO_TARGET_DIR:-$DEFAULT_WORKSPACE_TARGET}"
 
 log() { printf '[build-windows] %s\n' "$*"; }
 die() { printf '[build-windows] error: %s\n' "$*" >&2; exit 1; }
@@ -33,19 +78,22 @@ export CARGO_NET_GIT_FETCH_WITH_CLI=true
 export LIBZ_SYS_STATIC=1
 
 mkdir -p "$TOOLS_DIR"
-cp "$WIN_DIR/tools/zig-cc.sh" "$TOOLS_DIR/zig-cc.sh"
+sed "s/x86_64-windows-gnu/$ZIG_TARGET/g" "$WIN_DIR/tools/zig-cc.sh" > "$TOOLS_DIR/zig-cc.sh"
 cp "$WIN_DIR/tools/zig-ar.sh" "$TOOLS_DIR/zig-ar.sh"
 cp "$WIN_DIR/tools/zig-ranlib.sh" "$TOOLS_DIR/zig-ranlib.sh"
-cp "$WIN_DIR/tools/linker.py" "$TOOLS_DIR/linker.py"
+sed "s/x86_64-windows-gnu/$ZIG_TARGET/g" "$WIN_DIR/tools/linker.py" > "$TOOLS_DIR/linker.py"
 cp "$WIN_DIR/tools/zig-dlltool.sh" "$TOOLS_DIR/dlltool"
 ln -sf dlltool "$TOOLS_DIR/x86_64-w64-mingw32-dlltool"
+ln -sf dlltool "$TOOLS_DIR/aarch64-w64-mingw32-dlltool"
 chmod +x "$TOOLS_DIR/zig-cc.sh" "$TOOLS_DIR/zig-ar.sh" "$TOOLS_DIR/zig-ranlib.sh" "$TOOLS_DIR/linker.py" "$TOOLS_DIR/dlltool"
 
 RES_ROOT="$ROOT/localization"
 
 export PATH="$TOOLS_DIR:$PATH"
 
-FT_BUILD="$BUILD_ROOT/freetype-x86_64"
+FT_BUILD="$BUILD_ROOT/freetype-$ARCH"
+FT_CMAKE_DIR="$BUILD_ROOT/ft-cmake-$ARCH"
+FT_SRC_DIR="$BUILD_ROOT/ft-src-$ARCH"
 if [ ! -f "$FT_BUILD/.stamp" ] || [ ! -f "$FT_BUILD/lib/libfreetype.a" ]; then
     log "locating freetype-sys sources"
     (cd "$WIN_DIR" && cargo fetch --manifest-path "$WIN_DIR/Cargo.toml" >/dev/null 2>&1 || true)
@@ -55,10 +103,10 @@ m = sorted(glob.glob(os.path.expanduser("~/.cargo/registry/src/*/freetype-sys-0.
 print(m[-1] if m else "")
 ')
     [ -n "$FT_SRC" ] && [ -f "$FT_SRC/CMakeLists.txt" ] || die "freetype-sys sources not found"
-    log "building static FreeType for x86_64-windows-gnu via zig cc"
-    rm -rf "$BUILD_ROOT/ft-cmake" "$FT_BUILD" "$BUILD_ROOT/ft-src"
-    mkdir -p "$BUILD_ROOT/ft-src"
-    cp -R "$FT_SRC/." "$BUILD_ROOT/ft-src/"
+    log "building static FreeType for $ZIG_TARGET via zig cc"
+    rm -rf "$FT_CMAKE_DIR" "$FT_BUILD" "$FT_SRC_DIR"
+    mkdir -p "$FT_SRC_DIR"
+    cp -R "$FT_SRC/." "$FT_SRC_DIR/"
     python3 -c '
 import sys
 p = sys.argv[1]
@@ -66,12 +114,12 @@ s = open(p).read()
 s = s.replace("  enable_language(RC)\n", "")
 s = s.replace("src/base/ftver.rc)", "src/base/ftdebug.c)")
 open(p, "w").write(s)
-' "$BUILD_ROOT/ft-src/CMakeLists.txt"
-    cmake -S "$BUILD_ROOT/ft-src" -B "$BUILD_ROOT/ft-cmake" \
+' "$FT_SRC_DIR/CMakeLists.txt"
+    cmake -S "$FT_SRC_DIR" -B "$FT_CMAKE_DIR" \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_C_COMPILER="$TOOLS_DIR/zig-cc.sh" \
         -DCMAKE_SYSTEM_NAME=Windows \
-        -DCMAKE_SYSTEM_PROCESSOR=AMD64 \
+        -DCMAKE_SYSTEM_PROCESSOR="$CMAKE_PROCESSOR" \
         -DCMAKE_AR="$TOOLS_DIR/zig-ar.sh" \
         -DCMAKE_RANLIB="$TOOLS_DIR/zig-ranlib.sh" \
         -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
@@ -82,8 +130,8 @@ open(p, "w").write(s)
         -DFT_DISABLE_HARFBUZZ=TRUE \
         -DFT_DISABLE_BROTLI=TRUE \
         -DCMAKE_INSTALL_PREFIX="$FT_BUILD" >/dev/null
-    cmake --build "$BUILD_ROOT/ft-cmake" -j "${CMAKE_BUILD_PARALLEL_LEVEL:-8}" >/dev/null
-    cmake --install "$BUILD_ROOT/ft-cmake" >/dev/null
+    cmake --build "$FT_CMAKE_DIR" -j "${CMAKE_BUILD_PARALLEL_LEVEL:-8}" >/dev/null
+    cmake --install "$FT_CMAKE_DIR" >/dev/null
     [ -f "$FT_BUILD/lib/libfreetype.a" ] || die "static FreeType build failed"
     touch "$FT_BUILD/.stamp"
 fi
@@ -91,9 +139,11 @@ fi
 export PKG_CONFIG_LIBDIR="$FT_BUILD/lib/pkgconfig"
 export PKG_CONFIG_PATH="$FT_BUILD/lib/pkgconfig"
 export PKG_CONFIG_ALLOW_CROSS=1
-export CC_x86_64_pc_windows_gnu="$TOOLS_DIR/zig-cc.sh"
-export AR_x86_64_pc_windows_gnu="$TOOLS_DIR/zig-ar.sh"
-export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER="$TOOLS_DIR/linker.py"
+TARGET_LOWER_ENV=$(printf '%s' "$TARGET" | tr '-' '_')
+TARGET_UPPER_ENV=$(printf '%s' "$TARGET" | tr 'a-z-' 'A-Z_')
+export "CC_${TARGET_LOWER_ENV}=$TOOLS_DIR/zig-cc.sh"
+export "AR_${TARGET_LOWER_ENV}=$TOOLS_DIR/zig-ar.sh"
+export "CARGO_TARGET_${TARGET_UPPER_ENV}_LINKER=$TOOLS_DIR/linker.py"
 export CARGO_TARGET_DIR="$WORKSPACE_TARGET"
 
 mkdir -p "$BUILD_ROOT"
@@ -124,8 +174,8 @@ fi
 DXIL_DIR="$BUILD_ROOT/dxil"
 DXC_WIN_DIR="$BUILD_ROOT/dxc-win-v1.8.2502"
 mkdir -p "$DXC_WIN_DIR"
-if [ ! -f "$DXC_WIN_DIR/bin/x64/dxcompiler.dll" ] || [ ! -f "$DXC_WIN_DIR/bin/x64/dxil.dll" ]; then
-    log "downloading Microsoft DirectXShaderCompiler v1.8.2502 (dxcompiler.dll / dxil.dll for Windows x64)"
+if [ ! -f "$DXC_WIN_DIR/bin/x64/dxcompiler.dll" ] || [ ! -f "$DXC_WIN_DIR/bin/x64/dxil.dll" ] || [ ! -f "$DXC_WIN_DIR/bin/arm64/dxcompiler.dll" ] || [ ! -f "$DXC_WIN_DIR/bin/arm64/dxil.dll" ]; then
+    log "downloading Microsoft DirectXShaderCompiler v1.8.2502 (dxcompiler.dll / dxil.dll for Windows x64 and arm64)"
     mkdir -p "$BUILD_ROOT/dxc-download"
     if curl -fL --retry 2 -s -o "$BUILD_ROOT/dxc-download/dxc-1.8.2502-win.zip"         "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2502/dxc_2025_02_20.zip"; then
         python3 - "$BUILD_ROOT/dxc-download/dxc-1.8.2502-win.zip" "$DXC_WIN_DIR" <<'PYEOF'
@@ -223,6 +273,16 @@ log "cross-compiling Euphoria HD.exe ($TARGET)"
 cargo build --release --manifest-path "$WIN_DIR/Cargo.toml" --target "$TARGET" --bin Euphoria_HD
 BIN="$WORKSPACE_TARGET/$TARGET/release/Euphoria_HD.exe"
 [ -f "$BIN" ] || die "expected binary missing: $BIN"
+
+python3 - "$BIN" "$PE_MACHINE" <<'PYEOF'
+import struct, sys
+data = open(sys.argv[1], "rb").read(4096)
+pe = struct.unpack_from("<I", data, 0x3C)[0]
+machine = struct.unpack_from("<H", data, pe + 4)[0]
+expected = int(sys.argv[2], 16)
+if machine != expected:
+    raise SystemExit(f"unexpected PE machine {machine:#x}, expected {expected:#x}")
+PYEOF
 
 log "embedding icon and version info into PE resources"
 python3 "$WIN_DIR/tools/embed_pe_resources.py" "$BIN" "$ROOT/localization/icon.jpg" "$VERSION"

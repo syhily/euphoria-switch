@@ -6,9 +6,15 @@
 | --- | --- |
 | `./tools/build/build-switch.sh` | Builds the `euphoria-switch-devkit` Docker image and runs the Switch build and NSP packaging inside it. |
 | `./tools/build/build-switch.sh --in-container` | Runs the build and packaging directly in a devkitPro shell (skips the Docker wrapper). Extra args after this are forwarded to `cargo build`. |
-| `./tools/build/build-windows.sh` | Cross-builds the Windows host from `windows/` and packages `dist/windows/`. |
+| `./tools/build/build-windows.sh` | Cross-builds the Windows host from `windows/` and packages `dist/windows/` (x86_64 by default; pass `--arch arm64` for Windows on ARM). |
 | `./tools/build/build-macos.sh` | Builds the Universal macOS binary from `macos/` and packages both headless and full `.dmg` images. |
 | `./tools/build/review.sh` | Builds `yu-translate` into `target/fast/` when stale and runs `yu-translate review` (localization review). |
+
+`build-windows.sh` accepts `--arch x86_64` (default, `x86_64-pc-windows-gnu` with zig/lld) or `--arch arm64`
+(`aarch64-pc-windows-gnullvm` with zig/lld). The arm64 package is written to
+`dist/windows/Euphoria-arm64/` and `dist/windows/Euphoria-<version>-Windows-arm64.zip`, bundles the
+ARM64 `dxcompiler.dll` / `dxil.dll` from the official Microsoft DirectXShaderCompiler release, and reuses
+the same precompiled DXIL shader modules as x86_64.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -140,8 +146,9 @@ Platform-specific pieces inside shared crates use Rust target cfg gating (the sa
   `[target.'cfg(target_os = "horizon")'.dependencies]`; `yu-save` calls
   `yu_save::commit_save_device()` from a `#[cfg(target_os = "horizon")]` helper so `SAVE`/`FILEACT`
   writes flush Horizon SaveData via `fsdevCommitDevice("save")` without unsafe code in `yu-save` and
-  without runtime hooks. Switch pad/touch hardware polling lives in `switch/src/horizon/pad.rs` and `touch.rs` (button and stick decoding in `switch/src/gamepad.rs`),
-  driven from `switch/src/display.rs` via `InputDevices::poll()`.
+  without runtime hooks. Switch pad/touch hardware polling lives in `switch/src/horizon/pad.rs`
+  and `touch.rs` (button and stick decoding in `switch/src/gamepad.rs`), driven from
+  `switch/src/display.rs` via `InputDevices::poll()`.
 - `crates/yu-render` `DeviceOptions` accepts an optional `instance: Option<wgpu::Instance>` and
   `error_file: Option<PathBuf>`. `switch/src/gpu.rs` passes
   `crate::deko3d::into_wgpu_instance(crate::deko3d::Instance)` as the wgpu `Instance` and
@@ -163,6 +170,7 @@ Platform-specific pieces inside shared crates use Rust target cfg gating (the sa
   devkitPro's `switch-sdl2` through `PKG_CONFIG_aarch64_nintendo_switch_newlib` from
   `tools/build/env-switch.sh`. The Switch host creates no SDL window (switch-sdl2 binds every SDL
   window to an EGL surface on `nwindowGetDefault()`, conflicting with the deko3d presentation surface).
-  SDL is used for audio only; gamepad input (`switch/src/horizon/pad.rs` polling, `switch/src/gamepad.rs` mapping) and touch input
-  (`switch/src/horizon/touch.rs`) use libnx directly. Fonts are embedded via `include_bytes!` on Horizon
+  SDL is used for audio only; gamepad input (`switch/src/horizon/pad.rs` polling,
+  `switch/src/gamepad.rs` mapping) and touch input (`switch/src/horizon/touch.rs`) use libnx directly.
+  Fonts are embedded via `include_bytes!` on Horizon
   (and are not duplicated into `romfs/fonts/`) so startup does not read ~79 MiB of TTFs from RomFS into heap memory.

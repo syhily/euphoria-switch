@@ -9,17 +9,26 @@ It reuses the platform-neutral crates (`yu-engine`, `yu-render`, `yu-sound`, `yu
 Run from the repository root on macOS:
 
 ```sh
-./tools/build/build-windows.sh
+./tools/build/build-windows.sh                 # x86_64 (default)
+./tools/build/build-windows.sh --arch arm64    # Windows on ARM (ARM64)
 ```
 
-Prerequisites: `rustup` (installs `nightly-2026-11-25` and the `x86_64-pc-windows-gnu` target automatically), `zig`,
-`cmake`, `python3`, and `sips`.
+Prerequisites: `rustup` (installs `nightly-2026-11-25` and the `x86_64-pc-windows-gnu` or
+`aarch64-pc-windows-gnullvm` target automatically), `zig`, `cmake`, `python3`, `sips`, and `docker`
+(used to compile D3D12 shaders to DXIL offline with pinned `dxc`).
 
 Outputs under `dist/windows/`:
 
-- `Euphoria/Euphoria HD.exe` — 64-bit Windows GUI executable
-- `Euphoria/licenses/` — license files
-- `Euphoria-2.0.0-Windows-x86_64.zip` — distributable archive containing only `Euphoria HD.exe` and `licenses/`
+- `Euphoria/Euphoria HD.exe` (x86_64) or `Euphoria-arm64/Euphoria HD.exe` (arm64) — 64-bit Windows GUI executable
+- `Euphoria/licenses/` or `Euphoria-arm64/licenses/` — license files
+- `Euphoria-2.0.0-Windows-x86_64.zip` or `Euphoria-2.0.0-Windows-arm64.zip` — distributable archive
+  containing `Euphoria HD.exe` and `licenses/`
+
+The arm64 build targets `aarch64-pc-windows-gnullvm` via `zig cc -target aarch64-windows-gnu`, embeds the
+ARM64 `dxcompiler.dll` and `dxil.dll` from Microsoft's official DXC release (native ARM64 processes cannot
+load the x64 DLLs), and reuses the same precompiled DXIL shaders because DXIL is CPU-architecture independent.
+On ARM64 LLVM emits `sincos`/`sincosf` calls that the UCRT import libraries do not provide; tiny
+`extern "C"` shims in `windows/src/lib.rs` provide them via the UCRT `sin`/`cos` and `sinf`/`cosf` functions.
 
 Optional environment variables:
 
@@ -29,7 +38,8 @@ Window presentation uses Direct3D 12. On a hardware D3D12 adapter the scene is r
 precompiled DXIL shader modules are used when available; on systems exposing only a software D3D12 adapter (such as a
 VM with only `Microsoft Basic Render Driver`) or if GPU pipeline creation fails, pixels are composited on the CPU and
 presented through the same Direct3D 12 swapchain (matching the original game's CPU compositor + single fullscreen quad).
-`dxcompiler.dll` / `dxil.dll` are staged under `%APPDATA%\Euphoria\d3d\`.
+`dxcompiler.dll` / `dxil.dll` matching the executable architecture are staged under
+`%APPDATA%\Euphoria\d3d-x86_64\` or `%APPDATA%\Euphoria\d3d-aarch64\`.
 
 ## Bundled Resources
 
