@@ -30,11 +30,15 @@ clippy_macos() {
 }
 
 clippy_macos_cross() {
+  if [[ "$HOST_OS" == "Darwin" ]]; then
+    clippy_macos "$@"
+    return
+  fi
+
   local target="x86_64-apple-darwin"
   local work="$ROOT/target/cross-macos"
   local zig_dir="$work/zig"
   local zig_cc="$work/cc"
-  local zig_ar="$work/ar"
   local pc_dir="$work/pkgconfig"
 
   if [[ ! -x "$zig_dir/zig" ]]; then
@@ -45,32 +49,21 @@ clippy_macos_cross() {
     rm -f "$tarball"
   fi
 
-  cat > "$zig_cc" <<EOF
+  cat > "$zig_cc" <<'EOF'
 #!/usr/bin/env bash
+set -euo pipefail
+zig_bin="__ZIG_DIR__/zig"
 args=()
-for arg in "\$@"; do
+for arg in "$@"; do
   case "$arg" in
     --target=*) ;;
     *) args+=("$arg") ;;
   esac
 done
-exec "$zig_dir/zig" cc -target x86_64-macos -mmacosx-version-min=10.15 "\${args[@]}"
+exec "$zig_bin" cc -target x86_64-macos -mmacosx-version-min=10.15 "${args[@]}"
 EOF
+  sed -i "s|__ZIG_DIR__|$zig_dir|g" "$zig_cc"
   chmod +x "$zig_cc"
-
-  cat > "$zig_ar" <<EOF
-#!/usr/bin/env bash
-args=()
-for arg in "\$@"; do
-  case "$arg" in
-    -out:*) args+=("\${arg#-out:}") ;;
-    -nologo) ;;
-    *) args+=("$arg") ;;
-  esac
-done
-exec "$zig_dir/zig" ar "\${args[@]}"
-EOF
-  chmod +x "$zig_ar"
 
   cargo fetch --manifest-path macos/Cargo.toml --locked --target "$target"
   local ft_include
@@ -92,20 +85,8 @@ Version: 26.2.20
 Libs: -L\${libdir} -lfreetype
 Cflags: -I\${includedir}
 EOF
-  cat > "$pc_dir/zlib.pc" <<EOF
-prefix=/usr
-libdir=/usr/lib
-includedir=/usr/include
-
-Name: zlib
-Description: zlib for cross clippy
-Version: 1.3.1
-Libs: -L\${libdir} -lz
-Cflags: -I\${includedir}
-EOF
 
   export CC_x86_64_apple_darwin="$zig_cc"
-  export AR_x86_64_apple_darwin="$zig_ar"
   export PKG_CONFIG_PATH="$pc_dir"
   export PKG_CONFIG_ALLOW_CROSS=1
   export LIBZ_SYS_STATIC=1
