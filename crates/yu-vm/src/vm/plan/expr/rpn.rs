@@ -64,7 +64,7 @@ impl Vm {
                     rt_depth += 1;
                 }
                 0x4d => {
-                    let decoded = yu_model::expr::decode_string_literal_with(&ins.payload, self.script_codec).ok()?;
+                    let decoded = yu_model::expr::decode_string_literal(&ins.payload).ok()?;
                     let span = builder.add_str(&decoded)?;
                     sym.push(SymVal::StrLit(span));
                 }

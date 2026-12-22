@@ -75,11 +75,11 @@ impl Vm {
     }
 
     pub(crate) fn script_text_codec(&self, _script_id: u32) -> yu_format::Codec {
-        self.script_codec
+        yu_format::Codec
     }
 
     pub(crate) fn name_text_codec(&self) -> yu_format::Codec {
-        self.name_codec
+        yu_format::Codec
     }
 
     pub(crate) fn set_text(&mut self, bytes: Vec<u8>) {

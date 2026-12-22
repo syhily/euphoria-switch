@@ -1,18 +1,14 @@
-mod compat_boot;
 mod renderer_init;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::collections::VecDeque;
 use std::rc::Rc;
 use std::time::Instant;
 
-use compat_boot::boot_with_compat;
 use renderer_init::init_renderer_and_fonts;
 use yu_model::input::InputTimeline;
 
 use crate::CliResult;
-use crate::engine::CompatMode;
 use crate::engine::Engine;
 use crate::engine::EngineOptions;
 use crate::engine::FrameReport;
@@ -23,9 +19,9 @@ use crate::engine::startup::renderer_init::RendererInitAssets;
 use crate::project::Project;
 
 impl Engine {
-    pub fn new(mut project: Project, mut opts: EngineOptions) -> CliResult<Self> {
+    pub fn new(project: Project, opts: EngineOptions) -> CliResult<Self> {
         let boot_started = Instant::now();
-        let (boot_bundle, resolved_compat) = boot_with_compat(&mut project, &mut opts)?;
+        let boot_bundle = crate::engine::boot::boot(&project, &opts)?;
         let BootBundle {
             mut vm,
             state,
@@ -37,7 +33,6 @@ impl Engine {
             identity,
             display,
         } = boot_bundle;
-        vm.set_data_loose(resolved_compat == CompatMode::Loose);
         let boot_ms = boot_started.elapsed().as_secs_f64() * 1000.0;
         let renderer = init_renderer_and_fonts(
             &project,
@@ -70,7 +65,6 @@ impl Engine {
             identity,
             command_text,
             vm: Some(vm),
-            graphics_profile: None,
             state: Some(state),
             text_applied: 0,
             text_page_seq: 0,
@@ -123,8 +117,6 @@ impl Engine {
             last_preload_ms: 0.0,
             last_preload_assets: 0,
             last_preload_errors: 0,
-            tick_history: VecDeque::with_capacity(120),
-            render_history: VecDeque::with_capacity(120),
             events_drained: 0,
             main_finished: false,
             restart_requested: false,

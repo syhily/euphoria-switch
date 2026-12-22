@@ -7,7 +7,6 @@ use std::rc::Rc;
 
 pub use backend::AudioOut;
 pub use backend::Backend;
-pub use backend::CompatMode;
 pub use backend::FontChoice;
 pub use backend::Lifecycle;
 pub(super) use renderer::Renderer;
@@ -44,7 +43,6 @@ pub fn connect_command_text(state: &mut GfxState, composer: Rc<RefCell<yu_render
 #[derive(Clone, Debug)]
 pub struct EngineOptions {
     pub backend: Backend,
-    pub entry: String,
     pub record_events: bool,
     pub fps: u32,
     pub local_time: Option<yu_model::clock::HostLocalTime>,
@@ -54,21 +52,17 @@ pub struct EngineOptions {
     pub os_sound: bool,
     pub media_readonly: bool,
     pub save_root: Option<std::path::PathBuf>,
-    pub math3d_position_scale: Option<f64>,
     pub gpu_context: Option<yu_render::wgpu::GpuContext>,
     pub font_bytes: Vec<std::sync::Arc<Vec<u8>>>,
     pub warm_text: bool,
     pub render: bool,
     pub tuning: yu_render::core::RenderTuning,
     pub gpu_backend: GpuBackend,
-    pub gpu_adapter: Option<String>,
     pub path_overrides: HostPathOverrides,
     pub font: FontChoice,
-    pub font_lock: bool,
     pub host_fonts_only: bool,
     pub yusub: Option<Vec<u8>>,
     pub subtitle_store: Option<crate::subtitles::SubtitleStore>,
-    pub compat: CompatMode,
 }
 
 impl Default for EngineOptions {
@@ -77,9 +71,7 @@ impl Default for EngineOptions {
             render: true,
             tuning: yu_render::core::RenderTuning::default(),
             gpu_backend: GpuBackend::Auto,
-            gpu_adapter: None,
             backend: Backend::Soft,
-            entry: "SYSTEM_START".to_string(),
             record_events: false,
             fps: 60,
             local_time: None,
@@ -89,17 +81,14 @@ impl Default for EngineOptions {
             os_sound: true,
             media_readonly: false,
             save_root: None,
-            math3d_position_scale: None,
             gpu_context: None,
             font_bytes: Vec::new(),
             warm_text: false,
             path_overrides: HostPathOverrides::default(),
             font: FontChoice::Script,
-            font_lock: false,
             host_fonts_only: false,
             yusub: None,
             subtitle_store: None,
-            compat: CompatMode::Auto,
         }
     }
 }

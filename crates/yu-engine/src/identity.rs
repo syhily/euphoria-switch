@@ -43,22 +43,6 @@ impl Identity {
     }
 
     #[must_use]
-    pub fn window_title(&self) -> String {
-        self.window_title_for(self.display_title())
-    }
-
-    #[must_use]
-    pub fn window_title_for(&self, display: &str) -> String {
-        format!(
-            "{} · YU-RIS {} · {} {}",
-            display,
-            self.engine_version_text(),
-            KERNEL_NAME,
-            self.kernel_version
-        )
-    }
-
-    #[must_use]
     pub fn summary(&self) -> String {
         format!(
             "game=\"{}\" yuris={} kernel={} {}",

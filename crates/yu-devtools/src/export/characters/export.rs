@@ -88,7 +88,7 @@ pub(crate) fn export_characters(
                 if raw.is_empty() {
                     continue;
                 }
-                let plain_tunnel = if codec == yu_format::Codec::Cp932 { tunnel } else { None };
+                let plain_tunnel = if codec == yu_format::Codec { tunnel } else { None };
                 let (text, _) = decode_text(codec, plain_tunnel, raw);
                 let trimmed = text.trim_start_matches('\u{feff}').trim_start();
                 if trimmed.is_empty()
@@ -147,11 +147,7 @@ pub(crate) fn export_characters(
     let list = ystl::ScriptList::parse(&list_bytes, origin)
         .map_err(|e| Failure::runtime(format!("yst_list.ybn parse failed: {e}")))?;
     for entry in &list.entries {
-        let path: String = yu_format::Codec::Cp932
-            .decode_lossy(&entry.name)
-            .0
-            .into_iter()
-            .collect();
+        let path: String = yu_format::Codec.decode_lossy(&entry.name).0.into_iter().collect();
         if !scripts.contains(&entry.index) {
             continue;
         }
@@ -178,7 +174,7 @@ pub(crate) fn export_characters(
                 continue;
             }
         };
-        let script = match ystb::decode(&segs, entry.index, table, yu_format::Codec::Cp932, origin) {
+        let script = match ystb::decode(&segs, entry.index, table, yu_format::Codec, origin) {
             Ok(script) => script,
             Err(e) => {
                 report
@@ -187,11 +183,7 @@ pub(crate) fn export_characters(
                 continue;
             }
         };
-        let file_tunnel = if row_codec == yu_format::Codec::Cp932 {
-            tunnel
-        } else {
-            None
-        };
+        let file_tunnel = if row_codec == yu_format::Codec { tunnel } else { None };
         let (rows, variant_marks) = extract_character_rows(
             &script,
             CharacterExtractQuery {

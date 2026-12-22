@@ -69,7 +69,7 @@ fn story_pos(e: &Engine) -> Option<(String, u32)> {
 
 fn decode_text(e: &Engine, bytes: &[u8]) -> String {
     if let Some(t) = e.text_tunnel() {
-        let (chars, _) = yu_format::text::TextCodec::with_tunnel(yu_format::Codec::Cp932, &t).decode_lossy(bytes);
+        let (chars, _) = yu_format::text::TextCodec::with_tunnel(yu_format::Codec, &t).decode_lossy(bytes);
         return chars.into_iter().collect();
     }
     String::from_utf8_lossy(bytes).into_owned()
@@ -253,7 +253,7 @@ fn windows_camouflage_escmode_and_window_close_dialog() {
             .layer(&yu_gfx::LayerId::new(b":/W0/CAMOUFLAGE"))
             .is_none()
     );
-    let cap_after = yu_format::Codec::Cp932
+    let cap_after = yu_format::Codec
         .decode(&e.last_frame().unwrap().windows[0].caption, b"t")
         .unwrap();
     assert_eq!(cap_after, "euphoria ＨＤリマスター");

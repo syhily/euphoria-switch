@@ -85,21 +85,7 @@ pub(crate) fn init_renderer_and_fonts(
     match &opts.font {
         FontChoice::Script => {}
         FontChoice::Family(family) => {
-            if opts.font_lock {
-                renderer.set_force_font(Some(family.clone()));
-                log::info!(
-                    target : "yu-font",
-                    "[font] locked by host: all FONT requests -> family \"{family}\" \
-                     (script NAME/NO/BNO and in-game selection ignored)"
-                );
-            } else {
-                renderer.set_default_font(Some(family.clone()));
-                log::info!(
-                    target : "yu-font",
-                    "[font] host default family \"{family}\" \
-                     (engine-default/empty names map to it; explicit in-game choice still wins)"
-                );
-            }
+            renderer.set_default_font(Some(family.clone()));
         }
         FontChoice::HostFont(index) => {
             let bytes = opts.font_bytes.get(*index).ok_or_else(|| {
@@ -113,19 +99,11 @@ pub(crate) fn init_renderer_and_fonts(
                     "font_bytes[{index}] has no usable family (fontdb did not recognize it)"
                 ))
             })?;
-            if opts.font_lock {
-                renderer.set_force_font(Some(family.clone()));
-                log::info!(
-                    target : "yu-font",
-                    "[font] locked by host: font_bytes[{index}] -> family \"{family}\""
-                );
-            } else {
-                renderer.set_default_font(Some(family.clone()));
-                log::info!(
-                    target : "yu-font",
-                    "[font] host default from font_bytes[{index}] -> family \"{family}\""
-                );
-            }
+            renderer.set_default_font(Some(family.clone()));
+            log::info!(
+                target : "yu-font",
+                "[font] host default from font_bytes[{index}] -> family \"{family}\""
+            );
         }
     }
     if opts.host_fonts_only {
@@ -140,7 +118,7 @@ pub(crate) fn init_renderer_and_fonts(
         let default_name = renderer.host_default_cp932();
         let mut engine_families = renderer.engine_default_names_cp932();
         for name in yu_font::ENGINE_DEFAULT_FAMILIES {
-            let Ok(bytes) = yu_format::Codec::Cp932.encode(name, b"fontlist") else {
+            let Ok(bytes) = yu_format::Codec.encode(name, b"fontlist") else {
                 continue;
             };
             if !bytes.is_empty() && !engine_families.contains(&bytes) {
@@ -148,7 +126,7 @@ pub(crate) fn init_renderer_and_fonts(
             }
         }
         for name in ["MS Gothic", "MS PGothic", "MS Mincho", "MS PMincho"] {
-            let Ok(bytes) = yu_format::Codec::Cp932.encode(name, b"fontlist") else {
+            let Ok(bytes) = yu_format::Codec.encode(name, b"fontlist") else {
                 continue;
             };
             if !bytes.is_empty() && !engine_families.contains(&bytes) {
@@ -157,8 +135,7 @@ pub(crate) fn init_renderer_and_fonts(
         }
         log::info!(
             target : "yu-font", "[font] host font list for FONTINFO: {} entries ({})",
-            families.len(), if opts.font_lock { "font lock: in-game selection ignored" }
-            else { "in-game selector enabled" }
+            families.len(), "in-game selector enabled"
         );
         let mut state = state.borrow_mut();
         state.set_font_families(families);

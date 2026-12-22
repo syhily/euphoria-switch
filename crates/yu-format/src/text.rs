@@ -8,82 +8,16 @@ pub use tunnel::TunnelTable;
 
 use crate::Codec;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum StringDomain {
-    #[default]
-    Script,
-    Text,
-    Path,
-}
-
-impl StringDomain {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            StringDomain::Script => "script",
-            StringDomain::Text => "text",
-            StringDomain::Path => "path",
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CodecConfig {
-    pub script: Codec,
-    pub text: Codec,
-    pub name: Codec,
-}
-
-impl Default for CodecConfig {
-    fn default() -> Self {
-        Self {
-            script: Codec::Cp932,
-            text: Codec::Cp932,
-            name: Codec::Cp932,
-        }
-    }
-}
-
-impl CodecConfig {
-    #[must_use]
-    pub const fn all(codec: Codec) -> Self {
-        Self {
-            script: codec,
-            text: codec,
-            name: codec,
-        }
-    }
-
-    #[must_use]
-    pub const fn for_domain(self, domain: StringDomain) -> Codec {
-        match domain {
-            StringDomain::Script => self.script,
-            StringDomain::Text => self.text,
-            StringDomain::Path => self.name,
-        }
-    }
-
-    #[must_use]
-    pub fn summary(self) -> String {
-        format!(
-            "script={} text={} name={}",
-            self.script.as_str(),
-            self.text.as_str(),
-            self.name.as_str()
-        )
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DisplayConfig {
-    pub default: Codec,
+    pub default: crate::Codec,
     pub tunnel: Option<TunnelTable>,
 }
 
 impl Default for DisplayConfig {
     fn default() -> Self {
         Self {
-            default: Codec::Cp932,
+            default: Codec,
             tunnel: None,
         }
     }

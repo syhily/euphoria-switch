@@ -217,7 +217,7 @@ fn page_click_newline_and_full_page_match_0474_vectors() {
     assert_eq!(ints(get(&evidence, "metrics.proportional_blank")), vec![4, 4, 4, 4, 4]);
     assert_eq!(int(get(&evidence, "metrics.textout_after_same_address_rewrite")), 6);
 
-    let mut t = TextState::with_codec(yu_format::Codec::Cp932);
+    let mut t = TextState::with_codec(yu_format::Codec);
     t.set_window(Some((4, 4)));
     t.output_mode = 1;
     t.push_flag(flag::PAGE);
@@ -241,7 +241,7 @@ fn page_click_newline_and_full_page_match_0474_vectors() {
     assert!(t.steps.iter().any(|s| matches!(s, TextStep::PageClear)));
     assert!(int(get(&evidence, "page_clear.dirty_calls")) > 0);
 
-    let mut t = TextState::with_codec(yu_format::Codec::Cp932);
+    let mut t = TextState::with_codec(yu_format::Codec);
     t.set_window(Some((4, 4)));
     t.output_mode = 1;
     t.push_flag(flag::CLICK);
@@ -261,7 +261,7 @@ fn page_click_newline_and_full_page_match_0474_vectors() {
     assert_eq!(int(get(&evidence, "click_wait.wait_flag")), 1);
     assert!(t.steps.is_empty(), "pixels unchanged");
 
-    let mut t = TextState::with_codec(yu_format::Codec::Cp932);
+    let mut t = TextState::with_codec(yu_format::Codec);
     t.set_window(Some((4, 4)));
     t.output_mode = 1;
     t.apply_font_param("SY", 6);
@@ -281,7 +281,7 @@ fn page_click_newline_and_full_page_match_0474_vectors() {
     assert_eq!(t.cursor_x, int(get(&evidence, "newline.x")));
     assert_eq!(t.cursor_y, int(get(&evidence, "newline.y")));
 
-    let mut t = TextState::with_codec(yu_format::Codec::Cp932);
+    let mut t = TextState::with_codec(yu_format::Codec);
     t.set_window(Some((4, 10)));
     t.output_mode = 1;
     t.cursor_y = 8;

@@ -22,14 +22,6 @@ impl Vm {
         &self.tables
     }
 
-    pub fn set_data_loose(&mut self, loose: bool) {
-        self.data_loose = loose;
-    }
-
-    pub fn data_loose(&self) -> bool {
-        self.data_loose
-    }
-
     pub fn movie_mode(&self) -> bool {
         self.movie.file.is_some()
     }

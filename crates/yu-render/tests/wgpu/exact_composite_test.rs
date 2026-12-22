@@ -174,11 +174,11 @@ fn wgpu_exact_compositor_matches_soft_composited_frames() {
 
         // merge src and mask assets into both stores via combined MemSource:
         let make_full_store = || {
-            let mut source = MemSource::new(Codec::Cp932);
+            let mut source = MemSource::new(Codec);
             source.insert(&bg_key[..], encode_png(w, h, &base)).unwrap();
             source.insert(&src_key[..], encode_png(w, h, &src_bytes)).unwrap();
             source.insert(&mask_key[..], encode_png(w, h, &mask_bytes)).unwrap();
-            let mut store = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
+            let mut store = TextureStore::new(Box::new(source), Codec, vec![yu_gfx::ImageFormat::Png]);
             store.resolve(&bg_key).unwrap();
             store.resolve(&src_key).unwrap();
             store.resolve(&mask_key).unwrap();
@@ -226,12 +226,12 @@ fn wgpu_exact_compositor_matches_soft_on_carry_and_subpixel_stress() {
     let mask = make_rgba(&mut rng, true);
 
     let make_full_store = || {
-        let mut source = MemSource::new(Codec::Cp932);
+        let mut source = MemSource::new(Codec);
         source.insert(&b"sb.png"[..], encode_png(w, h, &bg)).unwrap();
         source.insert(&b"ss.png"[..], encode_png(w, h, &src)).unwrap();
         source.insert(&b"ssa.png"[..], encode_png(w, h, &src_alpha)).unwrap();
         source.insert(&b"sm.png"[..], encode_png(w, h, &mask)).unwrap();
-        let mut store = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
+        let mut store = TextureStore::new(Box::new(source), Codec, vec![yu_gfx::ImageFormat::Png]);
         for k in [&b"sb.png"[..], &b"ss.png"[..], &b"ssa.png"[..], &b"sm.png"[..]] {
             store.resolve(&Arc::from(k)).unwrap();
         }
@@ -371,11 +371,11 @@ fn wgpu_exact_compositor_matches_soft_on_overlapping_multi_pass_sequences() {
         .map(|i| Arc::from(format!("seq_tex_{i}.png").into_bytes()))
         .collect();
     let make_store = || {
-        let mut source = MemSource::new(Codec::Cp932);
+        let mut source = MemSource::new(Codec);
         for k in &keys {
             source.insert(&k[..], encode_png(w, h, &base)).unwrap();
         }
-        let mut store = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
+        let mut store = TextureStore::new(Box::new(source), Codec, vec![yu_gfx::ImageFormat::Png]);
         for k in &keys {
             store.resolve(k).unwrap();
         }

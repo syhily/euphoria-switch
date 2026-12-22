@@ -68,7 +68,7 @@ pub fn fullwidth_case(bytes: &[u8], upper: bool, codec: yu_format::Codec) -> Vec
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if codec == yu_format::Codec::Cp932 && i + 1 < bytes.len() && bytes[i] == 0x82 {
+        if codec == yu_format::Codec && i + 1 < bytes.len() && bytes[i] == 0x82 {
             let t = bytes[i + 1];
             let mapped = if upper && (0x81..=0x9a).contains(&t) {
                 Some(0x82u8)

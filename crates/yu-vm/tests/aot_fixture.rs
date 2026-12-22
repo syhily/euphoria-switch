@@ -36,7 +36,7 @@ fn generated_fixture_boots_and_loads_script() {
         .expect("run aot-fixture");
     assert!(status.success(), "aot-fixture exited with {status}");
 
-    let source = DirSource::open(&root.0, Codec::Cp932).expect("open fixture dir");
+    let source = DirSource::open(&root.0, Codec).expect("open fixture dir");
     let cfg = BootConfig {
         script_key: yu_format::key::SCRIPT_KEY,
         record_events: false,

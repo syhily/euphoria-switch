@@ -9,7 +9,6 @@ mod step;
 pub use decode::decode;
 pub use decode::decode_self_delimited;
 pub use decode::decode_string_literal;
-pub use decode::decode_string_literal_with;
 pub use evaluator::Evaluator;
 pub use instr::const_value_instrs;
 pub use instr::instr_supported;

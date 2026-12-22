@@ -8,8 +8,6 @@ pub mod frames;
 pub mod handlers;
 mod hosts;
 pub mod plan;
-mod profile;
-mod profiler;
 mod state;
 mod step;
 mod table_set;
@@ -33,13 +31,10 @@ pub use frames::HostClock;
 pub use frames::IfFrame;
 pub use frames::LabelTarget;
 pub use frames::LoopFrame;
-pub use frames::NativeProfile;
 pub use frames::VaractPlan;
 pub(crate) use frames::canonical_loop_limit;
 pub use frames::loop_continues;
 pub use handlers::HandlerKind;
-pub use profile::CommandProfile;
-pub use profile::VaractOpStats;
 pub use state::Vm;
 pub use table_set::TableSet;
 use yu_model::event::VmEvent;
@@ -120,5 +115,3 @@ impl Vm {
 
 pub const DEFAULT_EVENT_CAPACITY: usize = 1 << 20;
 const DECODE_CACHE_CAP: usize = 32_768;
-
-pub type NativeSite = (u32, u32);

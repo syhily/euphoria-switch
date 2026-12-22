@@ -44,11 +44,7 @@ impl Vm {
         aux: Option<Box<dyn yu_vfs::DataSource>>,
         cfg: BootConfig,
     ) -> Result<Self, Diag> {
-        let mut tables = if cfg.yscf_lenient {
-            TableSet::load_lenient(src.as_ref(), cfg.script_key)?
-        } else {
-            TableSet::load(src.as_ref(), cfg.script_key)?
-        };
+        let mut tables = TableSet::load(src.as_ref(), cfg.script_key)?;
         let handler_of = crate::vm::handlers::build_handler_table(&tables.boot.yscm);
         let param_plans = build_param_plans(&tables.boot.yscm);
         let param_names = tables
@@ -59,7 +55,7 @@ impl Vm {
             .map(|cmd| cmd.params.iter().map(|p| p.name.clone()).collect::<Rc<[String]>>())
             .collect();
 
-        let entry_name = match yu_format::Codec::Cp932.encode(&cfg.entry_label, b"entry") {
+        let entry_name = match yu_format::Codec.encode(&cfg.entry_label, b"entry") {
             Ok(bytes) => bytes,
             Err(_) => cfg.entry_label.as_bytes().to_vec(),
         };
@@ -120,7 +116,6 @@ impl Vm {
             src,
             aux,
             tables,
-            data_loose: false,
             label_cache: rustc_hash::FxHashMap::default(),
             scheduler: Scheduler::new(),
             store: VariableStore::new(),
@@ -178,8 +173,6 @@ impl Vm {
             texts: BTreeMap::new(),
             text: yu_model::text::TextState::with_codec(cfg.display.default),
             text_layer_probe: None,
-            script_codec: cfg.codecs.script,
-            name_codec: cfg.codecs.name,
             display: cfg.display,
             translation: cfg.translation,
             menu_code: 0,
@@ -189,24 +182,12 @@ impl Vm {
             window_exec_min: 0,
             window_exec_close: 0,
             window_exec_caption: 0,
-            executed: 0,
             command_hits,
             unfused: false,
             fused_commands: None,
             aot_stats: AotStats::default(),
-            native_profile: None,
             #[cfg(yu_aot)]
             archive_compatible: Default::default(),
-            prof: crate::vm::profiler::VmProfiler {
-                commands: false,
-                ns: vec![0u64; handler_len],
-                calls: 0,
-                sample: 32,
-                hits: vec![0u64; handler_len],
-                sites: rustc_hash::FxHashMap::default(),
-                varact_ops: [0; 8],
-                varact_bytes: 0,
-            },
 
             script_error_reported: false,
             dialogs: Vec::new(),
@@ -217,7 +198,6 @@ impl Vm {
             unimplemented_reported: std::collections::BTreeSet::new(),
             aligned_stub_reported: std::collections::BTreeSet::new(),
             taskinfo_type_reported: std::collections::BTreeSet::new(),
-            window_payload_reported: std::collections::BTreeSet::new(),
             event_capacity: DEFAULT_EVENT_CAPACITY,
             events_dropped: 0,
             cur_script: script_id,

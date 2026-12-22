@@ -94,7 +94,7 @@ fn aot_roundtrip_preserves_all_tables_and_tunnel() {
     );
     let tunnel = TunnelTable::from_pairs([([0xf0, 0x40], '这'), ([0xf0, 0x41], '们')]).unwrap();
     let display = DisplayConfig {
-        default: Codec::Cp932,
+        default: Codec,
         tunnel: Some(tunnel.clone()),
     };
     let aot = Yusub {
@@ -103,7 +103,7 @@ fn aot_roundtrip_preserves_all_tables_and_tunnel() {
     };
     let bytes = aot.to_bytes().unwrap();
     let mut decoded = Yusub::from_bytes(&bytes).unwrap();
-    assert_eq!(decoded.display.default, Codec::Cp932);
+    assert_eq!(decoded.display.default, Codec);
     assert_eq!(decoded.display.tunnel.as_ref().unwrap().digest(), tunnel.digest());
     assert_eq!(decoded.table.word_count(), 2);
     assert_eq!(decoded.table.call_count(), 1);

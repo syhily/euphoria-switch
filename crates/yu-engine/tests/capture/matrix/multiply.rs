@@ -52,7 +52,7 @@ fn empty_multiply_group_does_not_clear_parent_alpha() {
         gfx.on_event(&ev);
     }
     check_state(&gfx).unwrap();
-    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec));
     let result = capture.capture(&gfx, b"D").unwrap().unwrap();
     assert_eq!(&result.rgba[..4], &[0x17, 0x36, 0x51, 255]);
 }

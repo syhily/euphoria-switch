@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_model::code;
@@ -121,21 +119,7 @@ impl Vm {
 
         st.pc = st.pc.wrapping_add(1);
 
-        let rate = self.prof.sample;
-        let sample = self.prof.commands && self.prof.calls.is_multiple_of(rate);
-        self.prof.calls = self.prof.calls.wrapping_add(1);
-        let opcode = usize::from(entry.opcode);
-        if self.prof.commands {
-            if let Some(slot) = self.prof.hits.get_mut(opcode) {
-                *slot = slot.saturating_add(1);
-            }
-            if sample {
-                *self.prof.sites.entry((entry.opcode, site.0, site.1)).or_insert(0) += 1;
-            }
-        }
-        let profile_started = sample.then(Instant::now);
-
-        let out = if self.record_events || self.unfused {
+        if self.record_events || self.unfused {
             self.step_generic(st, task, site)
         } else {
             let before = self.command_hits.total;
@@ -146,15 +130,7 @@ impl Vm {
                 }
                 None => self.step_generic(st, task, site),
             }
-        };
-
-        if let Some(started) = profile_started {
-            let ns = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
-            if let Some(slot) = self.prof.ns.get_mut(opcode) {
-                *slot = slot.saturating_add(ns.saturating_mul(rate));
-            }
         }
-        out
     }
 
     pub(super) fn step_generic(

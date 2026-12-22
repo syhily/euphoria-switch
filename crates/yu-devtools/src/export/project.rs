@@ -23,7 +23,6 @@ use crate::export::scenarios::group_literal_bytes;
 use crate::export::scenarios::output_rel_prefix;
 use crate::export::scenarios::text_literal_ok;
 use crate::export::scenarios::window_payload;
-use crate::export::text_codec::resolve_text_codec;
 use crate::export::translate::TranslateJsonRows;
 use crate::export::translate::safe_name;
 use crate::export::translate::write_csv;
@@ -53,11 +52,9 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
         ..ExportReport::default()
     };
 
-    let (codec, source_label, scores) =
-        resolve_text_codec(source.as_ref(), &scripts, &table, &key, options, &mut report)?;
+    let codec = yu_format::Codec;
     report.text_codec = codec;
-    report.text_codec_source = source_label;
-    report.text_codec_scores = scores;
+    report.text_codec_source = "fixed cp932".to_string();
 
     let tunnel: Option<yu_format::text::TunnelTable> = None;
     report.text_tunnel = tunnel.is_some();
@@ -92,7 +89,7 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
                 continue;
             }
         };
-        let script = match ystb::decode(&segs, *sid, &table, yu_format::Codec::Cp932, origin) {
+        let script = match ystb::decode(&segs, *sid, &table, yu_format::Codec, origin) {
             Ok(script) => script,
             Err(e) => {
                 report.skipped.push(format!("s{sid}: decode failed: {e}"));
@@ -101,7 +98,7 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
         };
         let entry = list.entries.iter().find(|e| e.index == *sid);
         let source_path: String =
-            entry.map_or_default(|e| yu_format::Codec::Cp932.decode_lossy(&e.name).0.into_iter().collect());
+            entry.map_or_default(|e| yu_format::Codec.decode_lossy(&e.name).0.into_iter().collect());
         report.scripts += 1;
 
         let mut line = 1u32;

@@ -32,49 +32,67 @@ fn call_bytes(table: &mut yu_vm::translation::TranslationTable, pc: u32, arg: u3
 fn characters_v2_separate_match_and_name_strings() {
     let document: Value = json::parse(
         r#"{"schema":"yuris-translate-2","characters":[
-                {"codec":"utf8","key":"character:t:1","script_id":121,"pc":4,
-                 "match_translation":" ？？？／惠辅 ","name_translation":" ？？？ "},
-                {"codec":"utf8","key":"character:t:2","script_id":121,"pc":5,
-                 "match_translation":"广播／叶"}
+                {"key":"character:t:1","script_id":121,"pc":4,
+                 "match_translation":" ？？？／恵輔 ","name_translation":" ？？？ "},
+                {"key":"character:t:2","script_id":121,"pc":5,
+                 "match_translation":"千尋／葉"}
             ]}"#,
     )
     .unwrap();
-    let source = yu_vfs::MemSource::new(yu_format::Codec::Cp932);
-    let mut loaded = compile(&document, "test", Codec::Utf8, &source, [0; 4], false).unwrap();
-    assert_eq!(call_bytes(&mut loaded.table, 4, 0), " ？？？／惠辅 ".as_bytes());
-    assert_eq!(call_bytes(&mut loaded.table, 4, 1), " ？？？ ".as_bytes());
-    assert_eq!(call_bytes(&mut loaded.table, 5, 1), "广播".as_bytes());
+    let source = yu_vfs::MemSource::new(yu_format::Codec);
+    let mut loaded = compile(&document, "test", &source, [0; 4], false).unwrap();
+    assert_eq!(
+        call_bytes(&mut loaded.table, 4, 0),
+        Codec.encode(" ？？？／恵輔 ", b"test").unwrap()
+    );
+    assert_eq!(
+        call_bytes(&mut loaded.table, 4, 1),
+        Codec.encode(" ？？？ ", b"test").unwrap()
+    );
+    assert_eq!(
+        call_bytes(&mut loaded.table, 5, 1),
+        Codec.encode("千尋", b"test").unwrap()
+    );
 
-    let mut loaded = compile(&document, "test", Codec::Utf8, &source, [0; 4], true).unwrap();
-    assert_eq!(call_bytes(&mut loaded.table, 4, 1), "惠辅".as_bytes());
-    assert_eq!(call_bytes(&mut loaded.table, 5, 1), "叶".as_bytes());
+    let mut loaded = compile(&document, "test", &source, [0; 4], true).unwrap();
+    assert_eq!(
+        call_bytes(&mut loaded.table, 4, 1),
+        Codec.encode("恵輔", b"test").unwrap()
+    );
+    assert_eq!(
+        call_bytes(&mut loaded.table, 5, 1),
+        Codec.encode("葉", b"test").unwrap()
+    );
 }
 
 #[test]
 fn legacy_v1_character_translation_maps_display_to_match() {
     let document: Value = json::parse(
         r#"{"schema":"yuris-translate-1","characters":[
-                {"codec":"utf8","key":"character:t:1","script_id":121,"pc":4,
-                 "display_translation":"？？？／惠辅","name_translation":"？？？"}
+                {"key":"character:t:1","script_id":121,"pc":4,
+                 "display_translation":"？？？／恵輔","name_translation":"？？？"}
             ]}"#,
     )
     .unwrap();
-    let source = yu_vfs::MemSource::new(yu_format::Codec::Cp932);
-    let mut loaded = compile(&document, "test", Codec::Utf8, &source, [0; 4], false).unwrap();
-    assert_eq!(call_bytes(&mut loaded.table, 4, 0), "？？？／惠辅".as_bytes());
+    let source = yu_vfs::MemSource::new(yu_format::Codec);
+    let mut loaded = compile(&document, "test", &source, [0; 4], false).unwrap();
+    assert_eq!(
+        call_bytes(&mut loaded.table, 4, 0),
+        Codec.encode("？？？／恵輔", b"test").unwrap()
+    );
 }
 
 #[test]
 fn load_keeps_two_segment_prefix_and_ruby_verbatim() {
     let document: Value = json::parse(
-        r#"{"schema":"yuris-translate-1","text":[{"codec":"utf8","key":"word:s1:pc2","line":1,"pc":2,"script_id":1,"source":"word","translation":"？？？／恵輔「≪専制／せんせい≫……」","unit":0}]}"#,
+        r#"{"schema":"yuris-translate-1","text":[{"key":"word:s1:pc2","line":1,"pc":2,"script_id":1,"source":"word","translation":"？？？／恵輔「≪専制／せんせい≫……」","unit":0}]}"#,
     )
     .unwrap();
-    let source = yu_vfs::MemSource::new(yu_format::Codec::Cp932);
-    let mut loaded = compile(&document, "test", Codec::Utf8, &source, [0; 4], false).unwrap();
+    let source = yu_vfs::MemSource::new(yu_format::Codec);
+    let mut loaded = compile(&document, "test", &source, [0; 4], false).unwrap();
     assert_eq!(
         loaded.table.lookup_word(1, 2).unwrap(),
-        "？？？／恵輔「≪専制／せんせい≫……」".as_bytes()
+        Codec.encode("？？？／恵輔「≪専制／せんせい≫……」", b"test").unwrap()
     );
 }
 
@@ -110,31 +128,12 @@ fn tunnel_reuses_existing_mapping() {
 }
 
 #[test]
-fn gbk_encoding_requires_direct_bytes() {
-    let mut report = TranslationReport::default();
-    let bytes = encode_text("中文", Codec::Gbk, None, "t", &mut report).unwrap();
-    assert_eq!(bytes, b"\xD6\xD0\xCE\xC4");
-    assert!(encode_text("\u{20000}", Codec::Gbk, None, "t", &mut report).is_err());
-}
-
-#[test]
-fn utf8_encoding_writes_bytes_without_tunnel() {
-    let mut report = TranslationReport::default();
-    let bytes = encode_text("中文Aあ", Codec::Utf8, None, "t", &mut report).unwrap();
-    assert_eq!(bytes, "中文Aあ".as_bytes());
-
-    let emoji = encode_text("🎮", Codec::Utf8, None, "t", &mut report).unwrap();
-    assert_eq!(emoji, "🎮".as_bytes());
-    assert!(report.warnings.is_empty());
-}
-
-#[test]
 fn encoding_prefers_direct_codec_then_tunnel() {
     let mut report = TranslationReport::default();
-    let direct = encode_text("Aあ", Codec::Cp932, None, "t", &mut report).unwrap();
+    let direct = encode_text("Aあ", None, "t", &mut report).unwrap();
     assert_eq!(direct, b"A\x82\xa0");
     let tunnel = TunnelTable::from_pairs([([0xf0, 0x40], '这')]).unwrap();
-    let mixed = encode_text("A这", Codec::Cp932, Some(&tunnel), "t", &mut report).unwrap();
+    let mixed = encode_text("A这", Some(&tunnel), "t", &mut report).unwrap();
     assert_eq!(mixed, b"A\xF0\x40");
 }
 
@@ -148,14 +147,7 @@ fn yusub_roundtrip_preserves_compiled_translation_and_tunnel() {
     let project = Project::discover(&game, None).unwrap();
     let source = project.open_source().unwrap();
     let key = SCRIPT_KEY;
-    let loaded = compile_dir(
-        &root.join("localization/translate"),
-        Codec::Cp932,
-        source.as_ref(),
-        key,
-        false,
-    )
-    .unwrap();
+    let loaded = compile_dir(&root.join("localization/translate"), source.as_ref(), key, false).unwrap();
 
     let expected_words = loaded.table.word_count();
     let expected_calls = loaded.table.call_count();
@@ -172,7 +164,7 @@ fn yusub_roundtrip_preserves_compiled_translation_and_tunnel() {
     .to_bytes()
     .unwrap();
     let mut decoded = Yusub::from_bytes(&encoded).unwrap();
-    assert_eq!(decoded.display.default, Codec::Cp932);
+    assert_eq!(decoded.display.default, Codec);
     assert_eq!(
         decoded.display.tunnel.as_ref().map(TunnelTable::digest),
         expected_tunnel_digest
@@ -184,7 +176,7 @@ fn yusub_roundtrip_preserves_compiled_translation_and_tunnel() {
 
     let name_arg = call_bytes(&mut decoded.table, 5, 1);
     let tunnel = decoded.display.tunnel.as_ref().unwrap();
-    let (chars, invalid) = yu_format::text::TextCodec::with_tunnel(Codec::Cp932, tunnel).decode_lossy(&name_arg);
+    let (chars, invalid) = yu_format::text::TextCodec::with_tunnel(Codec, tunnel).decode_lossy(&name_arg);
     assert_eq!(invalid, 0);
     assert_eq!(chars.into_iter().collect::<String>(), "？？？");
 }

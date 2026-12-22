@@ -19,7 +19,7 @@ fn limit(origin: &[u8], at: u64, what: &str) -> Diag {
         .with_detail(format!("{what} exceeds the representable range"))
 }
 
-pub(super) fn parse_layout(buf: &[u8], origin: &[u8], version: u32, lenient: bool) -> Result<Yscf, Diag> {
+pub(super) fn parse_layout(buf: &[u8], origin: &[u8], version: u32) -> Result<Yscf, Diag> {
     const WIDTH_OFF: usize = 0x10;
     const FLAG28_OFF: usize = 0x28;
     const TITLE_LEN_OFF: usize = 0x4c;
@@ -57,25 +57,19 @@ pub(super) fn parse_layout(buf: &[u8], origin: &[u8], version: u32, lenient: boo
         FLAG28_OFF as u64,
         format!("switch +0x28 = {flag_28}; only 0/1 allowed"),
     )?;
-    if !lenient {
-        check(
-            declared_title_len > 0x80,
-            TITLE_LEN_OFF as u64,
-            format!("title length {declared_title_len} exceeds 0x80"),
-        )?;
-    }
-    let title_len = if lenient {
-        declared_title_len.min(buf.len().saturating_sub(TITLE_OFF))
-    } else {
-        declared_title_len
-    };
+    check(
+        declared_title_len > 0x80,
+        TITLE_LEN_OFF as u64,
+        format!("title length {declared_title_len} exceeds 0x80"),
+    )?;
+    let title_len = declared_title_len;
     let end = TITLE_OFF
         .checked_add(title_len)
         .ok_or_else(|| limit(origin, TITLE_OFF as u64, "YSCF title length"))?;
     if end > buf.len() {
         return Err(truncated(origin, end, buf.len(), "YSCF title"));
     }
-    if !lenient && buf[end..].iter().any(|&b| b != 0) {
+    if buf[end..].iter().any(|&b| b != 0) {
         return Err(Diag::fatal(code::YSCF_FIELD, Boundary::Format)
             .at_data(origin, end as u64)
             .with_detail(format!(

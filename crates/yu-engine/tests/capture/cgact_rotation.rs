@@ -61,7 +61,7 @@ pub(super) fn rotation_input_name(width: u32, height: u32) -> Vec<u8> {
 }
 
 pub(super) fn rotation_store(cases: &[(Texture, i64, Vec<u8>)]) -> TextureStore {
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
     let mut sizes = Vec::new();
     for (input, _, _) in cases {
         let size = (input.width, input.height);

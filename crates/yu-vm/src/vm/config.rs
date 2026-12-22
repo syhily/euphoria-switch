@@ -1,5 +1,4 @@
 use yu_diag::Diag;
-use yu_format::text::CodecConfig;
 use yu_format::text::DisplayConfig;
 pub use yu_model::clock::HostLocalTime;
 
@@ -25,9 +24,7 @@ pub struct BootConfig {
     pub disk_free_bytes: Option<u64>,
     pub rng_seed: u32,
     pub math3d_position_scale: f64,
-    pub yscf_lenient: bool,
     pub record_events: bool,
-    pub codecs: CodecConfig,
     pub display: DisplayConfig,
     pub translation: Option<crate::translation::TranslationTable>,
 }
@@ -64,9 +61,7 @@ impl Default for BootConfig {
             disk_free_bytes: None,
             rng_seed: 5489,
             math3d_position_scale: 1.0,
-            yscf_lenient: false,
             record_events: true,
-            codecs: CodecConfig::default(),
             display: DisplayConfig::default(),
             translation: None,
         }

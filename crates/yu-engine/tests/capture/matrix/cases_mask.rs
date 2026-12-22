@@ -40,7 +40,7 @@ fn mismatched_mask_rejects_write_and_keeps_known_pixels() {
     let original = fixture(3, 3, 42, 0);
     store.insert_rgba(b"A", 3, 3, original.clone());
     gfx.set_resident_assets(store.resident_assets());
-    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec));
     for step in [
         Create(0),
         Copy(0, 1, true, None),

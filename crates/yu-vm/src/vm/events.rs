@@ -8,6 +8,24 @@ use crate::task::Effect;
 use crate::vm::Vm;
 
 impl Vm {
+    pub(crate) fn record_command(
+        &mut self,
+        st: &crate::vm::ExecState,
+        cmd: &crate::vm::Cmd,
+        args: Vec<yu_model::event::ArgValue>,
+    ) {
+        self.command_hits.add(cmd.opcode, 1);
+        if self.record_events {
+            self.emit(VmEvent::Command {
+                frame: self.frame,
+                script: st.script_id,
+                pc: cmd.pc,
+                name: cmd.name.clone(),
+                args,
+            });
+        }
+    }
+
     pub fn events(&self) -> &[VmEvent] {
         &self.events
     }

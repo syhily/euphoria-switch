@@ -9,36 +9,6 @@ use crate::seed_z;
 use crate::support::strings;
 
 #[test]
-fn profile_counts_waits_across_extra_frames_and_resets_at_tick_boundary() {
-    use yu_test_support::evidence::get;
-    use yu_test_support::evidence::int;
-
-    let evidence = evidence!("render_frame_timing_vectors.flat.tsv");
-    let mut s = Scheduler::new();
-    s.spawn(seed("a"));
-    s.spawn(seed("b"));
-    s.node_mut("b").unwrap().deadline_ms = Some(100);
-    let mut exec = MockExec::new()
-        .script("a", vec![StepOutcome::Yield, StepOutcome::Yield, StepOutcome::Yield])
-        .script("b", vec![StepOutcome::Yield])
-        .effects("a", vec![Effect::RequestExtraFrame]);
-    s.set_pump_profile(true);
-    let r = s.tick_frame(&mut exec, 99);
-    assert_eq!(
-        i64::from(r.logical_frames),
-        int(get(&evidence, "rerun_flag_0x7e06c0.vm_runs")),
-        "two scheduler passes in one frame"
-    );
-    assert_eq!((r.tasks_stepped, exec.count("a")), (1, 1), "a is not pumped twice");
-    let profile = r.profile.unwrap();
-    assert_eq!((profile.wait_checks, profile.blocked, profile.bursts), (2, 1, 1));
-    let next = s.tick_frame(&mut exec, 100).profile.unwrap();
-    assert_eq!((next.wait_checks, next.blocked, next.bursts), (2, 0, 2));
-    s.set_pump_profile(false);
-    assert!(s.tick_frame(&mut exec, 101).profile.is_none());
-}
-
-#[test]
 fn frame_wait_decrements_then_wakes() {
     let mut s = Scheduler::new();
     s.spawn(seed("a"));

@@ -54,11 +54,6 @@ pub(crate) fn export_runtime_characters(
         BootConfig {
             entry_label: "SYSTEM_START".into(),
             script_key: *key,
-            codecs: yu_format::text::CodecConfig {
-                script: codec,
-                text: codec,
-                name: yu_format::Codec::Cp932,
-            },
             ..BootConfig::default()
         },
     )

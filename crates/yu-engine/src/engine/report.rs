@@ -6,7 +6,6 @@ use yu_render::core::RenderPhases;
 
 use crate::engine::Engine;
 use crate::engine::Renderer;
-use crate::engine::boot::average;
 use crate::engine::options::FrameDiagTotal;
 
 impl Engine {
@@ -42,14 +41,6 @@ impl Engine {
                 (store.resident_bytes(), store.evicted_count())
             }
         }
-    }
-
-    pub fn tick_avg_ms(&self) -> f64 {
-        average(&self.tick_history)
-    }
-
-    pub fn render_avg_ms(&self) -> f64 {
-        average(&self.render_history)
     }
 
     pub fn take_frame_diag_totals(&mut self) -> Vec<(yu_gfx::FrameDiag, u64)> {

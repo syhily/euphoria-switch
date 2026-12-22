@@ -60,7 +60,6 @@ fn main() {
         gpu_context: Some(context),
         font_bytes: fonts,
         font: FontChoice::HostFont(0),
-        font_lock: false,
         warm_text: true,
         save_root: Some(save.to_path_buf()),
         path_overrides: yu_engine::host_paths::HostPathOverrides {
@@ -69,7 +68,6 @@ fn main() {
             personal_path: Some(root.to_path_buf()),
             ..Default::default()
         },
-        math3d_position_scale: Some(1.28),
         tuning,
         local_time: yu_engine::host_clock::local_now(),
         ..EngineOptions::default()

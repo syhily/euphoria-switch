@@ -13,13 +13,10 @@ use crate::engine::FrameReport;
 use crate::engine::RenderedFrame;
 use crate::engine::Renderer;
 use crate::engine::SOUND_DIAG_CAP;
-use crate::engine::boot::push_history;
 use crate::engine::expire_input_pulses;
 use crate::engine::write_input_timeline;
 
 struct PumpOutcome {
-    graphics_host: Option<Arc<crate::graphics_profile::GraphicsProfile>>,
-    pump_profile: Option<Arc<crate::graphics_profile::PumpSample>>,
     commands_pumped: u64,
     pump_ms: f64,
     main_finished: bool,
@@ -82,8 +79,7 @@ impl Engine {
             visible: report.visible_layers as u32,
             tick_ms,
             pump_ms: pump.pump_ms,
-            graphics_host: pump.graphics_host,
-            pump_profile: pump.pump_profile,
+
             tick_preload_ms,
             render_ms,
             rendered: rendered_now,
@@ -107,8 +103,6 @@ impl Engine {
         self.last_surface = Some(Arc::clone(&surface));
         self.last_report = out.clone();
         self.last_render = Some(report);
-        push_history(&mut self.tick_history, tick_ms);
-        push_history(&mut self.render_history, render_ms);
         Ok(RenderedFrame { surface, report: out })
     }
 
@@ -150,12 +144,6 @@ impl Engine {
     }
 
     fn pump_vm(&mut self, now_ms: u32, tick_started: Instant) -> CliResult<PumpOutcome> {
-        if let Some(profile) = &self.graphics_profile {
-            profile.graphics.borrow_mut().clear();
-            if let Some(sound) = &profile.sound {
-                sound.borrow_mut().clear();
-            }
-        }
         let composer = self.renderer.text_composer();
         std::mem::swap(composer, &mut self.command_text.borrow_mut());
         let chain = self
@@ -166,21 +154,7 @@ impl Engine {
         let t_vm = tick_started.elapsed();
         std::mem::swap(composer, &mut self.command_text.borrow_mut());
         let pump_ms = t_vm.as_secs_f64() * 1000.0;
-        let graphics_host = self
-            .graphics_profile
-            .as_ref()
-            .map(|profile| Arc::new(profile.graphics.take()));
-        let pump_profile = self.graphics_profile.as_ref().map(|profile| {
-            Arc::new(crate::graphics_profile::PumpSample {
-                scheduler: chain.profile.expect("profiled scheduler"),
-                tasks_stepped: chain.tasks_stepped,
-                logical_frames: chain.logical_frames,
-                sound: profile.sound.as_ref().map(|costs| costs.take()),
-            })
-        });
         Ok(PumpOutcome {
-            graphics_host,
-            pump_profile,
             commands_pumped: chain.commands_pumped,
             pump_ms,
             main_finished: chain.main_finished,

@@ -79,8 +79,8 @@ pub fn script_visible_root(root: &Path) -> PathBuf {
     use yu_format::Codec;
 
     let text = root.to_string_lossy().replace('\\', "/");
-    let bytes = Codec::Cp932.encode_lossy(&text);
-    Codec::Cp932
+    let bytes = Codec.encode_lossy(&text);
+    Codec
         .decode(&bytes, b"save-root")
         .map_or_else(|_| PathBuf::from(text), PathBuf::from)
 }
@@ -164,7 +164,7 @@ fn payload_to_snapshot(value: &yu_format::save::yssd::YssdValue, origin: &[u8], 
 }
 
 fn decode_name(bytes: &[u8]) -> String {
-    match Codec::Cp932.decode(bytes, b"save-name") {
+    match Codec.decode(bytes, b"save-name") {
         Ok(text) => text,
         Err(_) => String::from_utf8_lossy(bytes).into_owned(),
     }

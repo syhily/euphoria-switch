@@ -37,7 +37,7 @@ pub struct TextState {
 impl Default for TextState {
     fn default() -> Self {
         Self {
-            codec: yu_format::Codec::Cp932,
+            codec: yu_format::Codec,
             layer_id: Vec::new(),
             bytes: Vec::new(),
             flags: Vec::new(),
@@ -118,11 +118,7 @@ impl TextState {
         let mut out = Vec::with_capacity(bytes.len());
         let mut i = 0usize;
         while i < bytes.len() {
-            let width = if codec == yu_format::Codec::Utf8 {
-                codec.unit_len_at(bytes, i).max(1)
-            } else {
-                1 + usize::from(codec.is_lead(bytes[i]))
-            };
+            let width = 1 + usize::from(codec.is_lead(bytes[i]));
             let end = (i + width).min(bytes.len());
             let b = bytes[i];
             if width > 1 {
@@ -143,11 +139,7 @@ impl TextState {
         let wait = self.wait_ms as i32;
         let mut i = 0;
         while i < bytes.len() {
-            let unit_len = if codec == yu_format::Codec::Utf8 {
-                codec.unit_len_at(bytes, i).max(1)
-            } else {
-                1 + usize::from(codec.is_lead(bytes[i]))
-            };
+            let unit_len = 1 + usize::from(codec.is_lead(bytes[i]));
             let lead = unit_len > 1;
             let delay = if lead { wait } else { wait / 2 };
             self.flags.push(if lead { flag::FULL } else { flag::HALF });

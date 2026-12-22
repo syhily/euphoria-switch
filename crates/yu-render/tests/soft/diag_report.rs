@@ -20,8 +20,8 @@ use yu_vfs::MemSource;
 #[test]
 fn skipped_missing_asset_preserves_code_and_structured_diag() {
     let textures = TextureStore::new_with_tuning(
-        Box::new(MemSource::new(Codec::Cp932)),
-        Codec::Cp932,
+        Box::new(MemSource::new(Codec)),
+        Codec,
         Vec::new(),
         RenderTuning::default(),
     );

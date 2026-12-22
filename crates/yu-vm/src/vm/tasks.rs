@@ -139,27 +139,6 @@ impl Vm {
         (self.script_name(self.cur_script), self.cur_pc, self.cur_task.clone())
     }
 
-    pub fn take_profile_sites(&mut self, limit: usize) -> Vec<(String, u32, u32, u64)> {
-        let mut rows: Vec<(String, u32, u32, u64)> = self
-            .prof
-            .sites
-            .iter()
-            .map(|(&(opcode, script, pc), &hits)| {
-                let name = self
-                    .tables
-                    .boot
-                    .yscm
-                    .command(opcode)
-                    .map_or_else(|| format!("#{opcode}"), |decl| decl.name.clone());
-                (name, script, pc, hits)
-            })
-            .collect();
-        rows.sort_by(|a, b| b.3.cmp(&a.3).then_with(|| a.0.cmp(&b.0)));
-        rows.truncate(limit);
-        self.prof.sites.clear();
-        rows
-    }
-
     pub(crate) fn find_label(&self, name: &[u8]) -> Option<yu_model::tables::Label> {
         self.tables.boot.labels.get_bytes(name).cloned()
     }

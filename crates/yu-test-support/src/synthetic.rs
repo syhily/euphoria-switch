@@ -436,7 +436,7 @@ pub fn write_engine_fixture(root: &std::path::Path) -> Result<(), String> {
 }
 
 pub fn engine_vm_source() -> yu_vfs::MemSource {
-    let mut src = yu_vfs::MemSource::new(yu_format::Codec::Cp932);
+    let mut src = yu_vfs::MemSource::new(yu_format::Codec);
     let (_, sub_pc) = build_script();
     for (name, bytes) in [
         (b"ysbin/ysc.ybn".as_slice(), crate::synthetic_tables::ysc_engine()),

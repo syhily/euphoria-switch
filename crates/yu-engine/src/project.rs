@@ -52,10 +52,6 @@ impl Project {
         self.checksum_policy
     }
 
-    pub fn set_checksum_policy(&mut self, policy: ChecksumPolicy) {
-        self.checksum_policy = policy;
-    }
-
     pub fn root(&self) -> &Path {
         &self.root
     }
@@ -112,7 +108,7 @@ impl Project {
     }
 }
 
-pub const CODEC: Codec = Codec::Cp932;
+pub const CODEC: Codec = Codec;
 const YPF_MAGIC: [u8; 4] = *b"YPF\0";
 const CONTENT_MARKERS: &[&str] = &[
     "ysbin",

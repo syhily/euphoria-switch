@@ -30,14 +30,6 @@ fn append_text_flags_and_cells_match_cp932() {
 }
 
 #[test]
-fn legacy_fold_preserves_undecodable_pairs_and_dangling_leads() {
-    for codec in [yu_format::Codec::Cp932, yu_format::Codec::Gbk, yu_format::Codec::Big5] {
-        let bytes = b"A\x82\x01\x82\x7f\x82";
-        assert_eq!(TextState::fold_text_out_bytes(codec, bytes), bytes, "{codec:?}");
-    }
-}
-
-#[test]
 fn legacy_flags_and_delays_depend_on_leads_not_decodability() {
     let mut t = with_window(800, 600);
     t.wait_ms = 15;
@@ -139,73 +131,6 @@ fn legacy_draw_keeps_flag_width_after_pair_cursor_asymmetry() {
         ]
     );
     assert_eq!((t.reveal_bytes, t.reveal_flags), (10, 5));
-}
-
-#[test]
-fn utf8_fold_append_and_draw_keep_two_three_four_byte_characters() {
-    let text = "Aé終😀B";
-    let bytes = TextState::fold_text_out_bytes(yu_format::Codec::Utf8, text.as_bytes());
-    assert_eq!(bytes, text.as_bytes());
-    let mut t = TextState::with_codec(yu_format::Codec::Utf8);
-    t.set_window(Some((800, 600)));
-    t.wait_ms = 15;
-    t.append_text(&bytes);
-    assert_eq!(t.flags, b"12221");
-    assert_eq!(
-        t.cells.iter().map(|cell| cell.delay).collect::<Vec<_>>(),
-        [7, 15, 15, 15, 7]
-    );
-    t.advance_reveal(
-        0,
-        yu_model::text::RevealInput {
-            click: false,
-            skip: true,
-        },
-    );
-    let glyphs: Vec<_> = t
-        .steps
-        .iter()
-        .filter_map(|step| match step {
-            TextStep::Glyph(glyph) => Some((glyph.bytes.as_slice(), glyph.full, glyph.x)),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(
-        glyphs,
-        [
-            (b"A".as_slice(), false, 0),
-            ("é".as_bytes(), true, 10),
-            ("終".as_bytes(), true, 30),
-            ("😀".as_bytes(), true, 50),
-            (b"B".as_slice(), false, 70),
-        ]
-    );
-    assert_eq!((t.reveal_bytes, t.reveal_flags), (bytes.len(), 5));
-}
-
-#[test]
-fn utf8_ascii_keeps_existing_wrap_behavior() {
-    let mut t = TextState::with_codec(yu_format::Codec::Utf8);
-    t.set_window(Some((44, 600)));
-    t.font.sx = 16;
-    t.font.sy = 16;
-    t.append_text(b"ABCDE");
-    t.advance_reveal(
-        0,
-        yu_model::text::RevealInput {
-            click: false,
-            skip: false,
-        },
-    );
-    let positions: Vec<_> = t
-        .steps
-        .iter()
-        .filter_map(|step| match step {
-            TextStep::Glyph(glyph) => Some((glyph.x, glyph.y)),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(positions, [(0, 0), (8, 0), (16, 0), (24, 0), (0, 16)]);
 }
 
 #[test]

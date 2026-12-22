@@ -7,7 +7,6 @@ pub mod diag;
 pub mod event;
 pub mod expr;
 pub mod input;
-pub mod json;
 pub mod scriptpos;
 pub mod sysvar_abi;
 pub mod tables;

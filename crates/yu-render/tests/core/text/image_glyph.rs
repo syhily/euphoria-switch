@@ -18,7 +18,7 @@ fn image_draw_with(x: i64, y: i64, tint: Option<u32>, cell: Option<(u32, u32, u3
     TextDraw {
         target: LayerId::new(b"T"),
         bytes: Vec::new(),
-        codec: yu_format::Codec::Cp932,
+        codec: yu_format::Codec,
         x,
         y,
         style: TextStyle::default(),

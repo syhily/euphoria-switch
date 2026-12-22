@@ -21,7 +21,6 @@ use crate::vm::HostLocalTime;
 use crate::vm::HostPaths;
 use crate::vm::LabelTarget;
 use crate::vm::MoviePlayerState;
-use crate::vm::NativeProfile;
 use crate::vm::TableSet;
 use crate::vm::decode::DecodedWindow;
 use crate::vm::plan::CompiledScript;
@@ -31,7 +30,6 @@ pub struct Vm {
     pub(super) src: Box<dyn yu_vfs::DataSource>,
     pub(super) aux: Option<Box<dyn yu_vfs::DataSource>>,
     pub(super) tables: TableSet,
-    pub(super) data_loose: bool,
     pub(crate) label_cache: rustc_hash::FxHashMap<(u32, u32), LabelTarget>,
     pub(super) scheduler: Scheduler,
     pub(super) store: VariableStore,
@@ -89,8 +87,6 @@ pub struct Vm {
     pub(super) texts: BTreeMap<String, Vec<u8>>,
     pub(super) text: yu_model::text::TextState,
     pub(super) text_layer_probe: Option<TextLayerProbe>,
-    pub(super) script_codec: yu_format::Codec,
-    pub(super) name_codec: yu_format::Codec,
     pub(super) display: DisplayConfig,
     pub(crate) translation: Option<crate::translation::TranslationTable>,
     pub(super) menu_code: i64,
@@ -100,12 +96,10 @@ pub struct Vm {
     pub(super) window_exec_min: i64,
     pub(super) window_exec_close: i64,
     pub(super) window_exec_caption: i64,
-    pub(super) executed: u64,
     pub(super) command_hits: CommandHits,
     pub(super) unfused: bool,
     pub(super) fused_commands: Option<usize>,
     pub(super) aot_stats: AotStats,
-    pub(super) native_profile: Option<Box<NativeProfile>>,
     #[cfg(yu_aot)]
     pub(super) archive_compatible: std::cell::OnceCell<bool>,
     pub(super) script_error_reported: bool,
@@ -117,7 +111,6 @@ pub struct Vm {
     pub(super) unimplemented_reported: std::collections::BTreeSet<String>,
     pub(super) aligned_stub_reported: std::collections::BTreeSet<String>,
     pub(super) taskinfo_type_reported: std::collections::BTreeSet<String>,
-    pub(super) window_payload_reported: std::collections::BTreeSet<(u32, u32, u16)>,
     pub(super) event_capacity: usize,
     pub(super) events_dropped: u64,
     pub(super) cur_script: u32,
@@ -129,5 +122,4 @@ pub struct Vm {
     pub(super) movie_meta_cache: FxHashMap<Vec<u8>, Option<yu_model::event::MovieInfo>>,
     pub(super) movie: MoviePlayerState,
     pub(super) movie_host: Option<Box<dyn yu_model::event::MovieHost>>,
-    pub(super) prof: crate::vm::profiler::VmProfiler,
 }

@@ -2,7 +2,6 @@
 
 pub mod capture;
 pub mod engine;
-pub mod graphics_profile;
 pub mod host_clock;
 pub mod host_paths;
 pub mod host_ui;

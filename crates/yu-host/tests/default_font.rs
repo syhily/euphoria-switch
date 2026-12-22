@@ -18,7 +18,7 @@ fn host_fonts() -> Vec<Arc<Vec<u8>>> {
 }
 
 fn cp932(text: &str) -> Vec<u8> {
-    yu_format::Codec::Cp932.encode(text, b"test").unwrap()
+    yu_format::Codec.encode(text, b"test").unwrap()
 }
 
 #[test]

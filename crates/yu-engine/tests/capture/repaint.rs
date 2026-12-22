@@ -148,7 +148,7 @@ pub(super) fn partial_expected() -> [Vec<u8>; 3] {
 pub(super) fn partial_repaint_save_and_soft() {
     let mut store = glyph_store();
     let (gfx, ids) = partial_repaint(&mut store);
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
     let mut renderer = SoftRenderer::new(store);
     for (key, expected) in [b"before".as_slice(), b"alpha", b"left"]
         .into_iter()
@@ -185,7 +185,7 @@ pub(super) fn partial_repaint_gpu() {
 pub(super) fn repaint_crop_soft_and_save() {
     let mut store = glyph_store();
     let (before, gfx, ids) = repaint_crop(&mut store);
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
     let image = capture.capture(&gfx, b"left").unwrap().unwrap();
     assert_eq!(image.rgba, [64, 32, 16, 128].repeat(4));
     let mut renderer = SoftRenderer::new(store);
@@ -232,7 +232,7 @@ pub(super) fn repaint_crop_gpu() {
 pub(super) fn resident_crop_chain_soft_and_save() {
     let mut store = glyph_store();
     let (gfx, ids) = resident_crop_chain(&mut store);
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
     let mut renderer = SoftRenderer::new(store);
     renderer.render_frame(&gfx.frame());
     for ((id, name), expected) in ids

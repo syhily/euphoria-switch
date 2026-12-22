@@ -1,6 +1,5 @@
 pub mod dir;
 pub mod disk;
-pub mod encoding;
 pub mod key;
 pub mod mem;
 pub mod mount;
@@ -8,9 +7,6 @@ mod tree;
 pub mod ypf;
 
 pub use dir::DirSource;
-pub use encoding::Decision as EncodingDecision;
-pub use encoding::TextEncoding;
-pub use encoding::detect as detect_encoding;
 pub use key::LookupKey;
 pub use key::normalize_component;
 pub use key::split_components;

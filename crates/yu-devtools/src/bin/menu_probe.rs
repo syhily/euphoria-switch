@@ -130,13 +130,11 @@ fn main() {
     let frame = engine.last_frame().expect("frame");
     let spl = frame.layers.iter().filter(|l| l.id.display().contains("/SPL")).count();
     println!(
-        "layers={} spl={} active={} build_ms={:.2} tick_avg={:.2} render_avg={:.2}",
+        "layers={} spl={} active={} build_ms={:.2}",
         frame.layers.len(),
         spl,
         frame.active_layers.as_ref().map_or(0, |v| v.len()),
-        engine.frame_build_ms(),
-        engine.tick_avg_ms(),
-        engine.render_avg_ms()
+        engine.frame_build_ms()
     );
 
     let mut totals = engine.take_frame_diag_totals();

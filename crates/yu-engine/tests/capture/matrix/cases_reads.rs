@@ -91,7 +91,7 @@ fn hidden_scaled_surface_uploads_only_when_read() {
     let expected = reference_scale(&input, (3, 3), (5, 4), true, None);
     gpu.textures_mut().insert_rgba(b"A", 3, 3, input);
     gfx.set_resident_assets(gpu.textures().resident_assets());
-    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec));
     for step in [
         Create(0),
         ScaleTo(0, 1, (5, 4), true, None),

@@ -17,7 +17,7 @@ pub fn decode(window: &[u8]) -> Result<Vec<RawInstr>, yu_diag::Diag> {
     Ok(out)
 }
 
-pub fn decode_self_delimited(window: &[u8], tail: &[u8], codec: yu_format::Codec) -> Option<(Vec<RawInstr>, usize)> {
+pub fn decode_self_delimited(window: &[u8], tail: &[u8]) -> Option<(Vec<RawInstr>, usize)> {
     let limit = window.len() + tail.len();
     let mut out = Vec::new();
     let mut pos = 0usize;
@@ -32,9 +32,7 @@ pub fn decode_self_delimited(window: &[u8], tail: &[u8], codec: yu_format::Codec
             let term = *window.get(pos + 3)?;
             let declared_end = pos.checked_add(3 + declared)?;
 
-            if declared_end <= window.len()
-                && scan_literal_term(window, tail, pos + 4, term, declared_end, codec).is_some()
-            {
+            if declared_end <= window.len() && scan_literal_term(window, tail, pos + 4, term, declared_end).is_some() {
                 out.push(RawInstr {
                     offset: pos,
                     op,
@@ -44,7 +42,7 @@ pub fn decode_self_delimited(window: &[u8], tail: &[u8], codec: yu_format::Codec
                 continue;
             }
 
-            let close = scan_literal_term(window, tail, pos + 4, term, limit, codec)?;
+            let close = scan_literal_term(window, tail, pos + 4, term, limit)?;
             let end = close + 1;
             let mut payload = Vec::with_capacity(end - pos - 3);
             for index in pos + 3..end {
@@ -78,10 +76,6 @@ pub fn decode_self_delimited(window: &[u8], tail: &[u8], codec: yu_format::Codec
 }
 
 pub fn decode_string_literal(payload: &[u8]) -> Result<Vec<u8>, yu_diag::Diag> {
-    decode_string_literal_with(payload, yu_format::Codec::Cp932)
-}
-
-pub fn decode_string_literal_with(payload: &[u8], codec: yu_format::Codec) -> Result<Vec<u8>, yu_diag::Diag> {
     let (Some(&term), true) = (payload.first(), payload.len() >= 2) else {
         return Err(diag::fatal(
             code::rt::EXPR_MALFORMED,
@@ -135,9 +129,9 @@ pub fn decode_string_literal_with(payload: &[u8], codec: yu_format::Codec) -> Re
             }
             continue;
         }
-        if codec.is_lead(b)
+        if yu_format::Codec.is_lead(b)
             && let Some(&next) = body.get(i + 1)
-            && codec.is_trail(next)
+            && yu_format::Codec.is_trail(next)
         {
             out.push(b);
             out.push(next);

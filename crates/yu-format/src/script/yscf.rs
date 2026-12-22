@@ -23,15 +23,7 @@ pub struct Yscf {
 
 impl Yscf {
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
-        Self::parse_impl(buf, origin, false)
-    }
-
-    pub fn parse_lenient(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
-        Self::parse_impl(buf, origin, true)
-    }
-
-    fn parse_impl(buf: &[u8], origin: &[u8], lenient: bool) -> Result<Self, Diag> {
         let header = read_build_header(buf, origin, b"YSCF")?;
-        parse_layout(buf, origin, header.version, lenient)
+        parse_layout(buf, origin, header.version)
     }
 }

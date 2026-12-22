@@ -10,7 +10,7 @@ use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
 
 fn decode(name: &[u8]) -> String {
-    TextCodec::Cp932.decode_lossy(name).0.into_iter().collect()
+    TextCodec.decode_lossy(name).0.into_iter().collect()
 }
 
 fn dims(bytes: &[u8]) -> Option<(u32, u32)> {
@@ -55,7 +55,7 @@ fn walk(
     stats: &mut HashMap<String, HashMap<(u32, u32), usize>>,
     samples: &mut HashMap<String, Vec<String>>,
 ) {
-    let Ok(key) = LookupKey::new(dir.as_bytes(), Codec::Cp932) else {
+    let Ok(key) = LookupKey::new(dir.as_bytes(), Codec) else {
         return;
     };
     let Ok(entries) = source.list(&key) else {
@@ -79,7 +79,7 @@ fn walk(
                 {
                     continue;
                 }
-                let Ok(key) = LookupKey::new(path.as_bytes(), Codec::Cp932) else {
+                let Ok(key) = LookupKey::new(path.as_bytes(), Codec) else {
                     continue;
                 };
                 let Ok(prefix) = source.open_prefix(&key, 512) else {

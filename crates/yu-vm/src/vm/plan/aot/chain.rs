@@ -32,7 +32,7 @@ use crate::vm::plan::archive;
 use crate::vm::plan::fuse_if_end_ops;
 
 #[cfg(yu_aot)]
-impl Chain<'_> {
+impl Chain {
     #[inline(always)]
     pub(super) fn step(
         &mut self,
@@ -45,18 +45,7 @@ impl Chain<'_> {
     ) -> Flow {
         let finished = run(vm, st).is_some();
         if !finished && (st.script_id, st.pc) == (script, pc) {
-            if let Some(p) = self.profile.as_deref_mut() {
-                *p.guards.entry((script, pc)).or_default() += 1;
-            }
             return Flow::Guard;
-        }
-        if let Some(p) = self.profile.as_deref_mut() {
-            Self::record(
-                p,
-                &mut self.previous,
-                (script, pc),
-                (!finished).then_some((st.script_id, st.pc)),
-            );
         }
         vm.command_hits.add(opcode, 1);
         self.blocks += 1;
@@ -68,22 +57,6 @@ impl Chain<'_> {
             Flow::Next
         } else {
             Flow::Resume
-        }
-    }
-
-    #[inline(never)]
-    fn record(
-        p: &mut crate::vm::NativeProfile,
-        previous: &mut Option<crate::vm::NativeSite>,
-        site: crate::vm::NativeSite,
-        partial: Option<crate::vm::NativeSite>,
-    ) {
-        *p.blocks.entry(site).or_default() += 1;
-        if let Some(from) = previous.replace(site) {
-            *p.edges.entry((from, site)).or_default() += 1;
-        }
-        if let Some(to) = partial {
-            *p.partial.entry((site, to)).or_default() += 1;
         }
     }
 }
@@ -105,9 +78,7 @@ pub enum Flow {
 
 #[cfg(yu_aot)]
 #[derive(Default)]
-pub struct Chain<'a> {
-    pub(super) profile: Option<&'a mut crate::vm::NativeProfile>,
-    pub(super) previous: Option<crate::vm::NativeSite>,
+pub struct Chain {
     pub(super) blocks: usize,
 }
 
@@ -116,7 +87,7 @@ pub type Entry<'a> = (usize, &'a str, Native, Option<(Link, &'a [usize])>);
 
 #[cfg(yu_aot)]
 pub(crate) fn load(vm: &Vm, id: u32) -> Option<(Vec<Op>, ScriptBuilder)> {
-    if vm.data_loose || !*vm.archive_compatible.get_or_init(|| archive::abi(vm) == ABI) {
+    if !*vm.archive_compatible.get_or_init(|| archive::abi(vm) == ABI) {
         return None;
     }
     let script = vm.tables.script(id)?;

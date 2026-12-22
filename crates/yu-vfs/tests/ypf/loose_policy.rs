@@ -60,13 +60,13 @@ fn loose_policy_ignores_arbitrary_index_tail_end_to_end() {
     fs::write(&path, &bytes).unwrap();
 
     assert!(
-        YpfSource::open_with_policy(&path, Codec::Cp932, ChecksumPolicy::Strict).is_err(),
+        YpfSource::open_with_policy(&path, Codec, ChecksumPolicy::Strict).is_err(),
         "strict policy must reject arbitrary trailing index bytes"
     );
-    let source = YpfSource::open_with_policy(&path, Codec::Cp932, ChecksumPolicy::Loose).unwrap();
+    let source = YpfSource::open_with_policy(&path, Codec, ChecksumPolicy::Loose).unwrap();
     assert!(source.stats().closed);
     assert_eq!(source.entries().len(), 1);
-    let key = LookupKey::new(name, Codec::Cp932).unwrap();
+    let key = LookupKey::new(name, Codec).unwrap();
     assert_eq!(source.open(&key).unwrap(), payload);
 
     fs::remove_dir_all(&dir).ok();
@@ -89,10 +89,10 @@ fn open_474_pack_end_to_end() {
     let bytes = build_single_entry_pack(name, payload, 0, adler32(payload));
     fs::write(&path, &bytes).unwrap();
 
-    let source = YpfSource::open(&path, Codec::Cp932).unwrap();
+    let source = YpfSource::open(&path, Codec).unwrap();
     assert_eq!(source.header().version, 474);
     assert_eq!(source.stats().name_hash_matches, 1);
-    let key = LookupKey::new(name, Codec::Cp932).unwrap();
+    let key = LookupKey::new(name, Codec).unwrap();
     assert_eq!(source.open(&key).unwrap(), payload);
     assert_eq!(source.file_len(&key), Some(payload.len() as u64));
     source.reset_payload_bytes_read();
@@ -123,14 +123,14 @@ fn open_zero_entry_pack_as_empty_mount() {
     assert_eq!(bytes.len(), HEADER_LEN);
     fs::write(&path, &bytes).unwrap();
 
-    let source = YpfSource::open(&path, Codec::Cp932).unwrap();
+    let source = YpfSource::open(&path, Codec).unwrap();
     assert_eq!(source.header().version, 474);
     assert_eq!(source.header().entry_count, 0);
     assert_eq!(source.header().data_start, HEADER_LEN as u32);
     assert_eq!(source.entries(), []);
     assert_eq!(source.stats().parsed_entries, 0);
     assert!(source.stats().closed);
-    let key = LookupKey::new(br"ysbin\yst00001.ybn", Codec::Cp932).unwrap();
+    let key = LookupKey::new(br"ysbin\yst00001.ybn", Codec).unwrap();
     assert!(source.open(&key).is_err());
 
     fs::remove_dir_all(&dir).ok();
@@ -150,11 +150,11 @@ fn loose_policy_accepts_patched_payload_hash() {
     let bytes = build_single_entry_pack(b"a.bin", b"patched-bytes", 0, 0x1234_5678);
     fs::write(&path, &bytes).unwrap();
 
-    let strict = YpfSource::open_with_policy(&path, Codec::Cp932, ChecksumPolicy::Strict).unwrap();
-    assert!(strict.open(&LookupKey::new(b"a.bin", Codec::Cp932).unwrap()).is_err());
-    let loose = YpfSource::open_with_policy(&path, Codec::Cp932, ChecksumPolicy::Loose).unwrap();
+    let strict = YpfSource::open_with_policy(&path, Codec, ChecksumPolicy::Strict).unwrap();
+    assert!(strict.open(&LookupKey::new(b"a.bin", Codec).unwrap()).is_err());
+    let loose = YpfSource::open_with_policy(&path, Codec, ChecksumPolicy::Loose).unwrap();
     assert_eq!(
-        loose.open(&LookupKey::new(b"a.bin", Codec::Cp932).unwrap()).unwrap(),
+        loose.open(&LookupKey::new(b"a.bin", Codec).unwrap()).unwrap(),
         b"patched-bytes"
     );
 
@@ -185,10 +185,10 @@ fn embedded_ypf_after_yser_is_opened() {
     let path = dir.join("inst.exe");
     fs::write(&path, &exe).unwrap();
 
-    let source = YpfSource::open(&path, Codec::Cp932).unwrap();
+    let source = YpfSource::open(&path, Codec).unwrap();
     assert_eq!(source.base_offset(), ypf_at as u64);
     assert_eq!(source.header().version, 474);
-    let key = LookupKey::new(name, Codec::Cp932).unwrap();
+    let key = LookupKey::new(name, Codec).unwrap();
     assert_eq!(source.open(&key).unwrap(), payload);
 
     fs::remove_dir_all(&dir).ok();

@@ -8,9 +8,9 @@ use yu_vfs::mem::MemSource;
 
 #[test]
 fn insert_and_read_with_case_folding() {
-    let mut src = MemSource::new(Codec::Cp932);
+    let mut src = MemSource::new(Codec);
     src.insert(br"CG\Ev\A.PNG", vec![1, 2, 3]).unwrap();
-    let key = LookupKey::new(b"cg/ev/a.png", Codec::Cp932).unwrap();
+    let key = LookupKey::new(b"cg/ev/a.png", Codec).unwrap();
     assert_eq!(src.open(&key).unwrap(), vec![1, 2, 3]);
     assert_eq!(src.open_prefix(&key, 2).unwrap(), vec![1, 2]);
     assert_eq!(src.open_range(&key, 1, 2).unwrap(), vec![2, 3]);
@@ -23,8 +23,8 @@ fn insert_and_read_with_case_folding() {
 
 #[test]
 fn missing_entry_is_recoverable() {
-    let src = MemSource::new(Codec::Cp932);
-    let key = LookupKey::new(b"nope", Codec::Cp932).unwrap();
+    let src = MemSource::new(Codec);
+    let key = LookupKey::new(b"nope", Codec).unwrap();
     let diag = src.open(&key).unwrap_err();
     assert_eq!(diag.code, code::vfs::MISSING);
     assert!(!src.exists(&key));
@@ -32,8 +32,8 @@ fn missing_entry_is_recoverable() {
 
 #[test]
 fn explicit_empty_dir_is_listable() {
-    let mut src = MemSource::new(Codec::Cp932);
+    let mut src = MemSource::new(Codec);
     src.insert_dir(b"empty").unwrap();
-    let key = LookupKey::new(b"empty", Codec::Cp932).unwrap();
+    let key = LookupKey::new(b"empty", Codec).unwrap();
     assert_eq!(src.list(&key).unwrap(), [] as [yu_vfs::Entry; 0]);
 }

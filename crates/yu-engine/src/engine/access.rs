@@ -11,13 +11,10 @@ impl Engine {
         self.viewport
     }
     pub fn entry(&self) -> &str {
-        &self.opts.entry
+        "SYSTEM_START"
     }
     pub fn identity(&self) -> &crate::identity::Identity {
         &self.identity
-    }
-    pub fn window_title(&self) -> String {
-        self.identity.window_title()
     }
     pub fn backend(&self) -> &'static str {
         self.renderer.backend_name()
@@ -58,18 +55,5 @@ impl Engine {
         if let Some(vm) = self.vm.as_mut() {
             vm.set_unfused(enabled);
         }
-    }
-    pub fn enable_graphics_profile(&mut self) {
-        if self.graphics_profile.is_none() {
-            self.graphics_profile = self.vm.as_mut().map(crate::graphics_profile::attach);
-        }
-    }
-    pub fn set_native_profile(&mut self, enabled: bool) {
-        if let Some(vm) = &mut self.vm {
-            vm.set_native_profile(enabled);
-        }
-    }
-    pub fn take_native_profile(&mut self) -> Option<yu_vm::vm::NativeProfile> {
-        self.vm.as_mut()?.take_native_profile()
     }
 }

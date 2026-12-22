@@ -91,14 +91,10 @@ pub(super) fn canvas_expected() -> [Vec<u8>; 3] {
 #[test]
 pub(super) fn solid_canvas_capture_and_soft_pixels() {
     let (gfx, ids) = painted_canvas();
-    let mut capture = GfxCapture::new(patch_store(&Surface::new(1, 1, [0; 4])), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(patch_store(&Surface::new(1, 1, [0; 4])), SharedMem::new(Codec));
     let source = capture.capture(&gfx, b"canvas").unwrap().unwrap();
     assert_eq!(source.rgba, [0, 128, 255, 255].repeat(6));
-    let mut renderer = SoftRenderer::new(TextureStore::new(
-        Box::new(MemSource::new(Codec::Cp932)),
-        Codec::Cp932,
-        vec![],
-    ));
+    let mut renderer = SoftRenderer::new(TextureStore::new(Box::new(MemSource::new(Codec)), Codec, vec![]));
     renderer.render_frame(&gfx.frame());
     for (((name, id), size), expected) in [b"all".as_slice(), b"part", b"last"]
         .into_iter()
@@ -120,7 +116,7 @@ pub(super) fn solid_canvas_gpu_pixels() {
     }
     let (gfx, ids) = painted_canvas();
     let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
-        TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, vec![]),
+        TextureStore::new(Box::new(MemSource::new(Codec)), Codec, vec![]),
         yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();

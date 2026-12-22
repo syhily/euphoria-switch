@@ -23,7 +23,7 @@ use crate::screen_crop::patch_store;
 pub(super) fn capture_blank_canvas_matches_transparent_origin_and_black_padding() {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(7, 5)));
-    let mut capture = GfxCapture::new(patch_store(&Surface::new(1, 1, [0; 4])), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(patch_store(&Surface::new(1, 1, [0; 4])), SharedMem::new(Codec));
     for (w, h) in [(3, 3), (7, 5), (1, 4), (4, 1)] {
         gfx.on_event(
             &(call(
@@ -145,7 +145,7 @@ pub(super) fn page_clear_scenario() -> (GfxState, CopyId) {
     }
 
     gfx.apply_text_frame(&page_text_frame(0, Vec::new()));
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
     assert_eq!(
         capture.capture(&gfx, b"page").unwrap().unwrap().rgba,
         PAPER.repeat(6),
@@ -202,7 +202,7 @@ pub(super) fn page_clear_scenario() -> (GfxState, CopyId) {
 pub(super) fn page_clear_zeroes_image_text_and_same_tick_save() {
     let (gfx, id) = page_clear_scenario();
     let expected = [0; 4].repeat(6);
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
     assert_eq!(capture.capture(&gfx, b"page").unwrap().unwrap().rgba, expected);
     assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
     let frame = gfx.frame();

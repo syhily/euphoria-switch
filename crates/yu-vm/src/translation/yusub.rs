@@ -84,26 +84,11 @@ fn bad(detail: &str) -> Diag {
     Diag::fatal(table::BAD_MAGIC, Boundary::Format).with_detail(format!("yusub: {detail}"))
 }
 
-fn codec_id(codec: Codec) -> u32 {
-    match codec {
-        Codec::Cp932 => 0,
-        Codec::Gbk => 1,
-        Codec::Big5 => 2,
-        Codec::Cp949 => 3,
-        Codec::Cp1252 => 4,
-        Codec::Utf8 => 5,
-    }
-}
-
 fn codec_from_id(id: u32) -> Result<Codec, Diag> {
-    match id {
-        0 => Ok(Codec::Cp932),
-        1 => Ok(Codec::Gbk),
-        2 => Ok(Codec::Big5),
-        3 => Ok(Codec::Cp949),
-        4 => Ok(Codec::Cp1252),
-        5 => Ok(Codec::Utf8),
-        _ => Err(bad("unknown codec id")),
+    if id == 0 {
+        Ok(Codec)
+    } else {
+        Err(bad("unknown codec id"))
     }
 }
 
@@ -208,7 +193,7 @@ impl Yusub {
         let mut w = Writer { out: Vec::new() };
         w.out.extend_from_slice(MAGIC);
         w.u32(VERSION);
-        w.u32(codec_id(self.display.default));
+        w.u32(0);
         w.u64(self.display.tunnel.as_ref().map_or(0, TunnelTable::digest));
         w.u32(u32::try_from(tunnel_pairs.len()).map_err(|_| bad("tunnel pairs exceed u32"))?);
         w.u32(u32::try_from(words.len()).map_err(|_| bad("word count exceeds u32"))?);

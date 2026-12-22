@@ -50,9 +50,8 @@ impl Vm {
             return Ok(Value::Int(value));
         }
         if let Some(simple) = w.simple {
-            let codec = self.script_codec;
             let mut access = VmAccess { vm: self, st };
-            return Evaluator::with_codec(&mut access, codec).eval_simple(&simple);
+            return Evaluator::new(&mut access).eval_simple(&simple);
         }
         let decoded;
         let instrs = match &w.instrs {
@@ -68,7 +67,7 @@ impl Vm {
         }
         let mut stack = std::mem::take(&mut self.eval_scratch);
         let mut access = VmAccess { vm: self, st };
-        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_value_instrs(instrs, &mut stack);
+        let r = Evaluator::new(&mut access).eval_value_instrs(instrs, &mut stack);
         self.eval_scratch = stack;
         r
     }
@@ -83,9 +82,8 @@ impl Vm {
             return Ok(value);
         }
         if let Some(simple) = w.simple {
-            let codec = self.script_codec;
             let mut access = VmAccess { vm: self, st };
-            return Evaluator::with_codec(&mut access, codec)
+            return Evaluator::new(&mut access)
                 .with_int_flavor()
                 .eval_simple(&simple)?
                 .to_int_param();
@@ -104,7 +102,7 @@ impl Vm {
         }
         let mut stack = std::mem::take(&mut self.eval_scratch);
         let mut access = VmAccess { vm: self, st };
-        let r = Evaluator::with_codec(&mut access, self.script_codec)
+        let r = Evaluator::new(&mut access)
             .with_int_flavor()
             .eval_value_instrs(instrs, &mut stack)
             .and_then(|v| v.to_int_param());
@@ -125,9 +123,8 @@ impl Vm {
 
     pub(crate) fn eval_lvalue_window(&mut self, st: &ExecState, w: &CmdWindow) -> Result<LValue, Diag> {
         if let Some(plan) = &w.lvalue_plan {
-            let codec = self.script_codec;
             let mut access = VmAccess { vm: self, st };
-            return Evaluator::with_codec(&mut access, codec).eval_lvalue_plan(plan);
+            return Evaluator::new(&mut access).eval_lvalue_plan(plan);
         }
         let decoded;
         let instrs = match &w.instrs {
@@ -145,7 +142,7 @@ impl Vm {
         }
         let mut stack = std::mem::take(&mut self.eval_scratch);
         let mut access = VmAccess { vm: self, st };
-        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_lvalue_instrs_with(instrs, &mut stack);
+        let r = Evaluator::new(&mut access).eval_lvalue_instrs_with(instrs, &mut stack);
         self.eval_scratch = stack;
         r
     }

@@ -35,7 +35,7 @@ impl Vm {
         let mut stack = std::mem::take(&mut self.eval_scratch);
         let st = ExecState::new(script_id, 0);
         let mut access = VmAccess { vm: self, st: &st };
-        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_value_instrs(&instrs, &mut stack);
+        let r = Evaluator::new(&mut access).eval_value_instrs(&instrs, &mut stack);
         self.eval_scratch = stack;
         r
     }

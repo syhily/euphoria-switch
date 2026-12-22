@@ -21,18 +21,6 @@ pub struct TableSet {
 
 impl TableSet {
     pub fn load(src: &dyn yu_vfs::DataSource, key: [u8; 4]) -> Result<Self, yu_diag::Diag> {
-        Self::load_with_leniency(src, key, false)
-    }
-
-    pub fn load_lenient(src: &dyn yu_vfs::DataSource, key: [u8; 4]) -> Result<Self, yu_diag::Diag> {
-        Self::load_with_leniency(src, key, true)
-    }
-
-    pub(super) fn load_with_leniency(
-        src: &dyn yu_vfs::DataSource,
-        key: [u8; 4],
-        yscf_lenient: bool,
-    ) -> Result<Self, yu_diag::Diag> {
         let yscm = YscmTable::from_format(
             yu_format::script::yscm::CommandTable::parse(&read(src, b"ysbin/ysc.ybn", "ysc")?, b"ysbin/ysc.ybn")
                 .map_err(|d| wrap_table("ysc.ybn", d))?,
@@ -54,12 +42,8 @@ impl TableSet {
             .map_err(|d| wrap_table("yst_list.ybn", d))?,
         )?;
         let yscfg_bytes = read(src, b"ysbin/yscfg.ybn", "yscfg")?;
-        let config = if yscf_lenient {
-            yu_format::script::yscf::Yscf::parse_lenient(&yscfg_bytes, b"ysbin/yscfg.ybn")
-        } else {
-            yu_format::script::yscf::Yscf::parse(&yscfg_bytes, b"ysbin/yscfg.ybn")
-        }
-        .map_err(|d| wrap_table("yscfg.ybn", d))?;
+        let config = yu_format::script::yscf::Yscf::parse(&yscfg_bytes, b"ysbin/yscfg.ybn")
+            .map_err(|d| wrap_table("yscfg.ybn", d))?;
 
         let sysvars = yu_model::sysvar_abi::SysVarTable::builtin_abi();
         sysvars.verify_against_ysvr(&vars)?;
@@ -112,7 +96,7 @@ impl TableSet {
 }
 
 fn read(src: &dyn yu_vfs::DataSource, path: &[u8], what: &str) -> Result<Vec<u8>, yu_diag::Diag> {
-    let key = yu_vfs::LookupKey::new(path, yu_format::Codec::Cp932).map_err(|d| {
+    let key = yu_vfs::LookupKey::new(path, yu_format::Codec).map_err(|d| {
         diag::fatal(
             code::table::MISSING,
             Boundary::Table,

@@ -16,7 +16,7 @@ use crate::screen_copy_table;
 
 pub(super) fn compositor_oracle_scenario() -> (TextureStore, CompositorFrame, CompositorFrame) {
     let table = screen_copy_table();
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
     store.insert_rgba(b"red", 2, 2, [200, 10, 20, 255].repeat(4));
     store.insert_rgba(b"green", 2, 2, [20, 200, 10, 255].repeat(4));
     store.insert_rgba(b"blue", 2, 2, [10, 20, 200, 255].repeat(4));

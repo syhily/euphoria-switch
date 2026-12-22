@@ -122,9 +122,9 @@ pub(super) fn check_blend_pixels_file(
             rgba.extend_from_slice(&[row[9] as u8, row[10] as u8, row[11] as u8, row[12] as u8]);
         }
         let file = b"patch.png";
-        let mut source = MemSource::new(Codec::Cp932);
+        let mut source = MemSource::new(Codec);
         source.insert(file, png(width, 1, &rgba, flag7e)).expect("insert png");
-        let mut store = TextureStore::new(Box::new(source), Codec::Cp932, Vec::new());
+        let mut store = TextureStore::new(Box::new(source), Codec, Vec::new());
         store.resolve(file).expect("fixture png decodes");
         assert_eq!(store.has_alpha_channel(file), flag7e, "the 0.474 PNG decoder rule");
         let mut frame = patch_frame(

@@ -11,7 +11,6 @@ use yu_gfx::Viewport;
 use yu_gfx::probe_order_from_codes;
 use yu_render::core::TextureStore;
 use yu_save::NativeSaveFs;
-use yu_vfs::ChecksumPolicy;
 use yu_vm::BootConfig;
 use yu_vm::Vm;
 
@@ -72,15 +71,8 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     } else {
         None
     };
-    let yscf_lenient = project.checksum_policy() == ChecksumPolicy::Loose;
-    if yscf_lenient {
-        log::info!(
-            target : "yu-kernel",
-            "[boot] yscfg lenient parsing: clamping title length to remaining file bytes (compat=loose)"
-        );
-    }
     let boot = BootConfig {
-        entry_label: opts.entry.clone(),
+        entry_label: "SYSTEM_START".to_string(),
         fps: opts.fps,
         local_time: opts.local_time,
         record_events: opts.record_events,
@@ -96,11 +88,9 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         system_root: Some(crate::host_paths::resolve_system_root(&save_root, &opts.path_overrides)),
         save_path_type: i64::from(read_save_path_type(project.root(), project.aux_root())),
         disk_free_bytes: yu_vfs::disk::free_bytes(&save_root),
-        codecs: yu_format::text::CodecConfig::default(),
         display: display.clone(),
         translation,
-        math3d_position_scale: opts.math3d_position_scale.unwrap_or(1.28),
-        yscf_lenient,
+        math3d_position_scale: 1.28,
         ..BootConfig::default()
     };
     log::info!(

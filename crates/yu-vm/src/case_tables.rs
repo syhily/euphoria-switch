@@ -91,7 +91,7 @@ fn zen_code(code: u16) -> u16 {
 }
 
 pub fn hantozen(bytes: &[u8]) -> Vec<u8> {
-    hantozen_with(bytes, yu_format::Codec::Cp932)
+    hantozen_with(bytes, yu_format::Codec)
 }
 
 pub fn hantozen_with(bytes: &[u8], codec: yu_format::Codec) -> Vec<u8> {
@@ -126,7 +126,7 @@ pub fn hantozen_with(bytes: &[u8], codec: yu_format::Codec) -> Vec<u8> {
 }
 
 pub fn zentohan(bytes: &[u8]) -> Vec<u8> {
-    zentohan_with(bytes, yu_format::Codec::Cp932)
+    zentohan_with(bytes, yu_format::Codec)
 }
 
 pub fn zentohan_with(bytes: &[u8], codec: yu_format::Codec) -> Vec<u8> {

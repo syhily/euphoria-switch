@@ -54,34 +54,7 @@ fn missing_asset_has_diag_and_issue() {
 }
 
 #[test]
-fn resolves_same_name_in_other_encoding() {
-    let mut store = store(&[(b"cgsys/x/tip_s_\xa3\xaf.png", png_2x1())], vec![ImageFormat::Png]);
-    let tex = store.resolve(b"cgsys/x/tip_s_\x81\x5e").expect("fallback hit");
-    assert_eq!(tex.width, 2);
-    assert_eq!(
-        store.resolved_path(b"cgsys/x/tip_s_\x81\x5e"),
-        Some(b"cgsys/x/tip_s_\xa3\xaf.png".as_slice())
-    );
-    assert_eq!(store.name_fallback_hits(), 1);
-}
-
-#[test]
-fn missing_asset_reports_same_name_in_other_encoding_when_fallback_off() {
-    let mut store = store(&[(b"cgsys/x/tip_s_\xa3\xaf.png", png_2x1())], vec![ImageFormat::Png]);
-    store.set_name_fallback(false);
-    let err = store
-        .resolve(b"cgsys/x/tip_s_\x81\x5e")
-        .expect_err("must miss with the fallback off");
-    assert_eq!(err.code, code::MISSING);
-    let detail = &store.issues()[0].detail;
-    assert!(
-        detail.contains("different codec") && detail.contains("gbk"),
-        "detail must point out the GBK same-name entry: {detail}"
-    );
-}
-
-#[test]
-fn exact_bytes_win_over_encoding_fallback() {
+fn exact_asset_name_resolves_without_fallback() {
     let mut store = store(
         &[
             (b"cgsys/x/tip_s_\xa3\xaf.png", png_solid([1, 2, 3, 255])),
@@ -91,7 +64,10 @@ fn exact_bytes_win_over_encoding_fallback() {
     );
     let tex = store.resolve(b"cgsys/x/tip_s_\x81\x5e").expect("exact");
     assert_eq!(tex.pixel(0, 0), Some([4, 5, 6, 255]));
-    assert_eq!(store.name_fallback_hits(), 0);
+    assert_eq!(
+        store.resolved_path(b"cgsys/x/tip_s_\x81\x5e"),
+        Some(b"cgsys/x/tip_s_\x81\x5e.png".as_slice())
+    );
 }
 
 #[test]
@@ -107,14 +83,14 @@ fn decode_failure_is_terminal_for_first_hit() {
 
 #[test]
 fn decode_failure_is_not_read_again_on_a_later_frame() {
-    let inner = yu_vfs::SharedMem::new(Codec::Cp932);
+    let inner = yu_vfs::SharedMem::new(Codec);
     inner.insert(b"broken.png", b"not a png".to_vec()).expect("insert");
     let opens = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let source = CountingSource {
         inner,
         opens: std::sync::Arc::clone(&opens),
     };
-    let mut store = TextureStore::new(Box::new(source), Codec::Cp932, vec![ImageFormat::Png]);
+    let mut store = TextureStore::new(Box::new(source), Codec, vec![ImageFormat::Png]);
 
     assert!(store.resolve(b"broken").is_err());
     store.begin_frame();
@@ -154,7 +130,7 @@ fn solid_black_and_other_refs() {
 
 #[test]
 fn resident_assets_track_source_alpha_channel() {
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
     let assets = store.resident_assets();
     assert!(!assets.has_alpha_channel(b"movie"));
 
@@ -168,7 +144,7 @@ fn resident_assets_track_source_alpha_channel() {
 
 #[test]
 fn published_pixels_are_adopted_without_a_decode() {
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
     assert!(store.resolve_shared(b"late.png").is_err());
     let pixels = std::rc::Rc::new(Texture {
         width: 2,
@@ -188,7 +164,7 @@ fn published_pixels_are_adopted_without_a_decode() {
 
 #[test]
 fn insert_rgba_returns_replaced_buffer() {
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
 
     assert!(store.insert_rgba(b"movie", 1, 1, vec![1, 2, 3, 4]).is_none());
     let spare = store.insert_rgba(b"movie", 1, 1, vec![5, 6, 7, 8]);

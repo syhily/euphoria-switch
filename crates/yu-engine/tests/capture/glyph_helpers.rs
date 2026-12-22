@@ -216,11 +216,8 @@ pub(super) fn cold_glyph_source(path: &[u8], pixels: Vec<u8>) -> SharedCapture {
 }
 
 pub(super) fn cold_sheet_source(path: &[u8], image: Surface) -> SharedCapture {
-    let mut source = MemSource::new(Codec::Cp932);
+    let mut source = MemSource::new(Codec);
     source.insert(path, png::png_bytes(&image).unwrap()).unwrap();
-    let store = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
-    SharedCapture(Rc::new(RefCell::new(GfxCapture::new(
-        store,
-        SharedMem::new(Codec::Cp932),
-    ))))
+    let store = TextureStore::new(Box::new(source), Codec, vec![yu_gfx::ImageFormat::Png]);
+    SharedCapture(Rc::new(RefCell::new(GfxCapture::new(store, SharedMem::new(Codec)))))
 }

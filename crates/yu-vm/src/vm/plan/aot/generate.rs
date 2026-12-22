@@ -35,7 +35,7 @@ impl Vm {
             let path = format!("ysbin/yst{id:05}.ybn");
             if !self
                 .src
-                .exists(&yu_vfs::LookupKey::new(path.as_bytes(), yu_format::Codec::Cp932)?)
+                .exists(&yu_vfs::LookupKey::new(path.as_bytes(), yu_format::Codec)?)
             {
                 continue;
             }

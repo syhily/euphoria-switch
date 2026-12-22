@@ -16,7 +16,6 @@ use crate::value::Value;
 
 pub struct Evaluator<'a, A: VarAccess + ?Sized = dyn VarAccess> {
     pub(crate) access: &'a mut A,
-    pub(crate) codec: yu_format::Codec,
     pub(crate) int_flavor: bool,
 }
 
@@ -24,15 +23,6 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
     pub fn new(access: &'a mut A) -> Self {
         Self {
             access,
-            codec: yu_format::Codec::Cp932,
-            int_flavor: false,
-        }
-    }
-
-    pub fn with_codec(access: &'a mut A, codec: yu_format::Codec) -> Self {
-        Self {
-            access,
-            codec,
             int_flavor: false,
         }
     }

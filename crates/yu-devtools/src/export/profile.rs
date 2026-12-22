@@ -1,29 +1,6 @@
 use yu_engine::Failure;
 use yu_format::json::Value;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextCodecChoice {
-    Auto,
-    Fixed(yu_format::Codec),
-}
-
-impl TextCodecChoice {
-    pub fn parse(value: &str) -> Result<Self, String> {
-        match value.trim().to_ascii_lowercase().as_str() {
-            "auto" => Ok(Self::Auto),
-            "cp932" | "sjis" | "shift_jis" | "" => Ok(Self::Fixed(yu_format::Codec::Cp932)),
-            "gbk" | "cp936" => Ok(Self::Fixed(yu_format::Codec::Gbk)),
-            "big5" | "cp950" => Ok(Self::Fixed(yu_format::Codec::Big5)),
-            "cp949" | "uhc" | "euc-kr" | "euckr" | "kr" => Ok(Self::Fixed(yu_format::Codec::Cp949)),
-            "cp1252" | "windows-1252" | "win1252" => Ok(Self::Fixed(yu_format::Codec::Cp1252)),
-            "utf8" | "utf-8" => Ok(Self::Fixed(yu_format::Codec::Utf8)),
-            other => Err(format!(
-                "text-codec accepts only auto|cp932|gbk|big5|cp949|cp1252|utf8, got `{other}`"
-            )),
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ExportFormat {
     #[default]
@@ -64,16 +41,8 @@ pub struct RubyMarkers {
     pub close: String,
 }
 
-pub(super) fn parse_profile_codec(value: &str) -> Option<yu_format::Codec> {
-    match value.trim().to_ascii_lowercase().as_str() {
-        "cp932" => Some(yu_format::Codec::Cp932),
-        "gbk" => Some(yu_format::Codec::Gbk),
-        "big5" => Some(yu_format::Codec::Big5),
-        "cp949" => Some(yu_format::Codec::Cp949),
-        "cp1252" => Some(yu_format::Codec::Cp1252),
-        "utf8" | "utf-8" => Some(yu_format::Codec::Utf8),
-        _ => None,
-    }
+fn parse_profile_codec(value: &str) -> Option<yu_format::Codec> {
+    value.trim().eq_ignore_ascii_case("cp932").then_some(yu_format::Codec)
 }
 
 impl TextProfile {
@@ -158,7 +127,6 @@ impl TextProfile {
 
 #[derive(Clone, Debug)]
 pub struct ExportOptions {
-    pub text_codec: TextCodecChoice,
     pub script_key: Option<[u8; 4]>,
     pub include_literals: bool,
     pub format: ExportFormat,
@@ -170,7 +138,6 @@ pub struct ExportOptions {
 impl Default for ExportOptions {
     fn default() -> Self {
         Self {
-            text_codec: TextCodecChoice::Auto,
             script_key: None,
             include_literals: true,
             format: ExportFormat::Csv,
@@ -185,7 +152,6 @@ impl Default for ExportOptions {
 pub struct ExportReport {
     pub text_codec: yu_format::Codec,
     pub text_codec_source: String,
-    pub text_codec_scores: Option<(f64, f64)>,
     pub text_tunnel: bool,
     pub script_key_hex: String,
     pub script_key_source: String,
@@ -207,9 +173,8 @@ pub struct ExportReport {
 impl Default for ExportReport {
     fn default() -> Self {
         Self {
-            text_codec: yu_format::Codec::Cp932,
+            text_codec: yu_format::Codec,
             text_codec_source: String::new(),
-            text_codec_scores: None,
             text_tunnel: false,
             script_key_hex: String::new(),
             script_key_source: String::new(),

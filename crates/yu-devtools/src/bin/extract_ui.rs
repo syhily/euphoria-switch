@@ -10,11 +10,11 @@ use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
 
 fn decode(name: &[u8]) -> String {
-    TextCodec::Cp932.decode_lossy(name).0.into_iter().collect()
+    TextCodec.decode_lossy(name).0.into_iter().collect()
 }
 
 fn walk(source: &dyn yu_vfs::DataSource, dir: &str, out_root: &Path, count: &mut usize) {
-    let key = match LookupKey::new(dir.as_bytes(), Codec::Cp932) {
+    let key = match LookupKey::new(dir.as_bytes(), Codec) {
         Ok(k) => k,
         Err(_) => return,
     };
@@ -39,7 +39,7 @@ fn walk(source: &dyn yu_vfs::DataSource, dir: &str, out_root: &Path, count: &mut
                 {
                     continue;
                 }
-                let Ok(key) = LookupKey::new(path.as_bytes(), Codec::Cp932) else {
+                let Ok(key) = LookupKey::new(path.as_bytes(), Codec) else {
                     continue;
                 };
                 let Ok(bytes) = source.open(&key) else {

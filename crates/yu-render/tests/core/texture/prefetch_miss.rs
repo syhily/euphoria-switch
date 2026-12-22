@@ -27,8 +27,8 @@ fn prefetch_miss_falls_back_to_sync_load() {
 
 #[test]
 fn missing_failure_recovers_synchronously_on_a_later_frame() {
-    let source = yu_vfs::SharedMem::new(Codec::Cp932);
-    let mut store = TextureStore::new(Box::new(source.clone()), Codec::Cp932, vec![ImageFormat::Png]);
+    let source = yu_vfs::SharedMem::new(Codec);
+    let mut store = TextureStore::new(Box::new(source.clone()), Codec, vec![ImageFormat::Png]);
 
     assert!(store.resolve(b"img/late").is_err());
     source.insert(b"img/late.png", png_2x1()).expect("insert");
@@ -41,8 +41,8 @@ fn missing_failure_recovers_synchronously_on_a_later_frame() {
 
 #[test]
 fn missing_failure_recovers_through_prefetch_on_a_later_frame() {
-    let source = yu_vfs::SharedMem::new(Codec::Cp932);
-    let mut store = TextureStore::new(Box::new(source.clone()), Codec::Cp932, vec![ImageFormat::Png]);
+    let source = yu_vfs::SharedMem::new(Codec);
+    let mut store = TextureStore::new(Box::new(source.clone()), Codec, vec![ImageFormat::Png]);
     store.set_prefetch_enabled(true);
 
     assert!(store.resolve(b"img/late").is_err());
@@ -117,11 +117,11 @@ fn existing_raw_key_is_tried_first() {
 #[test]
 fn cp932_trail_backslash_is_not_a_path_separator() {
     let key = b"cg/\x83\x5c.png";
-    assert!(has_extension(key, Codec::Cp932));
-    assert_eq!(last_component(key, Codec::Cp932), b"\x83\x5c.png");
+    assert!(has_extension(key, Codec));
+    assert_eq!(last_component(key, Codec), b"\x83\x5c.png");
     assert_eq!(known_extension_format(key), Some(ImageFormat::Png));
-    assert!(!has_extension(b"cg/\x83\x5c", Codec::Cp932));
-    assert_eq!(last_component(b"cg/\x83\x5c", Codec::Cp932), b"\x83\x5c");
+    assert!(!has_extension(b"cg/\x83\x5c", Codec));
+    assert_eq!(last_component(b"cg/\x83\x5c", Codec), b"\x83\x5c");
 }
 
 #[test]
@@ -141,14 +141,10 @@ fn last_component_never_splits_trail_backslash() {
         let mut key = b"cg/".to_vec();
         key.push(lead);
         key.push(0x5c);
-        assert_eq!(
-            last_component(&key, Codec::Cp932),
-            &[lead, 0x5c],
-            "lead={lead:#04x} is split"
-        );
-        assert!(!has_extension(&key, Codec::Cp932));
+        assert_eq!(last_component(&key, Codec), &[lead, 0x5c], "lead={lead:#04x} is split");
+        assert!(!has_extension(&key, Codec));
         key.extend_from_slice(b".png");
-        assert!(has_extension(&key, Codec::Cp932), "lead={lead:#04x}");
+        assert!(has_extension(&key, Codec), "lead={lead:#04x}");
     }
 }
 

@@ -25,7 +25,6 @@ use crate::translation::read::read_text;
 
 pub fn compile_dir(
     input: &std::path::Path,
-    codec: Codec,
     source: &dyn DataSource,
     script_key: [u8; 4],
     true_names: bool,
@@ -34,7 +33,6 @@ pub fn compile_dir(
     compile(
         &document,
         input.display().to_string().as_str(),
-        codec,
         source,
         script_key,
         true_names,
@@ -44,7 +42,6 @@ pub fn compile_dir(
 pub fn compile(
     document: &Value,
     label: &str,
-    codec: Codec,
     source: &dyn DataSource,
     script_key: [u8; 4],
     true_names: bool,
@@ -63,8 +60,6 @@ pub fn compile(
     read_literals(document, &mut pending)?;
     read_text(document, &mut pending, &mut report)?;
 
-    pending.sort_by_key(|entry| u8::from(entry.codec.is_none() || entry.codec == Some(codec)));
-
     let before = pending.len();
     let mut winners: Vec<Pending> = Vec::with_capacity(pending.len());
     let mut seen: BTreeSet<PendingTarget> = BTreeSet::new();
@@ -82,46 +77,16 @@ pub fn compile(
         ));
     }
 
-    let mut chars: BTreeSet<char> = BTreeSet::new();
-    if codec != Codec::Utf8 {
-        for entry in &pending {
-            for ch in entry.text.chars() {
-                if codec.encode_char(ch).is_none() {
-                    chars.insert(ch);
-                }
-            }
-        }
-    }
+    let chars: BTreeSet<char> = pending
+        .iter()
+        .flat_map(|entry| entry.text.chars())
+        .filter(|ch| Codec.encode_char(*ch).is_none())
+        .collect();
     let mut tunnel = None;
     if !chars.is_empty() {
-        if codec != Codec::Cp932 {
-            let mut detail = String::new();
-            for entry in &pending {
-                for ch in entry.text.chars() {
-                    if codec.encode_char(ch).is_none() {
-                        detail.push_str(&format!(
-                            "\n  {}: U+{:04X} ({ch:?}) cannot be encoded in {}",
-                            entry.origin,
-                            u32::from(ch),
-                            codec.as_str()
-                        ));
-                    }
-                }
-            }
-            return Err(err(format!(
-                "the translated text has {} characters not encodable in {}; build translations with the tunnel profile (CP932 + tunnel table){detail}",
-                chars.len(),
-                codec.as_str()
-            )));
-        }
         let used = collect_source_pairs(source, script_key)?;
-        let (pairs, mapping) = allocate_tunnel(chars.iter().copied(), tunnel.as_ref(), &used)?;
-        let mut all_pairs: Vec<([u8; 2], char)> = Vec::new();
-        if let Some(base) = tunnel.as_ref() {
-            all_pairs.extend(base.pairs());
-        }
-        all_pairs.extend(pairs.iter().copied());
-        let table = TunnelTable::from_pairs(all_pairs)
+        let (pairs, mapping) = allocate_tunnel(chars.iter().copied(), None, &used)?;
+        let table = TunnelTable::from_pairs(pairs.iter().copied())
             .map_err(|d| err(format!("failed to build the extended tunnel table: {d}")))?;
         report.tunnel_chars = pairs.len();
         tunnel = Some(table);
@@ -143,7 +108,7 @@ pub fn compile(
     let mut table = TranslationTable::default();
     let mut scenario_map: BTreeMap<(String, u32), Vec<ScenarioUnit>> = BTreeMap::new();
     for entry in pending {
-        let encoded = encode_text(&entry.text, codec, tunnel.as_ref(), &entry.origin, &mut report)?;
+        let encoded = encode_text(&entry.text, tunnel.as_ref(), &entry.origin, &mut report)?;
         report.encoded_bytes += encoded.len();
         match entry.target {
             PendingTarget::Word { script_id, pc } => {
@@ -196,7 +161,7 @@ pub fn compile(
     report.call_sites = table.call_count();
     Ok(LoadedTranslation {
         table,
-        display: DisplayConfig { default: codec, tunnel },
+        display: DisplayConfig { default: Codec, tunnel },
         report,
     })
 }

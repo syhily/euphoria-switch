@@ -12,4 +12,3 @@ pub mod script;
 pub mod text;
 
 pub use codec::Codec;
-pub use codec::auto;

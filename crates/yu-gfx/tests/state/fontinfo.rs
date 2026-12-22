@@ -153,7 +153,7 @@ fn fontinfo_name_maps_engine_defaults_to_host_default_but_keeps_explicit_familie
     );
 
     let mut state = GfxState::new(table, GfxConfig::new(Viewport::new(1024, 768)));
-    let cp = |s: &str| yu_format::Codec::Cp932.encode(s, b"fontinfo").unwrap();
+    let cp = |s: &str| yu_format::Codec.encode(s, b"fontinfo").unwrap();
     state.set_font_selection_meta(Some(cp("OPPO Sans 4.0")), Vec::new());
     assert_eq!(
         state

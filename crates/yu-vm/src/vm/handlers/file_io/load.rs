@@ -40,7 +40,7 @@ impl Vm {
                     if let Ok(v) = self.eval_window(st, w) {
                         if let Value::Str(bytes) = &v {
                             file = Some(
-                                yu_format::Codec::Cp932
+                                yu_format::Codec
                                     .decode(bytes, b"load-file")
                                     .unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned()),
                             );

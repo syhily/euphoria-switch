@@ -88,11 +88,7 @@ impl TextState {
             return true;
         }
 
-        let w = if self.codec == yu_format::Codec::Utf8 {
-            Self::advance(&cur, self.flags[idx] == flag::FULL).max(0)
-        } else {
-            i64::from(cur.width)
-        };
+        let w = i64::from(cur.width);
         if self.cursor_x + 2 + w >= win_w {
             return self.wrap_line(idx);
         }

@@ -106,7 +106,7 @@ fn scalar_and_text_sysvars_read_back_their_own_values_by_id() {
         .as_nanos();
     let dir = TempDir(std::env::temp_dir().join(format!("yu-sysvar-id-{}-{nanos}", std::process::id())));
     yu_test_support::synthetic::write_aot_fixture(&dir.0).expect("write fixture");
-    let source = DirSource::open(&dir.0, Codec::Cp932).expect("open fixture dir");
+    let source = DirSource::open(&dir.0, Codec).expect("open fixture dir");
     let cfg = BootConfig {
         script_key: yu_format::key::SCRIPT_KEY,
         record_events: false,

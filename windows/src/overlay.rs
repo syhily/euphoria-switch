@@ -28,7 +28,7 @@ impl EmbeddedOverlay {
         let mut tree = DirTree::new();
         for (rel, bytes) in items {
             let win_rel = rel.replace('/', "\\");
-            if let Ok(key) = LookupKey::new(win_rel.as_bytes(), yu_format::Codec::Cp932) {
+            if let Ok(key) = LookupKey::new(win_rel.as_bytes(), yu_format::Codec) {
                 if key.is_root() {
                     continue;
                 }

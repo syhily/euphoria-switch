@@ -445,8 +445,8 @@ impl Wire for Plan {
 pub(super) fn abi(vm: &Vm) -> String {
     let boot = &vm.tables.boot;
     let mut data = format!(
-        "YUIR3:{:?}:{:?}:{:?}:{:?}",
-        vm.script_codec, boot.yscm.version, boot.yscm.commands, boot.sysvars.decls
+        "YUIR3:cp932:{:?}:{:?}:{:?}",
+        boot.yscm.version, boot.yscm.commands, boot.sysvars.decls
     )
     .into_bytes();
     for label in boot.labels.iter() {

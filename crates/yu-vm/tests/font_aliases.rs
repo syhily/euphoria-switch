@@ -6,7 +6,7 @@ use yu_vm::BootConfig;
 use yu_vm::Vm;
 
 fn str_literal(text: &str) -> Vec<u8> {
-    let encoded = Codec::Cp932.encode(text, b"test").unwrap();
+    let encoded = Codec.encode(text, b"test").unwrap();
     let mut out = vec![0x4d];
     out.extend_from_slice(&((encoded.len() + 2) as u16).to_le_bytes());
     out.push(b'"');
@@ -113,11 +113,10 @@ fn font_alias_literals_rewrite_values_and_keep_branch_targets() {
 
     src.insert(b"ysbin/yst00000.ybn", b.finish()).unwrap();
 
-    let mut cfg = BootConfig {
+    let cfg = BootConfig {
         script_key: key,
         ..BootConfig::default()
     };
-    cfg.yscf_lenient = true;
     let mut vm = Vm::boot(Box::new(src), cfg).expect("boot vm");
     vm.apply_global_initial_values();
     vm.apply_script_locals(0);
@@ -157,7 +156,7 @@ fn font_alias_literals_rewrite_values_and_keep_branch_targets() {
     };
     assert_eq!(
         read(1500),
-        yu_model::value::Value::Str(Codec::Cp932.encode("OPPO Sans 4.0", b"t").unwrap())
+        yu_model::value::Value::Str(Codec.encode("OPPO Sans 4.0", b"t").unwrap())
     );
 
     assert_eq!(read(1501), yu_model::value::Value::Str(b"MiSans VF".to_vec()));

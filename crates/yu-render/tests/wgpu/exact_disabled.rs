@@ -20,7 +20,7 @@ fn render_one(exact_compute: bool) -> Option<Vec<u8>> {
         return None;
     }
     let ctx = yu_render::wgpu::test_gpu_context().expect("gpu adapter available");
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
     let width = 64u32;
     let height = 64u32;
     let rgba = vec![220u8, 80, 40, 255]

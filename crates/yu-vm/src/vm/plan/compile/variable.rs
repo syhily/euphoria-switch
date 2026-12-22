@@ -216,7 +216,6 @@ impl Vm {
     ) -> Option<Plan> {
         let decl = self.tables.boot.yscm.command(opcode)?;
         let sjis_inert = true;
-        let utf8_active = self.script_codec == yu_format::Codec::Utf8;
 
         let mut set: Option<VarRef> = None;
         let mut target: Option<VarRef> = None;
@@ -254,7 +253,7 @@ impl Vm {
                         "NO" => no_win = Some(w),
                         "FLT" | "NO2" => return None,
                         _ => {
-                            let is_helper = (name == "UTF8CODE" && !utf8_active) || (sjis_inert && name == "SJISCODE");
+                            let is_helper = name == "UTF8CODE" || (sjis_inert && name == "SJISCODE");
                             let instrs = self.decode_window_strict(script.window_payload(w))?;
                             let Value::Int(n) = yu_model::expr::const_value_instrs(&instrs)? else {
                                 return None;

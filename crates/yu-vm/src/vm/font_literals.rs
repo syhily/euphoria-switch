@@ -7,9 +7,6 @@ use yu_format::text::TunnelTable;
 use crate::vm::Vm;
 
 fn encode_alias(text: &str, codec: Codec, tunnel: Option<&TunnelTable>) -> Option<Vec<u8>> {
-    if codec == Codec::Utf8 {
-        return (!text.is_empty()).then(|| text.as_bytes().to_vec());
-    }
     let mut out = Vec::with_capacity(text.len());
     for ch in text.chars() {
         if let Some(unit) = codec.encode_char(ch) {
@@ -35,7 +32,7 @@ impl Vm {
         if replacement.trim().is_empty() || aliases.is_empty() {
             return Ok(0);
         }
-        let codec = self.script_codec;
+        let codec = yu_format::Codec;
         let tunnel = self.display.tunnel.as_ref();
         let Some(encoded) = encode_alias(replacement, codec, tunnel) else {
             return Err(format!(

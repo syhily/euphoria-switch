@@ -75,8 +75,8 @@ fn cold_stream_seek_before_first_sample_uses_page_seek_not_linear_decode() {
 }
 
 fn load_pac_entry(pac: &std::path::Path, entry_name: &str) -> Option<Vec<u8>> {
-    let source = yu_vfs::ypf::YpfSource::open(pac, yu_format::Codec::Cp932).ok()?;
-    let key = yu_vfs::LookupKey::new(entry_name.as_bytes(), yu_format::Codec::Cp932).ok()?;
+    let source = yu_vfs::ypf::YpfSource::open(pac, yu_format::Codec).ok()?;
+    let key = yu_vfs::LookupKey::new(entry_name.as_bytes(), yu_format::Codec).ok()?;
     source.open(&key).ok()
 }
 

@@ -18,8 +18,8 @@ use crate::solid_canvas::same_frame_copies;
 #[test]
 pub(super) fn same_frame_copy_freezes_each_paint_for_save_before_render() {
     let (gfx, _) = same_frame_copies(true);
-    let store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
-    let mut capture = GfxCapture::new(store, SharedMem::new(Codec::Cp932));
+    let store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
+    let mut capture = GfxCapture::new(store, SharedMem::new(Codec));
     for (id, expected) in [
         (b"red".as_slice(), [255, 0, 0, 255]),
         (b"blue", [0, 0, 255, 255]),
@@ -125,11 +125,7 @@ pub(super) fn same_frame_copy_freezes_each_paint_soft() {
     for recreate in [false, true] {
         let (gfx, [red, blue]) = same_frame_copies(recreate);
         let frame = gfx.frame();
-        let mut renderer = SoftRenderer::new(TextureStore::new(
-            Box::new(MemSource::new(Codec::Cp932)),
-            Codec::Cp932,
-            vec![],
-        ));
+        let mut renderer = SoftRenderer::new(TextureStore::new(Box::new(MemSource::new(Codec)), Codec, vec![]));
         renderer.render_frame(&frame);
         assert_eq!(
             renderer.snapshot_surface(red).unwrap().rgba,
@@ -153,7 +149,7 @@ pub(super) fn same_frame_copy_freezes_each_paint_gpu() {
         let (gfx, [red, blue]) = same_frame_copies(recreate);
         let frame = gfx.frame();
         let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
-            TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, vec![]),
+            TextureStore::new(Box::new(MemSource::new(Codec)), Codec, vec![]),
             yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
         )
         .unwrap();

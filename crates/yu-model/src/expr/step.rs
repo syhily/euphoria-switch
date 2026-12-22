@@ -5,7 +5,7 @@ use crate::diag;
 use crate::expr::RawInstr;
 use crate::expr::Slot;
 use crate::expr::VarAccess;
-use crate::expr::decode::decode_string_literal_with;
+use crate::expr::decode::decode_string_literal;
 use crate::expr::evaluator::Evaluator;
 use crate::expr::instr::malformed;
 use crate::expr::instr::read_i64;
@@ -41,10 +41,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                     Value::Float(v)
                 }));
             }
-            0x4d => stack.push(Slot::Val(Value::Str(decode_string_literal_with(
-                &ins.payload,
-                self.codec,
-            )?))),
+            0x4d => stack.push(Slot::Val(Value::Str(decode_string_literal(&ins.payload)?))),
             0x48 | 0x56 | 0x76 => {
                 let r = var_of(ins).ok_or_else(|| malformed(ins, "the variable reference payload is not 3 bytes"))?;
                 if ins.op == 0x48 {

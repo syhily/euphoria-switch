@@ -1,4 +1,3 @@
-use yu_vm::VaractOpStats;
 use yu_vm::Vm;
 
 use crate::engine::Engine;
@@ -21,30 +20,8 @@ impl Engine {
         self.vm.as_ref().map_or_default(Vm::aot_stats)
     }
 
-    pub fn set_command_profile_sample(&mut self, sample: u64) {
-        if let Some(vm) = self.vm.as_mut() {
-            vm.set_command_profile_sample(sample);
-        }
-    }
-
-    pub fn set_command_profile(&mut self, on: bool) {
-        if let Some(vm) = self.vm.as_mut() {
-            vm.set_command_profile(on);
-        }
-    }
-
     pub fn current_position(&self) -> Option<(String, u32, String)> {
         self.vm.as_ref().map(|vm| vm.current_position())
-    }
-
-    pub fn reset_command_profile(&mut self) {
-        if let Some(vm) = self.vm.as_mut() {
-            vm.reset_command_profile();
-        }
-    }
-
-    pub fn take_command_profile(&mut self, limit: usize) -> Option<yu_vm::CommandProfile> {
-        self.vm.as_mut().map(|vm| vm.take_command_profile(limit))
     }
 
     pub fn translation_stats(&self) -> Option<yu_vm::translation::TranslationStats> {
@@ -90,15 +67,7 @@ impl Engine {
         self.vm.as_ref().and_then(|vm| vm.script_position(script, pc))
     }
 
-    pub fn take_profile_sites(&mut self, limit: usize) -> Option<Vec<(String, u32, u32, u64)>> {
-        self.vm.as_mut().map(|vm| vm.take_profile_sites(limit))
-    }
-
     pub fn task_positions(&self) -> Vec<(String, u32, u32)> {
         self.vm.as_ref().map_or_default(|vm| vm.task_positions())
-    }
-
-    pub fn varact_op_stats(&self) -> Option<VaractOpStats> {
-        self.vm.as_ref().map(|vm| vm.varact_op_stats())
     }
 }

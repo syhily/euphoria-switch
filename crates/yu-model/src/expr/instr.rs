@@ -54,7 +54,7 @@ pub(super) fn split_record(window: &[u8], p: usize) -> Result<(usize, RawInstr),
     ))
 }
 
-pub fn window_literal_unclosed(window: &[u8], codec: yu_format::Codec) -> bool {
+pub fn window_literal_unclosed(window: &[u8]) -> bool {
     let mut pos = 0usize;
     while pos + 3 <= window.len() {
         let op = window[pos];
@@ -69,7 +69,7 @@ pub fn window_literal_unclosed(window: &[u8], codec: yu_format::Codec) -> bool {
             if end > window.len() || declared < 2 {
                 return true;
             }
-            if scan_literal_term(window, &[], pos + 4, term, end, codec).is_none() {
+            if scan_literal_term(window, &[], pos + 4, term, end).is_none() {
                 return true;
             }
         } else if end > window.len() {
@@ -80,14 +80,7 @@ pub fn window_literal_unclosed(window: &[u8], codec: yu_format::Codec) -> bool {
     false
 }
 
-pub fn scan_literal_term(
-    window: &[u8],
-    tail: &[u8],
-    start: usize,
-    term: u8,
-    limit: usize,
-    codec: yu_format::Codec,
-) -> Option<usize> {
+pub fn scan_literal_term(window: &[u8], tail: &[u8], start: usize, term: u8, limit: usize) -> Option<usize> {
     let mut index = start;
     while index < limit {
         let byte = if index < window.len() {
@@ -111,15 +104,14 @@ pub fn scan_literal_term(
             index += 1;
             continue;
         }
-        if codec.is_lead(byte) {
+        if yu_format::Codec.is_lead(byte) {
             let next = if index + 1 < window.len() {
                 Some(window[index + 1])
             } else {
                 tail.get(index + 1 - window.len()).copied()
             };
-            if next.is_some_and(|trail| codec.is_trail(trail)) {
-                let width = codec.next_char(window, index).map_or(2, |(_, width)| width).max(2);
-                index += width;
+            if next.is_some_and(|trail| yu_format::Codec.is_trail(trail)) {
+                index += 2;
                 continue;
             }
         }

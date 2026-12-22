@@ -2,7 +2,6 @@ use std::sync::Arc;
 use std::sync::Mutex;
 
 use yu_sound::SoundState;
-use yu_vfs::ChecksumPolicy;
 
 use crate::Failure;
 
@@ -84,40 +83,4 @@ pub enum FontChoice {
     Script,
     Family(String),
     HostFont(usize),
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum CompatMode {
-    #[default]
-    Auto,
-    Strict,
-    Loose,
-}
-
-impl CompatMode {
-    pub fn parse(raw: &str) -> Result<Self, String> {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "auto" => Ok(Self::Auto),
-            "strict" => Ok(Self::Strict),
-            "loose" => Ok(Self::Loose),
-            other => Err(format!(
-                "unknown compat mode `{other}` (accepts auto|strict|loose only)"
-            )),
-        }
-    }
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Auto => "auto",
-            Self::Strict => "strict",
-            Self::Loose => "loose",
-        }
-    }
-
-    pub fn checksum_policy(self) -> ChecksumPolicy {
-        match self {
-            Self::Auto | Self::Strict => ChecksumPolicy::Strict,
-            Self::Loose => ChecksumPolicy::Loose,
-        }
-    }
 }

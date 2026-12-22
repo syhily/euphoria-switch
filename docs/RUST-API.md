@@ -74,11 +74,11 @@ precondition, or behavior contract changes.
 
 ### `yu-format`
 
-- `Codec` (`Cp932`, `Gbk`, `Big5`, `Cp949`, `Cp1252`, `Utf8`): `Codec::from_name` returns `Err(Diag)`
-  (`code::CODEC_NAME`) on unknown names. `decode` and `encode` are strict: invalid byte sequences,
-  unmapped characters, or unsupported conversion return `Err(Diag)` (`code::CODEC_INVALID`) with the
-  input offset. `decode_lossy` and `encode_lossy` never fail and substitute replacement characters.
-  Neither `decode` nor `encode` panics on arbitrary byte slices or strings.
+- `Codec`: CP932 is the only text encoding for the game runtime (unit struct `Codec`). Methods
+  (`as_str`, `is_lead`, `is_trail`, `char_len_at`, `next_char`, `decode`, `decode_lossy`, `encode`,
+  `encode_lossy`, `encode_char`, `can_encode`) implement Shift-JIS (CP932) directly with no multi-codec
+  branches. Multi-codec variants (`Gbk`, `Big5`, `Cp949`, `Cp1252`, `Utf8`), `CodecConfig`/`StringDomain`,
+  and `codec::auto` detection are removed; `yu_vfs::encoding` is also removed.
 - `json::parse(text: &str) -> Result<Value, JsonError>`: parses a complete JSON document. Rejects
   trailing non-whitespace bytes, unterminated strings/escapes, malformed `\u` escapes, control bytes
   inside strings, and malformed numbers. Never panics on arbitrary input. Lone UTF-16 surrogates in
@@ -214,7 +214,7 @@ precondition, or behavior contract changes.
     UniversalInjectorFramework `uif` / `uif_config.json` / `uif_config.dat` emulator and
     `TextTransform` rules) has been removed from `yu-engine`, `yu-format`, and `yu-render`. PE
     `.exe` icon extraction (`Identity::icon`/`with_icon`) and PE `math3d` auto-detection
-    (`math3d_scale`) are also removed: hosts pass `math3d_position_scale` (default `1.28`) and
+    (`math3d_scale`) are also removed: boot fixes `math3d_position_scale` at `1.28` and
     embedded icons directly. Script decryption uses the fixed euphoria `yu_engine::SCRIPT_KEY`
     (`[0x78, 0x1b, 0x73, 0x30]`): the general-purpose key-cracking layer (`yu_engine::keys`,
     `resolve_script_key`, header/editor voting, and `.exe` binary key scans, plus
@@ -227,8 +227,8 @@ precondition, or behavior contract changes.
     remain.
 
   - Offline `yusub` compilation lives in `yu-devtools::translation` (`compile_dir`, `compile`, `encode_text`,
-    `allocate_tunnel`, etc., taking `codec: Codec` and returning `Result<_, yu_diag::Diag>`), shared by
-    tests and `yu-devtools --bin yu-yusub <GAME_DATA_ROOT> <TRANSLATE_DIR> <OUTPUT.yusub>`. `yu-yusub` reads
+    `allocate_tunnel`, etc., returning `Result<_, yu_diag::Diag>` and encoding in fixed CP932 + tunnel),
+    used by tests and `yu-devtools --bin yu-yusub <GAME_DATA_ROOT> <TRANSLATE_DIR> <OUTPUT.yusub>`. `yu-yusub` reads
     `localization/translate` directly in memory via `yu_translate::pack_value` and encodes under CP932 +
     tunnel. Switch `build.rs` embeds `YU_YUSUB` (`yusub_bytes()`) via `EngineFactoryConfig::yusub`; macOS
     and Windows `build.rs` embed compressed `YUSUB_Z` (built via `yu-yusub` when `game/pac/bn.ypf` exists).

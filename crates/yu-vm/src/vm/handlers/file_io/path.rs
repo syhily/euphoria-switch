@@ -3,7 +3,7 @@ use crate::vm::Vm;
 impl Vm {
     pub(crate) fn cg_file_exists(&self, bytes: &[u8]) -> bool {
         let exists = |key: &[u8]| {
-            yu_vfs::LookupKey::new(key, yu_format::Codec::Cp932)
+            yu_vfs::LookupKey::new(key, yu_format::Codec)
                 .is_ok_and(|k| self.src.exists(&k) || self.aux.as_ref().is_some_and(|aux| aux.exists(&k)))
         };
         if exists(bytes) {
@@ -51,7 +51,7 @@ impl Vm {
     }
 
     pub(crate) fn disk_dir_exists(&self, path: &[u8]) -> bool {
-        let decoded = yu_format::Codec::Cp932
+        let decoded = yu_format::Codec
             .decode(path, path)
             .unwrap_or_else(|_| String::from_utf8_lossy(path).into_owned());
         let text = decoded.replace('\\', "/");
@@ -69,7 +69,7 @@ impl Vm {
                 let Some(prefix) = self.paths.system_path.as_deref() else {
                     return false;
                 };
-                let Ok(decoded) = self.script_codec.decode(prefix, prefix) else {
+                let Ok(decoded) = yu_format::Codec.decode(prefix, prefix) else {
                     return false;
                 };
                 std::path::PathBuf::from(decoded)
@@ -107,7 +107,7 @@ impl Vm {
         if rel.is_empty() {
             return None;
         }
-        let text = self.script_codec.decode(rel, rel).ok()?;
+        let text = yu_format::Codec.decode(rel, rel).ok()?;
 
         let mut text = text.replace('\\', "/");
         while text.contains("//") {
@@ -127,7 +127,7 @@ impl Vm {
             Some(root) => root.to_path_buf(),
             None => {
                 let prefix = self.paths.save_path.as_deref()?;
-                std::path::PathBuf::from(self.script_codec.decode(prefix, prefix).ok()?)
+                std::path::PathBuf::from(yu_format::Codec.decode(prefix, prefix).ok()?)
             }
         };
         Some(root.join(text))

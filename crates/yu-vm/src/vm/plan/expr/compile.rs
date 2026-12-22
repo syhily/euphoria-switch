@@ -35,9 +35,7 @@ impl Vm {
         for (i, ins) in instrs.iter().enumerate() {
             match ins.op {
                 0x4d => {
-                    let Some(decoded) =
-                        yu_model::expr::decode_string_literal_with(&ins.payload, self.script_codec).ok()
-                    else {
+                    let Some(decoded) = yu_model::expr::decode_string_literal(&ins.payload).ok() else {
                         builder.rollback(mark);
                         return None;
                     };

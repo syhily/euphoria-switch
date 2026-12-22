@@ -159,12 +159,12 @@ fn warm_uploads_refill_after_worker_queue_saturates() {
     let mut writer = encoder.write_header().unwrap();
     writer.write_image_data(&[1, 2, 3, 255]).unwrap();
     writer.finish().unwrap();
-    let mut source = MemSource::new(Codec::Cp932);
+    let mut source = MemSource::new(Codec);
     let keys: Vec<_> = (0..45).map(|i| format!("ui/{i}").into_bytes()).collect();
     for key in &keys {
         source.insert(&[key.as_slice(), b".png"].concat(), png.clone()).unwrap();
     }
-    let mut textures = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
+    let mut textures = TextureStore::new(Box::new(source), Codec, vec![yu_gfx::ImageFormat::Png]);
     textures.set_prefetch_enabled(true);
     let Some(mut renderer) = crate::support::try_test_renderer_with(textures) else {
         return;

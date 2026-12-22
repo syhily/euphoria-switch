@@ -11,7 +11,7 @@ use yu_vfs::LookupKey;
 use yu_vfs::YpfSource;
 
 fn decode(name: &[u8]) -> String {
-    TextCodec::Cp932.decode_lossy(name).0.into_iter().collect()
+    TextCodec.decode_lossy(name).0.into_iter().collect()
 }
 
 fn main() {
@@ -20,7 +20,7 @@ fn main() {
     let out = PathBuf::from(args.next().expect("usage: ypf-unpack <pack.ypf> <out-dir> [--list]"));
     let list_only = args.next().as_deref() == Some("--list");
 
-    let source = YpfSource::open(Path::new(&pack), Codec::Cp932).expect("open pack");
+    let source = YpfSource::open(Path::new(&pack), Codec).expect("open pack");
     let header = source.header();
     let stats = source.stats();
     println!(
@@ -35,7 +35,7 @@ fn main() {
         stats.index_bytes, stats.name_hash_matches, stats.parsed_entries, stats.compressed_entries
     );
 
-    let root = LookupKey::new(b"", Codec::Cp932).unwrap();
+    let root = LookupKey::new(b"", Codec).unwrap();
     let mut files = 0usize;
     let mut dirs = Vec::new();
     let mut by_ext: std::collections::BTreeMap<String, usize> = Default::default();
@@ -64,7 +64,7 @@ fn main() {
     let mut failed = Vec::new();
     for info in source.entries() {
         let name = decode(&info.name);
-        let key = match LookupKey::new(&info.name, Codec::Cp932) {
+        let key = match LookupKey::new(&info.name, Codec) {
             Ok(k) => k,
             Err(e) => {
                 failed.push(format!("{name}: {e}"));

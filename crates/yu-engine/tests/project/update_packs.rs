@@ -2,13 +2,11 @@ use yu_diag::code::vfs;
 use yu_engine::project::CODEC;
 use yu_engine::project::Project;
 use yu_engine::project::SourceOrder;
-use yu_vfs::ChecksumPolicy;
 use yu_vfs::LookupKey;
 
 use crate::lookup;
 use crate::temp_root;
 use crate::write_pack;
-use crate::write_pack_ex;
 
 #[test]
 fn update_packs_enumerate_in_numeric_order() {
@@ -117,24 +115,6 @@ fn resources_overlay_sits_above_loose() {
     let project = Project::discover(&root, None).unwrap();
     let source = project.open_source().unwrap();
     assert_eq!(lookup(source.as_ref(), b"cgsys/x.png"), b"resources");
-    std::fs::remove_dir_all(&root).ok();
-}
-
-#[test]
-fn project_checksum_policy_flows_into_open_source() {
-    let root = temp_root("checksum-policy");
-    write_pack_ex(&root.join("data.ypf"), &[(b"a.txt".as_slice(), b"patched")], true);
-
-    let mut project = Project::discover(&root, None).unwrap();
-
-    assert_eq!(project.checksum_policy(), ChecksumPolicy::Strict);
-    let source = project.open_source().unwrap();
-    let diag = source.open(&LookupKey::new(b"a.txt", CODEC).unwrap()).unwrap_err();
-    assert_eq!(diag.code, vfs::YPF_CHECKSUM);
-
-    project.set_checksum_policy(ChecksumPolicy::Loose);
-    let source = project.open_source().unwrap();
-    assert_eq!(lookup(source.as_ref(), b"a.txt"), b"patched");
     std::fs::remove_dir_all(&root).ok();
 }
 

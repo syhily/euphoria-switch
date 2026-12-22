@@ -91,7 +91,7 @@ pub(super) fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>
     }
     let half = [230, 50, 90, 128];
     let expected = [PAPER, half, [0; 4], PAPER, INK, half].concat();
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
     assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
     for ev in [
         call(

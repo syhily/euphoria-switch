@@ -58,7 +58,7 @@ fn reversible_operations_restore_the_original() {
                     height: h as u32,
                 },
             );
-            let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+            let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec));
             let mut apply = |steps: &[Step]| {
                 for &step in steps {
                     gfx.on_event(&(event(&table, 1, step)));

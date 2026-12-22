@@ -1,7 +1,6 @@
 mod run;
 
 use std::cell::RefCell;
-use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -72,28 +71,10 @@ impl TextureSampler for StoreSampler {
     }
 }
 
-pub(super) fn push_history(history: &mut VecDeque<f64>, value: f64) {
-    if history.len() == 120 {
-        history.pop_front();
-    }
-    history.push_back(value);
-}
-
-pub(super) fn average(history: &VecDeque<f64>) -> f64 {
-    if history.is_empty() {
-        return 0.0;
-    }
-    history.iter().sum::<f64>() / history.len() as f64
-}
-
 pub(super) fn device_options(opts: &EngineOptions) -> DeviceOptions {
     DeviceOptions {
         backends: opts.gpu_backend.backends(),
-        adapter_name: opts
-            .gpu_adapter
-            .as_ref()
-            .map(|name| name.trim().to_string())
-            .filter(|name| !name.is_empty()),
+        adapter_name: None,
         ..DeviceOptions::default()
     }
 }

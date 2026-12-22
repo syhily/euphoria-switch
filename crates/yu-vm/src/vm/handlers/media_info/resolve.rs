@@ -112,5 +112,5 @@ fn has_image_extension_with(key: &[u8], codec: yu_format::Codec) -> bool {
 }
 
 pub fn has_image_extension(key: &[u8]) -> bool {
-    has_image_extension_with(key, yu_format::Codec::Cp932)
+    has_image_extension_with(key, yu_format::Codec)
 }

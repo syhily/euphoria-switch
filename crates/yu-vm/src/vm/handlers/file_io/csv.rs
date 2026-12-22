@@ -62,7 +62,7 @@ impl Vm {
             return Ok(StepOutcome::Yield);
         };
 
-        let cells = parse_csv_cells(&bytes, self.script_codec);
+        let cells = parse_csv_cells(&bytes, yu_format::Codec);
         self.write_csv_cells(st, &target, cells, "CSV")?;
         Ok(StepOutcome::Continue)
     }
@@ -177,7 +177,7 @@ impl Vm {
             ));
             return Ok(StepOutcome::Yield);
         };
-        let count = count_csv_cells(&bytes, self.script_codec);
+        let count = count_csv_cells(&bytes, yu_format::Codec);
         self.write_target(st, &target, &Value::Int(count as i64))?;
         Ok(StepOutcome::Continue)
     }

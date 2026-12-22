@@ -79,7 +79,6 @@ pub fn create_engine_configured(
         gpu_context,
         font_bytes,
         font,
-        font_lock: false,
         warm_text: true,
         save_root: Some(save_root.to_path_buf()),
         path_overrides: yu_engine::host_paths::HostPathOverrides {
@@ -88,7 +87,6 @@ pub fn create_engine_configured(
             personal_path: Some(sys_root.to_path_buf()),
             project_path: None,
         },
-        math3d_position_scale: Some(1.28),
         yusub: config.yusub.clone(),
         tuning,
         local_time,

@@ -34,12 +34,6 @@ impl Vm {
 
     pub(crate) fn decode_window_strict(&self, payload: Option<&[u8]>) -> Option<Vec<RawInstr>> {
         let bytes = payload?;
-        if self.data_loose
-            && bytes.first() == Some(&0x4d)
-            && yu_model::expr::window_literal_unclosed(bytes, self.script_codec)
-        {
-            return None;
-        }
         yu_model::expr::decode(bytes).ok()
     }
 
@@ -48,7 +42,7 @@ impl Vm {
         if ins.op != 0x4d {
             return None;
         }
-        yu_model::expr::decode_string_literal_with(&ins.payload, self.script_codec).ok()
+        yu_model::expr::decode_string_literal(&ins.payload).ok()
     }
 
     pub(crate) fn str_sys_kind(&self, id: u16) -> Option<u8> {

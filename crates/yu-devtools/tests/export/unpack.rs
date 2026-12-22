@@ -16,8 +16,8 @@ fn safe_component_keeps_japanese_names() {
 
 #[test]
 fn parse_name_codec_validates_values() {
-    assert_eq!(parse_name_codec(None).unwrap(), TextCodec::Cp932);
-    assert_eq!(parse_name_codec(Some("gbk")).unwrap(), TextCodec::Gbk);
-    assert_eq!(parse_name_codec(Some("utf8")).unwrap(), TextCodec::Utf8);
+    assert_eq!(parse_name_codec(None).unwrap(), TextCodec);
+    assert_eq!(parse_name_codec(Some("cp932")).unwrap(), TextCodec);
+    assert!(parse_name_codec(Some("gbk")).is_err());
     assert!(parse_name_codec(Some("unknown")).is_err());
 }

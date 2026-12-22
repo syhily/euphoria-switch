@@ -5,12 +5,10 @@ use std::rc::Rc;
 
 pub use exec_state::ExecState;
 pub use gosub_frame::GosubFrame;
-use rustc_hash::FxHashMap;
 pub use yu_model::clock::HostClock;
 use yu_model::tables::WindowRec;
 use yu_model::value::Value;
 
-use crate::vm::NativeSite;
 use crate::vm::plan::IntExpr;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,18 +94,6 @@ pub struct LabelTarget {
     pub pc: u32,
     pub base_a: u8,
     pub base_b: u8,
-}
-
-#[derive(Debug, Default)]
-pub struct NativeProfile {
-    pub blocks: FxHashMap<NativeSite, u64>,
-    pub edges: FxHashMap<(NativeSite, NativeSite), u64>,
-    pub lengths: FxHashMap<usize, u64>,
-    pub exits: FxHashMap<(NativeSite, &'static str), u64>,
-    pub guards: FxHashMap<NativeSite, u64>,
-    pub partial: FxHashMap<(NativeSite, NativeSite), u64>,
-    pub capped_bursts: u64,
-    pub slow_bursts: u64,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

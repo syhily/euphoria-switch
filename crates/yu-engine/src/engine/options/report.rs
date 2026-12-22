@@ -14,8 +14,6 @@ pub struct FrameReport {
     pub visible: u32,
     pub tick_ms: f64,
     pub pump_ms: f64,
-    pub graphics_host: Option<Arc<crate::graphics_profile::GraphicsProfile>>,
-    pub pump_profile: Option<Arc<crate::graphics_profile::PumpSample>>,
     pub tick_preload_ms: f64,
     pub render_ms: f64,
     pub rendered: bool,

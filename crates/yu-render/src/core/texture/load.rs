@@ -32,13 +32,6 @@ impl TextureStore {
         }
         self.resident_assets.has_alpha_channel(key)
     }
-    pub fn set_name_fallback(&mut self, enabled: bool) {
-        self.name_fallback = enabled;
-    }
-    #[must_use]
-    pub fn name_fallback_hits(&self) -> u64 {
-        self.name_fallback_hits
-    }
     pub fn load_shared(&mut self, key: &[u8]) -> Option<std::rc::Rc<Texture>> {
         self.resolve_shared(key).ok()
     }

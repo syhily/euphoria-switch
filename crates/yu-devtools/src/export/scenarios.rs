@@ -12,9 +12,7 @@ pub(super) use literals::decode_text;
 pub use literals::group_arg_literals;
 pub(super) use literals::group_literal_bytes;
 pub(super) use literals::group_literals;
-pub(super) use literals::looks_binary;
 pub use literals::quoted_segments;
-pub(super) use literals::scenario_text_samples;
 pub(super) use literals::text_literal_ok;
 pub use literals::text_quoted_segments;
 pub(super) use literals::window_payload;
@@ -38,9 +36,9 @@ pub(super) fn scenario_variant(dir: &str, fallback: yu_format::Codec) -> (String
     if lower == "scenario" {
         ("base".into(), fallback)
     } else if lower.contains("cn") || lower.contains("chs") {
-        ("cn".into(), yu_format::Codec::Gbk)
+        ("cn".into(), yu_format::Codec)
     } else if lower.contains("tw") || lower.contains("cht") {
-        ("tw".into(), yu_format::Codec::Big5)
+        ("tw".into(), yu_format::Codec)
     } else {
         let variant = lower.trim_end_matches("_scenario").to_string();
         (variant, fallback)
@@ -79,7 +77,7 @@ pub(crate) fn export_scenarios(
     for (dir_name, dir_bytes) in scenario_dirs {
         let (variant, variant_codec) = scenario_variant(&dir_name, fallback_codec);
 
-        let file_tunnel = if variant_codec == yu_format::Codec::Cp932 {
+        let file_tunnel = if variant_codec == yu_format::Codec {
             tunnel
         } else {
             None

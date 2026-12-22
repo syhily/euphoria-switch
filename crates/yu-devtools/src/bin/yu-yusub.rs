@@ -24,14 +24,8 @@ fn run(mut args: Vec<PathBuf>) -> Result<(), String> {
     let project = Project::discover(&game, None).map_err(|e| format!("discover {}: {e}", game.display()))?;
     let source = project.open_source().map_err(|e| e.to_string())?;
     let script_key = SCRIPT_KEY;
-    let loaded = yu_devtools::translation::compile_dir(
-        &translate_dir,
-        yu_format::Codec::Cp932,
-        source.as_ref(),
-        script_key,
-        false,
-    )
-    .map_err(|e| format!("compile translation {}: {e}", translate_dir.display()))?;
+    let loaded = yu_devtools::translation::compile_dir(&translate_dir, source.as_ref(), script_key, false)
+        .map_err(|e| format!("compile translation {}: {e}", translate_dir.display()))?;
     let aot = Yusub {
         table: loaded.table,
         display: loaded.display,

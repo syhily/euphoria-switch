@@ -36,11 +36,11 @@ fn encode_rgba8(width: u32, height: u32, data: &[u8]) -> Vec<u8> {
 }
 
 pub(crate) fn store(files: &[(&[u8], Vec<u8>)], order: Vec<ImageFormat>) -> TextureStore {
-    let mut source = MemSource::new(Codec::Cp932);
+    let mut source = MemSource::new(Codec);
     for (path, bytes) in files {
         source.insert(path, bytes.clone()).expect("insert");
     }
-    TextureStore::new(Box::new(source), Codec::Cp932, order)
+    TextureStore::new(Box::new(source), Codec, order)
 }
 
 #[derive(Clone)]

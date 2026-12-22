@@ -12,6 +12,7 @@ pub use project::unpack_project;
 use yu_engine::CliResult;
 use yu_engine::Failure;
 use yu_engine::project::json_escape;
+use yu_format::Codec;
 use yu_format::Codec as TextCodec;
 use yu_format::Codec as PathCodec;
 use yu_vfs::LookupKey;
@@ -29,7 +30,7 @@ impl Default for UnpackOptions {
         Self {
             path: String::new(),
             out_dir: None,
-            name_codec: TextCodec::Cp932,
+            name_codec: TextCodec,
             force: false,
         }
     }
@@ -49,23 +50,15 @@ pub struct UnpackReport {
 
 pub fn parse_name_codec(value: Option<&str>) -> CliResult<TextCodec> {
     let Some(value) = value else {
-        return Ok(TextCodec::Cp932);
+        return Ok(Codec);
     };
-    let lowered = value.trim().to_ascii_lowercase();
-    TextCodec::ALL
-        .iter()
-        .copied()
-        .find(|codec| codec.as_str() == lowered)
-        .ok_or_else(|| {
-            Failure::usage(format!(
-                "--name-codec accepts only {}; got `{value}`",
-                TextCodec::ALL
-                    .iter()
-                    .map(|codec| codec.as_str())
-                    .collect::<Vec<_>>()
-                    .join("|")
-            ))
-        })
+    if value.trim().eq_ignore_ascii_case("cp932") {
+        Ok(Codec)
+    } else {
+        Err(Failure::usage(format!(
+            "--name-codec accepts only cp932; got `{value}`"
+        )))
+    }
 }
 
 struct Manifest {
@@ -156,7 +149,7 @@ fn display_key(key: &LookupKey, codec: TextCodec) -> String {
 }
 
 fn encode_virtual_path(path: &str, codec: TextCodec) -> Vec<u8> {
-    if codec == TextCodec::Utf8 {
+    if codec == TextCodec {
         path.as_bytes().to_vec()
     } else {
         codec.encode_lossy(path)
@@ -169,8 +162,7 @@ fn child_key(parent: &LookupKey, name: &[u8]) -> CliResult<LookupKey> {
         raw.push(b'/');
     }
     raw.extend_from_slice(name);
-    LookupKey::new(&raw, PathCodec::Cp932)
-        .map_err(|error| Failure::runtime(format!("failed to build virtual path: {error}")))
+    LookupKey::new(&raw, PathCodec).map_err(|error| Failure::runtime(format!("failed to build virtual path: {error}")))
 }
 
 fn list_target_name(name: &[u8], codec: TextCodec) -> CliResult<String> {

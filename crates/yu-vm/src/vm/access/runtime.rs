@@ -1,10 +1,13 @@
 use std::collections::BTreeMap;
 
 use crate::vm::AotStats;
-use crate::vm::NativeProfile;
 use crate::vm::Vm;
 
 impl Vm {
+    pub fn set_pump_cap(&mut self, cap: Option<usize>) {
+        self.scheduler.set_pump_cap(cap);
+    }
+
     pub(crate) fn menu_code(&self) -> i64 {
         self.menu_code
     }
@@ -83,14 +86,6 @@ impl Vm {
 
     pub fn aot_stats(&self) -> AotStats {
         self.aot_stats
-    }
-
-    pub fn set_native_profile(&mut self, enabled: bool) {
-        self.native_profile = enabled.then(Box::default);
-    }
-
-    pub fn take_native_profile(&mut self) -> Option<NativeProfile> {
-        self.native_profile.as_deref_mut().map(std::mem::take)
     }
 
     pub fn command_hits(&self) -> &[u64] {

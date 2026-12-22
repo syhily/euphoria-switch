@@ -278,8 +278,6 @@ impl Engine {
         self.last_preload_errors = 0;
         self.prefetch_scripts.clear();
         self.prefetch_scripts_scratch.clear();
-        self.tick_history.clear();
-        self.render_history.clear();
         self.events_drained = 0;
         self.sound_diags.clear();
         self.frame_diag_totals.clear();
@@ -304,9 +302,6 @@ impl Engine {
             ct.set_tunnel(display.tunnel);
         }
         self.vm = Some(vm);
-        if self.graphics_profile.take().is_some() {
-            self.enable_graphics_profile();
-        }
         connect_command_text(&mut state.borrow_mut(), self.command_text.clone());
         self.renderer
             .textures_mut()

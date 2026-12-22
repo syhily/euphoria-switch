@@ -10,7 +10,7 @@ use yu_vfs::missing;
 use yu_vfs::mount::Mount;
 
 fn mem(files: &[(&[u8], &[u8])]) -> Box<dyn DataSource> {
-    let mut source = MemSource::new(Codec::Cp932);
+    let mut source = MemSource::new(Codec);
     for (path, bytes) in files {
         source.insert(path, bytes.to_vec()).unwrap();
     }
@@ -19,14 +19,14 @@ fn mem(files: &[(&[u8], &[u8])]) -> Box<dyn DataSource> {
 
 #[test]
 fn later_source_overrides_earlier() {
-    let mut mount = Mount::new(Codec::Cp932);
+    let mut mount = Mount::new(Codec);
     mount.push(mem(&[(b"a.txt", b"base"), (b"only_base.txt", b"b")]));
     mount.push(mem(&[(b"a.txt", b"update"), (b"only_update.txt", b"u")]));
 
     assert_eq!(mount.open_path(b"a.txt").unwrap(), b"update");
     assert_eq!(mount.open_path(b"only_base.txt").unwrap(), b"b");
     assert_eq!(mount.open_path(b"only_update.txt").unwrap(), b"u");
-    let key = LookupKey::new(b"a.txt", Codec::Cp932).unwrap();
+    let key = LookupKey::new(b"a.txt", Codec).unwrap();
     assert_eq!(mount.open_range(&key, 1, 3).unwrap(), b"pda");
     assert_eq!(mount.file_len(&key), Some(6));
 
@@ -62,15 +62,15 @@ fn open_prefix_uses_source_prefix_path() {
         }
     }
 
-    let mut mount = Mount::new(Codec::Cp932);
+    let mut mount = Mount::new(Codec);
     mount.push(Box::new(PrefixSource));
-    let key = LookupKey::new(b"asset.bin", Codec::Cp932).unwrap();
+    let key = LookupKey::new(b"asset.bin", Codec).unwrap();
     assert_eq!(mount.open_prefix(&key, 4).unwrap(), b"pref");
 }
 
 #[test]
 fn missing_uses_recoverable_code() {
-    let mut mount = Mount::new(Codec::Cp932);
+    let mut mount = Mount::new(Codec);
     mount.push(mem(&[(b"a.txt", b"a")]));
     let diag = mount.open_path(b"nope.txt").unwrap_err();
     assert_eq!(diag.code, yu_diag::code::vfs::MISSING);
@@ -79,10 +79,10 @@ fn missing_uses_recoverable_code() {
 
 #[test]
 fn upper_file_shadows_lower_directory() {
-    let mut mount = Mount::new(Codec::Cp932);
+    let mut mount = Mount::new(Codec);
     mount.push(mem(&[(b"a/b.txt", b"inner")]));
     mount.push(mem(&[(b"a", b"file")]));
-    let a = LookupKey::new(b"a", Codec::Cp932).unwrap();
+    let a = LookupKey::new(b"a", Codec).unwrap();
     let diag = mount.list(&a).unwrap_err();
     assert_eq!(diag.code, yu_diag::code::vfs::NOT_DIR);
     assert_eq!(mount.open_path(b"a").unwrap(), b"file");
@@ -90,10 +90,10 @@ fn upper_file_shadows_lower_directory() {
 
 #[test]
 fn upper_directory_shadows_lower_file() {
-    let mut mount = Mount::new(Codec::Cp932);
+    let mut mount = Mount::new(Codec);
     mount.push(mem(&[(b"a", b"file")]));
     mount.push(mem(&[(b"a/b.txt", b"inner")]));
-    let a = LookupKey::new(b"a", Codec::Cp932).unwrap();
+    let a = LookupKey::new(b"a", Codec).unwrap();
     let entries = mount.list(&a).unwrap();
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].name, b"b.txt");

@@ -26,25 +26,6 @@ pub fn last_component(key: &[u8], codec: Codec) -> &[u8] {
     &key[start..]
 }
 
-pub(super) fn split_dir_name(key: &[u8], codec: Codec) -> (&[u8], &[u8]) {
-    let name = last_component(key, codec);
-    let dir_len = key.len() - name.len();
-    (&key[..dir_len], name)
-}
-
-pub(super) fn strip_image_ext(text: &str) -> &str {
-    const EXTS: [&str; 10] = [
-        ".png", ".bmp", ".jpg", ".jpeg", ".gif", ".psb", ".ydg", ".jxl", ".qoi", ".avif",
-    ];
-    let bytes = text.as_bytes();
-    for ext in EXTS {
-        if bytes.len() > ext.len() && bytes[bytes.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes()) {
-            return &text[..bytes.len() - ext.len()];
-        }
-    }
-    text
-}
-
 pub(super) fn ends_with_ascii_ci(name: &[u8], suffix: &[u8]) -> bool {
     name.len() >= suffix.len() && name[name.len() - suffix.len()..].eq_ignore_ascii_case(suffix)
 }

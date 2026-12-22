@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use crate::task::ChainReport;
 use crate::task::Effect;
 use crate::task::ProgramExit;
@@ -44,12 +42,7 @@ pub(super) fn pump_node(
             }
         };
         let budget = cap.map_or(usize::MAX, |c| c.saturating_sub(pumped));
-        let start = report.profile.as_ref().map(|_| Instant::now());
         let (ran, out) = exec.step_burst(&mut nodes[cur], budget);
-        if let (Some(p), Some(start)) = (&mut report.profile, start) {
-            p.execution += start.elapsed();
-            p.bursts += 1;
-        }
         let mut chain_changed = false;
         for effect in exec.drain_effects() {
             match effect {

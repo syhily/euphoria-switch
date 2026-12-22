@@ -5,7 +5,6 @@ use yu_format::script::scenario::UnitKind;
 use crate::translation::Pending;
 use crate::translation::PendingTarget;
 use crate::translation::TranslationReport;
-use crate::translation::entry_codec;
 use crate::translation::err;
 use crate::translation::split_name_segments;
 
@@ -62,7 +61,6 @@ pub(super) fn read_characters(
                 origin: format!("character {key} match"),
                 target: PendingTarget::Call { script_id, pc, arg: 0 },
                 text: display_raw.to_string(),
-                codec: entry_codec(item),
             });
         }
         if !shown.is_empty() {
@@ -70,7 +68,6 @@ pub(super) fn read_characters(
                 origin: format!("character {key} name"),
                 target: PendingTarget::Call { script_id, pc, arg: 1 },
                 text: shown,
-                codec: entry_codec(item),
             });
         }
         report.characters += 1;
@@ -119,7 +116,6 @@ pub(super) fn read_choices(
                 arg: u32::try_from(arg).map_err(|_| err(format!("choice {key}: arg out of u32 range")))?,
             },
             text: translation,
-            codec: entry_codec(item),
         });
         filled += 1;
     }
@@ -162,7 +158,6 @@ pub(super) fn read_literals(document: &Value, pending: &mut Vec<Pending>) -> Res
                 segment,
             },
             text: translation,
-            codec: entry_codec(item),
         });
     }
     Ok(())
@@ -204,7 +199,6 @@ pub(super) fn read_text(
                         pc: u32::try_from(pc).map_err(|_| err(format!("word {key}: pc out of u32 range")))?,
                     },
                     text: translation,
-                    codec: entry_codec(item),
                 });
             }
             "scenario" => {
@@ -248,7 +242,6 @@ pub(super) fn read_text(
                         macro_name,
                     },
                     text: translation,
-                    codec: entry_codec(item),
                 });
             }
             other => report

@@ -58,9 +58,9 @@ fn compressed_open_prefix_inflates_small_stored_chunk() {
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("prefix.ypf");
     std::fs::write(&path, &pack).unwrap();
-    let source = YpfSource::open(&path, Codec::Cp932).unwrap();
+    let source = YpfSource::open(&path, Codec).unwrap();
     source.reset_payload_bytes_read();
-    let key = LookupKey::new(b"cg/big.png", Codec::Cp932).unwrap();
+    let key = LookupKey::new(b"cg/big.png", Codec).unwrap();
     assert_eq!(source.open_prefix(&key, 64).unwrap(), raw[..64]);
     assert_eq!(source.payload_bytes_read(), 4096);
     assert!(source.payload_bytes_read() < compressed.len());
@@ -73,7 +73,7 @@ fn compressed_open_prefix_inflates_small_stored_chunk() {
     corrupt[hash_at..hash_at + 4].copy_from_slice(&0xdead_beefu32.to_le_bytes());
     let corrupt_path = dir.join("corrupt.ypf");
     std::fs::write(&corrupt_path, corrupt).unwrap();
-    let corrupt_source = YpfSource::open(&corrupt_path, Codec::Cp932).unwrap();
+    let corrupt_source = YpfSource::open(&corrupt_path, Codec).unwrap();
     let diag = corrupt_source.open_prefix(&key, raw.len()).unwrap_err();
     assert_eq!(diag.code, yu_diag::code::vfs::YPF_CHECKSUM);
     assert_eq!(corrupt_source.open_prefix(&key, 64).unwrap(), raw[..64]);

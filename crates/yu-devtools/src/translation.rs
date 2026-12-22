@@ -9,7 +9,6 @@ pub use load::compile_dir;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_format::Codec;
-use yu_format::json::Value;
 use yu_format::script::scenario::UnitKind;
 use yu_format::text::DisplayConfig;
 use yu_format::text::TunnelTable;
@@ -93,13 +92,6 @@ struct Pending {
     origin: String,
     target: PendingTarget,
     text: String,
-    codec: Option<Codec>,
-}
-
-fn entry_codec(item: &Value) -> Option<Codec> {
-    item.get("codec")
-        .and_then(Value::as_str)
-        .and_then(|name| Codec::from_name(name).ok())
 }
 
 fn split_name_segments(text: &str) -> (&str, &str) {
@@ -111,17 +103,13 @@ fn split_name_segments(text: &str) -> (&str, &str) {
 
 pub fn encode_text(
     text: &str,
-    codec: Codec,
     tunnel: Option<&TunnelTable>,
     origin: &str,
     report: &mut TranslationReport,
 ) -> Result<Vec<u8>, Diag> {
-    if codec == Codec::Utf8 {
-        return Ok(text.as_bytes().to_vec());
-    }
     let mut out = Vec::with_capacity(text.len());
     for ch in text.chars() {
-        if let Some(unit) = codec.encode_char(ch) {
+        if let Some(unit) = Codec.encode_char(ch) {
             if unit < 0x100 {
                 out.push(unit as u8);
             } else {
@@ -135,9 +123,8 @@ pub fn encode_text(
             continue;
         }
         let message = format!(
-            "{origin}: U+{:04X} ({ch:?}) cannot be encoded in {} or the tunnel table",
-            u32::from(ch),
-            codec.as_str()
+            "{origin}: U+{:04X} ({ch:?}) cannot be encoded in cp932 or the tunnel table",
+            u32::from(ch)
         );
         report.warnings.push(message.clone());
         return Err(err(message));

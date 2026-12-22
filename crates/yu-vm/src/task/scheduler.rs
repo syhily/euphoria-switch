@@ -1,8 +1,5 @@
-use std::time::Instant;
-
 use crate::task::ChainReport;
 use crate::task::PumpCtx;
-use crate::task::PumpProfile;
 use crate::task::TaskExecutor;
 use crate::task::TaskNode;
 use crate::task::TaskSeed;
@@ -17,7 +14,6 @@ pub struct Scheduler {
     pub(super) next_seq: u64,
     pub(super) extra_frame: bool,
     pub(super) pump_cap: Option<usize>,
-    pub(super) pump_profile: bool,
 }
 
 impl Default for Scheduler {
@@ -34,12 +30,7 @@ impl Scheduler {
             next_seq: 0,
             extra_frame: false,
             pump_cap: None,
-            pump_profile: false,
         }
-    }
-
-    pub fn set_pump_profile(&mut self, enabled: bool) {
-        self.pump_profile = enabled;
     }
 
     #[must_use]
@@ -108,10 +99,7 @@ impl Scheduler {
     }
 
     pub fn tick_frame(&mut self, exec: &mut dyn TaskExecutor, now_ms: u32) -> ChainReport {
-        let mut report = ChainReport {
-            profile: self.pump_profile.then(PumpProfile::default),
-            ..Default::default()
-        };
+        let mut report = ChainReport::default();
 
         self.frame = self.frame.wrapping_add(1);
         exec.begin_logical_frame(self.frame);
@@ -163,13 +151,7 @@ impl Scheduler {
                 continue;
             }
 
-            let start = report.profile.as_ref().map(|_| Instant::now());
             let blocked = waiting(&mut nodes[i], exec, now_ms);
-            if let (Some(p), Some(start)) = (&mut report.profile, start) {
-                p.wait_check += start.elapsed();
-                p.wait_checks += 1;
-                p.blocked += u64::from(blocked);
-            }
             if blocked {
                 continue;
             }

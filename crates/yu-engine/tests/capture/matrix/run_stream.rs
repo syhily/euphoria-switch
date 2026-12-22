@@ -84,7 +84,7 @@ impl Runner {
                 }),
             }]))
         });
-        let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+        let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec));
         for (i, key) in NAMES.iter().enumerate() {
             gfx.set_asset_size(
                 key,

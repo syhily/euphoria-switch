@@ -12,11 +12,11 @@ use yu_format::script::ystb;
 use yu_vfs::LookupKey;
 
 fn cp932(bytes: &[u8]) -> String {
-    TextCodec::Cp932.decode_lossy(bytes).0.into_iter().collect()
+    TextCodec.decode_lossy(bytes).0.into_iter().collect()
 }
 
 fn read(source: &dyn yu_vfs::DataSource, path: &str) -> Vec<u8> {
-    let key = LookupKey::new(path.as_bytes(), Codec::Cp932).expect("key");
+    let key = LookupKey::new(path.as_bytes(), Codec).expect("key");
     source.open(&key).unwrap_or_else(|e| panic!("open {path}: {e:?}"))
 }
 
@@ -117,7 +117,7 @@ fn main() {
     let path = format!("ysbin/yst{script_id:05}.ybn");
     let bytes = read(source.as_ref(), &path);
     let segs = ystb::Segments::decrypt_with_table(&bytes, &key, &ysc, path.as_bytes()).expect("decrypt");
-    let script = ystb::decode(&segs, script_id, &ysc, TextCodec::Cp932, path.as_bytes()).expect("decode");
+    let script = ystb::decode(&segs, script_id, &ysc, TextCodec, path.as_bytes()).expect("decode");
 
     let mut labels: BTreeMap<u32, Vec<String>> = BTreeMap::new();
     for entry in &ysl.entries {

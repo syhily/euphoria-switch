@@ -289,36 +289,25 @@ impl Vm {
             }
         };
 
-        self.prof.varact_bytes = self.prof.varact_bytes.saturating_add(bytes.len() as u64);
         let out = if flag_slot(flags, plan.copy_slot) || flag_slot(flags, plan.cut_slot) {
             let pos = slot_num(flags, plan.pos_slot).max(1) as usize;
             let len = slot_num(flags, plan.length_slot).max(0) as usize;
             if flag_slot(flags, plan.copy_slot) {
-                self.prof.varact_ops[0] = self.prof.varact_ops[0].saturating_add(1);
                 copy_chars(bytes, pos, len, codec)
             } else {
-                self.prof.varact_ops[1] = self.prof.varact_ops[1].saturating_add(1);
                 cut_chars(bytes, pos, len, codec)
             }
         } else if flag_slot(flags, plan.upper_slot) {
-            self.prof.varact_ops[2] = self.prof.varact_ops[2].saturating_add(1);
             ascii_case(bytes, true, codec)
         } else if flag_slot(flags, plan.upper2_slot) {
-            self.prof.varact_ops[3] = self.prof.varact_ops[3].saturating_add(1);
             fullwidth_case(bytes, true, codec)
         } else if flag_slot(flags, plan.lower_slot) {
-            self.prof.varact_ops[4] = self.prof.varact_ops[4].saturating_add(1);
             ascii_case(bytes, false, codec)
         } else if flag_slot(flags, plan.lower2_slot) {
-            self.prof.varact_ops[5] = self.prof.varact_ops[5].saturating_add(1);
             fullwidth_case(bytes, false, codec)
         } else if flag_slot(flags, plan.hantozen_slot) {
-            self.prof.varact_ops[6] = self.prof.varact_ops[6].saturating_add(1);
-
             crate::case_tables::hantozen_with(bytes, codec)
         } else if flag_slot(flags, plan.zentohan_slot) {
-            self.prof.varact_ops[7] = self.prof.varact_ops[7].saturating_add(1);
-
             crate::case_tables::zentohan_with(bytes, codec)
         } else {
             return Err(diag::unimplemented(

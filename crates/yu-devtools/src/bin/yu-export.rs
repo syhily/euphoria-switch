@@ -5,7 +5,6 @@ use std::path::PathBuf;
 
 use yu_devtools::export::ExportFormat;
 use yu_devtools::export::ExportOptions;
-use yu_devtools::export::TextCodecChoice;
 use yu_devtools::export::TextProfile;
 use yu_engine::project::Project;
 
@@ -48,11 +47,10 @@ fn run() -> Result<(), String> {
     let mut argv = std::env::args_os();
     let program = argv.next().unwrap_or_default();
     let usage = format!(
-        "usage: {} <game-dir> <output-dir> [--text-codec auto|cp932|gbk|big5|cp949|cp1252|utf8] [--format csv|translate-json] [--data PATH] [--script-key HEX|auto] [--no-literals] [--text-profile PATH]",
+        "usage: {} <game-dir> <output-dir> [--format csv|translate-json] [--data PATH] [--script-key HEX|auto] [--no-literals] [--text-profile PATH]",
         program.to_string_lossy()
     );
     let mut positionals: Vec<PathBuf> = Vec::new();
-    let mut text_codec = TextCodecChoice::Auto;
     let mut format = ExportFormat::TranslateJson;
     let mut data_override: Option<PathBuf> = None;
     let mut script_key: Option<[u8; 4]> = Some([0x78, 0x1b, 0x73, 0x30]);
@@ -62,12 +60,6 @@ fn run() -> Result<(), String> {
     while let Some(arg) = argv.next() {
         let token = arg.to_string_lossy();
         match token.as_ref() {
-            "--text-codec" => {
-                let Some(value) = argv.next() else {
-                    return Err("--text-codec requires a value".into());
-                };
-                text_codec = TextCodecChoice::parse(&value.to_string_lossy())?;
-            }
             "--format" => {
                 let Some(value) = argv.next() else {
                     return Err("--format requires a value".into());
@@ -114,7 +106,6 @@ fn run() -> Result<(), String> {
         let options = ExportOptions {
             format,
             script_key,
-            text_codec,
             include_literals,
             text_profile,
             ..ExportOptions::default()

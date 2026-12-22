@@ -147,7 +147,7 @@ fn deferred_composite_cases(runner: &mut Runner) {
             }
             assert!(source.upgrade().is_some(), "hidden frame forced composition");
             if read {
-                let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+                let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec));
                 let expected = model.layers[2].as_ref().unwrap();
                 assert_eq!(&capture.capture(&gfx, b"C").unwrap().unwrap().rgba, expected);
                 assert_eq!(frozen.pending_depth(), 0);

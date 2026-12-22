@@ -1,10 +1,7 @@
 use yu_model::expr::Evaluator;
 use yu_model::expr::IndexExpr;
 use yu_model::expr::decode;
-use yu_model::expr::decode_string_literal;
-use yu_model::expr::decode_string_literal_with;
 use yu_model::expr::lvalue_plan;
-use yu_model::expr::scan_literal_term;
 use yu_model::expr::simple_expr;
 use yu_model::value::Value;
 use yu_model::value::VarRef;
@@ -201,84 +198,6 @@ fn lvalue_plan_matches_hot_array_assignment() {
         .expect("eval generic");
     assert_eq!(lv, lv_generic);
     assert_eq!(lv.indices.as_slice(), &[4, 5]);
-}
-
-#[test]
-fn lvalue_plan_falls_back_on_reference_index() {
-    let raw = [
-        0x56, 3, 0, 0x40, 0x10, 0x00, 0x56, 3, 0, 0x40, 0x11, 0x00, 0x29, 1, 0, 0,
-    ];
-    let instrs = decode(&raw).expect("decode");
-    assert!(lvalue_plan(&instrs).is_none());
-}
-
-#[test]
-fn string_literal_tolerates_stale_operand_len() {
-    let raw = [0x4d, 0x0c, 0x00, 0x22, b'a', 0x22];
-    let instrs = decode(&raw).expect("stale len accepted");
-    assert_eq!(instrs.len(), 1);
-    assert_eq!(instrs[0].op, 0x4d);
-    assert_eq!(instrs[0].payload, b"\"a\"");
-    assert_eq!(decode_string_literal(&instrs[0].payload).unwrap(), b"a".to_vec());
-}
-
-#[test]
-fn string_literal_still_requires_terminator_in_window() {
-    let raw = [0x4d, 0x0c, 0x00, 0x22, b'a'];
-    assert!(decode(&raw).is_err());
-}
-
-#[test]
-fn string_literal_scans_lead_bytes_with_active_codec() {
-    let raw = [0x22, 0xa1, 0x69, 0xc5, 0x40, 0xa4, 0x68, 0xa1, 0x6a, 0x22];
-    let out = decode_string_literal_with(&raw, yu_format::Codec::Big5).expect("big5 literal");
-    assert_eq!(out, raw[1..9].to_vec());
-}
-
-#[test]
-fn lead_followed_by_term_is_single_byte_not_a_pair() {
-    let raw = [0x22, 0xde, 0x22];
-    let out = decode_string_literal_with(&raw, yu_format::Codec::Big5).expect("the delimiter must close");
-    assert_eq!(out, vec![0xde]);
-
-    let raw = [0x22, 0xc5, 0x40, 0x22];
-    let out = decode_string_literal_with(&raw, yu_format::Codec::Big5).expect("valid pair");
-    assert_eq!(out, vec![0xc5, 0x40]);
-}
-
-#[test]
-fn scan_literal_term_stops_at_quote_after_invalid_trail() {
-    let window = [0x22u8, 0xde, 0x22];
-    let found = scan_literal_term(&window, &[], 1, 0x22, window.len(), yu_format::Codec::Big5);
-    assert_eq!(found, Some(2));
-
-    let window = [0x22u8, 0xc5, 0x40, 0x22];
-    let found = scan_literal_term(&window, &[], 1, 0x22, window.len(), yu_format::Codec::Big5);
-    assert_eq!(found, Some(3));
-
-    let window = [0x22u8, 0x5c, 0x22, 0x5c, 0x22, 0x22];
-    let found = scan_literal_term(&window, &[], 1, 0x22, window.len(), yu_format::Codec::Big5);
-    assert_eq!(found, Some(5));
-}
-
-#[test]
-fn terminator_wins_over_escape_backslash() {
-    let raw = [0x22u8, 0x5c, 0x22];
-    let out = decode_string_literal_with(&raw, yu_format::Codec::Big5).expect("backslash literal");
-    assert_eq!(out, vec![0x5c]);
-    let out = decode_string_literal_with(&raw, yu_format::Codec::Cp932).expect("cp932 too");
-    assert_eq!(out, vec![0x5c]);
-
-    let raw = [0x22u8, 0x5c, 0x22, 0x22];
-    let out = decode_string_literal_with(&raw, yu_format::Codec::Big5).expect("escaped quote");
-    assert_eq!(out, vec![0x22]);
-    let raw = [0x22u8, 0x5c, 0x22, 0x5c, 0x22, 0x22];
-    let out = decode_string_literal_with(&raw, yu_format::Codec::Big5).expect("two escaped quotes");
-    assert_eq!(out, vec![0x22, 0x22]);
-
-    let raw = b"\"a\\nb\"";
-    let out = decode_string_literal_with(raw, yu_format::Codec::Cp932).expect("newline escape");
-    assert_eq!(out, vec![b'a', 0x0a, b'b']);
 }
 
 #[test]

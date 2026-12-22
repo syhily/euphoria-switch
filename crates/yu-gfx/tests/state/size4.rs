@@ -140,7 +140,7 @@ fn diagnostic_cache_and_extra_image_diagnostics_remain_sorted() {
         .push_back(TextDraw {
             target: id,
             bytes: vec![b'A'],
-            codec: yu_format::Codec::Cp932,
+            codec: yu_format::Codec,
             x: 0,
             y: 0,
             style: TextStyle::default(),

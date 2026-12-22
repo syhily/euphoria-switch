@@ -36,10 +36,10 @@ fn fixture() -> (Option<yu_render::wgpu::WgpuRenderer>, GfxState) {
     let b_rgba: Vec<u8> = (0..16u8)
         .flat_map(|i| [240 - i * 10, i * 9 + 30, i * 3 + 20, 180])
         .collect();
-    let mut source = MemSource::new(Codec::Cp932);
+    let mut source = MemSource::new(Codec);
     source.insert(b"a.png", encode_png(4, 4, &a_rgba)).unwrap();
     source.insert(b"b.png", encode_png(4, 4, &b_rgba)).unwrap();
-    let textures = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
+    let textures = TextureStore::new(Box::new(source), Codec, vec![yu_gfx::ImageFormat::Png]);
     let renderer = yu_render::wgpu::WgpuRenderer::new_with_context(textures, ctx).ok();
 
     let mut state = empty_state();

@@ -60,7 +60,7 @@ pub(super) fn rectpaint_coordinates_clamp_to_last_source_pixel() {
     ] {
         gfx.on_event(&ev);
     }
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
     assert_eq!(
         capture.capture(&gfx, b"page").unwrap().unwrap().rgba,
         [PAPER, PAPER, OTHER, PAPER].concat()
@@ -148,7 +148,7 @@ pub(super) fn frozen_group_versions(kind: &str, visible: bool) -> (CompositorFra
     ] {
         gfx.on_event(&ev);
     }
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
     let mut check = |name: &[u8], expected: Vec<u8>| {
         let layer = gfx.layer(&yu_gfx::path::normalize(name, None, false).path).unwrap();
         let TextureRef::Snapshot(id) = layer.texture else {

@@ -65,11 +65,7 @@ impl TextState {
     pub(crate) fn draw_current(&mut self) -> bool {
         let idx = self.reveal_flags;
 
-        let len = if self.codec == yu_format::Codec::Utf8 {
-            self.codec.unit_len_at(&self.bytes, self.reveal_bytes).max(1)
-        } else {
-            1 + usize::from(self.flags[idx] == flag::FULL)
-        };
+        let len = 1 + usize::from(self.flags[idx] == flag::FULL);
         self.draw_span(len, idx)
     }
 }

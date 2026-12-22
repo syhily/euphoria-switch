@@ -97,7 +97,7 @@ pub fn walk_files(
 }
 
 pub fn display_name(bytes: &[u8]) -> String {
-    yu_format::Codec::Cp932.decode_lossy(bytes).0.into_iter().collect()
+    yu_format::Codec.decode_lossy(bytes).0.into_iter().collect()
 }
 
 pub fn is_scenario_dir(name: &str) -> bool {

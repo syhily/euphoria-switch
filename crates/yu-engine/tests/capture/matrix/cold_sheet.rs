@@ -112,7 +112,7 @@ pub(super) fn cold_sheet_cases(runner: &mut Runner) {
         assert_eq!(cell.canvas(), SizeU32 { width: 2, height: 1 });
         drop(cell);
         let expected = [110, 180, 253, 255, 6, 36, 253, 255].to_vec();
-        let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+        let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec));
         assert_eq!(capture.capture(&gfx, b"B").unwrap().unwrap().rgba, expected);
         apply(&mut gfx, Canvas(2, (3, 3)));
         apply(&mut gfx, CellDraw(1, 2, attrs, 1, 0));
@@ -138,13 +138,10 @@ pub(super) fn cold_sheet_cases(runner: &mut Runner) {
 }
 
 fn invalid_sheet(gfx: &mut GfxState) -> SharedCapture {
-    let mut source = MemSource::new(Codec::Cp932);
+    let mut source = MemSource::new(Codec);
     source.insert(b"A.png", b"invalid png".to_vec()).unwrap();
-    let store = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
-    let bridge = SharedCapture(Rc::new(RefCell::new(GfxCapture::new(
-        store,
-        SharedMem::new(Codec::Cp932),
-    ))));
+    let store = TextureStore::new(Box::new(source), Codec, vec![yu_gfx::ImageFormat::Png]);
+    let bridge = SharedCapture(Rc::new(RefCell::new(GfxCapture::new(store, SharedMem::new(Codec)))));
     bridge.connect_glyph_loader(gfx);
     bridge
 }
@@ -195,7 +192,7 @@ fn failed_meido_does_not_replay_on_rebound_pixels() {
             Render,
         ],
     );
-    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec));
     assert_eq!(capture.capture(&gfx, b"B").unwrap().unwrap().rgba, PAPER.repeat(9));
     assert_eq!(capture.capture(&gfx, b"C").unwrap().unwrap().rgba, [110, 180, 253, 255]);
     assert!(gfx.images().is_empty() && gfx.copies().is_empty());
@@ -222,7 +219,7 @@ fn cold_sheet_failure_preserves_target_until_rebind() {
             .iter()
             .any(|d| d.code == yu_gfx::error::code::COPY_SOURCE_GONE)
     );
-    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec));
     assert_eq!(capture.capture(&gfx, b"B").unwrap().unwrap().rgba, PAPER.repeat(9));
     bridge
         .0

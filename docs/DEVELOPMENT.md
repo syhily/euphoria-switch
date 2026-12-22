@@ -228,61 +228,6 @@ and `yu-sound` mirror the shared crates above; libnx OS bindings live in `switch
 The NSP build runs `shader-dksh-check` (`backend-wgpu` feature) to verify that committed set ([UAM.md](UAM.md));
 `switch/` links `yu-shader` (for GLSL generation) and loads the precompiled `.dksh` files.
 
-## Performance suite
-
-`euphoria-perf` (`crates/yu-devtools/src/bin/euphoria-perf.rs`, driving `yu_devtools::perf` in
-`crates/yu-devtools/src/perf/`) runs 16 real-data scenarios (`--list` prints them):
-`boot-title`, `title-config`, `dialogue`, `s139-sprites`, `log-scale`, `save-storm`, `movie`,
-`menu-config`, `save-page`, `load-page`, `qsave-qload`, `log-page`, `cgmode`, `hover-buttons`,
-`full-run`, and `idle`.
-
-```bash
-cargo build --profile fast -p yu-devtools --bin euphoria-perf
-./target/fast/euphoria-perf game                                # default scenarios
-./target/fast/euphoria-perf game --long                         # add a 3000-frame story scan
-./target/fast/euphoria-perf game --scenario s139-sprites --shots
-./target/fast/euphoria-perf game --vm-profile                   # per-command cost
-./target/fast/euphoria-perf game --gpu --render-profile --scenario title-config,menu-config
-./target/fast/euphoria-perf game --baseline target/perf/baseline.json
-```
-
-Other flags (`crates/yu-devtools/src/perf/options.rs`): `--unfused`, `--pump-cap <n>`, `--native-profile`,
-`--aot-profile`, `--graphics-profile`, `--strict`, `--clock HH:MM:SS`, `--out <dir>`,
-`--save-baseline <file>`, `--fail-on never|critical|warn`. `--native-profile` conflicts with
-`--vm-profile` and `--aot-profile` because command tracing disables native dispatch.
-
-`euphoria-perf` sets the script clock to `2026-11-12 12:34:20` for repeatable menu and save timestamp
-formatting (`--clock` changes the time on that date). Frame timings use the host monotonic clock.
-
-In each scenario's `report.json` entry (written under `--out`, default `target/perf`):
-
-- `logical_commands = native + archived + runtime + generic + unbound` counts every executed command
-  (`AotStats::logical_commands` in `crates/yu-vm/src/vm/frames.rs`); `scheduled_commands` sums per-step
-  `commands` counts reported by the engine's frame report (`crates/yu-devtools/src/perf/report/scenario.rs`).
-- `aot_commands` is `AotStats.native` (commands executed inside emitted native blocks, i.e. native-chain
-  commands not lowered to inline Plan ops or inline runtime handlers); `archived_commands` is
-  `AotStats.archived` (commands executed from a compiled/archive `Plan`, both inline inside native chains
-  via `inline_planned_count` in `crates/yu-vm/src/vm/plan/aot/native.rs` and via `record_planned` in
-  `crates/yu-vm/src/vm/step.rs` when `from_archive` is set). `aot_blocks` and `aot_chains` count native
-  blocks and runs of consecutive blocks. Report `aot_commands + archived_commands` when measuring total
-  lowered coverage, since most plan-inlined commands sit in `archived`.
-- `generic_commands` (`step_generic`), `unbound_commands` (`Plan` ops counted by `record_planned` when
-  `from_archive` is false), `runtime_commands` (unlowered commands dispatched through `bound_runtime`
-  outside the inline native-chain list, `crates/yu-vm/src/vm/step.rs` `step_one_fast`), and `lowered_scripts`
-  (scripts lowered locally instead of loaded from the AOT archive — when `cfg(yu_aot)` is off, or when
-  `aot::load` returns `None` under `cfg(yu_aot)` because `data_loose` is set, the archive ABI mismatches,
-  or script bytes/digests do not match; `crates/yu-vm/src/vm/plan/script/lower.rs` `compile_script`,
-  `crates/yu-vm/src/vm/plan/aot/chain.rs` `load`) expose remaining non-native or non-archive execution.
-  Run with `--unfused` to route commands through the unfused/interpreter path (`fast_mode` disabled in
-  `crates/yu-vm/src/vm/task_executor.rs`) and compare `opcode_hits`, diagnostics, and screenshots.
-- With `--gpu`, each step records `rendered_frames` plus `peak_render` (slowest `render_ms` among rendered
-  frames with phase data) and `peak_submit` (largest `submit_us`, excluding readback, among samples with
-  `submit_us > 0`) in `crates/yu-devtools/src/perf/stats.rs`. `mean_render_phases_ms` averages
-  `[plan, encode, submit + readback, tail]` in ms over all ticks of the step (`n = frames`, so non-rendered
-  ticks count as zero). `--render-profile` enables per-`COPY` timing (`apply_copy_us` alongside
-  `image_and_copy_us` in `crates/yu-devtools/src/perf/report/step.rs`); submit and readback measure host
-  time including waits.
-
 ## Switch smoke
 
 Build the NSP ([BUILD.md](BUILD.md)) and run the [hardware check](UAM.md#hardware-check) on the console

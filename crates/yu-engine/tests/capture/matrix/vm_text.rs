@@ -203,7 +203,7 @@ pub(super) fn run(unfused: bool, gpu: bool) {
     vm.install_script_file(id, Box::new(file));
     vm.set_graphics_host(Box::new(GfxHost::new(gfx.clone())));
     assert!(vm.debug_jump_task(yu_vm::task::MAIN_TASK_ID, id, 0).unwrap());
-    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec));
     let mut runner = Runner::new(gpu);
     runner.reset_renderers();
     let pages = [

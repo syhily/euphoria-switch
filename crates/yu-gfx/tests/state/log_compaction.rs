@@ -219,7 +219,7 @@ fn cross_layer_scale_freezes_hidden_source_text_at_command_time() {
     let draw = TextDraw {
         target: source.clone(),
         bytes: b"A".to_vec(),
-        codec: yu_format::Codec::Cp932,
+        codec: yu_format::Codec,
         x: 0,
         y: 0,
         style: TextStyle::default(),

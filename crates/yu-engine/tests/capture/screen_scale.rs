@@ -95,9 +95,9 @@ pub(super) fn gpu_screen_blend_pixels() {
                 let encoded = crate::blend_pixels::png(4, 1, &pixels.rgba, flag7e);
                 let frame = patch_frame(4, 1, file, mode, layer_alpha, yu_gfx::FilterMode::Point);
                 let make_store = || {
-                    let mut source = MemSource::new(Codec::Cp932);
+                    let mut source = MemSource::new(Codec);
                     source.insert(file, encoded.clone()).unwrap();
-                    let mut store = TextureStore::new(Box::new(source), Codec::Cp932, Vec::new());
+                    let mut store = TextureStore::new(Box::new(source), Codec, Vec::new());
                     store.resolve(file).unwrap();
                     store
                 };

@@ -3,7 +3,6 @@
 pub mod error;
 pub mod frame;
 pub mod host;
-pub mod json;
 pub mod layer;
 pub mod op;
 pub mod pass;

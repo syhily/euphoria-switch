@@ -30,7 +30,7 @@ impl TextComposer {
             .as_ref()?
             .source()
             .find_family_prefer(name, yu_font::FaceOrigin::Embedded)?;
-        yu_format::Codec::Cp932
+        yu_format::Codec
             .encode(name, b"fontlist")
             .ok()
             .filter(|bytes| !bytes.is_empty())

@@ -88,7 +88,7 @@ pub(super) fn empty_visible_group_covers_its_parent_with_black() {
         .map(|px| std::array::from_fn(|c| px[c] as u8))
         .collect();
     let table = screen_copy_table();
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
     store.insert_rgba(b"gray", 2, 2, [100, 100, 100, 255].repeat(4));
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(2, 2)));
     gfx.set_resident_assets(store.resident_assets());

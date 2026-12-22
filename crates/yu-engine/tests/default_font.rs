@@ -49,7 +49,6 @@ fn real_game_script_default_font_literal_maps_to_host_family() {
         let cfg = BootConfig {
             entry_label: "ES.GAMEMAIN.DEFINE".to_string(),
             script_key: key,
-            yscf_lenient: true,
             ..BootConfig::default()
         };
         let mut vm = Vm::boot(project.open_source().unwrap(), cfg).expect("boot vm 129");
@@ -66,7 +65,7 @@ fn real_game_script_default_font_literal_maps_to_host_family() {
             .read_str(VarRef::new(VarSpace::Dollar, 0x472), &[36, 11])
             .unwrap()
             .unwrap();
-        Codec::Cp932.decode_lossy(bytes).0.into_iter().collect()
+        Codec.decode_lossy(bytes).0.into_iter().collect()
     };
 
     assert_eq!(run(false), "ＭＳ ゴシック");

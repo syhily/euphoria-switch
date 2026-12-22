@@ -96,7 +96,7 @@ pub(super) fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
     let draw = yu_gfx::TextDraw {
         target: yu_gfx::path::normalize(b"src", None, false).path,
         bytes: b"AB".to_vec(),
-        codec: yu_format::Codec::Cp932,
+        codec: yu_format::Codec,
         x: 0,
         y: 0,
         set: 0,
@@ -113,7 +113,7 @@ pub(super) fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
     assert_eq!((stats.glyphs, stats.missing), (2, 0));
     let expected = expected.unwrap().rgba;
     assert_ne!(expected, base.rgba);
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
     assert!(gfx.copies().is_empty() && gfx.frame().text_draws.is_empty());
     assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
     for ev in [fill(), VmEvent::FrameEnd { frame: 1 }, VmEvent::FrameStart { frame: 2 }] {

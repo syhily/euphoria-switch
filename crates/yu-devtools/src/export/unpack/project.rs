@@ -26,7 +26,7 @@ use crate::export::unpack::write_file::write_file;
 pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<UnpackReport> {
     let source = project.open_source()?;
     let encoded = encode_virtual_path(&options.path, options.name_codec);
-    let key = LookupKey::new(&encoded, PathCodec::Cp932)
+    let key = LookupKey::new(&encoded, PathCodec)
         .map_err(|error| Failure::runtime(format!("invalid virtual path `{}`: {error}", options.path)))?;
 
     if let Some(out) = options.out_dir.as_deref() {

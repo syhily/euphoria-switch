@@ -15,11 +15,7 @@ use yu_render::wgpu::WgpuRenderer;
 use yu_vfs::MemSource;
 
 pub(crate) fn try_test_renderer() -> Option<WgpuRenderer> {
-    try_test_renderer_with(TextureStore::new(
-        Box::new(MemSource::new(Codec::Cp932)),
-        Codec::Cp932,
-        Vec::new(),
-    ))
+    try_test_renderer_with(TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new()))
 }
 
 pub(crate) fn try_test_renderer_with(textures: TextureStore) -> Option<WgpuRenderer> {

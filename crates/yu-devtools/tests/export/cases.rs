@@ -1,5 +1,4 @@
 use yu_devtools::export::RubyMarkers;
-use yu_devtools::export::TextCodecChoice;
 use yu_devtools::export::TextProfile;
 use yu_devtools::export::clean_line;
 use yu_devtools::export::extract_macros;
@@ -40,14 +39,14 @@ fn scenario_splits_bare_and_inline_text() {
 #[test]
 fn literal_payload_splits_adjacent_quotes() {
     let payload = vec![b'M', 6, 0x00, 0x22, b'a', 0x22, 0x22, b'b', 0x22];
-    let segments = quoted_segments(yu_format::Codec::Cp932, &payload);
+    let segments = quoted_segments(yu_format::Codec, &payload);
     assert_eq!(segments, vec![&b"a"[..], &b"b"[..]]);
 }
 
 #[test]
 fn literal_payload_supports_backtick_and_single_quote() {
     let payload = vec![b'M', 0x06, 0x00, 0x60, b'a', 0x60, 0x27, b'b', 0x27];
-    let segments = quoted_segments(yu_format::Codec::Cp932, &payload);
+    let segments = quoted_segments(yu_format::Codec, &payload);
     assert_eq!(segments, vec![&b"a"[..], &b"b"[..]]);
 }
 
@@ -55,7 +54,7 @@ fn literal_payload_supports_backtick_and_single_quote() {
 fn gosub_arg_literals_keep_positions_for_empty_and_dynamic_params() {
     let mut args = Vec::new();
     let mut push = |text: &str| -> (u32, u32) {
-        let encoded = yu_format::Codec::Cp932.encode_lossy(text);
+        let encoded = yu_format::Codec.encode_lossy(text);
         let mut quoted = vec![b'"'];
         quoted.extend_from_slice(&encoded);
         quoted.push(b'"');
@@ -92,7 +91,7 @@ fn gosub_arg_literals_keep_positions_for_empty_and_dynamic_params() {
             window(4, dynamic_off),
         ],
     };
-    let params = group_arg_literals(&group, &args, yu_format::Codec::Cp932, None);
+    let params = group_arg_literals(&group, &args, yu_format::Codec, None);
     assert_eq!(
         params,
         vec![
@@ -111,10 +110,10 @@ fn text_quoted_segments_reads_script_quote_styles() {
 }
 
 #[test]
-fn text_profile_parses_mixed_codecs_and_markers() {
+fn text_profile_parses_cp932_and_markers() {
     let raw = r#"{
             "adapter": "eris",
-            "codec": "gbk",
+            "codec": "cp932",
             "script_codec": "cp932",
             "char_def": "script/UserDefine/キャラ名定義.txt",
             "text_define": "script/UserDefine/メイン定義.txt",
@@ -128,8 +127,8 @@ fn text_profile_parses_mixed_codecs_and_markers() {
     let value = json::parse(raw).unwrap();
     let profile = TextProfile::from_json(&value).unwrap();
     assert_eq!(profile.adapter.as_deref(), Some("eris"));
-    assert_eq!(profile.codec, Some(yu_format::Codec::Gbk));
-    assert_eq!(profile.script_codec, Some(yu_format::Codec::Cp932));
+    assert_eq!(profile.codec, Some(yu_format::Codec));
+    assert_eq!(profile.script_codec, Some(yu_format::Codec));
     assert_eq!(profile.name_api.as_deref(), Some("es.CHAR.NAME"));
     assert_eq!(profile.mark_api.as_deref(), Some("es.CHAR.NAME.MARK.SET"));
     assert_eq!(profile.match_arg, Some(0));
@@ -150,17 +149,4 @@ fn text_profile_parses_mixed_codecs_and_markers() {
 fn text_profile_rejects_invalid_codec() {
     let value = json::parse(r#"{"script_codec":"unknown"}"#).unwrap();
     assert!(TextProfile::from_json(&value).is_err());
-}
-
-#[test]
-fn text_codec_choice_parses() {
-    assert_eq!(
-        TextCodecChoice::parse("gbk").unwrap(),
-        TextCodecChoice::Fixed(yu_format::Codec::Gbk)
-    );
-
-    assert_eq!(
-        TextCodecChoice::parse("utf8").unwrap(),
-        TextCodecChoice::Fixed(yu_format::Codec::Utf8)
-    );
 }

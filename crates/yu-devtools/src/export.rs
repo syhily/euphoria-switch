@@ -3,7 +3,6 @@ mod output;
 mod profile;
 mod project;
 mod scenarios;
-mod text_codec;
 mod translate;
 pub mod unpack;
 
@@ -11,7 +10,6 @@ pub use profile::ExportFormat;
 pub use profile::ExportOptions;
 pub use profile::ExportReport;
 pub use profile::RubyMarkers;
-pub use profile::TextCodecChoice;
 pub use profile::TextProfile;
 pub use project::export_project;
 pub use scenarios::clean_line;
@@ -20,7 +18,6 @@ pub use scenarios::group_arg_literals;
 pub use scenarios::quoted_segments;
 pub use scenarios::split_leading_command;
 pub use scenarios::text_quoted_segments;
-use scenarios::window_payload;
 pub use translate::summary;
 use yu_engine::Failure;
 use yu_engine::project::CODEC;
@@ -29,8 +26,6 @@ use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
 
 const BOM: &[u8] = &[0xef, 0xbb, 0xbf];
-const AUTO_SAMPLE_BYTES: usize = 64 * 1024;
-const AUTO_SAMPLE_SCRIPTS: usize = 4;
 
 fn read_required(source: &dyn DataSource, path: &str, _origin: &[u8]) -> Result<Vec<u8>, Failure> {
     let key = LookupKey::new(path.as_bytes(), CODEC)
@@ -61,7 +56,7 @@ fn collect_scripts(source: &dyn DataSource) -> Result<Vec<u32>, Failure> {
         if !matches!(entry.kind, EntryKind::File) {
             continue;
         }
-        let name = yu_format::Codec::Cp932.decode_lossy(&entry.name).0;
+        let name = yu_format::Codec.decode_lossy(&entry.name).0;
         let name: String = name.into_iter().collect();
         let Some(digits) = name.strip_prefix("yst").and_then(|rest| rest.strip_suffix(".ybn")) else {
             continue;
@@ -76,34 +71,6 @@ fn collect_scripts(source: &dyn DataSource) -> Result<Vec<u32>, Failure> {
     ids.sort_unstable();
     ids.dedup();
     Ok(ids)
-}
-
-type TextCodecDecision = (yu_format::Codec, String, Option<(f64, f64)>);
-
-fn is_text_sample(bytes: &[u8]) -> bool {
-    let high = bytes.iter().filter(|b| **b >= 0x80).count();
-    high >= 4 && high * 100 >= bytes.len() * 30
-}
-
-fn samples_have_text(samples: &[Vec<u8>]) -> bool {
-    samples.iter().any(|sample| sample.iter().any(|b| *b >= 0x80))
-}
-
-fn trim_ascii(bytes: &[u8]) -> &[u8] {
-    let start = bytes
-        .iter()
-        .position(|b| !b.is_ascii_whitespace())
-        .unwrap_or(bytes.len());
-    let end = bytes
-        .iter()
-        .rposition(|b| !b.is_ascii_whitespace())
-        .map_or(start, |i| i + 1);
-    &bytes[start..end]
-}
-
-fn word_payload<'a>(group: &yu_format::script::ystb::Group, args: &'a [u8]) -> Option<&'a [u8]> {
-    let window = group.windows.first()?;
-    window_payload(&window.bytes, args)
 }
 
 const CHARACTER_HEADER: [&str; 8] = [

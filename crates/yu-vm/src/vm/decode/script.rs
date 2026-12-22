@@ -99,10 +99,6 @@ impl Vm {
             }
         };
         cmd.windows.clear();
-        let record_delimited = self.data_loose;
-        let window_codec = self.script_codec;
-
-        let mut stale_windows: Vec<(u8, u32, u32)> = Vec::new();
         for (window_index, rec) in script.group_windows(pc as usize).iter().enumerate() {
             let strict = script.window_payload(rec).ok_or_else(|| {
                 diag::fatal(
@@ -120,29 +116,7 @@ impl Vm {
                     .ok()
                     .map(Rc::<[yu_model::expr::RawInstr]>::from),
             };
-            let mut extended: Option<Vec<u8>> = None;
-            if record_delimited {
-                let retry = strict.first() == Some(&0x4d)
-                    && match &instrs {
-                        Some(_) => yu_model::expr::window_literal_unclosed(strict, window_codec),
-                        None => true,
-                    };
-                if retry
-                    && let Some((window, tail)) = script.window_payload_with_tail(rec)
-                    && let Some((records, new_len)) = yu_model::expr::decode_self_delimited(window, tail, window_codec)
-                {
-                    if new_len > window.len() {
-                        let start = rec.offset as usize;
-                        if let Some(bytes) = script.pool().get(start..start + new_len) {
-                            extended = Some(bytes.to_vec());
-                            stale_windows.push((rec.kind, rec.length, new_len as u32));
-                        }
-                    }
-                    instrs = Some(Rc::<[yu_model::expr::RawInstr]>::from(records));
-                }
-            }
-            let mut payload: &[u8] = extended.as_deref().unwrap_or(strict);
-
+            let mut payload = strict;
             let mut rewritten_payload: Option<Vec<u8>> = None;
             if let Some(entries) = literal_entries
                 .iter()
@@ -156,7 +130,7 @@ impl Vm {
                         bytes: &entry.bytes,
                     })
                     .collect();
-                match yu_format::script::literal::rewrite_payload(window_codec, payload, &replacements) {
+                match yu_format::script::literal::rewrite_payload(yu_format::Codec, payload, &replacements) {
                     Ok(result) => {
                         literal_applied += result.applied;
                         literal_missing += result.missing;
@@ -221,21 +195,6 @@ impl Vm {
         }
         for error in literal_errors {
             self.report(diag::verbose(code::rt::SCRIPT_ERROR, Boundary::Script, error));
-        }
-        for (kind, declared, actual) in stale_windows {
-            let key = (script_id, pc, u16::from(kind));
-            if self.window_payload_reported.insert(key) {
-                self.report(diag::verbose(
-                    code::rt::WINDOW_LENGTH_STALE,
-                    Boundary::Format,
-                    format!(
-                        "s{} pc={}: window argument {kind} has length={declared} smaller than the record's self-delimiting \
-                         {actual} bytes; padded by delimiter (localization/repack legacy metadata,\
-                         see DIV-RT-068)",
-                        script_id, pc
-                    ),
-                ));
-            }
         }
         Ok(())
     }

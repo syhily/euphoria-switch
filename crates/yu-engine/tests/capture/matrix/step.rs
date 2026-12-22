@@ -177,5 +177,5 @@ pub(super) fn check_report(report: &RenderReport) -> Result<(), Failure> {
 }
 
 pub(super) fn empty_store() -> TextureStore {
-    TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new())
+    TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new())
 }

@@ -333,12 +333,7 @@ fn sync_window_with_engine(window: &mut MacWindow, engine: &mut Engine, sync: &m
             }
         }
         let icon_bytes = sync.tray_icon_cache.as_ref().map(|(_, b)| b.as_slice());
-        let tip = yu_host::dialog::decode_dialog_text(
-            Codec::Cp932,
-            engine.text_tunnel().as_ref(),
-            &tray.name,
-            b"script-text",
-        );
+        let tip = yu_host::dialog::decode_dialog_text(Codec, engine.text_tunnel().as_ref(), &tray.name, b"script-text");
         window.sync_tray(true, &tip, &items, &|id| engine.menu_items_for(id), icon_bytes);
     } else if sync.last_tray_enabled {
         window.sync_tray(false, "", &[], &|_| Vec::new(), None);
@@ -480,7 +475,6 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
         gpu_context: Some(ctx.clone()),
         font_bytes: fonts,
         font,
-        font_lock: false,
         host_fonts_only: true,
         warm_text: true,
         save_root: Some(dirs.save_dir.clone()),
@@ -490,7 +484,6 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
             personal_path: Some(sys_root),
             project_path: None,
         },
-        math3d_position_scale: Some(1.28),
         yusub,
         subtitle_store,
         local_time: yu_engine::host_clock::local_now(),

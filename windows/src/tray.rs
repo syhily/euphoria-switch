@@ -411,7 +411,7 @@ fn wide_cp932_or_ascii(bytes: &[u8]) -> Vec<u16> {
 }
 
 fn cp932_to_string(bytes: &[u8]) -> String {
-    yu_format::Codec::Cp932
+    yu_format::Codec
         .decode(bytes, b"tray-menu")
         .unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned())
 }

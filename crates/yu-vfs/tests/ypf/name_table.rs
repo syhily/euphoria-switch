@@ -98,12 +98,12 @@ fn ypf_source_opens_474_pack_and_verifies_hashes() {
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("bn.ypf");
     std::fs::write(&path, &pack).unwrap();
-    let src = YpfSource::open(&path, Codec::Cp932).expect("open 474 pack");
+    let src = YpfSource::open(&path, Codec).expect("open 474 pack");
     assert_eq!(src.header().version, 474);
     assert_eq!(src.stats().parsed_entries, 2);
     assert_eq!(src.entries()[0].payload_hash, adler32(b"alpha"));
     assert_eq!(
-        src.open(&LookupKey::new(br"bg\b.png", Codec::Cp932).unwrap()).unwrap(),
+        src.open(&LookupKey::new(br"bg\b.png", Codec).unwrap()).unwrap(),
         b"beta"
     );
     let _ = std::fs::remove_dir_all(&dir);

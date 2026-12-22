@@ -16,17 +16,13 @@ use crate::screen_copy_table;
 
 #[test]
 pub(super) fn normal_runtime_prefetch_retries_deferred_image_op_without_preload() {
-    let source = SharedMem::new(Codec::Cp932);
+    let source = SharedMem::new(Codec);
     let tuning = yu_render::core::RenderTuning {
         prefetch: true,
         ..yu_render::core::RenderTuning::default()
     };
-    let mut store = TextureStore::new_with_tuning(
-        Box::new(source.clone()),
-        Codec::Cp932,
-        vec![yu_gfx::ImageFormat::Png],
-        tuning,
-    );
+    let mut store =
+        TextureStore::new_with_tuning(Box::new(source.clone()), Codec, vec![yu_gfx::ImageFormat::Png], tuning);
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(4, 4)));
     gfx.set_resident_assets(store.resident_assets());
@@ -99,17 +95,13 @@ pub(super) fn normal_runtime_prefetch_retries_deferred_image_op_without_preload(
 
 #[test]
 pub(super) fn normal_runtime_prefetch_missing_asset_recovery_without_preload() {
-    let source = SharedMem::new(Codec::Cp932);
+    let source = SharedMem::new(Codec);
     let tuning = yu_render::core::RenderTuning {
         prefetch: true,
         ..yu_render::core::RenderTuning::default()
     };
-    let mut store = TextureStore::new_with_tuning(
-        Box::new(source.clone()),
-        Codec::Cp932,
-        vec![yu_gfx::ImageFormat::Png],
-        tuning,
-    );
+    let mut store =
+        TextureStore::new_with_tuning(Box::new(source.clone()), Codec, vec![yu_gfx::ImageFormat::Png], tuning);
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(4, 4)));
     gfx.set_resident_assets(store.resident_assets());

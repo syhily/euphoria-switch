@@ -53,12 +53,6 @@ pub(crate) fn write_manifest(
         Value::String(report.text_codec_source.clone()),
     );
     root.insert("text_tunnel".into(), Value::Bool(report.text_tunnel));
-    if let Some((cp932, gbk)) = report.text_codec_scores {
-        let mut scores = BTreeMap::new();
-        scores.insert("cp932".into(), Value::Number(cp932));
-        scores.insert("gbk".into(), Value::Number(gbk));
-        root.insert("text_codec_scores".into(), Value::Object(scores));
-    }
     root.insert("script_key".into(), Value::String(report.script_key_hex.clone()));
     root.insert(
         "script_key_source".into(),

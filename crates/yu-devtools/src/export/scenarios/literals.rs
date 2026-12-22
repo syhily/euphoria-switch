@@ -1,70 +1,3 @@
-use yu_engine::Failure;
-use yu_engine::project::CODEC;
-use yu_engine::project::scenario_walk::find_scenario_dirs;
-use yu_engine::project::scenario_walk::walk_files;
-use yu_vfs::DataSource;
-use yu_vfs::LookupKey;
-
-use crate::export::AUTO_SAMPLE_BYTES;
-use crate::export::is_text_sample;
-use crate::export::scenarios::scenario_variant;
-use crate::export::trim_ascii;
-
-pub(crate) fn scenario_text_samples(source: &dyn DataSource) -> Result<Vec<Vec<u8>>, Failure> {
-    let mut dirs = Vec::new();
-    find_scenario_dirs(source, &[], "", 0, None, &mut dirs)?;
-    let mut out = Vec::new();
-    let mut bytes = 0usize;
-    let mut files_seen = 0usize;
-    for (display, dir_bytes) in dirs {
-        if scenario_variant(&display, yu_format::Codec::Cp932).0 != "base" {
-            continue;
-        }
-        let mut files = Vec::new();
-        walk_files(source, &dir_bytes, &display, 0, &mut files)?;
-        for (_, name_bytes) in files {
-            if files_seen >= 16 {
-                return Ok(out);
-            }
-            files_seen += 1;
-            let Ok(key) = LookupKey::new(&name_bytes, CODEC) else {
-                continue;
-            };
-            let Ok(data) = source.open(&key) else {
-                continue;
-            };
-            for raw in data.split(|b| *b == b'\n') {
-                let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
-                let trimmed = trim_ascii(raw);
-                if trimmed.is_empty()
-                    || trimmed[0] == b'#'
-                    || trimmed.starts_with(b"//")
-                    || trimmed.starts_with(b"/*")
-                    || trimmed.starts_with(b"*/")
-                {
-                    continue;
-                }
-                let text = if trimmed[0] == 0x5c {
-                    let Some(close) = trimmed.iter().rposition(|b| *b == b')') else {
-                        continue;
-                    };
-                    trim_ascii(&trimmed[close + 1..])
-                } else {
-                    trimmed
-                };
-                if is_text_sample(text) {
-                    out.push(text.to_vec());
-                    bytes += text.len();
-                    if bytes >= AUTO_SAMPLE_BYTES {
-                        return Ok(out);
-                    }
-                }
-            }
-        }
-    }
-    Ok(out)
-}
-
 pub(crate) fn window_payload<'a>(window: &[u8; 12], args: &'a [u8]) -> Option<&'a [u8]> {
     let len = u32::from_le_bytes(window[4..8].try_into().ok()?) as usize;
     let off = u32::from_le_bytes(window[8..12].try_into().ok()?) as usize;
@@ -190,11 +123,4 @@ pub(crate) fn text_literal_ok(text: &str, invalid: usize) -> bool {
         return false;
     }
     true
-}
-
-pub(crate) fn looks_binary(bytes: &[u8]) -> bool {
-    bytes.len() > 4096
-        || bytes
-            .iter()
-            .any(|b| *b < 0x20 && *b != b'\t' && *b != b'\r' && *b != b'\n')
 }

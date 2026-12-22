@@ -1,8 +1,6 @@
 mod pump;
 mod scheduler;
 
-use std::time::Duration;
-
 pub use scheduler::Scheduler;
 use yu_diag::Boundary;
 use yu_model::code;
@@ -124,18 +122,8 @@ impl TaskNode {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct PumpProfile {
-    pub wait_checks: u64,
-    pub blocked: u64,
-    pub wait_check: Duration,
-    pub bursts: u64,
-    pub execution: Duration,
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ChainReport {
-    pub profile: Option<PumpProfile>,
     pub logical_frames: u32,
     pub tasks_stepped: u64,
     pub commands_pumped: u64,

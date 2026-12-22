@@ -15,7 +15,6 @@ mod tick;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -27,7 +26,6 @@ pub use input::expire_input_pulses;
 pub use input::write_input_timeline;
 pub use options::AudioOut;
 pub use options::Backend;
-pub use options::CompatMode;
 pub use options::DiagReport;
 pub use options::EngineOptions;
 pub use options::FontChoice;
@@ -57,7 +55,6 @@ pub struct Engine {
     pub(crate) opts: EngineOptions,
     pub(crate) identity: crate::identity::Identity,
     pub vm: Option<Vm>,
-    pub(crate) graphics_profile: Option<crate::graphics_profile::HostCounters>,
     pub state: Option<Rc<RefCell<GfxState>>>,
     pub(crate) command_text: Rc<RefCell<yu_render::core::TextComposer>>,
     pub(crate) text_applied: usize,
@@ -105,8 +102,6 @@ pub struct Engine {
     pub(crate) last_preload_ms: f64,
     pub(crate) last_preload_assets: u64,
     pub(crate) last_preload_errors: u64,
-    pub(crate) tick_history: VecDeque<f64>,
-    pub(crate) render_history: VecDeque<f64>,
     pub(crate) events_drained: u64,
     pub(crate) main_finished: bool,
     pub(crate) restart_requested: bool,

@@ -24,30 +24,16 @@ pub struct NativeChainRun {
 impl Vm {
     #[inline]
     pub(crate) fn run_native_chain(&mut self, st: &mut ExecState, task: &mut crate::task::TaskNode) -> NativeChainRun {
-        if let Some(mut profile) = self.native_profile.take() {
-            let run = self.native_chain(st, task, Some(&mut profile));
-            self.native_profile = Some(profile);
-            run
-        } else {
-            self.native_chain(st, task, None)
-        }
+        self.native_chain(st, task)
     }
 
     #[inline(always)]
-    pub(super) fn native_chain(
-        &mut self,
-        st: &mut ExecState,
-        task: &mut crate::task::TaskNode,
-        mut profile: Option<&mut crate::vm::NativeProfile>,
-    ) -> NativeChainRun {
+    pub(super) fn native_chain(&mut self, st: &mut ExecState, task: &mut crate::task::TaskNode) -> NativeChainRun {
         use crate::task::StepOutcome;
 
         debug_assert!(self.fused_commands.is_some());
         let before = self.command_hits.total;
-        let mut chain = Chain {
-            profile: profile.as_deref_mut(),
-            ..Chain::default()
-        };
+        let mut chain = Chain { ..Chain::default() };
         let mut indirect = 0u64;
         let mut inline_commands = 0usize;
         let mut inline_planned_count = 0u64;
@@ -201,10 +187,6 @@ impl Vm {
         self.aot_stats.native += native_delta;
         self.aot_stats.archived += inline_planned_count;
         if blocks != 0 {
-            if let Some(p) = profile {
-                *p.lengths.entry(blocks).or_default() += 1;
-                *p.exits.entry(((st.script_id, st.pc), exit)).or_default() += 1;
-            }
             self.aot_stats.native_blocks += blocks as u64;
             self.aot_stats.native_chains += 1;
         }

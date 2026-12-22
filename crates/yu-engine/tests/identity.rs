@@ -17,7 +17,6 @@ fn identity_reports_build_474_version_text_and_summary() {
     let id = sample_identity(474);
     assert_eq!(id.engine_version_text(), "0.474");
     assert!(id.summary().contains("yuris=0.474"));
-    assert!(id.window_title().contains("0.474"));
     assert_eq!(id.display_title(), "euphoria");
     assert!(KERNEL_NAME.contains("yuris"));
 }
