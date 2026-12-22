@@ -34,7 +34,7 @@
 {"codec": "cp932", "key": "word:s369:pc113", "line": 28, "pc": 113, "script_id": 369, "source": "word", "translation": "惠辅：“我哪有……”", "unit": 33}
 {"codec": "cp932", "key": "word:s369:pc115", "line": 29, "pc": 115, "script_id": 369, "source": "word", "translation": "“我哪有那么难受。”这句话我没能说完。", "unit": 34}
 {"codec": "cp932", "key": "word:s369:pc117", "line": 29, "pc": 117, "script_id": 369, "source": "word", "translation": "说我难受？骗人的。我一点也不难受。", "unit": 35}
-{"codec": "cp932", "key": "word:s369:pc119", "line": 30, "pc": 119, "script_id": 369, "source": "word", "translation": "一点也不……", "unit": 36}
+{"codec": "cp932", "key": "word:s369:pc119", "line": 30, "pc": 119, "script_id": 369, "source": "word", "translation": "难受什么的……", "unit": 36}
 {"codec": "cp932", "key": "word:s369:pc121", "line": 31, "pc": 121, "script_id": 369, "source": "word", "translation": "……不对。我……是啊，我是很难受。", "unit": 37}
 {"codec": "cp932", "key": "word:s369:pc123", "line": 32, "pc": 123, "script_id": 369, "source": "word", "translation": "可不是因为我侵犯了别人……侵犯了老师，就觉得内疚。也不是因为我同情她……", "unit": 38}
 {"codec": "cp932", "key": "word:s369:pc125", "line": 33, "pc": 125, "script_id": 369, "source": "word", "translation": "我侵犯了她，自己还那么痛快。都这样了，我竟然还……", "unit": 39}
@@ -44,8 +44,8 @@
 {"codec": "cp932", "key": "word:s369:pc133", "line": 35, "pc": 133, "script_id": 369, "source": "word", "translation": "……是个混蛋。", "unit": 43}
 {"codec": "cp932", "key": "word:s369:pc135", "line": 36, "pc": 135, "script_id": 369, "source": "word", "translation": "忽然，有什么滑滑的东西碰到了我的嘴唇。", "unit": 44}
 {"codec": "cp932", "key": "word:s369:pc141", "line": 37, "pc": 141, "script_id": 369, "source": "word", "translation": "菜月：“哎，别咬。”", "unit": 45}
-{"codec": "cp932", "key": "word:s369:pc143", "line": 38, "pc": 143, "script_id": 369, "source": "word", "translation": "老师眯起眼睛笑了。她伸出修长的手指，", "unit": 46}
-{"codec": "cp932", "key": "word:s369:pc145", "line": 38, "pc": 145, "script_id": 369, "source": "word", "translation": "轻轻抵着我咬紧的嘴唇。", "unit": 47}
+{"codec": "cp932", "key": "word:s369:pc143", "line": 38, "pc": 143, "script_id": 369, "source": "word", "translation": "老师眯起眼睛笑了。她朝我咬紧的嘴唇，", "unit": 46}
+{"codec": "cp932", "key": "word:s369:pc145", "line": 38, "pc": 145, "script_id": 369, "source": "word", "translation": "伸过修长的手指，轻轻碰了碰。", "unit": 47}
 {"codec": "cp932", "key": "word:s369:pc148", "line": 39, "pc": 148, "script_id": 369, "source": "word", "translation": "菜月：“再这么咬下去，嘴唇都要出血了。”", "unit": 48}
 {"codec": "cp932", "key": "word:s369:pc150", "line": 40, "pc": 150, "script_id": 369, "source": "word", "translation": "为什么？您怎么还能对我这么好？", "unit": 49}
 {"codec": "cp932", "key": "word:s369:pc152", "line": 41, "pc": 152, "script_id": 369, "source": "word", "translation": "惠辅：“……您刚才也很疼啊。”", "unit": 50}

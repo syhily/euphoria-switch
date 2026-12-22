@@ -3,7 +3,7 @@
 {"codec": "cp932", "key": "word:s431:pc11", "line": 2, "pc": 11, "script_id": 431, "source": "word", "translation": "……怎么回事？不是学生。是谁？", "unit": 2}
 {"codec": "cp932", "key": "word:s431:pc13", "line": 3, "pc": 13, "script_id": 431, "source": "word", "translation": "从没见过这种鞋……可恶……只要能抬起头，就能看清这家伙是谁了……", "unit": 3}
 {"codec": "cp932", "key": "word:s431:pc15", "line": 4, "pc": 15, "script_id": 431, "source": "word", "translation": "不用想也知道……穿这双鞋的家伙……", "unit": 4}
-{"codec": "cp932", "key": "word:s431:pc17", "line": 5, "pc": 17, "script_id": 431, "source": "word", "translation": "眨眼间就把白夜同学率领的黑布集团全打倒的……", "unit": 5}
+{"codec": "cp932", "key": "word:s431:pc17", "line": 5, "pc": 17, "script_id": 431, "source": "word", "translation": "眨眼间就把白夜同学率领的那群蒙黑布的人全打倒的……", "unit": 5}
 {"codec": "cp932", "key": "word:s431:pc19", "line": 5, "pc": 19, "script_id": 431, "source": "word", "translation": "就是这家伙……", "unit": 6}
 {"codec": "cp932", "key": "word:s431:pc21", "line": 6, "pc": 21, "script_id": 431, "source": "word", "translation": "眼前那双鞋突然不见了。", "unit": 7}
 {"codec": "cp932", "key": "word:s431:pc29", "line": 7, "pc": 29, "script_id": 431, "source": "word", "translation": "惠辅：“啊呃？！”", "unit": 8}
@@ -64,7 +64,7 @@
 {"codec": "cp932", "key": "word:s431:pc157", "line": 53, "pc": 157, "script_id": 431, "source": "word", "translation": "合欢：“……”", "unit": 63}
 {"codec": "cp932", "key": "word:s431:pc159", "line": 54, "pc": 159, "script_id": 431, "source": "word", "translation": "这声音难听得不成样子，连句囫囵话都算不上。可舌头使不上劲，我也只能喊成这样。", "unit": 64}
 {"codec": "cp932", "key": "word:s431:pc161", "line": 55, "pc": 161, "script_id": 431, "source": "word", "translation": "可我还是气不过。胸口这股火不发泄出来，我受不了。说不清也得喊。", "unit": 65}
-{"codec": "cp932", "key": "word:s431:pc163", "line": 56, "pc": 163, "script_id": 431, "source": "word", "translation": "惠辅：“叶、叶……呜……放、放开……叶啊啊啊——！！”", "unit": 66}
+{"codec": "cp932", "key": "word:s431:pc163", "line": 56, "pc": 163, "script_id": 431, "source": "word", "translation": "惠辅：“叶、叶……呜……放、放开……放开她啊啊啊——！！”", "unit": 66}
 {"codec": "cp932", "key": "word:s431:pc169", "line": 57, "pc": 169, "script_id": 431, "source": "word", "translation": "合欢：“噗……”", "unit": 67}
 {"codec": "cp932", "key": "word:s431:pc171", "line": 58, "pc": 171, "script_id": 431, "source": "word", "translation": "合欢故意嗤笑了一声，摆出一副瞧不起我的样子。", "unit": 68}
 {"codec": "cp932", "key": "word:s431:pc174", "line": 59, "pc": 174, "script_id": 431, "source": "word", "translation": "合欢：“哎呀——你说什么呀？我一句也听不懂呢。”", "unit": 69}

@@ -1,4 +1,4 @@
-{"codec": "cp932", "key": "word:s189:pc3", "line": 1, "pc": 3, "script_id": 189, "source": "word", "translation": "穿过那扇门，眼前是一条地下通道。像是刚挖通、还没修整的隧道，又像个洞窟。", "unit": 0}
+{"codec": "cp932", "key": "word:s189:pc3", "line": 1, "pc": 3, "script_id": 189, "source": "word", "translation": "穿过那扇门，眼前是一条地下通道。像是刚挖通、还没修整的隧道，又像个山洞。", "unit": 0}
 {"codec": "cp932", "key": "word:s189:pc12", "line": 2, "pc": 12, "script_id": 189, "source": "word", "translation": "叶：“小惠，你看坡顶……”", "unit": 1}
 {"codec": "cp932", "key": "word:s189:pc14", "line": 3, "pc": 14, "script_id": 189, "source": "word", "translation": "惠辅：“嗯，看得见……”", "unit": 2}
 {"codec": "cp932", "key": "word:s189:pc16", "line": 4, "pc": 16, "script_id": 189, "source": "word", "translation": "缓坡尽头那一点小小的光，", "unit": 3}
@@ -51,7 +51,7 @@
 {"codec": "cp932", "key": "word:s189:pc301", "line": 48, "pc": 301, "script_id": 189, "source": "word", "translation": "啊，好冷……", "unit": 50}
 {"codec": "cp932", "key": "word:s189:pc303", "line": 49, "pc": 303, "script_id": 189, "source": "word", "translation": "骨头像是全都变成了干冰一样……不对劲……为什么……会这样……", "unit": 51}
 {"codec": "cp932", "key": "word:s189:pc305", "line": 50, "pc": 305, "script_id": 189, "source": "word", "translation": "我这还算是在走路吗……？", "unit": 52}
-{"codec": "cp932", "key": "word:s189:pc307", "line": 51, "pc": 307, "script_id": 189, "source": "word", "translation": "眼前的洞窟转个不停。", "unit": 53}
+{"codec": "cp932", "key": "word:s189:pc307", "line": 51, "pc": 307, "script_id": 189, "source": "word", "translation": "眼前的山洞转个不停。", "unit": 53}
 {"codec": "cp932", "key": "word:s189:pc309", "line": 51, "pc": 309, "script_id": 189, "source": "word", "translation": "我慢慢伸出那只满是血的手。", "unit": 54}
 {"codec": "cp932", "key": "word:s189:pc311", "line": 52, "pc": 311, "script_id": 189, "source": "word", "translation": "出口明明就在眼前，就差那么一点了……", "unit": 55}
 {"codec": "cp932", "key": "word:s189:pc313", "line": 52, "pc": 313, "script_id": 189, "source": "word", "translation": "再走几步，就到外面了……就算是晚上……只要天晴……", "unit": 56}

@@ -1,12 +1,12 @@
 {"codec": "cp932", "key": "word:s525:pc1", "line": 1, "pc": 1, "script_id": 525, "source": "word", "translation": "惠辅：“嘿……！”", "unit": 0}
-{"codec": "cp932", "key": "word:s525:pc3", "line": 2, "pc": 3, "script_id": 525, "source": "word", "translation": "我钻进了一个相当开阔的洞窟。", "unit": 1}
-{"codec": "cp932", "key": "word:s525:pc5", "line": 3, "pc": 5, "script_id": 525, "source": "word", "translation": "刚才那个洞窟只比外面那条窄洞宽了那么一丁点儿，", "unit": 2}
+{"codec": "cp932", "key": "word:s525:pc3", "line": 2, "pc": 3, "script_id": 525, "source": "word", "translation": "我钻进了一个相当开阔的山洞。", "unit": 1}
+{"codec": "cp932", "key": "word:s525:pc5", "line": 3, "pc": 5, "script_id": 525, "source": "word", "translation": "刚才那个山洞只比外面那条窄洞宽了那么一丁点儿，", "unit": 2}
 {"codec": "cp932", "key": "word:s525:pc7", "line": 3, "pc": 7, "script_id": 525, "source": "word", "translation": "跟这儿差远了。那小小的秘密基地，恐怕也就小孩子待着才不嫌挤。", "unit": 3}
-{"codec": "cp932", "key": "word:s525:pc9", "line": 4, "pc": 9, "script_id": 525, "source": "word", "translation": "可是……这儿到底是什么地方？只是个天然的洞窟吗？我回想了一下，刚才那条窄洞斜着往下，尽头才是那个小洞窟。", "unit": 4}
+{"codec": "cp932", "key": "word:s525:pc9", "line": 4, "pc": 9, "script_id": 525, "source": "word", "translation": "可是……这儿到底是什么地方？只是个天然的山洞吗？我回想了一下，刚才那条窄洞斜着往下，尽头才是那个小洞。", "unit": 4}
 {"codec": "cp932", "key": "word:s525:pc11", "line": 5, "pc": 11, "script_id": 525, "source": "word", "translation": "这么说，我现在就在地底深处了。", "unit": 5}
 {"codec": "cp932", "key": "word:s525:pc13", "line": 5, "pc": 13, "script_id": 525, "source": "word", "translation": "当初从白色设施出来，是上了一道坡才到出口的。", "unit": 6}
 {"codec": "cp932", "key": "word:s525:pc15", "line": 6, "pc": 15, "script_id": 525, "source": "word", "translation": "再想想里面的其他设备，那座设施应该就在地下。", "unit": 7}
-{"codec": "cp932", "key": "word:s525:pc17", "line": 7, "pc": 17, "script_id": 525, "source": "word", "translation": "这个洞窟也在地下。要是那座白色设施真在这座山里，没准儿就跟这里相通。", "unit": 8}
+{"codec": "cp932", "key": "word:s525:pc17", "line": 7, "pc": 17, "script_id": 525, "source": "word", "translation": "这个山洞也在地下。要是那座白色设施真在这座山里，没准儿就跟这里相通。", "unit": 8}
 {"codec": "cp932", "key": "word:s525:pc19", "line": 8, "pc": 19, "script_id": 525, "source": "word", "translation": "我小心翼翼地往前走。", "unit": 9}
 {"codec": "cp932", "key": "word:s525:pc21", "line": 9, "pc": 21, "script_id": 525, "source": "word", "translation": "……以前有人拿这儿当天然仓库用过吗？看着挺旧的，可怎么总觉得……", "unit": 10}
 {"codec": "cp932", "key": "word:s525:pc25", "line": 10, "pc": 25, "script_id": 525, "source": "word", "translation": "嗒、嗒、嗒……", "unit": 11}
@@ -46,15 +46,15 @@
 {"codec": "cp932", "key": "word:s525:pc133", "line": 39, "pc": 133, "script_id": 525, "source": "word", "translation": "拖回秘密基地关了起来。", "unit": 45}
 {"codec": "cp932", "key": "word:s525:pc135", "line": 40, "pc": 135, "script_id": 525, "source": "word", "translation": "再给他戴好口塞……行了。", "unit": 46}
 {"codec": "cp932", "key": "word:s525:pc137", "line": 40, "pc": 137, "script_id": 525, "source": "word", "translation": "这下他就算闹出点动静，应该也没事了。", "unit": 47}
-{"codec": "cp932", "key": "word:s525:pc140", "line": 41, "pc": 140, "script_id": 525, "source": "word", "translation": "我披上长袍，拉低兜帽遮住眉眼，回到洞窟里。", "unit": 48}
-{"codec": "cp932", "key": "word:s525:pc142", "line": 42, "pc": 142, "script_id": 525, "source": "word", "translation": "洞窟里穿长袍的人越来越多了。", "unit": 49}
+{"codec": "cp932", "key": "word:s525:pc140", "line": 41, "pc": 140, "script_id": 525, "source": "word", "translation": "我披上长袍，拉低兜帽遮住眉眼，回到山洞里。", "unit": 48}
+{"codec": "cp932", "key": "word:s525:pc142", "line": 42, "pc": 142, "script_id": 525, "source": "word", "translation": "山洞里穿长袍的人越来越多。", "unit": 49}
 {"codec": "cp932", "key": "word:s525:pc144", "line": 42, "pc": 144, "script_id": 525, "source": "word", "translation": "大家都朝一个方向走。", "unit": 50}
 {"codec": "cp932", "key": "word:s525:pc146", "line": 43, "pc": 146, "script_id": 525, "source": "word", "translation": "我混进这群穿长袍的人里，低着头，", "unit": 51}
 {"codec": "cp932", "key": "word:s525:pc148", "line": 43, "pc": 148, "script_id": 525, "source": "word", "translation": "跟着人流往前走。", "unit": 52}
 {"codec": "cp932", "key": "word:s525:pc152", "line": 44, "pc": 152, "script_id": 525, "source": "word", "translation": "……", "unit": 53}
 {"codec": "cp932", "key": "word:s525:pc154", "line": 45, "pc": 154, "script_id": 525, "source": "word", "translation": "……", "unit": 54}
 {"codec": "cp932", "key": "word:s525:pc156", "line": 46, "pc": 156, "script_id": 525, "source": "word", "translation": "……", "unit": 55}
-{"codec": "cp932", "key": "word:s525:pc161", "line": 47, "pc": 161, "script_id": 525, "source": "word", "translation": "我跟着他们来到洞窟里一片开阔的广场上。", "unit": 56}
+{"codec": "cp932", "key": "word:s525:pc161", "line": 47, "pc": 161, "script_id": 525, "source": "word", "translation": "我跟着他们来到山洞里一片开阔的广场上。", "unit": 56}
 {"codec": "cp932", "key": "word:s525:pc163", "line": 48, "pc": 163, "script_id": 525, "source": "word", "translation": "我在入口附近挑了个地方站好，既方便随时应变，", "unit": 57}
 {"codec": "cp932", "key": "word:s525:pc165", "line": 48, "pc": 165, "script_id": 525, "source": "word", "translation": "又能看清整个集会场。", "unit": 58}
 {"codec": "cp932", "key": "word:s525:pc167", "line": 49, "pc": 167, "script_id": 525, "source": "word", "translation": "集会场里挤满了人。", "unit": 59}
@@ -104,7 +104,7 @@
 {"codec": "cp932", "key": "word:s525:pc295", "line": 85, "pc": 295, "script_id": 525, "source": "word", "translation": "……", "unit": 103}
 {"codec": "cp932", "key": "word:s525:pc297", "line": 86, "pc": 297, "script_id": 525, "source": "word", "translation": "……", "unit": 104}
 {"codec": "cp932", "key": "word:s525:pc300", "line": 87, "pc": 300, "script_id": 525, "source": "word", "translation": "这里是……", "unit": 105}
-{"codec": "cp932", "key": "word:s525:pc302", "line": 88, "pc": 302, "script_id": 525, "source": "word", "translation": "洞窟让一堆瓦砾堵得严严实实。穿长袍的人都聚在那里，忙着把瓦砾搬开。", "unit": 106}
+{"codec": "cp932", "key": "word:s525:pc302", "line": 88, "pc": 302, "script_id": 525, "source": "word", "translation": "山洞让一堆瓦砾堵得严严实实。穿长袍的人都聚在那里，忙着把瓦砾搬开。", "unit": 106}
 {"codec": "cp932", "key": "word:s525:pc304", "line": 89, "pc": 304, "script_id": 525, "source": "word", "translation": "惠辅：“这是……”", "unit": 107}
 {"codec": "cp932", "key": "word:s525:pc312", "line": 90, "pc": 312, "script_id": 525, "source": "word", "translation": "穿长袍的学生 B：“哦，你来得正好！不好意思，能去那头帮个忙吗？这边先不用了。”", "unit": 108}
 {"codec": "cp932", "key": "word:s525:pc314", "line": 91, "pc": 314, "script_id": 525, "source": "word", "translation": "惠辅：“知、知道了。”", "unit": 109}
@@ -142,7 +142,7 @@
 {"codec": "cp932", "key": "word:s525:pc394", "line": 121, "pc": 394, "script_id": 525, "source": "word", "translation": "……", "unit": 141}
 {"codec": "cp932", "key": "word:s525:pc396", "line": 122, "pc": 396, "script_id": 525, "source": "word", "translation": "……", "unit": 142}
 {"codec": "cp932", "key": "word:s525:pc398", "line": 123, "pc": 398, "script_id": 525, "source": "word", "translation": "穿长袍的学生 D：“好！这儿通了！”", "unit": 143}
-{"codec": "cp932", "key": "word:s525:pc402", "line": 124, "pc": 402, "script_id": 525, "source": "word", "translation": "洞窟里爆发出一阵欢呼。他们搬开了一部分瓦砾，掏出一条小隧道来。", "unit": 144}
+{"codec": "cp932", "key": "word:s525:pc402", "line": 124, "pc": 402, "script_id": 525, "source": "word", "translation": "山洞里爆发出一阵欢呼。他们搬开了一部分瓦砾，掏出一条小隧道来。", "unit": 144}
 {"codec": "cp932", "key": "word:s525:pc404", "line": 125, "pc": 404, "script_id": 525, "source": "word", "translation": "从那儿就能到另一头去。", "unit": 145}
 {"codec": "cp932", "key": "word:s525:pc422", "line": 126, "pc": 422, "script_id": 525, "source": "word", "translation": "穿长袍的学生 C：“我去禀报凛音大人。”", "unit": 146}
 {"codec": "cp932", "key": "word:s525:pc424", "line": 127, "pc": 424, "script_id": 525, "source": "word", "translation": "穿长袍的学生 D：“嗯，你去吧。我们再把洞口挖大点。”", "unit": 147}
@@ -164,7 +164,7 @@
 {"codec": "cp932", "key": "word:s525:pc478", "line": 142, "pc": 478, "script_id": 525, "source": "word", "translation": "惠辅：“先等一下……！这儿有点危险，等我弄好了再叫你们！”", "unit": 163}
 {"codec": "cp932", "key": "word:s525:pc480", "line": 143, "pc": 480, "script_id": 525, "source": "word", "translation": "穿长袍的学生 B：“哦、哦！知道了！”", "unit": 164}
 {"codec": "cp932", "key": "word:s525:pc482", "line": 144, "pc": 482, "script_id": 525, "source": "word", "translation": "……行了。", "unit": 165}
-{"codec": "cp932", "key": "word:s525:pc484", "line": 145, "pc": 484, "script_id": 525, "source": "word", "translation": "我脱下长袍，朝洞窟深处跑去。", "unit": 166}
+{"codec": "cp932", "key": "word:s525:pc484", "line": 145, "pc": 484, "script_id": 525, "source": "word", "translation": "我脱下长袍，朝山洞深处跑去。", "unit": 166}
 {"codec": "cp932", "key": "word:s525:pc486", "line": 146, "pc": 486, "script_id": 525, "source": "word", "translation": "……", "unit": 167}
 {"codec": "cp932", "key": "word:s525:pc488", "line": 147, "pc": 488, "script_id": 525, "source": "word", "translation": "……", "unit": 168}
 {"codec": "cp932", "key": "word:s525:pc490", "line": 148, "pc": 490, "script_id": 525, "source": "word", "translation": "……", "unit": 169}

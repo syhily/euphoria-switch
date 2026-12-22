@@ -52,8 +52,8 @@
 {"codec": "cp932", "key": "word:s222:pc235", "line": 47, "pc": 235, "script_id": 222, "source": "word", "translation": "梨香：“谢谢款待，叶学姐！”", "unit": 51}
 {"codec": "cp932", "key": "word:s222:pc237", "line": 48, "pc": 237, "script_id": 222, "source": "word", "translation": "莳羽高兴得很。", "unit": 52}
 {"codec": "cp932", "key": "word:s222:pc252", "line": 49, "pc": 252, "script_id": 222, "source": "word", "translation": "梨香：“还有合欢学姐！三明治真好吃，谢谢学姐——！”", "unit": 53}
-{"codec": "cp932", "key": "word:s222:pc254", "line": 50, "pc": 254, "script_id": 222, "source": "word", "translation": "惠辅：“这声谢，你不该谢错人了吧。”", "unit": 54}
-{"codec": "cp932", "key": "word:s222:pc256", "line": 51, "pc": 256, "script_id": 222, "source": "word", "translation": "我忍不住问了莳羽一句。", "unit": 55}
+{"codec": "cp932", "key": "word:s222:pc254", "line": 50, "pc": 254, "script_id": 222, "source": "word", "translation": "惠辅：“这声谢，你现在可谢错人了。”", "unit": 54}
+{"codec": "cp932", "key": "word:s222:pc256", "line": 51, "pc": 256, "script_id": 222, "source": "word", "translation": "我忍不住对莳羽说了这么一句。", "unit": 55}
 {"codec": "cp932", "key": "word:s222:pc262", "line": 52, "pc": 262, "script_id": 222, "source": "word", "translation": "梨香：“怎么就不该谢啦——”", "unit": 56}
 {"codec": "cp932", "key": "word:s222:pc264", "line": 53, "pc": 264, "script_id": 222, "source": "word", "translation": "莳羽笑嘻嘻地回答。", "unit": 57}
 {"codec": "cp932", "key": "word:s222:pc266", "line": 54, "pc": 266, "script_id": 222, "source": "word", "translation": "照这样下去，往后怕是什么事她都要说多亏了合欢。", "unit": 58}

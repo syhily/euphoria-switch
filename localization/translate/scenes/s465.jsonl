@@ -60,7 +60,7 @@
 {"codec": "cp932", "key": "word:s465:pc153", "line": 50, "pc": 153, "script_id": 465, "source": "word", "translation": "疼！疼！疼！头！血！肚子！裂开了！血！肠子！头！！头！！！", "unit": 59}
 {"codec": "cp932", "key": "word:s465:pc155", "line": 51, "pc": 155, "script_id": 465, "source": "word", "translation": "警报一响，广播室里的设备像是又活了过来，", "unit": 60}
 {"codec": "cp932", "key": "word:s465:pc157", "line": 51, "pc": 157, "script_id": 465, "source": "word", "translation": "指示灯亮了。", "unit": 61}
-{"codec": "cp932", "key": "word:s465:pc164", "line": 52, "pc": 164, "script_id": 465, "source": "word", "translation": "没人碰过放音机，里面的磁带却自己转了起来。", "unit": 62}
+{"codec": "cp932", "key": "word:s465:pc164", "line": 52, "pc": 164, "script_id": 465, "source": "word", "translation": "没人碰过磁带播放机，里面的磁带却自己转了起来。", "unit": 62}
 {"codec": "cp932", "key": "word:s465:pc166", "line": 52, "pc": 166, "script_id": 465, "source": "word", "translation": "倒带？快进？转啊转啊转啊转。眼前的一切也跟着转。要吐了。恨不得连五脏六腑都吐出来。", "unit": 63}
 {"codec": "cp932", "key": "word:s465:pc168", "line": 53, "pc": 168, "script_id": 465, "source": "word", "translation": "怎么回事？这儿有人吗？谁干的……谁，谁，谁，谁谁谁谁谁谁谁谁谁谁——", "unit": 64}
 {"codec": "cp932", "key": "word:s465:pc170", "line": 54, "pc": 170, "script_id": 465, "source": "word", "translation": "头要裂开了。", "unit": 65}
@@ -80,6 +80,6 @@
 {"codec": "cp932", "key": "word:s465:pc207", "line": 64, "pc": 207, "script_id": 465, "source": "word", "translation": "必须杀死对方。方式不限。”", "unit": 79}
 {"codec": "cp932", "key": "word:s465:pc210", "line": 65, "pc": 210, "script_id": 465, "source": "word", "translation": "广播／叶：“每位玩家有一种武器、三天的口粮，", "unit": 80}
 {"codec": "cp932", "key": "word:s465:pc212", "line": 65, "pc": 212, "script_id": 465, "source": "word", "translation": "还有一条命。那就是你自己的命。”", "unit": 81}
-{"codec": "cp932", "key": "word:s465:pc215", "line": 66, "pc": 215, "script_id": 465, "source": "word", "translation": "广播／叶：“这条命和手里的道具怎么用，", "unit": 82}
+{"codec": "cp932", "key": "word:s465:pc215", "line": 66, "pc": 215, "script_id": 465, "source": "word", "translation": "广播／叶：“手里这件生命道具怎么用，", "unit": 82}
 {"codec": "cp932", "key": "word:s465:pc217", "line": 66, "pc": 217, "script_id": 465, "source": "word", "translation": "由你自己决定。”", "unit": 83}
 {"codec": "cp932", "key": "word:s465:pc220", "line": 67, "pc": 220, "script_id": 465, "source": "word", "translation": "广播／叶：“那么，祝各位好运。”", "unit": 84}

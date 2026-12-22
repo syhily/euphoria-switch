@@ -7,7 +7,7 @@
 {"codec": "cp932", "key": "word:s491:pc28", "line": 7, "pc": 28, "script_id": 491, "source": "word", "translation": "叶：“小惠……小惠……呜、呜呜……呜呜……！！”", "unit": 6}
 {"codec": "cp932", "key": "word:s491:pc30", "line": 8, "pc": 30, "script_id": 491, "source": "word", "translation": "叶哭得上气不接下气。我搂着她，扶着她往前走。叶这样才正常。是其他人不对劲。", "unit": 7}
 {"codec": "cp932", "key": "word:s491:pc32", "line": 9, "pc": 32, "script_id": 491, "source": "word", "translation": "这帮人实在太古怪了，连我都开始害怕了。", "unit": 8}
-{"codec": "cp932", "key": "word:s491:pc34", "line": 10, "pc": 34, "script_id": 491, "source": "word", "translation": "我们穿过洞窟，来到那扇满是红锈的门前。", "unit": 9}
+{"codec": "cp932", "key": "word:s491:pc34", "line": 10, "pc": 34, "script_id": 491, "source": "word", "translation": "我们穿过山洞，来到那扇满是红锈的门前。", "unit": 9}
 {"codec": "cp932", "key": "word:s491:pc45", "line": 11, "pc": 45, "script_id": 491, "source": "word", "translation": "凛音：“这就是‘第一扇门’。”", "unit": 10}
 {"codec": "cp932", "key": "word:s491:pc48", "line": 12, "pc": 48, "script_id": 491, "source": "word", "translation": "凛音：“先驱已经现身。现在，正是打开这扇门的时候——”", "unit": 11}
 {"codec": "cp932", "key": "word:s491:pc54", "line": 13, "pc": 54, "script_id": 491, "source": "word", "translation": "凛音从口袋里掏出一样东西。", "unit": 12}
@@ -122,9 +122,9 @@
 {"codec": "cp932", "key": "word:s491:pc324", "line": 117, "pc": 324, "script_id": 491, "source": "word", "translation": "凛音说她母亲早就知道这句话。难道两边真有关系？到底是怎么回事？", "unit": 121}
 {"codec": "cp932", "key": "word:s491:pc326", "line": 118, "pc": 326, "script_id": 491, "source": "word", "translation": "到底是怎么回事……到底……", "unit": 122}
 {"codec": "cp932", "key": "word:s491:pc328", "line": 119, "pc": 328, "script_id": 491, "source": "word", "translation": "我越想越乱，怎么也理不出个头绪。", "unit": 123}
-{"codec": "cp932", "key": "word:s491:pc330", "line": 120, "pc": 330, "script_id": 491, "source": "word", "translation": "黑布集团：“地上的苦痛，正是我们的食粮！”", "unit": 124}
-{"codec": "cp932", "key": "word:s491:pc332", "line": 121, "pc": 332, "script_id": 491, "source": "word", "translation": "黑布集团：“穿过苦境，抵达神圣！”", "unit": 125}
-{"codec": "cp932", "key": "word:s491:pc334", "line": 122, "pc": 334, "script_id": 491, "source": "word", "translation": "黑布集团：“越过苦难，通往乐园！”", "unit": 126}
+{"codec": "cp932", "key": "word:s491:pc330", "line": 120, "pc": 330, "script_id": 491, "source": "word", "translation": "众人：“地上的苦痛，正是我们的食粮！”", "unit": 124}
+{"codec": "cp932", "key": "word:s491:pc332", "line": 121, "pc": 332, "script_id": 491, "source": "word", "translation": "众人：“穿过苦境，抵达神圣！”", "unit": 125}
+{"codec": "cp932", "key": "word:s491:pc334", "line": 122, "pc": 334, "script_id": 491, "source": "word", "translation": "众人：“越过苦难，通往乐园！”", "unit": 126}
 {"codec": "cp932", "key": "word:s491:pc336", "line": 123, "pc": 336, "script_id": 491, "source": "word", "translation": "屋里点满了蜡烛，光线却依旧昏暗。狂热的呼喊声在屋里回荡。", "unit": 127}
 {"codec": "cp932", "key": "word:s491:pc349", "line": 124, "pc": 349, "script_id": 491, "source": "word", "translation": "凛音：“母亲选中的救世主之父。”", "unit": 128}
 {"codec": "cp932", "key": "word:s491:pc351", "line": 125, "pc": 351, "script_id": 491, "source": "word", "translation": "凛音一步步走近。", "unit": 129}
@@ -158,7 +158,7 @@
 {"codec": "cp932", "key": "word:s491:pc424", "line": 153, "pc": 424, "script_id": 491, "source": "word", "translation": "女信徒激动得如痴如醉，对着静静站在那里的凛音说。", "unit": 157}
 {"codec": "cp932", "key": "word:s491:pc426", "line": 154, "pc": 426, "script_id": 491, "source": "word", "translation": "女信徒 A：“您戴上了我们教团的标志……教祖大人的项链，这就意味着……”", "unit": 158}
 {"codec": "cp932", "key": "word:s491:pc428", "line": 155, "pc": 428, "script_id": 491, "source": "word", "translation": "女信徒 A：“您要继承教祖大人的全部教诲了……！！”", "unit": 159}
-{"codec": "cp932", "key": "word:s491:pc430", "line": 156, "pc": 430, "script_id": 491, "source": "word", "translation": "女信徒 A：“是啊……凛音大人……！凛音大人的志向确实很崇高……！”", "unit": 160}
+{"codec": "cp932", "key": "word:s491:pc430", "line": 156, "pc": 430, "script_id": 491, "source": "word", "translation": "女信徒 A：“是啊……凛音大人……！凛音大人原先的志向，的确很崇高啊……！”", "unit": 160}
 {"codec": "cp932", "key": "word:s491:pc432", "line": 157, "pc": 432, "script_id": 491, "source": "word", "translation": "女信徒 A：“凛音大人的志向……就是要我们一刻不停地净化自己……即使不靠救世主之父，也能走向乐园……”", "unit": 161}
 {"codec": "cp932", "key": "word:s491:pc434", "line": 158, "pc": 434, "script_id": 491, "source": "word", "translation": "女信徒 A：“只要我们坚持净化自己，一刻也不懈怠……总有一天，神谕会传给凛音大人……！”", "unit": 162}
 {"codec": "cp932", "key": "word:s491:pc436", "line": 159, "pc": 436, "script_id": 491, "source": "word", "translation": "女信徒 A：“可是，地上的恶魔比凛音大人和我们想象的要可怕得多……！”", "unit": 163}

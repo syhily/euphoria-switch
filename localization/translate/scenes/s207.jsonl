@@ -12,7 +12,7 @@
 {"codec": "cp932", "key": "word:s207:pc36", "line": 10, "pc": 36, "script_id": 207, "source": "word", "translation": "先由她去吧，回头再随便——", "unit": 11}
 {"codec": "cp932", "key": "word:s207:pc39", "line": 11, "pc": 39, "script_id": 207, "source": "word", "translation": "惠辅：“……”", "unit": 12}
 {"codec": "cp932", "key": "word:s207:pc41", "line": 12, "pc": 41, "script_id": 207, "source": "word", "translation": "合欢仰面躺着，昏迷不醒。", "unit": 13}
-{"codec": "cp932", "key": "word:s207:pc43", "line": 13, "pc": 43, "script_id": 207, "source": "word", "translation": "她的身子还在极轻地一抽一抽……不对……怎么停下来了……？", "unit": 14}
+{"codec": "cp932", "key": "word:s207:pc43", "line": 13, "pc": 43, "script_id": 207, "source": "word", "translation": "她的身子还在极轻地一抽一抽……不对……没在动……？", "unit": 14}
 {"codec": "cp932", "key": "word:s207:pc45", "line": 14, "pc": 45, "script_id": 207, "source": "word", "translation": "我屏住呼吸，", "unit": 15}
 {"codec": "cp932", "key": "word:s207:pc47", "line": 14, "pc": 47, "script_id": 207, "source": "word", "translation": "站在原地盯着合欢。", "unit": 16}
 {"codec": "cp932", "key": "word:s207:pc49", "line": 15, "pc": 49, "script_id": 207, "source": "word", "translation": "看她的胸口。看她的嘴唇。", "unit": 17}
@@ -64,7 +64,7 @@
 {"codec": "cp932", "key": "word:s207:pc161", "line": 56, "pc": 161, "script_id": 207, "source": "word", "translation": "合欢：“……哈、啊……”", "unit": 63}
 {"codec": "cp932", "key": "word:s207:pc163", "line": 57, "pc": 163, "script_id": 207, "source": "word", "translation": "合欢晃晃悠悠地站了起来。我往后退了一步。老被她耍得团团转，我受够了。", "unit": 64}
 {"codec": "cp932", "key": "word:s207:pc165", "line": 58, "pc": 165, "script_id": 207, "source": "word", "translation": "该不会连没了呼吸都是她算计好的吧？她是不是故意憋着气？", "unit": 65}
-{"codec": "cp932", "key": "word:s207:pc176", "line": 59, "pc": 176, "script_id": 207, "source": "word", "translation": "合欢：“……惠……”", "unit": 66}
+{"codec": "cp932", "key": "word:s207:pc176", "line": 59, "pc": 176, "script_id": 207, "source": "word", "translation": "合欢：“惠……”", "unit": 66}
 {"codec": "cp932", "key": "word:s207:pc178", "line": 60, "pc": 178, "script_id": 207, "source": "word", "translation": "她伸出手来，碰了碰我的脸。", "unit": 67}
 {"codec": "cp932", "key": "word:s207:pc180", "line": 61, "pc": 180, "script_id": 207, "source": "word", "translation": "摆出这么难过的样子也没用。我再也不想让你牵着鼻子走了。", "unit": 68}
 {"codec": "cp932", "key": "word:s207:pc182", "line": 62, "pc": 182, "script_id": 207, "source": "word", "translation": "明明不想……不想再……可怎么……你露出那种表情干什么……我……明明已经……不想再为你这种人……一点小事就……一惊一乍……手忙脚乱……明明不想的……", "unit": 69}
@@ -97,7 +97,7 @@
 {"codec": "cp932", "key": "word:s207:pc275", "line": 87, "pc": 275, "script_id": 207, "source": "word", "translation": "惠辅：“……早知道就把你扔那儿不管了。”", "unit": 96}
 {"codec": "cp932", "key": "word:s207:pc281", "line": 88, "pc": 281, "script_id": 207, "source": "word", "translation": "合欢：“那你想要的东西，岂不是离你越来越远了？”", "unit": 97}
 {"codec": "cp932", "key": "word:s207:pc283", "line": 89, "pc": 283, "script_id": 207, "source": "word", "translation": "惠辅：“想要的东西？”", "unit": 98}
-{"codec": "cp932", "key": "word:s207:pc286", "line": 90, "pc": 286, "script_id": 207, "source": "word", "translation": "合欢：“你一直选我下手，最保险了吧？要是侵犯了别人，彼此心里总会有个疙瘩。”", "unit": 99}
+{"codec": "cp932", "key": "word:s207:pc286", "line": 90, "pc": 286, "script_id": 207, "source": "word", "translation": "合欢：“挑我下手，最保险吧？要是侵犯了别人，总会留下疙瘩的。”", "unit": 99}
 {"codec": "cp932", "key": "word:s207:pc289", "line": 91, "pc": 289, "script_id": 207, "source": "word", "translation": "合欢：“到时候，你还怎么当作什么都没发生，回去过你的平静日常呢？”", "unit": 100}
 {"codec": "cp932", "key": "word:s207:pc291", "line": 92, "pc": 291, "script_id": 207, "source": "word", "translation": "惠辅：“……我什么时候说过想要那种东西？”", "unit": 101}
 {"codec": "cp932", "key": "word:s207:pc297", "line": 93, "pc": 297, "script_id": 207, "source": "word", "translation": "合欢：“哎呀，你不说我也看得出来。倒不如说……就算撇开你，其他人也都这么想呀。”", "unit": 102}
@@ -164,7 +164,7 @@
 {"codec": "cp932", "key": "word:s207:pc481", "line": 150, "pc": 481, "script_id": 207, "source": "word", "translation": "惠辅：“……”", "unit": 163}
 {"codec": "cp932", "key": "word:s207:pc483", "line": 151, "pc": 483, "script_id": 207, "source": "word", "translation": "眼前又浮现出合欢刚才的表情。那么难过，那么恳切。", "unit": 164}
 {"codec": "cp932", "key": "word:s207:pc485", "line": 151, "pc": 485, "script_id": 207, "source": "word", "translation": "那副表情也好，那个吻也好，全是为了捉弄我吗？", "unit": 165}
-{"codec": "cp932", "key": "word:s207:pc487", "line": 152, "pc": 487, "script_id": 207, "source": "word", "translation": "不是真心……原来，全都不是真心……", "unit": 166}
+{"codec": "cp932", "key": "word:s207:pc487", "line": 152, "pc": 487, "script_id": 207, "source": "word", "translation": "真是糟透了……我这是，中了什么邪……", "unit": 166}
 {"codec": "cp932", "key": "word:s207:pc491", "line": 153, "pc": 491, "script_id": 207, "source": "word", "translation": "……", "unit": 167}
 {"codec": "cp932", "key": "word:s207:pc493", "line": 154, "pc": 493, "script_id": 207, "source": "word", "translation": "……", "unit": 168}
 {"codec": "cp932", "key": "word:s207:pc495", "line": 155, "pc": 495, "script_id": 207, "source": "word", "translation": "……", "unit": 169}

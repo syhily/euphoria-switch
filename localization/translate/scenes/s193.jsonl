@@ -5,8 +5,8 @@
 {"codec": "cp932", "key": "word:s193:pc12", "line": 5, "pc": 12, "script_id": 193, "source": "word", "translation": "合成声：“已确认钥匙回收。”", "unit": 4}
 {"codec": "cp932", "key": "word:s193:pc14", "line": 6, "pc": 14, "script_id": 193, "source": "word", "translation": "不管我心里是什么滋味，", "unit": 5}
 {"codec": "cp932", "key": "word:s193:pc16", "line": 6, "pc": 16, "script_id": 193, "source": "word", "translation": "“声音”依旧机械地往下播报。", "unit": 6}
-{"codec": "cp932", "key": "word:s193:pc23", "line": 7, "pc": 23, "script_id": 193, "source": "word", "translation": "……通关了吗。", "unit": 7}
-{"codec": "cp932", "key": "word:s193:pc25", "line": 8, "pc": 25, "script_id": 193, "source": "word", "translation": "当然通关了。除了通关还能是什么？都到这一步了，要我怎么再对她下更狠的手？", "unit": 8}
+{"codec": "cp932", "key": "word:s193:pc23", "line": 7, "pc": 23, "script_id": 193, "source": "word", "translation": "……这就算通关了？", "unit": 7}
+{"codec": "cp932", "key": "word:s193:pc25", "line": 8, "pc": 25, "script_id": 193, "source": "word", "translation": "那当然。这样还不算通关，怎么算？都到这份上了，叫我怎么下更狠的手啊！", "unit": 8}
 {"codec": "cp932", "key": "word:s193:pc28", "line": 9, "pc": 28, "script_id": 193, "source": "word", "translation": "合成声：“即将解除本房间的门锁。”", "unit": 9}
 {"codec": "cp932", "key": "word:s193:pc32", "line": 10, "pc": 32, "script_id": 193, "source": "word", "translation": "门上的灯转成绿色。", "unit": 10}
 {"codec": "cp932", "key": "word:s193:pc35", "line": 11, "pc": 35, "script_id": 193, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’移动到主房间并在指定位置站定后，正面将开启一扇隔断门。”", "unit": 11}
@@ -26,10 +26,10 @@
 {"codec": "cp932", "key": "word:s193:pc116", "line": 22, "pc": 116, "script_id": 193, "source": "word", "translation": "听同一堂课。", "unit": 25}
 {"codec": "cp932", "key": "word:s193:pc118", "line": 23, "pc": 118, "script_id": 193, "source": "word", "translation": "我们算不上朋友，可我认得她，", "unit": 26}
 {"codec": "cp932", "key": "word:s193:pc120", "line": 23, "pc": 120, "script_id": 193, "source": "word", "translation": "知道她的名字，也听得出她的声音。", "unit": 27}
-{"codec": "cp932", "key": "word:s193:pc122", "line": 24, "pc": 122, "script_id": 193, "source": "word", "translation": "她明明……就是跟我坐在同一间教室里的同学。我却……就在这冰冷的地板上，", "unit": 28}
-{"codec": "cp932", "key": "word:s193:pc124", "line": 24, "pc": 124, "script_id": 193, "source": "word", "translation": "用那么下作的手段强暴了她。是我心甘情愿的。", "unit": 29}
+{"codec": "cp932", "key": "word:s193:pc122", "line": 24, "pc": 122, "script_id": 193, "source": "word", "translation": "她明明……就是个跟我坐同一间教室的同班同学。我却……就在这地板上，", "unit": 28}
+{"codec": "cp932", "key": "word:s193:pc124", "line": 24, "pc": 124, "script_id": 193, "source": "word", "translation": "用那么狠的手段，心甘情愿地强暴了她。", "unit": 29}
 {"codec": "cp932", "key": "word:s193:pc127", "line": 25, "pc": 127, "script_id": 193, "source": "word", "translation": "合欢：“……”", "unit": 30}
-{"codec": "cp932", "key": "word:s193:pc129", "line": 26, "pc": 129, "script_id": 193, "source": "word", "translation": "只听得见粗重的喘息。她肩头的汗水混着体液往下淌，肩膀剧烈地起伏着。", "unit": 31}
+{"codec": "cp932", "key": "word:s193:pc129", "line": 26, "pc": 129, "script_id": 193, "source": "word", "translation": "只听得见粗重的喘息。她肩上浸满了痛出来的冷汗和体液，剧烈地一起一伏。", "unit": 31}
 {"codec": "cp932", "key": "word:s193:pc131", "line": 27, "pc": 131, "script_id": 193, "source": "word", "translation": "她没开口。一句话也没说。", "unit": 32}
 {"codec": "cp932", "key": "word:s193:pc133", "line": 27, "pc": 133, "script_id": 193, "source": "word", "translation": "没有怨恨的呻吟，也没有憎恶的低吼。", "unit": 33}
 {"codec": "cp932", "key": "word:s193:pc136", "line": 28, "pc": 136, "script_id": 193, "source": "word", "translation": "啊……她的肩膀在微微发抖。", "unit": 34}
@@ -148,8 +148,8 @@
 {"codec": "cp932", "key": "word:s193:pc547", "line": 132, "pc": 547, "script_id": 193, "source": "word", "translation": "惠辅：“……我出去了。”", "unit": 147}
 {"codec": "cp932", "key": "word:s193:pc553", "line": 133, "pc": 553, "script_id": 193, "source": "word", "translation": "我丢下合欢，大步朝门口走去。", "unit": 148}
 {"codec": "cp932", "key": "word:s193:pc556", "line": 134, "pc": 556, "script_id": 193, "source": "word", "translation": "合欢：“真冷淡呢。”", "unit": 149}
-{"codec": "cp932", "key": "word:s193:pc558", "line": 135, "pc": 558, "script_id": 193, "source": "word", "translation": "听见身后合欢的声音，我连她轻轻偏过脑袋、", "unit": 150}
-{"codec": "cp932", "key": "word:s193:pc560", "line": 135, "pc": 560, "script_id": 193, "source": "word", "translation": "一脸无奈的样子都能想象得一清二楚。", "unit": 151}
+{"codec": "cp932", "key": "word:s193:pc558", "line": 135, "pc": 558, "script_id": 193, "source": "word", "translation": "听见身后合欢的声音，我连她轻轻缩了缩脖子、", "unit": 150}
+{"codec": "cp932", "key": "word:s193:pc560", "line": 135, "pc": 560, "script_id": 193, "source": "word", "translation": "无可奈何的样子都能想象得一清二楚。", "unit": 151}
 {"codec": "cp932", "key": "word:s193:pc562", "line": 136, "pc": 562, "script_id": 193, "source": "word", "translation": "……我没有回头，径直朝出口走去。", "unit": 152}
 {"codec": "cp932", "key": "word:s193:pc565", "line": 137, "pc": 565, "script_id": 193, "source": "word", "translation": "……", "unit": 153}
 {"codec": "cp932", "key": "word:s193:pc567", "line": 138, "pc": 567, "script_id": 193, "source": "word", "translation": "……", "unit": 154}

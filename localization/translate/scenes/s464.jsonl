@@ -12,7 +12,7 @@
 {"codec": "cp932", "key": "word:s464:pc24", "line": 7, "pc": 24, "script_id": 464, "source": "word", "translation": "等天一亮，又要打起来了。", "unit": 11}
 {"codec": "cp932", "key": "word:s464:pc26", "line": 8, "pc": 26, "script_id": 464, "source": "word", "translation": "她裙摆下露出的膝盖擦破了皮，脏兮兮的。", "unit": 12}
 {"codec": "cp932", "key": "word:s464:pc28", "line": 8, "pc": 28, "script_id": 464, "source": "word", "translation": "袜子上、校服上，沾着灰、泥巴，还有血。", "unit": 13}
-{"codec": "cp932", "key": "word:s464:pc30", "line": 9, "pc": 30, "script_id": 464, "source": "word", "translation": "那是朋友的血。沾上去的时候，人还没断气。", "unit": 14}
+{"codec": "cp932", "key": "word:s464:pc30", "line": 9, "pc": 30, "script_id": 464, "source": "word", "translation": "那是快死的朋友的血。", "unit": 14}
 {"codec": "cp932", "key": "word:s464:pc32", "line": 9, "pc": 32, "script_id": 464, "source": "word", "translation": "流了好多好多血，最后还是死了。", "unit": 15}
 {"codec": "cp932", "key": "word:s464:pc34", "line": 10, "pc": 34, "script_id": 464, "source": "word", "translation": "到底流了多少血，我不知道。", "unit": 16}
 {"codec": "cp932", "key": "word:s464:pc36", "line": 10, "pc": 36, "script_id": 464, "source": "word", "translation": "也不知道还有多少人活着。", "unit": 17}
@@ -35,7 +35,7 @@
 {"codec": "cp932", "key": "word:s464:pc80", "line": 23, "pc": 80, "script_id": 464, "source": "word", "translation": "惠辅：“白夜同学认定，除了自相残杀还有别的办法，", "unit": 34}
 {"codec": "cp932", "key": "word:s464:pc82", "line": 23, "pc": 82, "script_id": 464, "source": "word", "translation": "看来她没判断错。”", "unit": 35}
 {"codec": "cp932", "key": "word:s464:pc85", "line": 24, "pc": 85, "script_id": 464, "source": "word", "translation": "？？？／凛音：“嗯。这下终于能解除项圈了。”", "unit": 36}
-{"codec": "cp932", "key": "word:s464:pc88", "line": 25, "pc": 88, "script_id": 464, "source": "word", "translation": "？？？／凛音：“我去告诉部员和老师。”", "unit": 37}
+{"codec": "cp932", "key": "word:s464:pc88", "line": 25, "pc": 88, "script_id": 464, "source": "word", "translation": "？？？／凛音：“我去告诉社员和老师。”", "unit": 37}
 {"codec": "cp932", "key": "word:s464:pc91", "line": 26, "pc": 91, "script_id": 464, "source": "word", "translation": "？？？／凛音：“你们……也来吗？”", "unit": 38}
 {"codec": "cp932", "key": "word:s464:pc95", "line": 27, "pc": 95, "script_id": 464, "source": "word", "translation": "惠辅：“停掉项圈的功能……好了，解除完毕。”", "unit": 39}
 {"codec": "cp932", "key": "word:s464:pc98", "line": 28, "pc": 98, "script_id": 464, "source": "word", "translation": "？？？／叶：“可项圈还是摘不下来啊。”", "unit": 40}

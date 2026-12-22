@@ -2,10 +2,10 @@
 {"codec": "cp932", "key": "word:s484:pc4", "line": 2, "pc": 4, "script_id": 484, "source": "word", "translation": "凛音突然离开山路，", "unit": 1}
 {"codec": "cp932", "key": "word:s484:pc6", "line": 2, "pc": 6, "script_id": 484, "source": "word", "translation": "拨开草木继续往前走。", "unit": 2}
 {"codec": "cp932", "key": "word:s484:pc9", "line": 3, "pc": 9, "script_id": 484, "source": "word", "translation": "凛音：“这边。”", "unit": 3}
-{"codec": "cp932", "key": "word:s484:pc11", "line": 4, "pc": 11, "script_id": 484, "source": "word", "translation": "眼前有个洞窟，洞口嵌着一扇巨大的门……", "unit": 4}
+{"codec": "cp932", "key": "word:s484:pc11", "line": 4, "pc": 11, "script_id": 484, "source": "word", "translation": "眼前有个山洞，洞口嵌着一扇巨大的门……", "unit": 4}
 {"codec": "cp932", "key": "word:s484:pc13", "line": 5, "pc": 13, "script_id": 484, "source": "word", "translation": "我一下子僵在了原地。", "unit": 5}
 {"codec": "cp932", "key": "word:s484:pc15", "line": 6, "pc": 15, "script_id": 484, "source": "word", "translation": "这里是……", "unit": 6}
-{"codec": "cp932", "key": "word:s484:pc17", "line": 7, "pc": 17, "script_id": 484, "source": "word", "translation": "惠辅：“是那个……洞窟！”", "unit": 7}
+{"codec": "cp932", "key": "word:s484:pc17", "line": 7, "pc": 17, "script_id": 484, "source": "word", "translation": "惠辅：“是那个……山洞！”", "unit": 7}
 {"codec": "cp932", "key": "word:s484:pc19", "line": 8, "pc": 19, "script_id": 484, "source": "word", "translation": "凛音点点头。果然，这里就是我倒下的地方。再往前走，就是那条直通白色设施的隧道。", "unit": 8}
 {"codec": "cp932", "key": "word:s484:pc22", "line": 9, "pc": 22, "script_id": 484, "source": "word", "translation": "凛音：“进去吧。”", "unit": 9}
 {"codec": "cp932", "key": "word:s484:pc24", "line": 10, "pc": 24, "script_id": 484, "source": "word", "translation": "凛音一侧身就钻进了门缝。", "unit": 10}
@@ -17,7 +17,7 @@
 {"codec": "cp932", "key": "word:s484:pc38", "line": 14, "pc": 38, "script_id": 484, "source": "word", "translation": "……", "unit": 16}
 {"codec": "cp932", "key": "word:s484:pc40", "line": 15, "pc": 40, "script_id": 484, "source": "word", "translation": "……", "unit": 17}
 {"codec": "cp932", "key": "word:s484:pc42", "line": 16, "pc": 42, "script_id": 484, "source": "word", "translation": "……", "unit": 18}
-{"codec": "cp932", "key": "word:s484:pc44", "line": 17, "pc": 44, "script_id": 484, "source": "word", "translation": "我穿过大门，顺着洞窟往下走。", "unit": 19}
+{"codec": "cp932", "key": "word:s484:pc44", "line": 17, "pc": 44, "script_id": 484, "source": "word", "translation": "我穿过大门，顺着山洞往下走。", "unit": 19}
 {"codec": "cp932", "key": "word:s484:pc49", "line": 18, "pc": 49, "script_id": 484, "source": "word", "translation": "还是回来了……又回到了这间白色的屋子。", "unit": 20}
 {"codec": "cp932", "key": "word:s484:pc51", "line": 18, "pc": 51, "script_id": 484, "source": "word", "translation": "门锁还开着。", "unit": 21}
 {"codec": "cp932", "key": "word:s484:pc53", "line": 19, "pc": 53, "script_id": 484, "source": "word", "translation": "凛音不在。", "unit": 22}
@@ -52,19 +52,19 @@
 {"codec": "cp932", "key": "word:s484:pc148", "line": 47, "pc": 148, "script_id": 484, "source": "word", "translation": "既然来了，就只有一件事要做……那就是……", "unit": 51}
 {"codec": "cp932", "key": "word:s484:pc150", "line": 48, "pc": 150, "script_id": 484, "source": "word", "translation": "凛音把那块活动地板往旁边一推，纵身跳进了安全出口。", "unit": 52}
 {"codec": "cp932", "key": "word:s484:pc159", "line": 49, "pc": 159, "script_id": 484, "source": "word", "translation": "凛音：“来。应该快打通了。”", "unit": 53}
-{"codec": "cp932", "key": "word:s484:pc161", "line": 50, "pc": 161, "script_id": 484, "source": "word", "translation": "那个洞窟明明是条死路……打通了？", "unit": 54}
-{"codec": "cp932", "key": "word:s484:pc163", "line": 50, "pc": 163, "script_id": 484, "source": "word", "translation": "怎么回事？难道堵在洞窟深处的", "unit": 55}
+{"codec": "cp932", "key": "word:s484:pc161", "line": 50, "pc": 161, "script_id": 484, "source": "word", "translation": "那个山洞明明是条死路……打通了？", "unit": 54}
+{"codec": "cp932", "key": "word:s484:pc163", "line": 50, "pc": 163, "script_id": 484, "source": "word", "translation": "怎么回事？难道堵在山洞深处的", "unit": 55}
 {"codec": "cp932", "key": "word:s484:pc165", "line": 50, "pc": 165, "script_id": 484, "source": "word", "translation": "那些土石都让人清走了？", "unit": 56}
 {"codec": "cp932", "key": "word:s484:pc167", "line": 51, "pc": 167, "script_id": 484, "source": "word", "translation": "……只能去了。", "unit": 57}
 {"codec": "cp932", "key": "word:s484:pc173", "line": 52, "pc": 173, "script_id": 484, "source": "word", "translation": "朝活动地板走去，", "unit": 58}
 {"codec": "cp932", "key": "word:s484:pc175", "line": 52, "pc": 175, "script_id": 484, "source": "word", "translation": "也从安全出口钻了进去。", "unit": 59}
-{"codec": "cp932", "key": "word:s484:pc179", "line": 53, "pc": 179, "script_id": 484, "source": "word", "translation": "我沿着洞窟往里走。", "unit": 60}
+{"codec": "cp932", "key": "word:s484:pc179", "line": 53, "pc": 179, "script_id": 484, "source": "word", "translation": "我沿着山洞往里走。", "unit": 60}
 {"codec": "cp932", "key": "word:s484:pc181", "line": 54, "pc": 181, "script_id": 484, "source": "word", "translation": "到了上次走不通的地方……没看出有什么变化。", "unit": 61}
-{"codec": "cp932", "key": "word:s484:pc183", "line": 54, "pc": 183, "script_id": 484, "source": "word", "translation": "洞窟还是让瓦砾堵得严严实实。", "unit": 62}
+{"codec": "cp932", "key": "word:s484:pc183", "line": 54, "pc": 183, "script_id": 484, "source": "word", "translation": "山洞还是让瓦砾堵得严严实实。", "unit": 62}
 {"codec": "cp932", "key": "word:s484:pc185", "line": 55, "pc": 185, "script_id": 484, "source": "word", "translation": "惠辅：“凛音……你说快打通了，可这……”", "unit": 63}
 {"codec": "cp932", "key": "word:s484:pc188", "line": 56, "pc": 188, "script_id": 484, "source": "word", "translation": "凛音：“安静……”", "unit": 64}
 {"codec": "cp932", "key": "word:s484:pc190", "line": 57, "pc": 190, "script_id": 484, "source": "word", "translation": "她叫我别出声。我闭上嘴，竖起耳朵听，", "unit": 65}
-{"codec": "cp932", "key": "word:s484:pc192", "line": 57, "pc": 192, "script_id": 484, "source": "word", "translation": "却什么也听不见……洞窟里静悄悄的……", "unit": 66}
+{"codec": "cp932", "key": "word:s484:pc192", "line": 57, "pc": 192, "script_id": 484, "source": "word", "translation": "却什么也听不见……山洞里静悄悄的……", "unit": 66}
 {"codec": "cp932", "key": "word:s484:pc194", "line": 58, "pc": 194, "script_id": 484, "source": "word", "translation": "不……等等……？", "unit": 67}
 {"codec": "cp932", "key": "word:s484:pc196", "line": 59, "pc": 196, "script_id": 484, "source": "word", "translation": "好像……有声音……这是……", "unit": 68}
 {"codec": "cp932", "key": "word:s484:pc198", "line": 60, "pc": 198, "script_id": 484, "source": "word", "translation": "是那头传来的……人声吗？", "unit": 69}
@@ -84,7 +84,7 @@
 {"codec": "cp932", "key": "word:s484:pc258", "line": 72, "pc": 258, "script_id": 484, "source": "word", "translation": "男生 B：“您这么久都没回来，我们都担心坏了。”", "unit": 83}
 {"codec": "cp932", "key": "word:s484:pc278", "line": 73, "pc": 278, "script_id": 484, "source": "word", "translation": "男生 C：“您没事……啊，太好了……”", "unit": 84}
 {"codec": "cp932", "key": "word:s484:pc287", "line": 74, "pc": 287, "script_id": 484, "source": "word", "translation": "我觉得他们的反应有点夸张，可一个个脸上都带着笑。", "unit": 85}
-{"codec": "cp932", "key": "word:s484:pc289", "line": 75, "pc": 289, "script_id": 484, "source": "word", "translation": "他们现在是什么处境，怎么会在这个洞窟里，我都不太清楚……", "unit": 86}
+{"codec": "cp932", "key": "word:s484:pc289", "line": 75, "pc": 289, "script_id": 484, "source": "word", "translation": "他们现在是什么处境，怎么会在这个山洞里，我都不太清楚……", "unit": 86}
 {"codec": "cp932", "key": "word:s484:pc291", "line": 76, "pc": 291, "script_id": 484, "source": "word", "translation": "可我看得出来，他们有多依赖凛音。", "unit": 87}
 {"codec": "cp932", "key": "word:s484:pc293", "line": 77, "pc": 293, "script_id": 484, "source": "word", "translation": "是啊。换了我，也想找个能依靠的人。", "unit": 88}
 {"codec": "cp932", "key": "word:s484:pc295", "line": 78, "pc": 295, "script_id": 484, "source": "word", "translation": "想有个人能依靠，也不奇怪。", "unit": 89}

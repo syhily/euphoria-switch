@@ -13,7 +13,7 @@
 {"codec": "cp932", "key": "word:s320:pc37", "line": 11, "pc": 37, "script_id": 320, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’移动到主房间并在指定位置站定后，正面将开启一扇隔断门。”", "unit": 12}
 {"codec": "cp932", "key": "word:s320:pc40", "line": 12, "pc": 40, "script_id": 320, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’可自行决定离开时间。”", "unit": 13}
 {"codec": "cp932", "key": "word:s320:pc42", "line": 13, "pc": 42, "script_id": 320, "source": "word", "translation": "交代完这些，“声音”就没再响起。", "unit": 14}
-{"codec": "cp932", "key": "word:s320:pc44", "line": 13, "pc": 44, "script_id": 320, "source": "word", "translation": "白色房间沉入寂静。", "unit": 15}
+{"codec": "cp932", "key": "word:s320:pc44", "line": 13, "pc": 44, "script_id": 320, "source": "word", "translation": "白色房间里一片寂静。", "unit": 15}
 {"codec": "cp932", "key": "word:s320:pc72", "line": 14, "pc": 72, "script_id": 320, "source": "word", "translation": "……真的结束了。全都结束了。", "unit": 16}
 {"codec": "cp932", "key": "word:s320:pc74", "line": 15, "pc": 74, "script_id": 320, "source": "word", "translation": "不……是开始了吧？", "unit": 17}
 {"codec": "cp932", "key": "word:s320:pc76", "line": 16, "pc": 76, "script_id": 320, "source": "word", "translation": "对。才刚开始。", "unit": 18}

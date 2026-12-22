@@ -1,7 +1,7 @@
 {"codec": "cp932", "key": "word:s388:pc1", "line": 1, "pc": 1, "script_id": 388, "source": "word", "translation": "像是算准了似的，我们俩刚一进去，门就关了。", "unit": 0}
 {"codec": "cp932", "key": "word:s388:pc3", "line": 2, "pc": 3, "script_id": 388, "source": "word", "translation": "房间中央放着一只箱子。", "unit": 1}
 {"codec": "cp932", "key": "word:s388:pc5", "line": 3, "pc": 5, "script_id": 388, "source": "word", "translation": "我想起上回的奖励游戏。", "unit": 2}
-{"codec": "cp932", "key": "word:s388:pc7", "line": 4, "pc": 7, "script_id": 388, "source": "word", "translation": "上次奖励游戏的指令跟解锁要求差得挺远啊……不知道这次会不会跟上次差不多……", "unit": 3}
+{"codec": "cp932", "key": "word:s388:pc7", "line": 4, "pc": 7, "script_id": 388, "source": "word", "translation": "上次奖励游戏的指令跟平时的解锁要求差得很远……这次会跟上次差不多吗……", "unit": 3}
 {"codec": "cp932", "key": "word:s388:pc9", "line": 5, "pc": 9, "script_id": 388, "source": "word", "translation": "要是这回能让我占上风就好了……", "unit": 4}
 {"codec": "cp932", "key": "word:s388:pc13", "line": 6, "pc": 13, "script_id": 388, "source": "word", "translation": "合成声：“下面开始说明。奖励游戏的目的，是解锁 VIP 室。”", "unit": 5}
 {"codec": "cp932", "key": "word:s388:pc16", "line": 7, "pc": 16, "script_id": 388, "source": "word", "translation": "合成声：“奖励游戏的解锁条件，以指令形式写在箱中的纸上。”", "unit": 6}
@@ -15,6 +15,6 @@
 {"codec": "cp932", "key": "word:s388:pc43", "line": 15, "pc": 43, "script_id": 388, "source": "word", "translation": "我没作声，把写着指令的那张纸给老师看。", "unit": 14}
 {"codec": "cp932", "key": "word:s388:pc49", "line": 16, "pc": 49, "script_id": 388, "source": "word", "translation": "菜月：“……哎呀。”", "unit": 15}
 {"codec": "cp932", "key": "word:s388:pc51", "line": 17, "pc": 51, "script_id": 388, "source": "word", "translation": "老师脸颊微微泛红，有些不好意思。", "unit": 16}
-{"codec": "cp932", "key": "word:s388:pc57", "line": 18, "pc": 57, "script_id": 388, "source": "word", "translation": "惠辅：“老师，我可要来真的了。”", "unit": 17}
+{"codec": "cp932", "key": "word:s388:pc57", "line": 18, "pc": 57, "script_id": 388, "source": "word", "translation": "惠辅：“我会好好做的，老师。”", "unit": 17}
 {"codec": "cp932", "key": "word:s388:pc59", "line": 19, "pc": 59, "script_id": 388, "source": "word", "translation": "上回从头到尾都是老师牵着我的鼻子走。", "unit": 18}
 {"codec": "cp932", "key": "word:s388:pc61", "line": 19, "pc": 61, "script_id": 388, "source": "word", "translation": "这次可轮到我了，得好好还她一回。", "unit": 19}

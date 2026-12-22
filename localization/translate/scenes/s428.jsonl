@@ -1,6 +1,6 @@
-{"codec": "cp932", "key": "word:s428:pc1", "line": 1, "pc": 1, "script_id": 428, "source": "word", "translation": "？？？／男学生 A：“喂。”", "unit": 0}
+{"codec": "cp932", "key": "word:s428:pc1", "line": 1, "pc": 1, "script_id": 428, "source": "word", "translation": "？？？／男生 A：“喂。”", "unit": 0}
 {"codec": "cp932", "key": "word:s428:pc3", "line": 2, "pc": 3, "script_id": 428, "source": "word", "translation": "有人在摇我。", "unit": 1}
-{"codec": "cp932", "key": "word:s428:pc5", "line": 3, "pc": 5, "script_id": 428, "source": "word", "translation": "？？？／男学生 A：“起来，到时间了。”", "unit": 2}
+{"codec": "cp932", "key": "word:s428:pc5", "line": 3, "pc": 5, "script_id": 428, "source": "word", "translation": "？？？／男生 A：“起来，到时间了。”", "unit": 2}
 {"codec": "cp932", "key": "word:s428:pc9", "line": 4, "pc": 9, "script_id": 428, "source": "word", "translation": "惠辅：“唔……”", "unit": 3}
 {"codec": "cp932", "key": "word:s428:pc11", "line": 5, "pc": 11, "script_id": 428, "source": "word", "translation": "我睁开眼，撑起身子。", "unit": 4}
 {"codec": "cp932", "key": "word:s428:pc13", "line": 6, "pc": 13, "script_id": 428, "source": "word", "translation": "后背一阵酸痛，像是骨头都在嘎吱响。", "unit": 5}
@@ -33,7 +33,7 @@
 {"codec": "cp932", "key": "word:s428:pc77", "line": 24, "pc": 77, "script_id": 428, "source": "word", "translation": "我点头应了，却站在原地没动。", "unit": 32}
 {"codec": "cp932", "key": "word:s428:pc79", "line": 24, "pc": 79, "script_id": 428, "source": "word", "translation": "他也没管我，径自往前走。我望着他穿着校服的背影。", "unit": 33}
 {"codec": "cp932", "key": "word:s428:pc81", "line": 25, "pc": 81, "script_id": 428, "source": "word", "translation": "惠辅：“……”", "unit": 34}
-{"codec": "cp932", "key": "word:s428:pc83", "line": 26, "pc": 83, "script_id": 428, "source": "word", "translation": "打从进了这洞窟，", "unit": 35}
+{"codec": "cp932", "key": "word:s428:pc83", "line": 26, "pc": 83, "script_id": 428, "source": "word", "translation": "打从进了这山洞，", "unit": 35}
 {"codec": "cp932", "key": "word:s428:pc85", "line": 26, "pc": 85, "script_id": 428, "source": "word", "translation": "我心里就一直有个小疙瘩。", "unit": 36}
 {"codec": "cp932", "key": "word:s428:pc87", "line": 27, "pc": 87, "script_id": 428, "source": "word", "translation": "总觉得哪里不对劲，", "unit": 37}
 {"codec": "cp932", "key": "word:s428:pc89", "line": 27, "pc": 89, "script_id": 428, "source": "word", "translation": "可具体是哪儿，我又说不上来。", "unit": 38}
@@ -57,7 +57,7 @@
 {"codec": "cp932", "key": "word:s428:pc138", "line": 41, "pc": 138, "script_id": 428, "source": "word", "translation": "从口袋里掏出一块表。", "unit": 56}
 {"codec": "cp932", "key": "word:s428:pc140", "line": 41, "pc": 140, "script_id": 428, "source": "word", "translation": "在白色房间里，她身上可没这东西。", "unit": 57}
 {"codec": "cp932", "key": "word:s428:pc142", "line": 42, "pc": 142, "script_id": 428, "source": "word", "translation": "那表很漂亮。", "unit": 58}
-{"codec": "cp932", "key": "word:s428:pc144", "line": 42, "pc": 144, "script_id": 428, "source": "word", "translation": "大概是到了洞窟以后，谁送给她的吧。", "unit": 59}
+{"codec": "cp932", "key": "word:s428:pc144", "line": 42, "pc": 144, "script_id": 428, "source": "word", "translation": "大概是到了山洞以后，谁送给她的吧。", "unit": 59}
 {"codec": "cp932", "key": "word:s428:pc147", "line": 43, "pc": 147, "script_id": 428, "source": "word", "translation": "凛音：“十分钟后，誓师大会开始。”", "unit": 60}
 {"codec": "cp932", "key": "word:s428:pc149", "line": 44, "pc": 149, "script_id": 428, "source": "word", "translation": "惠辅：“既然人都到齐了，", "unit": 61}
 {"codec": "cp932", "key": "word:s428:pc151", "line": 44, "pc": 151, "script_id": 428, "source": "word", "translation": "现在就开始不行吗？”", "unit": 62}
@@ -147,10 +147,10 @@
 {"codec": "cp932", "key": "word:s428:pc394", "line": 104, "pc": 394, "script_id": 428, "source": "word", "translation": "凛音：“请相信我。绝不能停下脚步。”", "unit": 146}
 {"codec": "cp932", "key": "word:s428:pc397", "line": 105, "pc": 397, "script_id": 428, "source": "word", "translation": "凛音：“来，我们走吧。”", "unit": 147}
 {"codec": "cp932", "key": "word:s428:pc400", "line": 106, "pc": 400, "script_id": 428, "source": "word", "translation": "凛音：“地上的苦痛，正是我们的食粮！”", "unit": 148}
-{"codec": "cp932", "key": "word:s428:pc402", "line": 107, "pc": 402, "script_id": 428, "source": "word", "translation": "黑布集团：“穿过苦境，抵达神圣！”", "unit": 149}
+{"codec": "cp932", "key": "word:s428:pc402", "line": 107, "pc": 402, "script_id": 428, "source": "word", "translation": "众人：“穿过苦境，抵达神圣！”", "unit": 149}
 {"codec": "cp932", "key": "word:s428:pc409", "line": 108, "pc": 409, "script_id": 428, "source": "word", "translation": "——咦？", "unit": 150}
 {"codec": "cp932", "key": "word:s428:pc411", "line": 109, "pc": 411, "script_id": 428, "source": "word", "translation": "我原本被人群中那股无声的狂热压得喘不过气。这句话传进耳朵，我一下子回过神来。", "unit": 151}
-{"codec": "cp932", "key": "word:s428:pc414", "line": 110, "pc": 414, "script_id": 428, "source": "word", "translation": "黑布集团：“越过苦难，通往乐园！”", "unit": 152}
+{"codec": "cp932", "key": "word:s428:pc414", "line": 110, "pc": 414, "script_id": 428, "source": "word", "translation": "众人：“越过苦难，通往乐园！”", "unit": 152}
 {"codec": "cp932", "key": "word:s428:pc416", "line": 111, "pc": 416, "script_id": 428, "source": "word", "translation": "刚才那句话……", "unit": 153}
 {"codec": "cp932", "key": "word:s428:pc418", "line": 112, "pc": 418, "script_id": 428, "source": "word", "translation": "听见他们喊出这句话，", "unit": 154}
 {"codec": "cp932", "key": "word:s428:pc420", "line": 112, "pc": 420, "script_id": 428, "source": "word", "translation": "当时的情景一下子又浮现在我眼前。", "unit": 155}

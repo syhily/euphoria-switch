@@ -3,7 +3,7 @@
 {"codec": "cp932", "key": "word:s165:pc7", "line": 3, "pc": 7, "script_id": 165, "source": "word", "translation": "放学回去的路上，我和叶在操场上并肩站着，抬头看星星。操场上已经没什么人了。", "unit": 2}
 {"codec": "cp932", "key": "word:s165:pc9", "line": 4, "pc": 9, "script_id": 165, "source": "word", "translation": "过了离校时间还待在社团活动室里，就会被老师赶出来。可天文社偏偏要到晚上才能活动啊。", "unit": 3}
 {"codec": "cp932", "key": "word:s165:pc11", "line": 5, "pc": 11, "script_id": 165, "source": "word", "translation": "每次我这么抱怨，叶都会为难地笑笑，柔声劝我：“要听老师的话呀。”", "unit": 4}
-{"codec": "cp932", "key": "word:s165:pc13", "line": 6, "pc": 13, "script_id": 165, "source": "word", "translation": "惠辅：“那是北落师门，南天的孤星。”", "unit": 5}
+{"codec": "cp932", "key": "word:s165:pc13", "line": 6, "pc": 13, "script_id": 165, "source": "word", "translation": "惠辅：“那是北落师门，南天的一颗孤星。”", "unit": 5}
 {"codec": "cp932", "key": "word:s165:pc15", "line": 7, "pc": 15, "script_id": 165, "source": "word", "translation": "从操场望去，南边低低的夜空里，只有那颗星孤零零地亮着。我告诉叶它的名字，她轻声念了出来。", "unit": 6}
 {"codec": "cp932", "key": "word:s165:pc18", "line": 8, "pc": 18, "script_id": 165, "source": "word", "translation": "叶：“看起来好寂寞……”", "unit": 7}
 {"codec": "cp932", "key": "word:s165:pc20", "line": 9, "pc": 20, "script_id": 165, "source": "word", "translation": "惠辅：“秋夜里星星少，一等星就特别显眼。……看着很寂寞吗？”", "unit": 8}
@@ -51,7 +51,7 @@
 {"codec": "cp932", "key": "word:s165:pc117", "line": 48, "pc": 117, "script_id": 165, "source": "word", "translation": "叶：“没事的，一定会放晴。我会捏好饭团带过去。还有小惠喜欢的玉子烧和炸鸡块。”", "unit": 50}
 {"codec": "cp932", "key": "word:s165:pc119", "line": 49, "pc": 119, "script_id": 165, "source": "word", "translation": "惠辅：“我就知道，野餐才是正事吧？”", "unit": 51}
 {"codec": "cp932", "key": "word:s165:pc121", "line": 50, "pc": 121, "script_id": 165, "source": "word", "translation": "见我这么一笑，叶一本正经地啧啧两声，左右摇了摇手指。", "unit": 52}
-{"codec": "cp932", "key": "word:s165:pc124", "line": 51, "pc": 124, "script_id": 165, "source": "word", "translation": "叶：“才不是呢——真是的。饿着肚子可打不了仗……不是常这么说吗？所以吃饭才是头等大事。”", "unit": 53}
+{"codec": "cp932", "key": "word:s165:pc124", "line": 51, "pc": 124, "script_id": 165, "source": "word", "translation": "叶：“才不是呢——真是的。饿着肚子可打不了仗……不是常这么说嘛？所以吃饭才是头等大事。”", "unit": 53}
 {"codec": "cp932", "key": "word:s165:pc126", "line": 52, "pc": 126, "script_id": 165, "source": "word", "translation": "惠辅：“行，叶说得对。那我也带点东西。我负责带喝的。”", "unit": 54}
 {"codec": "cp932", "key": "word:s165:pc128", "line": 53, "pc": 128, "script_id": 165, "source": "word", "translation": "惠辅：“我去找运动社团那帮人借个大水壶。甜的、不甜的都带上。”", "unit": 55}
 {"codec": "cp932", "key": "word:s165:pc131", "line": 54, "pc": 131, "script_id": 165, "source": "word", "translation": "叶：“嗯！”", "unit": 56}

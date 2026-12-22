@@ -1,7 +1,7 @@
 {"codec": "cp932", "key": "word:s524:pc1", "line": 1, "pc": 1, "script_id": 524, "source": "word", "translation": "惠辅：“……唔……”", "unit": 0}
 {"codec": "cp932", "key": "word:s524:pc4", "line": 2, "pc": 4, "script_id": 524, "source": "word", "translation": "我刚想翻个身，脸就贴上了冰凉的岩石，一下子醒透了。", "unit": 1}
 {"codec": "cp932", "key": "word:s524:pc6", "line": 3, "pc": 6, "script_id": 524, "source": "word", "translation": "我依旧仰面躺着，只动了动眼珠，朝四周看去。", "unit": 2}
-{"codec": "cp932", "key": "word:s524:pc8", "line": 4, "pc": 8, "script_id": 524, "source": "word", "translation": "这地方算不上洞窟，顶多是个横着的窄洞。好在只要躺着，倒也不嫌挤。", "unit": 3}
+{"codec": "cp932", "key": "word:s524:pc8", "line": 4, "pc": 8, "script_id": 524, "source": "word", "translation": "这地方算不上山洞，顶多是个横着的窄洞。好在只要躺着，倒也不嫌挤。", "unit": 3}
 {"codec": "cp932", "key": "word:s524:pc10", "line": 5, "pc": 10, "script_id": 524, "source": "word", "translation": "还好我挖开了那道石缝。总算没白费力气。", "unit": 4}
 {"codec": "cp932", "key": "word:s524:pc12", "line": 6, "pc": 12, "script_id": 524, "source": "word", "translation": "试着动了动……还是不太听使唤啊……", "unit": 5}
 {"codec": "cp932", "key": "word:s524:pc14", "line": 6, "pc": 14, "script_id": 524, "source": "word", "translation": "躲在这儿应该最稳妥。", "unit": 6}
@@ -43,13 +43,13 @@
 {"codec": "cp932", "key": "word:s524:pc88", "line": 37, "pc": 88, "script_id": 524, "source": "word", "translation": "找找看吧……说不定有什么用得上的东西。", "unit": 42}
 {"codec": "cp932", "key": "word:s524:pc90", "line": 38, "pc": 90, "script_id": 524, "source": "word", "translation": "反正这座“秘密基地”的主人，", "unit": 43}
 {"codec": "cp932", "key": "word:s524:pc92", "line": 38, "pc": 92, "script_id": 524, "source": "word", "translation": "看样子早就不来这儿了。", "unit": 44}
-{"codec": "cp932", "key": "word:s524:pc94", "line": 39, "pc": 94, "script_id": 524, "source": "word", "translation": "我打起精神，在狭窄的洞窟里翻找起来。", "unit": 45}
+{"codec": "cp932", "key": "word:s524:pc94", "line": 39, "pc": 94, "script_id": 524, "source": "word", "translation": "我打起精神，在狭窄的山洞里翻找起来。", "unit": 45}
 {"codec": "cp932", "key": "word:s524:pc96", "line": 39, "pc": 96, "script_id": 524, "source": "word", "translation": "先看看箱子里都装了些什么。", "unit": 46}
 {"codec": "cp932", "key": "word:s524:pc98", "line": 40, "pc": 98, "script_id": 524, "source": "word", "translation": "哦……能用的东西还真不少……", "unit": 47}
 {"codec": "cp932", "key": "word:s524:pc100", "line": 41, "pc": 100, "script_id": 524, "source": "word", "translation": "没想到还能翻出这样的好东西。我来了兴致，", "unit": 48}
 {"codec": "cp932", "key": "word:s524:pc102", "line": 41, "pc": 102, "script_id": 524, "source": "word", "translation": "又去那堆旧物以外的地方找了找。", "unit": 49}
 {"codec": "cp932", "key": "word:s524:pc104", "line": 42, "pc": 104, "script_id": 524, "source": "word", "translation": "……嗯？", "unit": 50}
-{"codec": "cp932", "key": "word:s524:pc107", "line": 43, "pc": 107, "script_id": 524, "source": "word", "translation": "洞窟深处有一堆碎石，堆得跟座小山似的。", "unit": 51}
+{"codec": "cp932", "key": "word:s524:pc107", "line": 43, "pc": 107, "script_id": 524, "source": "word", "translation": "山洞深处有一堆碎石，堆得跟座小山似的。", "unit": 51}
 {"codec": "cp932", "key": "word:s524:pc109", "line": 44, "pc": 109, "script_id": 524, "source": "word", "translation": "这堆小石子是怎么回事？", "unit": 52}
 {"codec": "cp932", "key": "word:s524:pc111", "line": 45, "pc": 111, "script_id": 524, "source": "word", "translation": "我仔细看了看。这地方果然跟周围不太一样。", "unit": 53}
 {"codec": "cp932", "key": "word:s524:pc113", "line": 45, "pc": 113, "script_id": 524, "source": "word", "translation": "像是有人特意拿石头盖住了什么……", "unit": 54}
@@ -60,7 +60,7 @@
 {"codec": "cp932", "key": "word:s524:pc123", "line": 50, "pc": 123, "script_id": 524, "source": "word", "translation": "……", "unit": 59}
 {"codec": "cp932", "key": "word:s524:pc125", "line": 51, "pc": 125, "script_id": 524, "source": "word", "translation": "……", "unit": 60}
 {"codec": "cp932", "key": "word:s524:pc127", "line": 52, "pc": 127, "script_id": 524, "source": "word", "translation": "等我把石头全搬开，后面居然还有路。", "unit": 61}
-{"codec": "cp932", "key": "word:s524:pc129", "line": 52, "pc": 129, "script_id": 524, "source": "word", "translation": "难道里面还有个洞窟？", "unit": 62}
+{"codec": "cp932", "key": "word:s524:pc129", "line": 52, "pc": 129, "script_id": 524, "source": "word", "translation": "难道里面还有个山洞？", "unit": 62}
 {"codec": "cp932", "key": "word:s524:pc131", "line": 53, "pc": 131, "script_id": 524, "source": "word", "translation": "进去看看吧。", "unit": 63}
 {"codec": "cp932", "key": "word:s524:pc133", "line": 54, "pc": 133, "script_id": 524, "source": "word", "translation": "密封罐里的火柴还没受潮。我带上火柴，", "unit": 64}
 {"codec": "cp932", "key": "word:s524:pc135", "line": 54, "pc": 135, "script_id": 524, "source": "word", "translation": "又拿了盏灯。", "unit": 65}

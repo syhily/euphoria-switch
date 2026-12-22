@@ -1,4 +1,4 @@
-{"codec": "cp932", "key": "word:s488:pc2", "line": 1, "pc": 2, "script_id": 488, "source": "word", "translation": "抓住合欢和她那帮跟班后，我们回到了那个洞窟。", "unit": 0}
+{"codec": "cp932", "key": "word:s488:pc2", "line": 1, "pc": 2, "script_id": 488, "source": "word", "translation": "抓住合欢和她那帮跟班后，我们回到了那个山洞。", "unit": 0}
 {"codec": "cp932", "key": "word:s488:pc4", "line": 2, "pc": 4, "script_id": 488, "source": "word", "translation": "一回来，我就累得浑身没了劲。可光看结果，我们这回算是大获全胜。", "unit": 1}
 {"codec": "cp932", "key": "word:s488:pc6", "line": 3, "pc": 6, "script_id": 488, "source": "word", "translation": "这下再也不用一想到合欢就害怕了。", "unit": 2}
 {"codec": "cp932", "key": "word:s488:pc8", "line": 4, "pc": 8, "script_id": 488, "source": "word", "translation": "大伙儿一个个喜笑颜开，有的勾肩搭背，有的抱在了一起。", "unit": 3}
@@ -30,7 +30,7 @@
 {"codec": "cp932", "key": "word:s488:pc92", "line": 27, "pc": 92, "script_id": 488, "source": "word", "translation": "叶：“那你……一定要快点回来哦。”", "unit": 29}
 {"codec": "cp932", "key": "word:s488:pc94", "line": 28, "pc": 94, "script_id": 488, "source": "word", "translation": "惠辅：“好。”", "unit": 30}
 {"codec": "cp932", "key": "word:s488:pc100", "line": 29, "pc": 100, "script_id": 488, "source": "word", "translation": "我托旁边的人给叶拿条毛毯，", "unit": 31}
-{"codec": "cp932", "key": "word:s488:pc102", "line": 29, "pc": 102, "script_id": 488, "source": "word", "translation": "自己往洞窟深处走，去找凛音。", "unit": 32}
+{"codec": "cp932", "key": "word:s488:pc102", "line": 29, "pc": 102, "script_id": 488, "source": "word", "translation": "自己往山洞深处走，去找凛音。", "unit": 32}
 {"codec": "cp932", "key": "word:s488:pc104", "line": 30, "pc": 104, "script_id": 488, "source": "word", "translation": "他们接下来到底有什么打算？", "unit": 33}
 {"codec": "cp932", "key": "word:s488:pc106", "line": 31, "pc": 106, "script_id": 488, "source": "word", "translation": "我是实在没别的办法，才跟他们一起行动的。", "unit": 34}
 {"codec": "cp932", "key": "word:s488:pc108", "line": 31, "pc": 108, "script_id": 488, "source": "word", "translation": "可我看，这帮人也不怎么正常。", "unit": 35}
@@ -39,10 +39,10 @@
 {"codec": "cp932", "key": "word:s488:pc114", "line": 33, "pc": 114, "script_id": 488, "source": "word", "translation": "……找到了。", "unit": 38}
 {"codec": "cp932", "key": "word:s488:pc116", "line": 34, "pc": 116, "script_id": 488, "source": "word", "translation": "惠辅：“凛音！”", "unit": 39}
 {"codec": "cp932", "key": "word:s488:pc135", "line": 35, "pc": 135, "script_id": 488, "source": "word", "translation": "凛音：“……”", "unit": 40}
-{"codec": "cp932", "key": "word:s488:pc137", "line": 36, "pc": 137, "script_id": 488, "source": "word", "translation": "凛音就在洞窟深处，身边围着一群穿黑长袍的学生。", "unit": 41}
+{"codec": "cp932", "key": "word:s488:pc137", "line": 36, "pc": 137, "script_id": 488, "source": "word", "translation": "凛音就在山洞深处，身边围着一群穿黑长袍的学生。", "unit": 41}
 {"codec": "cp932", "key": "word:s488:pc143", "line": 37, "pc": 143, "script_id": 488, "source": "word", "translation": "凛音：“让我和他单独谈谈。”", "unit": 42}
 {"codec": "cp932", "key": "word:s488:pc155", "line": 38, "pc": 155, "script_id": 488, "source": "word", "translation": "凛音让那些穿黑长袍的学生退下了。", "unit": 43}
-{"codec": "cp932", "key": "word:s488:pc157", "line": 38, "pc": 157, "script_id": 488, "source": "word", "translation": "洞窟的这间屋子里，只剩下我和她两个人。", "unit": 44}
+{"codec": "cp932", "key": "word:s488:pc157", "line": 38, "pc": 157, "script_id": 488, "source": "word", "translation": "山洞的这间屋子里，只剩下我和她两个人。", "unit": 44}
 {"codec": "cp932", "key": "word:s488:pc164", "line": 39, "pc": 164, "script_id": 488, "source": "word", "translation": "凛音：“……帆刈同学呢？”", "unit": 45}
 {"codec": "cp932", "key": "word:s488:pc166", "line": 40, "pc": 166, "script_id": 488, "source": "word", "translation": "惠辅：“我让她先歇着了。”", "unit": 46}
 {"codec": "cp932", "key": "word:s488:pc172", "line": 41, "pc": 172, "script_id": 488, "source": "word", "translation": "凛音：“这样啊。”", "unit": 47}
@@ -158,7 +158,7 @@
 {"codec": "cp932", "key": "word:s488:pc514", "line": 144, "pc": 514, "script_id": 488, "source": "word", "translation": "她答得倒快。", "unit": 157}
 {"codec": "cp932", "key": "word:s488:pc520", "line": 145, "pc": 520, "script_id": 488, "source": "word", "translation": "凛音：“我刚刚决定了。”", "unit": 158}
 {"codec": "cp932", "key": "word:s488:pc523", "line": 146, "pc": 523, "script_id": 488, "source": "word", "translation": "凛音：“待会儿，跟帆刈同学一起来。我会派人去接你们。”", "unit": 159}
-{"codec": "cp932", "key": "word:s488:pc530", "line": 147, "pc": 530, "script_id": 488, "source": "word", "translation": "凛音说完，便朝洞窟深处走去。", "unit": 160}
+{"codec": "cp932", "key": "word:s488:pc530", "line": 147, "pc": 530, "script_id": 488, "source": "word", "translation": "凛音说完，便朝山洞深处走去。", "unit": 160}
 {"codec": "cp932", "key": "word:s488:pc532", "line": 148, "pc": 532, "script_id": 488, "source": "word", "translation": "惠辅：“等、等一下！”", "unit": 161}
 {"codec": "cp932", "key": "word:s488:pc541", "line": 149, "pc": 541, "script_id": 488, "source": "word", "translation": "凛音：“什么事？”", "unit": 162}
 {"codec": "cp932", "key": "word:s488:pc543", "line": 150, "pc": 543, "script_id": 488, "source": "word", "translation": "惠辅：“那个，我总觉得……”", "unit": 163}
@@ -176,7 +176,7 @@
 {"codec": "cp932", "key": "word:s488:pc577", "line": 161, "pc": 577, "script_id": 488, "source": "word", "translation": "惠辅：“……！”", "unit": 175}
 {"codec": "cp932", "key": "word:s488:pc580", "line": 162, "pc": 580, "script_id": 488, "source": "word", "translation": "凛音：“那我先走了。”", "unit": 176}
 {"codec": "cp932", "key": "word:s488:pc587", "line": 163, "pc": 587, "script_id": 488, "source": "word", "translation": "我绕到凛音面前，想拦住她。她却从我身边一闪而过，", "unit": 177}
-{"codec": "cp932", "key": "word:s488:pc589", "line": 163, "pc": 589, "script_id": 488, "source": "word", "translation": "往洞窟深处走去。", "unit": 178}
+{"codec": "cp932", "key": "word:s488:pc589", "line": 163, "pc": 589, "script_id": 488, "source": "word", "translation": "往山洞深处走去。", "unit": 178}
 {"codec": "cp932", "key": "word:s488:pc591", "line": 164, "pc": 591, "script_id": 488, "source": "word", "translation": "虽然不甘心，但凛音说得没错。", "unit": 179}
 {"codec": "cp932", "key": "word:s488:pc593", "line": 165, "pc": 593, "script_id": 488, "source": "word", "translation": "我也放心不下凛音，", "unit": 180}
 {"codec": "cp932", "key": "word:s488:pc595", "line": 165, "pc": 595, "script_id": 488, "source": "word", "translation": "可眼下，我更担心独自留在那边的叶。", "unit": 181}

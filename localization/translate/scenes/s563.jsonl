@@ -57,7 +57,7 @@
 {"codec": "cp932", "key": "word:s563:pc272", "line": 48, "pc": 272, "script_id": 563, "source": "word", "translation": "梨香：“可是、可是梨香的屁股也……”", "unit": 56}
 {"codec": "cp932", "key": "word:s563:pc274", "line": 49, "pc": 274, "script_id": 563, "source": "word", "translation": "惠辅：“好啦，走了。”", "unit": 57}
 {"codec": "cp932", "key": "word:s563:pc283", "line": 50, "pc": 283, "script_id": 563, "source": "word", "translation": "我打断了还在哼哼唧唧的莳羽，", "unit": 58}
-{"codec": "cp932", "key": "word:s563:pc285", "line": 50, "pc": 285, "script_id": 563, "source": "word", "translation": "跟她和合欢一起往社团楼走去。", "unit": 59}
+{"codec": "cp932", "key": "word:s563:pc285", "line": 50, "pc": 285, "script_id": 563, "source": "word", "translation": "我和合欢、莳羽三个人一起往社团楼走去。", "unit": 59}
 {"codec": "cp932", "key": "word:s563:pc289", "line": 51, "pc": 289, "script_id": 563, "source": "word", "translation": "说是社团楼，其实就是拿闲置的教室当活动室，跟教学楼没多大区别。", "unit": 60}
 {"codec": "cp932", "key": "word:s563:pc298", "line": 52, "pc": 298, "script_id": 563, "source": "word", "translation": "菜月：“哎呀，你们好。”", "unit": 61}
 {"codec": "cp932", "key": "word:s563:pc316", "line": 53, "pc": 316, "script_id": 563, "source": "word", "translation": "梨香：“老师好——！”", "unit": 62}
@@ -73,7 +73,7 @@
 {"codec": "cp932", "key": "word:s563:pc345", "line": 61, "pc": 345, "script_id": 563, "source": "word", "translation": "梨香：“老师，要读什么书呀？”", "unit": 72}
 {"codec": "cp932", "key": "word:s563:pc348", "line": 62, "pc": 348, "script_id": 563, "source": "word", "translation": "菜月：“读《Thinner》。”", "unit": 73}
 {"codec": "cp932", "key": "word:s563:pc354", "line": 63, "pc": 354, "script_id": 563, "source": "word", "translation": "梨香：“稀、稀释剂？是讲药的故事吗？？？”", "unit": 74}
-{"codec": "cp932", "key": "word:s563:pc372", "line": 64, "pc": 372, "script_id": 563, "source": "word", "translation": "合欢：“《销形蚀骸》……是恐怖小说呢。”", "unit": 75}
+{"codec": "cp932", "key": "word:s563:pc372", "line": 64, "pc": 372, "script_id": 563, "source": "word", "translation": "合欢：“《瘦到死》……是恐怖小说呢。”", "unit": 75}
 {"codec": "cp932", "key": "word:s563:pc374", "line": 65, "pc": 374, "script_id": 563, "source": "word", "translation": "哦，说译名我就知道了。", "unit": 76}
 {"codec": "cp932", "key": "word:s563:pc380", "line": 66, "pc": 380, "script_id": 563, "source": "word", "translation": "菜月：“对对，巴克曼写的。”", "unit": 77}
 {"codec": "cp932", "key": "word:s563:pc386", "line": 67, "pc": 386, "script_id": 563, "source": "word", "translation": "菜月：“真中同学，下回有空再来参加吧。", "unit": 78}
@@ -92,7 +92,7 @@
 {"codec": "cp932", "key": "word:s563:pc424", "line": 77, "pc": 424, "script_id": 563, "source": "word", "translation": "她怕生，这也难怪。", "unit": 91}
 {"codec": "cp932", "key": "word:s563:pc426", "line": 77, "pc": 426, "script_id": 563, "source": "word", "translation": "大家都隔着老远看她。", "unit": 92}
 {"codec": "cp932", "key": "word:s563:pc428", "line": 78, "pc": 428, "script_id": 563, "source": "word", "translation": "大家是因为仰慕她才这样，可合欢好像不太明白。", "unit": 93}
-{"codec": "cp932", "key": "word:s563:pc430", "line": 79, "pc": 430, "script_id": 563, "source": "word", "translation": "也难怪，她以前好像一直在上函授课。以后慢慢习惯就好了。", "unit": 94}
+{"codec": "cp932", "key": "word:s563:pc430", "line": 79, "pc": 430, "script_id": 563, "source": "word", "translation": "也难怪，她以前好像一直在家里上网课。以后慢慢习惯就好了。", "unit": 94}
 {"codec": "cp932", "key": "word:s563:pc432", "line": 80, "pc": 432, "script_id": 563, "source": "word", "translation": "早上起床，吃饭，到学园上课，", "unit": 95}
 {"codec": "cp932", "key": "word:s563:pc434", "line": 80, "pc": 434, "script_id": 563, "source": "word", "translation": "放学后再去参加社团活动。", "unit": 96}
 {"codec": "cp932", "key": "word:s563:pc436", "line": 81, "pc": 436, "script_id": 563, "source": "word", "translation": "和往常一模一样，平平淡淡的一天，", "unit": 97}

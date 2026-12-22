@@ -1,7 +1,7 @@
 {"codec": "cp932", "key": "word:s429:pc1", "line": 1, "pc": 1, "script_id": 429, "source": "word", "translation": "大家都往头上蒙了块黑布似的东西。", "unit": 0}
 {"codec": "cp932", "key": "word:s429:pc3", "line": 2, "pc": 3, "script_id": 429, "source": "word", "translation": "远看像件长袍，大概是拿窗帘之类改的吧。", "unit": 1}
 {"codec": "cp932", "key": "word:s429:pc5", "line": 3, "pc": 5, "script_id": 429, "source": "word", "translation": "对方是学生，我们也是学生。蒙上黑布，大概是为了分清敌我，也好借着夜色掩护自己。", "unit": 2}
-{"codec": "cp932", "key": "word:s429:pc7", "line": 4, "pc": 7, "script_id": 429, "source": "word", "translation": "一出洞窟，我也接过一块黑布，", "unit": 3}
+{"codec": "cp932", "key": "word:s429:pc7", "line": 4, "pc": 7, "script_id": 429, "source": "word", "translation": "一出山洞，我也接过一块黑布，", "unit": 3}
 {"codec": "cp932", "key": "word:s429:pc9", "line": 4, "pc": 9, "script_id": 429, "source": "word", "translation": "蒙在了头上。", "unit": 4}
 {"codec": "cp932", "key": "word:s429:pc11", "line": 5, "pc": 11, "script_id": 429, "source": "word", "translation": "他们往前走着。像革命前夕聚在一起的人群，", "unit": 5}
 {"codec": "cp932", "key": "word:s429:pc13", "line": 5, "pc": 13, "script_id": 429, "source": "word", "translation": "又像一群沉默的流民……", "unit": 6}
@@ -89,7 +89,7 @@
 {"codec": "cp932", "key": "word:s429:pc397", "line": 76, "pc": 397, "script_id": 429, "source": "word", "translation": "后面那拨人则齐刷刷地转过身，", "unit": 88}
 {"codec": "cp932", "key": "word:s429:pc399", "line": 76, "pc": 399, "script_id": 429, "source": "word", "translation": "面向那些手里拿着武器的跟班。", "unit": 89}
 {"codec": "cp932", "key": "word:s429:pc401", "line": 77, "pc": 401, "script_id": 429, "source": "word", "translation": "他们开始朝跟班们走去。", "unit": 90}
-{"codec": "cp932", "key": "word:s429:pc403", "line": 78, "pc": 403, "script_id": 429, "source": "word", "translation": "他们一步步走向那帮气势汹汹的跟班。转眼间，我和被我抓住的那家伙都淹没在了人群里。", "unit": 91}
+{"codec": "cp932", "key": "word:s429:pc403", "line": 78, "pc": 403, "script_id": 429, "source": "word", "translation": "他们一步步走向那群慌了神的跟班。转眼间，我和被我抓住的那家伙都淹没在了人群里。", "unit": 91}
 {"codec": "cp932", "key": "word:s429:pc421", "line": 79, "pc": 421, "script_id": 429, "source": "word", "translation": "跟班 A：“那家伙不见了？！”", "unit": 92}
 {"codec": "cp932", "key": "word:s429:pc423", "line": 80, "pc": 423, "script_id": 429, "source": "word", "translation": "跟班 C：“他就混在那群蒙黑布的家伙里！给我找！”", "unit": 93}
 {"codec": "cp932", "key": "word:s429:pc451", "line": 81, "pc": 451, "script_id": 429, "source": "word", "translation": "跟班 D：“你们！滚开！”", "unit": 94}
@@ -171,11 +171,11 @@
 {"codec": "cp932", "key": "word:s429:pc860", "line": 148, "pc": 860, "script_id": 429, "source": "word", "translation": "那学生张开嘴，里面一片血红……大概是刚才挨打时磕破了。", "unit": 170}
 {"codec": "cp932", "key": "word:s429:pc862", "line": 149, "pc": 862, "script_id": 429, "source": "word", "translation": "蒙黑布的学生 E：“地上的苦痛，正是我们的食粮啊啊啊——！！”", "unit": 171}
 {"codec": "cp932", "key": "word:s429:pc864", "line": 150, "pc": 864, "script_id": 429, "source": "word", "translation": "这一声吼，周围蒙着黑布的人也跟着开了口。应和声从四面八方响了起来。", "unit": 172}
-{"codec": "cp932", "key": "word:s429:pc887", "line": 151, "pc": 887, "script_id": 429, "source": "word", "translation": "黑布集团：“地上的苦痛，正是我们的食粮！”", "unit": 173}
-{"codec": "cp932", "key": "word:s429:pc889", "line": 152, "pc": 889, "script_id": 429, "source": "word", "translation": "黑布集团：“穿过苦境，抵达神圣。”", "unit": 174}
-{"codec": "cp932", "key": "word:s429:pc891", "line": 153, "pc": 891, "script_id": 429, "source": "word", "translation": "黑布集团：“越过苦难，通往乐园！通往乐园！通往乐园！”", "unit": 175}
+{"codec": "cp932", "key": "word:s429:pc887", "line": 151, "pc": 887, "script_id": 429, "source": "word", "translation": "蒙黑布的人群：“地上的苦痛，正是我们的食粮！”", "unit": 173}
+{"codec": "cp932", "key": "word:s429:pc889", "line": 152, "pc": 889, "script_id": 429, "source": "word", "translation": "蒙黑布的人群：“穿过苦境，抵达神圣。”", "unit": 174}
+{"codec": "cp932", "key": "word:s429:pc891", "line": 153, "pc": 891, "script_id": 429, "source": "word", "translation": "蒙黑布的人群：“越过苦难，通往乐园！通往乐园！通往乐园！”", "unit": 175}
 {"codec": "cp932", "key": "word:s429:pc893", "line": 154, "pc": 893, "script_id": 429, "source": "word", "translation": "跟班 E：“呜、呜啊……啊啊……”", "unit": 176}
 {"codec": "cp932", "key": "word:s429:pc895", "line": 155, "pc": 895, "script_id": 429, "source": "word", "translation": "那跟班彻底没了斗志，腿一软，瘫坐在地上。", "unit": 177}
-{"codec": "cp932", "key": "word:s429:pc913", "line": 156, "pc": 913, "script_id": 429, "source": "word", "translation": "他一停手，黑布集团的人连看都没看他一眼，径直从他面前走了过去。", "unit": 178}
-{"codec": "cp932", "key": "word:s429:pc915", "line": 157, "pc": 915, "script_id": 429, "source": "word", "translation": "黑布集团继续往前走，", "unit": 179}
+{"codec": "cp932", "key": "word:s429:pc913", "line": 156, "pc": 913, "script_id": 429, "source": "word", "translation": "他一停手，蒙黑布的人群连看都没看他一眼，径直从他面前走了过去。", "unit": 178}
+{"codec": "cp932", "key": "word:s429:pc915", "line": 157, "pc": 915, "script_id": 429, "source": "word", "translation": "蒙黑布的人群继续往前走，", "unit": 179}
 {"codec": "cp932", "key": "word:s429:pc917", "line": 157, "pc": 917, "script_id": 429, "source": "word", "translation": "走在最前面。", "unit": 180}

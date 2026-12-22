@@ -59,11 +59,11 @@
 {"codec": "cp932", "key": "word:s182:pc195", "line": 44, "pc": 195, "script_id": 182, "source": "word", "translation": "她把撕好的布条一圈圈缠在我手上。", "unit": 58}
 {"codec": "cp932", "key": "word:s182:pc198", "line": 45, "pc": 198, "script_id": 182, "source": "word", "translation": "合欢：“连消毒都做不到……也就比不包强一点吧……”", "unit": 59}
 {"codec": "cp932", "key": "word:s182:pc200", "line": 46, "pc": 200, "script_id": 182, "source": "word", "translation": "惠辅：“你挺熟练啊。”", "unit": 60}
-{"codec": "cp932", "key": "word:s182:pc203", "line": 47, "pc": 203, "script_id": 182, "source": "word", "translation": "合欢：“我看过电影，会这点事很正常吧？”", "unit": 61}
-{"codec": "cp932", "key": "word:s182:pc205", "line": 48, "pc": 205, "script_id": 182, "source": "word", "translation": "惠辅：“看过电影啊……”", "unit": 62}
+{"codec": "cp932", "key": "word:s182:pc203", "line": 47, "pc": 203, "script_id": 182, "source": "word", "translation": "合欢：“我在视频里见过，会这点事很正常吧？”", "unit": 61}
+{"codec": "cp932", "key": "word:s182:pc205", "line": 48, "pc": 205, "script_id": 182, "source": "word", "translation": "惠辅：“看视频学的啊……”", "unit": 62}
 {"codec": "cp932", "key": "word:s182:pc207", "line": 49, "pc": 207, "script_id": 182, "source": "word", "translation": "真要看一眼就会，那还练什么，实习什么？", "unit": 63}
-{"codec": "cp932", "key": "word:s182:pc209", "line": 50, "pc": 209, "script_id": 182, "source": "word", "translation": "有本事的人什么都做得来，", "unit": 64}
-{"codec": "cp932", "key": "word:s182:pc211", "line": 50, "pc": 211, "script_id": 182, "source": "word", "translation": "还一副理所当然的样子。原来是真的啊。", "unit": 65}
+{"codec": "cp932", "key": "word:s182:pc209", "line": 50, "pc": 209, "script_id": 182, "source": "word", "translation": "有本事的人，总是一副理所当然的表情，", "unit": 64}
+{"codec": "cp932", "key": "word:s182:pc211", "line": 50, "pc": 211, "script_id": 182, "source": "word", "translation": "什么都能应付自如，原来是真的啊。", "unit": 65}
 {"codec": "cp932", "key": "word:s182:pc213", "line": 51, "pc": 213, "script_id": 182, "source": "word", "translation": "我们又都不说话了。", "unit": 66}
 {"codec": "cp932", "key": "word:s182:pc215", "line": 51, "pc": 215, "script_id": 182, "source": "word", "translation": "包上绷带，好像没那么疼了。", "unit": 67}
 {"codec": "cp932", "key": "word:s182:pc217", "line": 52, "pc": 217, "script_id": 182, "source": "word", "translation": "惠辅：“我也……”", "unit": 68}
@@ -106,7 +106,7 @@
 {"codec": "cp932", "key": "word:s182:pc311", "line": 86, "pc": 311, "script_id": 182, "source": "word", "translation": "惠辅：“……”", "unit": 105}
 {"codec": "cp932", "key": "word:s182:pc313", "line": 87, "pc": 313, "script_id": 182, "source": "word", "translation": "一句“吵死了”到了嘴边，又咽了回去。", "unit": 106}
 {"codec": "cp932", "key": "word:s182:pc315", "line": 88, "pc": 315, "script_id": 182, "source": "word", "translation": "冲出去的那一瞬间，我到底在想什么？", "unit": 107}
-{"codec": "cp932", "key": "word:s182:pc317", "line": 89, "pc": 317, "script_id": 182, "source": "word", "translation": "合欢笑着诱惑我的样子，快哭出来的样子，高傲的样子，让我恨得牙痒痒的样子，还有仿佛一碰就会消失的样子……那一瞬间，她所有的表情好像都从我脑海里闪了过去。", "unit": 108}
+{"codec": "cp932", "key": "word:s182:pc317", "line": 89, "pc": 317, "script_id": 182, "source": "word", "translation": "带着诱惑微笑的合欢，快哭出来的合欢，高傲的合欢，让我恨得咬牙切齿的合欢，还有脆弱得一碰就要消失的合欢……那一瞬间，她的所有表情仿佛一齐在我脑海里闪过。", "unit": 108}
 {"codec": "cp932", "key": "word:s182:pc319", "line": 90, "pc": 319, "script_id": 182, "source": "word", "translation": "合欢，你在我面前露出过那么多表情，哪一个是真的？", "unit": 109}
 {"codec": "cp932", "key": "word:s182:pc321", "line": 91, "pc": 321, "script_id": 182, "source": "word", "translation": "哪一个才是你？", "unit": 110}
 {"codec": "cp932", "key": "word:s182:pc323", "line": 92, "pc": 323, "script_id": 182, "source": "word", "translation": "……啊啊。", "unit": 111}

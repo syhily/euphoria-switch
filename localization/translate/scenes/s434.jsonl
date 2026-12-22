@@ -66,7 +66,7 @@
 {"codec": "cp932", "key": "word:s434:pc142", "line": 52, "pc": 142, "script_id": 434, "source": "word", "translation": "也被那个看不见的敌人打倒了吗？", "unit": 65}
 {"codec": "cp932", "key": "word:s434:pc144", "line": 53, "pc": 144, "script_id": 434, "source": "word", "translation": "白夜同学手下的人已经倒下了大半。", "unit": 66}
 {"codec": "cp932", "key": "word:s434:pc146", "line": 53, "pc": 146, "script_id": 434, "source": "word", "translation": "不过，那次并不是所有人都去了。", "unit": 67}
-{"codec": "cp932", "key": "word:s434:pc148", "line": 54, "pc": 148, "script_id": 434, "source": "word", "translation": "洞窟里还留了几个人。", "unit": 68}
+{"codec": "cp932", "key": "word:s434:pc148", "line": 54, "pc": 148, "script_id": 434, "source": "word", "translation": "山洞里还留了几个人。", "unit": 68}
 {"codec": "cp932", "key": "word:s434:pc150", "line": 55, "pc": 150, "script_id": 434, "source": "word", "translation": "留下的人，会去救被抓的", "unit": 69}
 {"codec": "cp932", "key": "word:s434:pc152", "line": 55, "pc": 152, "script_id": 434, "source": "word", "translation": "白夜同学他们吗……要是能跟洞里的人联系上就好了。", "unit": 70}
 {"codec": "cp932", "key": "word:s434:pc154", "line": 56, "pc": 154, "script_id": 434, "source": "word", "translation": "白夜同学派来的内应还活着吗？那人应该知道怎么联系他们……", "unit": 71}
@@ -84,7 +84,7 @@
 {"codec": "cp932", "key": "word:s434:pc182", "line": 65, "pc": 182, "script_id": 434, "source": "word", "translation": "从学园走到宿舍只要五分钟左右。", "unit": 83}
 {"codec": "cp932", "key": "word:s434:pc184", "line": 65, "pc": 184, "script_id": 434, "source": "word", "translation": "宿舍也算在这场游戏的范围里吗？", "unit": 84}
 {"codec": "cp932", "key": "word:s434:pc186", "line": 66, "pc": 186, "script_id": 434, "source": "word", "translation": "……对了，在白夜同学他们那儿领的毛毯……", "unit": 85}
-{"codec": "cp932", "key": "word:s434:pc188", "line": 66, "pc": 188, "script_id": 434, "source": "word", "translation": "那是宿舍发的。我自己也盖着一条，认得出来。", "unit": 86}
+{"codec": "cp932", "key": "word:s434:pc188", "line": 66, "pc": 188, "script_id": 434, "source": "word", "translation": "那是宿舍的备品。我用过，所以认得出来。", "unit": 86}
 {"codec": "cp932", "key": "word:s434:pc190", "line": 67, "pc": 190, "script_id": 434, "source": "word", "translation": "这么说，至少还能去宿舍。", "unit": 87}
 {"codec": "cp932", "key": "word:s434:pc196", "line": 68, "pc": 196, "script_id": 434, "source": "word", "translation": "死亡游戏那会儿，肯定也有人试着往外逃吧。", "unit": 88}
 {"codec": "cp932", "key": "word:s434:pc198", "line": 69, "pc": 198, "script_id": 434, "source": "word", "translation": "可白夜同学说过，学园周围有人专门守着，谁敢逃就杀谁。那些想逃出去的人全被杀了。", "unit": 89}
@@ -152,7 +152,7 @@
 {"codec": "cp932", "key": "word:s434:pc361", "line": 113, "pc": 361, "script_id": 434, "source": "word", "translation": "合欢不好对付。她那脑子转得快，鬼点子一个接一个。", "unit": 151}
 {"codec": "cp932", "key": "word:s434:pc363", "line": 114, "pc": 363, "script_id": 434, "source": "word", "translation": "稍不留神就会栽在她手里。", "unit": 152}
 {"codec": "cp932", "key": "word:s434:pc365", "line": 114, "pc": 365, "script_id": 434, "source": "word", "translation": "得小心……一步步来，每一步都得走稳。", "unit": 153}
-{"codec": "cp932", "key": "word:s434:pc367", "line": 115, "pc": 367, "script_id": 434, "source": "word", "translation": "我是想跟留在洞窟里的人联系上……", "unit": 154}
+{"codec": "cp932", "key": "word:s434:pc367", "line": 115, "pc": 367, "script_id": 434, "source": "word", "translation": "我是想跟留在山洞里的人联系上……", "unit": 154}
 {"codec": "cp932", "key": "word:s434:pc369", "line": 115, "pc": 369, "script_id": 434, "source": "word", "translation": "可暂时还是自己行动比较好吧。", "unit": 155}
 {"codec": "cp932", "key": "word:s434:pc371", "line": 116, "pc": 371, "script_id": 434, "source": "word", "translation": "先救叶。", "unit": 156}
 {"codec": "cp932", "key": "word:s434:pc373", "line": 117, "pc": 373, "script_id": 434, "source": "word", "translation": "我醒来的那间半地下仓库，", "unit": 157}
@@ -165,7 +165,7 @@
 {"codec": "cp932", "key": "word:s434:pc387", "line": 121, "pc": 387, "script_id": 434, "source": "word", "translation": "麻烦事还有一大堆……万一", "unit": 164}
 {"codec": "cp932", "key": "word:s434:pc389", "line": 121, "pc": 389, "script_id": 434, "source": "word", "translation": "这项圈能定位，那就全完了。", "unit": 165}
 {"codec": "cp932", "key": "word:s434:pc391", "line": 122, "pc": 391, "script_id": 434, "source": "word", "translation": "真想弄清楚这项圈到底能干些什么……", "unit": 166}
-{"codec": "cp932", "key": "word:s434:pc393", "line": 123, "pc": 393, "script_id": 434, "source": "word", "translation": "……问问洞窟里的人，他们会知道吗？", "unit": 167}
+{"codec": "cp932", "key": "word:s434:pc393", "line": 123, "pc": 393, "script_id": 434, "source": "word", "translation": "……问问山洞里的人，他们会知道吗？", "unit": 167}
 {"codec": "cp932", "key": "word:s434:pc395", "line": 124, "pc": 395, "script_id": 434, "source": "word", "translation": "要是知道，那就值得跟他们联系一下。", "unit": 168}
 {"codec": "cp932", "key": "word:s434:pc397", "line": 125, "pc": 397, "script_id": 434, "source": "word", "translation": "心里慢慢涌起一股焦躁。", "unit": 169}
 {"codec": "cp932", "key": "word:s434:pc399", "line": 126, "pc": 399, "script_id": 434, "source": "word", "translation": "叶……", "unit": 170}
@@ -175,7 +175,7 @@
 {"codec": "cp932", "key": "word:s434:pc407", "line": 129, "pc": 407, "script_id": 434, "source": "word", "translation": "快点……！！！", "unit": 174}
 {"codec": "cp932", "key": "word:s434:pc419", "line": 130, "pc": 419, "script_id": 434, "source": "word", "translation": "惠辅：“唔——？！”", "unit": 175}
 {"codec": "cp932", "key": "word:s434:pc421", "line": 131, "pc": 421, "script_id": 434, "source": "word", "translation": "怎么回事……眼前突然……全都扭曲了……？！", "unit": 176}
-{"codec": "cp932", "key": "word:s434:pc433", "line": 132, "pc": 433, "script_id": 434, "source": "word", "translation": "——救出……", "unit": 177}
+{"codec": "cp932", "key": "word:s434:pc433", "line": 132, "pc": 433, "script_id": 434, "source": "word", "translation": "——去救……", "unit": 177}
 {"codec": "cp932", "key": "word:s434:pc435", "line": 133, "pc": 435, "script_id": 434, "source": "word", "translation": "什么……怎么回事？好像……看见了……什么……", "unit": 178}
 {"codec": "cp932", "key": "word:s434:pc437", "line": 134, "pc": 437, "script_id": 434, "source": "word", "translation": "——从这里逃……", "unit": 179}
 {"codec": "cp932", "key": "word:s434:pc443", "line": 135, "pc": 443, "script_id": 434, "source": "word", "translation": "惠辅：“——！！！”", "unit": 180}

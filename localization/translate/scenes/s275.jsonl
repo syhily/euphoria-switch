@@ -55,8 +55,8 @@
 {"codec": "cp932", "key": "word:s275:pc175", "line": 52, "pc": 175, "script_id": 275, "source": "word", "translation": "凛音：“担心我？”", "unit": 54}
 {"codec": "cp932", "key": "word:s275:pc177", "line": 53, "pc": 177, "script_id": 275, "source": "word", "translation": "惠辅：“……是我多管闲事了。”", "unit": 55}
 {"codec": "cp932", "key": "word:s275:pc180", "line": 54, "pc": 180, "script_id": 275, "source": "word", "translation": "凛音：“……”", "unit": 56}
-{"codec": "cp932", "key": "word:s275:pc183", "line": 55, "pc": 183, "script_id": 275, "source": "word", "translation": "凛音：“没有这回事。”", "unit": 57}
-{"codec": "cp932", "key": "word:s275:pc185", "line": 56, "pc": 185, "script_id": 275, "source": "word", "translation": "没有这回事。", "unit": 58}
+{"codec": "cp932", "key": "word:s275:pc183", "line": 55, "pc": 183, "script_id": 275, "source": "word", "translation": "凛音：“才不是多管闲事。”", "unit": 57}
+{"codec": "cp932", "key": "word:s275:pc185", "line": 56, "pc": 185, "script_id": 275, "source": "word", "translation": "才不是多管闲事。", "unit": 58}
 {"codec": "cp932", "key": "word:s275:pc187", "line": 56, "pc": 187, "script_id": 275, "source": "word", "translation": "她沉默了好一阵，没想到会这么回答我。", "unit": 59}
 {"codec": "cp932", "key": "word:s275:pc190", "line": 57, "pc": 190, "script_id": 275, "source": "word", "translation": "凛音：“不过，把门关上。”", "unit": 60}
 {"codec": "cp932", "key": "word:s275:pc192", "line": 58, "pc": 192, "script_id": 275, "source": "word", "translation": "惠辅：“哦，对。抱歉。那我走了。”", "unit": 61}

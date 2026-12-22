@@ -1,10 +1,10 @@
 {"codec": "cp932", "key": "word:s146:pc2", "line": 1, "pc": 2, "script_id": 146, "source": "word", "translation": "真中同学的脸一下凑了过来。", "unit": 0}
 {"codec": "cp932", "key": "word:s146:pc4", "line": 2, "pc": 4, "script_id": 146, "source": "word", "translation": "惠辅：“这就是第一个愿望吗？”", "unit": 1}
-{"codec": "cp932", "key": "word:s146:pc7", "line": 3, "pc": 7, "script_id": 146, "source": "word", "translation": "合欢：“不是哦，这是我们约定好的吻。”", "unit": 2}
+{"codec": "cp932", "key": "word:s146:pc7", "line": 3, "pc": 7, "script_id": 146, "source": "word", "translation": "合欢：“不对哦，这是契约之吻。”", "unit": 2}
 {"codec": "cp932", "key": "word:s146:pc9", "line": 4, "pc": 9, "script_id": 146, "source": "word", "translation": "惠辅：“真中同学……我……”", "unit": 3}
 {"codec": "cp932", "key": "word:s146:pc12", "line": 5, "pc": 12, "script_id": 146, "source": "word", "translation": "合欢：“叫我合欢。”", "unit": 4}
 {"codec": "cp932", "key": "word:s146:pc14", "line": 6, "pc": 14, "script_id": 146, "source": "word", "translation": "惠辅：“合欢……同学。”", "unit": 5}
-{"codec": "cp932", "key": "word:s146:pc17", "line": 7, "pc": 17, "script_id": 146, "source": "word", "translation": "合欢：“合——欢。要这么叫哦。”", "unit": 6}
+{"codec": "cp932", "key": "word:s146:pc17", "line": 7, "pc": 17, "script_id": 146, "source": "word", "translation": "合欢：“合，欢。要这么叫哦。”", "unit": 6}
 {"codec": "cp932", "key": "word:s146:pc19", "line": 8, "pc": 19, "script_id": 146, "source": "word", "translation": "惠辅：“……”", "unit": 7}
 {"codec": "cp932", "key": "word:s146:pc21", "line": 9, "pc": 21, "script_id": 146, "source": "word", "translation": "看来她非要我直呼她的名字不可。", "unit": 8}
 {"codec": "cp932", "key": "word:s146:pc23", "line": 10, "pc": 23, "script_id": 146, "source": "word", "translation": "惠辅：“好吧，合欢。”", "unit": 9}
@@ -48,7 +48,7 @@
 {"codec": "cp932", "key": "word:s146:pc109", "line": 43, "pc": 109, "script_id": 146, "source": "word", "translation": "只能亲了。我也是个男人。换个场合，说不定还会觉得自己赚到了。", "unit": 47}
 {"codec": "cp932", "key": "word:s146:pc111", "line": 44, "pc": 111, "script_id": 146, "source": "word", "translation": "不过换个场合，这种事也轮不到我。……豁出去了。接个吻，一下子就完了。", "unit": 48}
 {"codec": "cp932", "key": "word:s146:pc115", "line": 45, "pc": 115, "script_id": 146, "source": "word", "translation": "合欢：“嗯……”", "unit": 49}
-{"codec": "cp932", "key": "word:s146:pc117", "line": 46, "pc": 117, "script_id": 146, "source": "word", "translation": "软得不敢相信。我本能地还想亲下去，硬是压住了。这不是普通的吻，是约定好的一个吻。一瞬就够了。", "unit": 50}
+{"codec": "cp932", "key": "word:s146:pc117", "line": 46, "pc": 117, "script_id": 146, "source": "word", "translation": "软得不敢相信。我本能地还想亲下去，硬是压住了。这不是普通的吻，是契约之吻。一瞬就够了。", "unit": 50}
 {"codec": "cp932", "key": "word:s146:pc119", "line": 47, "pc": 119, "script_id": 146, "source": "word", "translation": "我松开她的唇，把头往后缩了缩。", "unit": 51}
 {"codec": "cp932", "key": "word:s146:pc123", "line": 48, "pc": 123, "script_id": 146, "source": "word", "translation": "合欢：“不行……”", "unit": 52}
 {"codec": "cp932", "key": "word:s146:pc125", "line": 49, "pc": 125, "script_id": 146, "source": "word", "translation": "……我本该就这么退开的。", "unit": 53}

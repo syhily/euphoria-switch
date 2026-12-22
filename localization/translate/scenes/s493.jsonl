@@ -50,7 +50,7 @@
 {"codec": "cp932", "key": "word:s493:pc136", "line": 50, "pc": 136, "script_id": 493, "source": "word", "translation": "惠辅：“总之……咱们先想办法出去吧。”", "unit": 49}
 {"codec": "cp932", "key": "word:s493:pc138", "line": 51, "pc": 138, "script_id": 493, "source": "word", "translation": "惠辅：“等出去了，我再找凛音谈。”", "unit": 50}
 {"codec": "cp932", "key": "word:s493:pc144", "line": 52, "pc": 144, "script_id": 493, "source": "word", "translation": "叶：“等出去了……那你还要再回来吗？”", "unit": 51}
-{"codec": "cp932", "key": "word:s493:pc146", "line": 53, "pc": 146, "script_id": 493, "source": "word", "translation": "惠辅：“凛音不肯到外面来谈，我也没别的法子见她。”", "unit": 52}
+{"codec": "cp932", "key": "word:s493:pc146", "line": 53, "pc": 146, "script_id": 493, "source": "word", "translation": "惠辅：“在外面没法跟凛音好好谈啊。”", "unit": 52}
 {"codec": "cp932", "key": "word:s493:pc152", "line": 54, "pc": 152, "script_id": 493, "source": "word", "translation": "叶：“可是……那样太危险了。”", "unit": 53}
 {"codec": "cp932", "key": "word:s493:pc154", "line": 55, "pc": 154, "script_id": 493, "source": "word", "translation": "惠辅：“我知道。”", "unit": 54}
 {"codec": "cp932", "key": "word:s493:pc156", "line": 56, "pc": 156, "script_id": 493, "source": "word", "translation": "道理我都懂。", "unit": 55}
@@ -75,7 +75,7 @@
 {"codec": "cp932", "key": "word:s493:pc209", "line": 75, "pc": 209, "script_id": 493, "source": "word", "translation": "让她这么难过，我心里也不好受。可现在实在没别的办法。", "unit": 74}
 {"codec": "cp932", "key": "word:s493:pc214", "line": 76, "pc": 214, "script_id": 493, "source": "word", "translation": "惠辅：“嗯？”", "unit": 75}
 {"codec": "cp932", "key": "word:s493:pc216", "line": 77, "pc": 216, "script_id": 493, "source": "word", "translation": "往出口走的时候，我瞥见墙边有个什么东西。", "unit": 76}
-{"codec": "cp932", "key": "word:s493:pc218", "line": 78, "pc": 218, "script_id": 493, "source": "word", "translation": "一开始我都没认出那是个人。再一看，竟是张再熟悉不过的脸。", "unit": 77}
+{"codec": "cp932", "key": "word:s493:pc218", "line": 78, "pc": 218, "script_id": 493, "source": "word", "translation": "起初我只当是什么东西丢在墙边。等看清了，才发现是再熟悉不过的人。", "unit": 77}
 {"codec": "cp932", "key": "word:s493:pc221", "line": 79, "pc": 221, "script_id": 493, "source": "word", "translation": "惠辅：“合欢……”", "unit": 78}
 {"codec": "cp932", "key": "word:s493:pc223", "line": 80, "pc": 223, "script_id": 493, "source": "word", "translation": "合欢就倒在那儿。", "unit": 79}
 {"codec": "cp932", "key": "word:s493:pc225", "line": 81, "pc": 225, "script_id": 493, "source": "word", "translation": "她两眼无神，嘴里不停地念叨着什么。", "unit": 80}
@@ -95,7 +95,7 @@
 {"codec": "cp932", "key": "word:s493:pc272", "line": 95, "pc": 272, "script_id": 493, "source": "word", "translation": "叶：“能、能不能带她一起走？”", "unit": 94}
 {"codec": "cp932", "key": "word:s493:pc274", "line": 96, "pc": 274, "script_id": 493, "source": "word", "translation": "惠辅：“这……”", "unit": 95}
 {"codec": "cp932", "key": "word:s493:pc276", "line": 97, "pc": 276, "script_id": 493, "source": "word", "translation": "倒也不是不行。", "unit": 96}
-{"codec": "cp932", "key": "word:s493:pc278", "line": 98, "pc": 278, "script_id": 493, "source": "word", "translation": "抱着合欢，我倒也走得动。", "unit": 97}
+{"codec": "cp932", "key": "word:s493:pc278", "line": 98, "pc": 278, "script_id": 493, "source": "word", "translation": "只是把她背在身上带走的话，慢慢挪出去还是做得到的。", "unit": 97}
 {"codec": "cp932", "key": "word:s493:pc280", "line": 99, "pc": 280, "script_id": 493, "source": "word", "translation": "可万一有人扑上来……", "unit": 98}
 {"codec": "cp932", "key": "word:s493:pc282", "line": 100, "pc": 282, "script_id": 493, "source": "word", "translation": "要是凛音发现我们想逃，带着合欢恐怕会碍事。", "unit": 99}
 {"codec": "cp932", "key": "word:s493:pc284", "line": 101, "pc": 284, "script_id": 493, "source": "word", "translation": "真到了那时候，我就算丢下合欢也得逃。", "unit": 100}

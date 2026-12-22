@@ -13,7 +13,7 @@
 {"codec": "cp932", "key": "word:s376:pc26", "line": 13, "pc": 26, "script_id": 376, "source": "word", "translation": "抵在我背上的这两团软肉……胸部这么丰满的，只有一个人。", "unit": 12}
 {"codec": "cp932", "key": "word:s376:pc28", "line": 14, "pc": 28, "script_id": 376, "source": "word", "translation": "惠辅：“老师……您在我背后干什么？”", "unit": 13}
 {"codec": "cp932", "key": "word:s376:pc30", "line": 15, "pc": 30, "script_id": 376, "source": "word", "translation": "我压低了声音问她。", "unit": 14}
-{"codec": "cp932", "key": "word:s376:pc40", "line": 16, "pc": 40, "script_id": 376, "source": "word", "translation": "菜月：“哎呀，你认出我来了？”", "unit": 15}
+{"codec": "cp932", "key": "word:s376:pc40", "line": 16, "pc": 40, "script_id": 376, "source": "word", "translation": "菜月：“哎呀，你发现是我了？”", "unit": 15}
 {"codec": "cp932", "key": "word:s376:pc42", "line": 17, "pc": 42, "script_id": 376, "source": "word", "translation": "老师的声音就在耳边……她呼出的气轻轻拂过我耳后……弄得我浑身不自在。", "unit": 16}
 {"codec": "cp932", "key": "word:s376:pc44", "line": 18, "pc": 44, "script_id": 376, "source": "word", "translation": "有股甜甜的香味……澡都洗了好几回了。这不是香水味……是老师身上的味道。", "unit": 17}
 {"codec": "cp932", "key": "word:s376:pc46", "line": 19, "pc": 46, "script_id": 376, "source": "word", "translation": "惠辅：“……您要阻止我吗？”", "unit": 18}
@@ -107,7 +107,7 @@
 {"codec": "cp932", "key": "word:s376:pc349", "line": 96, "pc": 349, "script_id": 376, "source": "word", "translation": "我哪有老师想的那么“好”。", "unit": 106}
 {"codec": "cp932", "key": "word:s376:pc351", "line": 97, "pc": 351, "script_id": 376, "source": "word", "translation": "惠辅：“老师，您这么担心我……可我根本不值得您这么担心。”", "unit": 107}
 {"codec": "cp932", "key": "word:s376:pc357", "line": 98, "pc": 357, "script_id": 376, "source": "word", "translation": "菜月：“你瞧你，满脸都是心事，还说这种话。”", "unit": 108}
-{"codec": "cp932", "key": "word:s376:pc359", "line": 99, "pc": 359, "script_id": 376, "source": "word", "translation": "惠辅：“……我的脸色有那么差吗？”", "unit": 109}
+{"codec": "cp932", "key": "word:s376:pc359", "line": 99, "pc": 359, "script_id": 376, "source": "word", "translation": "惠辅：“……我有那么愁眉苦脸吗？”", "unit": 109}
 {"codec": "cp932", "key": "word:s376:pc365", "line": 100, "pc": 365, "script_id": 376, "source": "word", "translation": "菜月：“你看，我就说你让人不放心吧。", "unit": 110}
 {"codec": "cp932", "key": "word:s376:pc367", "line": 100, "pc": 367, "script_id": 376, "source": "word", "translation": "你自己都没发觉，这可叫我怎么办？”", "unit": 111}
 {"codec": "cp932", "key": "word:s376:pc369", "line": 101, "pc": 369, "script_id": 376, "source": "word", "translation": "惠辅：“……”", "unit": 112}
@@ -203,8 +203,8 @@
 {"codec": "cp932", "key": "word:s376:pc645", "line": 183, "pc": 645, "script_id": 376, "source": "word", "translation": "惠辅：“他们办这场游戏，会不会不止一个目的……”", "unit": 202}
 {"codec": "cp932", "key": "word:s376:pc651", "line": 184, "pc": 651, "script_id": 376, "source": "word", "translation": "菜月：“嗯，我也这么想。”", "unit": 203}
 {"codec": "cp932", "key": "word:s376:pc657", "line": 185, "pc": 657, "script_id": 376, "source": "word", "translation": "菜月：“这么气派的设施……项圈……还有游戏里那些露骨的内容……”", "unit": 204}
-{"codec": "cp932", "key": "word:s376:pc660", "line": 186, "pc": 660, "script_id": 376, "source": "word", "translation": "菜月：“恐怖片、硬核情境片、伪虐杀录像、第一人称视角的恐慌电影……”", "unit": 205}
-{"codec": "cp932", "key": "word:s376:pc666", "line": 187, "pc": 666, "script_id": 376, "source": "word", "translation": "菜月：“有些有钱人光看编出来的故事已经不过瘾了。给他们看点真人真事，还是现场直播……”", "unit": 206}
+{"codec": "cp932", "key": "word:s376:pc660", "line": 186, "pc": 660, "script_id": 376, "source": "word", "translation": "菜月：“恐怖片、密室惊悚片、伪虐杀录像、第一人称视角的恐慌片……”", "unit": 205}
+{"codec": "cp932", "key": "word:s376:pc666", "line": 187, "pc": 666, "script_id": 376, "source": "word", "translation": "菜月：“有些有钱人光看编出来的故事已经不过瘾了。给他们来点活生生的真货……”", "unit": 206}
 {"codec": "cp932", "key": "word:s376:pc669", "line": 188, "pc": 669, "script_id": 376, "source": "word", "translation": "菜月：“还有，用我们脖子上这些项圈做临床试验……”", "unit": 207}
 {"codec": "cp932", "key": "word:s376:pc671", "line": 189, "pc": 671, "script_id": 376, "source": "word", "translation": "惠辅：“游戏里的棋子……还是拿来做试验的小白鼠……”", "unit": 208}
 {"codec": "cp932", "key": "word:s376:pc673", "line": 190, "pc": 673, "script_id": 376, "source": "word", "translation": "哪个也好不到哪儿去。", "unit": 209}

@@ -15,7 +15,7 @@
 {"codec": "cp932", "key": "word:s314:pc50", "line": 14, "pc": 50, "script_id": 314, "source": "word", "translation": "这下我更吃惊了。", "unit": 14}
 {"codec": "cp932", "key": "word:s314:pc52", "line": 15, "pc": 52, "script_id": 314, "source": "word", "translation": "惠辅：“吃醋？莳羽？吃我的醋？”", "unit": 15}
 {"codec": "cp932", "key": "word:s314:pc58", "line": 16, "pc": 58, "script_id": 314, "source": "word", "translation": "叶：“她们俩现在可要好了。", "unit": 16}
-{"codec": "cp932", "key": "word:s314:pc60", "line": 16, "pc": 60, "script_id": 314, "source": "word", "translation": "倒显得咱俩这么多年的交情都比不上了呢。”", "unit": 17}
+{"codec": "cp932", "key": "word:s314:pc60", "line": 16, "pc": 60, "script_id": 314, "source": "word", "translation": "我们关系一直这么好，都让人家比下去了呢。”", "unit": 17}
 {"codec": "cp932", "key": "word:s314:pc62", "line": 17, "pc": 62, "script_id": 314, "source": "word", "translation": "嘴上这么说，叶倒笑得很开心。", "unit": 18}
 {"codec": "cp932", "key": "word:s314:pc64", "line": 18, "pc": 64, "script_id": 314, "source": "word", "translation": "看白夜同学能跟别人这么要好，", "unit": 19}
 {"codec": "cp932", "key": "word:s314:pc66", "line": 18, "pc": 66, "script_id": 314, "source": "word", "translation": "叶是不是也替她高兴呢？", "unit": 20}
@@ -42,7 +42,7 @@
 {"codec": "cp932", "key": "word:s314:pc146", "line": 33, "pc": 146, "script_id": 314, "source": "word", "translation": "说不定这回也让她说中了。", "unit": 41}
 {"codec": "cp932", "key": "word:s314:pc148", "line": 34, "pc": 148, "script_id": 314, "source": "word", "translation": "我忽然觉得，自己好像看到了合欢的另一面。", "unit": 42}
 {"codec": "cp932", "key": "word:s314:pc150", "line": 34, "pc": 150, "script_id": 314, "source": "word", "translation": "说到底，合欢也没把我那些癖好抖给叶听……", "unit": 43}
-{"codec": "cp932", "key": "word:s314:pc153", "line": 35, "pc": 153, "script_id": 314, "source": "word", "translation": "叶：“小惠。”", "unit": 44}
+{"codec": "cp932", "key": "word:s314:pc153", "line": 35, "pc": 153, "script_id": 314, "source": "word", "translation": "叶：“小惠，我问你。”", "unit": 44}
 {"codec": "cp932", "key": "word:s314:pc155", "line": 36, "pc": 155, "script_id": 314, "source": "word", "translation": "惠辅：“嗯？怎么了？”", "unit": 45}
 {"codec": "cp932", "key": "word:s314:pc161", "line": 37, "pc": 161, "script_id": 314, "source": "word", "translation": "叶：“你在跟白夜同学交往吗？”", "unit": 46}
 {"codec": "cp932", "key": "word:s314:pc163", "line": 38, "pc": 163, "script_id": 314, "source": "word", "translation": "惠辅：“……！！！”", "unit": 47}

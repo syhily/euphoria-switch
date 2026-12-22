@@ -40,7 +40,7 @@
 {"codec": "cp932", "key": "word:s421:pc95", "line": 35, "pc": 95, "script_id": 421, "source": "word", "translation": "映入眼帘的是一间被砸得破烂不堪的教室。", "unit": 39}
 {"codec": "cp932", "key": "word:s421:pc97", "line": 36, "pc": 97, "script_id": 421, "source": "word", "translation": "这算什么啊！这算什么啊！！！", "unit": 40}
 {"codec": "cp932", "key": "word:s421:pc99", "line": 37, "pc": 99, "script_id": 421, "source": "word", "translation": "是不是哪儿弄错了？难道是我认错了地方，这里是别的学园？！", "unit": 41}
-{"codec": "cp932", "key": "word:s421:pc101", "line": 38, "pc": 101, "script_id": 421, "source": "word", "translation": "这儿只是一所废弃的学园，是我弄错了，", "unit": 42}
+{"codec": "cp932", "key": "word:s421:pc101", "line": 38, "pc": 101, "script_id": 421, "source": "word", "translation": "这儿不过是座废弃的校舍，是我认错了，", "unit": 42}
 {"codec": "cp932", "key": "word:s421:pc103", "line": 38, "pc": 103, "script_id": 421, "source": "word", "translation": "自己把自己吓糊涂了？！", "unit": 43}
 {"codec": "cp932", "key": "word:s421:pc105", "line": 39, "pc": 105, "script_id": 421, "source": "word", "translation": "但愿是这样。不然呢？为什么，怎么会……怎么会……怎么会……！！", "unit": 44}
 {"codec": "cp932", "key": "word:s421:pc108", "line": 40, "pc": 108, "script_id": 421, "source": "word", "translation": "我四处搜寻，想找出证据，证明这里不是我们的学园——", "unit": 45}

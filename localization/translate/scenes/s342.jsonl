@@ -18,7 +18,7 @@
 {"codec": "cp932", "key": "word:s342:pc52", "line": 16, "pc": 52, "script_id": 342, "source": "word", "translation": "莳羽想要一个答案。", "unit": 17}
 {"codec": "cp932", "key": "word:s342:pc54", "line": 16, "pc": 54, "script_id": 342, "source": "word", "translation": "一个一听就懂的理由。", "unit": 18}
 {"codec": "cp932", "key": "word:s342:pc56", "line": 17, "pc": 56, "script_id": 342, "source": "word", "translation": "我要是把她想听的那句话说出来……我就……", "unit": 19}
-{"codec": "cp932", "key": "word:s342:pc58", "line": 18, "pc": 58, "script_id": 342, "source": "word", "translation": "我一直不愿说。她一问，我就含糊过去。", "unit": 20}
+{"codec": "cp932", "key": "word:s342:pc58", "line": 18, "pc": 58, "script_id": 342, "source": "word", "translation": "我一直不想说，所以就一直含糊其辞地糊弄过去。", "unit": 20}
 {"codec": "cp932", "key": "word:s342:pc60", "line": 19, "pc": 60, "script_id": 342, "source": "word", "translation": "要回答莳羽，就得说出我心里真正的想法。那样我肯定就完了。", "unit": 21}
 {"codec": "cp932", "key": "word:s342:pc62", "line": 20, "pc": 62, "script_id": 342, "source": "word", "translation": "惠辅：“哈……”", "unit": 22}
 {"codec": "cp932", "key": "word:s342:pc64", "line": 21, "pc": 64, "script_id": 342, "source": "word", "translation": "我忍不住轻轻笑了一声。", "unit": 23}

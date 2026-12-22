@@ -1,9 +1,9 @@
-{"codec": "cp932", "key": "word:s404:pc3", "line": 1, "pc": 3, "script_id": 404, "source": "word", "translation": "房间里响起了确认入室的“声音”。", "unit": 0}
+{"codec": "cp932", "key": "word:s404:pc3", "line": 1, "pc": 3, "script_id": 404, "source": "word", "translation": "房间里又响起了那道“声音”，确认我们已经入室。", "unit": 0}
 {"codec": "cp932", "key": "word:s404:pc11", "line": 2, "pc": 11, "script_id": 404, "source": "word", "translation": "灯灭了。", "unit": 1}
 {"codec": "cp932", "key": "word:s404:pc14", "line": 3, "pc": 14, "script_id": 404, "source": "word", "translation": "灯亮了。", "unit": 2}
 {"codec": "cp932", "key": "word:s404:pc16", "line": 4, "pc": 16, "script_id": 404, "source": "word", "translation": "屋里多了个箱子。", "unit": 3}
 {"codec": "cp932", "key": "word:s404:pc18", "line": 5, "pc": 18, "script_id": 404, "source": "word", "translation": "我走向箱子。", "unit": 4}
-{"codec": "cp932", "key": "word:s404:pc20", "line": 5, "pc": 20, "script_id": 404, "source": "word", "translation": "按下了箱子上的开关。", "unit": 5}
+{"codec": "cp932", "key": "word:s404:pc20", "line": 5, "pc": 20, "script_id": 404, "source": "word", "translation": "我按下箱子上的开关。", "unit": 5}
 {"codec": "cp932", "key": "word:s404:pc22", "line": 6, "pc": 22, "script_id": 404, "source": "word", "translation": "咔嗒一声轻响，箱盖开了。", "unit": 6}
 {"codec": "cp932", "key": "word:s404:pc24", "line": 6, "pc": 24, "script_id": 404, "source": "word", "translation": "墙上映出鲜红的字。", "unit": 7}
 {"codec": "cp932", "key": "word:s404:pc130", "line": 7, "pc": 130, "script_id": 404, "source": "word", "translation": "……机会来了。想怎么摆布女人都行……我没什么好犹豫的。想怎么做就怎么做。", "unit": 8}

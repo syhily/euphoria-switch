@@ -2,7 +2,7 @@
 {"codec": "cp932", "key": "word:s420:pc3", "line": 2, "pc": 3, "script_id": 420, "source": "word", "translation": "我站起身，脚下的落叶沙沙一响。一阵狂喜猛地涌上来，几乎控制不住。我差点放声大笑。", "unit": 1}
 {"codec": "cp932", "key": "word:s420:pc6", "line": 3, "pc": 6, "script_id": 420, "source": "word", "translation": "惠辅：“外面……是外面……我真的……出来了……！”", "unit": 2}
 {"codec": "cp932", "key": "word:s420:pc8", "line": 4, "pc": 8, "script_id": 420, "source": "word", "translation": "无论是在半地下室醒来时，还是爬竖井的时候，我都没意识到，自己原来这么渴望逃到外面去。", "unit": 3}
-{"codec": "cp932", "key": "word:s420:pc10", "line": 5, "pc": 10, "script_id": 420, "source": "word", "translation": "毕竟，我已经出来过一次了。我记得很清楚。我拉着叶的手，跑过洞窟，逃到了外面。", "unit": 4}
+{"codec": "cp932", "key": "word:s420:pc10", "line": 5, "pc": 10, "script_id": 420, "source": "word", "translation": "毕竟，我已经出来过一次了。我记得很清楚。我拉着叶的手，跑过山洞，逃到了外面。", "unit": 4}
 {"codec": "cp932", "key": "word:s420:pc12", "line": 6, "pc": 12, "script_id": 420, "source": "word", "translation": "可这次不一样。这一次，出来的感觉格外真切。我脑子清醒，伤也好得差不多了，终于能痛痛快快地高兴一场。", "unit": 5}
 {"codec": "cp932", "key": "word:s420:pc14", "line": 7, "pc": 14, "script_id": 420, "source": "word", "translation": "我深深吸了一口气，新鲜的空气灌满了双肺。是夜里林子里的空气。秋天的空气，凉得人直打颤。", "unit": 6}
 {"codec": "cp932", "key": "word:s420:pc16", "line": 8, "pc": 16, "script_id": 420, "source": "word", "translation": "这空气是活的！白色房间里就像医院或研究所的无菌室，什么都调得刚刚好，连空气都像是过滤得一干二净。跟这里完全不一样。这才是真正的空气！", "unit": 7}
@@ -77,7 +77,7 @@
 {"codec": "cp932", "key": "word:s420:pc454", "line": 74, "pc": 454, "script_id": 420, "source": "word", "translation": "……", "unit": 76}
 {"codec": "cp932", "key": "word:s420:pc458", "line": 75, "pc": 458, "script_id": 420, "source": "word", "translation": "一回到外面，我就不由得松了口气。听着隐隐约约的虫鸣，竟有点怀念。", "unit": 77}
 {"codec": "cp932", "key": "word:s420:pc460", "line": 76, "pc": 460, "script_id": 420, "source": "word", "translation": "——当时明明那么享受，这会儿倒觉得自己也有心理阴影了？心里有个声音在嘲笑我。", "unit": 78}
-{"codec": "cp932", "key": "word:s420:pc462", "line": 77, "pc": 462, "script_id": 420, "source": "word", "translation": "我还真会替自己开脱。可我确实再也不想回那间白色房间了。", "unit": 79}
+{"codec": "cp932", "key": "word:s420:pc462", "line": 77, "pc": 462, "script_id": 420, "source": "word", "translation": "想得倒挺美。可我确实再也不想回那间白色房间了。", "unit": 79}
 {"codec": "cp932", "key": "word:s420:pc464", "line": 78, "pc": 464, "script_id": 420, "source": "word", "translation": "我把铁丝网盖放回原处，顺手找了些树枝盖在上面。就在这时，我发现一根低矮的树枝上系着条手帕。", "unit": 80}
 {"codec": "cp932", "key": "word:s420:pc525", "line": 79, "pc": 525, "script_id": 420, "source": "word", "translation": "梨香：“学长，你看这个！”", "unit": 81}
 {"codec": "cp932", "key": "word:s420:pc527", "line": 80, "pc": 527, "script_id": 420, "source": "word", "translation": "惠辅：“嗯。”", "unit": 82}

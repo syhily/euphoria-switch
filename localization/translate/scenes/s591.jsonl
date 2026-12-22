@@ -28,7 +28,7 @@
 {"codec": "cp932", "key": "word:s591:pc64", "line": 25, "pc": 64, "script_id": 591, "source": "word", "translation": "我查星表，抬头看星星，一直相信合欢就在这片星空下的某个地方。", "unit": 27}
 {"codec": "cp932", "key": "word:s591:pc66", "line": 26, "pc": 66, "script_id": 591, "source": "word", "translation": "输入星表编号，就能查到赤道坐标。再输入高度角，用公式算出经纬度就行了。", "unit": 28}
 {"codec": "cp932", "key": "word:s591:pc68", "line": 27, "pc": 68, "script_id": 591, "source": "word", "translation": "天顶的高度角是——九十度。", "unit": 29}
-{"codec": "cp932", "key": "word:s591:pc71", "line": 28, "pc": 71, "script_id": 591, "source": "word", "translation": "叶低声嘟囔了一句。Fuck you。", "unit": 30}
+{"codec": "cp932", "key": "word:s591:pc71", "line": 28, "pc": 71, "script_id": 591, "source": "word", "translation": "叶低声嘟囔了一句。Fuck you——", "unit": 30}
 {"codec": "cp932", "key": "word:s591:pc73", "line": 28, "pc": 73, "script_id": 591, "source": "word", "translation": "她一张嘴，满口都是发黑的血。", "unit": 31}
 {"codec": "cp932", "key": "word:s591:pc75", "line": 29, "pc": 75, "script_id": 591, "source": "word", "translation": "惠辅：“你明明是个天才，怎么会干这种傻事？”", "unit": 32}
 {"codec": "cp932", "key": "word:s591:pc78", "line": 30, "pc": 78, "script_id": 591, "source": "word", "translation": "叶：“我怎么知道……可恶……”", "unit": 33}

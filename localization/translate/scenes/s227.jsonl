@@ -102,7 +102,7 @@
 {"codec": "cp932", "key": "word:s227:pc301", "line": 95, "pc": 301, "script_id": 227, "source": "word", "translation": "叶：“刚才你好像在跟真中同学说话……要是还没说完，我在这儿等你就好呀。”", "unit": 101}
 {"codec": "cp932", "key": "word:s227:pc303", "line": 96, "pc": 303, "script_id": 227, "source": "word", "translation": "惠辅：“不用。”", "unit": 102}
 {"codec": "cp932", "key": "word:s227:pc313", "line": 97, "pc": 313, "script_id": 227, "source": "word", "translation": "我看向合欢。", "unit": 103}
-{"codec": "cp932", "key": "word:s227:pc315", "line": 98, "pc": 315, "script_id": 227, "source": "word", "translation": "我看着她的眼睛，一字一句地告诉叶。", "unit": 104}
+{"codec": "cp932", "key": "word:s227:pc315", "line": 98, "pc": 315, "script_id": 227, "source": "word", "translation": "我看着合欢的眼睛，一字一句地说道。", "unit": 104}
 {"codec": "cp932", "key": "word:s227:pc317", "line": 99, "pc": 317, "script_id": 227, "source": "word", "translation": "惠辅：“我跟她没什么好说的。”", "unit": 105}
 {"codec": "cp932", "key": "word:s227:pc319", "line": 100, "pc": 319, "script_id": 227, "source": "word", "translation": "我牵起叶的手。", "unit": 106}
 {"codec": "cp932", "key": "word:s227:pc321", "line": 101, "pc": 321, "script_id": 227, "source": "word", "translation": "惠辅：“走吧。”", "unit": 107}
@@ -118,7 +118,7 @@
 {"codec": "cp932", "key": "word:s227:pc364", "line": 110, "pc": 364, "script_id": 227, "source": "word", "translation": "惠辅：“……”", "unit": 117}
 {"codec": "cp932", "key": "word:s227:pc366", "line": 111, "pc": 366, "script_id": 227, "source": "word", "translation": "是啊……就是场噩梦……我也想这么相信。", "unit": 118}
 {"codec": "cp932", "key": "word:s227:pc368", "line": 112, "pc": 368, "script_id": 227, "source": "word", "translation": "等逃出这个白茫茫的世界，", "unit": 119}
-{"codec": "cp932", "key": "word:s227:pc370", "line": 112, "pc": 370, "script_id": 227, "source": "word", "translation": "我还想看到叶……还想跟你一起笑。", "unit": 120}
+{"codec": "cp932", "key": "word:s227:pc370", "line": 112, "pc": 370, "script_id": 227, "source": "word", "translation": "叶……我还想再跟你一起笑啊。", "unit": 120}
 {"codec": "cp932", "key": "word:s227:pc372", "line": 113, "pc": 372, "script_id": 227, "source": "word", "translation": "这个念头有多自私，我恐怕从来就没真正想明白过……", "unit": 121}
 {"codec": "cp932", "key": "word:s227:pc374", "line": 114, "pc": 374, "script_id": 227, "source": "word", "translation": "不懂就算了。反正我从里到外就是个伪君子。", "unit": 122}
 {"codec": "cp932", "key": "word:s227:pc376", "line": 114, "pc": 376, "script_id": 227, "source": "word", "translation": "我早就没资格和叶一起说笑了。", "unit": 123}

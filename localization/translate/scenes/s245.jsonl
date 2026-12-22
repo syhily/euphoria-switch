@@ -41,7 +41,7 @@
 {"codec": "cp932", "key": "word:s245:pc206", "line": 36, "pc": 206, "script_id": 245, "source": "word", "translation": "我的‘愿望’，你会答应的吧？”", "unit": 40}
 {"codec": "cp932", "key": "word:s245:pc208", "line": 37, "pc": 208, "script_id": 245, "source": "word", "translation": "惠辅：“……嗯。”", "unit": 41}
 {"codec": "cp932", "key": "word:s245:pc213", "line": 38, "pc": 213, "script_id": 245, "source": "word", "translation": "我沉默了一会儿，点点头。倒没什么舍不得的。", "unit": 42}
-{"codec": "cp932", "key": "word:s245:pc215", "line": 38, "pc": 215, "script_id": 245, "source": "word", "translation": "只是比起合欢，我更想让老师或者叶进去。", "unit": 43}
+{"codec": "cp932", "key": "word:s245:pc215", "line": 38, "pc": 215, "script_id": 245, "source": "word", "translation": "只是比起合欢，我更希望进去的是老师或叶。", "unit": 43}
 {"codec": "cp932", "key": "word:s245:pc217", "line": 39, "pc": 217, "script_id": 245, "source": "word", "translation": "惠辅：“我的名额让给合欢。”", "unit": 44}
 {"codec": "cp932", "key": "word:s245:pc219", "line": 40, "pc": 219, "script_id": 245, "source": "word", "translation": "惠辅：“我随便找块地板睡就行了。”", "unit": 45}
 {"codec": "cp932", "key": "word:s245:pc225", "line": 41, "pc": 225, "script_id": 245, "source": "word", "translation": "叶：“诶……那个……”", "unit": 46}

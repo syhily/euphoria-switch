@@ -71,7 +71,7 @@
 {"codec": "cp932", "key": "word:s228:pc237", "line": 60, "pc": 237, "script_id": 228, "source": "word", "translation": "我站起身，环顾四周。", "unit": 70}
 {"codec": "cp932", "key": "word:s228:pc239", "line": 61, "pc": 239, "script_id": 228, "source": "word", "translation": "惠辅：“……”", "unit": 71}
 {"codec": "cp932", "key": "word:s228:pc241", "line": 62, "pc": 241, "script_id": 228, "source": "word", "translation": "静得出奇。", "unit": 72}
-{"codec": "cp932", "key": "word:s228:pc243", "line": 63, "pc": 243, "script_id": 228, "source": "word", "translation": "一片死寂——一点声响都没有。", "unit": 73}
+{"codec": "cp932", "key": "word:s228:pc243", "line": 63, "pc": 243, "script_id": 228, "source": "word", "translation": "静得一点声响都没有。", "unit": 73}
 {"codec": "cp932", "key": "word:s228:pc245", "line": 63, "pc": 245, "script_id": 228, "source": "word", "translation": "四周静得连倒计时的电子音都格外刺耳。", "unit": 74}
 {"codec": "cp932", "key": "word:s228:pc247", "line": 64, "pc": 247, "script_id": 228, "source": "word", "translation": "不光是没声儿……", "unit": 75}
-{"codec": "cp932", "key": "word:s228:pc249", "line": 65, "pc": 249, "script_id": 228, "source": "word", "translation": "好像连个人影都没有……", "unit": 76}
+{"codec": "cp932", "key": "word:s228:pc249", "line": 65, "pc": 249, "script_id": 228, "source": "word", "translation": "好像连个人都没有了……", "unit": 76}

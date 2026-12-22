@@ -1,6 +1,6 @@
-{"codec": "cp932", "key": "word:s415:pc1", "line": 1, "pc": 1, "script_id": 415, "source": "word", "translation": "叶：“……小……惠……”", "unit": 0}
+{"codec": "cp932", "key": "word:s415:pc1", "line": 1, "pc": 1, "script_id": 415, "source": "word", "translation": "叶：“……惠……”", "unit": 0}
 {"codec": "cp932", "key": "word:s415:pc3", "line": 2, "pc": 3, "script_id": 415, "source": "word", "translation": "……是谁……", "unit": 1}
-{"codec": "cp932", "key": "word:s415:pc6", "line": 3, "pc": 6, "script_id": 415, "source": "word", "translation": "叶：“……小惠……起来……”", "unit": 2}
+{"codec": "cp932", "key": "word:s415:pc6", "line": 3, "pc": 6, "script_id": 415, "source": "word", "translation": "叶：“……小……惠……过来……”", "unit": 2}
 {"codec": "cp932", "key": "word:s415:pc8", "line": 4, "pc": 8, "script_id": 415, "source": "word", "translation": "……怎么了……？叫我醒醒……？", "unit": 3}
 {"codec": "cp932", "key": "word:s415:pc18", "line": 5, "pc": 18, "script_id": 415, "source": "word", "translation": "叶：“小惠，你醒了……太好了。”", "unit": 4}
 {"codec": "cp932", "key": "word:s415:pc20", "line": 6, "pc": 20, "script_id": 415, "source": "word", "translation": "惠辅：“叶？怎么了？”", "unit": 5}
@@ -85,8 +85,8 @@
 {"codec": "cp932", "key": "word:s415:pc352", "line": 74, "pc": 352, "script_id": 415, "source": "word", "translation": "我俩盯着前方，小心地往前走。", "unit": 84}
 {"codec": "cp932", "key": "word:s415:pc355", "line": 75, "pc": 355, "script_id": 415, "source": "word", "translation": "惠辅：“门……”", "unit": 85}
 {"codec": "cp932", "key": "word:s415:pc357", "line": 76, "pc": 357, "script_id": 415, "source": "word", "translation": "我和叶站在门前。这扇门大得让我们说不出话来。", "unit": 86}
-{"codec": "cp932", "key": "word:s415:pc359", "line": 77, "pc": 359, "script_id": 415, "source": "word", "translation": "那扇门像防核掩体或金库一样，厚重而坚固。", "unit": 87}
-{"codec": "cp932", "key": "word:s415:pc361", "line": 77, "pc": 361, "script_id": 415, "source": "word", "translation": "连开门的手轮也大得吓人。", "unit": 88}
+{"codec": "cp932", "key": "word:s415:pc359", "line": 77, "pc": 359, "script_id": 415, "source": "word", "translation": "那扇门厚重结实，像是防核掩体或金库的大门。", "unit": 87}
+{"codec": "cp932", "key": "word:s415:pc361", "line": 77, "pc": 361, "script_id": 415, "source": "word", "translation": "连开门的手轮都大得吓人。", "unit": 88}
 {"codec": "cp932", "key": "word:s415:pc364", "line": 78, "pc": 364, "script_id": 415, "source": "word", "translation": "忽然，有风吹了过来。", "unit": 89}
 {"codec": "cp932", "key": "word:s415:pc366", "line": 79, "pc": 366, "script_id": 415, "source": "word", "translation": "我盯着那扇门。", "unit": 90}
 {"codec": "cp932", "key": "word:s415:pc369", "line": 80, "pc": 369, "script_id": 415, "source": "word", "translation": "惠辅：“……有条缝。”", "unit": 91}

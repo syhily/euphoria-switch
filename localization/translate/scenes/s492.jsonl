@@ -47,7 +47,7 @@
 {"codec": "cp932", "key": "word:s492:pc133", "line": 46, "pc": 133, "script_id": 492, "source": "word", "translation": "惠辅：“我……以前……也被人这样……就像现在这样……侵犯过……”", "unit": 46}
 {"codec": "cp932", "key": "word:s492:pc137", "line": 47, "pc": 137, "script_id": 492, "source": "word", "translation": "凛音：“那时你还那么小……可你已经是名副其实的救世主之父了……”", "unit": 47}
 {"codec": "cp932", "key": "word:s492:pc140", "line": 48, "pc": 140, "script_id": 492, "source": "word", "translation": "凛音：“让我的……母亲……怀了孕……”", "unit": 48}
-{"codec": "cp932", "key": "word:s492:pc142", "line": 49, "pc": 142, "script_id": 492, "source": "word", "translation": "惠辅：“呜、呃……让你……母亲……”", "unit": 49}
+{"codec": "cp932", "key": "word:s492:pc142", "line": 49, "pc": 142, "script_id": 492, "source": "word", "translation": "惠辅：“呜、呃……凛音的……母亲……”", "unit": 49}
 {"codec": "cp932", "key": "word:s492:pc144", "line": 50, "pc": 144, "script_id": 492, "source": "word", "translation": "直到刚才……我真的一点都不知道。", "unit": 50}
 {"codec": "cp932", "key": "word:s492:pc146", "line": 51, "pc": 146, "script_id": 492, "source": "word", "translation": "一点都不记得。", "unit": 51}
 {"codec": "cp932", "key": "word:s492:pc148", "line": 52, "pc": 148, "script_id": 492, "source": "word", "translation": "可有件事，我一直都知道。", "unit": 52}

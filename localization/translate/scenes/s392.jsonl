@@ -3,8 +3,8 @@
 {"codec": "cp932", "key": "word:s392:pc7", "line": 3, "pc": 7, "script_id": 392, "source": "word", "translation": "真豪华。跟前阵子电视节目里介绍的酒店客房很像。", "unit": 2}
 {"codec": "cp932", "key": "word:s392:pc9", "line": 4, "pc": 9, "script_id": 392, "source": "word", "translation": "那会儿我在宿舍食堂，随便瞄了几眼电视，还以为这种房间我一辈子都住不上。", "unit": 3}
 {"codec": "cp932", "key": "word:s392:pc11", "line": 5, "pc": 11, "script_id": 392, "source": "word", "translation": "做梦也没想到，我居然会在这种情况下住进来。", "unit": 4}
-{"codec": "cp932", "key": "word:s392:pc13", "line": 6, "pc": 13, "script_id": 392, "source": "word", "translation": "这里跟其他房间截然不同。", "unit": 5}
-{"codec": "cp932", "key": "word:s392:pc15", "line": 7, "pc": 15, "script_id": 392, "source": "word", "translation": "屋里摆着一排仿古家具，一看就很贵。是叫洛可可式还是什么来着？反正我也搞不懂。", "unit": 6}
+{"codec": "cp932", "key": "word:s392:pc13", "line": 6, "pc": 13, "script_id": 392, "source": "word", "translation": "这儿跟别的房间完全不一样。", "unit": 5}
+{"codec": "cp932", "key": "word:s392:pc15", "line": 7, "pc": 15, "script_id": 392, "source": "word", "translation": "屋里摆着几件古色古香的昂贵家具，叫什么洛可可风还是别的什么讲究名字吧，反正我也叫不上来。", "unit": 6}
 {"codec": "cp932", "key": "word:s392:pc17", "line": 8, "pc": 17, "script_id": 392, "source": "word", "translation": "墙纸上的花纹很繁复。地上铺着长绒地毯，连枝形吊灯都有。", "unit": 7}
 {"codec": "cp932", "key": "word:s392:pc19", "line": 9, "pc": 19, "script_id": 392, "source": "word", "translation": "惠辅：“……真不自在啊。”", "unit": 8}
 {"codec": "cp932", "key": "word:s392:pc21", "line": 10, "pc": 21, "script_id": 392, "source": "word", "translation": "这种地方，还是远远看着，感叹两句“真气派啊”“这得花多少钱啊”，就够了。", "unit": 9}
@@ -118,7 +118,7 @@
 {"codec": "cp932", "key": "word:s392:pc398", "line": 112, "pc": 398, "script_id": 392, "source": "word", "translation": "菜月：“还有刚才……桌上的饭菜也是。”", "unit": 117}
 {"codec": "cp932", "key": "word:s392:pc400", "line": 113, "pc": 400, "script_id": 392, "source": "word", "translation": "惠辅：“是。”", "unit": 118}
 {"codec": "cp932", "key": "word:s392:pc402", "line": 114, "pc": 402, "script_id": 392, "source": "word", "translation": "我打了个寒战。我们的身体和精神都任凭主办方摆布。也就是说，我们完全在他们的掌控之下。", "unit": 119}
-{"codec": "cp932", "key": "word:s392:pc404", "line": 115, "pc": 404, "script_id": 392, "source": "word", "translation": "主办方只要像用电视遥控器那样按一下“关”，我们就会像假人一样僵在原地。", "unit": 120}
+{"codec": "cp932", "key": "word:s392:pc404", "line": 115, "pc": 404, "script_id": 392, "source": "word", "translation": "主办方只要像拿电视遥控器那样，把开关按到“关”，我们就会像人体模型一样僵在原地。", "unit": 120}
 {"codec": "cp932", "key": "word:s392:pc406", "line": 116, "pc": 406, "script_id": 392, "source": "word", "translation": "关掉意识的开关。这个说法再贴切不过了……真想吐。", "unit": 121}
 {"codec": "cp932", "key": "word:s392:pc408", "line": 117, "pc": 408, "script_id": 392, "source": "word", "translation": "惠辅：“那我们不就是遥控机器人吗？要是主办方真能把我们摆布到这种地步，我们还有自己的意志吗……？”", "unit": 122}
 {"codec": "cp932", "key": "word:s392:pc414", "line": 118, "pc": 414, "script_id": 392, "source": "word", "translation": "菜月：“那可就难说了。”", "unit": 123}
@@ -255,7 +255,7 @@
 {"codec": "cp932", "key": "word:s392:pc787", "line": 232, "pc": 787, "script_id": 392, "source": "word", "translation": "像我一直盼着的那样，什么都不用面对就能回到从前，绝不可能。", "unit": 254}
 {"codec": "cp932", "key": "word:s392:pc789", "line": 233, "pc": 789, "script_id": 392, "source": "word", "translation": "得趁现在做个了断。", "unit": 255}
 {"codec": "cp932", "key": "word:s392:pc791", "line": 234, "pc": 791, "script_id": 392, "source": "word", "translation": "说到底，就看我有没有这个决心。", "unit": 256}
-{"codec": "cp932", "key": "word:s392:pc793", "line": 235, "pc": 793, "script_id": 392, "source": "word", "translation": "我早就该下定决心，不向她的威胁低头，", "unit": 257}
+{"codec": "cp932", "key": "word:s392:pc793", "line": 235, "pc": 793, "script_id": 392, "source": "word", "translation": "我早就该下定决心，不向她的逼迫低头，", "unit": 257}
 {"codec": "cp932", "key": "word:s392:pc795", "line": 235, "pc": 795, "script_id": 392, "source": "word", "translation": "往后无论发生什么，都自己扛下来。", "unit": 258}
 {"codec": "cp932", "key": "word:s392:pc798", "line": 236, "pc": 798, "script_id": 392, "source": "word", "translation": "可就算这样……", "unit": 259}
 {"codec": "cp932", "key": "word:s392:pc800", "line": 237, "pc": 800, "script_id": 392, "source": "word", "translation": "惠辅：“就算这样……我还是想相信，总会有办法的。”", "unit": 260}

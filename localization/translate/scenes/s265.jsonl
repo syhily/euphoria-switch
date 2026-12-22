@@ -43,7 +43,7 @@
 {"codec": "cp932", "key": "word:s265:pc94", "line": 35, "pc": 94, "script_id": 265, "source": "word", "translation": "教室里冷得很，叶一张嘴就呵出一团白气。", "unit": 42}
 {"codec": "cp932", "key": "word:s265:pc96", "line": 36, "pc": 96, "script_id": 265, "source": "word", "translation": "惠辅：“去社团活动室？”", "unit": 43}
 {"codec": "cp932", "key": "word:s265:pc99", "line": 37, "pc": 99, "script_id": 265, "source": "word", "translation": "叶：“啊！嗯、嗯！”", "unit": 44}
-{"codec": "cp932", "key": "word:s265:pc101", "line": 38, "pc": 101, "script_id": 265, "source": "word", "translation": "叶连连点头，头上那根细丝带也跟着一跳一跳的，看得我不禁笑了。", "unit": 45}
+{"codec": "cp932", "key": "word:s265:pc101", "line": 38, "pc": 101, "script_id": 265, "source": "word", "translation": "叶连连点头，头上那根细丝带也跟着一跳一跳的，看得我不由得微笑起来。", "unit": 45}
 {"codec": "cp932", "key": "word:s265:pc106", "line": 39, "pc": 106, "script_id": 265, "source": "word", "translation": "社团活动室里有台从垃圾堆里捡来的取暖设备。", "unit": 46}
 {"codec": "cp932", "key": "word:s265:pc108", "line": 40, "pc": 108, "script_id": 265, "source": "word", "translation": "其实就是个破得不成样子的电暖炉，叫它“设备”都算抬举它了。不过，有它没它，差别可大了。", "unit": 47}
 {"codec": "cp932", "key": "word:s265:pc112", "line": 41, "pc": 112, "script_id": 265, "source": "word", "translation": "我俩并排坐在小电暖炉前，伸出手来取暖。", "unit": 48}
@@ -69,7 +69,7 @@
 {"codec": "cp932", "key": "word:s265:pc167", "line": 60, "pc": 167, "script_id": 265, "source": "word", "translation": "叶：“我喜欢小惠。”", "unit": 68}
 {"codec": "cp932", "key": "word:s265:pc169", "line": 61, "pc": 169, "script_id": 265, "source": "word", "translation": "叶冲我温柔地笑了笑。一股寒意顺着我的脊背往上窜。", "unit": 69}
 {"codec": "cp932", "key": "word:s265:pc171", "line": 61, "pc": 171, "script_id": 265, "source": "word", "translation": "可这跟天冷一点关系都没有。", "unit": 70}
-{"codec": "cp932", "key": "word:s265:pc173", "line": 62, "pc": 173, "script_id": 265, "source": "word", "translation": "怎么回事？根本没这回事啊。那天晚上，我和叶明明是一起喝了咖啡，吃了几口点心……", "unit": 71}
+{"codec": "cp932", "key": "word:s265:pc173", "line": 62, "pc": 173, "script_id": 265, "source": "word", "translation": "怎么回事？本来不该有这种事发生的。在那个冬日里，我和叶一起喝着咖啡，只吃了几口点心……", "unit": 71}
 {"codec": "cp932", "key": "word:s265:pc175", "line": 63, "pc": 175, "script_id": 265, "source": "word", "translation": "然后手牵着手回去了……", "unit": 72}
 {"codec": "cp932", "key": "word:s265:pc178", "line": 64, "pc": 178, "script_id": 265, "source": "word", "translation": "叶：“做什么都可以呀，什么都可以。", "unit": 73}
 {"codec": "cp932", "key": "word:s265:pc180", "line": 64, "pc": 180, "script_id": 265, "source": "word", "translation": "小惠想怎么对我都行。”", "unit": 74}

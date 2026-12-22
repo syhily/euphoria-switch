@@ -1,6 +1,6 @@
 {"codec": "cp932", "key": "word:s489:pc3", "line": 1, "pc": 3, "script_id": 489, "source": "word", "translation": "凛音：“我们终于亲手赢得了这场胜利。”", "unit": 0}
 {"codec": "cp932", "key": "word:s489:pc5", "line": 2, "pc": 5, "script_id": 489, "source": "word", "translation": "三十分钟后。", "unit": 1}
-{"codec": "cp932", "key": "word:s489:pc7", "line": 3, "pc": 7, "script_id": 489, "source": "word", "translation": "大家被召集到洞窟里最宽敞的地方，凛音已经开始讲话了。听起来像是在发表演说。", "unit": 2}
+{"codec": "cp932", "key": "word:s489:pc7", "line": 3, "pc": 7, "script_id": 489, "source": "word", "translation": "大家被召集到山洞里最大的洞厅，凛音已经开始讲话了。听起来像是在发表演说。", "unit": 2}
 {"codec": "cp932", "key": "word:s489:pc9", "line": 4, "pc": 9, "script_id": 489, "source": "word", "translation": "所有人都两眼放光地望着凛音，就像在仰望神明。", "unit": 3}
 {"codec": "cp932", "key": "word:s489:pc18", "line": 5, "pc": 18, "script_id": 489, "source": "word", "translation": "叶：“小惠……”", "unit": 4}
 {"codec": "cp932", "key": "word:s489:pc20", "line": 6, "pc": 20, "script_id": 489, "source": "word", "translation": "叶紧紧抓住了我的衣袖。", "unit": 5}
@@ -24,7 +24,7 @@
 {"codec": "cp932", "key": "word:s489:pc84", "line": 23, "pc": 84, "script_id": 489, "source": "word", "translation": "有那么一瞬间，我还以为自己听错了。", "unit": 23}
 {"codec": "cp932", "key": "word:s489:pc86", "line": 24, "pc": 86, "script_id": 489, "source": "word", "translation": "我不敢相信凛音会说出这种话。", "unit": 24}
 {"codec": "cp932", "key": "word:s489:pc88", "line": 25, "pc": 88, "script_id": 489, "source": "word", "translation": "要把门打开？", "unit": 25}
-{"codec": "cp932", "key": "word:s489:pc90", "line": 26, "pc": 90, "script_id": 489, "source": "word", "translation": "她说的是这个洞窟里……我们还在地下设施时发现的那扇生锈的门？", "unit": 26}
+{"codec": "cp932", "key": "word:s489:pc90", "line": 26, "pc": 90, "script_id": 489, "source": "word", "translation": "她说的是这个山洞里……我们还在地下设施时发现的那扇生锈的门？", "unit": 26}
 {"codec": "cp932", "key": "word:s489:pc92", "line": 27, "pc": 92, "script_id": 489, "source": "word", "translation": "为什么？", "unit": 27}
 {"codec": "cp932", "key": "word:s489:pc94", "line": 28, "pc": 94, "script_id": 489, "source": "word", "translation": "她不是已经决定不开了吗？不是说要用跟母亲不同的方式……说她已经不需要那里了吗？", "unit": 28}
 {"codec": "cp932", "key": "word:s489:pc101", "line": 29, "pc": 101, "script_id": 489, "source": "word", "translation": "叶：“啊……”", "unit": 29}

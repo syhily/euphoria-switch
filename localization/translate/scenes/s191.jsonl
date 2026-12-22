@@ -23,9 +23,9 @@
 {"codec": "cp932", "key": "word:s191:pc121", "line": 21, "pc": 121, "script_id": 191, "source": "word", "translation": "灯亮了。", "unit": 22}
 {"codec": "cp932", "key": "word:s191:pc123", "line": 22, "pc": 123, "script_id": 191, "source": "word", "translation": "白光又照满了整个房间。", "unit": 23}
 {"codec": "cp932", "key": "word:s191:pc126", "line": 23, "pc": 126, "script_id": 191, "source": "word", "translation": "——眼前多了个箱子。", "unit": 24}
-{"codec": "cp932", "key": "word:s191:pc128", "line": 24, "pc": 128, "script_id": 191, "source": "word", "translation": "箱子端然摆在那儿，", "unit": 25}
-{"codec": "cp932", "key": "word:s191:pc130", "line": 24, "pc": 130, "script_id": 191, "source": "word", "translation": "仿佛从一开始就在那儿。", "unit": 26}
-{"codec": "cp932", "key": "word:s191:pc132", "line": 25, "pc": 132, "script_id": 191, "source": "word", "translation": "没听见有人进来。连一点声响都没有。", "unit": 27}
+{"codec": "cp932", "key": "word:s191:pc128", "line": 24, "pc": 128, "script_id": 191, "source": "word", "translation": "仿佛打一开始就放在那儿似的，", "unit": 25}
+{"codec": "cp932", "key": "word:s191:pc130", "line": 24, "pc": 130, "script_id": 191, "source": "word", "translation": "箱子端然摆在那儿。", "unit": 26}
+{"codec": "cp932", "key": "word:s191:pc132", "line": 25, "pc": 132, "script_id": 191, "source": "word", "translation": "感觉不到任何人的气息，连一点声响都没有。", "unit": 27}
 {"codec": "cp932", "key": "word:s191:pc134", "line": 26, "pc": 134, "script_id": 191, "source": "word", "translation": "办这场游戏的人，竟然有办法神不知鬼不觉地把箱子送进来？", "unit": 28}
 {"codec": "cp932", "key": "word:s191:pc137", "line": 27, "pc": 137, "script_id": 191, "source": "word", "translation": "合成声：“请‘解锁者’打开箱子。”", "unit": 29}
 {"codec": "cp932", "key": "word:s191:pc139", "line": 28, "pc": 139, "script_id": 191, "source": "word", "translation": "我一声不吭，照着“声音”的指示走向箱子。", "unit": 30}
@@ -69,7 +69,7 @@
 {"codec": "cp932", "key": "word:s191:pc261", "line": 60, "pc": 261, "script_id": 191, "source": "word", "translation": "我要过回从前的日子。", "unit": 68}
 {"codec": "cp932", "key": "word:s191:pc263", "line": 60, "pc": 263, "script_id": 191, "source": "word", "translation": "一样都不能少。", "unit": 69}
 {"codec": "cp932", "key": "word:s191:pc265", "line": 61, "pc": 265, "script_id": 191, "source": "word", "translation": "所以我才选了她。", "unit": 70}
-{"codec": "cp932", "key": "word:s191:pc267", "line": 62, "pc": 267, "script_id": 191, "source": "word", "translation": "只要在离开这间屋子之前，从合欢手上夺回主动权，我这一把就算赌赢了。", "unit": 71}
+{"codec": "cp932", "key": "word:s191:pc267", "line": 62, "pc": 267, "script_id": 191, "source": "word", "translation": "只要还在这间屋子里，能从合欢手上夺回主动权，我这一把就算赌赢了。", "unit": 71}
 {"codec": "cp932", "key": "word:s191:pc269", "line": 63, "pc": 269, "script_id": 191, "source": "word", "translation": "我要狠狠干她。", "unit": 72}
 {"codec": "cp932", "key": "word:s191:pc271", "line": 64, "pc": 271, "script_id": 191, "source": "word", "translation": "同班同学。却跟陌生人没两样。连话都没说过。高岭之花。那股冲动越来越强。", "unit": 73}
 {"codec": "cp932", "key": "word:s191:pc273", "line": 65, "pc": 273, "script_id": 191, "source": "word", "translation": "漂亮的脸。头发。身体。还有那副从容的样子。想把这一切都毁了，让她哭，让她叫——！", "unit": 74}

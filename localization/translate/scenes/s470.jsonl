@@ -13,14 +13,14 @@
 {"codec": "cp932", "key": "word:s470:pc33", "line": 9, "pc": 33, "script_id": 470, "source": "word", "translation": "大部分跟班都出去了。", "unit": 12}
 {"codec": "cp932", "key": "word:s470:pc35", "line": 9, "pc": 35, "script_id": 470, "source": "word", "translation": "体育馆里只剩下我、合欢、叶，还有负责看守的学生。", "unit": 13}
 {"codec": "cp932", "key": "word:s470:pc53", "line": 10, "pc": 53, "script_id": 470, "source": "word", "translation": "合欢：“带帆刈同学出去。”", "unit": 14}
-{"codec": "cp932", "key": "word:s470:pc55", "line": 11, "pc": 55, "script_id": 470, "source": "word", "translation": "看守学生：“可是……合欢大人……”", "unit": 15}
+{"codec": "cp932", "key": "word:s470:pc55", "line": 11, "pc": 55, "script_id": 470, "source": "word", "translation": "负责看守的学生：“可是……合欢大人……”", "unit": 15}
 {"codec": "cp932", "key": "word:s470:pc61", "line": 12, "pc": 61, "script_id": 470, "source": "word", "translation": "合欢：“行了……快，出去吧。”", "unit": 16}
 {"codec": "cp932", "key": "word:s470:pc63", "line": 13, "pc": 63, "script_id": 470, "source": "word", "translation": "合欢优雅地笑了笑，", "unit": 17}
 {"codec": "cp932", "key": "word:s470:pc65", "line": 13, "pc": 65, "script_id": 470, "source": "word", "translation": "轻轻摆动手指，像在跳舞。", "unit": 18}
 {"codec": "cp932", "key": "word:s470:pc67", "line": 14, "pc": 67, "script_id": 470, "source": "word", "translation": "看守的学生像是被她的手势操纵了似的，", "unit": 19}
 {"codec": "cp932", "key": "word:s470:pc69", "line": 14, "pc": 69, "script_id": 470, "source": "word", "translation": "绷直了身子，连连点头。", "unit": 20}
-{"codec": "cp932", "key": "word:s470:pc71", "line": 15, "pc": 71, "script_id": 470, "source": "word", "translation": "看守学生：“明白！一定照办！”", "unit": 21}
-{"codec": "cp932", "key": "word:s470:pc91", "line": 16, "pc": 91, "script_id": 470, "source": "word", "translation": "看守学生：“来，跟我走！这边！！”", "unit": 22}
+{"codec": "cp932", "key": "word:s470:pc71", "line": 15, "pc": 71, "script_id": 470, "source": "word", "translation": "负责看守的学生：“明白！一定照办！”", "unit": 21}
+{"codec": "cp932", "key": "word:s470:pc91", "line": 16, "pc": 91, "script_id": 470, "source": "word", "translation": "负责看守的学生：“来，跟我走！这边！！”", "unit": 22}
 {"codec": "cp932", "key": "word:s470:pc98", "line": 17, "pc": 98, "script_id": 470, "source": "word", "translation": "叶：“不……不要……小惠！小惠……！！！”", "unit": 23}
 {"codec": "cp932", "key": "word:s470:pc100", "line": 18, "pc": 100, "script_id": 470, "source": "word", "translation": "整个体育馆都回荡着叶的哭喊声。", "unit": 24}
 {"codec": "cp932", "key": "word:s470:pc111", "line": 19, "pc": 111, "script_id": 470, "source": "word", "translation": "叶拼命挣扎，看守的学生", "unit": 25}

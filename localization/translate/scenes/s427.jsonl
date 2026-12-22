@@ -1,4 +1,4 @@
-{"codec": "cp932", "key": "word:s427:pc3", "line": 1, "pc": 3, "script_id": 427, "source": "word", "translation": "在前面带路，我跟着她往洞窟深处走。", "unit": 0}
+{"codec": "cp932", "key": "word:s427:pc3", "line": 1, "pc": 3, "script_id": 427, "source": "word", "translation": "在前面带路，我跟着她往山洞深处走。", "unit": 0}
 {"codec": "cp932", "key": "word:s427:pc5", "line": 2, "pc": 5, "script_id": 427, "source": "word", "translation": "里面还挺宽敞的……", "unit": 1}
 {"codec": "cp932", "key": "word:s427:pc7", "line": 3, "pc": 7, "script_id": 427, "source": "word", "translation": "有些地方窄得像条过道，", "unit": 2}
 {"codec": "cp932", "key": "word:s427:pc9", "line": 3, "pc": 9, "script_id": 427, "source": "word", "translation": "有些地方豁然开朗，像间屋子。", "unit": 3}
@@ -17,7 +17,7 @@
 {"codec": "cp932", "key": "word:s427:pc85", "line": 14, "pc": 85, "script_id": 427, "source": "word", "translation": "凛音：“从哪儿说起？”", "unit": 16}
 {"codec": "cp932", "key": "word:s427:pc88", "line": 15, "pc": 88, "script_id": 427, "source": "word", "translation": "问得很直接。", "unit": 17}
 {"codec": "cp932", "key": "word:s427:pc90", "line": 16, "pc": 90, "script_id": 427, "source": "word", "translation": "惠辅：“我想先把眼下的事理一理。”", "unit": 18}
-{"codec": "cp932", "key": "word:s427:pc92", "line": 17, "pc": 92, "script_id": 427, "source": "word", "translation": "惠辅：“这洞窟里怎么聚了这么多人，刚才我同学已经跟我说过了。”", "unit": 19}
+{"codec": "cp932", "key": "word:s427:pc92", "line": 17, "pc": 92, "script_id": 427, "source": "word", "translation": "惠辅：“这山洞里怎么聚了这么多人，刚才我同学已经跟我说过了。”", "unit": 19}
 {"codec": "cp932", "key": "word:s427:pc94", "line": 18, "pc": 94, "script_id": 427, "source": "word", "translation": "惠辅：“你就挑能说的告诉我吧。”", "unit": 20}
 {"codec": "cp932", "key": "word:s427:pc97", "line": 19, "pc": 97, "script_id": 427, "source": "word", "translation": "凛音：“你都知道些什么？”", "unit": 21}
 {"codec": "cp932", "key": "word:s427:pc100", "line": 20, "pc": 100, "script_id": 427, "source": "word", "translation": "凛音：“不用想得太复杂。", "unit": 22}
@@ -28,7 +28,7 @@
 {"codec": "cp932", "key": "word:s427:pc114", "line": 24, "pc": 114, "script_id": 427, "source": "word", "translation": "看见校舍破败成那副样子……", "unit": 27}
 {"codec": "cp932", "key": "word:s427:pc116", "line": 25, "pc": 116, "script_id": 427, "source": "word", "translation": "还有我在操场上看到的那一幕……", "unit": 28}
 {"codec": "cp932", "key": "word:s427:pc118", "line": 26, "pc": 118, "script_id": 427, "source": "word", "translation": "惠辅：“学园毁成了这样，秩序也全乱了。如今支配学园的是合欢。”", "unit": 29}
-{"codec": "cp932", "key": "word:s427:pc120", "line": 27, "pc": 120, "script_id": 427, "source": "word", "translation": "惠辅：“可也不是所有学生都听她的。像这洞窟里的人，就看不惯合欢那一套。”", "unit": 30}
+{"codec": "cp932", "key": "word:s427:pc120", "line": 27, "pc": 120, "script_id": 427, "source": "word", "translation": "惠辅：“可也不是所有学生都听她的。像这山洞里的人，就看不惯合欢那一套。”", "unit": 30}
 {"codec": "cp932", "key": "word:s427:pc126", "line": 28, "pc": 126, "script_id": 427, "source": "word", "translation": "凛音：“你理解得已经很到位了。还有什么想知道的？”", "unit": 31}
 {"codec": "cp932", "key": "word:s427:pc128", "line": 29, "pc": 128, "script_id": 427, "source": "word", "translation": "惠辅：“还想知道什么……我想问的可多了。", "unit": 32}
 {"codec": "cp932", "key": "word:s427:pc130", "line": 29, "pc": 130, "script_id": 427, "source": "word", "translation": "现在什么事我都想不通。”", "unit": 33}
@@ -80,13 +80,13 @@
 {"codec": "cp932", "key": "word:s427:pc277", "line": 73, "pc": 277, "script_id": 427, "source": "word", "translation": "戴着项圈，就得受合欢支配。就好像她那双白皙的手还一直掐着我的脖子。", "unit": 79}
 {"codec": "cp932", "key": "word:s427:pc280", "line": 74, "pc": 280, "script_id": 427, "source": "word", "translation": "凛音：“有个条件。”", "unit": 80}
 {"codec": "cp932", "key": "word:s427:pc282", "line": 75, "pc": 282, "script_id": 427, "source": "word", "translation": "惠辅：“什么条件？”", "unit": 81}
-{"codec": "cp932", "key": "word:s427:pc288", "line": 76, "pc": 288, "script_id": 427, "source": "word", "translation": "凛音：“得加入我们部。不过不能马上入部。手续得一步步来。”", "unit": 82}
+{"codec": "cp932", "key": "word:s427:pc288", "line": 76, "pc": 288, "script_id": 427, "source": "word", "translation": "凛音：“得加入我们这个社。不过不能马上入社。手续得一步步来。”", "unit": 82}
 {"codec": "cp932", "key": "word:s427:pc290", "line": 77, "pc": 290, "script_id": 427, "source": "word", "translation": "惠辅：“手续？进个社团还得办手续？”", "unit": 83}
-{"codec": "cp932", "key": "word:s427:pc293", "line": 78, "pc": 293, "script_id": 427, "source": "word", "translation": "凛音：“现在是非常时期……按规矩，只有部员才能进这个洞窟。”", "unit": 84}
+{"codec": "cp932", "key": "word:s427:pc293", "line": 78, "pc": 293, "script_id": 427, "source": "word", "translation": "凛音：“现在是非常时期……按规矩，只有社员才能进这个山洞。”", "unit": 84}
 {"codec": "cp932", "key": "word:s427:pc295", "line": 79, "pc": 295, "script_id": 427, "source": "word", "translation": "惠辅：“……怕合欢派间谍混进来？”", "unit": 85}
 {"codec": "cp932", "key": "word:s427:pc301", "line": 80, "pc": 301, "script_id": 427, "source": "word", "translation": "凛音：“这也是原因之一。”", "unit": 86}
 {"codec": "cp932", "key": "word:s427:pc303", "line": 81, "pc": 303, "script_id": 427, "source": "word", "translation": "惠辅：“防得真严啊。”", "unit": 87}
-{"codec": "cp932", "key": "word:s427:pc306", "line": 82, "pc": 306, "script_id": 427, "source": "word", "translation": "凛音：“解开项圈，事关重大。还有，你得打心底里认同我们部的宗旨。”", "unit": 88}
+{"codec": "cp932", "key": "word:s427:pc306", "line": 82, "pc": 306, "script_id": 427, "source": "word", "translation": "凛音：“解开项圈，事关重大。还有，你得打心底里认同我们社团的宗旨。”", "unit": 88}
 {"codec": "cp932", "key": "word:s427:pc308", "line": 83, "pc": 308, "script_id": 427, "source": "word", "translation": "惠辅：“知道了……”", "unit": 89}
 {"codec": "cp932", "key": "word:s427:pc310", "line": 84, "pc": 310, "script_id": 427, "source": "word", "translation": "我恨不得现在就让她解开项圈，", "unit": 90}
 {"codec": "cp932", "key": "word:s427:pc312", "line": 84, "pc": 312, "script_id": 427, "source": "word", "translation": "可眼下还是先退一步吧。万一我死缠烂打，反倒让", "unit": 91}
@@ -111,7 +111,7 @@
 {"codec": "cp932", "key": "word:s427:pc362", "line": 96, "pc": 362, "script_id": 427, "source": "word", "translation": "话说到一半，我突然明白了。", "unit": 110}
 {"codec": "cp932", "key": "word:s427:pc364", "line": 97, "pc": 364, "script_id": 427, "source": "word", "translation": "惠辅：“原来是这么回事……”", "unit": 111}
 {"codec": "cp932", "key": "word:s427:pc370", "line": 98, "pc": 370, "script_id": 427, "source": "word", "translation": "凛音：“嗯。”", "unit": 112}
-{"codec": "cp932", "key": "word:s427:pc372", "line": 99, "pc": 372, "script_id": 427, "source": "word", "translation": "惠辅：“难怪你们入部的条件定得这么严……”", "unit": 113}
+{"codec": "cp932", "key": "word:s427:pc372", "line": 99, "pc": 372, "script_id": 427, "source": "word", "translation": "惠辅：“难怪你们入社的条件定得这么严……”", "unit": 113}
 {"codec": "cp932", "key": "word:s427:pc375", "line": 100, "pc": 375, "script_id": 427, "source": "word", "translation": "凛音：“对。”", "unit": 114}
 {"codec": "cp932", "key": "word:s427:pc377", "line": 101, "pc": 377, "script_id": 427, "source": "word", "translation": "也就是说，", "unit": 115}
 {"codec": "cp932", "key": "word:s427:pc379", "line": 101, "pc": 379, "script_id": 427, "source": "word", "translation": "这边有人", "unit": 116}
@@ -140,8 +140,8 @@
 {"codec": "cp932", "key": "word:s427:pc441", "line": 119, "pc": 441, "script_id": 427, "source": "word", "translation": "惠辅：“……明白了。”", "unit": 139}
 {"codec": "cp932", "key": "word:s427:pc443", "line": 120, "pc": 443, "script_id": 427, "source": "word", "translation": "如果这就是", "unit": 140}
 {"codec": "cp932", "key": "word:s427:pc445", "line": 120, "pc": 445, "script_id": 427, "source": "word", "translation": "给我的回答，那我也没什么好说的了。", "unit": 141}
-{"codec": "cp932", "key": "word:s427:pc447", "line": 121, "pc": 447, "script_id": 427, "source": "word", "translation": "我不过是个新人，哪有资格插手", "unit": 142}
-{"codec": "cp932", "key": "word:s427:pc449", "line": 121, "pc": 449, "script_id": 427, "source": "word", "translation": "他们的计划？", "unit": 143}
+{"codec": "cp932", "key": "word:s427:pc447", "line": 121, "pc": 447, "script_id": 427, "source": "word", "translation": "我不过是个新人，没有资格深入插手", "unit": 142}
+{"codec": "cp932", "key": "word:s427:pc449", "line": 121, "pc": 449, "script_id": 427, "source": "word", "translation": "他们的计划。", "unit": 143}
 {"codec": "cp932", "key": "word:s427:pc455", "line": 122, "pc": 455, "script_id": 427, "source": "word", "translation": "凛音：“回去找戴黄色袖章的人说一声，", "unit": 144}
 {"codec": "cp932", "key": "word:s427:pc457", "line": 122, "pc": 457, "script_id": 427, "source": "word", "translation": "就能领到需要的东西。”", "unit": 145}
 {"codec": "cp932", "key": "word:s427:pc459", "line": 123, "pc": 459, "script_id": 427, "source": "word", "translation": "惠辅：“嗯，明白了。”", "unit": 146}
@@ -149,7 +149,7 @@
 {"codec": "cp932", "key": "word:s427:pc468", "line": 124, "pc": 468, "script_id": 427, "source": "word", "translation": "转身走了。", "unit": 148}
 {"codec": "cp932", "key": "word:s427:pc470", "line": 125, "pc": 470, "script_id": 427, "source": "word", "translation": "我也跟在", "unit": 149}
 {"codec": "cp932", "key": "word:s427:pc472", "line": 125, "pc": 472, "script_id": 427, "source": "word", "translation": "身后，", "unit": 150}
-{"codec": "cp932", "key": "word:s427:pc474", "line": 125, "pc": 474, "script_id": 427, "source": "word", "translation": "离开了洞窟里这间屋子。", "unit": 151}
+{"codec": "cp932", "key": "word:s427:pc474", "line": 125, "pc": 474, "script_id": 427, "source": "word", "translation": "离开了山洞里这间屋子。", "unit": 151}
 {"codec": "cp932", "key": "word:s427:pc478", "line": 126, "pc": 478, "script_id": 427, "source": "word", "translation": "……", "unit": 152}
 {"codec": "cp932", "key": "word:s427:pc480", "line": 127, "pc": 480, "script_id": 427, "source": "word", "translation": "……", "unit": 153}
 {"codec": "cp932", "key": "word:s427:pc482", "line": 128, "pc": 482, "script_id": 427, "source": "word", "translation": "……", "unit": 154}

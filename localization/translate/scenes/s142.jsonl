@@ -24,7 +24,7 @@
 {"codec": "cp932", "key": "word:s142:pc70", "line": 19, "pc": 70, "script_id": 142, "source": "word", "translation": "可越是这么想，我就盯得越紧。", "unit": 23}
 {"codec": "cp932", "key": "word:s142:pc72", "line": 20, "pc": 72, "script_id": 142, "source": "word", "translation": "眼前这惨状，我怎么也没法移开目光。", "unit": 24}
 {"codec": "cp932", "key": "word:s142:pc74", "line": 20, "pc": 74, "script_id": 142, "source": "word", "translation": "两只脚像粘在了地上，连挪都挪不动。", "unit": 25}
-{"codec": "cp932", "key": "word:s142:pc77", "line": 21, "pc": 77, "script_id": 142, "source": "word", "translation": "合成声：“安藤都子。因拒绝参加游戏，丧失资格，现从游戏中抹除。”", "unit": 26}
+{"codec": "cp932", "key": "word:s142:pc77", "line": 21, "pc": 77, "script_id": 142, "source": "word", "translation": "合成声：“安藤都子。因拒绝参加游戏，丧失资格，从游戏中除名。”", "unit": 26}
 {"codec": "cp932", "key": "word:s142:pc79", "line": 22, "pc": 79, "script_id": 142, "source": "word", "translation": "合成声依旧平板冰冷。我脑子里却警铃大作。", "unit": 27}
 {"codec": "cp932", "key": "word:s142:pc81", "line": 22, "pc": 81, "script_id": 142, "source": "word", "translation": "不行。别看。不能看……！", "unit": 28}
 {"codec": "cp932", "key": "word:s142:pc84", "line": 23, "pc": 84, "script_id": 142, "source": "word", "translation": "合成声：“游戏结束。”", "unit": 29}
@@ -62,4 +62,4 @@
 {"codec": "cp932", "key": "word:s142:pc205", "line": 53, "pc": 205, "script_id": 142, "source": "word", "translation": "班长被电椅折磨得奄奄一息，褐色的粪便还在往外漏。尿液断断续续地滴下，在地上积成一摊黄色的水。", "unit": 61}
 {"codec": "cp932", "key": "word:s142:pc207", "line": 54, "pc": 207, "script_id": 142, "source": "word", "translation": "班长翻着白眼，身子一下一下地抽搐，眼看就要断气了。谁也说不出话来。", "unit": 62}
 {"codec": "cp932", "key": "word:s142:pc209", "line": 55, "pc": 209, "script_id": 142, "source": "word", "translation": "只有叶和莳羽的哭声，在这间恶臭刺鼻的房间里久久回响。", "unit": 63}
-{"codec": "cp932", "key": "word:s142:pc212", "line": 56, "pc": 212, "script_id": 142, "source": "word", "translation": "合成声：“安藤都子，抹除完毕。”", "unit": 64}
+{"codec": "cp932", "key": "word:s142:pc212", "line": 56, "pc": 212, "script_id": 142, "source": "word", "translation": "合成声：“安藤都子，出局处理完毕。”", "unit": 64}

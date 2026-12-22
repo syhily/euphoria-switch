@@ -20,11 +20,11 @@
 {"codec": "cp932", "key": "word:s318:pc121", "line": 18, "pc": 121, "script_id": 318, "source": "word", "translation": "惠辅：“……”", "unit": 19}
 {"codec": "cp932", "key": "word:s318:pc123", "line": 19, "pc": 123, "script_id": 318, "source": "word", "translation": "惠辅：“……”", "unit": 20}
 {"codec": "cp932", "key": "word:s318:pc126", "line": 20, "pc": 126, "script_id": 318, "source": "word", "translation": "灯亮了。", "unit": 21}
-{"codec": "cp932", "key": "word:s318:pc128", "line": 21, "pc": 128, "script_id": 318, "source": "word", "translation": "白光再次充满了房间。", "unit": 22}
+{"codec": "cp932", "key": "word:s318:pc128", "line": 21, "pc": 128, "script_id": 318, "source": "word", "translation": "白光又照满了整个房间。", "unit": 22}
 {"codec": "cp932", "key": "word:s318:pc131", "line": 22, "pc": 131, "script_id": 318, "source": "word", "translation": "——眼前多了个箱子。", "unit": 23}
-{"codec": "cp932", "key": "word:s318:pc133", "line": 23, "pc": 133, "script_id": 318, "source": "word", "translation": "箱子端端正正摆在那儿，", "unit": 24}
-{"codec": "cp932", "key": "word:s318:pc135", "line": 23, "pc": 135, "script_id": 318, "source": "word", "translation": "仿佛从一开始就在那儿。", "unit": 25}
-{"codec": "cp932", "key": "word:s318:pc137", "line": 24, "pc": 137, "script_id": 318, "source": "word", "translation": "没听见有人进来。连一点声响都没有。", "unit": 26}
+{"codec": "cp932", "key": "word:s318:pc133", "line": 23, "pc": 133, "script_id": 318, "source": "word", "translation": "仿佛打一开始就放在那儿似的，", "unit": 24}
+{"codec": "cp932", "key": "word:s318:pc135", "line": 23, "pc": 135, "script_id": 318, "source": "word", "translation": "箱子端然摆在那儿。", "unit": 25}
+{"codec": "cp932", "key": "word:s318:pc137", "line": 24, "pc": 137, "script_id": 318, "source": "word", "translation": "感觉不到任何人的气息，连一点声响都没有。", "unit": 26}
 {"codec": "cp932", "key": "word:s318:pc139", "line": 25, "pc": 139, "script_id": 318, "source": "word", "translation": "办这场游戏的人，竟然有办法神不知鬼不觉地把箱子送进来？", "unit": 27}
 {"codec": "cp932", "key": "word:s318:pc142", "line": 26, "pc": 142, "script_id": 318, "source": "word", "translation": "合成声：“请‘解锁者’打开箱子。”", "unit": 28}
 {"codec": "cp932", "key": "word:s318:pc144", "line": 27, "pc": 144, "script_id": 318, "source": "word", "translation": "我一声不吭，照着“声音”的指示走向箱子。", "unit": 29}

@@ -64,8 +64,8 @@
 {"codec": "cp932", "key": "word:s217:pc205", "line": 59, "pc": 205, "script_id": 217, "source": "word", "translation": "合欢：“不吃吗？”", "unit": 63}
 {"codec": "cp932", "key": "word:s217:pc207", "line": 60, "pc": 207, "script_id": 217, "source": "word", "translation": "惠辅：“……你知道我们昨天吃的什么吗？就只有应急用的压缩饼干，喝的也只有那桶水。”", "unit": 64}
 {"codec": "cp932", "key": "word:s217:pc213", "line": 61, "pc": 213, "script_id": 217, "source": "word", "translation": "合欢：“真可怜呢。”", "unit": 65}
-{"codec": "cp932", "key": "word:s217:pc215", "line": 62, "pc": 215, "script_id": 217, "source": "word", "translation": "惠辅：“你真是差劲透了。”", "unit": 66}
-{"codec": "cp932", "key": "word:s217:pc221", "line": 63, "pc": 221, "script_id": 217, "source": "word", "translation": "合欢：“呵呵，是啊。说我差劲也没关系，反正不是事实。”", "unit": 67}
+{"codec": "cp932", "key": "word:s217:pc215", "line": 62, "pc": 215, "script_id": 217, "source": "word", "translation": "惠辅：“你真是个混蛋。”", "unit": 66}
+{"codec": "cp932", "key": "word:s217:pc221", "line": 63, "pc": 221, "script_id": 217, "source": "word", "translation": "合欢：“呵呵，是啊。说我混蛋也没关系，反正不是事实。”", "unit": 67}
 {"codec": "cp932", "key": "word:s217:pc224", "line": 64, "pc": 224, "script_id": 217, "source": "word", "translation": "合欢：“咱们俩坐在这么豪华的屋子里吃大餐，她们呢？压缩饼干就水，没了。”", "unit": 68}
 {"codec": "cp932", "key": "word:s217:pc226", "line": 65, "pc": 226, "script_id": 217, "source": "word", "translation": "惠辅：“跟你一起吃，再好的菜也跟嚼锯末似的。”", "unit": 69}
 {"codec": "cp932", "key": "word:s217:pc232", "line": 66, "pc": 232, "script_id": 217, "source": "word", "translation": "合欢：“那就这么放着不吃？”", "unit": 70}
@@ -141,7 +141,7 @@
 {"codec": "cp932", "key": "word:s217:pc434", "line": 131, "pc": 434, "script_id": 217, "source": "word", "translation": "合欢却连眼皮都没眨一下。", "unit": 140}
 {"codec": "cp932", "key": "word:s217:pc440", "line": 132, "pc": 440, "script_id": 217, "source": "word", "translation": "合欢：“那个女人就那么重要？”", "unit": 141}
 {"codec": "cp932", "key": "word:s217:pc446", "line": 133, "pc": 446, "script_id": 217, "source": "word", "translation": "合欢：“那个女人看到的，不就只有你装出来的那一面吗？我比她懂真正的你。你身上刻着的那些冲动，才是真的你。”", "unit": 142}
-{"codec": "cp932", "key": "word:s217:pc448", "line": 134, "pc": 448, "script_id": 217, "source": "word", "translation": "我移开一点视线……不想再往下听。", "unit": 143}
+{"codec": "cp932", "key": "word:s217:pc448", "line": 134, "pc": 448, "script_id": 217, "source": "word", "translation": "我一个字也不想再听下去了。", "unit": 143}
 {"codec": "cp932", "key": "word:s217:pc450", "line": 135, "pc": 450, "script_id": 217, "source": "word", "translation": "这女人的声音真有毒。毒液顺着耳朵往里淌，一点点渗进脑子，快把我逼疯了。", "unit": 144}
 {"codec": "cp932", "key": "word:s217:pc452", "line": 136, "pc": 452, "script_id": 217, "source": "word", "translation": "惠辅：“住口。”", "unit": 145}
 {"codec": "cp932", "key": "word:s217:pc458", "line": 137, "pc": 458, "script_id": 217, "source": "word", "translation": "合欢：“怎么把耳朵捂上了？”", "unit": 146}

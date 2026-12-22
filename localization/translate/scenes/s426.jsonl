@@ -46,12 +46,12 @@
 {"codec": "cp932", "key": "word:s426:pc118", "line": 32, "pc": 118, "script_id": 426, "source": "word", "translation": "门开了条缝。", "unit": 45}
 {"codec": "cp932", "key": "word:s426:pc120", "line": 33, "pc": 120, "script_id": 426, "source": "word", "translation": "白夜同学一闪身，钻了进去。", "unit": 46}
 {"codec": "cp932", "key": "word:s426:pc122", "line": 33, "pc": 122, "script_id": 426, "source": "word", "translation": "我也跟了进去。", "unit": 47}
-{"codec": "cp932", "key": "word:s426:pc126", "line": 34, "pc": 126, "script_id": 426, "source": "word", "translation": "门后是个洞窟。", "unit": 48}
+{"codec": "cp932", "key": "word:s426:pc126", "line": 34, "pc": 126, "script_id": 426, "source": "word", "translation": "门后是个山洞。", "unit": 48}
 {"codec": "cp932", "key": "word:s426:pc128", "line": 35, "pc": 128, "script_id": 426, "source": "word", "translation": "洞里零星地点着几支蜡烛，", "unit": 49}
 {"codec": "cp932", "key": "word:s426:pc130", "line": 35, "pc": 130, "script_id": 426, "source": "word", "translation": "借着那点光，勉强能看清周围。", "unit": 50}
 {"codec": "cp932", "key": "word:s426:pc144", "line": 36, "pc": 144, "script_id": 426, "source": "word", "translation": "男生 A：“代表！”", "unit": 51}
 {"codec": "cp932", "key": "word:s426:pc146", "line": 37, "pc": 146, "script_id": 426, "source": "word", "translation": "女生 A：“欢迎回来，代表！”", "unit": 52}
-{"codec": "cp932", "key": "word:s426:pc155", "line": 38, "pc": 155, "script_id": 426, "source": "word", "translation": "洞窟里，一大群穿校服的学生从四面八方涌出来，", "unit": 53}
+{"codec": "cp932", "key": "word:s426:pc155", "line": 38, "pc": 155, "script_id": 426, "source": "word", "translation": "山洞里，一大群穿校服的学生从四面八方涌出来，", "unit": 53}
 {"codec": "cp932", "key": "word:s426:pc157", "line": 38, "pc": 157, "script_id": 426, "source": "word", "translation": "呼啦一下把", "unit": 54}
 {"codec": "cp932", "key": "word:s426:pc159", "line": 38, "pc": 159, "script_id": 426, "source": "word", "translation": "围了起来。", "unit": 55}
 {"codec": "cp932", "key": "word:s426:pc161", "line": 39, "pc": 161, "script_id": 426, "source": "word", "translation": "代表……？他们指的是", "unit": 56}
@@ -68,7 +68,7 @@
 {"codec": "cp932", "key": "word:s426:pc189", "line": 48, "pc": 189, "script_id": 426, "source": "word", "translation": "石川：“不过你放心，我们一定会把她救出来的。”", "unit": 67}
 {"codec": "cp932", "key": "word:s426:pc191", "line": 49, "pc": 191, "script_id": 426, "source": "word", "translation": "惠辅：“……什么意思？”", "unit": 68}
 {"codec": "cp932", "key": "word:s426:pc193", "line": 50, "pc": 193, "script_id": 426, "source": "word", "translation": "石川：“就是说，我们躲在这儿，可没光顾着发抖啊。”", "unit": 69}
-{"codec": "cp932", "key": "word:s426:pc195", "line": 51, "pc": 195, "script_id": 426, "source": "word", "translation": "惠辅：“我都不知道学园附近还有这么个洞窟……”", "unit": 70}
+{"codec": "cp932", "key": "word:s426:pc195", "line": 51, "pc": 195, "script_id": 426, "source": "word", "translation": "惠辅：“我都不知道学园附近还有这么个山洞……”", "unit": 70}
 {"codec": "cp932", "key": "word:s426:pc197", "line": 52, "pc": 197, "script_id": 426, "source": "word", "translation": "石川：“我原先也不知道啊。是代表带着我们找到这儿的。”", "unit": 71}
 {"codec": "cp932", "key": "word:s426:pc199", "line": 53, "pc": 199, "script_id": 426, "source": "word", "translation": "惠辅：“代表就是白夜同学吧？你们到底是什么人？", "unit": 72}
 {"codec": "cp932", "key": "word:s426:pc201", "line": 53, "pc": 201, "script_id": 426, "source": "word", "translation": "怎么都聚到这儿来了？”", "unit": 73}
@@ -91,19 +91,19 @@
 {"codec": "cp932", "key": "word:s426:pc235", "line": 66, "pc": 235, "script_id": 426, "source": "word", "translation": "惠辅：“支配……”", "unit": 90}
 {"codec": "cp932", "key": "word:s426:pc237", "line": 67, "pc": 237, "script_id": 426, "source": "word", "translation": "石川：“对，就是支配。你也看见了吧？学园都成这副样子了，那女人还摆出一副女王的架势，什么都得听她的。”", "unit": 91}
 {"codec": "cp932", "key": "word:s426:pc239", "line": 68, "pc": 239, "script_id": 426, "source": "word", "translation": "惠辅：“……”", "unit": 92}
-{"codec": "cp932", "key": "word:s426:pc241", "line": 69, "pc": 241, "script_id": 426, "source": "word", "translation": "石川：“听说最早是志愿者部那帮人聚起来的。代表以前就是那儿的部长。”", "unit": 93}
-{"codec": "cp932", "key": "word:s426:pc243", "line": 70, "pc": 243, "script_id": 426, "source": "word", "translation": "惠辅：“志愿者部啊。”", "unit": 94}
-{"codec": "cp932", "key": "word:s426:pc245", "line": 71, "pc": 245, "script_id": 426, "source": "word", "translation": "石川：“对，志愿者部。出事以前，我压根儿就不知道学园里还有这么个社团。”", "unit": 95}
+{"codec": "cp932", "key": "word:s426:pc241", "line": 69, "pc": 241, "script_id": 426, "source": "word", "translation": "石川：“听说最早是志愿者社那帮人聚起来的。代表以前就是那儿的社长。”", "unit": 93}
+{"codec": "cp932", "key": "word:s426:pc243", "line": 70, "pc": 243, "script_id": 426, "source": "word", "translation": "惠辅：“志愿者社啊。”", "unit": 94}
+{"codec": "cp932", "key": "word:s426:pc245", "line": 71, "pc": 245, "script_id": 426, "source": "word", "translation": "石川：“对，志愿者社。出事以前，我压根儿就不知道学园里还有这么个社团。”", "unit": 95}
 {"codec": "cp932", "key": "word:s426:pc247", "line": 72, "pc": 247, "script_id": 426, "source": "word", "translation": "惠辅：“……我也是。”", "unit": 96}
-{"codec": "cp932", "key": "word:s426:pc249", "line": 73, "pc": 249, "script_id": 426, "source": "word", "translation": "石川：“这洞窟是代表找到的，也是她收留了我们。真得好好谢谢她。”", "unit": 97}
+{"codec": "cp932", "key": "word:s426:pc249", "line": 73, "pc": 249, "script_id": 426, "source": "word", "translation": "石川：“这山洞是代表找到的，也是她收留了我们。真得好好谢谢她。”", "unit": 97}
 {"codec": "cp932", "key": "word:s426:pc251", "line": 74, "pc": 251, "script_id": 426, "source": "word", "translation": "惠辅：“……原来如此。”", "unit": 98}
-{"codec": "cp932", "key": "word:s426:pc253", "line": 75, "pc": 253, "script_id": 426, "source": "word", "translation": "这下我明白了。聚在洞窟里的，都是些受不了外面那个疯狂世界，逃出来的人。", "unit": 99}
+{"codec": "cp932", "key": "word:s426:pc253", "line": 75, "pc": 253, "script_id": 426, "source": "word", "translation": "这下我明白了。聚在山洞里的，都是些受不了外面那个疯狂世界，逃出来的人。", "unit": 99}
 {"codec": "cp932", "key": "word:s426:pc255", "line": 76, "pc": 255, "script_id": 426, "source": "word", "translation": "石川：“你也要加入我们吧？”", "unit": 100}
 {"codec": "cp932", "key": "word:s426:pc257", "line": 77, "pc": 257, "script_id": 426, "source": "word", "translation": "惠辅：“还没想好……我现在满脑子都是叶，顾不上别的。”", "unit": 101}
 {"codec": "cp932", "key": "word:s426:pc259", "line": 78, "pc": 259, "script_id": 426, "source": "word", "translation": "石川：“这样啊……也对。”", "unit": 102}
 {"codec": "cp932", "key": "word:s426:pc261", "line": 79, "pc": 261, "script_id": 426, "source": "word", "translation": "惠辅：“……嗯。”", "unit": 103}
 {"codec": "cp932", "key": "word:s426:pc263", "line": 80, "pc": 263, "script_id": 426, "source": "word", "translation": "惠辅：“我想先找白夜同学问清楚，到底出了什么事，", "unit": 104}
-{"codec": "cp932", "key": "word:s426:pc265", "line": 80, "pc": 265, "script_id": 426, "source": "word", "translation": "再跟她商量接下来怎么办。”", "unit": 105}
+{"codec": "cp932", "key": "word:s426:pc265", "line": 80, "pc": 265, "script_id": 426, "source": "word", "translation": "再听她讲讲接下来的安排。”", "unit": 105}
 {"codec": "cp932", "key": "word:s426:pc267", "line": 81, "pc": 267, "script_id": 426, "source": "word", "translation": "惠辅：“不过，刚才你也跟我说了不少。”", "unit": 106}
 {"codec": "cp932", "key": "word:s426:pc269", "line": 82, "pc": 269, "script_id": 426, "source": "word", "translation": "石川：“嗨，我也就知道这么点事。”", "unit": 107}
 {"codec": "cp932", "key": "word:s426:pc271", "line": 83, "pc": 271, "script_id": 426, "source": "word", "translation": "惠辅：“可我之前什么都不知道，", "unit": 108}

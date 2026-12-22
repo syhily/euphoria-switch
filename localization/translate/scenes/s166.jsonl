@@ -79,7 +79,7 @@
 {"codec": "cp932", "key": "word:s166:pc534", "line": 76, "pc": 534, "script_id": 166, "source": "word", "translation": "惠辅：“你都听见了？”", "unit": 78}
 {"codec": "cp932", "key": "word:s166:pc536", "line": 77, "pc": 536, "script_id": 166, "source": "word", "translation": "在 VIP 室里，主房间这边说什么都听得见？", "unit": 79}
 {"codec": "cp932", "key": "word:s166:pc538", "line": 78, "pc": 538, "script_id": 166, "source": "word", "translation": "难不成她从那间豪华的 VIP 室里，把一切都看在眼里？真是恶趣味。", "unit": 80}
-{"codec": "cp932", "key": "word:s166:pc544", "line": 79, "pc": 544, "script_id": 166, "source": "word", "translation": "合欢：“没有啊。我可什么都没看见哦？”", "unit": 81}
+{"codec": "cp932", "key": "word:s166:pc544", "line": 79, "pc": 544, "script_id": 166, "source": "word", "translation": "合欢：“没有。什么都没……？”", "unit": 81}
 {"codec": "cp932", "key": "word:s166:pc546", "line": 80, "pc": 546, "script_id": 166, "source": "word", "translation": "……谁知道合欢说的是不是真话。", "unit": 82}
 {"codec": "cp932", "key": "word:s166:pc548", "line": 81, "pc": 548, "script_id": 166, "source": "word", "translation": "可是……啊，感觉真是糟透了。", "unit": 83}
 {"codec": "cp932", "key": "word:s166:pc550", "line": 82, "pc": 550, "script_id": 166, "source": "word", "translation": "简直就像那时候——", "unit": 84}
@@ -95,7 +95,7 @@
 {"codec": "cp932", "key": "word:s166:pc591", "line": 91, "pc": 591, "script_id": 166, "source": "word", "translation": "发生了很多事。我也做了很多事。", "unit": 94}
 {"codec": "cp932", "key": "word:s166:pc593", "line": 91, "pc": 593, "script_id": 166, "source": "word", "translation": "每一件，都比我从小到大经历过的任何事更刻骨铭心。", "unit": 95}
 {"codec": "cp932", "key": "word:s166:pc595", "line": 92, "pc": 595, "script_id": 166, "source": "word", "translation": "可我记得最清楚的，还是那双平静的眼睛。", "unit": 96}
-{"codec": "cp932", "key": "word:s166:pc605", "line": 93, "pc": 605, "script_id": 166, "source": "word", "translation": "“你觉得我是个可怕的女人吧？”她这么问我的时候，", "unit": 97}
+{"codec": "cp932", "key": "word:s166:pc605", "line": 93, "pc": 605, "script_id": 166, "source": "word", "translation": "“你觉得我这样很吓人吧？”她这么问我的时候，", "unit": 97}
 {"codec": "cp932", "key": "word:s166:pc607", "line": 93, "pc": 607, "script_id": 166, "source": "word", "translation": "我打心底里觉得，不是的。", "unit": 98}
 {"codec": "cp932", "key": "word:s166:pc609", "line": 94, "pc": 609, "script_id": 166, "source": "word", "translation": "为什么呢？白夜同学虽然总是低声说些意味深长的话，却好像并不指望我做什么。", "unit": 99}
 {"codec": "cp932", "key": "word:s166:pc611", "line": 95, "pc": 611, "script_id": 166, "source": "word", "translation": "正因为这样，", "unit": 100}

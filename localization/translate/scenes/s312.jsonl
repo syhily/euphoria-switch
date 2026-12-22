@@ -7,13 +7,13 @@
 {"codec": "cp932", "key": "word:s312:pc28", "line": 6, "pc": 28, "script_id": 312, "source": "word", "translation": "那块活动地板还开着。", "unit": 6}
 {"codec": "cp932", "key": "word:s312:pc30", "line": 6, "pc": 30, "script_id": 312, "source": "word", "translation": "地板下那扇正方形的遮蔽门却关上了。", "unit": 7}
 {"codec": "cp932", "key": "word:s312:pc32", "line": 7, "pc": 32, "script_id": 312, "source": "word", "translation": "……谁把它关上了？还是说，过一段时间它就会自己关上？", "unit": 8}
-{"codec": "cp932", "key": "word:s312:pc34", "line": 8, "pc": 34, "script_id": 312, "source": "word", "translation": "想也没用。先去洞窟吧。", "unit": 9}
+{"codec": "cp932", "key": "word:s312:pc34", "line": 8, "pc": 34, "script_id": 312, "source": "word", "translation": "想也没用。先去山洞吧。", "unit": 9}
 {"codec": "cp932", "key": "word:s312:pc36", "line": 9, "pc": 36, "script_id": 312, "source": "word", "translation": "我握住把手，用力一拧。", "unit": 10}
 {"codec": "cp932", "key": "word:s312:pc39", "line": 10, "pc": 39, "script_id": 312, "source": "word", "translation": "门应声而开。这门板得有几十厘米厚吧。", "unit": 11}
 {"codec": "cp932", "key": "word:s312:pc41", "line": 10, "pc": 41, "script_id": 312, "source": "word", "translation": "厚得跟金库大门似的，看着怪吓人的。", "unit": 12}
 {"codec": "cp932", "key": "word:s312:pc43", "line": 11, "pc": 43, "script_id": 312, "source": "word", "translation": "惠辅：“我先下去。”", "unit": 13}
 {"codec": "cp932", "key": "word:s312:pc45", "line": 12, "pc": 45, "script_id": 312, "source": "word", "translation": "白夜同学似乎也没意见。", "unit": 14}
-{"codec": "cp932", "key": "word:s312:pc47", "line": 12, "pc": 47, "script_id": 312, "source": "word", "translation": "门下就是洞窟的顶部。没梯子，也没别的东西能让我爬下去。我用手撑着地板边沿，跳了下去。", "unit": 15}
+{"codec": "cp932", "key": "word:s312:pc47", "line": 12, "pc": 47, "script_id": 312, "source": "word", "translation": "门下就是山洞的顶壁。没梯子，也没别的东西能让我爬下去。我用手撑着地板边沿，跳了下去。", "unit": 15}
 {"codec": "cp932", "key": "word:s312:pc51", "line": 13, "pc": 51, "script_id": 312, "source": "word", "translation": "……", "unit": 16}
 {"codec": "cp932", "key": "word:s312:pc53", "line": 14, "pc": 53, "script_id": 312, "source": "word", "translation": "……", "unit": 17}
 {"codec": "cp932", "key": "word:s312:pc55", "line": 15, "pc": 55, "script_id": 312, "source": "word", "translation": "……", "unit": 18}
@@ -28,8 +28,8 @@
 {"codec": "cp932", "key": "word:s312:pc83", "line": 23, "pc": 83, "script_id": 312, "source": "word", "translation": "凑近了看，她的脸色实在很差。", "unit": 27}
 {"codec": "cp932", "key": "word:s312:pc89", "line": 24, "pc": 89, "script_id": 312, "source": "word", "translation": "凛音：“……有光。”", "unit": 28}
 {"codec": "cp932", "key": "word:s312:pc91", "line": 25, "pc": 91, "script_id": 312, "source": "word", "translation": "听她这么一说，我才注意到，", "unit": 29}
-{"codec": "cp932", "key": "word:s312:pc93", "line": 25, "pc": 93, "script_id": 312, "source": "word", "translation": "洞窟里零零星星地亮着几盏灯。", "unit": 30}
-{"codec": "cp932", "key": "word:s312:pc95", "line": 26, "pc": 95, "script_id": 312, "source": "word", "translation": "惠辅：“这洞窟也是上面那座设施的一部分吗？”", "unit": 31}
+{"codec": "cp932", "key": "word:s312:pc93", "line": 25, "pc": 93, "script_id": 312, "source": "word", "translation": "山洞里零零星星地亮着几盏灯。", "unit": 30}
+{"codec": "cp932", "key": "word:s312:pc95", "line": 26, "pc": 95, "script_id": 312, "source": "word", "translation": "惠辅：“这山洞也是上面那座设施的一部分吗？”", "unit": 31}
 {"codec": "cp932", "key": "word:s312:pc98", "line": 27, "pc": 98, "script_id": 312, "source": "word", "translation": "凛音：“……大概线路还通着电。”", "unit": 32}
 {"codec": "cp932", "key": "word:s312:pc100", "line": 28, "pc": 100, "script_id": 312, "source": "word", "translation": "惠辅：“诶……”", "unit": 33}
 {"codec": "cp932", "key": "word:s312:pc103", "line": 29, "pc": 103, "script_id": 312, "source": "word", "translation": "凛音：“走吧。”", "unit": 34}
@@ -61,7 +61,7 @@
 {"codec": "cp932", "key": "word:s312:pc213", "line": 52, "pc": 213, "script_id": 312, "source": "word", "translation": "白夜同学猛地抬头，双眼睁得老大。我又回头去看。", "unit": 60}
 {"codec": "cp932", "key": "word:s312:pc216", "line": 53, "pc": 216, "script_id": 312, "source": "word", "translation": "凛音：“啊、啊啊啊……不行……别过来……我……我……不是……”", "unit": 61}
 {"codec": "cp932", "key": "word:s312:pc218", "line": 54, "pc": 218, "script_id": 312, "source": "word", "translation": "身后一个人也没有。我什么都看不见。", "unit": 62}
-{"codec": "cp932", "key": "word:s312:pc224", "line": 55, "pc": 224, "script_id": 312, "source": "word", "translation": "凛音：“我不一样！！！别说了，别再说了……！我要用和那个人不一样的办法……园……！！”", "unit": 63}
+{"codec": "cp932", "key": "word:s312:pc224", "line": 55, "pc": 224, "script_id": 312, "source": "word", "translation": "凛音：“我不一样！！！别说了，别再说了……！我要用和那个人不一样的办法……乐……园……！！”", "unit": 63}
 {"codec": "cp932", "key": "word:s312:pc226", "line": 56, "pc": 226, "script_id": 312, "source": "word", "translation": "惠辅：“白夜同学！！白夜同学！！”", "unit": 64}
 {"codec": "cp932", "key": "word:s312:pc228", "line": 57, "pc": 228, "script_id": 312, "source": "word", "translation": "我抓住白夜同学的胳膊，拼命摇晃她瘦小的身子。", "unit": 65}
 {"codec": "cp932", "key": "word:s312:pc230", "line": 57, "pc": 230, "script_id": 312, "source": "word", "translation": "可她怎么也回不过神来。", "unit": 66}
@@ -192,7 +192,7 @@
 {"codec": "cp932", "key": "word:s312:pc640", "line": 163, "pc": 640, "script_id": 312, "source": "word", "translation": "这里……我已经不需要了。”", "unit": 191}
 {"codec": "cp932", "key": "word:s312:pc642", "line": 164, "pc": 642, "script_id": 312, "source": "word", "translation": "惠辅：“……这样啊。”", "unit": 192}
 {"codec": "cp932", "key": "word:s312:pc644", "line": 165, "pc": 644, "script_id": 312, "source": "word", "translation": "具体是怎么回事，我还不清楚。", "unit": 193}
-{"codec": "cp932", "key": "word:s312:pc646", "line": 166, "pc": 646, "script_id": 312, "source": "word", "translation": "可我知道，这昏暗的洞窟，还有这扇锈迹斑斑的旧门，", "unit": 194}
+{"codec": "cp932", "key": "word:s312:pc646", "line": 166, "pc": 646, "script_id": 312, "source": "word", "translation": "可我知道，这昏暗的山洞，还有这扇锈迹斑斑的旧门，", "unit": 194}
 {"codec": "cp932", "key": "word:s312:pc648", "line": 166, "pc": 648, "script_id": 312, "source": "word", "translation": "都跟凛音的过去有关。", "unit": 195}
 {"codec": "cp932", "key": "word:s312:pc650", "line": 167, "pc": 650, "script_id": 312, "source": "word", "translation": "现在，凛音决定跟过去告别，", "unit": 196}
 {"codec": "cp932", "key": "word:s312:pc652", "line": 167, "pc": 652, "script_id": 312, "source": "word", "translation": "按自己的方式活下去。", "unit": 197}

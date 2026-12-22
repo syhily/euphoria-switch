@@ -2,7 +2,7 @@
 {"codec": "cp932", "key": "word:s287:pc5", "line": 2, "pc": 5, "script_id": 287, "source": "word", "translation": "那道“声音”又在重复老一套。", "unit": 1}
 {"codec": "cp932", "key": "word:s287:pc7", "line": 2, "pc": 7, "script_id": 287, "source": "word", "translation": "我们俩就这么站着，谁也没说话。", "unit": 2}
 {"codec": "cp932", "key": "word:s287:pc12", "line": 3, "pc": 12, "script_id": 287, "source": "word", "translation": "灯灭了。", "unit": 3}
-{"codec": "cp932", "key": "word:s287:pc14", "line": 4, "pc": 14, "script_id": 287, "source": "word", "translation": "该是箱子出现的时候了。", "unit": 4}
+{"codec": "cp932", "key": "word:s287:pc14", "line": 4, "pc": 14, "script_id": 287, "source": "word", "translation": "该轮到箱子出现了。", "unit": 4}
 {"codec": "cp932", "key": "word:s287:pc16", "line": 5, "pc": 16, "script_id": 287, "source": "word", "translation": "果然，灯很快又亮了。", "unit": 5}
 {"codec": "cp932", "key": "word:s287:pc19", "line": 6, "pc": 19, "script_id": 287, "source": "word", "translation": "白色房间里多了个箱子。", "unit": 6}
 {"codec": "cp932", "key": "word:s287:pc27", "line": 7, "pc": 27, "script_id": 287, "source": "word", "translation": "我走近箱子，掀开盖子。", "unit": 7}
@@ -14,7 +14,7 @@
 {"codec": "cp932", "key": "word:s287:pc46", "line": 11, "pc": 46, "script_id": 287, "source": "word", "translation": "凛音：“你想怎么对我都可以。”", "unit": 13}
 {"codec": "cp932", "key": "word:s287:pc52", "line": 12, "pc": 52, "script_id": 287, "source": "word", "translation": "凛音：“我说过，你对我做的事，该怎么看待，由我自己决定……”", "unit": 14}
 {"codec": "cp932", "key": "word:s287:pc55", "line": 13, "pc": 55, "script_id": 287, "source": "word", "translation": "凛音：“可我现在有了别的想法……如果……”", "unit": 15}
-{"codec": "cp932", "key": "word:s287:pc58", "line": 14, "pc": 58, "script_id": 287, "source": "word", "translation": "凛音：“如果你愿意接纳我。”", "unit": 16}
+{"codec": "cp932", "key": "word:s287:pc58", "line": 14, "pc": 58, "script_id": 287, "source": "word", "translation": "凛音：“你愿意接纳我……”", "unit": 16}
 {"codec": "cp932", "key": "word:s287:pc64", "line": 15, "pc": 64, "script_id": 287, "source": "word", "translation": "白夜同学从箱子里取出道具……也就是钥匙，递到我手上。", "unit": 17}
 {"codec": "cp932", "key": "word:s287:pc73", "line": 16, "pc": 73, "script_id": 287, "source": "word", "translation": "凛音：“如果你真心信得过我，我想换一种方式和你相处。”", "unit": 18}
 {"codec": "cp932", "key": "word:s287:pc76", "line": 17, "pc": 76, "script_id": 287, "source": "word", "translation": "凛音：“我想听你亲口说。”", "unit": 19}
@@ -23,7 +23,7 @@
 {"codec": "cp932", "key": "word:s287:pc82", "line": 20, "pc": 82, "script_id": 287, "source": "word", "translation": "惠辅：“我说换个方式，可不是说我想珍惜你……想温柔地对你……”", "unit": 22}
 {"codec": "cp932", "key": "word:s287:pc85", "line": 21, "pc": 85, "script_id": 287, "source": "word", "translation": "凛音：“嗯，那样就好。”", "unit": 23}
 {"codec": "cp932", "key": "word:s287:pc87", "line": 22, "pc": 87, "script_id": 287, "source": "word", "translation": "惠辅：“说实话，白夜同学，我不知道你真正想要什么。我希望你能亲口告诉我。这是我现在最大的愿望。”", "unit": 24}
-{"codec": "cp932", "key": "word:s287:pc93", "line": 23, "pc": 93, "script_id": 287, "source": "word", "translation": "凛音：“不知道。就带着这种心情，想想我想要什么。然后告诉我。”", "unit": 25}
+{"codec": "cp932", "key": "word:s287:pc93", "line": 23, "pc": 93, "script_id": 287, "source": "word", "translation": "凛音：“不知道啊。就怀着这份茫然，去想象我想要的是什么。然后告诉我。”", "unit": 25}
 {"codec": "cp932", "key": "word:s287:pc95", "line": 24, "pc": 95, "script_id": 287, "source": "word", "translation": "惠辅：“……”", "unit": 26}
 {"codec": "cp932", "key": "word:s287:pc97", "line": 25, "pc": 97, "script_id": 287, "source": "word", "translation": "惠辅：“猜错了也没关系？”", "unit": 27}
 {"codec": "cp932", "key": "word:s287:pc100", "line": 26, "pc": 100, "script_id": 287, "source": "word", "translation": "凛音：“猜错了也没关系。”", "unit": 28}

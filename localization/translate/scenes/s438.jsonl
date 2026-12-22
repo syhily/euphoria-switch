@@ -39,8 +39,8 @@
 {"codec": "cp932", "key": "word:s438:pc97", "line": 31, "pc": 97, "script_id": 438, "source": "word", "translation": "就在刚才，石川倒下的那一刻，", "unit": 38}
 {"codec": "cp932", "key": "word:s438:pc99", "line": 31, "pc": 99, "script_id": 438, "source": "word", "translation": "那个看不见的敌人就在门后，就在这间屋子里。", "unit": 39}
 {"codec": "cp932", "key": "word:s438:pc101", "line": 32, "pc": 101, "script_id": 438, "source": "word", "translation": "这里只有这一扇门，再没有别的出口。", "unit": 40}
-{"codec": "cp932", "key": "word:s438:pc103", "line": 33, "pc": 103, "script_id": 438, "source": "word", "translation": "要想出去，", "unit": 41}
-{"codec": "cp932", "key": "word:s438:pc105", "line": 33, "pc": 105, "script_id": 438, "source": "word", "translation": "就只能从我眼前经过。", "unit": 42}
+{"codec": "cp932", "key": "word:s438:pc103", "line": 33, "pc": 103, "script_id": 438, "source": "word", "translation": "那么，那个看不见的敌人要想离开这间屋子，", "unit": 41}
+{"codec": "cp932", "key": "word:s438:pc105", "line": 33, "pc": 105, "script_id": 438, "source": "word", "translation": "除了从我眼前经过，没有别的办法。", "unit": 42}
 {"codec": "cp932", "key": "word:s438:pc107", "line": 34, "pc": 107, "script_id": 438, "source": "word", "translation": "可我居然一点儿都没察觉。", "unit": 43}
 {"codec": "cp932", "key": "word:s438:pc109", "line": 35, "pc": 109, "script_id": 438, "source": "word", "translation": "我没听见脚步声，也没察觉到有人在。那个看不见的敌人", "unit": 44}
 {"codec": "cp932", "key": "word:s438:pc111", "line": 35, "pc": 111, "script_id": 438, "source": "word", "translation": "就这么打倒了石川，从屋里走了出去。", "unit": 45}
@@ -99,7 +99,7 @@
 {"codec": "cp932", "key": "word:s438:pc248", "line": 81, "pc": 248, "script_id": 438, "source": "word", "translation": "我只能听她的。难道我就只能听她的吗……！", "unit": 98}
 {"codec": "cp932", "key": "word:s438:pc250", "line": 82, "pc": 250, "script_id": 438, "source": "word", "translation": "叶……", "unit": 99}
 {"codec": "cp932", "key": "word:s438:pc278", "line": 83, "pc": 278, "script_id": 438, "source": "word", "translation": "合欢……！", "unit": 100}
-{"codec": "cp932", "key": "word:s438:pc285", "line": 84, "pc": 285, "script_id": 438, "source": "word", "translation": "我走出洞窟，穿行在树林里。", "unit": 101}
+{"codec": "cp932", "key": "word:s438:pc285", "line": 84, "pc": 285, "script_id": 438, "source": "word", "translation": "我走出山洞，穿行在树林里。", "unit": 101}
 {"codec": "cp932", "key": "word:s438:pc287", "line": 84, "pc": 287, "script_id": 438, "source": "word", "translation": "外面是白天。久违的阳光刺得我直眨眼。", "unit": 102}
 {"codec": "cp932", "key": "word:s438:pc289", "line": 85, "pc": 289, "script_id": 438, "source": "word", "translation": "我背着白夜同学。", "unit": 103}
 {"codec": "cp932", "key": "word:s438:pc291", "line": 86, "pc": 291, "script_id": 438, "source": "word", "translation": "合欢总有办法让我清清楚楚地知道自己在干什么。", "unit": 104}

@@ -1,10 +1,10 @@
 {"codec": "cp932", "key": "word:s323:pc2", "line": 1, "pc": 2, "script_id": 323, "source": "word", "translation": "我拖着个子小小的莳羽进了房间。", "unit": 0}
 {"codec": "cp932", "key": "word:s323:pc4", "line": 2, "pc": 4, "script_id": 323, "source": "word", "translation": "门很快就关上了。", "unit": 1}
 {"codec": "cp932", "key": "word:s323:pc7", "line": 3, "pc": 7, "script_id": 323, "source": "word", "translation": "房间里又响起了那道“声音”，确认我们已经入室。", "unit": 2}
-{"codec": "cp932", "key": "word:s323:pc9", "line": 4, "pc": 9, "script_id": 323, "source": "word", "translation": "我一听就知道，内容和上次一样。", "unit": 3}
-{"codec": "cp932", "key": "word:s323:pc11", "line": 5, "pc": 11, "script_id": 323, "source": "word", "translation": "静静等着“声音”把话说完。", "unit": 4}
+{"codec": "cp932", "key": "word:s323:pc9", "line": 4, "pc": 9, "script_id": 323, "source": "word", "translation": "一听就知道，还是上次那几句话。", "unit": 3}
+{"codec": "cp932", "key": "word:s323:pc11", "line": 5, "pc": 11, "script_id": 323, "source": "word", "translation": "我静静地等着“声音”把话说完。", "unit": 4}
 {"codec": "cp932", "key": "word:s323:pc20", "line": 6, "pc": 20, "script_id": 323, "source": "word", "translation": "灯灭了。", "unit": 5}
-{"codec": "cp932", "key": "word:s323:pc22", "line": 6, "pc": 22, "script_id": 323, "source": "word", "translation": "四周漆黑一片，我感觉到身子微微绷紧了。", "unit": 6}
+{"codec": "cp932", "key": "word:s323:pc22", "line": 6, "pc": 22, "script_id": 323, "source": "word", "translation": "四周一片漆黑。我感觉身子微微绷紧了。", "unit": 6}
 {"codec": "cp932", "key": "word:s323:pc25", "line": 7, "pc": 25, "script_id": 323, "source": "word", "translation": "灯亮了。", "unit": 7}
 {"codec": "cp932", "key": "word:s323:pc28", "line": 8, "pc": 28, "script_id": 323, "source": "word", "translation": "地板上多了个箱子。", "unit": 8}
 {"codec": "cp932", "key": "word:s323:pc30", "line": 9, "pc": 30, "script_id": 323, "source": "word", "translation": "我还是没弄明白，他们究竟怎么把箱子搬进来的。", "unit": 9}
@@ -25,7 +25,7 @@
 {"codec": "cp932", "key": "word:s323:pc80", "line": 22, "pc": 80, "script_id": 323, "source": "word", "translation": "梨香：“别打开……不要，不要……”", "unit": 24}
 {"codec": "cp932", "key": "word:s323:pc82", "line": 23, "pc": 82, "script_id": 323, "source": "word", "translation": "惠辅：“不开不行。”", "unit": 25}
 {"codec": "cp932", "key": "word:s323:pc85", "line": 24, "pc": 85, "script_id": 323, "source": "word", "translation": "梨香：“不、不要……好怕……梨香不想再来了……为什么？为什么偏偏是梨香……不要，不要啊啊啊……！！”", "unit": 26}
-{"codec": "cp932", "key": "word:s323:pc87", "line": 25, "pc": 87, "script_id": 323, "source": "word", "translation": "我按下了箱子上的开关。", "unit": 27}
+{"codec": "cp932", "key": "word:s323:pc87", "line": 25, "pc": 87, "script_id": 323, "source": "word", "translation": "我按下箱子上的开关。", "unit": 27}
 {"codec": "cp932", "key": "word:s323:pc89", "line": 26, "pc": 89, "script_id": 323, "source": "word", "translation": "咔嗒一声轻响，箱盖开了。", "unit": 28}
 {"codec": "cp932", "key": "word:s323:pc91", "line": 27, "pc": 91, "script_id": 323, "source": "word", "translation": "箱子里的东西一下子露了出来。", "unit": 29}
 {"codec": "cp932", "key": "word:s323:pc93", "line": 27, "pc": 93, "script_id": 323, "source": "word", "translation": "这就是这次的钥匙。", "unit": 30}

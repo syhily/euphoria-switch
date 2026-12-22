@@ -5,9 +5,9 @@
 {"codec": "cp932", "key": "word:s338:pc9", "line": 3, "pc": 9, "script_id": 338, "source": "word", "translation": "……好累。", "unit": 4}
 {"codec": "cp932", "key": "word:s338:pc11", "line": 4, "pc": 11, "script_id": 338, "source": "word", "translation": "我走到中央的监视装置前，", "unit": 5}
 {"codec": "cp932", "key": "word:s338:pc13", "line": 4, "pc": 13, "script_id": 338, "source": "word", "translation": "打开规则界面。", "unit": 6}
-{"codec": "cp932", "key": "word:s338:pc22", "line": 5, "pc": 22, "script_id": 338, "source": "word", "translation": "我又看了看游戏要到第几回合才结束。", "unit": 7}
-{"codec": "cp932", "key": "word:s338:pc24", "line": 6, "pc": 24, "script_id": 338, "source": "word", "translation": "当然，总共有几个回合，我记得很清楚。", "unit": 8}
-{"codec": "cp932", "key": "word:s338:pc26", "line": 6, "pc": 26, "script_id": 338, "source": "word", "translation": "可我还是想亲眼看看屏幕，再确认一遍。", "unit": 9}
+{"codec": "cp932", "key": "word:s338:pc22", "line": 5, "pc": 22, "script_id": 338, "source": "word", "translation": "我想再确认一遍，这场游戏到底打到第几回合结束。", "unit": 7}
+{"codec": "cp932", "key": "word:s338:pc24", "line": 6, "pc": 24, "script_id": 338, "source": "word", "translation": "游戏一共几个回合，我当然记得。", "unit": 8}
+{"codec": "cp932", "key": "word:s338:pc26", "line": 6, "pc": 26, "script_id": 338, "source": "word", "translation": "可我还是想对着屏幕再确认一遍。", "unit": 9}
 {"codec": "cp932", "key": "word:s338:pc28", "line": 7, "pc": 28, "script_id": 338, "source": "word", "translation": "总共五回合。", "unit": 10}
 {"codec": "cp932", "key": "word:s338:pc30", "line": 7, "pc": 30, "script_id": 338, "source": "word", "translation": "第三回合刚结束。", "unit": 11}
 {"codec": "cp932", "key": "word:s338:pc32", "line": 8, "pc": 32, "script_id": 338, "source": "word", "translation": "……", "unit": 12}
@@ -31,8 +31,8 @@
 {"codec": "cp932", "key": "word:s338:pc138", "line": 24, "pc": 138, "script_id": 338, "source": "word", "translation": "惠辅：“你们俩等一下！”", "unit": 30}
 {"codec": "cp932", "key": "word:s338:pc140", "line": 25, "pc": 140, "script_id": 338, "source": "word", "translation": "我忍不住喊了出来。她们俩知道自己在说什么吗？不，她们都知道。就因为都知道，才更叫人头疼。", "unit": 31}
 {"codec": "cp932", "key": "word:s338:pc142", "line": 26, "pc": 142, "script_id": 338, "source": "word", "translation": "惠辅：“选谁的事，请你们别插手……得由我自己来决定……”", "unit": 32}
-{"codec": "cp932", "key": "word:s338:pc151", "line": 27, "pc": 151, "script_id": 338, "source": "word", "translation": "凛音：“选择伤害别人的人是你。", "unit": 33}
-{"codec": "cp932", "key": "word:s338:pc153", "line": 27, "pc": 153, "script_id": 338, "source": "word", "translation": "所以，你打算一个人把这件事扛下来吗？”", "unit": 34}
+{"codec": "cp932", "key": "word:s338:pc151", "line": 27, "pc": 151, "script_id": 338, "source": "word", "translation": "凛音：“你想就这样，一个人把罪责全扛下来吗？", "unit": 33}
+{"codec": "cp932", "key": "word:s338:pc153", "line": 27, "pc": 153, "script_id": 338, "source": "word", "translation": "扛下“你选择了伤害别人”这个事实。”", "unit": 34}
 {"codec": "cp932", "key": "word:s338:pc155", "line": 28, "pc": 155, "script_id": 338, "source": "word", "translation": "连白夜同学也！", "unit": 35}
 {"codec": "cp932", "key": "word:s338:pc157", "line": 29, "pc": 157, "script_id": 338, "source": "word", "translation": "惠辅：“不是这么回事。我可没想牺牲自己。”", "unit": 36}
 {"codec": "cp932", "key": "word:s338:pc182", "line": 30, "pc": 182, "script_id": 338, "source": "word", "translation": "我正发愁该怎么跟她们三个解释，忽然瞥见了合欢。", "unit": 37}
