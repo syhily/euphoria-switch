@@ -153,6 +153,94 @@ pub(super) fn cgact_pixels_against_vectors(gpu: bool) {
 }
 
 #[test]
+pub(super) fn soft_merge2_with_xy_only_runs_in_texture_pass() {
+    let table = screen_copy_table();
+    let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
+    let base_px = [160u8, 160, 160, 255].repeat(4);
+    let thumb_px = [220u8, 40, 30, 255].repeat(4);
+    store.insert_rgba(b"placeholder", 2, 2, base_px);
+    store.insert_rgba(b"thumb", 2, 2, thumb_px);
+
+    let mut config = GfxConfig::new(Viewport::new(8, 8));
+    config.clear = yu_gfx::Clear::explicit([0; 4]);
+    let mut gfx = GfxState::new(table.clone(), config);
+    gfx.set_resident_assets(store.resident_assets());
+    for key in [b"placeholder".as_slice(), b"thumb"] {
+        gfx.set_asset_size(key, SizeU32 { width: 2, height: 2 });
+    }
+
+    let act = |key, value| arg(&table, "CGACT", key, value);
+    for ev in [
+        call(
+            1,
+            "CG",
+            vec![
+                arg(&table, "CG", "ID", Value::Str(b"THUMB".to_vec())),
+                arg(&table, "CG", "Z", Value::Int(0)),
+                arg(&table, "CG", "FILE", Value::Str(b"placeholder".to_vec())),
+            ],
+        ),
+        call(
+            1,
+            "CG",
+            vec![
+                arg(&table, "CG", "ID", Value::Str(b"SRC".to_vec())),
+                arg(&table, "CG", "Z", Value::Int(1)),
+                arg(&table, "CG", "E", Value::Int(0)),
+                arg(&table, "CG", "FILE", Value::Str(b"thumb".to_vec())),
+            ],
+        ),
+        VmEvent::FrameStart { frame: 1 },
+        call(
+            1,
+            "CGACT",
+            vec![
+                act("ID", Value::Str(b"THUMB".to_vec())),
+                act("AKARUSA", Value::Int(1)),
+                act("SET", Value::Int(4)),
+            ],
+        ),
+        call(
+            1,
+            "CGACT",
+            vec![
+                act("ID", Value::Str(b"SRC".to_vec())),
+                act("ID2", Value::Str(b"THUMB".to_vec())),
+                act("MERGE2", Value::Int(1)),
+                act("X", Value::Int(0)),
+                act("Y", Value::Int(0)),
+            ],
+        ),
+        call(
+            1,
+            "CGACT",
+            vec![
+                act("ID", Value::Str(b"THUMB".to_vec())),
+                act("ID2", Value::Str(b"__probe".to_vec())),
+                act("COPY2", Value::Int(1)),
+            ],
+        ),
+        VmEvent::FrameEnd { frame: 1 },
+    ] {
+        gfx.on_event(&ev);
+    }
+
+    let probe = yu_gfx::path::normalize(b"__probe", None, false).path;
+    let yu_gfx::TextureRef::Snapshot(probe_id) = gfx.layer(&probe).unwrap().texture else {
+        panic!("probe snapshot missing");
+    };
+    let mut renderer = SoftRenderer::new(store);
+    let out = renderer.render_frame(&gfx.frame());
+    assert_eq!(out.report.failed_targets, Vec::<Vec<u8>>::new());
+    let surface = renderer.snapshot_surface_arc(probe_id).expect("probe pixels");
+    assert_eq!(
+        surface.pixel(0, 0),
+        Some([220, 40, 30, 255]),
+        "MERGE2 X=0 Y=0 must blend the thumbnail in Soft texture passes"
+    );
+}
+
+#[test]
 pub(super) fn size4_zero_ratio_has_no_result() {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 3)));
