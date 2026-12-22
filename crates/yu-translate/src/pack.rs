@@ -136,15 +136,16 @@ fn load_entries_into(path: &Path, keys: &mut BTreeSet<String>, entries: &mut Vec
     Ok(())
 }
 
-const USAGE: &str = "\
-usage: yu-translate pack [--input <dir>] [--output <file>]
-       pack-translation [--input <dir>] [--output <file>]
-
-Defaults: input localization/translate, output target/translate/translate.json.
-Input layout: metadata.json + <group>/<group>.jsonl + scenes/s<scene>.jsonl
-(*.jp.jsonl and *.human.jsonl under scenes/ are review references and are ignored).";
+fn usage() -> &'static str {
+    crate::cli::pack_translation_help()
+}
 
 pub fn pack_cli(mut args: impl Iterator<Item = String>, root: PathBuf) -> Result<(), String> {
+    let root = if root.as_os_str().is_empty() {
+        std::env::current_dir().map_err(|e| e.to_string())?
+    } else {
+        root
+    };
     let mut input = root.join("localization/translate");
     let mut output = root.join("target/translate/translate.json");
     while let Some(flag) = args.next() {
@@ -152,10 +153,10 @@ pub fn pack_cli(mut args: impl Iterator<Item = String>, root: PathBuf) -> Result
             "--input" => input = value(&mut args, "--input")?.into(),
             "--output" => output = value(&mut args, "--output")?.into(),
             "-h" | "--help" => {
-                println!("{USAGE}");
+                println!("{}", usage());
                 return Ok(());
             }
-            other => return Err(format!("unknown argument `{other}`\n{USAGE}")),
+            other => return Err(format!("unknown argument `{other}`\n{}", usage())),
         }
     }
 
@@ -174,5 +175,5 @@ pub fn pack_cli(mut args: impl Iterator<Item = String>, root: PathBuf) -> Result
 
 fn value(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<String, String> {
     args.next()
-        .ok_or_else(|| format!("{flag} requires an argument\n{USAGE}"))
+        .ok_or_else(|| format!("{flag} requires an argument\n{}", usage()))
 }

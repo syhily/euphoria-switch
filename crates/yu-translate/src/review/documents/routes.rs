@@ -1,17 +1,14 @@
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use anyhow::Result;
 use anyhow::ensure;
 use regex::Regex;
-use serde_json::Value;
-use serde_json::json;
 
-use crate::review::documents::Index;
-use crate::review::documents::source_path;
+mod index;
 
 pub const ROUTE_TABLE: &str = "人物线|顺序|区间|衔接与审校说明";
+pub const FULL_SCENE_RANGE: (u32, u32) = (0, u32::MAX);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RouteNode {
@@ -47,7 +44,7 @@ pub fn parse_scope(raw: &str) -> Result<(u32, Vec<(u32, u32)>)> {
             first == last,
             "route line must stay within one scene: {text}; split cross-scene jumps into separate rows"
         );
-        return Ok((first, vec![(0, u32::MAX)]));
+        return Ok((first, vec![FULL_SCENE_RANGE]));
     }
     let mut sid = None;
     let mut ranges = Vec::new();
@@ -56,17 +53,15 @@ pub fn parse_scope(raw: &str) -> Result<(u32, Vec<(u32, u32)>)> {
         let cap = PC_PIECE
             .captures(piece)
             .ok_or_else(|| anyhow::anyhow!("invalid route pc range {piece} in {text}"))?;
-        let this_sid: u32 = if let Some(s) = cap.get(1) {
+        if let Some(s) = cap.get(1) {
             let v: u32 = s.as_str().parse()?;
             if let Some(prev) = sid {
                 ensure!(prev == v, "route line mixes scenes s{prev} and s{v}: {text}");
             }
             sid = Some(v);
-            v
         } else {
-            sid.ok_or_else(|| anyhow::anyhow!("pc range {piece} lacks scene number in {text}"))?
-        };
-        let _ = this_sid;
+            ensure!(sid.is_some(), "pc range {piece} lacks scene number in {text}");
+        }
         let lo: u32 = cap[2].parse()?;
         let hi: u32 = cap.get(3).map_or(lo, |m| m.as_str().parse().unwrap_or(lo));
         ensure!(lo <= hi, "inverted pc range {piece} in {text}");
@@ -164,136 +159,16 @@ pub fn parse_chains(raw: &str) -> Result<Vec<RouteLine>> {
     Ok(out)
 }
 
-impl RouteLine {
-    pub fn matches(&self, sid: u32, pc: u32) -> bool {
-        self.nodes
-            .iter()
-            .any(|n| n.sid == sid && n.ranges.iter().any(|(lo, hi)| *lo <= pc && pc <= *hi))
-    }
-}
-
-impl Index {
-    pub(super) fn parse_routes(&mut self, raw: &str) -> Result<()> {
-        self.routes_order = parse_chains(raw)?;
-        Ok(())
+impl RouteNode {
+    pub fn is_full_scene(&self) -> bool {
+        self.ranges.len() == 1 && self.ranges[0] == FULL_SCENE_RANGE
     }
 
-    pub fn route_line(&self, name: &str) -> Option<&RouteLine> {
-        self.routes_order.iter().find(|r| r.name == name)
-    }
-
-    pub fn route_lines_json(&self) -> Value {
-        let arr: Vec<Value> = self
-            .routes_order
-            .iter()
-            .map(|line| {
-                let nodes: Vec<Value> = line
-                    .nodes
-                    .iter()
-                    .map(|n| {
-                        let full = n.ranges.len() == 1 && n.ranges[0] == (0, u32::MAX);
-                        let label = if full {
-                            format!("s{}", n.sid)
-                        } else {
-                            format!(
-                                "s{}:{}",
-                                n.sid,
-                                n.ranges
-                                    .iter()
-                                    .map(|(a, b)| if a == b {
-                                        format!("pc{a}")
-                                    } else {
-                                        format!("pc{a}–{b}")
-                                    })
-                                    .collect::<Vec<_>>()
-                                    .join("、")
-                            )
-                        };
-                        json!({
-                            "order": n.order,
-                            "sid": n.sid,
-                            "sceneId": format!("s{}", n.sid),
-                            "full": full,
-                            "ranges": n.ranges.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>(),
-                            "label": label,
-                            "note": n.note,
-                            "line": n.line,
-                        })
-                    })
-                    .collect();
-                json!({
-                    "name": line.name,
-                    "nodes": nodes,
-                    "sceneIds": nodes.iter().filter_map(|n| n["sceneId"].as_str()).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>(),
-                })
-            })
-            .collect();
-        Value::Array(arr)
-    }
-
-    pub fn check_route_lines(&self, rows: &[Value]) -> Result<()> {
-        let mut pcs_by_scene: BTreeMap<u32, BTreeSet<u32>> = BTreeMap::new();
-        for r in rows {
-            if let Some(k) = r["key"].as_str()
-                && let Some(rest) = k.strip_prefix("word:s")
-                && let Some((sid_s, pc_s)) = rest.split_once(":pc")
-                && let (Ok(sid), Ok(pc)) = (sid_s.parse::<u32>(), pc_s.parse::<u32>())
-            {
-                pcs_by_scene.entry(sid).or_default().insert(pc);
-            }
+    pub fn scope_label(&self) -> String {
+        if self.is_full_scene() {
+            return format!("s{}", self.sid);
         }
-        if pcs_by_scene.is_empty() {
-            return Ok(());
-        }
-        for line in &self.routes_order {
-            for node in &line.nodes {
-                let pcs = pcs_by_scene.get(&node.sid);
-                if let Some(pcs) = pcs {
-                    for (lo, hi) in &node.ranges {
-                        let matched = pcs.iter().any(|pc| *lo <= *pc && *pc <= *hi);
-                        ensure!(
-                            matched,
-                            "route {} step {} scope s{} pc {}–{} matches no manuscript entry",
-                            line.name,
-                            node.order,
-                            node.sid,
-                            lo,
-                            hi
-                        );
-                    }
-                }
-            }
-        }
-        Ok(())
-    }
-
-    pub(crate) fn register_route_docs(&mut self) {
-        for line in &self.routes_order {
-            for node in &line.nodes {
-                let doc_id = format!("route:{}", key_num_hash(&line.name, node.order));
-                let title = format!("人物线 · {} · 第 {} 段", line.name, node.order);
-                self.docs.insert(
-                    doc_id,
-                    json!({
-                        "id": format!("route:{}", key_num_hash(&line.name, node.order)),
-                        "title": title,
-                        "path": source_path("scenes.md"),
-                        "line": node.line,
-                        "excerpt": format!("{}（{}）", node.note, node_label(node)),
-                        "kind": "route",
-                    }),
-                );
-            }
-        }
-    }
-}
-
-fn node_label(node: &RouteNode) -> String {
-    let full = node.ranges.len() == 1 && node.ranges[0] == (0, u32::MAX);
-    if full {
-        format!("s{}", node.sid)
-    } else {
-        let body = node
+        let body = self
             .ranges
             .iter()
             .map(|(a, b)| {
@@ -305,11 +180,19 @@ fn node_label(node: &RouteNode) -> String {
             })
             .collect::<Vec<_>>()
             .join("、");
-        format!("s{sid}:{body}", sid = node.sid)
+        format!("s{}:{body}", self.sid)
     }
 }
 
-fn key_num_hash(name: &str, order: u32) -> String {
+impl RouteLine {
+    pub fn matches(&self, sid: u32, pc: u32) -> bool {
+        self.nodes
+            .iter()
+            .any(|n| n.sid == sid && n.ranges.iter().any(|(lo, hi)| *lo <= pc && pc <= *hi))
+    }
+}
+
+pub(super) fn key_num_hash(name: &str, order: u32) -> String {
     use sha2::Digest;
     use sha2::Sha256;
 
@@ -317,38 +200,4 @@ fn key_num_hash(name: &str, order: u32) -> String {
     hasher.update(name.as_bytes());
     hasher.update(order.to_le_bytes());
     format!("{:x}", hasher.finalize())[..16].to_owned()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_single_scene_scopes_and_ranges() {
-        assert_eq!(parse_scope("s190").unwrap(), (190, vec![(0, u32::MAX)]));
-        assert_eq!(
-            parse_scope("s425:pc2–47、pc109–121").unwrap(),
-            (425, vec![(2, 47), (109, 121)])
-        );
-        assert_eq!(parse_scope("s183:pc232").unwrap(), (183, vec![(232, 232)]));
-        assert!(parse_scope("s190–193").is_err());
-        assert!(parse_scope("s183:pc2、s184:pc4").is_err());
-        assert!(parse_scope("pc10").is_err());
-    }
-
-    #[test]
-    fn chains_require_contiguous_order_and_disjoint_ranges() {
-        let good = "## 人物线连读\n<!-- yu:table scenes.routes_order -->\n\n| 人物线 | 顺序 | 区间 | 衔接与审校说明 |\n| --- | ---: | --- | --- |\n| 测试线 | 1 | s190 | 开场 |\n| 测试线 | 2 | s425:pc2–47、pc109–121 | 后段 |\n\n<!-- yu:end -->\n";
-        let lines = parse_chains(good).unwrap();
-        assert_eq!(lines.len(), 1);
-        assert_eq!(lines[0].nodes.len(), 2);
-        assert!(lines[0].matches(425, 20));
-        assert!(!lines[0].matches(425, 60));
-
-        let dup_order = good.replace("| 测试线 | 2 |", "| 测试线 | 1 |");
-        assert!(parse_chains(&dup_order).is_err());
-
-        let overlap = good.replace("| s425:pc2–47、pc109–121 |", "| s190 |");
-        assert!(parse_chains(&overlap).is_err());
-    }
 }

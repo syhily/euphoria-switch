@@ -11,6 +11,30 @@ use crate::review::storage::Store;
 use crate::review::storage::read;
 use crate::review::storage::save;
 
+fn draft_entry_key(k: &str) -> &str {
+    k.strip_prefix("note:")
+        .unwrap_or_else(|| k.rsplit_once(':').map_or(k, |p| p.0))
+}
+
+fn group_key<'a>(group: &str, k: &'a str) -> &'a str {
+    match group {
+        "drafts" => draft_entry_key(k),
+        "issueStates" => issue_entry_key(k),
+        _ => k,
+    }
+}
+
+fn issue_entry_key(id: &str) -> &str {
+    id.splitn(3, ':')
+        .nth(2)
+        .and_then(|s| s.rsplit_once(':'))
+        .map_or(id, |p| p.0)
+}
+
+fn contains_issue_key(keys: &HashSet<String>, id: &str) -> bool {
+    keys.contains(issue_entry_key(id))
+}
+
 impl Store {
     pub fn restore(
         &mut self,
@@ -70,17 +94,7 @@ impl Store {
         ] {
             if let Some(map) = state.get_mut(group).and_then(Value::as_object_mut) {
                 map.retain(|k, _| {
-                    let key = match group {
-                        "drafts" => k
-                            .strip_prefix("note:")
-                            .unwrap_or_else(|| k.rsplit_once(':').map_or(k.as_str(), |p| p.0)),
-                        "issueStates" => k
-                            .splitn(3, ':')
-                            .nth(2)
-                            .and_then(|s| s.rsplit_once(':'))
-                            .map_or(k.as_str(), |p| p.0),
-                        _ => k,
-                    };
+                    let key = group_key(group, k);
                     if stale.contains(key) {
                         if group == "drafts" {
                             invalid.insert(key.to_owned(), ());
@@ -139,14 +153,8 @@ impl Store {
                 }
             }
             if !keys.is_empty() {
-                let invalid_issue = |id: &str| {
-                    id.splitn(3, ':')
-                        .nth(2)
-                        .and_then(|s| s.rsplit_once(':'))
-                        .is_some_and(|(key, _)| keys.contains(key))
-                };
                 if let Some(map) = state["issueStates"].as_object_mut() {
-                    map.retain(|id, _| !invalid_issue(id));
+                    map.retain(|id, _| !contains_issue_key(&keys, id));
                 }
                 for group in ["finished", "blockReviews"] {
                     if let Some(map) = state[group].as_object_mut() {
@@ -160,7 +168,7 @@ impl Store {
                                 let k = p[1].as_str().unwrap_or("");
                                 match p[0].as_str() {
                                     Some("checks" | "riskChecks" | "ruleReview") => keys.contains(k),
-                                    Some("issueStates") => invalid_issue(k),
+                                    Some("issueStates") => contains_issue_key(&keys, k),
                                     Some("finished" | "blockReviews") => {
                                         affected.contains(k.split(':').next().unwrap_or(""))
                                     }
@@ -204,12 +212,7 @@ impl Store {
             for group in ["provenance", "deferred", "ruleReview", "drafts"] {
                 if let Some(map) = state.get_mut(group).and_then(Value::as_object_mut) {
                     map.retain(|k, _| {
-                        let key = if group == "drafts" {
-                            k.strip_prefix("note:")
-                                .unwrap_or_else(|| k.rsplit_once(':').map_or(k.as_str(), |p| p.0))
-                        } else {
-                            k.as_str()
-                        };
+                        let key = group_key(group, k);
                         !committed.contains(key)
                     });
                 }

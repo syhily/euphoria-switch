@@ -39,18 +39,7 @@ pub const AUX: [&str; 2] = [
     "localization/translate/choices/choices.jsonl",
     "localization/translate/literals/literals.jsonl",
 ];
-const HELP: &str = "yu-translate review [OPTIONS] [PATH ...]
-  --full           review full manuscript (including unchanged scenes)
-  --route NAME     open review on a route line (all route-line scenes preloaded for switching; list with `yu-translate routes`)
-  --base REV       comparison base, default HEAD
-  --pr NUMBER      compare current manuscript with GitHub PR by key using local contracts
-  --target MODE    sync (PR default: update main branch and PR), local (adopt locally only), source (push source branch only), feedback (GitHub review feedback)
-  --output PATH    output HTML, default target/review/git-review/index.html
-  --generate-only  generate offline HTML only
-  --host HOST      local listen address, default 127.0.0.1
-  --port PORT      listen port, auto-assigned by default
-  --no-browser     do not open the browser automatically
-Paths are relative to the repository root; default localization/translate/scenes";
+use crate::cli::REVIEW_HELP;
 
 #[derive(Clone)]
 pub struct Options {
@@ -106,11 +95,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<()> {
 }
 
 fn start(args: impl Iterator<Item = String>) -> Result<()> {
-    let mut args = args.peekable();
-    if args.peek().is_some_and(|s| s == "--help" || s == "-h") {
-        println!("{HELP}");
+    let args: Vec<String> = args.collect();
+    if crate::cli::has_help_flag(&args) {
+        println!("{REVIEW_HELP}");
         return Ok(());
     }
+    let mut args = args.into_iter().peekable();
     let cwd = std::env::current_dir()?;
     let project =
         PathBuf::from(git::text(&cwd, &["rev-parse", "--show-toplevel"]).context("run inside the project repository")?);
@@ -139,14 +129,14 @@ fn start(args: impl Iterator<Item = String>) -> Result<()> {
             "--full" => opt.full = true,
             "--route" => opt.route = Some(value()?),
             "-h" | "--help" => {
-                println!("{HELP}");
+                println!("{REVIEW_HELP}");
                 return Ok(());
             }
             "--" => {
                 opt.paths.extend(args);
                 break;
             }
-            s if s.starts_with('-') => bail!("unknown argument {s}\n{HELP}"),
+            s if s.starts_with('-') => bail!("unknown argument {s}\n{REVIEW_HELP}"),
             _ => opt.paths.push(arg),
         }
     }

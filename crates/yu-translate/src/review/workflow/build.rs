@@ -1,3 +1,4 @@
+mod loader;
 mod metadata;
 mod snapshots;
 
@@ -8,36 +9,30 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
+use loader::LoadedScene;
+use loader::SceneLoader;
+use loader::compute_starts;
 use metadata::ReviewMetadataInput;
 use metadata::populate_review_metadata;
 use serde_json::Value;
 use serde_json::json;
 use snapshots::collect_paths_and_snapshots;
 
-use crate::review::AUX;
 use crate::review::Options;
 use crate::review::SCENES;
 use crate::review::corpus;
 use crate::review::documents;
-use crate::review::field;
 use crate::review::git;
-use crate::review::hash;
 use crate::review::key;
 use crate::review::layout;
-use crate::review::model::Scene;
 use crate::review::model::translation;
 use crate::review::now;
-use crate::review::parse_rows;
 use crate::review::progress;
-use crate::review::proposals;
 use crate::review::render;
 use crate::review::storage;
 use crate::review::storage::Store;
-use crate::review::storage::optional;
 use crate::review::token;
 use crate::review::workflow::Review;
-use crate::review::workflow::safe_path;
-use crate::review::workflow::view::view;
 
 impl Review {
     pub fn build(opt: Options, last: Option<&Value>) -> Result<Self> {
@@ -77,128 +72,51 @@ impl Review {
             None => documents::Index::load(root)?,
         };
         docs.contract.load_bindings(&root.join("localization/translate"))?;
-        let mut starts = BTreeMap::new();
-        let mut first = 1;
-        if root.join(SCENES).is_dir() {
-            for file in crate::scene_files(&root.join(SCENES)).map_err(anyhow::Error::msg)? {
-                let id = file.file_stem().unwrap().to_str().unwrap();
-                let path = safe_path(root, &format!("{SCENES}/{id}.jsonl"))?;
-                let count = std::fs::read_to_string(path)?
-                    .lines()
-                    .filter(|l| !l.trim().is_empty())
-                    .count();
-                starts.insert(id.to_owned(), (first, count));
-                first += count;
-            }
-        }
+        let starts = compute_starts(root)?;
         let stages: BTreeMap<_, _> = docs
             .scenes
             .keys()
             .map(|&id| (format!("s{id}"), docs.stage(id).to_owned()))
             .collect();
-        let mut scenes = BTreeMap::new();
-        let mut views = vec![];
-        let mut total = 0;
-        let full = opt.full || opt.paths.iter().any(|p| p == SCENES);
         if aux {
             docs.link_choices();
         }
+        let full = opt.full || opt.paths.iter().any(|p| p == SCENES);
+        let loader = SceneLoader {
+            root,
+            docs: &docs,
+            starts: &starts,
+            head: &head,
+            base: &base,
+            snapshots: &snapshots,
+            proposal,
+            full,
+        };
+        let mut scenes = BTreeMap::new();
+        let mut views = vec![];
+        let mut total = 0;
         for (index, path) in paths.iter().enumerate() {
-            let file = safe_path(root, path)?;
-            let id = file
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .context("invalid filename")?
-                .to_owned();
+            let id = path
+                .rsplit('/')
+                .next()
+                .unwrap_or(path)
+                .strip_suffix(".jsonl")
+                .unwrap_or(path);
             progress::tick(
                 index,
                 paths.len(),
                 format!("analyzing manuscript {id} · {total} changes accumulated"),
             );
-            let data = optional(&file)?;
-            let digest = data.as_deref().map(hash);
-            let original = store.original(&id, path, data)?;
-            let rows = |rev: &str| parse_rows(snapshots[rev].get(path).map_or(&[], Vec::as_slice), path);
-            let base_rows = rows(&base)?;
-            let work = parse_rows(original.as_deref().unwrap_or_default(), path)?;
-            if work.is_empty() && base_rows.is_empty() {
-                continue;
+            if let Some(loaded) = loader.load(&mut store, &mut skipped, path)? {
+                let LoadedScene { scene, view, changes } = loaded;
+                total += changes;
+                let scene_id = scene.id.clone();
+                ensure!(
+                    scenes.insert(scene_id.clone(), scene).is_none(),
+                    "duplicate scene ID {scene_id}"
+                );
+                views.push(view);
             }
-            let reference = |suffix: &str, field_name: &str| -> Result<_> {
-                let source = file.with_extension(suffix);
-                let rows = parse_rows(&optional(&source)?.unwrap_or_default(), &source.display().to_string())?;
-                Ok(field(
-                    rows,
-                    if matches!(id.as_str(), "choices" | "literals") {
-                        "text"
-                    } else {
-                        field_name
-                    },
-                ))
-            };
-            let jp_name = proposals::reference_name(path, ".jp.jsonl");
-            let jp_field = if matches!(id.as_str(), "choices" | "literals") {
-                "text"
-            } else {
-                "japanese"
-            };
-            let jp_bytes = optional(&file.with_extension("jp.jsonl"))?;
-            let jp = field(parse_rows(jp_bytes.as_deref().unwrap_or_default(), &jp_name)?, jp_field);
-            let human = reference("human.jsonl", "human")?;
-            let empty = documents::SceneInfo::default();
-            let meta = id
-                .strip_prefix('s')
-                .and_then(|s| docs.scenes.get(&s.parse().ok()?))
-                .unwrap_or(&empty);
-            let first = starts
-                .get(&id)
-                .filter(|(_, n)| *n == work.len())
-                .map(|(first, _)| *first);
-            let mut scene = Scene {
-                offers: None,
-                id: id.clone(),
-                path: path.clone(),
-                original,
-                digest,
-                base: if proposal.is_some() { vec![] } else { base_rows.clone() },
-                work,
-                head: rows(&head)?,
-                remote: None,
-                jp,
-                h: meta.h,
-                pairs: BTreeMap::new(),
-            };
-            scene.index();
-            if let Some(oid) = proposal {
-                let remote = rows(oid)?;
-                let old_jp =
-                    proposals::japanese(&snapshots[&base], &jp_name, jp_field, jp_bytes.as_deref(), &scene.jp)?;
-                let remote_jp =
-                    proposals::japanese(&snapshots[oid], &jp_name, jp_field, jp_bytes.as_deref(), &scene.jp)?;
-                scene.offers = Some(proposals::compare(
-                    &scene,
-                    &base_rows,
-                    &remote,
-                    &old_jp,
-                    &remote_jp,
-                    &mut skipped,
-                ));
-                scene.remote = Some(remote);
-            }
-            let data = view(&scene, &docs, meta, first, &human)?;
-            let changes = data["changeCount"].as_u64().unwrap();
-            if changes == 0
-                && !AUX.contains(&path.as_str())
-                && !(full
-                    && (matches!(id.as_str(), "choices" | "literals")
-                        || id.starts_with('s') && id[1..].parse::<u32>().is_ok()))
-            {
-                continue;
-            }
-            total += changes;
-            store.record(&scene)?;
-            ensure!(scenes.insert(id.clone(), scene).is_none(), "duplicate scene ID {id}");
-            views.push(data);
         }
         let literal_translations: BTreeMap<String, String> = scenes.get("literals").map_or_default(|scene| {
             scene
@@ -223,15 +141,12 @@ impl Review {
             ),
         );
         if !docs.routes_order.is_empty() {
-            let mut route_rows = Vec::new();
-            for (sid_key, scene) in &scenes {
-                if let Some(num) = sid_key.strip_prefix('s').and_then(|v| v.parse::<u32>().ok()) {
-                    let _ = num;
-                    for r in &scene.work {
-                        route_rows.push(serde_json::json!({"key": crate::review::key(r)}));
-                    }
-                }
-            }
+            let route_rows: Vec<Value> = scenes
+                .values()
+                .filter(|scene| scene.id.strip_prefix('s').is_some_and(|num| num.parse::<u32>().is_ok()))
+                .flat_map(|scene| scene.work.iter())
+                .map(|r| serde_json::json!({"key": crate::review::key(r)}))
+                .collect();
             docs.check_route_lines(&route_rows)?;
         }
         let id = token()?;

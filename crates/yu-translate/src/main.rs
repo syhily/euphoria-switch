@@ -1,54 +1,59 @@
 use std::path::PathBuf;
+use std::process::ExitCode;
 
+use yu_translate::cli;
 use yu_translate::pack_cli;
 use yu_translate::review;
 
-fn main() {
-    let mut args = std::env::args().skip(1).peekable();
-    match args.peek().map(String::as_str) {
-        Some("review") => {
-            args.next();
-            if let Err(error) = review::run(args) {
-                eprintln!("review: {error:#}");
-                std::process::exit(2);
-            }
-        }
-        Some(
-            "layout" | "validate" | "rules" | "sync-names" | "qa" | "split" | "merge" | "normalize" | "scan" | "routes"
-            | "quotes",
-        ) => {
-            let command = args.next().unwrap();
-            match yu_translate::tools::run(&command, args) {
-                Ok(0) => {}
-                Ok(code) => std::process::exit(code),
-                Err(error) => {
-                    eprintln!("{command}: {error:#}");
-                    std::process::exit(2);
-                }
-            }
-        }
-        Some("--help" | "-h") => {
-            println!(
-                "yu-translate [pack] [--input DIR] [--output FILE]\nyu-translate review [--full] [--base REV | --pr PR] [PATH...]\n{}",
-                yu_translate::tools::HELP
-            );
-        }
-        _ => {
-            if args.peek().is_some_and(|s| s == "pack") {
-                args.next();
-            }
-            let root = std::env::current_dir()
-                .ok()
-                .and_then(|cwd| {
-                    cwd.ancestors()
-                        .find(|p| p.join("localization/translate/metadata.json").exists())
-                        .map(PathBuf::from)
-                })
-                .unwrap_or_default();
-            if let Err(error) = pack_cli(args, root) {
-                eprintln!("{error}");
-                std::process::exit(2);
-            }
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(&args) {
+        Ok(code) => ExitCode::from(u8::try_from(code).unwrap_or(2)),
+        Err(error) => {
+            eprintln!("{error:#}");
+            ExitCode::from(2)
         }
     }
+}
+
+fn run(args: &[String]) -> Result<i32, anyhow::Error> {
+    let Some(first) = args.first() else {
+        println!("{}", cli::top_help());
+        return Ok(0);
+    };
+    if matches!(first.as_str(), "--help" | "-h" | "help") {
+        if let Some(sub) = args.get(1)
+            && let Some(help) = cli::command_help(sub)
+        {
+            println!("{help}");
+        } else {
+            println!("{}", cli::top_help());
+        }
+        return Ok(0);
+    }
+    if first == "review" {
+        review::run(args[1..].iter().cloned())?;
+        return Ok(0);
+    }
+    if cli::is_tools_command(first) {
+        return yu_translate::tools::run(first, args[1..].iter().cloned());
+    }
+    let pack_args: Vec<String> = if first == "pack" {
+        args[1..].to_vec()
+    } else {
+        args.to_vec()
+    };
+    pack_cli(pack_args.into_iter(), project_root()).map_err(anyhow::Error::msg)?;
+    Ok(0)
+}
+
+fn project_root() -> PathBuf {
+    std::env::current_dir()
+        .ok()
+        .and_then(|cwd| {
+            cwd.ancestors()
+                .find(|p| p.join("localization/translate/metadata.json").exists())
+                .map(PathBuf::from)
+        })
+        .unwrap_or_default()
 }

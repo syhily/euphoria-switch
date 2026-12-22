@@ -1,4 +1,5 @@
 mod bindings;
+pub mod cli;
 mod pack;
 pub mod review;
 pub mod terms;
