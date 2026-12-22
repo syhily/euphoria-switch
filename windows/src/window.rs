@@ -10,6 +10,10 @@ use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::HiDpi::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::MOD_ALT;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::MOD_CONTROL;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::MOD_NOREPEAT;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::RegisterHotKey;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 pub use yu_host::dialog::DialogAnswer;
@@ -26,8 +30,6 @@ pub use crate::cursor::icon_from_rgba;
 use crate::cursor::scaled_cursor_bilinear;
 use crate::cursor::scaled_icon_from_rgba;
 use crate::input_dialog::run_input_dialog;
-use crate::tray::TRAY_CALLBACK_MSG;
-use crate::tray::TRAY_POPUP_RETURN_MSG;
 pub use crate::tray::TrayEventKind;
 use crate::tray::WinTray;
 pub use crate::window_proc::ClientPoint;
@@ -76,6 +78,8 @@ pub struct WinWindow {
     pub tray: WinTray,
     last_dpi: u32,
 }
+
+pub const HOTKEY_SHOW_GAME: i32 = 0x5246;
 
 impl WinWindow {
     pub fn create(title: &str, game_w: u32, game_h: u32) -> Self {
@@ -158,6 +162,10 @@ impl WinWindow {
                 std::ptr::null(),
             );
             assert!(!hwnd.is_null(), "CreateWindowExW failed");
+            // SAFETY: hwnd is the newly created valid window handle; Ctrl+Alt+E is registered for our restore shortcut.
+            if RegisterHotKey(hwnd, HOTKEY_SHOW_GAME, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 0x45) == 0 {
+                log::warn!("RegisterHotKey(Ctrl+Alt+E) failed; hotkey unavailable");
+            }
             let sys_menu = GetSystemMenu(hwnd, 0);
             if !sys_menu.is_null() {
                 AppendMenuW(sys_menu, MF_SEPARATOR, 0, std::ptr::null());
@@ -632,21 +640,7 @@ impl WinWindow {
                     push_event(RawInputEvent::Quit);
                     continue;
                 }
-                if msg.message == TRAY_CALLBACK_MSG {
-                    if let Some(ev) = self.tray.handle_callback(msg.lParam as usize) {
-                        push_event(RawInputEvent::Tray(match ev {
-                            crate::tray::TrayEventKind::LeftDown => TrayEventKind::LeftDown,
-                            crate::tray::TrayEventKind::LeftUp => TrayEventKind::LeftUp,
-                            crate::tray::TrayEventKind::DoubleClick => TrayEventKind::DoubleClick,
-                            crate::tray::TrayEventKind::ContextMenu => TrayEventKind::ContextMenu,
-                        }));
-                    }
-                    continue;
-                }
-                if msg.message == TRAY_POPUP_RETURN_MSG {
-                    push_event(RawInputEvent::ClosePopupMenu);
-                    continue;
-                }
+
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
@@ -943,6 +937,10 @@ impl WinWindow {
 
 impl Drop for WinWindow {
     fn drop(&mut self) {
+        // SAFETY: hwnd and HOTKEY_SHOW_GAME match the registration in WinWindow::create.
+        unsafe {
+            let _ = windows_sys::Win32::UI::Input::KeyboardAndMouse::UnregisterHotKey(self.hwnd, HOTKEY_SHOW_GAME);
+        }
         self.tray.remove_icon();
         self.force_cursor_visible();
         if !self.custom_cursor.is_null() {

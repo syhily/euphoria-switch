@@ -116,6 +116,25 @@ pub(crate) unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPAR
             push_event(RawInputEvent::Quit);
             return 0;
         }
+        WM_HOTKEY => {
+            if wparam as i32 == crate::window::HOTKEY_SHOW_GAME {
+                log::info!("WM_HOTKEY Ctrl+Alt+E received in wnd_proc");
+                push_event(RawInputEvent::Tray(TrayEventKind::LeftDown));
+            }
+            return 0;
+        }
+        crate::tray::TRAY_CALLBACK_MSG => {
+            let sub = (lparam & 0xffff) as u32;
+            log::info!("tray callback message received in wnd_proc: sub={sub:#x} lparam={lparam:#x}");
+            if let Some(kind) = crate::tray::callback_kind_for_message(sub) {
+                push_event(RawInputEvent::Tray(kind));
+            }
+            return 0;
+        }
+        crate::tray::TRAY_POPUP_RETURN_MSG => {
+            push_event(RawInputEvent::ClosePopupMenu);
+            return 0;
+        }
         WM_DESTROY => {
             // SAFETY: PostQuitMessage posts WM_QUIT to the message loop of the current thread without touching
             // pointers.

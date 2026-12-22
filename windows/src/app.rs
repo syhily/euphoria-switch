@@ -7,12 +7,6 @@ use std::time::Duration;
 use std::time::Instant;
 
 use flate2::read::ZlibDecoder;
-#[cfg(windows)]
-use windows_sys::Win32::System::LibraryLoader::LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR;
-#[cfg(windows)]
-use windows_sys::Win32::System::LibraryLoader::LOAD_WITH_ALTERED_SEARCH_PATH;
-#[cfg(windows)]
-use windows_sys::Win32::System::LibraryLoader::LoadLibraryExW;
 use yu_engine::SCRIPT_KEY;
 use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
@@ -152,6 +146,7 @@ fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<Engine, Str
 
 #[derive(Default)]
 struct WindowSync {
+    force_unpause_until: Option<Instant>,
     last_tray_enabled: bool,
     last_title_set: Option<String>,
     cursor_kind: i64,
@@ -268,16 +263,13 @@ fn sync_window_with_engine(
 fn show_engine_menu(window: &mut WinWindow, engine: &mut Engine, root_id: &[u8]) {
     let root = yu_host::tray::menu_root(root_id);
     let items = engine.menu_items_for(&root);
-    if items.is_empty() {
-        return;
-    }
-    if let Some(code) = window
-        .tray
-        .show_menu(&items, &|id| engine.menu_items_for(id))
-        .and_then(|res| res.command)
-    {
-        log::info!("menu selected code={code}");
-        engine.set_menu_code(code);
+    if let Some(res) = window.tray.show_menu(&items, &|id| engine.menu_items_for(id)) {
+        if res.restore_direct {
+            restore_game_window_now(window, engine);
+        } else if let Some(code) = res.command {
+            log::info!("menu selected code={code}");
+            engine.set_menu_code(code);
+        }
     }
 }
 
@@ -285,7 +277,30 @@ fn restore_from_tray_direct(engine: &mut Engine) {
     yu_host::tray::restore_from_tray(engine);
 }
 
-fn handle_tray_events(events: Vec<TrayEventKind>, window: &mut WinWindow, engine: &mut Engine) {
+fn restore_game_window_now_with_sync(window: &mut WinWindow, engine: &mut Engine, sync: &mut WindowSync) {
+    sync.force_unpause_until = Some(Instant::now() + Duration::from_millis(2000));
+    restore_game_window_now(window, engine);
+}
+
+pub(crate) fn restore_game_window_now(window: &mut WinWindow, engine: &mut Engine) {
+    let in_tray = window.tray_hidden || window.is_minimized() || engine.tray_state().is_some_and(|t| t.enabled);
+    window.restore_from_tray_window();
+    window.focus_window();
+    window.request_redraw();
+    if in_tray {
+        restore_from_tray_direct(engine);
+        engine.set_window_host_state(
+            0,
+            yu_gfx::WindowHostState {
+                minimized: Some(false),
+                active: Some(true),
+                ..Default::default()
+            },
+        );
+    }
+}
+
+fn handle_tray_events(events: Vec<TrayEventKind>, window: &mut WinWindow, engine: &mut Engine, sync: &mut WindowSync) {
     for ev in events {
         match ev {
             TrayEventKind::LeftUp | TrayEventKind::LeftDown | TrayEventKind::DoubleClick => {
@@ -295,10 +310,9 @@ fn handle_tray_events(events: Vec<TrayEventKind>, window: &mut WinWindow, engine
                 let in_tray =
                     window.tray_hidden || window.is_minimized() || engine.tray_state().is_some_and(|t| t.enabled);
                 if in_tray {
-                    restore_from_tray_direct(engine);
-                    window.restore_from_tray_window();
-                    window.request_redraw();
+                    restore_game_window_now(window, engine);
                 } else {
+                    window.restore_from_tray_window();
                     window.focus_window();
                 }
             }
@@ -307,7 +321,17 @@ fn handle_tray_events(events: Vec<TrayEventKind>, window: &mut WinWindow, engine
                     || yu_host::tray::menu_root(&[]),
                     |t| yu_host::tray::menu_root(&t.menu_id),
                 );
-                show_engine_menu(window, engine, &root);
+                if let Some(res) = {
+                    let items = engine.menu_items_for(&root);
+                    window.tray.show_menu(&items, &|id| engine.menu_items_for(id))
+                } {
+                    if res.restore_direct {
+                        restore_game_window_now_with_sync(window, engine, sync);
+                    } else if let Some(code) = res.command {
+                        log::info!("tray menu selected code={code}");
+                        engine.set_menu_code(code);
+                    }
+                }
             }
         }
     }
@@ -366,31 +390,6 @@ fn pick_dx12_adapter_names() -> (Vec<String>, Vec<String>) {
     (hardware, software)
 }
 
-fn stage_dxil_cache(dirs: &HostDirs, ctx: &GpuContext) -> Option<std::path::PathBuf> {
-    if ctx.backend != wgpu::Backend::Dx12 || !ctx.device.features().contains(wgpu::Features::PASSTHROUGH_SHADERS) {
-        return None;
-    }
-    let dir = dirs.support_dir.join("dxil");
-    let stamp_path = dir.join(".stamp");
-    if fs::read_to_string(&stamp_path).ok().as_deref() == Some(DXIL_STAMP)
-        && DXIL_FILES.iter().all(|(rel, _)| dir.join(rel).is_file())
-    {
-        return Some(dir);
-    }
-    fs::create_dir_all(&dir).ok()?;
-    for (rel, z) in DXIL_FILES {
-        let bytes = decompress_z(z).ok()?;
-        fs::write(dir.join(rel), bytes).ok()?;
-    }
-    fs::write(&stamp_path, DXIL_STAMP).ok()?;
-    log::info!(
-        "staged {} precompiled DXIL files to {}",
-        DXIL_FILES.len(),
-        dir.display()
-    );
-    Some(dir)
-}
-
 static PRELOADED_DXC: std::sync::OnceLock<Result<std::path::PathBuf, String>> = std::sync::OnceLock::new();
 
 fn bundled_dxc_path(dirs: &HostDirs) -> Result<std::path::PathBuf, String> {
@@ -428,21 +427,22 @@ fn preload_dll(path: &std::path::Path) -> Result<(), String> {
     #[cfg(not(windows))]
     let _ = path;
     #[cfg(windows)]
-    // SAFETY: wide is a NUL-terminated UTF-16 path string alive for the synchronous LoadLibraryExW call.
+    // SAFETY: wide is a NUL-terminated UTF-16 path buffer that stays alive across the synchronous LoadLibraryW call.
     unsafe {
         let wide: Vec<u16> = path
             .to_string_lossy()
             .encode_utf16()
             .chain(std::iter::once(0))
             .collect();
-        // SAFETY: wide is a null-terminated UTF-16 path to a staged DLL and LoadLibraryExW is called on a valid path.
-        let h = LoadLibraryExW(
-            wide.as_ptr(),
-            std::ptr::null_mut(),
-            LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_WITH_ALTERED_SEARCH_PATH,
-        );
+        // SAFETY: wide is a NUL-terminated UTF-16 path to a staged DLL kept alive for the synchronous LoadLibraryW
+        // call.
+        let h = windows_sys::Win32::System::LibraryLoader::LoadLibraryW(wide.as_ptr());
         if h.is_null() {
-            return Err(format!("LoadLibrary failed for {}", path.display()));
+            let err = windows_sys::Win32::Foundation::GetLastError();
+            return Err(format!(
+                "LoadLibraryW failed for {} (win32 error {err})",
+                path.display()
+            ));
         }
     }
     Ok(())
@@ -458,8 +458,32 @@ fn create_gpu_context_with(dxc_path: Option<std::path::PathBuf>, adapter_name: &
     .map_err(|e| format!("D3D12 adapter={adapter_name}: {e}"))
 }
 
-fn create_dx12_gpu_context(dirs: &HostDirs) -> Result<GpuContext, String> {
-    let dxc_path = bundled_dxc_path(dirs).ok();
+fn create_cpu_composition_with_d3d12_present(
+    dirs: &HostDirs,
+    dxc_path: Option<std::path::PathBuf>,
+    window: &WinWindow,
+) -> Result<
+    (
+        GpuContext,
+        Box<DxPresenter>,
+        Engine,
+        std::sync::Arc<yu_render::core::Surface>,
+    ),
+    String,
+> {
+    crate::seh_guard::run_guarded(|| -> Result<(GpuContext, Box<DxPresenter>, Engine, std::sync::Arc<yu_render::core::Surface>), String> {
+        let mut ctx = create_dx12_gpu_context(dirs, dxc_path.clone())?;
+        ctx.text_storage = false;
+        ctx.error_file = Some(dirs.support_dir.join("gpu-error.txt"));
+        let (raw_display, raw_window) = window.surface_handles();
+        let presenter = DxPresenter::new(&ctx, raw_display, raw_window, window.client_size())?;
+        let mut engine = build_engine(dirs, None)?;
+        let first = engine.tick().map_err(|e| format!("initial CPU composition tick failed: {e}"))?;
+        Ok((ctx, Box::new(presenter), engine, first.surface))
+    })
+}
+
+fn create_dx12_gpu_context(_dirs: &HostDirs, dxc_path: Option<std::path::PathBuf>) -> Result<GpuContext, String> {
     let (hardware, software) = pick_dx12_adapter_names();
     let mut last_err = String::new();
     for adapter_name in hardware.iter().chain(software.iter()) {
@@ -611,19 +635,29 @@ enum HostPresenter {
         ctx: Box<GpuContext>,
         presenter: Box<DxPresenter>,
     },
+    D3d12CpuFrame {
+        ctx: Box<GpuContext>,
+        presenter: Box<DxPresenter>,
+    },
     Soft(crate::gdi_present::GdiPresenter),
 }
 
 impl HostPresenter {
     fn resize(&mut self, w: u32, h: u32) {
-        if let Self::Wgpu { ctx, presenter } = self {
-            presenter.resize(&ctx.device, w, h);
+        match self {
+            Self::Wgpu { ctx, presenter } | Self::D3d12CpuFrame { ctx, presenter } => {
+                presenter.resize(&ctx.device, w, h);
+            }
+            Self::Soft(_) => {}
         }
     }
 
     fn reset_bindings(&mut self) {
-        if let Self::Wgpu { presenter, .. } = self {
-            presenter.reset_bindings();
+        match self {
+            Self::Wgpu { presenter, .. } | Self::D3d12CpuFrame { presenter, .. } => {
+                presenter.reset_bindings();
+            }
+            Self::Soft(_) => {}
         }
     }
 
@@ -637,6 +671,12 @@ impl HostPresenter {
         match self {
             Self::Wgpu { ctx, presenter } => {
                 presenter.present_if_needed(ctx.as_ref(), engine, content_changed)?;
+                Ok(())
+            }
+            Self::D3d12CpuFrame { ctx, presenter } => {
+                if let Some(surface) = last_surface {
+                    presenter.present_surface(ctx.as_ref(), surface)?;
+                }
                 Ok(())
             }
             Self::Soft(presenter) => {
@@ -656,7 +696,7 @@ impl HostPresenter {
     ) -> Result<(), String> {
         match self {
             Self::Wgpu { ctx, .. } => save_screen_target(ctx.as_ref(), engine, path),
-            Self::Soft(_) => {
+            Self::D3d12CpuFrame { .. } | Self::Soft(_) => {
                 let surface = last_surface.ok_or_else(|| "no rendered frame surface available".to_string())?;
                 yu_render::core::png::write_png(path, surface)
                     .map_err(|e| format!("write screenshot {}: {e}", path.display()))
@@ -727,70 +767,101 @@ pub fn run(options: RunOptions) -> Result<(), String> {
 
     let mut engine;
     let mut presenter;
+    let mut soft_surface_cache: Option<std::sync::Arc<yu_render::core::Surface>> = None;
+    let mut mode_note = String::new();
+
     if force_soft {
         write_boot(&dirs, "03S building Soft engine (--soft requested)");
         engine = build_engine(&dirs, None)?;
+        let first = engine.tick().map_err(|e| format!("initial tick failed: {e}"))?;
+        soft_surface_cache = Some(first.surface);
         let gdi = crate::gdi_present::GdiPresenter::new(window.hwnd_c_void())?;
         presenter = HostPresenter::Soft(gdi);
     } else {
-        write_boot(&dirs, "02a creating D3D12 GPU context");
-        let gpu_attempt =
-            crate::seh_guard::run_guarded(|| -> Result<(GpuContext, Box<DxPresenter>, Engine), String> {
-                let mut ctx = create_dx12_gpu_context(&dirs)?;
-                let dxil_dir = stage_dxil_cache(&dirs, &ctx)
-                    .ok_or_else(|| "预编译 DXIL 缓存释放失败（或设备不支持 PASSTHROUGH_SHADERS）".to_string())?;
-                ctx.dxil_dir = Some(dxil_dir);
-                ctx.text_storage = false;
-                ctx.error_file = Some(dirs.support_dir.join("gpu-error.txt"));
-                log::info!(
-                    "D3D12 adapter: {} ({:?}, {:?}) precompiled_dxil=true",
-                    ctx.adapter_info.name,
-                    ctx.backend,
-                    ctx.adapter_info.device_type
-                );
-                write_boot(&dirs, "03 D3D12 device + precompiled DXIL ready");
+        write_boot(&dirs, "02a creating D3D12 device");
+        let dxc_ctx = bundled_dxc_path(&dirs).ok();
+        let ctx_probe = crate::seh_guard::run_guarded(|| create_dx12_gpu_context(&dirs, dxc_ctx.clone()));
+        let is_hardware = match &ctx_probe {
+            Ok(ctx) => ctx.adapter_info.device_type != "cpu",
+            Err(_) => false,
+        };
+        drop(ctx_probe);
 
-                let (raw_display, raw_window) = window.surface_handles();
-                let presenter = DxPresenter::new(&ctx, raw_display, raw_window, window.client_size())?;
-                write_boot(&dirs, "04 swapchain configured");
+        let mut built_gpu: Option<(Box<GpuContext>, Box<DxPresenter>, Engine)> = None;
+        if is_hardware {
+            write_boot(&dirs, "02b hardware D3D12 adapter found, building GPU engine");
+            let attempt =
+                crate::seh_guard::run_guarded(|| -> Result<(Box<GpuContext>, Box<DxPresenter>, Engine), String> {
+                    let mut ctx = create_dx12_gpu_context(&dirs, dxc_ctx.clone())?;
+                    ctx.text_storage = false;
+                    ctx.error_file = Some(dirs.support_dir.join("gpu-error.txt"));
+                    let (raw_display, raw_window) = window.surface_handles();
+                    let presenter = DxPresenter::new(&ctx, raw_display, raw_window, window.client_size())?;
+                    write_boot(&dirs, "03 swapchain created, prewarming GPU engine");
+                    let mut engine = build_engine(&dirs, Some(&ctx))?;
+                    for _ in 0..3 {
+                        let frame = engine.tick().map_err(|e| format!("initial GPU tick failed: {e}"))?;
+                        drop(frame);
+                    }
+                    write_boot(&dirs, "04 initial GPU frames rendered");
+                    Ok((Box::new(ctx), Box::new(presenter), engine))
+                });
+            match attempt {
+                Ok(v) => built_gpu = Some(v),
+                Err(reason) => {
+                    log::warn!("hardware GPU pipeline init failed, falling back to CPU composition on D3D12: {reason}");
+                    let _ = std::fs::write(
+                        dirs.support_dir.join("gpu-error.txt"),
+                        format!(
+                            "D3D12 GPU pipeline init failed (fell back to CPU composition + D3D12 present):\n{reason}\n"
+                        ),
+                    );
+                    write_boot(&dirs, &format!("GPU fallback recorded: {reason}"));
+                    mode_note.push_str(" (GPU 管线不可用，已使用 CPU 合成 + D3D12 上屏)");
+                }
+            }
+        } else {
+            write_boot(
+                &dirs,
+                "02b software D3D12 adapter (WARP): using CPU composition + D3D12 present",
+            );
+            mode_note.push_str(" (当前环境为软件 D3D12 适配器，使用 CPU 像素合成 + D3D12 画面上屏)");
+        }
 
-                let mut engine = build_engine(&dirs, Some(&ctx))?;
-                for _ in 0..3 {
-                    engine.tick().map_err(|e| format!("prewarm tick failed: {e}"))?;
-                }
-                write_boot(&dirs, "04b prewarm ticks completed");
-                Ok((ctx, Box::new(presenter), engine))
-            });
-        match gpu_attempt {
-            Ok((ctx, mut pres, eng)) => {
-                let (cw, ch) = window.client_size();
-                pres.resize(&ctx.device, cw, ch);
-                if let Err(e) = pres.present_if_needed(&ctx, &eng, true) {
-                    log::warn!("initial pre-show present failed: {e}");
-                }
-                engine = eng;
-                presenter = HostPresenter::Wgpu {
-                    ctx: Box::new(ctx),
-                    presenter: pres,
-                };
-            }
-            Err(reason) => {
-                return Err(format!(
-                    "D3D12 GPU 渲染初始化失败：\n{reason}\n\n详情日志：{}",
-                    dirs.support_dir.join("gpu-error.txt").display()
-                ));
-            }
+        if let Some((ctx, pres, eng)) = built_gpu {
+            engine = eng;
+            presenter = HostPresenter::Wgpu { ctx, presenter: pres };
+        } else {
+            let (ctx, pres, eng, surf) =
+                create_cpu_composition_with_d3d12_present(&dirs, dxc_ctx, &window).map_err(|e| {
+                    let _ = std::fs::write(
+                        dirs.support_dir.join("gpu-error.txt"),
+                        format!("D3D12 init failed:\n{e}\n"),
+                    );
+                    format!("D3D12 画面输出初始化失败：\n{e}")
+                })?;
+            engine = eng;
+            soft_surface_cache = Some(surf);
+            presenter = HostPresenter::D3d12CpuFrame {
+                ctx: Box::new(ctx),
+                presenter: pres,
+            };
         }
     }
 
     let mode_label = match &presenter {
         HostPresenter::Wgpu { ctx, .. } => format!(
-            "D3D12 GPU: {} ({:?}, 驱动 {} {})",
-            ctx.adapter_info.name, ctx.backend, ctx.adapter_info.driver, ctx.adapter_info.driver_info
+            "D3D12 GPU: {} ({:?}, 驱动 {} {}){}",
+            ctx.adapter_info.name, ctx.backend, ctx.adapter_info.driver, ctx.adapter_info.driver_info, mode_note
+        ),
+        HostPresenter::D3d12CpuFrame { ctx, .. } => format!(
+            "D3D12 上屏 + CPU 合成: {} (驱动 {}){}",
+            ctx.adapter_info.name, ctx.adapter_info.driver, mode_note
         ),
         HostPresenter::Soft(_) => "渲染模式: CPU 软件渲染 (GDI, --soft)".to_string(),
     };
     crate::crash::set_context(&mode_label);
+    log::info!("renderer mode: {mode_label}");
     window.set_title(WINDOW_TITLE);
     {
         let normal = decode_png_rgba(POINTER_NORMAL_Z);
@@ -804,13 +875,18 @@ pub fn run(options: RunOptions) -> Result<(), String> {
         }
     }
     window.pump_once();
-    if let HostPresenter::Wgpu { ctx, presenter } = &mut presenter {
-        let (cw, ch) = window.client_size();
-        presenter.resize(&ctx.device, cw, ch);
-        presenter.present_if_needed(ctx, &engine, true)?;
+    presenter.resize(window.client_size().0, window.client_size().1);
+    match &mut presenter {
+        HostPresenter::Wgpu { ctx, presenter } => {
+            let _ = presenter.present_if_needed(ctx, &engine, true);
+        }
+        HostPresenter::D3d12CpuFrame { .. } => {
+            let _ = presenter.present(&engine, soft_surface_cache.as_ref(), true, window.hwnd_c_void());
+        }
+        HostPresenter::Soft(_) => {}
     }
     window.show_initial_window();
-    write_boot(&dirs, "05 engine ready D3D12 window shown");
+    write_boot(&dirs, "05 engine ready window shown");
 
     if let Some(frames) = options.self_test_frames {
         let res = run_self_test(
@@ -839,7 +915,6 @@ pub fn run(options: RunOptions) -> Result<(), String> {
     let mut present_failures = 0u32;
     let mut last_dpi_scale = window.dpi_scale();
     let mut last_soft_present = Instant::now() - Duration::from_millis(100);
-    let mut soft_surface_cache: Option<std::sync::Arc<yu_render::core::Surface>> = None;
     let mut force_present = true;
 
     while !input_state.quit {
@@ -861,7 +936,7 @@ pub fn run(options: RunOptions) -> Result<(), String> {
         }
 
         let tray_events = input_state.drain_tray_events();
-        handle_tray_events(tray_events, &mut window, &mut engine);
+        handle_tray_events(tray_events, &mut window, &mut engine, &mut sync);
 
         input_state.flush(&mut engine);
 
@@ -878,7 +953,13 @@ pub fn run(options: RunOptions) -> Result<(), String> {
                 },
             );
         }
-        let pause_engine = (host_min || !foreground) && !want_bg;
+        let forced_awake = sync.force_unpause_until.is_some_and(|until| Instant::now() < until);
+        if forced_awake {
+            window.app_active = true;
+        } else {
+            sync.force_unpause_until = None;
+        }
+        let pause_engine = (host_min || !foreground) && !want_bg && !forced_awake;
         if sync.engine_paused && !pause_engine {
             engine.reset_realtime_clock();
             force_present = true;
@@ -894,9 +975,6 @@ pub fn run(options: RunOptions) -> Result<(), String> {
             if redraw && !window.is_minimized() && !window.tray_hidden {
                 let (w, h) = window.client_size();
                 presenter.resize(w, h);
-                if let HostPresenter::Wgpu { presenter, .. } = &mut presenter {
-                    presenter.request_present();
-                }
                 let _ = presenter.present(&engine, soft_surface_cache.as_ref(), true, window.hwnd_c_void());
             }
             continue;
@@ -906,7 +984,7 @@ pub fn run(options: RunOptions) -> Result<(), String> {
         match engine.tick_realtime() {
             Ok(frame) => {
                 content_changed = frame.report.rendered;
-                if matches!(presenter, HostPresenter::Soft(_)) {
+                if matches!(presenter, HostPresenter::Soft(_) | HostPresenter::D3d12CpuFrame { .. }) {
                     soft_surface_cache = Some(frame.surface);
                 }
             }
@@ -988,37 +1066,51 @@ pub fn run(options: RunOptions) -> Result<(), String> {
         if !window.is_minimized() {
             let (w, h) = window.client_size();
             presenter.resize(w, h);
-            if matches!(presenter, HostPresenter::Soft(_)) {
-                if redraw || content_changed || last_soft_present.elapsed() >= Duration::from_millis(100) {
-                    last_soft_present = Instant::now();
-                    let _ = presenter.present(&engine, soft_surface_cache.as_ref(), true, window.hwnd_c_void());
+            match &mut presenter {
+                HostPresenter::Soft(p) => {
+                    if redraw || content_changed || last_soft_present.elapsed() >= Duration::from_millis(100) {
+                        last_soft_present = Instant::now();
+                        if let Some(surface) = soft_surface_cache.as_ref() {
+                            p.present(window.hwnd_c_void(), &surface.rgba, surface.width, surface.height);
+                        }
+                    }
                 }
-            } else if let Err(e) = presenter.present(&engine, None, content_changed || redraw, window.hwnd_c_void()) {
-                present_failures += 1;
-                log::warn!("present failed ({present_failures}): {e}");
-                if present_failures >= 8 {
-                    let msg = format!("GPU 上屏连续失败，正在重建交换链（保留当前游戏进度）：{e}");
-                    write_boot(&dirs, &format!("REBUILD swapchain: {msg}"));
-                    log::warn!("{msg}");
-                    if let HostPresenter::Wgpu { ctx, presenter } = &mut presenter {
-                        let (rd, rw) = window.surface_handles();
-                        match DxPresenter::new(ctx, rd, rw, window.client_size()) {
-                            Ok(new_p) => {
-                                **presenter = new_p;
-                                present_failures = 0;
-                            }
-                            Err(rebuild_err) => {
-                                return Err(format!(
-                                    "显卡渲染设备异常，重新创建渲染器失败。\n\n原始错误：{e}\n重建错误：{rebuild_err}\n\n（可尝试添加 --soft 参数使用兼容渲染模式启动）"
-                                ));
+                HostPresenter::D3d12CpuFrame { ctx, presenter } => {
+                    if (content_changed || redraw || last_soft_present.elapsed() >= Duration::from_millis(33))
+                        && let Some(surface) = soft_surface_cache.as_ref()
+                    {
+                        last_soft_present = Instant::now();
+                        if let Err(e) = presenter.present_surface(ctx, surface) {
+                            present_failures += 1;
+                            log::warn!("D3D12 surface present failed ({present_failures}): {e}");
+                        } else {
+                            present_failures = 0;
+                        }
+                    }
+                }
+                HostPresenter::Wgpu { ctx, presenter } => {
+                    if let Err(e) = presenter.present_if_needed(ctx, &engine, content_changed || redraw) {
+                        present_failures += 1;
+                        log::warn!("present failed ({present_failures}): {e}");
+                        if present_failures >= 8 {
+                            write_boot(&dirs, &format!("REBUILD D3D12 swapchain after present failures: {e}"));
+                            let (rd, rw) = window.surface_handles();
+                            match DxPresenter::new(ctx, rd, rw, window.client_size()) {
+                                Ok(new_p) => {
+                                    **presenter = new_p;
+                                    present_failures = 0;
+                                }
+                                Err(rebuild_err) => {
+                                    return Err(format!(
+                                        "显卡渲染设备异常，重新创建交换链失败。\n\n原始错误：{e}\n重建错误：{rebuild_err}"
+                                    ));
+                                }
                             }
                         }
                     } else {
                         present_failures = 0;
                     }
                 }
-            } else {
-                present_failures = 0;
             }
         }
 

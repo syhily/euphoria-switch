@@ -3,12 +3,12 @@ use std::collections::HashMap;
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::Foundation::POINT;
 use windows_sys::Win32::UI::Shell::NIF_ICON;
+use windows_sys::Win32::UI::Shell::NIF_INFO;
 use windows_sys::Win32::UI::Shell::NIF_MESSAGE;
 use windows_sys::Win32::UI::Shell::NIF_TIP;
 use windows_sys::Win32::UI::Shell::NIM_ADD;
 use windows_sys::Win32::UI::Shell::NIM_DELETE;
 use windows_sys::Win32::UI::Shell::NIM_MODIFY;
-use windows_sys::Win32::UI::Shell::NIM_SETVERSION;
 use windows_sys::Win32::UI::Shell::NOTIFYICONDATAW;
 use windows_sys::Win32::UI::Shell::Shell_NotifyIconW;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
@@ -16,6 +16,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 pub const TRAY_CALLBACK_MSG: u32 = 0x040a;
 pub const TRAY_ICON_UID: u32 = 0x007b;
 pub const TRAY_POPUP_RETURN_MSG: u32 = 0x040b;
+pub const TRAY_CMD_RESTORE_DIRECT: i64 = 0x7f01;
 
 pub enum MenuSelection {
     Code(i64),
@@ -24,6 +25,7 @@ pub enum MenuSelection {
 
 pub struct MenuPopupResult {
     pub command: Option<i64>,
+    pub restore_direct: bool,
 }
 
 pub struct WinTray {
@@ -32,6 +34,7 @@ pub struct WinTray {
     icon: HICON,
     default_icon: HICON,
     last_activate: Option<std::time::Instant>,
+    balloon_shown: bool,
     tip: Vec<u16>,
 }
 
@@ -41,8 +44,21 @@ impl WinTray {
             hwnd,
             installed: false,
             icon: std::ptr::null_mut(),
-            default_icon: std::ptr::null_mut(),
+            default_icon: {
+                // SAFETY: LoadIconW from the current module's RT_GROUP_ICON resource ID 1 returns a shared icon.
+                #[allow(clippy::manual_dangling_ptr)]
+                unsafe {
+                    let hinst = windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null());
+                    let h = LoadIconW(hinst, 1usize as *const u16);
+                    if h.is_null() {
+                        LoadIconW(std::ptr::null_mut(), IDI_APPLICATION)
+                    } else {
+                        h
+                    }
+                }
+            },
             last_activate: None,
+            balloon_shown: false,
             tip: wide("Euphoria HD"),
         }
     }
@@ -61,40 +77,70 @@ impl WinTray {
             tip.truncate(127);
             tip.push(0);
         }
-        self.tip = tip;
+        let mut owned_hicon: Option<HICON> = None;
         if let Some(h) = icon_hicon {
-            if !self.icon.is_null() {
-                // SAFETY: self.icon is an owned non-shared HICON created by WinTray and destroyed once when replacing
-                // it.
-                unsafe {
-                    let _ = DestroyIcon(self.icon);
-                }
-            }
-            self.icon = h;
+            owned_hicon = Some(h);
         }
 
-        let icon_handle = if !self.icon.is_null() {
+        let icon_handle = if let Some(h) = owned_hicon {
+            h
+        } else if !self.icon.is_null() {
             self.icon
         } else if !self.default_icon.is_null() {
             self.default_icon
         } else {
-            // SAFETY: LoadIconW with null instance and IDI_APPLICATION returns a shared system icon that must not be
-            // destroyed.
+            // SAFETY: LoadIconW with null instance and IDI_APPLICATION returns a shared system icon.
             unsafe { LoadIconW(std::ptr::null_mut(), IDI_APPLICATION) }
         };
 
-        // SAFETY: self.hwnd is a valid window handle and nid is a stack NOTIFYICONDATAW with cbSize and uID populated.
+        let tip_changed = self.tip != tip;
+        let icon_changed = owned_hicon.is_some();
+
+        // SAFETY: self.hwnd is a valid window handle; Shell_NotifyIconW takes a stack NOTIFYICONDATAW by value.
         unsafe {
             if enabled && !self.installed {
-                let mut nid = self.nid(icon_handle);
-                if Shell_NotifyIconW(NIM_ADD, &nid) != 0 {
-                    self.installed = true;
-                    nid.Anonymous.uVersion = 4;
-                    let _ = Shell_NotifyIconW(NIM_SETVERSION, &nid);
-                }
-            } else if enabled && self.installed {
                 let nid = self.nid(icon_handle);
-                let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
+                if Shell_NotifyIconW(NIM_ADD, &nid) == 0 {
+                    log::error!("Shell_NotifyIconW(NIM_ADD) failed; using classic icon handle retry");
+                    let retry = self.nid(LoadIconW(std::ptr::null_mut(), IDI_APPLICATION));
+                    if Shell_NotifyIconW(NIM_ADD, &retry) == 0 {
+                        log::error!("Shell_NotifyIconW(NIM_ADD) failed twice");
+                        return;
+                    }
+                }
+                self.installed = true;
+                self.balloon_shown = false;
+                self.tip = tip;
+                if let Some(h) = owned_hicon.take() {
+                    self.icon = h;
+                }
+                log::info!(
+                    "tray icon NIM_ADD succeeded (hwnd={:p}, uid={})",
+                    self.hwnd,
+                    TRAY_ICON_UID
+                );
+                self.show_balloon();
+                return;
+            }
+
+            if let Some(h) = owned_hicon {
+                if !self.icon.is_null() {
+                    let _ = DestroyIcon(self.icon);
+                }
+                self.icon = h;
+            }
+
+            if enabled && self.installed {
+                if tip_changed || icon_changed {
+                    let nid = self.nid(icon_handle);
+                    if Shell_NotifyIconW(NIM_MODIFY, &nid) == 0 {
+                        log::warn!("Shell_NotifyIconW(NIM_MODIFY) failed");
+                    }
+                    self.tip = tip;
+                }
+                if !self.balloon_shown {
+                    self.show_balloon();
+                }
             } else if !enabled && self.installed {
                 self.remove_icon();
             }
@@ -117,7 +163,31 @@ impl WinTray {
         true
     }
 
+    pub fn show_balloon(&mut self) {
+        if !self.installed || self.balloon_shown {
+            return;
+        }
+        // SAFETY: stack NOTIFYICONDATAW buffer is valid for NIM_MODIFY and pointers are not retained by Shell.
+        unsafe {
+            let mut nid = self.nid(std::ptr::null_mut());
+            nid.uFlags = NIF_INFO;
+            let title = wide("Euphoria HD 已最小化到托盘");
+            for (dst, src) in nid.szInfoTitle.iter_mut().zip(title) {
+                *dst = src;
+            }
+            let body = wide("左键单击本托盘图标即可恢复游戏窗口；也可按 Ctrl+Alt+E 随时唤出。右键可打开菜单。");
+            for (dst, src) in nid.szInfo.iter_mut().zip(body) {
+                *dst = src;
+            }
+            nid.Anonymous.uTimeout = 8000;
+            nid.dwInfoFlags = 1;
+            let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
+            self.balloon_shown = true;
+        }
+    }
+
     pub fn remove_icon(&mut self) {
+        self.balloon_shown = false;
         if self.installed {
             // SAFETY: nid is initialized with cbSize, hWnd, and uID matching the installed notification icon for
             // NIM_DELETE.
@@ -167,6 +237,13 @@ impl WinTray {
 
             let mut pt = POINT { x: 0, y: 0 };
             GetCursorPos(&mut pt);
+            log::info!("opening tray popup menu at ({}, {}), hwnd={:p}", pt.x, pt.y, self.hwnd);
+            let cur_tid = windows_sys::Win32::System::Threading::GetCurrentThreadId();
+            let fg = GetForegroundWindow();
+            let fg_tid = GetWindowThreadProcessId(fg, std::ptr::null_mut());
+            if fg_tid != 0 && fg_tid != cur_tid {
+                windows_sys::Win32::System::Threading::AttachThreadInput(cur_tid, fg_tid, 1);
+            }
             SetForegroundWindow(self.hwnd);
             let cmd = TrackPopupMenu(
                 menu,
@@ -177,6 +254,10 @@ impl WinTray {
                 self.hwnd,
                 std::ptr::null(),
             );
+            log::info!("tray popup menu closed with command {cmd}");
+            if fg_tid != 0 && fg_tid != cur_tid {
+                windows_sys::Win32::System::Threading::AttachThreadInput(cur_tid, fg_tid, 0);
+            }
             PostMessageW(self.hwnd, TRAY_POPUP_RETURN_MSG, 0, 0);
             for sub in submenus {
                 let _ = DestroyMenu(sub);
@@ -185,11 +266,17 @@ impl WinTray {
             if cmd == 0 {
                 return None;
             }
-            let out = lookup.get(&(cmd as usize)).copied().flatten();
-            if out.is_none() {
-                log::warn!("tray menu selection {cmd} did not resolve to a MENU CODE");
+            if cmd as i64 == TRAY_CMD_RESTORE_DIRECT {
+                return Some(MenuPopupResult {
+                    command: None,
+                    restore_direct: true,
+                });
             }
-            Some(MenuPopupResult { command: out })
+            let out = lookup.get(&(cmd as usize)).copied().flatten();
+            Some(MenuPopupResult {
+                command: out,
+                restore_direct: false,
+            })
         }
     }
 }
@@ -207,6 +294,11 @@ unsafe fn build_popup(
         let menu = CreatePopupMenu();
         if menu.is_null() {
             return menu;
+        }
+        if is_root {
+            let label = wide("恢复游戏窗口(&R)\tCtrl+Alt+E");
+            AppendMenuW(menu, MF_STRING, TRAY_CMD_RESTORE_DIRECT as usize, label.as_ptr());
+            AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
         }
         for item in items {
             if item.is_separator {
@@ -314,11 +406,12 @@ impl Drop for WinTray {
     }
 }
 
-fn callback_kind_for_message(msg: u32) -> Option<TrayEventKind> {
+pub fn callback_kind_for_message(msg: u32) -> Option<TrayEventKind> {
     match msg {
+        WM_LBUTTONDOWN => Some(TrayEventKind::LeftDown),
         WM_LBUTTONUP | 0x0400 | 0x0401 => Some(TrayEventKind::LeftUp),
         WM_LBUTTONDBLCLK => Some(TrayEventKind::DoubleClick),
-        WM_RBUTTONUP | WM_CONTEXTMENU => Some(TrayEventKind::ContextMenu),
+        WM_RBUTTONUP | WM_RBUTTONDOWN | WM_CONTEXTMENU => Some(TrayEventKind::ContextMenu),
         _ => None,
     }
 }
@@ -330,6 +423,7 @@ mod tests {
     #[test]
     fn tray_callbacks_cover_mouse_v4_and_keyboard() {
         assert_eq!(callback_kind_for_message(WM_LBUTTONUP), Some(TrayEventKind::LeftUp));
+        assert_eq!(callback_kind_for_message(WM_LBUTTONDOWN), Some(TrayEventKind::LeftDown));
         assert_eq!(callback_kind_for_message(0x0400), Some(TrayEventKind::LeftUp));
         assert_eq!(callback_kind_for_message(0x0401), Some(TrayEventKind::LeftUp));
         assert_eq!(

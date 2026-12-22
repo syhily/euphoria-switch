@@ -49,3 +49,10 @@ impl DxPresenter {
         self.0.present_if_needed(ctx, screen, content_changed)
     }
 }
+
+impl DxPresenter {
+    pub fn present_surface(&mut self, ctx: &GpuContext, surface: &yu_render::core::Surface) -> Result<bool, String> {
+        self.0
+            .present_cpu_rgba(ctx, &surface.rgba, surface.width, surface.height)
+    }
+}

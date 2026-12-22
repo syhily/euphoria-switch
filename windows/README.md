@@ -25,9 +25,11 @@ Optional environment variables:
 
 - `EUPHORIA_WINDOWS_AOT=0|1|auto` — script AOT compilation (default `auto`)
 - `EUPHORIA_WINDOWS_DIST=<dir>` — output directory (default `dist/windows`)
-Windows rendering uses Direct3D 12 only, with shaders precompiled offline to DXIL and embedded in the executable.
-`dxcompiler.dll` / `dxil.dll` are staged next to the executable data directory solely for fallback shader compilation.
-Offline DXIL compilation is required to build; Docker and `dxc` must be available.
+Window presentation uses Direct3D 12. On a hardware D3D12 adapter the scene is rendered with wgpu on the GPU and
+precompiled DXIL shader modules are used when available; on systems exposing only a software D3D12 adapter (such as a
+VM with only `Microsoft Basic Render Driver`) or if GPU pipeline creation fails, pixels are composited on the CPU and
+presented through the same Direct3D 12 swapchain (matching the original game's CPU compositor + single fullscreen quad).
+`dxcompiler.dll` / `dxil.dll` are staged under `%APPDATA%\Euphoria\d3d\`.
 
 ## Bundled Resources
 
@@ -69,9 +71,10 @@ title is `Euphoria HD` (script camouflage titles appear only while the camouflag
 
 - `Esc` — emergency evasion. By default (`ESCMODE = 0`), minimizes the window and hides it to the system tray. If
   `ESCMODE` is set to 1–3 in game settings, toggles the camouflage screen.
-- Tray icon — uses the application icon. Single left-click restores the game window directly. Right-click opens the
-  script tray menu (left-click a menu item to activate): restore window size (`CODE = 1001`, with in-game confirmation)
-  or close (`CODE = 1003`, with in-game confirmation).
+- Tray icon — uses the application icon. Clicking (left button) the tray icon restores the game window immediately.
+  Right-click opens a menu with `恢复游戏窗口` at the top (direct restore, no confirmation dialog) followed by the
+  script menu items.
+- `Ctrl + Alt + E` — global hotkey to bring the game window back from the tray from any application.
 - Title-bar minimize — enters the tray through `_WINDOW_EXEC_MIN` (same path as `Esc` in `ESCMODE = 0`).
 - Title-bar close / `Alt+F4` — sets `_WINDOW_EXEC_CLOSE` and opens the game's exit confirmation dialog.
 - `Alt + Enter` — toggle windowed / fullscreen (handled by the script).
