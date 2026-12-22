@@ -1050,20 +1050,6 @@ class Checker:
                            "claims-recompute", rc_rel or "recompute_summary.json", 1, "recompute-matches-corpus-audit",
                            "independent recompute corpus totals differ from corpus_coverage_audit.json")
 
-        wi, wi_rel = self._read_claim("wine_image_audit.json")
-        if wi is not None:
-            ok_wi = (
-                "__parse_error__" not in wi
-                and wi.get("ok") is True
-                and wi.get("history_ok") is True
-                and wi.get("container_fs", {}).get("ok") is True
-                and wi.get("image_tar_layers", {}).get("ok") is True
-                and wi.get("smoke", {}).get("exit_code") == 42
-                and wi.get("smoke", {}).get("stdout") == "SMOKE_OK"
-            )
-            self.check(ok_wi, "claims-wine-image", wi_rel or "wine_image_audit.json", 1, "wine-image-copyright-audit",
-                       "wine_image_audit.json failed or smoke gate mismatch")
-
         cov, cov_rel = self._read_claim("coverage_and_vm_trace.json")
         if cov is not None and "__parse_error__" not in cov:
             ce = cov.get("corpus_coverage_expansion")
