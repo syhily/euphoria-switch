@@ -131,14 +131,15 @@ jobs:
           bash tools/rust-lints.sh clippy-windows
 
   macos-check:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
-      - name: Install freetype and Rust toolchain
+      - name: Install system packages and Rust toolchain
         run: |
-          brew install freetype
-          rustup toolchain install nightly-2026-11-25 --profile minimal --component clippy,rustfmt
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xz-utils pkg-config
+          rustup toolchain install nightly-2026-11-25 --profile minimal --component clippy --target x86_64-apple-darwin
           rustup default nightly-2026-11-25
       - name: Cache cargo
         uses: actions/cache@v5
@@ -146,11 +147,9 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-          key: ${{ runner.os }}-cargo-${{ hashFiles('macos/Cargo.lock') }}
-      - name: Clippy on macOS host target
-        run: |
-          export PKG_CONFIG_PATH="$(brew --prefix freetype)/lib/pkgconfig"
-          bash tools/rust-lints.sh clippy-macos
+          key: ${{ runner.os }}-macos-cross-cargo-${{ hashFiles('macos/Cargo.lock') }}
+      - name: Clippy for macOS target (cross-check on Linux)
+        run: bash tools/rust-lints.sh clippy-macos-cross
 
   supply-chain:
     runs-on: ubuntu-latest
