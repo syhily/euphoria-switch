@@ -53,9 +53,6 @@ impl Vm {
                         script: script_id,
                         pc: pc + 1,
                     });
-                    for op in &table.ops[pc as usize + 1..=pc as usize + 2] {
-                        self.command_hits.add(op.opcode, count as u64);
-                    }
                     *extra += count * 2;
                     st.pc = pc + 3;
                     return Ok(Some(StepOutcome::Continue));
@@ -69,8 +66,7 @@ impl Vm {
                 dst_row,
                 strings,
                 count,
-                assign,
-                end,
+                ..
             } => {
                 if let Some(extra) = &mut self.fused_commands {
                     let index = |id| {
@@ -89,9 +85,6 @@ impl Vm {
                                 count as usize,
                             )
                         {
-                            for opcode in [assign, end] {
-                                self.command_hits.add(opcode, count as u64);
-                            }
                             *extra += count as usize * 2;
                             st.pc = pc + 3;
                             return Ok(Some(StepOutcome::Continue));
@@ -108,9 +101,6 @@ impl Vm {
                     && row.apply(&mut self.store)
                 {
                     let body = &table.ops[pc as usize + 1..=row.end_pc as usize];
-                    for op in body {
-                        self.command_hits.add(op.opcode, row.count as u64);
-                    }
                     *extra += body.len() * row.count as usize;
                     st.pc = row.end_pc + 1;
                     return Ok(Some(StepOutcome::Continue));
@@ -132,7 +122,6 @@ impl Vm {
                     return Ok(None);
                 }
                 if limit == 0 {
-                    self.command_hits.add(plan.loopend_opcode, 1);
                     st.pc = pc + 3;
                     return Ok(Some(StepOutcome::Continue));
                 }
@@ -172,8 +161,6 @@ impl Vm {
                 if !ok {
                     return Ok(None);
                 }
-                self.command_hits.add(plan.let_opcode, count as u64);
-                self.command_hits.add(plan.loopend_opcode, count as u64);
                 st.pc = pc + 3;
                 Ok(Some(StepOutcome::Continue))
             }

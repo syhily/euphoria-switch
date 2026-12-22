@@ -21,8 +21,6 @@ impl ExportFormat {
 #[derive(Clone, Debug, Default)]
 pub struct TextProfile {
     pub adapter: Option<String>,
-    pub codec: Option<yu_format::Codec>,
-    pub script_codec: Option<yu_format::Codec>,
     pub char_def: Option<String>,
     pub text_define: Option<String>,
     pub name_api: Option<String>,
@@ -39,10 +37,6 @@ pub struct RubyMarkers {
     pub open: String,
     pub mid: String,
     pub close: String,
-}
-
-fn parse_profile_codec(value: &str) -> Option<yu_format::Codec> {
-    value.trim().eq_ignore_ascii_case("cp932").then_some(yu_format::Codec)
 }
 
 impl TextProfile {
@@ -96,22 +90,8 @@ impl TextProfile {
                 .and_then(Value::as_u64)
                 .and_then(|value| usize::try_from(value).ok())
         };
-        let parse_codec = |key: &str| -> Result<Option<yu_format::Codec>, Failure> {
-            match object.get(key).and_then(Value::as_str) {
-                Some(value) if !value.trim().is_empty() => {
-                    Ok(Some(parse_profile_codec(value).ok_or_else(|| {
-                        Failure::runtime(format!("unsupported text profile {key}: `{value}`"))
-                    })?))
-                }
-                _ => Ok(None),
-            }
-        };
-        let codec = parse_codec("codec")?;
-        let script_codec = parse_codec("script_codec")?;
         Ok(Self {
             adapter: text("adapter"),
-            codec,
-            script_codec,
             char_def: text("char_def"),
             text_define: text("text_define"),
             name_api: text("name_api"),
@@ -148,11 +128,8 @@ impl Default for ExportOptions {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct ExportReport {
-    pub text_codec: yu_format::Codec,
-    pub text_codec_source: String,
-    pub text_tunnel: bool,
     pub script_key_hex: String,
     pub script_key_source: String,
     pub scripts: u32,
@@ -168,29 +145,4 @@ pub struct ExportReport {
     pub runtime_character_values: u64,
     pub skipped: Vec<String>,
     pub warnings: Vec<String>,
-}
-
-impl Default for ExportReport {
-    fn default() -> Self {
-        Self {
-            text_codec: yu_format::Codec,
-            text_codec_source: String::new(),
-            text_tunnel: false,
-            script_key_hex: String::new(),
-            script_key_source: String::new(),
-            scripts: 0,
-            text_units: 0,
-            literal_units: 0,
-            literal_skipped: 0,
-            scenario_files: 0,
-            scenario_units: 0,
-            character_variants: 0,
-            characters: 0,
-            choices: 0,
-            runtime_character_slots: 0,
-            runtime_character_values: 0,
-            skipped: Vec::new(),
-            warnings: Vec::new(),
-        }
-    }
 }

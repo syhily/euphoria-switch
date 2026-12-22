@@ -6,28 +6,9 @@ use std::collections::BTreeMap;
 pub use codec::TextCodec;
 pub use tunnel::TunnelTable;
 
-use crate::Codec;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DisplayConfig {
-    pub default: crate::Codec,
     pub tunnel: Option<TunnelTable>,
-}
-
-impl Default for DisplayConfig {
-    fn default() -> Self {
-        Self {
-            default: Codec,
-            tunnel: None,
-        }
-    }
-}
-
-impl DisplayConfig {
-    #[must_use]
-    pub const fn codec(&self) -> Codec {
-        self.default
-    }
 }
 
 fn valid_tunnel_pair(pair: [u8; 2]) -> bool {

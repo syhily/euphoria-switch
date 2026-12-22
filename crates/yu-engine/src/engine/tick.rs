@@ -52,8 +52,6 @@ impl Engine {
 
         let sound_stats = self.drain_sound_stats();
         self.frame = self.frame.saturating_add(1);
-        let events = self.vm.as_mut().expect("vm checked above").take_events();
-        self.events_drained += events.len() as u64;
 
         let skip_frame = self.vm.as_mut().expect("vm checked above").take_skip();
         let text_frame = self.collect_text_frame();

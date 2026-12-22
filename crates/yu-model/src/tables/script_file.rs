@@ -11,7 +11,6 @@ pub struct ScriptFile {
     pub(super) first_window: Vec<usize>,
     pub(super) pool: Vec<u8>,
     pub(super) part4: Vec<u8>,
-    pub(super) window_offsets: Vec<u32>,
 }
 
 impl ScriptFile {
@@ -57,9 +56,6 @@ impl ScriptFile {
             .iter()
             .map(|bytes| WindowRec::from_bytes(bytes))
             .collect();
-        let mut window_offsets: Vec<u32> = windows.iter().map(|w| w.offset).collect();
-        window_offsets.sort_unstable();
-        window_offsets.dedup();
         let mut pool = segs.args_data;
         pool.extend_from_slice(&segs.line_numbers);
         Self {
@@ -70,7 +66,6 @@ impl ScriptFile {
             first_window,
             pool,
             part4: segs.line_numbers,
-            window_offsets,
         }
     }
 
@@ -98,25 +93,6 @@ impl ScriptFile {
         let start = w.offset as usize;
         let end = start.checked_add(w.length as usize)?;
         self.pool.get(start..end)
-    }
-
-    pub fn window_payload_with_tail(&self, w: &WindowRec) -> Option<(&[u8], &[u8])> {
-        let start = w.offset as usize;
-        let end = start.checked_add(w.length as usize)?;
-        let window = self.pool.get(start..end)?;
-        let next = self
-            .next_window_offset(start)
-            .unwrap_or(self.pool.len())
-            .min(self.pool.len());
-        let tail = self.pool.get(end..next.max(end))?;
-        Some((window, tail))
-    }
-
-    pub(super) fn next_window_offset(&self, start: usize) -> Option<usize> {
-        let index = self
-            .window_offsets
-            .partition_point(|&offset| (offset as usize) <= start);
-        self.window_offsets.get(index).map(|&offset| offset as usize)
     }
 
     pub fn part4(&self) -> &[u8] {

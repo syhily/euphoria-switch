@@ -3,7 +3,6 @@ use std::borrow::Cow;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 
-use crate::Codec;
 use crate::code;
 use crate::script::yscm::CommandTable;
 use crate::script::ystb::DecodedScript;
@@ -15,13 +14,7 @@ use crate::script::ystb::collect_label_refs;
 use crate::script::ystb::limit;
 use crate::script::ystb::segments::Segments;
 
-pub fn decode(
-    segs: &Segments,
-    script_id: u32,
-    table: &CommandTable,
-    codec: Codec,
-    origin: &[u8],
-) -> Result<DecodedScript, Diag> {
+pub fn decode(segs: &Segments, script_id: u32, table: &CommandTable, origin: &[u8]) -> Result<DecodedScript, Diag> {
     let count = usize::try_from(segs.count).map_err(|_| limit(origin, 8, "count"))?;
     let inst_bytes = count.checked_mul(4).ok_or_else(|| limit(origin, 8, "count × 4"))?;
     if inst_bytes > segs.inst.len() {
@@ -82,7 +75,6 @@ pub fn decode(
             LabelRefContext {
                 group_index: u32::try_from(index).unwrap_or(u32::MAX),
                 args_data: &segs.args_data,
-                codec,
                 origin,
                 labels: &mut labels,
             },

@@ -12,20 +12,16 @@ use yu_devtools::translation::encode_text;
 use yu_devtools::translation::valid_tunnel_pair;
 use yu_engine::SCRIPT_KEY;
 use yu_engine::project::Project;
-use yu_format::Codec;
 use yu_format::json;
 use yu_format::json::Value;
 use yu_format::text::TunnelTable;
 use yu_vm::translation::yusub::Yusub;
 
 fn call_bytes(table: &mut yu_vm::translation::TranslationTable, pc: u32, arg: u32) -> Vec<u8> {
-    table
-        .lookup_call(121, pc)
-        .unwrap()
-        .into_iter()
-        .find(|entry| entry.arg == arg)
-        .map(|entry| entry.bytes)
-        .unwrap()
+    match table.translate_call_arg(121, pc, arg, yu_model::value::Value::Str(b"<sentinel>".to_vec())) {
+        yu_model::value::Value::Str(bytes) if bytes != b"<sentinel>" => bytes,
+        _ => Vec::new(),
+    }
 }
 
 #[test]
@@ -39,29 +35,29 @@ fn characters_v2_separate_match_and_name_strings() {
             ]}"#,
     )
     .unwrap();
-    let source = yu_vfs::MemSource::new(yu_format::Codec);
+    let source = yu_vfs::MemSource::new();
     let mut loaded = compile(&document, "test", &source, [0; 4], false).unwrap();
     assert_eq!(
         call_bytes(&mut loaded.table, 4, 0),
-        Codec.encode(" ？？？／恵輔 ", b"test").unwrap()
+        yu_format::codec::encode(" ？？？／恵輔 ", b"test").unwrap()
     );
     assert_eq!(
         call_bytes(&mut loaded.table, 4, 1),
-        Codec.encode(" ？？？ ", b"test").unwrap()
+        yu_format::codec::encode(" ？？？ ", b"test").unwrap()
     );
     assert_eq!(
         call_bytes(&mut loaded.table, 5, 1),
-        Codec.encode("千尋", b"test").unwrap()
+        yu_format::codec::encode("千尋", b"test").unwrap()
     );
 
     let mut loaded = compile(&document, "test", &source, [0; 4], true).unwrap();
     assert_eq!(
         call_bytes(&mut loaded.table, 4, 1),
-        Codec.encode("恵輔", b"test").unwrap()
+        yu_format::codec::encode("恵輔", b"test").unwrap()
     );
     assert_eq!(
         call_bytes(&mut loaded.table, 5, 1),
-        Codec.encode("葉", b"test").unwrap()
+        yu_format::codec::encode("葉", b"test").unwrap()
     );
 }
 
@@ -74,11 +70,11 @@ fn legacy_v1_character_translation_maps_display_to_match() {
             ]}"#,
     )
     .unwrap();
-    let source = yu_vfs::MemSource::new(yu_format::Codec);
+    let source = yu_vfs::MemSource::new();
     let mut loaded = compile(&document, "test", &source, [0; 4], false).unwrap();
     assert_eq!(
         call_bytes(&mut loaded.table, 4, 0),
-        Codec.encode("？？？／恵輔", b"test").unwrap()
+        yu_format::codec::encode("？？？／恵輔", b"test").unwrap()
     );
 }
 
@@ -88,11 +84,11 @@ fn load_keeps_two_segment_prefix_and_ruby_verbatim() {
         r#"{"schema":"yuris-translate-1","text":[{"key":"word:s1:pc2","line":1,"pc":2,"script_id":1,"source":"word","translation":"？？？／恵輔「≪専制／せんせい≫……」","unit":0}]}"#,
     )
     .unwrap();
-    let source = yu_vfs::MemSource::new(yu_format::Codec);
+    let source = yu_vfs::MemSource::new();
     let mut loaded = compile(&document, "test", &source, [0; 4], false).unwrap();
     assert_eq!(
         loaded.table.lookup_word(1, 2).unwrap(),
-        Codec.encode("？？？／恵輔「≪専制／せんせい≫……」", b"test").unwrap()
+        yu_format::codec::encode("？？？／恵輔「≪専制／せんせい≫……」", b"test").unwrap()
     );
 }
 
@@ -164,7 +160,6 @@ fn yusub_roundtrip_preserves_compiled_translation_and_tunnel() {
     .to_bytes()
     .unwrap();
     let mut decoded = Yusub::from_bytes(&encoded).unwrap();
-    assert_eq!(decoded.display.default, Codec);
     assert_eq!(
         decoded.display.tunnel.as_ref().map(TunnelTable::digest),
         expected_tunnel_digest
@@ -176,7 +171,7 @@ fn yusub_roundtrip_preserves_compiled_translation_and_tunnel() {
 
     let name_arg = call_bytes(&mut decoded.table, 5, 1);
     let tunnel = decoded.display.tunnel.as_ref().unwrap();
-    let (chars, invalid) = yu_format::text::TextCodec::with_tunnel(Codec, tunnel).decode_lossy(&name_arg);
+    let (chars, invalid) = yu_format::text::TextCodec::with_tunnel(tunnel).decode_lossy(&name_arg);
     assert_eq!(invalid, 0);
     assert_eq!(chars.into_iter().collect::<String>(), "？？？");
 }

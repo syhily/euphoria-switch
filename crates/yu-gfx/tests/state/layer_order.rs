@@ -13,6 +13,7 @@ use yu_model::value::Value;
 use yu_test_support::evidence;
 
 use crate::support::add;
+use crate::support::apply_cg_named_test;
 use crate::support::screen_layer_ids;
 use crate::support::state;
 
@@ -182,20 +183,35 @@ fn cg_z_update_reinserts_at_tail_of_target_z_bucket() {
             add(&mut state, &name, 256, z);
         }
         assert_eq!(screen_layer_ids(&state.frame()), names(&order("before_reinsert")));
-        state.apply_cg_resolved(b"A", None, &[(std::rc::Rc::from("Z"), EngineValue::Int(20), false)]);
+        apply_cg_named_test(
+            &mut state,
+            b"A",
+            None,
+            &[(std::rc::Rc::from("Z"), EngineValue::Int(20), false)],
+        );
         assert_eq!(
             screen_layer_ids(&state.frame()),
             names(&order("after_z_change_to_20")),
             "moving A into Z=20 places it at the tail, matching 0x429ecc -> 0x457c44"
         );
-        state.apply_cg_resolved(b"B", None, &[(std::rc::Rc::from("Z"), EngineValue::Int(20), false)]);
+        apply_cg_named_test(
+            &mut state,
+            b"B",
+            None,
+            &[(std::rc::Rc::from("Z"), EngineValue::Int(20), false)],
+        );
         assert_eq!(
             screen_layer_ids(&state.frame()),
             names(&order("after_same_z_reassign")),
             "re-assigning B to its existing Z=20 moves it to the tail"
         );
         let before = state.frame();
-        state.apply_cg_resolved(b"B", None, &[(std::rc::Rc::from("Z"), EngineValue::Int(20), false)]);
+        apply_cg_named_test(
+            &mut state,
+            b"B",
+            None,
+            &[(std::rc::Rc::from("Z"), EngineValue::Int(20), false)],
+        );
         let after = state.frame();
         assert!(
             before.same_output(&after),

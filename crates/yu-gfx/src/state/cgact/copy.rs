@@ -158,13 +158,6 @@ impl GfxState {
         if !texture_copy {
             self.reclaim_glyph_chain(dest);
             if let Some(surface) = frozen {
-                #[cfg(feature = "capture-probe")]
-                if let Some((watched, slot)) = self.screen_probe.get_mut()
-                    && watched == dest
-                    && slot.is_none()
-                {
-                    *slot = Some(surface.clone());
-                }
                 self.glyph_chains.remove(dest);
                 self.prune_rebound_image_ops(dest, false);
                 self.frozen_pixels.insert(

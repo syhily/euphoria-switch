@@ -80,15 +80,6 @@ impl GfxState {
         self.apply_cg_resolved_with_compound(id, None, &params, &compound);
     }
 
-    pub fn apply_cg_resolved(
-        &mut self,
-        id: &[u8],
-        idno: Option<i64>,
-        params: &[(std::rc::Rc<str>, EngineValue, bool)],
-    ) {
-        self.apply_cg_resolved_with_compound(id, idno, params, &[]);
-    }
-
     pub(crate) fn apply_cg_resolved_with_compound(
         &mut self,
         id: &[u8],

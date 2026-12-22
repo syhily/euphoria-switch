@@ -104,13 +104,13 @@ pub fn scan_literal_term(window: &[u8], tail: &[u8], start: usize, term: u8, lim
             index += 1;
             continue;
         }
-        if yu_format::Codec.is_lead(byte) {
+        if yu_format::codec::is_lead(byte) {
             let next = if index + 1 < window.len() {
                 Some(window[index + 1])
             } else {
                 tail.get(index + 1 - window.len()).copied()
             };
-            if next.is_some_and(|trail| yu_format::Codec.is_trail(trail)) {
+            if next.is_some_and(yu_format::codec::is_trail) {
                 index += 2;
                 continue;
             }

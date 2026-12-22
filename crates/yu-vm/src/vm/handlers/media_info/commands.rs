@@ -74,7 +74,7 @@ impl Vm {
     }
 
     pub(crate) fn open_asset(&self, path: &[u8]) -> Option<Vec<u8>> {
-        let lookup = yu_vfs::LookupKey::new(path, yu_format::Codec).ok()?;
+        let lookup = yu_vfs::LookupKey::new(path).ok()?;
         match self.src.open(&lookup) {
             Ok(bytes) => Some(bytes),
             Err(_) => self.aux.as_ref().and_then(|aux| aux.open(&lookup).ok()),
@@ -82,7 +82,7 @@ impl Vm {
     }
 
     pub(crate) fn open_asset_prefix(&self, path: &[u8], max: usize) -> Option<Vec<u8>> {
-        let lookup = yu_vfs::LookupKey::new(path, yu_format::Codec).ok()?;
+        let lookup = yu_vfs::LookupKey::new(path).ok()?;
         match self.src.open_prefix(&lookup, max) {
             Ok(bytes) => Some(bytes),
             Err(_) => self.aux.as_ref().and_then(|aux| aux.open_prefix(&lookup, max).ok()),

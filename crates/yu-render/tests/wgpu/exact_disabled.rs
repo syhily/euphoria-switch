@@ -2,7 +2,6 @@
 
 use std::rc::Rc;
 
-use yu_format::Codec;
 use yu_gfx::BlendMode;
 use yu_gfx::LayerId;
 use yu_gfx::PassTarget;
@@ -20,7 +19,7 @@ fn render_one(exact_compute: bool) -> Option<Vec<u8>> {
         return None;
     }
     let ctx = yu_render::wgpu::test_gpu_context().expect("gpu adapter available");
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     let width = 64u32;
     let height = 64u32;
     let rgba = vec![220u8, 80, 40, 255]

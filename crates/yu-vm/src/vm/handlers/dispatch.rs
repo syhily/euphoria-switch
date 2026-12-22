@@ -20,20 +20,6 @@ impl Vm {
         }
     }
 
-    pub(crate) fn domain_uses_generic_args(&self, kind: HandlerKind, cmd: &Cmd) -> bool {
-        let HandlerKind::Domain(domain) = kind else {
-            return false;
-        };
-        match domain {
-            Domain::System if matches!(cmd.name.as_str(), "INPUT" | "MOUSE" | "SYSTEM") => false,
-            Domain::Sound if cmd.name == "SOUNDINFO" && self.sound_host.is_some() => false,
-            Domain::Save if self.save_host.is_some() && matches!(cmd.name.as_str(), "SAVE" | "LOAD" | "SAVEEND") => {
-                false
-            }
-            _ => true,
-        }
-    }
-
     pub(crate) fn dispatch(
         &mut self,
         st: &mut ExecState,
@@ -45,23 +31,7 @@ impl Vm {
             .get(cmd.opcode as usize)
             .copied()
             .unwrap_or(HandlerKind::Unknown);
-
-        let reuse_for_domain = self.domain_uses_generic_args(kind, cmd);
-        let mut domain_args: Option<Vec<ArgValue>> = None;
-        if self.record_events {
-            let args = self.eval_arg_windows(st, cmd);
-            let for_command = if reuse_for_domain {
-                domain_args = Some(args.clone());
-                args
-            } else {
-                args
-            };
-            self.record_command(st, cmd, for_command);
-        } else {
-            self.record_command(st, cmd, Vec::new());
-        }
-
-        self.invoke_handler(kind, st, task, cmd, domain_args)
+        self.invoke_handler(kind, st, task, cmd, None)
     }
 
     #[inline(always)]
@@ -71,7 +41,7 @@ impl Vm {
         st: &mut ExecState,
         task: &mut crate::task::TaskNode,
         cmd: &Cmd,
-        mut domain_args: Option<Vec<ArgValue>>,
+        _domain_args: Option<Vec<ArgValue>>,
     ) -> Result<StepOutcome, VmError> {
         match kind {
             HandlerKind::Gosub => self.op_gosub(st, cmd),
@@ -178,14 +148,13 @@ impl Vm {
                 }
 
                 if domain == Domain::Graphics && cmd.name == "FONT" {
-                    let args = domain_args.take().unwrap_or_else(|| self.eval_arg_windows(st, cmd));
+                    let args = self.eval_arg_windows(st, cmd);
                     self.apply_text_font(cmd, &args);
                     self.emit_domain_borrowed(domain, &cmd.name, args);
                     return Ok(StepOutcome::Continue);
                 }
 
-                if domain_args.is_none()
-                    && !self.record_events
+                if true
                     && (matches!(domain, Domain::Graphics | Domain::Window | Domain::Menu)
                         || (domain == Domain::System
                             && matches!(cmd.name.as_str(), "SYSTEM" | "MOUSE" | "INPUT" | "TRAY")))
@@ -202,7 +171,7 @@ impl Vm {
                     return Ok(StepOutcome::Continue);
                 }
 
-                let args = domain_args.take().unwrap_or_else(|| self.eval_arg_windows(st, cmd));
+                let args = self.eval_arg_windows(st, cmd);
                 if domain == Domain::Graphics && cmd.name == "CG" {
                     self.note_cg_asset_size(cmd, &args);
                 }

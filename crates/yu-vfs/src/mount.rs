@@ -1,5 +1,4 @@
 use yu_diag::Diag;
-use yu_format::Codec;
 
 use crate::DataSource;
 use crate::Entry;
@@ -24,16 +23,12 @@ impl std::ops::Deref for MountSource {
 }
 
 pub struct Mount {
-    codec: Codec,
     sources: Vec<MountSource>,
 }
 
 impl Mount {
-    pub fn new(codec: Codec) -> Self {
-        Self {
-            codec,
-            sources: Vec::new(),
-        }
+    pub fn new() -> Self {
+        Self { sources: Vec::new() }
     }
 
     pub fn push(&mut self, source: Box<dyn DataSource>) {
@@ -44,28 +39,24 @@ impl Mount {
         self.sources.push(MountSource::Shared(source));
     }
 
-    pub fn codec(&self) -> Codec {
-        self.codec
-    }
-
     pub fn is_empty(&self) -> bool {
         self.sources.is_empty()
     }
 
     pub fn open_path(&self, raw: &[u8]) -> Result<Vec<u8>, Diag> {
-        let key = LookupKey::new(raw, self.codec)?;
+        let key = LookupKey::new(raw)?;
         DataSource::open(self, &key)
     }
 
     pub fn exists_path(&self, raw: &[u8]) -> bool {
-        match LookupKey::new(raw, self.codec) {
+        match LookupKey::new(raw) {
             Ok(key) => DataSource::exists(self, &key),
             Err(_) => false,
         }
     }
 
     pub fn list_path(&self, raw: &[u8]) -> Result<Vec<Entry>, Diag> {
-        let key = LookupKey::new(raw, self.codec)?;
+        let key = LookupKey::new(raw)?;
         DataSource::list(self, &key)
     }
 }
@@ -158,5 +149,11 @@ impl DataSource for Mount {
 
     fn source_name(&self) -> &str {
         "mount"
+    }
+}
+
+impl Default for Mount {
+    fn default() -> Self {
+        Self::new()
     }
 }

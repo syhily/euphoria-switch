@@ -24,14 +24,12 @@ cargo test --workspace --tests
 tools/run-tests.sh         # default mode (fmt, clippy incl. yu-render feature matrix, tests on profile fast)
 ```
 
-`tools/run-tests.sh` modes (`tools/run-tests.sh [default|quick|gpu|aot]`):
+`tools/run-tests.sh` modes (`tools/run-tests.sh [default|gpu|aot]`):
 `default` runs `bash tools/rust-lints.sh all` (root workspace plus host-native `macos/` or `windows/`
 clippy and feature matrix) and `cargo test --workspace --tests --profile fast --locked --no-fail-fast`;
-`quick` runs workspace tests with
-`YU_MATRIX_TIER=quick`; `gpu` runs `yu-render --test wgpu` and `yu-engine --test capture gpu_`;
-`aot` builds a synthetic AOT game via `aot-fixture` into `target/aot-fixture-game`, generates native code
-into `target/yu-native.rs`, and runs clippy (`yu-vm`, `yu-model`, `yu-engine`) and `yu-vm` tests with
-`YU_AOT_RS` set.
+`gpu` runs `yu-render --test wgpu` on the host; `aot` builds a synthetic AOT game via `aot-fixture` into
+`target/aot-fixture-game`, generates native code into `target/yu-native.rs`, and runs clippy (`yu-vm`,
+`yu-model`, `yu-engine`) and `yu-vm` tests with `YU_AOT_RS` set.
 
 `--tests` skips doctests and runs the package test targets, including every integration test under
 `crates/<crate>/tests/` (plus the library test target, which is empty when `src/` has no `#[cfg(test)]`
@@ -65,30 +63,6 @@ YU_AOT_RS="$PWD/target/yu-native.rs" cargo test --locked -p yu-vm --tests --no-f
 `yu-render` backend tests are gated on features (`backend-soft`, `backend-wgpu`; CI runs clippy across all
 four feature combinations of `backend-soft`/`backend-wgpu`):
 `cargo test -p yu-render --features backend-soft,backend-wgpu`.
-
-### Game-data smoke tests
-
-Ignored smoke tests live in `crates/yu-devtools/tests/`. Their hardware prerequisites differ by target:
-`normal_runtime_parity` (`tests/normal_runtime_parity/main.rs` grouping `controls.rs`, `emergency.rs`,
-`navigation.rs`, `save_load.rs`) boots without a wgpu device and needs local game data only; `save_roundtrip`
-needs local game data and a Metal or GL/Vulkan adapter (AOT optional); `resource_lifecycle` has both
-GPU-only and AOT+GPU cases and reads RSS via `ps` in its cycle cases:
-
-```bash
-cargo run --locked -p yu-vm --bin yu-aot -- game target/yu-native.rs
-export YU_AOT_RS="$PWD/target/yu-native.rs"
-cargo test --profile fast --locked -p yu-devtools --test save_roundtrip -- --ignored --test-threads=1
-cargo test --profile fast --locked -p yu-devtools --test resource_lifecycle -- --ignored --test-threads=1
-cargo test --profile fast --locked -p yu-devtools --test normal_runtime_parity -- --ignored --test-threads=1
-```
-
-`save_roundtrip` checks thumbnail capture against the scene frozen when the save menu opens, restarts
-the engine, and verifies loading the first player slot and resuming. After packaging a bundled NSP, pass
-`YU_SMOKE_GAME=target/nsp/romfs/game` (absolute, or relative to the repository root;
-`yu_test_support::game_root` also accepts `sdmc:`/`romfs:`-style absolute paths and asserts `pac/bn.ypf`
-exists) to run these tests against the staged RomFS and packed translations. Without `YU_SMOKE_GAME`,
-they use `game/`. Saves go to `target/normal-runtime-<case>-<pid>` or temp directories under `target/`;
-tests sharing a scenario save directory must not run concurrently (`--test-threads=1`).
 
 ### Pre-commit hooks
 
@@ -137,33 +111,29 @@ staged content.
 
 All tests live in `tests/` (`crates/<crate>/tests/`, and `switch/tests/`, `macos/tests/`, `windows/tests/`
 for those packages), never in `src/` `#[cfg(test)]` modules. Private or `pub(crate)` internals are
-exercised indirectly through public APIs from `tests/`, using shared helpers in the test tree or
-test-only helpers behind an explicit feature (such as `yu-gfx`'s `capture-probe`); never widen a
+exercised indirectly through public APIs from `tests/`, using shared helpers in the test tree
+or `yu-test-support` helpers in the test tree; never widen a
 private item to `pub` or use `#[doc(hidden)] pub` hooks just to expose them to integration tests.
 Cargo integration-test targets are either a flat top-level
 `tests/<name>.rs` file or a directory entry `tests/<name>/main.rs` producing one test crate named `<name>`
 (Cargo also honors explicit `[[test]]` paths):
 
 - A flat test target is `tests/<name>.rs`, e.g. `crates/yu-gfx/tests/path.rs` or
-  `crates/yu-devtools/tests/save_roundtrip.rs`. Child modules declared with `mod child;` in
+  `crates/yu-devtools/tests/translation.rs`. Child modules declared with `mod child;` in
   `tests/<name>.rs` live in `tests/<name>/child.rs` (Rust module directory rules), never alongside it in
   top-level `tests/`.
 - A grouped test target is `tests/<name>/main.rs` (Cargo target name = directory name), with child
   modules in sibling `.rs` files or subdirectories. For example `crates/yu-engine/tests/capture/main.rs`
-  defines the `capture` target (`mod matrix;` in `tests/capture/main.rs` resolves to
-  `tests/capture/matrix.rs`, which declares `mod explore;` resolving to `tests/capture/matrix/explore.rs`),
-  so test paths are `matrix::explore::explore`, `matrix::combos::all_ordered_pairs_and_triples`,
-  `matrix::soak::continuous`, `matrix::sequences::replay_seed`.
-- Test files in the same target are submodules of `main.rs` (or of a child module such as `matrix.rs`),
-  never standalone test targets. Shared fixtures and helpers live in a non-test submodule such as
+  defines the `capture` target (`mod glyph_copy;` resolves to `tests/capture/glyph_copy.rs`).
+- Test files in the same target are submodules of `main.rs` (or of a child module), never standalone
+  test targets. Shared fixtures and helpers live in a non-test submodule such as
   `support.rs`/`fixtures.rs` or in `main.rs` (`pub(crate) use` where needed).
 - Subdirectories without a `main.rs` (such as `crates/yu-render/tests/soft/imageop/` reached through
-  `tests/soft/imageop.rs` from `soft/main.rs`, or `tests/capture/matrix/` inside `tests/capture/matrix.rs`)
-  are compiled as submodules of their parent module, not as separate Cargo targets.
+  `tests/soft/imageop.rs` from `soft/main.rs`) are compiled as submodules of their parent module, not
+  as separate Cargo targets.
 - Every top-level entry file (`tests/<name>.rs` or `tests/<name>/main.rs`) is its own integration test
   crate, compiled against the library built without `cfg(test)`. Items under test are `pub` and test-only
-  helpers live in the test tree (or behind an explicit feature like `yu-gfx`'s `capture-probe`, which
-  `yu-devtools` enables as a dependency feature).
+  helpers live in the test tree or `yu-test-support`.
 
 `yu-test-support` provides `evidence!("name.flat.tsv")` (reads `reverse/evidence/` via
 `$crate::evidence::rows`), `evidence_json!`, `repo_str!`, `repo_bytes!`, `repo_json!`,
@@ -216,7 +186,7 @@ are exempt; target-specific Horizon dependencies are included below):
 | 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu`; bins `shader-dksh`/`shader-dksh-check`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-test-support`, `yu-vfs`; bins `yu-aot` and `aot-fixture`) |
 | 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-soft,backend-wgpu`, `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`) |
 | 6 | `yu-host` (`yu-engine`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-sound`; pure platform-neutral helpers only) |
-| 7 | `yu-devtools` (`yu-diag`, `yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-translate`, `yu-vfs`, `yu-vm`; offline scenario/unpack export lives in `yu_devtools::export` with `yu-export` and `yu-unpack` bins; `yu-gfx` with `capture-probe` and `yu-test-support` are dev-dependencies) |
+| 7 | `yu-devtools` (`yu-diag`, `yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-translate`, `yu-vfs`, `yu-vm`; offline scenario/unpack export lives in `yu_devtools::export` with `yu-export` and `yu-unpack` bins; `yu-gfx` and `yu-test-support` are dev-dependencies) |
 
 The `shader-dksh` binary in `yu-render` (`shader-compiler` feature) compiles pipeline stages to DKSH via
 libuam and is run by `switch/uam/docker-build.sh` into `switch/shaders/`. The Switch platform package

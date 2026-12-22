@@ -1,6 +1,5 @@
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
-use yu_format::Codec;
 use yu_gfx::ImageFormat;
 use yu_vfs::DataSource;
 
@@ -16,7 +15,6 @@ use crate::core::tuning::RenderTuning;
 type TrimBounds = FxHashMap<Vec<u8>, FxHashMap<i64, Option<(u32, u32, u32, u32)>>>;
 pub struct TextureStore {
     pub(super) source: std::sync::Arc<dyn DataSource>,
-    pub(super) codec: Codec,
     pub(super) probe_order: Vec<ImageFormat>,
     pub(super) cache: FxHashMap<CacheKey, Entry>,
     pub(super) resident_assets: yu_gfx::ResidentAssets,
@@ -49,15 +47,10 @@ pub struct TextureStore {
 }
 
 impl TextureStore {
-    pub fn new(source: Box<dyn DataSource>, codec: Codec, probe_order: Vec<ImageFormat>) -> Self {
-        Self::new_with_tuning(source, codec, probe_order, RenderTuning::default())
+    pub fn new(source: Box<dyn DataSource>, probe_order: Vec<ImageFormat>) -> Self {
+        Self::new_with_tuning(source, probe_order, RenderTuning::default())
     }
-    pub fn new_with_tuning(
-        source: Box<dyn DataSource>,
-        codec: Codec,
-        probe_order: Vec<ImageFormat>,
-        tuning: RenderTuning,
-    ) -> Self {
+    pub fn new_with_tuning(source: Box<dyn DataSource>, probe_order: Vec<ImageFormat>, tuning: RenderTuning) -> Self {
         let source: std::sync::Arc<dyn DataSource> = std::sync::Arc::from(source);
         let prefetch = if tuning.prefetch {
             match Self::spawn_prefetch_worker(std::sync::Arc::clone(&source), tuning) {
@@ -75,7 +68,6 @@ impl TextureStore {
         };
         Self {
             source,
-            codec,
             probe_order,
             cache: FxHashMap::default(),
             resident_assets: Default::default(),

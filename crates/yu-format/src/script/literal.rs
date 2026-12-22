@@ -1,5 +1,3 @@
-use crate::Codec;
-
 #[derive(Clone, Copy, Debug)]
 pub struct Replacement<'a> {
     pub segment: u32,
@@ -30,24 +28,24 @@ impl std::fmt::Display for RewriteError {
 
 impl std::error::Error for RewriteError {}
 
-fn step(codec: Codec, bytes: &[u8], at: usize) -> usize {
+fn step(bytes: &[u8], at: usize) -> usize {
     if at >= bytes.len() {
         return 1;
     }
     if bytes[at] < 0x80 {
         1
     } else {
-        codec.char_len_at(bytes, at).max(1)
+        crate::codec::char_len_at(bytes, at).max(1)
     }
 }
 
-fn quoted_spans(codec: Codec, content: &[u8]) -> Result<Vec<(usize, usize)>, RewriteError> {
+fn quoted_spans(content: &[u8]) -> Result<Vec<(usize, usize)>, RewriteError> {
     let mut spans = Vec::new();
     let mut i = 0usize;
     while i < content.len() {
         let byte = content[i];
         if !matches!(byte, b'"' | b'`' | b'\'') {
-            i += step(codec, content, i);
+            i += step(content, i);
             continue;
         }
         let start = i + 1;
@@ -66,7 +64,7 @@ fn quoted_spans(codec: Codec, content: &[u8]) -> Result<Vec<(usize, usize)>, Rew
                 closed = Some(j);
                 break;
             }
-            j += step(codec, content, j);
+            j += step(content, j);
         }
         let Some(end) = closed else {
             return Err(RewriteError::Malformed);
@@ -77,11 +75,11 @@ fn quoted_spans(codec: Codec, content: &[u8]) -> Result<Vec<(usize, usize)>, Rew
     Ok(spans)
 }
 
-fn escape(codec: Codec, bytes: &[u8], quote: u8) -> Vec<u8> {
+fn escape(bytes: &[u8], quote: u8) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len() + 4);
     let mut at = 0usize;
     while at < bytes.len() {
-        let width = step(codec, bytes, at).min(bytes.len() - at);
+        let width = step(bytes, at).min(bytes.len() - at);
         if width == 1 && (bytes[at] == quote || bytes[at] == b'\\') {
             out.push(b'\\');
         }
@@ -92,7 +90,7 @@ fn escape(codec: Codec, bytes: &[u8], quote: u8) -> Vec<u8> {
 }
 
 #[must_use]
-pub fn segments(payload: &[u8], codec: Codec) -> Vec<(u32, &[u8])> {
+pub fn segments(payload: &[u8]) -> Vec<(u32, &[u8])> {
     let mut out = Vec::new();
     let mut pos = 0usize;
     let mut segment = 0u32;
@@ -104,7 +102,7 @@ pub fn segments(payload: &[u8], codec: Codec) -> Vec<(u32, &[u8])> {
             break;
         }
         if op == 0x4d
-            && let Ok(spans) = quoted_spans(codec, &payload[pos + 3..end])
+            && let Ok(spans) = quoted_spans(&payload[pos + 3..end])
         {
             for (start, quote_end) in spans {
                 out.push((segment, &payload[pos + 3 + start..pos + 3 + quote_end]));
@@ -116,11 +114,7 @@ pub fn segments(payload: &[u8], codec: Codec) -> Vec<(u32, &[u8])> {
     out
 }
 
-pub fn rewrite_payload(
-    codec: Codec,
-    payload: &[u8],
-    replacements: &[Replacement<'_>],
-) -> Result<Rewrite, RewriteError> {
+pub fn rewrite_payload(payload: &[u8], replacements: &[Replacement<'_>]) -> Result<Rewrite, RewriteError> {
     let mut out = Vec::with_capacity(payload.len() + 16);
     let mut pos = 0usize;
     let mut segment = 0u32;
@@ -142,7 +136,7 @@ pub fn rewrite_payload(
             continue;
         }
         let content = &payload[pos + 3..end];
-        let spans = quoted_spans(codec, content)?;
+        let spans = quoted_spans(content)?;
         let mut rewritten = Vec::with_capacity(content.len() + 16);
         let mut cursor = 0usize;
         for (start, quote_end) in spans {
@@ -155,7 +149,7 @@ pub fn rewrite_payload(
             if let Some((index, replacement)) = replacement {
                 used[index] = true;
                 applied += 1;
-                rewritten.extend_from_slice(&escape(codec, replacement.bytes, quote));
+                rewritten.extend_from_slice(&escape(replacement.bytes, quote));
             } else {
                 rewritten.extend_from_slice(inner);
             }

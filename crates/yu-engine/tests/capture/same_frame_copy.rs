@@ -1,5 +1,4 @@
 use yu_engine::capture::GfxCapture;
-use yu_format::Codec;
 use yu_gfx::LayerCapture;
 use yu_gfx::Op;
 use yu_model::event::VmEvent;
@@ -18,8 +17,8 @@ use crate::solid_canvas::same_frame_copies;
 #[test]
 pub(super) fn same_frame_copy_freezes_each_paint_for_save_before_render() {
     let (gfx, _) = same_frame_copies(true);
-    let store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
-    let mut capture = GfxCapture::new(store, SharedMem::new(Codec));
+    let store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
+    let mut capture = GfxCapture::new(store, SharedMem::new());
     for (id, expected) in [
         (b"red".as_slice(), [255, 0, 0, 255]),
         (b"blue", [0, 0, 255, 255]),
@@ -117,7 +116,6 @@ pub(super) fn frozen_copy_chain_survives_self_copy_and_releases_dead_versions() 
         gfx.on_event(&ev);
     }
     assert!(gfx.frame().frozen_pixels.is_empty());
-    assert_eq!(gfx.snapshot_meta_len(), (0, 0));
 }
 
 #[test]
@@ -125,7 +123,7 @@ pub(super) fn same_frame_copy_freezes_each_paint_soft() {
     for recreate in [false, true] {
         let (gfx, [red, blue]) = same_frame_copies(recreate);
         let frame = gfx.frame();
-        let mut renderer = SoftRenderer::new(TextureStore::new(Box::new(MemSource::new(Codec)), Codec, vec![]));
+        let mut renderer = SoftRenderer::new(TextureStore::new(Box::new(MemSource::new()), vec![]));
         renderer.render_frame(&frame);
         assert_eq!(
             renderer.snapshot_surface(red).unwrap().rgba,
@@ -149,7 +147,7 @@ pub(super) fn same_frame_copy_freezes_each_paint_gpu() {
         let (gfx, [red, blue]) = same_frame_copies(recreate);
         let frame = gfx.frame();
         let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
-            TextureStore::new(Box::new(MemSource::new(Codec)), Codec, vec![]),
+            TextureStore::new(Box::new(MemSource::new()), vec![]),
             yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
         )
         .unwrap();

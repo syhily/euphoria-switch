@@ -12,7 +12,6 @@ pub use backend::Lifecycle;
 pub(super) use renderer::Renderer;
 pub use report::DiagReport;
 pub(super) use report::FrameDiagTotal;
-pub use report::FrameOpSummary;
 pub use report::FrameReport;
 pub(super) use report::MovieAudioDelta;
 pub(super) use report::Probe;
@@ -43,14 +42,8 @@ pub fn connect_command_text(state: &mut GfxState, composer: Rc<RefCell<yu_render
 #[derive(Clone, Debug)]
 pub struct EngineOptions {
     pub backend: Backend,
-    pub record_events: bool,
     pub fps: u32,
     pub local_time: Option<yu_model::clock::HostLocalTime>,
-    pub debug_mode: bool,
-    pub screen_color: u32,
-    pub dx_mode: u32,
-    pub os_sound: bool,
-    pub media_readonly: bool,
     pub save_root: Option<std::path::PathBuf>,
     pub gpu_context: Option<yu_render::wgpu::GpuContext>,
     pub font_bytes: Vec<std::sync::Arc<Vec<u8>>>,
@@ -72,14 +65,8 @@ impl Default for EngineOptions {
             tuning: yu_render::core::RenderTuning::default(),
             gpu_backend: GpuBackend::Auto,
             backend: Backend::Soft,
-            record_events: false,
             fps: 60,
             local_time: None,
-            debug_mode: false,
-            screen_color: 32,
-            dx_mode: 0,
-            os_sound: true,
-            media_readonly: false,
             save_root: None,
             gpu_context: None,
             font_bytes: Vec::new(),

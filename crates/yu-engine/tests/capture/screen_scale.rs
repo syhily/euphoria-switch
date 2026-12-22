@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use yu_format::Codec;
 use yu_gfx::CompositorFrame;
 use yu_render::soft::SoftRenderer;
 use yu_render::soft::Surface;
@@ -95,9 +94,9 @@ pub(super) fn gpu_screen_blend_pixels() {
                 let encoded = crate::blend_pixels::png(4, 1, &pixels.rgba, flag7e);
                 let frame = patch_frame(4, 1, file, mode, layer_alpha, yu_gfx::FilterMode::Point);
                 let make_store = || {
-                    let mut source = MemSource::new(Codec);
+                    let mut source = MemSource::new();
                     source.insert(file, encoded.clone()).unwrap();
-                    let mut store = TextureStore::new(Box::new(source), Codec, Vec::new());
+                    let mut store = TextureStore::new(Box::new(source), Vec::new());
                     store.resolve(file).unwrap();
                     store
                 };

@@ -14,6 +14,8 @@ use yu_model::tables::YscmTable;
 use yu_model::value::Value;
 use yu_test_support::evidence;
 
+use crate::support::apply_cg_named_test;
+
 #[test]
 fn cginfo_vectors_are_identical_on_the_game_build() {
     use yu_test_support::evidence::get;
@@ -80,7 +82,8 @@ fn cginfo_onmouse_accumulates_group_offset_checks_window_bounds_and_packs_rrggbb
         .unwrap(),
     );
     let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(100, 100)));
-    state.apply_cg_resolved(
+    apply_cg_named_test(
+        &mut state,
         b"G/",
         None,
         &[
@@ -91,7 +94,8 @@ fn cginfo_onmouse_accumulates_group_offset_checks_window_bounds_and_packs_rrggbb
             (std::rc::Rc::from("Z"), EngineValue::Int(5), false),
         ],
     );
-    state.apply_cg_resolved(
+    apply_cg_named_test(
+        &mut state,
         b"G/L",
         None,
         &[

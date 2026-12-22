@@ -4,7 +4,6 @@ use std::rc::Rc;
 use rustc_hash::FxHashMap;
 use yu_diag::Diag;
 use yu_format::text::DisplayConfig;
-use yu_model::event::VmEvent;
 use yu_model::input::InputBinding;
 use yu_model::input::InputState;
 use yu_model::value::Value;
@@ -13,8 +12,6 @@ use yu_model::value::VariableStore;
 use crate::task::Effect;
 use crate::task::Scheduler;
 use crate::task::TaskView;
-use crate::vm::AotStats;
-use crate::vm::CommandHits;
 use crate::vm::ExecState;
 use crate::vm::HostClock;
 use crate::vm::HostLocalTime;
@@ -42,7 +39,6 @@ pub struct Vm {
     pub(super) sound_host: Option<Box<dyn yu_model::event::SoundHost>>,
     pub(super) save_host: Option<Box<dyn yu_model::event::SaveHost>>,
     pub(super) registry_host: Option<Box<dyn yu_model::event::RegistryHost>>,
-    pub(super) events: Vec<VmEvent>,
     pub(super) diags: Vec<Diag>,
     pub(super) pending_effects: Vec<Effect>,
     pub(super) script_errors: Vec<String>,
@@ -57,21 +53,15 @@ pub struct Vm {
     pub(super) sys_count: u16,
     pub(super) text_total: i64,
     pub(super) screen: (u32, u32),
-    pub(super) debug_mode: bool,
     pub(super) argv: Vec<Vec<u8>>,
-    pub(super) screen_color: u32,
     pub(super) paths: HostPaths,
     pub(super) save_root: Option<std::path::PathBuf>,
     pub(super) system_root: Option<std::path::PathBuf>,
-    pub(super) media_readonly: bool,
-    pub(super) os_sound: bool,
-    pub(super) dx_mode: u32,
     pub(super) math3d_position_scale: f64,
     pub(super) window_init_pos: i64,
     pub(super) save_path_type: i64,
     pub(super) disk_free_bytes: Option<u64>,
     pub(super) rng: crate::rng::Mt19937,
-    pub(super) record_events: bool,
     pub(super) handler_of: Vec<crate::vm::handlers::HandlerKind>,
     pub(super) param_plans: Vec<Vec<(usize, yu_model::expr::ParamTy)>>,
     pub(super) param_names: Vec<Rc<[String]>>,
@@ -96,10 +86,7 @@ pub struct Vm {
     pub(super) window_exec_min: i64,
     pub(super) window_exec_close: i64,
     pub(super) window_exec_caption: i64,
-    pub(super) command_hits: CommandHits,
-    pub(super) unfused: bool,
     pub(super) fused_commands: Option<usize>,
-    pub(super) aot_stats: AotStats,
     #[cfg(yu_aot)]
     pub(super) archive_compatible: std::cell::OnceCell<bool>,
     pub(super) script_error_reported: bool,
@@ -111,8 +98,6 @@ pub struct Vm {
     pub(super) unimplemented_reported: std::collections::BTreeSet<String>,
     pub(super) aligned_stub_reported: std::collections::BTreeSet<String>,
     pub(super) taskinfo_type_reported: std::collections::BTreeSet<String>,
-    pub(super) event_capacity: usize,
-    pub(super) events_dropped: u64,
     pub(super) cur_script: u32,
     pub(super) cur_pc: u32,
     pub(crate) cur_task: String,

@@ -6,9 +6,7 @@ use crate::text::fixtures::misans_composer;
 use crate::text::fixtures::misans_source;
 
 fn cp932(text: &str) -> Vec<u8> {
-    yu_format::Codec
-        .encode(text, b"test font name")
-        .expect("test font name encodes")
+    yu_format::codec::encode(text, b"test font name").expect("test font name encodes")
 }
 
 #[test]

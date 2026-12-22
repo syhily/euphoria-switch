@@ -1,15 +1,14 @@
 use std::collections::BTreeSet;
 
-use yu_format::Codec;
 use yu_format::script::literal;
 use yu_format::text::TunnelTable;
 
 use crate::vm::Vm;
 
-fn encode_alias(text: &str, codec: Codec, tunnel: Option<&TunnelTable>) -> Option<Vec<u8>> {
+fn encode_alias(text: &str, tunnel: Option<&TunnelTable>) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(text.len());
     for ch in text.chars() {
-        if let Some(unit) = codec.encode_char(ch) {
+        if let Some(unit) = yu_format::codec::encode_char(ch) {
             if unit < 0x100 {
                 out.push(unit as u8);
             } else {
@@ -32,18 +31,14 @@ impl Vm {
         if replacement.trim().is_empty() || aliases.is_empty() {
             return Ok(0);
         }
-        let codec = yu_format::Codec;
         let tunnel = self.display.tunnel.as_ref();
-        let Some(encoded) = encode_alias(replacement, codec, tunnel) else {
+        let Some(encoded) = encode_alias(replacement, tunnel) else {
             return Err(format!(
                 "default family {replacement:?} is not encodable in script codec {}",
-                codec.as_str()
+                "cp932"
             ));
         };
-        let alias_keys: BTreeSet<Vec<u8>> = aliases
-            .iter()
-            .filter_map(|alias| encode_alias(alias, codec, tunnel))
-            .collect();
+        let alias_keys: BTreeSet<Vec<u8>> = aliases.iter().filter_map(|alias| encode_alias(alias, tunnel)).collect();
         if alias_keys.is_empty() || alias_keys.iter().all(|key| *key == encoded) {
             return Ok(0);
         }
@@ -76,7 +71,7 @@ impl Vm {
                     let Some(payload) = script.window_payload(window) else {
                         continue;
                     };
-                    for (segment, text) in literal::segments(payload, codec) {
+                    for (segment, text) in literal::segments(payload) {
                         if alias_keys.contains(text) && text != encoded.as_slice() {
                             site.push((
                                 u16::try_from(window_index).unwrap_or(u16::MAX),

@@ -16,13 +16,15 @@ use yu_test_support::evidence::nested_u8;
 use crate::p3_support::layer_path;
 use crate::p3_support::state;
 use crate::p3_support::table;
+use crate::support::apply_cg_named_test;
 
 fn name(text: &str) -> std::rc::Rc<str> {
     std::rc::Rc::from(text)
 }
 
 fn cg(state: &mut GfxState, id: &[u8], params: &[(&str, EngineValue)]) {
-    state.apply_cg_resolved(
+    apply_cg_named_test(
+        state,
         id,
         None,
         &params

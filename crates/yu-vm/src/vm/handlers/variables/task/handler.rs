@@ -1,7 +1,6 @@
 use yu_diag::Boundary;
 use yu_model::code;
 use yu_model::diag;
-use yu_model::event::VmEvent;
 use yu_model::value::Value;
 
 use crate::task::Effect;
@@ -163,14 +162,6 @@ impl Vm {
                     }
                     self.exec.insert(seed.id.clone(), Box::new(fresh));
                 }
-                self.emit(VmEvent::TaskSpawn {
-                    frame: self.frame(),
-                    id: seed.id.clone(),
-                    script: seed.script_id,
-                    pc: seed.pc,
-                    enabled,
-                    main: false,
-                });
                 self.push_effect(Effect::SpawnTask(seed));
             }
             None => {

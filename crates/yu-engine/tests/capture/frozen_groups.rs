@@ -1,5 +1,4 @@
 use yu_engine::capture::GfxCapture;
-use yu_format::Codec;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 use yu_gfx::GfxConfig;
@@ -60,7 +59,7 @@ pub(super) fn rectpaint_coordinates_clamp_to_last_source_pixel() {
     ] {
         gfx.on_event(&ev);
     }
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new());
     assert_eq!(
         capture.capture(&gfx, b"page").unwrap().unwrap().rgba,
         [PAPER, PAPER, OTHER, PAPER].concat()
@@ -148,7 +147,7 @@ pub(super) fn frozen_group_versions(kind: &str, visible: bool) -> (CompositorFra
     ] {
         gfx.on_event(&ev);
     }
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new());
     let mut check = |name: &[u8], expected: Vec<u8>| {
         let layer = gfx.layer(&yu_gfx::path::normalize(name, None, false).path).unwrap();
         let TextureRef::Snapshot(id) = layer.texture else {

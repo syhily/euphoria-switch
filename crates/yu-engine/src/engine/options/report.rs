@@ -45,30 +45,6 @@ pub struct RenderedFrame {
     pub report: FrameReport,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct FrameOpSummary {
-    pub screen_passes: usize,
-    pub offscreen_passes: usize,
-    pub texture_passes: usize,
-    pub layer_ops: usize,
-    pub group_ops: usize,
-    pub transition_ops: usize,
-    pub mask_ops: usize,
-    pub copy_ops: usize,
-    pub image_ops: usize,
-    pub image_actions: Vec<(String, usize)>,
-    pub image_log_len: usize,
-    pub copy_log_len: usize,
-    pub layer_nodes: usize,
-    pub top_targets: Vec<(String, usize)>,
-    pub screen_layers: Vec<String>,
-    pub image_chain: Vec<String>,
-    pub image_log_all: Vec<String>,
-    pub copy_chain: Vec<String>,
-    pub sprite_layers: Vec<String>,
-    pub transition_chain: Vec<String>,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WaitingTask {
     pub id: String,

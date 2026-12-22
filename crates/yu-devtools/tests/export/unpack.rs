@@ -1,6 +1,4 @@
-use yu_devtools::export::unpack::parse_name_codec;
 use yu_devtools::export::unpack::safe_component;
-use yu_format::Codec as TextCodec;
 
 #[test]
 fn safe_component_strips_windows_unsafe_chars() {
@@ -12,12 +10,4 @@ fn safe_component_strips_windows_unsafe_chars() {
 #[test]
 fn safe_component_keeps_japanese_names() {
     assert_eq!(safe_component("キャラ名定義.txt").as_deref(), Some("キャラ名定義.txt"));
-}
-
-#[test]
-fn parse_name_codec_validates_values() {
-    assert_eq!(parse_name_codec(None).unwrap(), TextCodec);
-    assert_eq!(parse_name_codec(Some("cp932")).unwrap(), TextCodec);
-    assert!(parse_name_codec(Some("gbk")).is_err());
-    assert!(parse_name_codec(Some("unknown")).is_err());
 }

@@ -382,16 +382,6 @@ impl GfxState {
             .collect()
     }
 
-    pub fn request_window_minimize_flag(&mut self, no: u8, minimized: bool) {
-        if let Some(entry) = self.windows.get_mut(&no)
-            && entry.minimized != minimized
-        {
-            entry.minimized = minimized;
-            self.windows_rev = self.windows_rev.wrapping_add(1);
-            self.script_windows_rev = self.script_windows_rev.wrapping_add(1);
-        }
-    }
-
     pub fn windows_rev(&self) -> u64 {
         self.windows_rev
     }
@@ -473,10 +463,6 @@ impl GfxState {
             .collect();
         items.sort_by_key(|i| (i.z, i.id.clone()));
         items
-    }
-
-    pub fn all_menu_ids(&self) -> Vec<Vec<u8>> {
-        self.menu.keys().cloned().collect()
     }
 
     pub fn take_menu_popup_requests(&mut self) -> Vec<(Option<Vec<u8>>, i64)> {

@@ -85,7 +85,6 @@ fn host_local_time_rejects_out_of_range() {
 
 #[test]
 fn scalar_and_text_sysvars_read_back_their_own_values_by_id() {
-    use yu_format::Codec;
     use yu_model::value::VarRef;
     use yu_model::value::VarSpace;
     use yu_vfs::DirSource;
@@ -106,10 +105,9 @@ fn scalar_and_text_sysvars_read_back_their_own_values_by_id() {
         .as_nanos();
     let dir = TempDir(std::env::temp_dir().join(format!("yu-sysvar-id-{}-{nanos}", std::process::id())));
     yu_test_support::synthetic::write_aot_fixture(&dir.0).expect("write fixture");
-    let source = DirSource::open(&dir.0, Codec).expect("open fixture dir");
+    let source = DirSource::open(&dir.0).expect("open fixture dir");
     let cfg = BootConfig {
         script_key: yu_format::key::SCRIPT_KEY,
-        record_events: false,
         ..BootConfig::default()
     };
     let mut vm = Vm::boot(Box::new(source), cfg).expect("boot vm");
@@ -133,27 +131,15 @@ fn scalar_and_text_sysvars_read_back_their_own_values_by_id() {
     );
     assert_eq!(read_named(VarSpace::At, "_SCREEN_SIZE_X"), Value::Int(1280));
     assert_eq!(read_named(VarSpace::At, "_SCREEN_SIZE_Y"), Value::Int(720));
-    assert_eq!(
-        read_named(VarSpace::At, "_SCREEN_COLOR"),
-        Value::Int(i64::from(vm.screen_color()))
-    );
-    assert_eq!(read_named(VarSpace::At, "_DXMODE"), Value::Int(i64::from(vm.dx_mode())));
+    assert_eq!(read_named(VarSpace::At, "_SCREEN_COLOR"), Value::Int(32));
+    assert_eq!(read_named(VarSpace::At, "_DXMODE"), Value::Int(0));
     assert_eq!(
         read_named(VarSpace::At, "_SAVE_PATH_TYPE"),
         Value::Int(vm.save_path_type())
     );
-    assert_eq!(
-        read_named(VarSpace::At, "_DEBUGMODE"),
-        Value::Int(i64::from(vm.debug_mode()))
-    );
-    assert_eq!(
-        read_named(VarSpace::At, "_MEDIA_READONLY"),
-        Value::Int(i64::from(vm.media_readonly()))
-    );
-    assert_eq!(
-        read_named(VarSpace::At, "_OS_SOUND"),
-        Value::Int(i64::from(vm.os_sound()))
-    );
+    assert_eq!(read_named(VarSpace::At, "_DEBUGMODE"), Value::Int(0));
+    assert_eq!(read_named(VarSpace::At, "_MEDIA_READONLY"), Value::Int(0));
+    assert_eq!(read_named(VarSpace::At, "_OS_SOUND"), Value::Int(1));
     assert_eq!(read_named(VarSpace::At, "_RET"), Value::Int(999));
     let project_id = vm.sysvars().id("_PROJECT_PATH").expect("_PROJECT_PATH");
     if let Ok(value) = yu_vm::sysvar::read(&vm, &st, VarRef::new(VarSpace::Dollar, project_id), &[]) {

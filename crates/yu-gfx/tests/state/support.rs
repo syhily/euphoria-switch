@@ -82,3 +82,31 @@ pub(crate) fn snapshot_image_op(seq: u64, source: &LayerId, snapshot: CopyId) ->
         status: OpStatus::Executable,
     }
 }
+
+pub(crate) fn apply_cg_named_test(
+    state: &mut GfxState,
+    id: &[u8],
+    idno: Option<i64>,
+    params: &[(std::rc::Rc<str>, yu_gfx::layer::EngineValue, bool)],
+) {
+    let mut args = Vec::with_capacity(params.len());
+    for (name, value, offset) in params {
+        let slot = state
+            .cg_names
+            .iter()
+            .position(|n| n.as_deref().is_some_and(|s| s == name.as_ref()))
+            .unwrap_or_else(|| {
+                state.cg_names.push(Some(name.clone()));
+                state.cg_names.len() - 1
+            });
+        let val = match value {
+            yu_gfx::layer::EngineValue::Int(i) => yu_model::value::Value::Int(*i),
+            yu_gfx::layer::EngineValue::Float(f) => yu_model::value::Value::Float(*f),
+            yu_gfx::layer::EngineValue::Str(s) => yu_model::value::Value::Str(s.clone()),
+        };
+        let mut a = yu_model::event::ArgValue::new(u8::try_from(slot).expect("slot fits u8"), val);
+        a.offset = *offset;
+        args.push(a);
+    }
+    state.apply_cg_parts(id, idno, &args, 0, None, None);
+}

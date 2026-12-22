@@ -60,14 +60,12 @@ impl GfxState {
             Some(names) => names.to_vec(),
             None => Vec::new(),
         };
-        let text_codec = config.display.default;
         let mut s = Self {
             text_rasterizer: None,
             glyph_loader: None,
             asset_loader: None,
             params,
             config,
-            text_codec,
             nodes: FxHashMap::default(),
             roots: Default::default(),
             frame_order: Default::default(),
@@ -127,14 +125,9 @@ impl GfxState {
             screen_snapshots: BTreeMap::new(),
             snapshot_layers_rev: 0,
             snapshot_layers_cache: std::cell::RefCell::new(None),
-            #[cfg(feature = "capture-probe")]
-            screen_probe: Default::default(),
-            screen_snapshot_requests: 0,
             last_screen_key: std::cell::Cell::new(None),
             screen_contract_epoch: std::cell::Cell::new(0),
             screen_contract_cache: std::cell::RefCell::new(None),
-            screen_contract_key_builds: std::cell::Cell::new(0),
-            screen_contract_key_cache_hits: std::cell::Cell::new(0),
             last_screen_capture: None,
             windows_rev: 0,
             script_windows_rev: 0,

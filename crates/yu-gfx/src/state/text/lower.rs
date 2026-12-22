@@ -144,7 +144,6 @@ impl GfxState {
             let draw = TextDraw {
                 target: t.clone(),
                 bytes: Vec::new(),
-                codec: self.current_text_codec(),
                 x: x.map_or(0, |v| v.round() as i64),
                 y: y.map_or(0, |v| v.round() as i64),
                 style: self.style.clone(),

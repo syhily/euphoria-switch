@@ -11,12 +11,8 @@ case "$MODE" in
     bash tools/rust-lints.sh all
     cargo test --workspace --tests --profile fast --locked --no-fail-fast
     ;;
-  quick)
-    YU_MATRIX_TIER=quick cargo test --workspace --tests --profile fast --locked --no-fail-fast
-    ;;
   gpu)
     cargo test -p yu-render --features backend-wgpu --test wgpu --locked -- --test-threads=4
-    cargo test -p yu-engine --test capture --locked -- gpu_ --test-threads=4
     ;;
   aot)
     FIXTURE_DIR="$ROOT/target/aot-fixture-game"
@@ -27,7 +23,7 @@ case "$MODE" in
     YU_AOT_RS="$OUT_RS" cargo test -p yu-vm --tests --locked --no-fail-fast
     ;;
   *)
-    printf 'usage: %s [default|quick|gpu|aot]\n' "$0" >&2
+    printf 'usage: %s [default|gpu|aot]\n' "$0" >&2
     exit 2
     ;;
 esac

@@ -8,8 +8,6 @@ pub(crate) struct CharacterExtractQuery<'a> {
     pub args: &'a [u8],
     pub variant: &'a str,
     pub table: &'a str,
-    pub codec: yu_format::Codec,
-    pub tunnel: Option<&'a yu_format::text::TunnelTable>,
     pub sid: u32,
     pub name_api: &'a str,
     pub mark_api: &'a str,
@@ -25,8 +23,6 @@ pub(crate) fn extract_character_rows(
         args,
         variant,
         table,
-        codec,
-        tunnel,
         sid,
         name_api,
         mark_api,
@@ -38,13 +34,13 @@ pub(crate) fn extract_character_rows(
     let mut index = 0u32;
     let mut mark_order = 0u32;
     for (pc, group) in script.groups.iter().enumerate() {
-        let labels = group_literals(group, args, codec, tunnel);
+        let labels = group_literals(group, args);
         let is_gosub = group.command.eq_ignore_ascii_case("GOSUB");
         let has_name = is_gosub && labels.iter().any(|text| text.eq_ignore_ascii_case(name_api));
         let has_mark =
             is_gosub && !mark_api.is_empty() && labels.iter().any(|text| text.eq_ignore_ascii_case(mark_api));
         if has_name {
-            let params = group_arg_literals(group, args, codec, tunnel);
+            let params = group_arg_literals(group, args);
             let display = params.get(match_arg).cloned().flatten().unwrap_or_default();
             let name = params.get(name_arg).cloned().flatten().unwrap_or_default();
             if display.is_empty() {
@@ -58,7 +54,7 @@ pub(crate) fn extract_character_rows(
                 name,
                 sid.to_string(),
                 pc.to_string(),
-                codec.as_str().to_string(),
+                "cp932".to_string(),
             ]);
             index += 1;
         } else if has_mark {
@@ -71,7 +67,7 @@ pub(crate) fn extract_character_rows(
                     variant.to_string(),
                     table.to_string(),
                     mark_order.to_string(),
-                    codec.as_str().to_string(),
+                    "cp932".to_string(),
                     text,
                 ]);
                 mark_order += 1;
@@ -85,8 +81,6 @@ pub(crate) fn extract_choice_rows(
     group: &yu_format::script::ystb::Group,
     pc: usize,
     args: &[u8],
-    codec: yu_format::Codec,
-    tunnel: Option<&yu_format::text::TunnelTable>,
     sid: u32,
 ) -> Vec<[String; 5]> {
     if group.command.as_ref() != "GOSUB" {
@@ -97,8 +91,8 @@ pub(crate) fn extract_choice_rows(
         .iter()
         .find(|window| window.bytes[4..8] != [0, 0, 0, 0])
         .and_then(|window| window_payload(&window.bytes, args))
-        .and_then(|payload| quoted_segments(codec, payload).first().copied())
-        .map_or_default(|bytes| decode_text(codec, tunnel, bytes).0);
+        .and_then(|payload| quoted_segments(payload).first().copied())
+        .map_or_default(|bytes| decode_text(bytes).0);
     let upper = label.trim().to_ascii_uppercase();
     if upper != "ES.SEL.SET" && upper != "ES.CSEL.SET" {
         return Vec::new();
@@ -110,16 +104,16 @@ pub(crate) fn extract_choice_rows(
             continue;
         }
         if let Some(payload) = window_payload(&window.bytes, args)
-            && let Some(raw) = quoted_segments(codec, payload).first()
+            && let Some(raw) = quoted_segments(payload).first()
         {
-            let (text, _) = decode_text(codec, tunnel, raw);
+            let (text, _) = decode_text(raw);
             if !text.trim().is_empty() {
                 rows.push([
                     sid.to_string(),
                     pc.to_string(),
                     arg.to_string(),
                     text,
-                    codec.as_str().to_string(),
+                    "cp932".to_string(),
                 ]);
             }
         }

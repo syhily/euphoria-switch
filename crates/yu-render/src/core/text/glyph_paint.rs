@@ -50,7 +50,7 @@ impl TextComposer {
         let blended = font_style.draw_mode == DrawMode::Blend;
 
         let (offsets, passes) = draw.composite_offsets();
-        let decoded = self.decode_display_cached(draw.codec, &draw.bytes);
+        let decoded = self.decode_display_cached(&draw.bytes);
         let (chars, invalid) = (&decoded.chars, decoded.invalid);
         if invalid > 0 {
             stats.missing += invalid;
@@ -124,7 +124,7 @@ impl TextComposer {
         };
         let blended = font_style.draw_mode == DrawMode::Blend;
         let (offsets, passes) = draw.composite_offsets();
-        let decoded = self.decode_display_cached(draw.codec, &draw.bytes);
+        let decoded = self.decode_display_cached(&draw.bytes);
         if decoded.invalid > 0 {
             return Err("text.decode_invalid".to_string());
         }

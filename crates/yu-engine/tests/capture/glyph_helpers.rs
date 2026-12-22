@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use yu_engine::capture::GfxCapture;
 use yu_engine::capture::SharedCapture;
-use yu_format::Codec;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 use yu_gfx::GfxConfig;
@@ -216,8 +215,8 @@ pub(super) fn cold_glyph_source(path: &[u8], pixels: Vec<u8>) -> SharedCapture {
 }
 
 pub(super) fn cold_sheet_source(path: &[u8], image: Surface) -> SharedCapture {
-    let mut source = MemSource::new(Codec);
+    let mut source = MemSource::new();
     source.insert(path, png::png_bytes(&image).unwrap()).unwrap();
-    let store = TextureStore::new(Box::new(source), Codec, vec![yu_gfx::ImageFormat::Png]);
-    SharedCapture(Rc::new(RefCell::new(GfxCapture::new(store, SharedMem::new(Codec)))))
+    let store = TextureStore::new(Box::new(source), vec![yu_gfx::ImageFormat::Png]);
+    SharedCapture(Rc::new(RefCell::new(GfxCapture::new(store, SharedMem::new()))))
 }

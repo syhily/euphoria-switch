@@ -21,7 +21,6 @@ impl TextComposer {
             load_ms: None,
             compose_cache: BTreeMap::new(),
             source_summary: None,
-            force_font: None,
             default_font: None,
             catalog_cache: None,
             catalog_faces: None,
@@ -29,7 +28,7 @@ impl TextComposer {
             cache_bytes: 0,
             base_cache: BTreeMap::new(),
             base_cache_bytes: 0,
-            base_cache_enabled: tuning.text_base_cache,
+            base_cache_enabled: true,
             tuning,
             cache_clock: 0,
             host_font_bytes: Vec::new(),
@@ -55,7 +54,6 @@ impl TextComposer {
             load_ms: None,
             compose_cache: BTreeMap::new(),
             source_summary: None,
-            force_font: None,
             default_font: None,
             catalog_cache: None,
             catalog_faces: None,
@@ -63,7 +61,7 @@ impl TextComposer {
             cache_bytes: 0,
             base_cache: BTreeMap::new(),
             base_cache_bytes: 0,
-            base_cache_enabled: tuning.text_base_cache,
+            base_cache_enabled: true,
             tuning,
             cache_clock: 0,
             host_font_bytes: Vec::new(),
@@ -110,11 +108,6 @@ impl TextComposer {
     #[must_use]
     pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
         self.renderer.as_ref().map(|renderer| renderer.cache_stats())
-    }
-
-    pub fn set_force_font(&mut self, family: Option<String>) {
-        self.force_font = family;
-        self.invalidate_font_caches(false);
     }
 
     pub fn set_default_font(&mut self, family: Option<String>) {

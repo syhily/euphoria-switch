@@ -11,6 +11,8 @@ use yu_gfx::table::ParamTable;
 use yu_model::tables::YscmTable;
 use yu_test_support::evidence;
 
+use crate::support::apply_cg_named_test;
+
 #[test]
 fn group_sxsy_commits_pending_ea_before_compose() {
     use yu_test_support::evidence::get;
@@ -41,7 +43,8 @@ fn group_sxsy_commits_pending_ea_before_compose() {
     );
     let mut state = GfxState::new(table, GfxConfig::new(Viewport::new(16, 16)));
     let cg = |state: &mut GfxState, id: &[u8], params: &[(&str, i64)]| {
-        state.apply_cg_resolved(
+        apply_cg_named_test(
+            state,
             id,
             None,
             &params
@@ -51,7 +54,8 @@ fn group_sxsy_commits_pending_ea_before_compose() {
         );
     };
     cg(&mut state, b"G/", &[("SX", 2), ("SY", 2), ("Z", 20)]);
-    state.apply_cg_resolved(
+    apply_cg_named_test(
+        &mut state,
         b"G/C",
         None,
         &[

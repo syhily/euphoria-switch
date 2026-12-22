@@ -33,13 +33,7 @@ pub fn fuse_if_end_ops(ops: &mut [Op]) {
 }
 
 #[inline]
-pub fn skip_fused_if_end(
-    st: &mut ExecState,
-    command_hits: &mut crate::vm::CommandHits,
-    extra: &mut Option<usize>,
-    end_pc: u32,
-    fused_end_opcode: u8,
-) -> bool {
+pub fn skip_fused_if_end(st: &mut ExecState, extra: &mut Option<usize>, end_pc: u32, fused_end_opcode: u8) -> bool {
     if fused_end_opcode == 0 {
         return false;
     }
@@ -52,7 +46,6 @@ pub fn skip_fused_if_end(
         st.base_a = st.if_stack.len() as u8;
     }
     st.pc = end_pc + 1;
-    command_hits.add(fused_end_opcode, 1);
     true
 }
 

@@ -48,8 +48,8 @@ impl CaseTables {
     }
 }
 
-fn char_len(codec: yu_format::Codec, b: u8) -> usize {
-    if codec.is_lead(b) { 2 } else { 1 }
+fn char_len(b: u8) -> usize {
+    if yu_format::codec::is_lead(b) { 2 } else { 1 }
 }
 
 fn han_char(c: u8) -> u16 {
@@ -91,16 +91,12 @@ fn zen_code(code: u16) -> u16 {
 }
 
 pub fn hantozen(bytes: &[u8]) -> Vec<u8> {
-    hantozen_with(bytes, yu_format::Codec)
-}
-
-pub fn hantozen_with(bytes: &[u8], codec: yu_format::Codec) -> Vec<u8> {
     let t = CaseTables::get();
     let mut out = Vec::with_capacity(bytes.len() * 2);
     let mut i = 0;
     while i < bytes.len() {
         let c = bytes[i];
-        let len = char_len(codec, c);
+        let len = char_len(c);
         if len > 1 {
             let end = (i + len).min(bytes.len());
             out.extend_from_slice(&bytes[i..end]);
@@ -126,15 +122,11 @@ pub fn hantozen_with(bytes: &[u8], codec: yu_format::Codec) -> Vec<u8> {
 }
 
 pub fn zentohan(bytes: &[u8]) -> Vec<u8> {
-    zentohan_with(bytes, yu_format::Codec)
-}
-
-pub fn zentohan_with(bytes: &[u8], codec: yu_format::Codec) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
         let c = bytes[i];
-        if char_len(codec, c) == 2 && i + 1 < bytes.len() {
+        if char_len(c) == 2 && i + 1 < bytes.len() {
             let code = (u16::from(c) << 8) | u16::from(bytes[i + 1]);
             let mapped = zen_code(code);
             if mapped == code {

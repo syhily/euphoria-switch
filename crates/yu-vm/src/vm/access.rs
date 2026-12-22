@@ -109,10 +109,6 @@ impl Vm {
         self.local_time
     }
 
-    pub fn debug_mode(&self) -> bool {
-        self.debug_mode
-    }
-
     pub fn argv(&self) -> &[Vec<u8>] {
         &self.argv
     }
@@ -154,24 +150,8 @@ impl Vm {
         self.input.take_cursor_warp()
     }
 
-    pub fn screen_color(&self) -> u32 {
-        self.screen_color
-    }
-
     pub fn host_paths(&self) -> &HostPaths {
         &self.paths
-    }
-
-    pub fn media_readonly(&self) -> bool {
-        self.media_readonly
-    }
-
-    pub fn os_sound(&self) -> bool {
-        self.os_sound
-    }
-
-    pub fn dx_mode(&self) -> u32 {
-        self.dx_mode
     }
 
     pub fn window_init_pos(&self) -> i64 {

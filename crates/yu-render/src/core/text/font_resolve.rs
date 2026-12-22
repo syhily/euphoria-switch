@@ -30,8 +30,7 @@ impl TextComposer {
             .as_ref()?
             .source()
             .find_family_prefer(name, yu_font::FaceOrigin::Embedded)?;
-        yu_format::Codec
-            .encode(name, b"fontlist")
+        yu_format::codec::encode(name, b"fontlist")
             .ok()
             .filter(|bytes| !bytes.is_empty())
     }
@@ -136,80 +135,41 @@ impl TextComposer {
         if !self.ensure() {
             return None;
         }
-        let forced = if self.host_fonts_only {
-            self.force_font.clone().filter(|family| {
-                self.renderer.as_ref().is_some_and(|renderer| {
-                    renderer
-                        .source()
-                        .find_family_prefer(family, yu_font::FaceOrigin::Embedded)
-                        .is_some()
-                })
-            })
-        } else {
-            self.force_font.clone()
-        };
-        let no_face = if forced.is_none() {
-            match key {
-                FaceKey::No(no) if *no >= 0 => self.catalog_face_at(*no as usize),
-                _ => None,
-            }
-        } else {
-            None
+        let no_face = match key {
+            FaceKey::No(no) if *no >= 0 => self.catalog_face_at(*no as usize),
+            _ => None,
         };
         let renderer = self.renderer.as_ref()?;
         let source = renderer.source();
         let host_default = self.default_font.clone();
-        let face = match forced {
-            Some(family) => {
-                let hit = source.find_family(&family);
-                if hit.is_none() {
-                    log::warn!(
-                        target: "yu-font",
-                        "[font] forced family \"{family}\" not installed; \
-                         every FONT request will fail (drop --font to restore script semantics)"
-                    );
-                } else if let Some(id) = hit
-                    && !source.fullwidth_is_monospace(id)
-                {
-                    log::warn!(
-                        target: "yu-font",
-                        "[font] forced family \"{family}\" has PROPORTIONAL metrics; \
-                         script-computed centering (X = box/2 - len*SX/2) assumes every \
-                         glyph is exactly SX wide, so forced-font text will look off-centre"
-                    );
+        let face = match key {
+            FaceKey::Name(bytes) => {
+                let text: String = cp932::decode(bytes).chars.into_iter().collect();
+                if text.is_empty() {
+                    self.default_face_for(source, host_default.as_deref())
+                        .map(|face| (face, FaceFallback::None))
+                } else if source.is_engine_default_family(&text) {
+                    self.default_face_for(source, host_default.as_deref())
+                        .map(|face| (face, FaceFallback::None))
+                } else {
+                    match source.find_family_prefer(&text, yu_font::FaceOrigin::Embedded) {
+                        Some(face) => Some((face, FaceFallback::None)),
+                        None => self
+                            .default_face_for(source, host_default.as_deref())
+                            .map(|face| (face, FaceFallback::Name(bytes.clone()))),
+                    }
                 }
-                hit.map(|face| (face, FaceFallback::None))
             }
-            None => match key {
-                FaceKey::Name(bytes) => {
-                    let text: String = cp932::decode(bytes).chars.into_iter().collect();
-                    if text.is_empty() {
-                        self.default_face_for(source, host_default.as_deref())
-                            .map(|face| (face, FaceFallback::None))
-                    } else if source.is_engine_default_family(&text) {
-                        self.default_face_for(source, host_default.as_deref())
-                            .map(|face| (face, FaceFallback::None))
-                    } else {
-                        match source.find_family_prefer(&text, yu_font::FaceOrigin::Embedded) {
-                            Some(face) => Some((face, FaceFallback::None)),
-
-                            None => self
-                                .default_face_for(source, host_default.as_deref())
-                                .map(|face| (face, FaceFallback::Name(bytes.clone()))),
-                        }
-                    }
+            FaceKey::No(no) => {
+                if *no < 0 {
+                    None
+                } else {
+                    no_face.map(|face| (face, FaceFallback::None))
                 }
-                FaceKey::No(no) => {
-                    if *no < 0 {
-                        None
-                    } else {
-                        no_face.map(|face| (face, FaceFallback::None))
-                    }
-                }
-                FaceKey::Default => self
-                    .default_face_for(source, host_default.as_deref())
-                    .map(|face| (face, FaceFallback::None)),
-            },
+            }
+            FaceKey::Default => self
+                .default_face_for(source, host_default.as_deref())
+                .map(|face| (face, FaceFallback::None)),
         };
         self.faces.insert(key.clone(), face.clone());
 

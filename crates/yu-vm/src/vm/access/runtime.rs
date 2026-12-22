@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use crate::vm::AotStats;
 use crate::vm::Vm;
 
 impl Vm {
@@ -44,24 +43,12 @@ impl Vm {
         self.set_window_exec("CLOSE", 1);
     }
 
-    pub fn set_window_exec_pub(&mut self, which: &str, value: i64) {
-        self.set_window_exec(which, value);
-    }
-
     pub fn request_window_minimize(&mut self) {
         self.set_window_exec("MIN", 1);
     }
 
     pub fn pending_dialogs(&self) -> &[crate::dialog::DialogRequest] {
         &self.dialogs
-    }
-
-    pub fn clipboard(&self) -> &[u8] {
-        &self.clipboard
-    }
-
-    pub fn set_clipboard_bytes(&mut self, bytes: Vec<u8>) {
-        self.clipboard = bytes;
     }
 
     pub fn text_tunnel(&self) -> Option<&yu_format::text::TunnelTable> {
@@ -82,18 +69,6 @@ impl Vm {
 
     pub fn unimplemented_cmds(&self) -> &BTreeMap<String, u64> {
         &self.unimplemented_cmds
-    }
-
-    pub fn aot_stats(&self) -> AotStats {
-        self.aot_stats
-    }
-
-    pub fn command_hits(&self) -> &[u64] {
-        &self.command_hits.by_opcode
-    }
-
-    pub fn set_unfused(&mut self, enabled: bool) {
-        self.unfused = enabled;
     }
 
     pub fn script_error_reported(&self) -> bool {

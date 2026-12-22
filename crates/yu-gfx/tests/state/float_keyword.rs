@@ -9,6 +9,7 @@ use yu_model::value::Value;
 use yu_test_support::evidence;
 
 use crate::support::add;
+use crate::support::apply_cg_named_test;
 
 #[test]
 fn float_typed_integer_keywords_truncate_toward_zero() {
@@ -65,7 +66,12 @@ fn float_typed_integer_keywords_truncate_toward_zero() {
             None,
             None,
         );
-        slow.apply_cg_resolved(b"A", None, &[(std::rc::Rc::from(kw), EngineValue::Float(value), false)]);
+        apply_cg_named_test(
+            &mut slow,
+            b"A",
+            None,
+            &[(std::rc::Rc::from(kw), EngineValue::Float(value), false)],
+        );
         for (name, state, id) in [("fast", &fast, &id), ("general", &slow, &slow_id)] {
             let layer = &state.nodes[id].layer;
             let low_dword = |v: f64| (v as i64) as i32 as i64;

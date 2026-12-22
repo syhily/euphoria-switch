@@ -1,6 +1,5 @@
 use std::rc::Rc;
 
-use yu_format::Codec;
 use yu_gfx::Clear;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
@@ -19,12 +18,7 @@ use yu_vfs::MemSource;
 
 #[test]
 fn skipped_missing_asset_preserves_code_and_structured_diag() {
-    let textures = TextureStore::new_with_tuning(
-        Box::new(MemSource::new(Codec)),
-        Codec,
-        Vec::new(),
-        RenderTuning::default(),
-    );
+    let textures = TextureStore::new_with_tuning(Box::new(MemSource::new()), Vec::new(), RenderTuning::default());
     let mut renderer = SoftRenderer::new_with_tuning(textures, RenderTuning::default());
     let missing: std::sync::Arc<[u8]> = std::sync::Arc::from(&b"missing_asset_xyzzy.png"[..]);
     let layer = Layer {

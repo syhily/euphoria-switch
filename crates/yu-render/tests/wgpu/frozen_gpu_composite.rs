@@ -134,7 +134,8 @@ fn apply_mid(state: &mut GfxState, size: SizeU32, tag: &str, blue_alpha: u8, des
         l.fill = Some([0, 0, blue_alpha, 255]);
         l.texture_status = LayerStatus::Executable;
     }
-    state.apply_cg_resolved(
+    apply_cg_named_test(
+        state,
         dest.as_bytes(),
         None,
         &[(
@@ -226,6 +227,34 @@ fn render_and_check_surface(
     let snapshot = renderer.read_snapshot(target_id).unwrap();
     assert_eq!((snapshot.width, snapshot.height), (expected.width, expected.height));
     assert_eq!(snapshot.rgba, expected.rgba);
+}
+
+pub(crate) fn apply_cg_named_test(
+    state: &mut GfxState,
+    id: &[u8],
+    idno: Option<i64>,
+    params: &[(std::rc::Rc<str>, yu_gfx::layer::EngineValue, bool)],
+) {
+    let mut args = Vec::with_capacity(params.len());
+    for (name, value, offset) in params {
+        let slot = state
+            .cg_names
+            .iter()
+            .position(|n| n.as_deref().is_some_and(|s| s == name.as_ref()))
+            .unwrap_or_else(|| {
+                state.cg_names.push(Some(name.clone()));
+                state.cg_names.len() - 1
+            });
+        let val = match value {
+            yu_gfx::layer::EngineValue::Int(i) => yu_model::value::Value::Int(*i),
+            yu_gfx::layer::EngineValue::Float(f) => yu_model::value::Value::Float(*f),
+            yu_gfx::layer::EngineValue::Str(s) => yu_model::value::Value::Str(s.clone()),
+        };
+        let mut a = yu_model::event::ArgValue::new(u8::try_from(slot).expect("slot fits u8"), val);
+        a.offset = *offset;
+        args.push(a);
+    }
+    state.apply_cg_parts(id, idno, &args, 0, None, None);
 }
 
 #[test]
@@ -412,7 +441,8 @@ fn gpu_composites_empty_file_canvas_and_fills_match_cpu_without_retaining_assets
 
     let size = SizeU32 { width: 48, height: 32 };
     let mut state = state(size);
-    state.apply_cg_resolved(
+    apply_cg_named_test(
+        &mut state,
         b"CANVAS",
         None,
         &[

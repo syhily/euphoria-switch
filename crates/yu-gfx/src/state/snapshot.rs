@@ -42,32 +42,7 @@ impl GfxState {
         None
     }
 
-    #[cfg(feature = "capture-probe")]
-    pub fn watch_screen_copy(&self, dest: LayerId) {
-        self.screen_probe.replace(Some((dest, None)));
-    }
-
-    #[cfg(feature = "capture-probe")]
-    pub fn take_screen_copy(&self) -> Option<crate::FrozenSurface> {
-        self.screen_probe.take()?.1
-    }
-
-    pub fn screen_snapshot_requests(&self) -> u64 {
-        self.screen_snapshot_requests
-    }
-
-    #[must_use]
-    pub fn screen_contract_key_builds(&self) -> u64 {
-        self.screen_contract_key_builds.get()
-    }
-
-    #[must_use]
-    pub fn screen_contract_key_cache_hits(&self) -> u64 {
-        self.screen_contract_key_cache_hits.get()
-    }
-
     pub fn capture_screen_snapshot(&mut self) -> Option<Rc<crate::frame::ScreenSnapshot>> {
-        self.screen_snapshot_requests += 1;
         let mut passes = Vec::new();
         let produced = self.surface_producers();
         let mut probe = ProbeCache::default();
@@ -168,12 +143,8 @@ impl GfxState {
         if let Some((cached_epoch, key)) = *self.screen_contract_cache.borrow()
             && cached_epoch == epoch
         {
-            self.screen_contract_key_cache_hits
-                .set(self.screen_contract_key_cache_hits.get() + 1);
             return key;
         }
-        self.screen_contract_key_builds
-            .set(self.screen_contract_key_builds.get() + 1);
         let key = epoch;
         self.screen_contract_cache.replace(Some((epoch, key)));
         key
@@ -185,9 +156,5 @@ impl GfxState {
             .filter(|snap| snap.frame.saturating_add(1) >= self.frame)
             .flat_map(|snap| snap.snapshot_textures.iter().copied())
             .collect()
-    }
-
-    pub fn snapshot_meta_len(&self) -> (usize, usize) {
-        (self.snapshot_sizes.len(), self.snapshot_files.len())
     }
 }

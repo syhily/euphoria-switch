@@ -139,19 +139,19 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
 
         "_PAI" => Ok(Value::Float(std::f64::consts::PI)),
 
-        "_DEBUGMODE" => Ok(Value::Int(vm.debug_mode() as i64)),
+        "_DEBUGMODE" => Ok(Value::Int(0)),
 
         "_SYSTEM_VERSION" => Ok(Value::Int(vm.engine_version() as i64 * 1000)),
 
         "_SCREEN_SIZE_X" => Ok(Value::Int(vm.screen().0 as i64)),
         "_SCREEN_SIZE_Y" => Ok(Value::Int(vm.screen().1 as i64)),
 
-        "_MEDIA_READONLY" => Ok(Value::Int(vm.media_readonly() as i64)),
-        "_OS_SOUND" => Ok(Value::Int(vm.os_sound() as i64)),
+        "_MEDIA_READONLY" => Ok(Value::Int(0)),
+        "_OS_SOUND" => Ok(Value::Int(1)),
 
-        "_SCREEN_COLOR" => Ok(Value::Int(vm.screen_color() as i64)),
+        "_SCREEN_COLOR" => Ok(Value::Int(32)),
 
-        "_DXMODE" => Ok(Value::Int(vm.dx_mode() as i64)),
+        "_DXMODE" => Ok(Value::Int(0)),
 
         "_ARGC" => Ok(Value::Int(vm.argv().len() as i64)),
         "_ARGV" => {

@@ -8,8 +8,6 @@ use crate::export::scenarios::decode_text;
 use crate::export::translate::write_csv;
 
 pub(crate) struct RuntimeCharacterExport<'a> {
-    pub codec: yu_format::Codec,
-    pub tunnel: Option<&'a yu_format::text::TunnelTable>,
     pub static_rows: &'a [[String; 8]],
     pub ticks: u32,
     pub out: &'a Path,
@@ -22,8 +20,6 @@ pub(crate) fn export_runtime_characters(
     params: RuntimeCharacterExport<'_>,
 ) -> Result<(), Failure> {
     let RuntimeCharacterExport {
-        codec,
-        tunnel,
         static_rows,
         ticks,
         out,
@@ -72,7 +68,7 @@ pub(crate) fn export_runtime_characters(
                 values.push(String::new());
                 continue;
             };
-            values.push(decode_text(codec, tunnel, bytes).0);
+            values.push(decode_text(bytes).0);
         }
         let matched: Vec<(usize, &String)> = values
             .iter()

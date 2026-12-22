@@ -13,7 +13,7 @@ impl TextureStore {
     pub(crate) fn resolve_lookup(&mut self, key: &[u8]) -> Result<(Vec<u8>, LookupKey), Cached> {
         let candidates = self.candidates(key);
         for (candidate, format) in candidates {
-            let lookup = match LookupKey::new(&candidate, self.codec) {
+            let lookup = match LookupKey::new(&candidate) {
                 Ok(lookup) => lookup,
                 Err(diag) => {
                     return Err(Cached {

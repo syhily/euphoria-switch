@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
 use yu_diag::Diag;
-use yu_format::Codec;
 
 use crate::DataSource;
 use crate::DirTree;
@@ -10,26 +9,20 @@ use crate::LookupKey;
 use crate::missing;
 
 pub struct MemSource {
-    codec: Codec,
     files: BTreeMap<LookupKey, Vec<u8>>,
     tree: DirTree,
 }
 
 impl MemSource {
-    pub fn new(codec: Codec) -> Self {
+    pub fn new() -> Self {
         Self {
-            codec,
             files: BTreeMap::new(),
             tree: DirTree::new(),
         }
     }
 
-    pub fn codec(&self) -> Codec {
-        self.codec
-    }
-
     pub fn insert(&mut self, raw_path: &[u8], bytes: Vec<u8>) -> Result<(), Diag> {
-        let key = LookupKey::new(raw_path, self.codec)?;
+        let key = LookupKey::new(raw_path)?;
         if key.is_root() {
             return Err(crate::collision(&key, "mem", "cannot insert a file at the mount root"));
         }
@@ -39,7 +32,7 @@ impl MemSource {
     }
 
     pub fn insert_dir(&mut self, raw_path: &[u8]) -> Result<(), Diag> {
-        let key = LookupKey::new(raw_path, self.codec)?;
+        let key = LookupKey::new(raw_path)?;
         self.tree.insert_dir(&key)
     }
 
@@ -100,9 +93,9 @@ impl std::fmt::Debug for SharedMem {
 }
 
 impl SharedMem {
-    pub fn new(codec: Codec) -> Self {
+    pub fn new() -> Self {
         Self {
-            inner: std::sync::Arc::new(std::sync::Mutex::new(MemSource::new(codec))),
+            inner: std::sync::Arc::new(std::sync::Mutex::new(MemSource::new())),
         }
     }
 
@@ -165,5 +158,17 @@ impl DataSource for SharedMem {
 
     fn source_name(&self) -> &str {
         "mem-overlay"
+    }
+}
+
+impl Default for MemSource {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Default for SharedMem {
+    fn default() -> Self {
+        Self::new()
     }
 }

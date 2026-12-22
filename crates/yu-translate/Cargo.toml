@@ -33,6 +33,7 @@ name = "pack-translation"
 path = "src/bin/pack-translation.rs"
 
 [dev-dependencies]
+yu-test-support = { path = "../yu-test-support" }
 
 [lints]
 workspace = true

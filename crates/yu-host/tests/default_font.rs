@@ -18,7 +18,7 @@ fn host_fonts() -> Vec<Arc<Vec<u8>>> {
 }
 
 fn cp932(text: &str) -> Vec<u8> {
-    yu_format::Codec.encode(text, b"test").unwrap()
+    yu_format::codec::encode(text, b"test").unwrap()
 }
 
 #[test]
@@ -70,9 +70,10 @@ fn default_fontinfo_name_matches_opposans() {
     let font_name = engine
         .gfx_state()
         .unwrap()
-        .query_info(
+        .query_info_with(
             "FONTINFO",
             &[yu_model::event::ArgValue::new(fontinfo_name_slot, Value::Int(1))],
+            None,
         )
         .unwrap();
     assert_eq!(font_name, Value::Str(cp932("OPPO Sans 4.0")));
@@ -90,9 +91,10 @@ fn default_fontinfo_name_matches_opposans() {
     let Value::Int(num) = engine
         .gfx_state()
         .unwrap()
-        .query_info(
+        .query_info_with(
             "FONTINFO",
             &[yu_model::event::ArgValue::new(fontinfo_num_slot, Value::Int(1))],
+            None,
         )
         .unwrap()
     else {
@@ -104,12 +106,13 @@ fn default_fontinfo_name_matches_opposans() {
         let name = engine
             .gfx_state()
             .unwrap()
-            .query_info(
+            .query_info_with(
                 "FONTINFO",
                 &[
                     yu_model::event::ArgValue::new(no_slot, Value::Int(i)),
                     yu_model::event::ArgValue::new(fontinfo_name_slot, Value::Int(1)),
                 ],
+                None,
             )
             .unwrap();
         if name == Value::Str(cp932("OPPO Sans 4.0")) {

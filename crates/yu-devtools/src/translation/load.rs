@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 use yu_diag::Diag;
-use yu_format::Codec;
 use yu_format::json::Value;
 use yu_format::text::DisplayConfig;
 use yu_format::text::TunnelTable;
@@ -80,7 +79,7 @@ pub fn compile(
     let chars: BTreeSet<char> = pending
         .iter()
         .flat_map(|entry| entry.text.chars())
-        .filter(|ch| Codec.encode_char(*ch).is_none())
+        .filter(|ch| yu_format::codec::encode_char(*ch).is_none())
         .collect();
     let mut tunnel = None;
     if !chars.is_empty() {
@@ -161,7 +160,7 @@ pub fn compile(
     report.call_sites = table.call_count();
     Ok(LoadedTranslation {
         table,
-        display: DisplayConfig { default: Codec, tunnel },
+        display: DisplayConfig { tunnel },
         report,
     })
 }

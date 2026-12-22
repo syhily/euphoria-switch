@@ -64,9 +64,8 @@ impl Vm {
                 }
             })),
             Some("LENGTH") => Ok(Some({
-                let codec = self.script_text_codec(st.script_id);
                 let bytes = self.read_string_var(st, set_var, &set.indices, "LENGTH")?;
-                Value::Int(str_char_count(codec, &bytes) as i64)
+                Value::Int(str_char_count(&bytes) as i64)
             })),
             Some("STRTYPE") => {
                 Ok(Some({
@@ -75,11 +74,7 @@ impl Vm {
                         return Err (diag :: fatal (code :: rt :: VAR_TYPE , Boundary :: Script , "VARINFO STRTYPE: the string is empty (the official handler errors when the first byte is 0 \
             0x18c4a and returns -1; REA 0x45674e)" ,) . into ()) ;
                     };
-                    Value::Int(if self.script_text_codec(st.script_id).is_lead(first) {
-                        2
-                    } else {
-                        1
-                    })
+                    Value::Int(if yu_format::codec::is_lead(first) { 2 } else { 1 })
                 }))
             }
             Some("SEARCH") => Ok(Some({

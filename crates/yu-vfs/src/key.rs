@@ -3,7 +3,6 @@ use std::borrow::Borrow;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::code;
-use yu_format::Codec;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LookupKey(Vec<u8>);
@@ -19,14 +18,14 @@ impl LookupKey {
         Self(Vec::new())
     }
 
-    pub fn new(raw: &[u8], codec: Codec) -> Result<Self, Diag> {
-        let components = split_components(raw, codec)?;
+    pub fn new(raw: &[u8]) -> Result<Self, Diag> {
+        let components = split_components(raw)?;
         let mut bytes = Vec::new();
         for (i, component) in components.iter().enumerate() {
             if i > 0 {
                 bytes.push(b'/');
             }
-            bytes.extend_from_slice(&normalize_component(component, codec));
+            bytes.extend_from_slice(&normalize_component(component));
         }
         Ok(Self(bytes))
     }
@@ -71,7 +70,7 @@ impl LookupKey {
     }
 }
 
-pub fn split_components(raw: &[u8], _codec: Codec) -> Result<Vec<Vec<u8>>, Diag> {
+pub fn split_components(raw: &[u8]) -> Result<Vec<Vec<u8>>, Diag> {
     let mut out = Vec::new();
     let mut current = Vec::new();
     for &b in raw {
@@ -109,12 +108,12 @@ fn flush_component(out: &mut Vec<Vec<u8>>, current: &mut Vec<u8>, raw: &[u8]) ->
     Ok(())
 }
 
-pub fn normalize_component(raw: &[u8], codec: Codec) -> Vec<u8> {
+pub fn normalize_component(raw: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(raw.len());
     let mut i = 0;
     while i < raw.len() {
         let b = raw[i];
-        if b >= 0x80 && codec.is_lead(b) && i + 1 < raw.len() {
+        if b >= 0x80 && yu_format::codec::is_lead(b) && i + 1 < raw.len() {
             out.push(b);
             out.push(raw[i + 1]);
             i += 2;

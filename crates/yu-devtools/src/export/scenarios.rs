@@ -17,7 +17,6 @@ pub(super) use literals::text_literal_ok;
 pub use literals::text_quoted_segments;
 pub(super) use literals::window_payload;
 use yu_engine::Failure;
-use yu_engine::project::CODEC;
 use yu_engine::project::Project;
 use yu_engine::project::scenario_walk::find_scenario_dirs;
 use yu_engine::project::scenario_walk::walk_files;
@@ -30,18 +29,17 @@ use crate::export::translate::sanitized_rel_path;
 use crate::export::translate::write_csv;
 use crate::export::translate::write_text;
 
-pub(super) fn scenario_variant(dir: &str, fallback: yu_format::Codec) -> (String, yu_format::Codec) {
+pub(super) fn scenario_variant(dir: &str) -> String {
     let leaf = dir.rsplit('/').next().unwrap_or(dir);
     let lower = leaf.to_ascii_lowercase();
     if lower == "scenario" {
-        ("base".into(), fallback)
+        "base".to_string()
     } else if lower.contains("cn") || lower.contains("chs") {
-        ("cn".into(), yu_format::Codec)
+        "cn".to_string()
     } else if lower.contains("tw") || lower.contains("cht") {
-        ("tw".into(), yu_format::Codec)
+        "tw".to_string()
     } else {
-        let variant = lower.trim_end_matches("_scenario").to_string();
-        (variant, fallback)
+        lower.trim_end_matches("_scenario").to_string()
     }
 }
 
@@ -64,8 +62,6 @@ pub(super) fn output_rel_prefix(project: &Project, out: &Path) -> Option<Vec<u8>
 pub(crate) fn export_scenarios(
     source: &dyn DataSource,
     out: &Path,
-    fallback_codec: yu_format::Codec,
-    tunnel: Option<&yu_format::text::TunnelTable>,
     skip_prefix: Option<&[u8]>,
     format: ExportFormat,
     report: &mut ExportReport,
@@ -75,18 +71,12 @@ pub(crate) fn export_scenarios(
     let mut rows: Vec<[String; 10]> = Vec::new();
     let scenario_dir = out.join("scenario");
     for (dir_name, dir_bytes) in scenario_dirs {
-        let (variant, variant_codec) = scenario_variant(&dir_name, fallback_codec);
+        let variant = scenario_variant(&dir_name);
 
-        let file_tunnel = if variant_codec == yu_format::Codec {
-            tunnel
-        } else {
-            None
-        };
         let mut files = Vec::new();
         walk_files(source, &dir_bytes, &dir_name, 0, &mut files)?;
         for (rel_path, name_bytes) in files {
-            let key =
-                LookupKey::new(&name_bytes, CODEC).map_err(|e| Failure::runtime(format!("invalid script key: {e}")))?;
+            let key = LookupKey::new(&name_bytes).map_err(|e| Failure::runtime(format!("invalid script key: {e}")))?;
             let bytes = match source.open(&key) {
                 Ok(bytes) => bytes,
                 Err(diag) => {
@@ -96,8 +86,7 @@ pub(crate) fn export_scenarios(
             };
             report.scenario_files += 1;
             let mut file_rows = 0usize;
-            let file_lines =
-                extract_scenario_lines(&bytes, variant_codec, file_tunnel, &rel_path, &mut report.warnings);
+            let file_lines = extract_scenario_lines(&bytes, &rel_path, &mut report.warnings);
             let mut decoded = String::new();
             for (line_no, seq, scene, label, kind, macro_name, text) in &file_lines {
                 rows.push([
@@ -109,20 +98,20 @@ pub(crate) fn export_scenarios(
                     macro_name.clone(),
                     scene.clone(),
                     label.clone(),
-                    variant_codec.as_str().to_string(),
+                    "cp932".to_string(),
                     text.clone(),
                 ]);
                 report.scenario_units += 1;
                 file_rows += 1;
             }
             if file_rows > 0 && format == ExportFormat::Csv {
-                let (file_text, invalid) = decode_text(variant_codec, file_tunnel, &bytes);
+                let (file_text, invalid) = decode_text(&bytes);
 
                 if invalid > 0 {
                     report.warnings.push(format!(
                         "{rel_path}: {} bytes failed to decode under {} (the human-readable copy contains U+FFFD; the CSV keeps dialogue lines only)",
                         invalid,
-                        variant_codec.as_str()
+                        "cp932"
                     ));
                 }
                 decoded.push_str(&file_text);

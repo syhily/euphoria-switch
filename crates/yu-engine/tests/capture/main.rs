@@ -13,7 +13,6 @@ mod glyph_copy;
 mod glyph_helpers;
 mod image_glyph_freeze;
 mod masked_transition;
-mod matrix;
 mod page_clear;
 mod pending_ea;
 mod plain_text_freeze;

@@ -12,6 +12,7 @@ use yu_model::value::Value;
 use yu_test_support::evidence;
 
 use crate::support::add;
+use crate::support::apply_cg_named_test;
 
 #[test]
 fn screen_copy_reads_the_command_time_composition_after_the_flush() {
@@ -117,7 +118,12 @@ fn screen_copy_reads_the_command_time_composition_after_the_flush() {
     Rc::make_mut(&mut state.nodes.get_mut(&d).unwrap().layer).visible = false;
     let bg = add(&mut state, "BG", 256, 0);
     let fg = add(&mut state, "FG", 128, 1);
-    state.apply_cg_resolved(b"FG", None, &[(std::rc::Rc::from("E"), EngineValue::Int(0), false)]);
+    apply_cg_named_test(
+        &mut state,
+        b"FG",
+        None,
+        &[(std::rc::Rc::from("E"), EngineValue::Int(0), false)],
+    );
     assert_eq!(i64::from(state.nodes[&fg].layer.pending_visible), 0);
     cgact(
         &mut state,

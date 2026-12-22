@@ -96,7 +96,7 @@ impl TableSet {
 }
 
 fn read(src: &dyn yu_vfs::DataSource, path: &[u8], what: &str) -> Result<Vec<u8>, yu_diag::Diag> {
-    let key = yu_vfs::LookupKey::new(path, yu_format::Codec).map_err(|d| {
+    let key = yu_vfs::LookupKey::new(path).map_err(|d| {
         diag::fatal(
             code::table::MISSING,
             Boundary::Table,

@@ -49,7 +49,7 @@ impl ParsedIndex {
     }
 }
 
-pub fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u64, loose: bool) -> ParsedIndex {
+pub fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u64) -> ParsedIndex {
     let key = YPF_PROFILE.name_key;
     let mut pos = 0usize;
     let capacity = (entry_count as usize).min(block.len() / (ENTRY_META_LEN + 5) + 1);
@@ -163,8 +163,7 @@ pub fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u6
         && pos < block.len()
         && block.len() - pos <= 7
         && block[pos..].iter().all(|&b| b == 0);
-    let loose_tail = loose && reject.is_none() && entries.len() == entry_count as usize && pos < block.len();
-    if reject.is_none() && pos != block.len() && !zero_padding && !loose_tail {
+    if reject.is_none() && pos != block.len() && !zero_padding {
         reject = Some((
             pos,
             format!(
@@ -179,7 +178,7 @@ pub fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u6
     ParsedIndex {
         entries,
         consumed: pos,
-        closed: (pos == block.len() || zero_padding || loose_tail) && reject.is_none(),
+        closed: (pos == block.len() || zero_padding) && reject.is_none(),
         name_hash_matches,
         type_counts: type_counts.into_iter().collect(),
         compressed_entries,

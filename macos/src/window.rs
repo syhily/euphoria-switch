@@ -597,13 +597,8 @@ impl MacWindow {
         tunnel: Option<&yu_format::text::TunnelTable>,
     ) -> DialogAnswer {
         let mtm = self.mtm;
-        let texts = yu_host::dialog::decode_dialog_texts(
-            request.codec,
-            tunnel,
-            &request.caption,
-            &request.text,
-            &request.default_input,
-        );
+        let texts =
+            yu_host::dialog::decode_dialog_texts(tunnel, &request.caption, &request.text, &request.default_input);
         let caption = texts.caption;
         let text = texts.text;
         let hidden = self.is_minimized();

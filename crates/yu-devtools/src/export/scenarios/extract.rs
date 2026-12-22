@@ -4,8 +4,6 @@ use crate::export::scenarios::split_leading_command;
 
 pub(crate) fn extract_scenario_lines(
     bytes: &[u8],
-    codec: yu_format::Codec,
-    tunnel: Option<&yu_format::text::TunnelTable>,
     file: &str,
     warnings: &mut Vec<String>,
 ) -> Vec<(u32, u32, String, String, String, String, String)> {
@@ -18,7 +16,7 @@ pub(crate) fn extract_scenario_lines(
         line_no += 1;
         let line_start = out.len();
         let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
-        let (line, invalid) = decode_text(codec, tunnel, raw);
+        let (line, invalid) = decode_text(raw);
         let cleaned = clean_line(&line, &mut in_block);
         if let Some(rest) = cleaned.trim_start().strip_prefix('#') {
             let name = rest.trim().to_string();
@@ -65,8 +63,7 @@ pub(crate) fn extract_scenario_lines(
         if line_units > 0 && invalid > 0 {
             warnings.push(format!(
                 "{file} line {line_no}: {} bytes failed to decode under {} (the line contains dialogue)",
-                invalid,
-                codec.as_str()
+                invalid, "cp932"
             ));
         }
     }

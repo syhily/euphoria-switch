@@ -10,7 +10,6 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use yu_diag::Diag;
-use yu_format::Codec;
 use yu_model::event::CapturedImage;
 use yu_model::event::VarSnapshot;
 use yu_model::value::ElemType;
@@ -76,13 +75,9 @@ fn has_absolute_root(path: &Path) -> bool {
 }
 
 pub fn script_visible_root(root: &Path) -> PathBuf {
-    use yu_format::Codec;
-
     let text = root.to_string_lossy().replace('\\', "/");
-    let bytes = Codec.encode_lossy(&text);
-    Codec
-        .decode(&bytes, b"save-root")
-        .map_or_else(|_| PathBuf::from(text), PathBuf::from)
+    let bytes = yu_format::codec::encode_lossy(&text);
+    yu_format::codec::decode(&bytes, b"save-root").map_or_else(|_| PathBuf::from(text), PathBuf::from)
 }
 
 fn snapshot_payload(snap: &VarSnapshot) -> yu_format::save::yssd::YssdValue {
@@ -164,7 +159,7 @@ fn payload_to_snapshot(value: &yu_format::save::yssd::YssdValue, origin: &[u8], 
 }
 
 fn decode_name(bytes: &[u8]) -> String {
-    match Codec.decode(bytes, b"save-name") {
+    match yu_format::codec::decode(bytes, b"save-name") {
         Ok(text) => text,
         Err(_) => String::from_utf8_lossy(bytes).into_owned(),
     }

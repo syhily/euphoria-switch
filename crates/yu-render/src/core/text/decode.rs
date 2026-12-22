@@ -1,6 +1,5 @@
 use std::rc::Rc;
 
-use yu_format::Codec;
 use yu_format::text::TextCodec;
 
 use crate::core::text::DECODE_CACHE_MAX_ENTRIES;
@@ -9,28 +8,28 @@ use crate::core::text::composer::TextComposer;
 use crate::core::text::hash::decode_fingerprint;
 
 impl TextComposer {
-    pub fn decode_display(&self, codec: Codec, bytes: &[u8]) -> (Vec<char>, usize) {
+    pub fn decode_display(&self, bytes: &[u8]) -> (Vec<char>, usize) {
         match &self.tunnel {
-            Some(tunnel) => TextCodec::with_tunnel(codec, tunnel).decode_lossy(bytes),
-            None => TextCodec::new(codec).decode_lossy(bytes),
+            Some(tunnel) => TextCodec::with_tunnel(tunnel).decode_lossy(bytes),
+            None => TextCodec::new().decode_lossy(bytes),
         }
     }
 
-    pub(crate) fn decode_display_char(&self, codec: Codec, bytes: &[u8]) -> Option<char> {
+    pub(crate) fn decode_display_char(&self, bytes: &[u8]) -> Option<char> {
         match &self.tunnel {
-            Some(tunnel) => TextCodec::with_tunnel(codec, tunnel).decode_char(bytes),
-            None => TextCodec::new(codec).decode_char(bytes),
+            Some(tunnel) => TextCodec::with_tunnel(tunnel).decode_char(bytes),
+            None => TextCodec::new().decode_char(bytes),
         }
     }
 
-    pub(crate) fn decode_display_cached(&mut self, codec: Codec, bytes: &[u8]) -> Rc<DecodedDisplay> {
-        let key = (codec, decode_fingerprint(bytes));
+    pub(crate) fn decode_display_cached(&mut self, bytes: &[u8]) -> Rc<DecodedDisplay> {
+        let key = decode_fingerprint(bytes);
         if let Some(hit) = self.decode_cache.get(&key)
             && hit.source == bytes
         {
             return Rc::clone(hit);
         }
-        let (chars, invalid) = self.decode_display(codec, bytes);
+        let (chars, invalid) = self.decode_display(bytes);
         let decoded = Rc::new(DecodedDisplay {
             source: bytes.to_vec(),
             chars,

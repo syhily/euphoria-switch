@@ -129,9 +129,9 @@ pub fn decode_string_literal(payload: &[u8]) -> Result<Vec<u8>, yu_diag::Diag> {
             }
             continue;
         }
-        if yu_format::Codec.is_lead(b)
+        if yu_format::codec::is_lead(b)
             && let Some(&next) = body.get(i + 1)
-            && yu_format::Codec.is_trail(next)
+            && yu_format::codec::is_trail(next)
         {
             out.push(b);
             out.push(next);

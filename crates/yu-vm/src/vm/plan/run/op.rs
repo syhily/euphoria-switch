@@ -89,15 +89,7 @@ impl Vm {
                 let Some(truthy) = self.eval_expr_ref(st, script_id, cond).map(|v| v != 0) else {
                     return Ok(None);
                 };
-                if !truthy
-                    && skip_fused_if_end(
-                        st,
-                        &mut self.command_hits,
-                        &mut self.fused_commands,
-                        end_pc,
-                        fused_end_opcode,
-                    )
-                {
+                if !truthy && skip_fused_if_end(st, &mut self.fused_commands, end_pc, fused_end_opcode) {
                     return Ok(Some(StepOutcome::Continue));
                 }
                 if st.if_stack.len() >= NEST_LIMIT {

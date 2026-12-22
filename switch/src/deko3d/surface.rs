@@ -59,7 +59,6 @@ use crate::deko3d::mem_block;
 use crate::deko3d::queue::Fence;
 use crate::deko3d::ring::FLUSH_ENTRIES;
 use crate::deko3d::shared::Shared;
-use crate::deko3d::stats;
 use crate::deko3d::texture::Texture;
 
 impl Surface {
@@ -212,10 +211,7 @@ impl hal::Surface for Surface {
         let slot = {
             let mut q = c._shared.lock_queue();
             q.add(FLUSH_ENTRIES);
-            let started = stats::ticks();
-            let slot = unsafe { dkQueueAcquireImage(c.queue, c.dk) };
-            stats::ACQUIRE_TICKS.fetch_add(stats::ticks() - started, core::sync::atomic::Ordering::Relaxed);
-            slot
+            unsafe { dkQueueAcquireImage(c.queue, c.dk) }
         };
         if slot < 0 || slot as usize >= c.images.len() {
             return Err(match timeout {

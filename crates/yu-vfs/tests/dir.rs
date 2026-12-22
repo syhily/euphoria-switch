@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
-use yu_format::Codec;
 use yu_vfs::DataSource;
 use yu_vfs::dir::DirSource;
 use yu_vfs::key::LookupKey;
@@ -28,8 +27,8 @@ fn indexes_ascii_tree_and_folds_case() {
     fs::write(root.join("CG/Ev/A.PNG"), b"png").unwrap();
     fs::write(root.join("root.txt"), b"txt").unwrap();
 
-    let src = DirSource::open(&root, Codec).unwrap();
-    let png = LookupKey::new(b"cg/ev/a.png", Codec).unwrap();
+    let src = DirSource::open(&root).unwrap();
+    let png = LookupKey::new(b"cg/ev/a.png").unwrap();
     assert!(src.exists(&png));
     assert_eq!(src.open(&png).unwrap(), b"png");
     assert_eq!(src.open_prefix(&png, 2).unwrap(), b"pn");
@@ -51,11 +50,11 @@ fn non_ascii_names_are_folded_to_codec_bytes() {
 
     let jp = root.join("日本語.txt");
     if fs::write(&jp, b"j").is_ok() {
-        let src = DirSource::open(&root, Codec).unwrap();
-        assert!(src.exists(&LookupKey::new(b"ascii.txt", Codec).unwrap()));
+        let src = DirSource::open(&root).unwrap();
+        assert!(src.exists(&LookupKey::new(b"ascii.txt").unwrap()));
 
         let raw = [0x93, 0xfa, 0x96, 0x7b, 0x8c, 0xea, 0x2e, 0x74, 0x78, 0x74];
-        let key = LookupKey::new(&raw, Codec).unwrap();
+        let key = LookupKey::new(&raw).unwrap();
         assert_eq!(src.open(&key).unwrap(), b"j");
         assert_eq!(src.skipped_count(), 0);
     }

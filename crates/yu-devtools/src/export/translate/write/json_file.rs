@@ -10,7 +10,6 @@ use crate::export::ExportReport;
 use crate::export::TextProfile;
 
 pub(crate) struct TranslateJsonRows<'a> {
-    pub codec: yu_format::Codec,
     pub report: &'a ExportReport,
     pub text_rows: &'a [[String; 7]],
     pub scenario_rows: &'a [[String; 10]],
@@ -27,7 +26,6 @@ pub(crate) fn write_translate_json(
     params: TranslateJsonRows<'_>,
 ) -> Result<(), Failure> {
     let TranslateJsonRows {
-        codec,
         report,
         text_rows,
         scenario_rows,
@@ -49,12 +47,9 @@ pub(crate) fn write_translate_json(
         "data_root".into(),
         Value::String(project.data_root().display().to_string()),
     );
-    meta.insert("text_codec".into(), Value::String(codec.as_str().into()));
-    meta.insert(
-        "text_codec_source".into(),
-        Value::String(report.text_codec_source.clone()),
-    );
-    meta.insert("text_tunnel".into(), Value::Bool(report.text_tunnel));
+    meta.insert("text_codec".into(), Value::String("cp932".into()));
+    meta.insert("text_codec_source".into(), Value::String("fixed cp932".into()));
+    meta.insert("text_tunnel".into(), Value::Bool(false));
     meta.insert("script_key".into(), Value::String(report.script_key_hex.clone()));
     meta.insert(
         "script_key_source".into(),
@@ -86,12 +81,6 @@ pub(crate) fn write_translate_json(
         let mut pipeline = BTreeMap::new();
         if let Some(value) = &profile.adapter {
             pipeline.insert("adapter".into(), Value::String(value.clone()));
-        }
-        if let Some(codec) = profile.codec {
-            pipeline.insert("codec".into(), Value::String(codec.as_str().to_string()));
-        }
-        if let Some(codec) = profile.script_codec {
-            pipeline.insert("script_codec".into(), Value::String(codec.as_str().to_string()));
         }
         if let Some(value) = &profile.char_def {
             pipeline.insert("char_def".into(), Value::String(value.clone()));

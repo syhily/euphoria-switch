@@ -37,16 +37,6 @@ impl GfxState {
     pub fn logical_layer_count(&self) -> usize {
         self.nodes.len()
     }
-
-    #[must_use]
-    pub fn path_intern_stats(&self) -> (u64, u64, usize) {
-        self.path_interner.stats()
-    }
-
-    #[must_use]
-    pub fn hidden_leaf_count(&self) -> usize {
-        self.nodes.values().filter(|node| node.hidden_leaf()).count()
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

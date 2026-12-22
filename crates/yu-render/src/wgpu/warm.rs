@@ -144,10 +144,6 @@ impl WgpuRenderer {
         self.text.glyph_cache_stats()
     }
 
-    pub fn set_force_font(&mut self, family: Option<String>) {
-        self.text.set_force_font(family);
-    }
-
     pub fn textures(&self) -> &TextureStore {
         &self.textures
     }

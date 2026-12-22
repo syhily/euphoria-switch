@@ -26,9 +26,7 @@ fn non_ascii_save_root_is_injected_as_cp932() {
     let root = Path::new("D:/games/サンプル/save");
     let paths = resolve_host_paths(root, &HostPathOverrides::default(), &PlatformHome::default());
     let bytes = paths.save_path.expect("save_path");
-    let decoded = yu_format::Codec
-        .decode(&bytes, b"test")
-        .expect("injected bytes must be valid CP932");
+    let decoded = yu_format::codec::decode(&bytes, b"test").expect("injected bytes must be valid CP932");
     assert_eq!(decoded, "D:/games/サンプル/save/");
 
     assert_ne!(bytes, decoded.as_bytes());

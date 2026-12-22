@@ -95,7 +95,6 @@ pub(super) fn varinfo(vm: &mut Vm, st: &ExecState, id: u32, _pc: u32, index: u32
 #[cfg(yu_aot)]
 #[inline(always)]
 pub(super) fn hit(vm: &mut Vm, opcode: u8) {
-    vm.command_hits.add(opcode, 1);
     *vm.fused_commands.as_mut().expect("uncapped execution") += 1;
 }
 
@@ -116,7 +115,6 @@ pub(super) fn branch(
     if cond == 0 && opcode != 0 && alt == 0 {
         st.pc = end + 1;
         if end == pc + 1 {
-            vm.command_hits.add(opcode, 1);
             return Some(());
         }
         hit(vm, opcode);
@@ -325,7 +323,6 @@ pub fn loop_fill_native(
         return None;
     }
     if limit == 0 {
-        vm.command_hits.add(loopend_opcode, 1);
         st.pc = pc + 3;
         return Some(());
     }
@@ -352,8 +349,6 @@ pub fn loop_fill_native(
     if !ok {
         return None;
     }
-    vm.command_hits.add(let_opcode, count as u64);
-    vm.command_hits.add(loopend_opcode, count as u64);
     st.pc = pc + 3;
     Some(())
 }
@@ -392,9 +387,7 @@ pub fn transfer_row_native(
                 count as usize,
             )
         {
-            for opcode in [assign, end] {
-                vm.command_hits.add(opcode, count as u64);
-            }
+            for opcode in [assign, end] {}
             *vm.fused_commands.as_mut()? += count as usize * 2;
             st.pc = pc + 3;
             return Some(());

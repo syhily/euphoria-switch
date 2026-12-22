@@ -130,7 +130,7 @@ impl Vm {
                         bytes: &entry.bytes,
                     })
                     .collect();
-                match yu_format::script::literal::rewrite_payload(yu_format::Codec, payload, &replacements) {
+                match yu_format::script::literal::rewrite_payload(payload, &replacements) {
                     Ok(result) => {
                         literal_applied += result.applied;
                         literal_missing += result.missing;

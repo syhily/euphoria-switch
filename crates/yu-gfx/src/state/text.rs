@@ -88,7 +88,6 @@ pub(super) fn text_glyph_from_draw(draw: &yu_model::text::TextGlyphDraw) -> Text
     bytes.extend_from_slice(&draw.bytes);
     TextGlyph {
         bytes,
-        codec: draw.codec,
         full: draw.full,
         x: draw.x,
         y: draw.y,

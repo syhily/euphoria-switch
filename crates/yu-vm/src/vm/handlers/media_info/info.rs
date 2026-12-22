@@ -2,7 +2,6 @@ use yu_diag::Boundary;
 use yu_model::code;
 use yu_model::diag;
 use yu_model::event::ArgValue;
-use yu_model::event::Domain;
 use yu_model::value::Value;
 
 use crate::task::StepOutcome;
@@ -17,7 +16,6 @@ impl Vm {
 
         let mut targets: smallvec::SmallVec<[yu_model::expr::LValue; 1]> = smallvec::SmallVec::new();
 
-        let mut event_args: Option<Vec<ArgValue>> = self.record_events.then(Vec::new);
         let mut query_args: smallvec::SmallVec<[ArgValue; 8]> = smallvec::SmallVec::new();
         for w in &cmd.windows {
             if w.rec.length == 0 {
@@ -26,32 +24,14 @@ impl Vm {
             let pname = params.get(usize::from(w.rec.kind)).map_or("", String::as_str);
             if pname == "LET" {
                 let lv = self.eval_lvalue_window(st, w)?;
-
-                if let Some(args) = event_args.as_mut() {
-                    let var = self.canonical_var(lv.var);
-                    if let Ok(v) = self.read_var(st, var, &lv.indices) {
-                        args.push(ArgValue::with_ref(w.rec.kind, v, var));
-                    }
-                }
                 targets.push(lv);
                 continue;
             }
             if let Ok(v) = self.eval_window(st, w) {
-                if let Some(args) = event_args.as_mut() {
-                    args.push(ArgValue::new(w.rec.kind, v.clone()));
-                }
                 query_args.push(ArgValue::new(w.rec.kind, v));
             }
         }
 
-        let domain = match name {
-            "WINDOWINFO" => Domain::Window,
-            "MENUINFO" => Domain::Menu,
-            _ => Domain::Graphics,
-        };
-        if let Some(event_args) = event_args {
-            self.emit_domain(domain, name.to_string(), event_args);
-        }
         if targets.is_empty() {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,

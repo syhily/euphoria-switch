@@ -1,8 +1,6 @@
 use yu_diag::Boundary;
 use yu_model::code;
 use yu_model::diag;
-use yu_model::event::JumpKind;
-use yu_model::event::VmEvent;
 
 use crate::task::StepOutcome;
 use crate::vm::Cmd;
@@ -45,7 +43,7 @@ impl Vm {
     pub(crate) fn loop_jump(
         &mut self,
         st: &mut ExecState,
-        cmd: &Cmd,
+        _cmd: &Cmd,
         lv: usize,
         cont: bool,
     ) -> Result<StepOutcome, VmError> {
@@ -76,20 +74,6 @@ impl Vm {
             st.if_stack.truncate(target.if_depth);
         }
         st.base_a = target.base_a;
-        if self.record_events {
-            self.emit_flow(VmEvent::Jump {
-                frame: self.frame(),
-                script: st.script_id,
-                pc: cmd.pc,
-                to_pc: target.end_pc,
-                to_script: st.script_id,
-                kind: if cont {
-                    JumpKind::LoopContinue
-                } else {
-                    JumpKind::LoopBreak
-                },
-            });
-        }
         st.pc = target.end_pc;
         Ok(StepOutcome::Continue)
     }
@@ -113,16 +97,6 @@ impl Vm {
                 st.if_stack.truncate(top.if_depth);
             }
             st.base_a = top.base_a;
-            if self.record_events {
-                self.emit_flow(VmEvent::Jump {
-                    frame: self.frame(),
-                    script: st.script_id,
-                    pc: cmd.pc,
-                    to_pc: top.body_pc,
-                    to_script: st.script_id,
-                    kind: JumpKind::LoopBack,
-                });
-            }
             st.pc = top.body_pc;
         } else {
             st.loops.pop();

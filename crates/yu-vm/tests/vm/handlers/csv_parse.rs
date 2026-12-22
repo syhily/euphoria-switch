@@ -1,4 +1,3 @@
-use yu_format::Codec;
 use yu_test_support::evidence;
 use yu_test_support::evidence::get;
 use yu_vm::vm::handlers::char_ops::ascii_case;
@@ -127,13 +126,13 @@ fn flow_let_ops_vectors_are_identical_on_the_game_build() {
 
 #[test]
 fn comma_inside_quotes_is_not_a_separator() {
-    let cells = parse_csv_cells(b"a,\"b,c\"\r\n", Codec);
+    let cells = parse_csv_cells(b"a,\"b,c\"\r\n");
     assert_eq!(cells, vec![b"a".to_vec(), b"\"b,c\"".to_vec(), Vec::new()]);
 }
 
 #[test]
 fn newline_terminates_even_inside_quotes() {
-    let cells = parse_csv_cells(b"a,\"b\nc\"\r\n", Codec);
+    let cells = parse_csv_cells(b"a,\"b\nc\"\r\n");
     assert_eq!(
         cells,
         vec![b"a".to_vec(), b"\"b".to_vec(), Vec::new()],
@@ -143,7 +142,7 @@ fn newline_terminates_even_inside_quotes() {
 
 #[test]
 fn single_quote_state_persists_across_lines() {
-    let cells = parse_csv_cells(b"a,'b\r\nc,d\r\n", Codec);
+    let cells = parse_csv_cells(b"a,'b\r\nc,d\r\n");
     assert_eq!(
         cells,
         vec![b"a".to_vec(), b"'b".to_vec(), Vec::new()],
@@ -153,41 +152,41 @@ fn single_quote_state_persists_across_lines() {
 
 #[test]
 fn csvinfo_does_not_count_unterminated_last_cell() {
-    assert_eq!(count_csv_cells(b"a,b\r\nc,d", Codec), 3);
-    assert_eq!(count_csv_cells(b"a,\"b,c\"\r\n", Codec), 2);
-    assert_eq!(count_csv_cells(b"a,b", Codec), 1);
-    assert_eq!(count_csv_cells(b"\r\n", Codec), 0);
+    assert_eq!(count_csv_cells(b"a,b\r\nc,d"), 3);
+    assert_eq!(count_csv_cells(b"a,\"b,c\"\r\n"), 2);
+    assert_eq!(count_csv_cells(b"a,b"), 1);
+    assert_eq!(count_csv_cells(b"\r\n"), 0);
 }
 
 const MIXED: &[u8] = b"A\x82\xa0B\x82\xa2C";
 
 #[test]
 fn varact_copy_cut_count_cp932_characters_from_one() {
-    assert_eq!(str_char_count(Codec, MIXED), 5);
-    assert_eq!(copy_chars(MIXED, 2, 3, Codec), b"\x82\xa0B\x82\xa2");
-    assert_eq!(copy_chars(MIXED, 1, 2, Codec), b"A\x82\xa0");
-    assert_eq!(cut_chars(MIXED, 2, 2, Codec), b"A\x82\xa2C");
+    assert_eq!(str_char_count(MIXED), 5);
+    assert_eq!(copy_chars(MIXED, 2, 3), b"\x82\xa0B\x82\xa2");
+    assert_eq!(copy_chars(MIXED, 1, 2), b"A\x82\xa0");
+    assert_eq!(cut_chars(MIXED, 2, 2), b"A\x82\xa2C");
 }
 
 #[test]
 fn varact_upper_lower_touch_ascii_half_width_only() {
     let mixed = b"aZ\x82\x81\x82\x79\x82\xa01";
-    assert_eq!(ascii_case(mixed, true, Codec), b"AZ\x82\x81\x82\x79\x82\xa01");
-    assert_eq!(ascii_case(mixed, false, Codec), b"az\x82\x81\x82\x79\x82\xa01");
-    assert_eq!(ascii_case(b"\xb1\xb2", true, Codec), b"\xb1\xb2");
+    assert_eq!(ascii_case(mixed, true), b"AZ\x82\x81\x82\x79\x82\xa01");
+    assert_eq!(ascii_case(mixed, false), b"az\x82\x81\x82\x79\x82\xa01");
+    assert_eq!(ascii_case(b"\xb1\xb2", true), b"\xb1\xb2");
 }
 
 #[test]
 fn varact_full_width_case_is_a_port_contract() {
     assert_eq!(
-        fullwidth_case(b"\x82\x81\x82\x82\x82\x9a", true, Codec),
+        fullwidth_case(b"\x82\x81\x82\x82\x82\x9a", true),
         b"\x82\x60\x82\x61\x82\x79"
     );
     assert_eq!(
-        fullwidth_case(b"\x82\x60\x82\x61\x82\x79", false, Codec),
+        fullwidth_case(b"\x82\x60\x82\x61\x82\x79", false),
         b"\x82\x81\x82\x82\x82\x9a"
     );
-    assert_eq!(fullwidth_case(b"ab\x82\xa0", true, Codec), b"AB\x82\xa0");
+    assert_eq!(fullwidth_case(b"ab\x82\xa0", true), b"AB\x82\xa0");
 }
 
 #[test]

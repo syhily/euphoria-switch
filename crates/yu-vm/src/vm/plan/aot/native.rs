@@ -32,12 +32,9 @@ impl Vm {
         use crate::task::StepOutcome;
 
         debug_assert!(self.fused_commands.is_some());
-        let before = self.command_hits.total;
         let mut chain = Chain { ..Chain::default() };
         let mut indirect = 0u64;
         let mut inline_commands = 0usize;
-        let mut inline_planned_count = 0u64;
-        let mut inline_runtime_count = 0u64;
         let mut early = None;
         let exit = loop {
             let (script, pc) = (st.script_id, st.pc);
@@ -69,10 +66,7 @@ impl Vm {
                             | HandlerKind::Math
                     );
                     let graphics_domain = matches!(handler, HandlerKind::Domain(yu_model::event::Domain::Graphics));
-                    if (!pure_query_or_info && !graphics_domain)
-                        || self.record_events
-                        || self.bound_runtime(script, entry.opcode).is_none()
-                    {
+                    if (!pure_query_or_info && !graphics_domain) || self.bound_runtime(script, entry.opcode).is_none() {
                         break "handler";
                     }
                     let Ok(cmd) = self.command(script, pc) else {
@@ -84,12 +78,9 @@ impl Vm {
                     let Some(run) = self.bound_runtime(script, entry.opcode) else {
                         break "handler";
                     };
-                    self.aot_stats.runtime += 1;
-                    self.record_command(st, &cmd, Vec::new());
                     let result = run(self, st, task, &cmd);
                     self.restore_cmd(script, pc, cmd);
                     inline_commands += 1;
-                    inline_runtime_count += 1;
                     match result {
                         Ok(StepOutcome::Continue) if self.pending_effects.is_empty() => continue,
                         Ok(StepOutcome::Continue) => break "inline_effect",
@@ -151,9 +142,7 @@ impl Vm {
                 st.pc = pc.wrapping_add(1);
                 match self.run_op(st, script, pc, entry) {
                     Ok(Some(StepOutcome::Continue)) if self.pending_effects.is_empty() => {
-                        self.command_hits.add(entry.opcode, 1);
                         inline_commands += 1;
-                        inline_planned_count += 1;
                         continue;
                     }
                     _ => {
@@ -176,20 +165,6 @@ impl Vm {
             }
         };
         let blocks = chain.blocks;
-        if indirect != 0 {
-            let guards = u64::from(exit == "guard");
-            self.aot_stats.native_indirect += indirect;
-            self.aot_stats.native_direct += blocks as u64 + guards - indirect;
-            self.aot_stats.native_guards += guards;
-        }
-        let native_delta =
-            (self.command_hits.total - before).saturating_sub(inline_planned_count + inline_runtime_count);
-        self.aot_stats.native += native_delta;
-        self.aot_stats.archived += inline_planned_count;
-        if blocks != 0 {
-            self.aot_stats.native_blocks += blocks as u64;
-            self.aot_stats.native_chains += 1;
-        }
         NativeChainRun {
             blocks,
             inline_commands,

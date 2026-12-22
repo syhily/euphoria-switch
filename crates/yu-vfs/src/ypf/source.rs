@@ -8,27 +8,23 @@ use std::io::Seek;
 use std::io::SeekFrom;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicBool;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::code;
-use yu_format::Codec;
 
 use crate::DirTree;
 use crate::LookupKey;
 use crate::ypf::YPF_PROFILE;
 use crate::ypf::candidate::io_error;
-use crate::ypf::header::ChecksumPolicy;
 use crate::ypf::header::YpfEntryInfo;
 use crate::ypf::header::YpfHeader;
 use crate::ypf::header::YpfParseStats;
 
 pub struct YpfSource {
     pub(crate) path: PathBuf,
-    pub(crate) codec: Codec,
     pub(crate) base_offset: u64,
     pub(crate) header: YpfHeader,
     pub(crate) stats: YpfParseStats,
@@ -38,15 +34,12 @@ pub struct YpfSource {
     pub(crate) tree: DirTree,
     pub(crate) file: Mutex<File>,
     pub(crate) payload_bytes_read: AtomicUsize,
-    pub(crate) checksum_policy: ChecksumPolicy,
-    pub(crate) loose_warned: AtomicBool,
 }
 
 impl std::fmt::Debug for YpfSource {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("YpfSource")
             .field("path", &self.path)
-            .field("codec", &self.codec)
             .field("base_offset", &self.base_offset)
             .field("header", &self.header)
             .field("stats", &self.stats)
@@ -77,10 +70,6 @@ impl YpfSource {
 
     pub fn entries(&self) -> &[YpfEntryInfo] {
         &self.entries
-    }
-
-    pub fn codec(&self) -> Codec {
-        self.codec
     }
 
     pub fn payload_bytes_read(&self) -> usize {
@@ -129,37 +118,9 @@ impl YpfSource {
             "stored payload adler32 {actual:#010x} != index {:#010x}",
             entry.payload_hash
         );
-        if self.checksum_policy == ChecksumPolicy::Loose {
-            let name = String::from_utf8_lossy(&entry.name);
-            if !self.loose_warned.swap(true, Ordering::Relaxed) {
-                log::warn!(
-                    target: "yu-vfs",
-                    "{}: {} (entry `{}` at {:#x}); compat-mode=loose: accepting patched payload \
-                     (further mismatches log at debug)",
-                    self.path.display(),
-                    hashes,
-                    name,
-                    entry.data_offset
-                );
-            } else {
-                log::debug!(
-                    target: "yu-vfs",
-                    "{}: {} (entry `{}` at {:#x}); compat-mode=loose: accepting",
-                    self.path.display(),
-                    hashes,
-                    name,
-                    entry.data_offset
-                );
-            }
-            return Ok(());
-        }
         Err(Diag::unimplemented(code::vfs::YPF_CHECKSUM, Boundary::Data)
             .at_data(entry.name.clone(), entry.data_offset)
             .with_detail(hashes))
-    }
-
-    pub fn checksum_policy(&self) -> ChecksumPolicy {
-        self.checksum_policy
     }
 }
 

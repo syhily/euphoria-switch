@@ -1,4 +1,3 @@
-use yu_format::Codec;
 use yu_format::script::literal::Replacement;
 use yu_format::script::literal::rewrite_payload;
 use yu_format::script::literal::segments;
@@ -14,7 +13,6 @@ fn m_record(content: &[u8]) -> Vec<u8> {
 fn rewrites_segment_and_updates_length() {
     let payload = m_record(b"\"AA\"");
     let out = rewrite_payload(
-        Codec,
         &payload,
         &[Replacement {
             segment: 0,
@@ -29,19 +27,18 @@ fn rewrites_segment_and_updates_length() {
 #[test]
 fn segments_ignore_header_and_non_string_records() {
     let payload = m_record(b"\"A\"");
-    let got = segments(&payload, Codec);
+    let got = segments(&payload);
     assert_eq!(got, vec![(0, &b"A"[..])]);
     let payload = vec![0x42, 0x22, 0x00, 1, b'"', b'B', b'"'];
-    assert_eq!(segments(&payload, Codec), [] as [(u32, &[u8]); 0]);
+    assert_eq!(segments(&payload), [] as [(u32, &[u8]); 0]);
 }
 
 #[test]
 fn terminator_backslash_is_literal_content() {
     let payload = m_record(b"\"\\\"");
-    let got = segments(&payload, Codec);
+    let got = segments(&payload);
     assert_eq!(got, vec![(0, &b"\\"[..])]);
     let out = rewrite_payload(
-        Codec,
         &payload,
         &[Replacement {
             segment: 0,
@@ -58,7 +55,6 @@ fn keeps_other_records_and_quotes() {
     let mut payload = vec![0x42, 1, 0, 7];
     payload.extend_from_slice(&m_record(b"\"A\"\"B\""));
     let out = rewrite_payload(
-        Codec,
         &payload,
         &[Replacement {
             segment: 1,
@@ -77,7 +73,6 @@ fn escapes_ascii_quotes_but_not_tunnel_trails() {
     let payload = m_record(b"\"A\"");
 
     let out = rewrite_payload(
-        Codec,
         &payload,
         &[Replacement {
             segment: 0,
@@ -92,7 +87,6 @@ fn escapes_ascii_quotes_but_not_tunnel_trails() {
 fn missing_segment_keeps_payload() {
     let payload = m_record(b"\"A\"");
     let out = rewrite_payload(
-        Codec,
         &payload,
         &[Replacement {
             segment: 3,

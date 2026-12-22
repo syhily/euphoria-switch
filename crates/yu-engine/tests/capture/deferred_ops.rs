@@ -1,5 +1,4 @@
 use yu_engine::capture::GfxCapture;
-use yu_format::Codec;
 use yu_gfx::GfxConfig;
 use yu_gfx::GfxState;
 use yu_gfx::LayerCapture;
@@ -49,7 +48,7 @@ pub(super) fn cgact_size_wins_regardless_of_parameter_order() {
     ] {
         gfx.on_event(&ev);
     }
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new());
     let image = capture.capture(&gfx, b"page").unwrap().unwrap();
     assert_eq!((image.width, image.height), (4, 4));
     assert_eq!(image.rgba, PAPER.repeat(16));
@@ -81,7 +80,7 @@ pub(super) fn cgact_meido_wins_over_rectpaint() {
             .iter()
             .all(|op| op.action == yu_gfx::ImageAction::Other("meido"))
     );
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new());
     let image = capture.capture(&gfx, b"page").unwrap().unwrap();
     let mut expected = [0, 0, 0, 255].repeat(6);
     expected[..4].copy_from_slice(&[0, 0, 0, 0]);
@@ -173,7 +172,7 @@ pub(super) fn deferred_image_ops_execute_when_their_asset_arrives() {
             gfx.on_event(&ev);
         }
     };
-    let mut reference = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
+    let mut reference = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     reference.insert_rgba(b"late.png", 2, 2, pixels.clone());
     reference.insert_rgba(b"never.png", 2, 2, pixels.clone());
     let mut ready = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(8, 8)));
@@ -182,10 +181,10 @@ pub(super) fn deferred_image_ops_execute_when_their_asset_arrives() {
     ready.set_asset_size(b"never.png", SizeU32 { width: 2, height: 2 });
     setup(&mut ready, 1);
     assert!(ready.images().is_empty(), "every operation baked at command time");
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new());
     let expected = capture.capture(&ready, b"scaled").unwrap().unwrap();
 
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(8, 8)));
     gfx.set_resident_assets(store.resident_assets());
     setup(&mut gfx, 1);

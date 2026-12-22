@@ -3,8 +3,6 @@
 use std::path::Path;
 
 use yu_engine::project::Project;
-use yu_format::Codec as TextCodec;
-use yu_format::Codec;
 use yu_format::script::yscm;
 use yu_format::script::ystb;
 use yu_vfs::LookupKey;
@@ -29,7 +27,7 @@ fn main() {
         let Ok(segs) = ystb::Segments::decrypt_with_table(&bytes, &key, &ysc, path.as_bytes()) else {
             continue;
         };
-        let Ok(script) = ystb::decode(&segs, script_id, &ysc, TextCodec, path.as_bytes()) else {
+        let Ok(script) = ystb::decode(&segs, script_id, &ysc, path.as_bytes()) else {
             continue;
         };
         for (pc, group) in script.groups.iter().enumerate() {
@@ -45,7 +43,7 @@ fn main() {
                         let off = u32::from_le_bytes(w.bytes[8..12].try_into().ok()?) as usize;
                         let start = segs.args_data.get(off..off + len)?;
                         let text: Vec<u8> = start.iter().copied().filter(|b| *b != 0).collect();
-                        Some(TextCodec.decode_lossy(&text).0.into_iter().collect::<String>())
+                        Some(yu_format::codec::decode_lossy(&text).0.into_iter().collect::<String>())
                     })
                     .unwrap_or_default()
             } else {
@@ -84,6 +82,6 @@ fn read(source: &dyn yu_vfs::DataSource, path: &str) -> Vec<u8> {
 }
 
 fn read_opt(source: &dyn yu_vfs::DataSource, path: &str) -> Option<Vec<u8>> {
-    let key = LookupKey::new(path.as_bytes(), Codec).expect("key");
+    let key = LookupKey::new(path.as_bytes()).expect("key");
     source.open(&key).ok()
 }

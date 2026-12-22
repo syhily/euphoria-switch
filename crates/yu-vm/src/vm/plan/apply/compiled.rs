@@ -109,7 +109,7 @@ impl Vm {
                 let Some(bytes) = self.store.scalar_str(plan.set) else {
                     return false;
                 };
-                str_char_count(yu_format::Codec, bytes) as i64
+                str_char_count(bytes) as i64
             }
             VarInfoKind::StrType => {
                 let Some(bytes) = self.store.scalar_str(plan.set) else {
@@ -118,7 +118,7 @@ impl Vm {
                 let Some(&first) = bytes.first() else {
                     return false;
                 };
-                if yu_format::Codec.is_lead(first) { 2 } else { 1 }
+                if yu_format::codec::is_lead(first) { 2 } else { 1 }
             }
             VarInfoKind::SearchInt { needle, start } => {
                 let Some(needle) = self.eval_expr_ref(st, script_id, needle) else {

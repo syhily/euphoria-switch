@@ -1,4 +1,3 @@
-use yu_format::Codec;
 use yu_gfx::ImageFormat;
 use yu_gfx::TextureRef;
 use yu_gfx::surface::Texture;
@@ -83,14 +82,14 @@ fn decode_failure_is_terminal_for_first_hit() {
 
 #[test]
 fn decode_failure_is_not_read_again_on_a_later_frame() {
-    let inner = yu_vfs::SharedMem::new(Codec);
+    let inner = yu_vfs::SharedMem::new();
     inner.insert(b"broken.png", b"not a png".to_vec()).expect("insert");
     let opens = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let source = CountingSource {
         inner,
         opens: std::sync::Arc::clone(&opens),
     };
-    let mut store = TextureStore::new(Box::new(source), Codec, vec![ImageFormat::Png]);
+    let mut store = TextureStore::new(Box::new(source), vec![ImageFormat::Png]);
 
     assert!(store.resolve(b"broken").is_err());
     store.begin_frame();
@@ -130,7 +129,7 @@ fn solid_black_and_other_refs() {
 
 #[test]
 fn resident_assets_track_source_alpha_channel() {
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     let assets = store.resident_assets();
     assert!(!assets.has_alpha_channel(b"movie"));
 
@@ -144,7 +143,7 @@ fn resident_assets_track_source_alpha_channel() {
 
 #[test]
 fn published_pixels_are_adopted_without_a_decode() {
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     assert!(store.resolve_shared(b"late.png").is_err());
     let pixels = std::rc::Rc::new(Texture {
         width: 2,
@@ -164,7 +163,7 @@ fn published_pixels_are_adopted_without_a_decode() {
 
 #[test]
 fn insert_rgba_returns_replaced_buffer() {
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
 
     assert!(store.insert_rgba(b"movie", 1, 1, vec![1, 2, 3, 4]).is_none());
     let spare = store.insert_rgba(b"movie", 1, 1, vec![5, 6, 7, 8]);

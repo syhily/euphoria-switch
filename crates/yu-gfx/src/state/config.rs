@@ -1,5 +1,3 @@
-use yu_format::text::DisplayConfig;
-
 use crate::frame::Clear;
 use crate::frame::TextureFilter;
 use crate::frame::Viewport;
@@ -12,9 +10,7 @@ pub struct GfxConfig {
     pub clear: Clear,
     pub filter: TextureFilter,
     pub image_probe_order: Vec<ImageFormat>,
-    pub dx_mode: u32,
     pub main_layer_set: LayerId,
-    pub display: DisplayConfig,
     pub button_number_info: bool,
     pub scale_profile: crate::ScaleProfile,
     pub compact_image_log: bool,
@@ -28,19 +24,12 @@ impl GfxConfig {
             clear: Clear::default_black(),
             filter: TextureFilter::unknown(),
             image_probe_order: Vec::new(),
-            dx_mode: 0,
             main_layer_set: LayerId::new(b":/W0"),
-            display: DisplayConfig::default(),
             button_number_info: false,
             scale_profile: crate::ScaleProfile::default(),
             compact_image_log: false,
             window_title: Vec::new(),
         }
-    }
-
-    pub fn with_display(mut self, display: DisplayConfig) -> Self {
-        self.display = display;
-        self
     }
 
     pub fn with_button_number_info(mut self, enabled: bool) -> Self {

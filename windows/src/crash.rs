@@ -40,29 +40,6 @@ pub fn pop_expected_fallback() {
     EXPECTED_FALLBACK_DEPTH.with(|c| c.set(c.get().saturating_sub(1)));
 }
 
-pub fn catch_expected<F, T>(f: F) -> Result<T, String>
-where
-    F: FnOnce() -> T + std::panic::UnwindSafe,
-{
-    struct Reset;
-    impl Drop for Reset {
-        fn drop(&mut self) {
-            EXPECTED_FALLBACK_DEPTH.with(|c| c.set(c.get().saturating_sub(1)));
-        }
-    }
-    EXPECTED_FALLBACK_DEPTH.with(|c| c.set(c.get().saturating_add(1)));
-    let _guard = Reset;
-    std::panic::catch_unwind(f).map_err(|payload| {
-        if let Some(s) = payload.downcast_ref::<&str>() {
-            (*s).to_string()
-        } else if let Some(s) = payload.downcast_ref::<String>() {
-            s.clone()
-        } else {
-            "unknown panic payload".to_string()
-        }
-    })
-}
-
 pub fn install(support_dir: PathBuf) {
     let _ = std::fs::create_dir_all(&support_dir);
     let _ = SUPPORT_DIR.set(support_dir);

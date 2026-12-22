@@ -25,7 +25,6 @@ use crate::text::TextRun;
 pub struct CompositorFrame {
     pub frame: u64,
     pub viewport: Viewport,
-    pub dx_mode: u32,
     pub clear: Clear,
     pub color_space: ColorSpace,
     pub filter: TextureFilter,
@@ -47,7 +46,6 @@ pub struct CompositorFrame {
 impl CompositorFrame {
     pub fn same_output(&self, other: &Self) -> bool {
         self.viewport == other.viewport
-            && self.dx_mode == other.dx_mode
             && self.clear == other.clear
             && self.color_space == other.color_space
             && self.filter == other.filter
@@ -75,7 +73,6 @@ impl CompositorFrame {
         Self {
             frame,
             viewport,
-            dx_mode: 0,
             clear: Clear::default_black(),
             color_space: ColorSpace::GammaEncodedSrgb8,
             filter: TextureFilter::unknown(),

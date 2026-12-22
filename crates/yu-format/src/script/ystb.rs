@@ -8,7 +8,6 @@ pub use segments::Segments;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 
-use crate::Codec;
 use crate::code;
 use crate::container::u32_at;
 use crate::script::yscm::CommandTable;
@@ -16,7 +15,6 @@ use crate::script::yscm::CommandTable;
 pub(crate) struct LabelRefContext<'a> {
     pub group_index: u32,
     pub args_data: &'a [u8],
-    pub codec: Codec,
     pub origin: &'a [u8],
     pub labels: &'a mut LabelTable,
 }
@@ -45,7 +43,6 @@ fn collect_label_refs(
     let LabelRefContext {
         group_index,
         args_data,
-        codec,
         origin,
         labels,
     } = params;
@@ -80,7 +77,7 @@ fn collect_label_refs(
             continue;
         }
         let inner = &args_data[start + 1..end - 1];
-        let label = codec.decode(inner, origin)?;
+        let label = crate::codec::decode(inner, origin)?;
         labels.entries.push(LabelRef {
             name: label,
             group: group_index,

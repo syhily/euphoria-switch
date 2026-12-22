@@ -68,18 +68,8 @@ impl Vm {
         self.text.set_window(size);
     }
 
-    pub(crate) fn append_text_for_script(&mut self, bytes: &[u8]) -> yu_format::Codec {
-        let codec = self.display.codec();
-        self.text.append_text_with_codec(codec, bytes);
-        codec
-    }
-
-    pub(crate) fn script_text_codec(&self, _script_id: u32) -> yu_format::Codec {
-        yu_format::Codec
-    }
-
-    pub(crate) fn name_text_codec(&self) -> yu_format::Codec {
-        yu_format::Codec
+    pub(crate) fn append_text_for_script(&mut self, bytes: &[u8]) {
+        self.text.append_text(bytes);
     }
 
     pub(crate) fn set_text(&mut self, bytes: Vec<u8>) {

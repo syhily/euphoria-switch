@@ -59,3 +59,32 @@ macro_rules! repo_json {
         $crate::evidence::parse_json($crate::repo_str!($name))
     };
 }
+
+pub fn encrypt_segments(segs: &yu_format::script::ystb::Segments, version: u32, key: &[u8; 4]) -> Vec<u8> {
+    let size = [
+        0x20usize,
+        segs.inst.len(),
+        segs.args_index.len(),
+        segs.args_data.len(),
+        segs.line_numbers.len(),
+        segs.trailing.len(),
+    ]
+    .into_iter()
+    .fold(0usize, usize::saturating_add);
+    let mut out = Vec::with_capacity(size);
+    out.extend_from_slice(b"YSTB");
+    out.extend_from_slice(&version.to_le_bytes());
+    out.extend_from_slice(&segs.count.to_le_bytes());
+    out.extend_from_slice(&(segs.inst.len() as u32).to_le_bytes());
+    out.extend_from_slice(&(segs.args_index.len() as u32).to_le_bytes());
+    out.extend_from_slice(&(segs.args_data.len() as u32).to_le_bytes());
+    out.extend_from_slice(&(segs.line_numbers.len() as u32).to_le_bytes());
+    out.extend_from_slice(&segs.tail_word.to_le_bytes());
+    for seg in [&segs.inst, &segs.args_index, &segs.args_data, &segs.line_numbers] {
+        let mut copy = seg.clone();
+        yu_format::key::xor_segment(&mut copy, key);
+        out.extend_from_slice(&copy);
+    }
+    out.extend_from_slice(&segs.trailing);
+    out
+}

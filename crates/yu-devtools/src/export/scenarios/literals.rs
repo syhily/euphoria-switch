@@ -10,7 +10,6 @@ pub(crate) fn window_payload<'a>(window: &[u8; 12], args: &'a [u8]) -> Option<&'
 pub(crate) fn group_literal_bytes<'a>(
     group: &yu_format::script::ystb::Group,
     args: &'a [u8],
-    codec: yu_format::Codec,
 ) -> Vec<(usize, usize, &'a [u8])> {
     let mut out = Vec::new();
     for (window_index, window) in group.windows.iter().enumerate() {
@@ -20,15 +19,15 @@ pub(crate) fn group_literal_bytes<'a>(
         if payload.first() != Some(&b'M') {
             continue;
         }
-        for (segment, bytes) in quoted_segments(codec, payload).into_iter().enumerate() {
+        for (segment, bytes) in quoted_segments(payload).into_iter().enumerate() {
             out.push((window_index, segment, bytes));
         }
     }
     out
 }
 
-pub fn quoted_segments(codec: yu_format::Codec, payload: &[u8]) -> Vec<&[u8]> {
-    yu_format::script::literal::segments(payload, codec)
+pub fn quoted_segments(payload: &[u8]) -> Vec<&[u8]> {
+    yu_format::script::literal::segments(payload)
         .into_iter()
         .map(|(_, bytes)| bytes)
         .collect()
@@ -52,24 +51,14 @@ pub fn text_quoted_segments(bytes: &[u8]) -> Vec<&[u8]> {
     out
 }
 
-pub(crate) fn group_literals(
-    group: &yu_format::script::ystb::Group,
-    args: &[u8],
-    codec: yu_format::Codec,
-    tunnel: Option<&yu_format::text::TunnelTable>,
-) -> Vec<String> {
-    group_literal_bytes(group, args, codec)
+pub(crate) fn group_literals(group: &yu_format::script::ystb::Group, args: &[u8]) -> Vec<String> {
+    group_literal_bytes(group, args)
         .into_iter()
-        .map(|(_, _, raw)| decode_text(codec, tunnel, raw).0)
+        .map(|(_, _, raw)| decode_text(raw).0)
         .collect()
 }
 
-pub fn group_arg_literals(
-    group: &yu_format::script::ystb::Group,
-    args: &[u8],
-    codec: yu_format::Codec,
-    tunnel: Option<&yu_format::text::TunnelTable>,
-) -> Vec<Option<String>> {
+pub fn group_arg_literals(group: &yu_format::script::ystb::Group, args: &[u8]) -> Vec<Option<String>> {
     let mut out = Vec::new();
     for window in group.windows.iter().skip(1) {
         if window.bytes[4..8] == [0, 0, 0, 0] {
@@ -77,22 +66,15 @@ pub fn group_arg_literals(
         }
         let literal = window_payload(&window.bytes, args)
             .filter(|payload| payload.first() == Some(&b'M'))
-            .and_then(|payload| quoted_segments(codec, payload).into_iter().next())
-            .map(|raw| decode_text(codec, tunnel, raw).0);
+            .and_then(|payload| quoted_segments(payload).into_iter().next())
+            .map(|raw| decode_text(raw).0);
         out.push(literal);
     }
     out
 }
 
-pub(crate) fn decode_text(
-    codec: yu_format::Codec,
-    tunnel: Option<&yu_format::text::TunnelTable>,
-    bytes: &[u8],
-) -> (String, usize) {
-    let (chars, invalid) = match tunnel {
-        Some(tunnel) => yu_format::text::TextCodec::with_tunnel(codec, tunnel).decode_lossy(bytes),
-        None => codec.decode_lossy(bytes),
-    };
+pub(crate) fn decode_text(bytes: &[u8]) -> (String, usize) {
+    let (chars, invalid) = yu_format::codec::decode_lossy(bytes);
     (chars.into_iter().collect(), invalid)
 }
 

@@ -9,6 +9,7 @@ use yu_gfx::state::GfxState;
 use yu_gfx::state::frame::ProbeCache;
 
 use crate::support::add;
+use crate::support::apply_cg_named_test;
 use crate::support::screen_layer_ids;
 use crate::support::state;
 
@@ -18,7 +19,8 @@ fn missing_cg_property_writes_do_not_create_layers() {
     let before = state.nodes.len();
     for (index, name) in ["E", "A", "X", "Y", "Z", "MODE"].into_iter().enumerate() {
         let raw = format!("MISSING{index}");
-        state.apply_cg_resolved(
+        apply_cg_named_test(
+            &mut state,
             raw.as_bytes(),
             None,
             &[(std::rc::Rc::from(name), EngineValue::Int(0), false)],
@@ -32,7 +34,8 @@ fn missing_cg_property_writes_do_not_create_layers() {
 #[test]
 fn empty_file_still_creates_a_layer() {
     let mut state = state();
-    state.apply_cg_resolved(
+    apply_cg_named_test(
+        &mut state,
         b"EMPTY",
         None,
         &[

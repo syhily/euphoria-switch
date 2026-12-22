@@ -97,12 +97,13 @@ fn window_and_windowinfo_match_0474_unicorn_vectors() {
     let wslot = |name: &str| win_params.iter().position(|p| *p == name).unwrap() as u8;
     let islot = |name: &str| info_params.iter().position(|p| *p == name).unwrap() as u8;
     let q = |st: &GfxState, no: i64, field: &str| {
-        st.query_info(
+        st.query_info_with(
             "WINDOWINFO",
             &[
                 ArgValue::new(islot("NO"), Value::Int(no)),
                 ArgValue::new(islot(field), Value::Int(1)),
             ],
+            None,
         )
         .unwrap()
     };

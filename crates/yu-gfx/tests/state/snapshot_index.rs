@@ -14,6 +14,8 @@ use yu_model::value::Value;
 use yu_test_support::evidence;
 use yu_test_support::repo_str;
 
+use crate::support::apply_cg_named_test;
+
 #[test]
 fn cgact_implicit_layers_match_the_engine() {
     use yu_test_support::evidence::get;
@@ -177,7 +179,7 @@ fn space_in_id_is_the_classifier_error() {
         ]
     };
     for id in [b"W0/CG 1".as_slice(), b"W0/ ", b"a b/c"] {
-        state.apply_cg_resolved(id, None, &params(b""));
+        apply_cg_named_test(&mut state, id, None, &params(b""));
         let path = path::normalize(id, None, false).path;
         assert!(!state.nodes.contains_key(&path), "{id:?}");
     }
@@ -189,7 +191,7 @@ fn space_in_id_is_the_classifier_error() {
     assert_eq!(errors.len(), 3, "{:?}", state.diags.keys());
     assert!(errors.iter().all(|d| d.count == 1));
     for id in [b"W0/\x81 ".as_slice(), b"CG 1"] {
-        state.apply_cg_resolved(id, None, &params(b""));
+        apply_cg_named_test(&mut state, id, None, &params(b""));
         let path = path::normalize(id, None, false).path;
         assert!(state.nodes.contains_key(&path), "{id:?}");
     }

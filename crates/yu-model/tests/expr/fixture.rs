@@ -24,5 +24,6 @@ pub(super) fn ev(window: &[u8]) -> Result<Value, yu_diag::Diag> {
         scalar: Value::Int(5),
         array: vec![Value::Int(10), Value::Int(20)],
     };
-    Evaluator::new(&mut acc).eval_value(window)
+    let instrs = yu_model::expr::decode(window)?;
+    Evaluator::new(&mut acc).eval_value_instrs(&instrs, &mut Vec::new())
 }

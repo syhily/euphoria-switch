@@ -21,7 +21,6 @@ use crate::deko3d::ring::FLUSH_ENTRIES;
 use crate::deko3d::ring::RING_BUDGET;
 use crate::deko3d::shared::Pending;
 use crate::deko3d::shared::Shared;
-use crate::deko3d::stats;
 use crate::deko3d::surface::Surface;
 use crate::deko3d::texture::Texture;
 
@@ -44,7 +43,6 @@ impl hal::Queue for Queue {
             return Err(hal::DeviceError::Lost);
         }
         let mut q = self.shared.lock_queue();
-        let started = stats::ticks();
         q.reclaim();
 
         for cb in command_buffers {
@@ -64,7 +62,6 @@ impl hal::Queue for Queue {
                         break;
                     }
                 }
-                stats::RING_WAITS.fetch_add(rounds.into(), core::sync::atomic::Ordering::Relaxed);
                 q.add(entries);
                 unsafe { dkQueueSubmitCommands(queue, list) };
             }
@@ -80,8 +77,6 @@ impl hal::Queue for Queue {
             dkQueueFlush(queue);
         }
         fence.state.lock().in_flight.push((fence_value, dk));
-        stats::SUBMITS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
-        stats::SUBMIT_TICKS.fetch_add(stats::ticks() - started, core::sync::atomic::Ordering::Relaxed);
         Ok(())
     }
     unsafe fn wait_for_idle(&self) -> DeviceResult<()> {
@@ -110,15 +105,12 @@ impl hal::Queue for Queue {
             c.last_frame.replace(done)
         };
         if let Some(mut before) = previous {
-            let started = stats::ticks();
             unsafe { dkFenceWait(&mut *before, -1) };
-            stats::FRAME_WAIT_TICKS.fetch_add(stats::ticks() - started, core::sync::atomic::Ordering::Relaxed);
         }
         let mut acquired_slot = surface.acquired_slot.lock();
         if acquired_slot.as_ref() == Some(&slot) {
             *acquired_slot = None;
         }
-        stats::present();
         Ok(())
     }
 

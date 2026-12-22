@@ -1,12 +1,11 @@
 #![allow(clippy::unwrap_used)]
 
-use yu_format::Codec;
 use yu_format::script::ystb::Segments;
 use yu_vm::BootConfig;
 use yu_vm::Vm;
 
 fn str_literal(text: &str) -> Vec<u8> {
-    let encoded = Codec.encode(text, b"test").unwrap();
+    let encoded = yu_format::codec::encode(text, b"test").unwrap();
     let mut out = vec![0x4d];
     out.extend_from_slice(&((encoded.len() + 2) as u16).to_le_bytes());
     out.push(b'"');
@@ -83,7 +82,7 @@ impl Builder {
 
     fn finish(self) -> Vec<u8> {
         assert_eq!(self.argc_sum * 12, self.segs.args_index.len());
-        self.segs.encrypt(474, &yu_format::key::SCRIPT_KEY)
+        yu_test_support::encrypt_segments(&self.segs, 474, &yu_format::key::SCRIPT_KEY)
     }
 }
 
@@ -156,7 +155,7 @@ fn font_alias_literals_rewrite_values_and_keep_branch_targets() {
     };
     assert_eq!(
         read(1500),
-        yu_model::value::Value::Str(Codec.encode("OPPO Sans 4.0", b"t").unwrap())
+        yu_model::value::Value::Str(yu_format::codec::encode("OPPO Sans 4.0", b"t").unwrap())
     );
 
     assert_eq!(read(1501), yu_model::value::Value::Str(b"MiSans VF".to_vec()));

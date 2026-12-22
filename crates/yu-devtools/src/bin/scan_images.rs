@@ -4,13 +4,11 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use yu_engine::project::Project;
-use yu_format::Codec as TextCodec;
-use yu_format::Codec;
 use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
 
 fn decode(name: &[u8]) -> String {
-    TextCodec.decode_lossy(name).0.into_iter().collect()
+    yu_format::codec::decode_lossy(name).0.into_iter().collect()
 }
 
 fn dims(bytes: &[u8]) -> Option<(u32, u32)> {
@@ -55,7 +53,7 @@ fn walk(
     stats: &mut HashMap<String, HashMap<(u32, u32), usize>>,
     samples: &mut HashMap<String, Vec<String>>,
 ) {
-    let Ok(key) = LookupKey::new(dir.as_bytes(), Codec) else {
+    let Ok(key) = LookupKey::new(dir.as_bytes()) else {
         return;
     };
     let Ok(entries) = source.list(&key) else {
@@ -79,7 +77,7 @@ fn walk(
                 {
                     continue;
                 }
-                let Ok(key) = LookupKey::new(path.as_bytes(), Codec) else {
+                let Ok(key) = LookupKey::new(path.as_bytes()) else {
                     continue;
                 };
                 let Ok(prefix) = source.open_prefix(&key, 512) else {

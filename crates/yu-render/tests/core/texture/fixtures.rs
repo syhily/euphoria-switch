@@ -1,7 +1,6 @@
 use image::Rgba;
 use image::RgbaImage;
 use yu_diag::Diag;
-use yu_format::Codec;
 use yu_gfx::ImageFormat;
 use yu_render::core::texture::TextureStore;
 use yu_vfs::DataSource;
@@ -36,11 +35,11 @@ fn encode_rgba8(width: u32, height: u32, data: &[u8]) -> Vec<u8> {
 }
 
 pub(crate) fn store(files: &[(&[u8], Vec<u8>)], order: Vec<ImageFormat>) -> TextureStore {
-    let mut source = MemSource::new(Codec);
+    let mut source = MemSource::new();
     for (path, bytes) in files {
         source.insert(path, bytes.clone()).expect("insert");
     }
-    TextureStore::new(Box::new(source), Codec, order)
+    TextureStore::new(Box::new(source), order)
 }
 
 #[derive(Clone)]

@@ -37,7 +37,6 @@ pub(crate) fn screen_snapshot_content(
         ..
     } = input;
     let mut snap_frame = CompositorFrame::new(frame.frame, frame.viewport);
-    snap_frame.dx_mode = frame.dx_mode;
     snap_frame.clear = frame.clear;
     snap_frame.color_space = frame.color_space;
     snap_frame.filter = frame.filter;

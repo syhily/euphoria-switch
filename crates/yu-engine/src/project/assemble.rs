@@ -1,24 +1,19 @@
 use std::path::Path;
 use std::path::PathBuf;
 
-use yu_vfs::ChecksumPolicy;
-
 use crate::EXIT_MISSING;
 use crate::Failure;
-use crate::project::CODEC;
 use crate::project::PackSet;
 use crate::project::Project;
-use crate::project::SourceOrder;
 use crate::project::has_ypf_magic;
 use crate::project::is_ypf_name;
 use crate::project::looks_like_data_root;
 use crate::project::parent_dir;
 use crate::project::scan_dirs;
-use crate::project::update_number;
 
 impl Project {
     pub fn discover(root: &Path, data_override: Option<&Path>) -> Result<Self, Failure> {
-        let overlay = yu_vfs::SharedMem::new(CODEC);
+        let overlay = yu_vfs::SharedMem::new();
 
         if let Some(data) = data_override {
             if data.is_file() {
@@ -61,7 +56,6 @@ impl Project {
         overlay: yu_vfs::SharedMem,
     ) -> Result<Self, Failure> {
         let mut packs = PackSet::default();
-        let mut updates: Vec<(u32, PathBuf)> = Vec::new();
         let mut seen: Vec<PathBuf> = Vec::new();
 
         let mut roots: Vec<&Path> = vec![data_root];
@@ -87,8 +81,6 @@ impl Project {
                 seen.push(identity);
                 if !has_ypf_magic(&path) {
                     packs.skipped.push(path);
-                } else if let Some(n) = update_number(&path) {
-                    updates.push((n, path));
                 } else {
                     packs.base.push(path);
                 }
@@ -108,8 +100,6 @@ impl Project {
             }
             packs.base = vec![preferred.to_path_buf()];
         }
-        updates.sort_by_key(|(n, _)| *n);
-        packs.updates = updates.into_iter().map(|(_, path)| path).collect();
 
         let loose = looks_like_data_root(data_root).then(|| data_root.to_path_buf());
         if packs.is_empty() && loose.is_none() {
@@ -135,10 +125,7 @@ impl Project {
             packs,
             loose,
             resources,
-            source_order: SourceOrder::default(),
-            checksum_policy: ChecksumPolicy::Strict,
             overlay,
-            extra_overlay: None,
             pack_cache: std::sync::Arc::new(std::sync::Mutex::new(None)),
         })
     }

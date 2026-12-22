@@ -12,28 +12,13 @@ pub use project::unpack_project;
 use yu_engine::CliResult;
 use yu_engine::Failure;
 use yu_engine::project::json_escape;
-use yu_format::Codec;
-use yu_format::Codec as TextCodec;
-use yu_format::Codec as PathCodec;
 use yu_vfs::LookupKey;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct UnpackOptions {
     pub path: String,
     pub out_dir: Option<PathBuf>,
-    pub name_codec: TextCodec,
     pub force: bool,
-}
-
-impl Default for UnpackOptions {
-    fn default() -> Self {
-        Self {
-            path: String::new(),
-            out_dir: None,
-            name_codec: TextCodec,
-            force: false,
-        }
-    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -46,19 +31,6 @@ pub struct UnpackReport {
     pub skipped: u64,
     pub failed: u64,
     pub errors: Vec<String>,
-}
-
-pub fn parse_name_codec(value: Option<&str>) -> CliResult<TextCodec> {
-    let Some(value) = value else {
-        return Ok(Codec);
-    };
-    if value.trim().eq_ignore_ascii_case("cp932") {
-        Ok(Codec)
-    } else {
-        Err(Failure::usage(format!(
-            "--name-codec accepts only cp932; got `{value}`"
-        )))
-    }
 }
 
 struct Manifest {
@@ -134,26 +106,20 @@ pub fn safe_component(name: &str) -> Option<String> {
     })
 }
 
-fn decode_name(bytes: &[u8], codec: TextCodec) -> String {
-    codec
-        .decode(bytes, bytes)
-        .unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned())
+fn decode_name(bytes: &[u8]) -> String {
+    yu_format::codec::decode(bytes, bytes).unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned())
 }
 
-fn display_key(key: &LookupKey, codec: TextCodec) -> String {
+fn display_key(key: &LookupKey) -> String {
     key.components()
         .iter()
-        .map(|component| decode_name(component, codec))
+        .map(|component| decode_name(component))
         .collect::<Vec<_>>()
         .join("/")
 }
 
-fn encode_virtual_path(path: &str, codec: TextCodec) -> Vec<u8> {
-    if codec == TextCodec {
-        path.as_bytes().to_vec()
-    } else {
-        codec.encode_lossy(path)
-    }
+fn encode_virtual_path(path: &str) -> Vec<u8> {
+    path.as_bytes().to_vec()
 }
 
 fn child_key(parent: &LookupKey, name: &[u8]) -> CliResult<LookupKey> {
@@ -162,11 +128,11 @@ fn child_key(parent: &LookupKey, name: &[u8]) -> CliResult<LookupKey> {
         raw.push(b'/');
     }
     raw.extend_from_slice(name);
-    LookupKey::new(&raw, PathCodec).map_err(|error| Failure::runtime(format!("failed to build virtual path: {error}")))
+    LookupKey::new(&raw).map_err(|error| Failure::runtime(format!("failed to build virtual path: {error}")))
 }
 
-fn list_target_name(name: &[u8], codec: TextCodec) -> CliResult<String> {
-    let decoded = decode_name(name, codec);
+fn list_target_name(name: &[u8]) -> CliResult<String> {
+    let decoded = decode_name(name);
     safe_component(&decoded).ok_or_else(|| {
         Failure::runtime(format!(
             "archive entry name cannot be written safely: {}",

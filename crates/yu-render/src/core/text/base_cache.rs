@@ -15,10 +15,6 @@ pub(super) struct BaseCacheEntry {
 }
 
 impl TextComposer {
-    pub fn set_base_cache_enabled(&mut self, on: bool) {
-        self.base_cache_enabled = on;
-    }
-
     pub fn cached_base(&mut self, layer: &LayerId, base_hash: u64) -> Option<Rc<Texture>> {
         if !self.base_cache_enabled {
             return None;

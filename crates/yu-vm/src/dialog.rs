@@ -87,7 +87,6 @@ pub struct DialogRequest {
     pub let_target: Option<LValue>,
     pub letstr_target: Option<LValue>,
     pub ignored_params: Vec<String>,
-    pub codec: yu_format::Codec,
 }
 
 impl DialogRequest {

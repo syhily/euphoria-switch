@@ -3,7 +3,6 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use rustc_hash::FxHashMap;
-use yu_format::Codec;
 use yu_model::value::Value;
 
 use crate::error;
@@ -46,7 +45,6 @@ pub struct GfxState {
     pub(super) asset_loader: Option<AssetLoader>,
     pub params: ParamTable,
     pub config: GfxConfig,
-    pub(super) text_codec: Codec,
     pub nodes: FxHashMap<LayerId, Node>,
     pub(super) roots: rustc_hash::FxHashSet<LayerId>,
     pub(super) frame_order: std::cell::RefCell<Option<Vec<LayerId>>>,
@@ -109,14 +107,9 @@ pub struct GfxState {
     pub(super) snapshot_layers_cache:
         std::cell::RefCell<Option<(u64, std::rc::Rc<std::collections::HashSet<LayerId>>)>>,
 
-    #[cfg(feature = "capture-probe")]
-    pub(super) screen_probe: std::cell::RefCell<Option<(LayerId, Option<crate::FrozenSurface>)>>,
-    pub(super) screen_snapshot_requests: u64,
     pub(super) last_screen_key: std::cell::Cell<Option<u64>>,
     pub(super) screen_contract_epoch: std::cell::Cell<u64>,
     pub(super) screen_contract_cache: std::cell::RefCell<Option<(u64, u64)>>,
-    pub(super) screen_contract_key_builds: std::cell::Cell<u64>,
-    pub(super) screen_contract_key_cache_hits: std::cell::Cell<u64>,
     pub(super) last_screen_capture: Option<(u64, Rc<crate::frame::ScreenSnapshot>)>,
     pub(super) windows_rev: u64,
     pub(super) script_windows_rev: u64,
@@ -180,9 +173,6 @@ impl GfxState {
     }
     pub fn images(&self) -> &[ImageOp] {
         &self.image_log
-    }
-    pub(super) fn payload_codec(&self, _bytes: &[u8]) -> Codec {
-        self.text_codec
     }
     pub(super) fn invalidate_frame(&self) {
         self.screen_contract_epoch

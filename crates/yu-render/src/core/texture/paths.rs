@@ -1,19 +1,18 @@
-use yu_format::Codec;
 use yu_gfx::ImageFormat;
 
-pub fn has_extension(key: &[u8], codec: Codec) -> bool {
-    let name = last_component(key, codec);
+pub fn has_extension(key: &[u8]) -> bool {
+    let name = last_component(key);
     match name.iter().rposition(|&b| b == b'.') {
         Some(0) | None => false,
         Some(_) => true,
     }
 }
 
-pub fn last_component(key: &[u8], codec: Codec) -> &[u8] {
+pub fn last_component(key: &[u8]) -> &[u8] {
     let mut start = 0;
     let mut i = 0;
     while i < key.len() {
-        let step = if key[i] >= 0x80 && codec.is_lead(key[i]) && i + 1 < key.len() {
+        let step = if key[i] >= 0x80 && yu_format::codec::is_lead(key[i]) && i + 1 < key.len() {
             2
         } else {
             1

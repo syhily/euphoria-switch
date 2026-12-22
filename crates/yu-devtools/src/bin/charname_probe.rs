@@ -3,19 +3,17 @@
 use std::path::Path;
 
 use yu_engine::project::Project;
-use yu_format::Codec;
-use yu_format::Codec as VfsCodec;
 use yu_format::script::yscm;
 use yu_format::script::ystb;
 use yu_format::script::ystl;
 use yu_vfs::LookupKey;
 
 fn cp932(bytes: &[u8]) -> String {
-    Codec.decode_lossy(bytes).0.into_iter().collect()
+    yu_format::codec::decode_lossy(bytes).0.into_iter().collect()
 }
 
 fn read_optional(source: &dyn yu_vfs::DataSource, path: &str) -> Result<Option<Vec<u8>>, String> {
-    let key = LookupKey::new(path.as_bytes(), VfsCodec).map_err(|e| format!("lookup key {path} is invalid: {e}"))?;
+    let key = LookupKey::new(path.as_bytes()).map_err(|e| format!("lookup key {path} is invalid: {e}"))?;
     match source.open(&key) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(diag) if diag.is_missing() => Ok(None),
@@ -35,7 +33,7 @@ fn literal_segments<'a>(window: &[u8; 12], args: &'a [u8]) -> Vec<&'a [u8]> {
     if payload.first() != Some(&b'M') {
         return Vec::new();
     }
-    yu_format::script::literal::segments(payload, Codec)
+    yu_format::script::literal::segments(payload)
         .into_iter()
         .map(|(_, bytes)| bytes)
         .collect()
@@ -71,7 +69,7 @@ fn main() {
         let Ok(segs) = ystb::Segments::decrypt(&data, &key, origin) else {
             continue;
         };
-        let Ok(script) = ystb::decode(&segs, entry.index, &table, Codec, origin) else {
+        let Ok(script) = ystb::decode(&segs, entry.index, &table, origin) else {
             continue;
         };
         println!("=== s{:05} {} ===", entry.index, path);

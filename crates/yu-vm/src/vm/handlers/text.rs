@@ -4,7 +4,6 @@ use yu_diag::Boundary;
 use yu_model::code;
 use yu_model::diag;
 use yu_model::event::ArgValue;
-use yu_model::event::VmEvent;
 use yu_model::value::Value;
 
 use crate::task::StepOutcome;
@@ -101,11 +100,6 @@ impl Vm {
         if get("CLICK").and_then(|v| v.as_int()) == Some(1) {
             self.text.push_flag_sized(tflag::CLICK);
             if self.text.output_mode != 0 {
-                self.emit(VmEvent::SystemCall {
-                    frame: self.frame(),
-                    name: "TEXT".to_string(),
-                    args: Vec::new(),
-                });
                 return Ok(StepOutcome::Yield);
             }
         }
@@ -135,11 +129,6 @@ impl Vm {
                 }
             }
         }
-        self.emit(VmEvent::SystemCall {
-            frame: self.frame(),
-            name: "TEXT".to_string(),
-            args: Vec::new(),
-        });
         Ok(StepOutcome::Continue)
     }
 }

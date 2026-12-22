@@ -5,10 +5,6 @@ impl Vm {
         self.graphics_host = Some(host);
     }
 
-    pub fn take_graphics_host(&mut self) -> Option<Box<dyn yu_model::event::GraphicsHost>> {
-        self.graphics_host.take()
-    }
-
     pub fn set_movie_host(&mut self, host: Box<dyn yu_model::event::MovieHost>) {
         self.movie_host = Some(host);
     }
@@ -19,10 +15,6 @@ impl Vm {
 
     pub fn set_sound_host(&mut self, host: Box<dyn yu_model::event::SoundHost>) {
         self.sound_host = Some(host);
-    }
-
-    pub fn take_sound_host(&mut self) -> Option<Box<dyn yu_model::event::SoundHost>> {
-        self.sound_host.take()
     }
 
     pub fn set_save_host(&mut self, host: Box<dyn yu_model::event::SaveHost>) {

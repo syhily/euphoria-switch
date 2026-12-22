@@ -72,63 +72,20 @@ impl Vm {
             Some(op) => op,
             None => self.op_at(script_id, pc)?,
         };
-        let before = self.command_hits.total;
         st.pc = pc.wrapping_add(1);
         match self.run_op(st, script_id, pc, entry)? {
-            Some(outcome) => {
-                self.record_planned(script_id, entry.opcode, before);
-                Ok(outcome)
-            }
+            Some(outcome) => Ok(outcome),
             None => {
                 self.cur_script = script_id;
                 self.cur_pc = pc;
                 #[cfg(yu_aot)]
                 if let Some(run) = self.bound_runtime(script_id, entry.opcode) {
                     let cmd = self.command(script_id, pc)?;
-                    self.aot_stats.runtime += 1;
-                    self.record_command(st, &cmd, Vec::new());
                     let result = run(self, st, task, &cmd);
                     self.restore_cmd(script_id, pc, cmd);
                     return result;
                 }
                 self.step_generic(st, task, (script_id, pc))
-            }
-        }
-    }
-
-    #[inline(always)]
-    pub(super) fn record_planned(&mut self, script_id: u32, opcode: u8, before: u64) {
-        self.command_hits.add(opcode, 1);
-        let n = self.command_hits.total - before;
-        if self.compiled[script_id as usize]
-            .as_ref()
-            .is_some_and(|s| s.from_archive)
-        {
-            self.aot_stats.archived += n;
-        } else {
-            self.aot_stats.unbound += n;
-        }
-    }
-
-    pub(super) fn step_one(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
-        let site = (st.script_id, st.pc);
-        let entry = self.op_at(site.0, site.1)?;
-
-        self.cur_script = site.0;
-        self.cur_pc = site.1;
-
-        st.pc = st.pc.wrapping_add(1);
-
-        if self.record_events || self.unfused {
-            self.step_generic(st, task, site)
-        } else {
-            let before = self.command_hits.total;
-            match self.run_op(st, site.0, site.1, entry)? {
-                Some(outcome) => {
-                    self.record_planned(site.0, entry.opcode, before);
-                    Ok(outcome)
-                }
-                None => self.step_generic(st, task, site),
             }
         }
     }
@@ -140,7 +97,6 @@ impl Vm {
         site: (u32, u32),
     ) -> Result<StepOutcome, VmError> {
         let owned = self.command(site.0, site.1)?;
-        self.aot_stats.generic += 1;
         let out = self.dispatch(st, task, &owned);
         self.restore_cmd(site.0, site.1, owned);
         out

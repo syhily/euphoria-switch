@@ -153,7 +153,7 @@ impl TextComposer {
             .iter()
             .take(to)
             .skip(from)
-            .map(|glyph| self.decode_display_char(glyph.codec, &glyph.bytes))
+            .map(|glyph| self.decode_display_char(&glyph.bytes))
             .collect();
         let renderer = self.renderer.as_mut().expect("ensured above");
         for ((glyph, ch), (mut font_style, ascent)) in

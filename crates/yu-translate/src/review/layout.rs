@@ -9,8 +9,6 @@ pub use preview::audit;
 pub use preview::preview;
 use serde_json::Value;
 use serde_json::json;
-use yu_format::Codec;
-use yu_format::Codec as VfsCodec;
 use yu_format::script::yscm;
 use yu_format::script::ystb;
 use yu_vfs::DataSource;
@@ -59,11 +57,11 @@ pub fn addresses(root: &Path, translations: &BTreeMap<String, String>) -> Result
     if !archive.is_file() {
         return Ok(Vec::new());
     }
-    let source = YpfSource::open(archive, VfsCodec).map_err(|e| anyhow::anyhow!("{e}"))?;
-    let read = |path: &str| source.open(&LookupKey::new(path.as_bytes(), VfsCodec).ok()?).ok();
+    let source = YpfSource::open(archive).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let read = |path: &str| source.open(&LookupKey::new(path.as_bytes()).ok()?).ok();
     let table = yscm::CommandTable::parse(&read("ysbin/ysc.ybn").context("missing command table")?, b"ysc")
         .map_err(|e| anyhow::anyhow!("{e}"))?;
-    let directory = LookupKey::new(b"ysbin", VfsCodec).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let directory = LookupKey::new(b"ysbin").map_err(|e| anyhow::anyhow!("{e}"))?;
     let mut scripts: Vec<u32> = source
         .list(&directory)
         .map_err(|e| anyhow::anyhow!("{e}"))?
@@ -85,7 +83,7 @@ pub fn addresses(root: &Path, translations: &BTreeMap<String, String>) -> Result
         else {
             continue;
         };
-        let Ok(script) = ystb::decode(&segs, sid, &table, Codec, path.as_bytes()) else {
+        let Ok(script) = ystb::decode(&segs, sid, &table, path.as_bytes()) else {
             continue;
         };
         for (pc, group) in script.groups.iter().enumerate() {
@@ -117,8 +115,8 @@ pub fn slots(root: &Path, scenes: impl Iterator<Item = u32>) -> Result<Value> {
     if !archive.is_file() {
         return Ok(Value::Null);
     }
-    let source = YpfSource::open(archive, VfsCodec).map_err(|e| anyhow::anyhow!("{e}"))?;
-    let read = |path: &str| source.open(&LookupKey::new(path.as_bytes(), VfsCodec).ok()?).ok();
+    let source = YpfSource::open(archive).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let read = |path: &str| source.open(&LookupKey::new(path.as_bytes()).ok()?).ok();
     let table = yscm::CommandTable::parse(&read("ysbin/ysc.ybn").context("missing command table")?, b"ysc")
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     let mut slots = BTreeMap::<String, Vec<usize>>::new();
@@ -127,7 +125,7 @@ pub fn slots(root: &Path, scenes: impl Iterator<Item = u32>) -> Result<Value> {
         let Some(data) = read(&path) else { continue };
         let segs = ystb::Segments::decrypt_with_table(&data, &yu_format::key::SCRIPT_KEY, &table, path.as_bytes())
             .map_err(|e| anyhow::anyhow!("{e}"))?;
-        let script = ystb::decode(&segs, sid, &table, Codec, path.as_bytes()).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let script = ystb::decode(&segs, sid, &table, path.as_bytes()).map_err(|e| anyhow::anyhow!("{e}"))?;
         for (pc, g) in script.groups.iter().enumerate() {
             if g.command != "_" {
                 continue;

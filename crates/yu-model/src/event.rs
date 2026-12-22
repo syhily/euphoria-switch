@@ -56,39 +56,6 @@ pub struct DomainArg<'a> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum JumpKind {
-    Go,
-    Gosub,
-    Return,
-    IfFalse,
-    Else,
-    LoopBack,
-    LoopBreak,
-    LoopContinue,
-    IfBreak,
-    IfContinue,
-    TaskStart,
-}
-
-impl JumpKind {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            JumpKind::Go => "go",
-            JumpKind::Gosub => "gosub",
-            JumpKind::Return => "return",
-            JumpKind::IfFalse => "if_false",
-            JumpKind::Else => "else",
-            JumpKind::LoopBack => "loop_back",
-            JumpKind::LoopBreak => "loop_break",
-            JumpKind::LoopContinue => "loop_continue",
-            JumpKind::IfBreak => "if_break",
-            JumpKind::IfContinue => "if_continue",
-            JumpKind::TaskStart => "task_start",
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Domain {
     Graphics,
     Sound,

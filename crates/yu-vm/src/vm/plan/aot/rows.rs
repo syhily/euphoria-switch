@@ -208,9 +208,7 @@ pub(super) fn move_rows(
         return None;
     }
     let assignments = 2 + count * (arrays.len() + 1);
-    for (opcode, n) in hits.into_iter().zip([assignments, 1, count + 1]) {
-        vm.command_hits.add(opcode, (rows * n) as u64);
-    }
+    for (opcode, n) in hits.into_iter().zip([assignments, 1, count + 1]) {}
     *vm.fused_commands.as_mut().expect("uncapped execution") += rows * (assignments + count + 2);
     Some(())
 }
@@ -229,9 +227,7 @@ pub(super) fn reset_rows(
         return None;
     }
     let inner = 2 * cols as u64;
-    for (opcode, count) in hits.into_iter().zip([inner + 2, 2, inner + 1]) {
-        vm.command_hits.add(opcode, count * rows as u64);
-    }
+    for (opcode, count) in hits.into_iter().zip([inner + 2, 2, inner + 1]) {}
     *vm.fused_commands.as_mut().expect("uncapped execution") += 5 * rows;
     Some(())
 }

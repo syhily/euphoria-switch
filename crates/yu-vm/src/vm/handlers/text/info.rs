@@ -89,8 +89,7 @@ impl Vm {
                 ));
                 return Ok(StepOutcome::Yield);
             }
-            let codec = self.display.codec();
-            let folded = yu_model::text::TextState::fold_text_out_bytes(codec, &bytes);
+            let folded = yu_model::text::TextState::fold_text_out_bytes(&bytes);
             self.append_text_for_script(&folded);
             self.emit(VmEvent::Text {
                 frame: self.frame(),
@@ -134,7 +133,7 @@ impl Vm {
     pub(crate) fn op_returncode(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         use yu_model::text::flag as tflag;
 
-        let (line_id, packed_line, next_voice) = match cmd.windows.first() {
+        let (_line_id, packed_line, next_voice) = match cmd.windows.first() {
             Some(w) => {
                 let id = u32::from(w.rec.kind) | (u32::from(w.rec.flag) << 8);
                 (id, id | (u32::from(w.rec.slot) << 16), w.rec.length)
@@ -158,10 +157,6 @@ impl Vm {
             self.text.clear_pending = true;
         }
         self.text.push_flag(tflag::END);
-        self.emit(VmEvent::ReturnCode {
-            frame: self.frame(),
-            line: line_id,
-        });
         Ok(StepOutcome::TextYield)
     }
 }

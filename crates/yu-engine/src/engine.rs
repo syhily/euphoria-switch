@@ -30,7 +30,6 @@ pub use options::DiagReport;
 pub use options::EngineOptions;
 pub use options::FontChoice;
 use options::FrameDiagTotal;
-pub use options::FrameOpSummary;
 pub use options::FrameReport;
 pub use options::Lifecycle;
 pub use options::RenderedFrame;
@@ -102,7 +101,6 @@ pub struct Engine {
     pub(crate) last_preload_ms: f64,
     pub(crate) last_preload_assets: u64,
     pub(crate) last_preload_errors: u64,
-    pub(crate) events_drained: u64,
     pub(crate) main_finished: bool,
     pub(crate) restart_requested: bool,
     pub(crate) exited: bool,

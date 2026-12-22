@@ -10,7 +10,6 @@ use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;
 use yu_engine::engine::FontChoice;
 use yu_engine::project::Project;
-use yu_format::Codec;
 use yu_render::wgpu::DeviceOptions;
 use yu_render::wgpu::GpuContext;
 
@@ -333,7 +332,7 @@ fn sync_window_with_engine(window: &mut MacWindow, engine: &mut Engine, sync: &m
             }
         }
         let icon_bytes = sync.tray_icon_cache.as_ref().map(|(_, b)| b.as_slice());
-        let tip = yu_host::dialog::decode_dialog_text(Codec, engine.text_tunnel().as_ref(), &tray.name, b"script-text");
+        let tip = yu_host::dialog::decode_dialog_text(engine.text_tunnel().as_ref(), &tray.name, b"script-text");
         window.sync_tray(true, &tip, &items, &|id| engine.menu_items_for(id), icon_bytes);
     } else if sync.last_tray_enabled {
         window.sync_tray(false, "", &[], &|_| Vec::new(), None);
@@ -383,7 +382,7 @@ fn handle_engine_dialogs(window: &MacWindow, engine: &mut Engine) {
         let mut text_bytes = answer
             .text
             .as_deref()
-            .and_then(|t| request.codec.encode(t, b"dialog-answer").ok());
+            .and_then(|t| yu_format::codec::encode(t, b"dialog-answer").ok());
         if request.requires_text() && text_bytes.is_none() {
             text_bytes = Some(Vec::new());
         }
@@ -416,8 +415,7 @@ pub fn install_builtin_cursors(window: &mut MacWindow) {
 }
 
 pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, String> {
-    let mut project = Project::discover(&dirs.data_root, None).map_err(|error| format!("project discover: {error}"))?;
-    project.clear_update_packs();
+    let project = Project::discover(&dirs.data_root, None).map_err(|error| format!("project discover: {error}"))?;
 
     for (rel, z) in ASSETS {
         let bytes = decompress_z(z)?;

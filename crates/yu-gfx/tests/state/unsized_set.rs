@@ -10,6 +10,7 @@ use yu_gfx::state::CopyOffsetPair;
 use yu_test_support::evidence;
 
 use crate::support::add;
+use crate::support::apply_cg_named_test;
 use crate::support::screen_layer_ids;
 use crate::support::state;
 
@@ -127,18 +128,24 @@ fn unsized_set_is_never_composed() {
         vec![("Z", iv(1)), ("SY", iv(2))],
     ] {
         let mut st = state();
-        st.apply_cg_resolved(b"G/", None, &params(&extra));
+        apply_cg_named_test(&mut st, b"G/", None, &params(&extra));
         assert!(
             !st.nodes.contains_key(&path::normalize(b"G/", None, true).path),
             "{extra:?}: no group without Z, SX and SY"
         );
     }
     let mut st = state();
-    st.apply_cg_resolved(b"G/", None, &params(&[("Z", iv(1)), ("SX", iv(0)), ("SY", iv(0))]));
+    apply_cg_named_test(
+        &mut st,
+        b"G/",
+        None,
+        &params(&[("Z", iv(1)), ("SX", iv(0)), ("SY", iv(0))]),
+    );
     let g = path::normalize(b"G/", None, true).path;
     assert!(st.nodes.contains_key(&g), "Z, SX and SY create the set");
     assert_eq!(st.query_layer_size(&st.nodes[&g].layer, true).unwrap(), 0);
-    st.apply_cg_resolved(
+    apply_cg_named_test(
+        &mut st,
         b"G/A",
         None,
         &[
@@ -164,12 +171,12 @@ fn unsized_set_is_never_composed() {
         let mut extra = vec![("Z", iv(1)), ("SX", iv(2)), ("SY", iv(2))];
         extra.extend(file);
         let mut st = state();
-        st.apply_cg_resolved(b"G/", None, &params(&extra));
+        apply_cg_named_test(&mut st, b"G/", None, &params(&extra));
         assert!(!st.nodes.contains_key(&g), "{label}: rejected on a group");
         assert!(st.diagnostics().iter().any(|d| d.code == error::code::LAYER_KIND));
     }
     let mut st = state();
-    st.apply_cg_resolved(b"G/A", None, &empty());
+    apply_cg_named_test(&mut st, b"G/A", None, &empty());
     assert!(!st.nodes.contains_key(&a), "missing parent set rejects CG");
     assert!(
         st.diagnostics()
@@ -177,12 +184,13 @@ fn unsized_set_is_never_composed() {
             .any(|d| d.code == error::code::LAYER_MISSING && d.detail.contains("0x18786"))
     );
     let mut st = state();
-    st.apply_cg_resolved(
+    apply_cg_named_test(
+        &mut st,
         b"G",
         None,
         &params(&[("FILE", EngineValue::Str(Vec::new())), ("Z", iv(1))]),
     );
-    st.apply_cg_resolved(b"G/A", None, &empty());
+    apply_cg_named_test(&mut st, b"G/A", None, &empty());
     assert!(!st.nodes.contains_key(&a), "image parent rejects child CG");
     let mut st = state();
     st.create_image(
@@ -218,7 +226,8 @@ fn unsized_set_is_never_composed() {
         let g = LayerId::new(b":/W0/G");
         state.create_group(&g);
         if sized {
-            state.apply_cg_resolved(
+            apply_cg_named_test(
+                &mut state,
                 b"G/",
                 None,
                 &[

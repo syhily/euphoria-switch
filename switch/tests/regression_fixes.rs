@@ -35,7 +35,6 @@ use euphoria_switch::input::ButtonAction;
 use euphoria_switch::input::UiFlags;
 use euphoria_switch::input::button_actions;
 use euphoria_switch::logger::FileLogger;
-use yu_format::Codec;
 
 struct TempDir {
     path: PathBuf,
@@ -270,12 +269,12 @@ fn dialog_buttons_and_text_limits_respect_vm_contracts() {
     assert_eq!(truncate_to_char_limit("abc", 0), "abc", "limit 0 means unlimited");
     assert_eq!(truncate_to_char_limit("abc", 10), "abc");
 
-    let ok = build_answer(true, 2, 1, Some("テストabc"), Codec);
+    let ok = build_answer(true, 2, 1, Some("テストabc"));
     assert_eq!(ok.button, 1);
     let encoded = ok.text.as_ref().unwrap();
-    assert_eq!(Codec.decode(encoded, b"test").unwrap(), "テストabc");
+    assert_eq!(yu_format::codec::decode(encoded, b"test").unwrap(), "テストabc");
 
-    let cancel = build_answer(true, 3, 1, None, Codec);
+    let cancel = build_answer(true, 3, 1, None);
     assert_eq!(
         cancel,
         DialogPlan {
@@ -284,8 +283,11 @@ fn dialog_buttons_and_text_limits_respect_vm_contracts() {
         }
     );
 
-    let unmappable = build_answer(true, 1, 1, Some("确认"), Codec);
-    assert_eq!(unmappable.text.as_deref(), Some(Codec.encode_lossy("确认").as_slice()));
+    let unmappable = build_answer(true, 1, 1, Some("确认"));
+    assert_eq!(
+        unmappable.text.as_deref(),
+        Some(yu_format::codec::encode_lossy("确认").as_slice())
+    );
 }
 
 type PromptCall = (String, String, String, u32);
@@ -320,7 +322,6 @@ fn decide_dialog_answer_non_input_never_invokes_keyboard() {
         default_button: 1,
         input: false,
         input_limit: 0,
-        codec: Codec,
     };
     let (button, text) = decide_dialog_answer(view, None, &mut kb);
     assert_eq!((button, text), (1, None));
@@ -338,7 +339,7 @@ fn decide_dialog_answer_non_input_never_invokes_keyboard() {
 
 #[test]
 fn decide_dialog_answer_input_encodes_codec_truncates_and_handles_cancel() {
-    let default_bytes = Codec.encode("初期値", b"seed").unwrap();
+    let default_bytes = yu_format::codec::encode("初期値", b"seed").unwrap();
     let calls = Arc::new(Mutex::new(Vec::new()));
     let mut kb = RecordingKeyboard {
         result: Some("新しい名前XYZ".to_string()),
@@ -352,13 +353,12 @@ fn decide_dialog_answer_input_encodes_codec_truncates_and_handles_cancel() {
         default_button: 1,
         input: true,
         input_limit: 4,
-        codec: Codec,
     };
     let (button, text) = decide_dialog_answer(view, None, &mut kb);
     assert_eq!(button, 1);
     let bytes = text.unwrap();
     assert_eq!(
-        Codec.decode(&bytes, b"out").unwrap(),
+        yu_format::codec::decode(&bytes, b"out").unwrap(),
         "新しい名前".chars().take(4).collect::<String>()
     );
     {
@@ -379,7 +379,7 @@ fn decide_dialog_answer_input_encodes_codec_truncates_and_handles_cancel() {
     assert_eq!(
         cancel_text
             .as_deref()
-            .and_then(|b| Codec.decode(b, b"test").ok())
+            .and_then(|b| yu_format::codec::decode(b, b"test").ok())
             .as_deref(),
         Some("初期値"),
         "cancel preserves default_input so cancelling never clears the bound string variable"

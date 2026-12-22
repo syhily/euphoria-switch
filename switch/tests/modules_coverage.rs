@@ -40,7 +40,6 @@ use euphoria_switch::input::UiFlags;
 use euphoria_switch::input::button_actions;
 use euphoria_switch::logger::FileLogger;
 use wgpu_types as wgt;
-use yu_format::Codec;
 
 struct TempDir {
     path: PathBuf,
@@ -310,11 +309,11 @@ fn cursor_overlay_preserves_aspect_and_hotspot_across_resolutions() {
 
 #[test]
 fn dialogs_cp932_unmappable_fallback_and_empty_input_confirm() {
-    let lossy = build_answer(true, 2, 1, Some("abc🙂def"), Codec);
+    let lossy = build_answer(true, 2, 1, Some("abc🙂def"));
     assert_eq!(lossy.button, 1);
-    assert_eq!(Codec.decode(&lossy.text.unwrap(), b"t").unwrap(), "abc?def");
+    assert_eq!(yu_format::codec::decode(&lossy.text.unwrap(), b"t").unwrap(), "abc?def");
 
-    let empty_ok = build_answer(true, 1, 1, Some(""), Codec);
+    let empty_ok = build_answer(true, 1, 1, Some(""));
     assert_eq!(empty_ok.button, 1);
     assert_eq!(
         empty_ok.text,
@@ -337,12 +336,11 @@ fn dialogs_cp932_unmappable_fallback_and_empty_input_confirm() {
         default_button: 1,
         input: true,
         input_limit: 10,
-        codec: Codec,
     };
     let (btn, text) = decide_dialog_answer(view, None, &mut kb);
     assert_eq!(btn, 1);
     assert_eq!(
-        Codec.decode(&text.unwrap(), b"t").unwrap(),
+        yu_format::codec::decode(&text.unwrap(), b"t").unwrap(),
         "たいとる?名前",
         "unmappable emoji falls back to '?' so dialog never drops the answer"
     );

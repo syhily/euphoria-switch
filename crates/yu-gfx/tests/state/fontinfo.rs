@@ -75,7 +75,11 @@ fn fontinfo_and_windowinfo_match_0474_vectors() {
     ] {
         let base = format!("p1_3_fontinfo.{field}");
         let value = match state
-            .query_info("FONTINFO", &[ArgValue::new(slot("FONTINFO", flag), Value::Int(1))])
+            .query_info_with(
+                "FONTINFO",
+                &[ArgValue::new(slot("FONTINFO", flag), Value::Int(1))],
+                None,
+            )
             .unwrap()
         {
             Value::Int(v) => v,
@@ -96,12 +100,13 @@ fn fontinfo_and_windowinfo_match_0474_vectors() {
     ] {
         let base = format!("p1_4_windowinfo.{key}");
         let value = match state
-            .query_info(
+            .query_info_with(
                 "WINDOWINFO",
                 &[
                     ArgValue::new(slot("WINDOWINFO", "NO"), Value::Int(no)),
                     ArgValue::new(slot("WINDOWINFO", flag), Value::Int(1)),
                 ],
+                None,
             )
             .unwrap()
         {
@@ -153,11 +158,11 @@ fn fontinfo_name_maps_engine_defaults_to_host_default_but_keeps_explicit_familie
     );
 
     let mut state = GfxState::new(table, GfxConfig::new(Viewport::new(1024, 768)));
-    let cp = |s: &str| yu_format::Codec.encode(s, b"fontinfo").unwrap();
+    let cp = |s: &str| yu_format::codec::encode(s, b"fontinfo").unwrap();
     state.set_font_selection_meta(Some(cp("OPPO Sans 4.0")), Vec::new());
     assert_eq!(
         state
-            .query_info("FONTINFO", &[ArgValue::new(1, Value::Int(1))])
+            .query_info_with("FONTINFO", &[ArgValue::new(1, Value::Int(1))], None)
             .unwrap(),
         Value::Str(cp("OPPO Sans 4.0")),
     );
@@ -165,7 +170,7 @@ fn fontinfo_name_maps_engine_defaults_to_host_default_but_keeps_explicit_familie
     state.style.name = Some(cp("ＭＳ ゴシック"));
     assert_eq!(
         state
-            .query_info("FONTINFO", &[ArgValue::new(1, Value::Int(1))])
+            .query_info_with("FONTINFO", &[ArgValue::new(1, Value::Int(1))], None)
             .unwrap(),
         Value::Str(cp("ＭＳ ゴシック")),
     );
@@ -173,7 +178,7 @@ fn fontinfo_name_maps_engine_defaults_to_host_default_but_keeps_explicit_familie
     state.style.name = Some(cp("MiSans VF"));
     assert_eq!(
         state
-            .query_info("FONTINFO", &[ArgValue::new(1, Value::Int(1))])
+            .query_info_with("FONTINFO", &[ArgValue::new(1, Value::Int(1))], None)
             .unwrap(),
         Value::Str(cp("MiSans VF")),
         "an explicit embedded font name must not be masked by font_default_name"
@@ -183,7 +188,7 @@ fn fontinfo_name_maps_engine_defaults_to_host_default_but_keeps_explicit_familie
     state.set_font_selection_meta(Some(cp("OPPO Sans 4.0")), vec![cp("ＭＳ ゴシック")]);
     assert_eq!(
         state
-            .query_info("FONTINFO", &[ArgValue::new(1, Value::Int(1))])
+            .query_info_with("FONTINFO", &[ArgValue::new(1, Value::Int(1))], None)
             .unwrap(),
         Value::Str(cp("OPPO Sans 4.0")),
         "font_engine_families still map listed engine aliases to the host default"

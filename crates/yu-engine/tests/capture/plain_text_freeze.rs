@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use yu_engine::capture::GfxCapture;
-use yu_format::Codec;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 use yu_gfx::GfxConfig;
@@ -91,7 +90,7 @@ pub(super) fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>
     }
     let half = [230, 50, 90, 128];
     let expected = [PAPER, half, [0; 4], PAPER, INK, half].concat();
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new());
     assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
     for ev in [
         call(

@@ -8,7 +8,6 @@ use crate::expr::RawInstr;
 use crate::expr::SimpleExpr;
 use crate::expr::Slot;
 use crate::expr::VarAccess;
-use crate::expr::decode::decode;
 use crate::expr::instr::var_of;
 use crate::expr::lvalue::LValuePlan;
 use crate::expr::stack::binary;
@@ -40,15 +39,6 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         Ok(())
     }
 
-    pub fn eval(&mut self, window: &[u8]) -> Result<Vec<Slot>, yu_diag::Diag> {
-        let instrs = decode(window)?;
-        let mut stack: Vec<Slot> = Vec::new();
-        for (i, ins) in instrs.iter().enumerate() {
-            self.step(ins, &mut stack, i + 1 == instrs.len())?;
-        }
-        Ok(stack)
-    }
-
     pub fn eval_value_instrs(&mut self, instrs: &[RawInstr], stack: &mut Vec<Slot>) -> Result<Value, yu_diag::Diag> {
         self.eval_instrs(instrs, stack)?;
         match stack.pop() {
@@ -67,36 +57,6 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                 "empty expression (no result)",
             )),
         }
-    }
-
-    pub fn eval_value(&mut self, window: &[u8]) -> Result<Value, yu_diag::Diag> {
-        let mut stack = self.eval(window)?;
-        match stack.pop() {
-            Some(Slot::Val(v)) => Ok(v),
-            Some(Slot::Ref(r)) => Err(diag::fatal(
-                code::rt::EXPR_MALFORMED,
-                Boundary::Script,
-                format!(
-                    "the expression ends with a variable reference {}; a value is required here",
-                    r.display()
-                ),
-            )),
-            None => Err(diag::fatal(
-                code::rt::EXPR_MALFORMED,
-                Boundary::Script,
-                "the expression window is empty",
-            )),
-        }
-    }
-
-    pub fn eval_lvalue(&mut self, window: &[u8]) -> Result<LValue, yu_diag::Diag> {
-        let instrs = decode(window)?;
-        self.eval_lvalue_instrs(&instrs)
-    }
-
-    pub fn eval_lvalue_instrs(&mut self, instrs: &[RawInstr]) -> Result<LValue, yu_diag::Diag> {
-        let mut stack = Vec::new();
-        self.eval_lvalue_instrs_with(instrs, &mut stack)
     }
 
     pub fn eval_lvalue_instrs_with(

@@ -6,7 +6,6 @@ use crate::text::flag;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextState {
-    pub codec: yu_format::Codec,
     pub layer_id: Vec<u8>,
     pub bytes: Vec<u8>,
     pub flags: Vec<u8>,
@@ -37,7 +36,6 @@ pub struct TextState {
 impl Default for TextState {
     fn default() -> Self {
         Self {
-            codec: yu_format::Codec,
             layer_id: Vec::new(),
             bytes: Vec::new(),
             flags: Vec::new(),
@@ -68,14 +66,6 @@ impl Default for TextState {
 }
 
 impl TextState {
-    #[must_use]
-    pub fn with_codec(codec: yu_format::Codec) -> Self {
-        Self {
-            codec,
-            ..Self::default()
-        }
-    }
-
     #[must_use]
     pub fn window(&self) -> Option<(i64, i64)> {
         self.window
@@ -110,15 +100,15 @@ impl TextState {
     }
 
     pub fn append_text(&mut self, bytes: &[u8]) {
-        self.append_text_with_codec(self.codec, bytes);
+        self.append_text_impl(bytes);
     }
 
     #[must_use]
-    pub fn fold_text_out_bytes(codec: yu_format::Codec, bytes: &[u8]) -> Vec<u8> {
+    pub fn fold_text_out_bytes(bytes: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(bytes.len());
         let mut i = 0usize;
         while i < bytes.len() {
-            let width = 1 + usize::from(codec.is_lead(bytes[i]));
+            let width = 1 + usize::from(yu_format::codec::is_lead(bytes[i]));
             let end = (i + width).min(bytes.len());
             let b = bytes[i];
             if width > 1 {
@@ -131,7 +121,7 @@ impl TextState {
         out
     }
 
-    pub fn append_text_with_codec(&mut self, codec: yu_format::Codec, bytes: &[u8]) {
+    fn append_text_impl(&mut self, bytes: &[u8]) {
         if bytes.is_empty() {
             return;
         }
@@ -139,7 +129,7 @@ impl TextState {
         let wait = self.wait_ms as i32;
         let mut i = 0;
         while i < bytes.len() {
-            let unit_len = 1 + usize::from(codec.is_lead(bytes[i]));
+            let unit_len = 1 + usize::from(yu_format::codec::is_lead(bytes[i]));
             let lead = unit_len > 1;
             let delay = if lead { wait } else { wait / 2 };
             self.flags.push(if lead { flag::FULL } else { flag::HALF });

@@ -117,7 +117,6 @@ impl Engine {
             last_preload_ms: 0.0,
             last_preload_assets: 0,
             last_preload_errors: 0,
-            events_drained: 0,
             main_finished: false,
             restart_requested: false,
             exited: false,

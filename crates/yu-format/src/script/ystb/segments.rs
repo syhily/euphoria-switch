@@ -127,34 +127,4 @@ impl Segments {
         }
         Ok(())
     }
-
-    #[must_use]
-    pub fn encrypt(&self, version: u32, key: &[u8; 4]) -> Vec<u8> {
-        let size = [
-            0x20usize,
-            self.inst.len(),
-            self.args_index.len(),
-            self.args_data.len(),
-            self.line_numbers.len(),
-            self.trailing.len(),
-        ]
-        .into_iter()
-        .fold(0usize, usize::saturating_add);
-        let mut out = Vec::with_capacity(size);
-        out.extend_from_slice(b"YSTB");
-        out.extend_from_slice(&version.to_le_bytes());
-        out.extend_from_slice(&self.count.to_le_bytes());
-        out.extend_from_slice(&(self.inst.len() as u32).to_le_bytes());
-        out.extend_from_slice(&(self.args_index.len() as u32).to_le_bytes());
-        out.extend_from_slice(&(self.args_data.len() as u32).to_le_bytes());
-        out.extend_from_slice(&(self.line_numbers.len() as u32).to_le_bytes());
-        out.extend_from_slice(&self.tail_word.to_le_bytes());
-        for seg in [&self.inst, &self.args_index, &self.args_data, &self.line_numbers] {
-            let mut copy = seg.clone();
-            xor_segment(&mut copy, key);
-            out.extend_from_slice(&copy);
-        }
-        out.extend_from_slice(&self.trailing);
-        out
-    }
 }

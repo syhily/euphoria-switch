@@ -13,22 +13,18 @@ use crate::project::Project;
 
 type SoundAndSave = (Option<SaveHost>, Option<Arc<Mutex<SoundState>>>);
 pub(crate) fn init_sound_and_save(
-    opts: &EngineOptions,
+    _opts: &EngineOptions,
     project: &Project,
     save_root: &std::path::Path,
     vm: &mut Vm,
 ) -> crate::CliResult<SoundAndSave> {
-    let sound_state = if opts.os_sound {
-        let loader = VfsSoundLoader {
-            source: project.open_source()?,
-        };
-        let sound_state = Arc::new(Mutex::new({ SoundState::new(Box::new(loader)) }));
-        let yscm = vm.tables().boot.yscm.clone();
-        vm.set_sound_host(Box::new(SoundHost::new(Arc::clone(&sound_state), yscm)));
-        Some(sound_state)
-    } else {
-        None
+    let loader = VfsSoundLoader {
+        source: project.open_source()?,
     };
+    let sound_state = Arc::new(Mutex::new(SoundState::new(Box::new(loader))));
+    let yscm = vm.tables().boot.yscm.clone();
+    vm.set_sound_host(Box::new(SoundHost::new(Arc::clone(&sound_state), yscm)));
+    let sound_state = Some(sound_state);
     let save_host = {
         let save_state = Arc::new(Mutex::new(SaveState::new(save_root, true)));
         let yscm = vm.tables().boot.yscm.clone();

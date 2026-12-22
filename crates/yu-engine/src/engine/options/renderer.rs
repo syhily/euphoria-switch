@@ -105,10 +105,6 @@ impl Renderer {
         }
     }
 
-    pub(crate) fn set_force_font(&mut self, family: Option<String>) {
-        self.text_composer().set_force_font(family);
-    }
-
     pub(crate) fn set_default_font(&mut self, family: Option<String>) {
         self.text_composer().set_default_font(family);
     }

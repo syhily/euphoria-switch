@@ -1,3 +1,4 @@
+use yu_format::codec;
 use yu_format::text::TextCodec;
 use yu_format::text::TunnelTable;
 
@@ -14,31 +15,23 @@ pub struct DialogTexts {
     pub default_input: String,
 }
 
-pub fn decode_dialog_text(
-    codec: yu_format::Codec,
-    tunnel: Option<&TunnelTable>,
-    bytes: &[u8],
-    origin: &[u8],
-) -> String {
+pub fn decode_dialog_text(tunnel: Option<&TunnelTable>, bytes: &[u8], origin: &[u8]) -> String {
     if let Some(t) = tunnel {
-        let (chars, _) = TextCodec::with_tunnel(codec, t).decode_lossy(bytes);
+        let (chars, _) = TextCodec::with_tunnel(t).decode_lossy(bytes);
         return chars.into_iter().collect();
     }
-    codec
-        .decode(bytes, origin)
-        .unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned())
+    codec::decode(bytes, origin).unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned())
 }
 
 pub fn decode_dialog_texts(
-    codec: yu_format::Codec,
     tunnel: Option<&TunnelTable>,
     caption: &[u8],
     text: &[u8],
     default_input: &[u8],
 ) -> DialogTexts {
     DialogTexts {
-        caption: decode_dialog_text(codec, tunnel, caption, b"dialog-caption"),
-        text: decode_dialog_text(codec, tunnel, text, b"dialog-text"),
-        default_input: decode_dialog_text(codec, tunnel, default_input, b"dialog-input"),
+        caption: decode_dialog_text(tunnel, caption, b"dialog-caption"),
+        text: decode_dialog_text(tunnel, text, b"dialog-text"),
+        default_input: decode_dialog_text(tunnel, default_input, b"dialog-input"),
     }
 }

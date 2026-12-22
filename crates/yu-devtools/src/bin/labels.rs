@@ -3,11 +3,10 @@
 use std::path::Path;
 
 use yu_engine::project::Project;
-use yu_format::Codec as TextCodec;
 use yu_format::script::yslb;
 
 fn cp932(bytes: &[u8]) -> String {
-    TextCodec.decode_lossy(bytes).0.into_iter().collect()
+    yu_format::codec::decode_lossy(bytes).0.into_iter().collect()
 }
 
 fn main() {
@@ -32,6 +31,6 @@ fn main() {
 }
 
 fn read(source: &dyn yu_vfs::DataSource, path: &str) -> Vec<u8> {
-    let key = yu_vfs::LookupKey::new(path.as_bytes(), yu_format::Codec).expect("key");
+    let key = yu_vfs::LookupKey::new(path.as_bytes()).expect("key");
     source.open(&key).unwrap_or_else(|e| panic!("open {path}: {e:?}"))
 }

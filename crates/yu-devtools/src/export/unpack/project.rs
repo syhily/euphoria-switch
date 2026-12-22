@@ -8,7 +8,6 @@ use yu_engine::CliResult;
 use yu_engine::Failure;
 use yu_engine::project::Project;
 use yu_engine::project::json_escape;
-use yu_format::Codec as PathCodec;
 use yu_vfs::LookupKey;
 
 use crate::export::output;
@@ -25,8 +24,8 @@ use crate::export::unpack::write_file::write_file;
 
 pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<UnpackReport> {
     let source = project.open_source()?;
-    let encoded = encode_virtual_path(&options.path, options.name_codec);
-    let key = LookupKey::new(&encoded, PathCodec)
+    let encoded = encode_virtual_path(&options.path);
+    let key = LookupKey::new(&encoded)
         .map_err(|error| Failure::runtime(format!("invalid virtual path `{}`: {error}", options.path)))?;
 
     if let Some(out) = options.out_dir.as_deref() {
@@ -73,7 +72,6 @@ pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<U
             Path::new(""),
             UnpackWalkOptions {
                 out_dir: options.out_dir.as_deref(),
-                codec: options.name_codec,
                 force: options.force,
                 report: &mut report,
                 manifest: &mut manifest,
@@ -89,14 +87,14 @@ pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<U
             if let Some(out) = options.out_dir.as_deref() {
                 let file_name = key
                     .file_name()
-                    .map(|name| decode_name(name, options.name_codec))
+                    .map(decode_name)
                     .and_then(|name| safe_component(&name))
                     .unwrap_or_else(|| "entry.bin".to_string());
                 let target = out.join(file_name);
                 write_file(
                     source.as_ref(),
                     &key,
-                    &display_key(&key, options.name_codec),
+                    &display_key(&key),
                     &target,
                     options.force,
                     &mut report,
@@ -104,18 +102,8 @@ pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<U
                 );
             } else {
                 report.listed = 1;
-                output::line(format!(
-                    "file\t{}\t{}",
-                    data.len(),
-                    display_key(&key, options.name_codec)
-                ));
-                manifest.record(
-                    &display_key(&key, options.name_codec),
-                    "file",
-                    Some(data.len() as u64),
-                    None,
-                    "listed",
-                );
+                output::line(format!("file\t{}\t{}", data.len(), display_key(&key)));
+                manifest.record(&display_key(&key), "file", Some(data.len() as u64), None, "listed");
             }
         }
     }
@@ -128,13 +116,12 @@ pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<U
         let root_display = project.root().to_string_lossy();
         let summary = format!(
             "{{\"schema\":\"yuris-unpack-1\",\"root\":\"{}\",\"source\":\"{}\",\"path\":\"{}\",\
-             \"out\":\"{}\",\"name_codec\":\"{}\",\"listed\":{},\"files\":{},\"dirs\":{},\
+             \"out\":\"{}\",\"name_codec\":\"cp932\",\"listed\":{},\"files\":{},\"dirs\":{},\
              \"bytes\":{},\"skipped\":{},\"failed\":{},\"errors\":[{}]}}",
             json_escape(&root_display),
             json_escape(&report.source),
             json_escape(&options.path),
             json_escape(&out.to_string_lossy()),
-            options.name_codec.as_str(),
             report.listed,
             report.files,
             report.dirs,

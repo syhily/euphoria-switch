@@ -44,8 +44,7 @@ impl TaskExecutor for Vm {
         }
 
         let (id, mut st) = self.exec_slot.take().expect("just filled");
-        let fast_mode = !self.unfused && !self.record_events;
-        self.fused_commands = (fast_mode && limit == usize::MAX).then_some(0);
+        self.fused_commands = (limit == usize::MAX).then_some(0);
         let mut ran = 0usize;
         let mut last_site;
 
@@ -71,11 +70,7 @@ impl TaskExecutor for Vm {
                 }
             }
             last_site = (st.script_id, st.pc);
-            let step_res = if fast_mode {
-                self.step_one_fast(&mut st, task)
-            } else {
-                self.step_one(&mut st, task)
-            };
+            let step_res = self.step_one_fast(&mut st, task);
             match step_res {
                 Ok(StepOutcome::Continue) => {
                     ran += 1;
@@ -109,15 +104,10 @@ impl TaskExecutor for Vm {
                 let finishing = matches!(out, StepOutcome::Finish | StepOutcome::ExitProgram { .. });
                 if !finishing {
                     self.exec_slot = Some((id, st));
-                } else {
-                    self.emit(VmEvent::TaskFinish { frame: self.frame, id });
                 }
                 (ran, Ok(out))
             }
-            Err(msg) => {
-                self.events.push(VmEvent::TaskFinish { frame: self.frame, id });
-                (ran, Err(msg))
-            }
+            Err(msg) => (ran, Err(msg)),
         }
     }
 
@@ -131,12 +121,7 @@ impl TaskExecutor for Vm {
             self.exec_slot = None;
             self.exec_slot_seq = u64::MAX;
         }
-        if cached_hit || self.exec.remove(id).is_some() {
-            self.emit(VmEvent::TaskFinish {
-                frame: self.frame,
-                id: id.to_string(),
-            });
-        }
+        if cached_hit || self.exec.remove(id).is_some() {}
     }
 
     fn text_advance_requested(&self) -> bool {
@@ -176,8 +161,6 @@ impl Vm {
         self.cur_script = last_site.0;
         self.cur_pc = last_site.1;
         let (crate::vm::VmError::Fatal(d) | crate::vm::VmError::Diag(d)) = &e;
-        let code = d.code.to_string();
-        let detail = d.detail.clone();
         let recoverable = matches!(
             d.severity,
             yu_diag::Severity::Unimplemented | yu_diag::Severity::Recoverable
@@ -187,11 +170,6 @@ impl Vm {
             self.note_unimplemented(&name);
         }
         let positioned = self.locate(d.clone());
-        self.events.push(VmEvent::Diag {
-            frame: self.frame,
-            code,
-            detail,
-        });
         self.emit_diag(positioned);
         if recoverable {
             if ran + 1 >= limit || !self.pending_effects.is_empty() {

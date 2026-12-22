@@ -1,8 +1,6 @@
 use yu_diag::Boundary;
 use yu_model::code;
 use yu_model::diag;
-use yu_model::event::JumpKind;
-use yu_model::event::VmEvent;
 
 use crate::task::StepOutcome;
 use crate::vm::Cmd;
@@ -20,7 +18,12 @@ impl Vm {
         self.go_to_target(st, label, cmd.pc)?;
         Ok(StepOutcome::Continue)
     }
-    pub(super) fn go_to_target(&mut self, st: &mut ExecState, label: LabelTarget, from_pc: u32) -> Result<(), VmError> {
+    pub(super) fn go_to_target(
+        &mut self,
+        st: &mut ExecState,
+        label: LabelTarget,
+        _from_pc: u32,
+    ) -> Result<(), VmError> {
         let (frame_if_depth, frame_loop_depth) = st.frames.last().map_or((0, 0), |f| (f.if_depth, f.loop_depth));
         let if_depth = usize::from(label.base_a) + frame_if_depth;
         let loop_depth = usize::from(label.base_b) + frame_loop_depth;
@@ -37,7 +40,7 @@ impl Vm {
         if loop_depth < st.loops.len() {
             st.loops.truncate(loop_depth);
         }
-        self.jump_to(st, label.script_id, label.pc, if_depth as u8, JumpKind::Go, from_pc)?;
+        self.jump_to(st, label.script_id, label.pc, if_depth as u8)?;
         Ok(())
     }
 
@@ -57,8 +60,6 @@ impl Vm {
         to_script: u32,
         to_pc: u32,
         base_a: u8,
-        kind: JumpKind,
-        from_pc: u32,
     ) -> Result<(), VmError> {
         self.ensure_script(to_script)?;
         let script = self.tables.script(to_script).ok_or_else(|| {
@@ -78,16 +79,6 @@ impl Vm {
                 ),
             )
             .into());
-        }
-        if self.record_events {
-            self.emit_flow(VmEvent::Jump {
-                frame: self.frame(),
-                script: st.script_id,
-                pc: from_pc,
-                to_pc,
-                to_script,
-                kind,
-            });
         }
         st.script_id = to_script;
         st.pc = to_pc;

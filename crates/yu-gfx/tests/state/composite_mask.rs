@@ -13,6 +13,7 @@ use yu_gfx::state::GfxState;
 use yu_gfx::state::node::FrozenVersion;
 use yu_test_support::evidence;
 
+use crate::support::apply_cg_named_test;
 use crate::support::state;
 
 #[test]
@@ -61,7 +62,8 @@ fn composite_masked_transition_matches_compositor_evidence() {
         );
         let expected = nested_u8(get(&evidence, &format!("{base}.pixels")));
         let mut state = state();
-        state.apply_cg_resolved(
+        apply_cg_named_test(
+            &mut state,
             b"G/",
             None,
             &[
@@ -113,7 +115,8 @@ fn composite_masked_transition_matches_compositor_evidence() {
             layer.alpha = la;
             layer.alpha_aware = flag7e;
         }
-        state.apply_cg_resolved(
+        apply_cg_named_test(
+            &mut state,
             b"G/S",
             None,
             &[
@@ -461,7 +464,8 @@ fn unmaterialized_composite_plan_exposes_layers_without_cpu_bake() {
             l.fill = Some([0, 0, blue_alpha, 255]);
             l.texture_status = yu_gfx::LayerStatus::Executable;
         }
-        state.apply_cg_resolved(
+        apply_cg_named_test(
+            &mut state,
             dest.as_bytes(),
             None,
             &[(
@@ -523,7 +527,8 @@ fn empty_file_canvas_layers_expose_gpu_plan_without_cpu_materialization() {
     use yu_gfx::surface::composite::PendingCache;
 
     let mut state = state();
-    state.apply_cg_resolved(
+    apply_cg_named_test(
+        &mut state,
         b"CANVAS",
         None,
         &[

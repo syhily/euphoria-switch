@@ -12,6 +12,7 @@ use yu_model::tables::YscmTable;
 use yu_model::value::Value;
 
 use crate::support::add;
+use crate::support::apply_cg_named_test;
 use crate::support::screen_layer_ids;
 use crate::support::state;
 
@@ -45,7 +46,8 @@ fn lint_and_lint2_queries_match_numbered_and_scalar_writes() {
             GfxConfig::new(Viewport::new(100, 100)).with_button_number_info(true),
         );
         state.cg_names = vec![Some(std::rc::Rc::from("LINT")), Some(std::rc::Rc::from("LINT2"))];
-        state.apply_cg_resolved(
+        apply_cg_named_test(
+            &mut state,
             b"BTN_A1",
             None,
             &[
@@ -66,12 +68,13 @@ fn lint_and_lint2_queries_match_numbered_and_scalar_writes() {
                 .unwrap() as u8
         };
         state
-            .query_info(
+            .query_info_with(
                 "CGINFO",
                 &[
                     ArgValue::new(slot("ID"), Value::Str(id.to_vec())),
                     ArgValue::new(slot(field), Value::Int(1)),
                 ],
+                None,
             )
             .unwrap()
     }

@@ -5,7 +5,6 @@ use yu_sound::SoundState;
 
 use crate::engine::AudioOut;
 use crate::engine::Engine;
-use crate::project::CODEC;
 
 impl Engine {
     pub fn prewarm_sound(&mut self, files: Vec<Vec<u8>>) -> Result<(), String> {
@@ -57,7 +56,7 @@ pub(super) struct VfsSoundLoader {
 
 impl SoundLoader for VfsSoundLoader {
     fn load(&self, name: &[u8]) -> Result<Option<Vec<u8>>, yu_diag::Diag> {
-        let key = yu_vfs::LookupKey::new(name, CODEC).map_err(|d| {
+        let key = yu_vfs::LookupKey::new(name).map_err(|d| {
             yu_sound::error::recoverable(yu_sound::error::code::FILE_READ, format!("invalid sound path: {d}"))
         })?;
         if !self.source.exists(&key) {

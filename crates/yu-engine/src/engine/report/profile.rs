@@ -3,23 +3,6 @@ use yu_vm::Vm;
 use crate::engine::Engine;
 
 impl Engine {
-    pub fn save_snapshot(&self) -> Option<yu_save::SaveSnapshot> {
-        self.save_host.as_ref().map(|host| {
-            host.state()
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .snapshot()
-        })
-    }
-
-    pub fn command_hits(&self) -> Option<&[u64]> {
-        self.vm.as_ref().map(Vm::command_hits)
-    }
-
-    pub fn aot_stats(&self) -> yu_vm::vm::AotStats {
-        self.vm.as_ref().map_or_default(Vm::aot_stats)
-    }
-
     pub fn current_position(&self) -> Option<(String, u32, String)> {
         self.vm.as_ref().map(|vm| vm.current_position())
     }

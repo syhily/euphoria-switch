@@ -49,13 +49,13 @@ pub(super) fn write_character_outputs(
     Ok(())
 }
 
-pub(super) fn character_variant(path: &str, fallback: yu_format::Codec) -> (String, yu_format::Codec) {
+pub(super) fn character_variant(path: &str) -> String {
     let lower = path.to_ascii_lowercase();
     if lower.contains("_cn") || lower.contains("_chs") {
-        ("cn".into(), yu_format::Codec)
+        "cn".to_string()
     } else if lower.contains("_tw") || lower.contains("_cht") {
-        ("tw".into(), yu_format::Codec)
+        "tw".to_string()
     } else {
-        ("base".into(), fallback)
+        "base".to_string()
     }
 }

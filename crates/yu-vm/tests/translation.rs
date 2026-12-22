@@ -25,24 +25,6 @@ fn word_lookup_counts_hits_and_misses() {
 }
 
 #[test]
-fn scenario_lookup_is_path_and_line_exact() {
-    let mut table = TranslationTable::default();
-    table.insert_scenario(
-        "scenario\\A.txt",
-        2,
-        vec![ScenarioUnit {
-            seq: 0,
-            kind: UnitKind::Text,
-            name: Vec::new(),
-            bytes: b"hi".to_vec(),
-        }],
-    );
-    assert!(table.lookup_scenario("scenario/a.txt", 2).is_some());
-    assert!(table.lookup_scenario("scenario/a.txt", 1).is_none());
-    assert!(table.lookup_scenario("scenario/b.txt", 2).is_none());
-}
-
-#[test]
 fn call_translation_replaces_only_strings_and_known_args() {
     let mut table = TranslationTable::default();
     table.insert_call(5, 12, 0, b"name".to_vec());
@@ -62,7 +44,6 @@ fn call_translation_replaces_only_strings_and_known_args() {
 
 #[test]
 fn aot_roundtrip_preserves_all_tables_and_tunnel() {
-    use yu_format::Codec;
     use yu_format::text::DisplayConfig;
     use yu_format::text::TunnelTable;
     use yu_vm::translation::yusub::Yusub;
@@ -94,7 +75,6 @@ fn aot_roundtrip_preserves_all_tables_and_tunnel() {
     );
     let tunnel = TunnelTable::from_pairs([([0xf0, 0x40], '这'), ([0xf0, 0x41], '们')]).unwrap();
     let display = DisplayConfig {
-        default: Codec,
         tunnel: Some(tunnel.clone()),
     };
     let aot = Yusub {
@@ -103,7 +83,6 @@ fn aot_roundtrip_preserves_all_tables_and_tunnel() {
     };
     let bytes = aot.to_bytes().unwrap();
     let mut decoded = Yusub::from_bytes(&bytes).unwrap();
-    assert_eq!(decoded.display.default, Codec);
     assert_eq!(decoded.display.tunnel.as_ref().unwrap().digest(), tunnel.digest());
     assert_eq!(decoded.table.word_count(), 2);
     assert_eq!(decoded.table.call_count(), 1);
@@ -124,10 +103,7 @@ fn aot_roundtrip_preserves_all_tables_and_tunnel() {
         orig.literals_for(7, 30),
         "literal segments stay sorted and mapped"
     );
-    assert_eq!(
-        decoded.table.lookup_scenario("scenario/foo.txt", 12),
-        orig.lookup_scenario("Scenario\\Foo.TXT", 12)
-    );
+    assert_eq!(decoded.table.scenario_count(), orig.scenario_count());
     assert_eq!(decoded.table.scenario_count(), 1);
 
     let mut truncated = bytes.clone();

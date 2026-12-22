@@ -5,7 +5,6 @@ use std::sync::Arc;
 use yu_engine::capture::GfxCapture;
 use yu_engine::capture::MirrorPixels;
 use yu_engine::capture::crop_mirror_region;
-use yu_format::Codec;
 use yu_gfx::CopyId;
 use yu_gfx::GfxConfig;
 use yu_gfx::GfxState;
@@ -59,8 +58,8 @@ pub(super) fn screen_copy_state() -> GfxState {
 
 #[test]
 pub(super) fn screen_copy_prefers_backend_screen_surface() {
-    let store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
-    let mut capture = GfxCapture::new(store, SharedMem::new(Codec));
+    let store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
+    let mut capture = GfxCapture::new(store, SharedMem::new());
     capture.set_last_screen(Some(Arc::new(Surface::new(4, 4, [9, 8, 7, 255]))));
     let calls = Rc::new(RefCell::new(0));
     capture.set_source(Box::new(ScreenSource {
@@ -70,7 +69,6 @@ pub(super) fn screen_copy_prefers_backend_screen_surface() {
     capture.set_eager(false);
 
     let gfx = screen_copy_state();
-    assert_eq!(gfx.screen_snapshot_requests(), 1);
     let image = capture
         .capture(&gfx, b"THUMB")
         .expect("capture")
@@ -82,9 +80,9 @@ pub(super) fn screen_copy_prefers_backend_screen_surface() {
 
 #[test]
 pub(super) fn screen_copy_without_frozen_readback_defers_instead_of_replaying() {
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     store.insert_rgba(b"placeholder", 1, 1, vec![200, 100, 50, 255]);
-    let mut capture = GfxCapture::new(store, SharedMem::new(Codec));
+    let mut capture = GfxCapture::new(store, SharedMem::new());
     capture.set_eager(false);
     let gfx = screen_copy_state();
     let id = gfx.copies()[0].id;
@@ -96,8 +94,8 @@ pub(super) fn screen_copy_without_frozen_readback_defers_instead_of_replaying() 
 
 #[test]
 pub(super) fn screen_copy_shares_last_surface_without_an_intermediate_copy() {
-    let store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
-    let mut capture = GfxCapture::new(store, SharedMem::new(Codec));
+    let store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
+    let mut capture = GfxCapture::new(store, SharedMem::new());
     let screen = Arc::new(Surface::new(4, 4, [9, 8, 7, 255]));
     capture.set_last_screen(Some(Arc::clone(&screen)));
     let gfx = screen_copy_state();
@@ -127,8 +125,8 @@ pub(super) fn full_crop_preserves_identity_and_partial_crop_copies_exact_region(
 
 #[test]
 pub(super) fn snapshot_source_reads_on_demand_and_caches() {
-    let store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
-    let mut capture = GfxCapture::new(store, SharedMem::new(Codec));
+    let store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
+    let mut capture = GfxCapture::new(store, SharedMem::new());
     let calls = Rc::new(RefCell::new(0));
     capture.set_source(Box::new(FakeSource {
         calls: Rc::clone(&calls),

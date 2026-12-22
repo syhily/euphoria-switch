@@ -1,29 +1,20 @@
-use crate::codec::Codec;
+use crate::codec;
 use crate::text::TunnelTable;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TextCodec<'a> {
-    pub(super) codec: Codec,
     pub(super) tunnel: Option<&'a TunnelTable>,
 }
 
 impl<'a> TextCodec<'a> {
     #[must_use]
-    pub const fn new(codec: Codec) -> Self {
-        Self { codec, tunnel: None }
+    pub const fn new() -> Self {
+        Self { tunnel: None }
     }
 
     #[must_use]
-    pub const fn with_tunnel(codec: Codec, tunnel: &'a TunnelTable) -> Self {
-        Self {
-            codec,
-            tunnel: Some(tunnel),
-        }
-    }
-
-    #[must_use]
-    pub const fn codec(self) -> Codec {
-        self.codec
+    pub const fn with_tunnel(tunnel: &'a TunnelTable) -> Self {
+        Self { tunnel: Some(tunnel) }
     }
 
     #[must_use]
@@ -38,7 +29,7 @@ impl<'a> TextCodec<'a> {
         {
             return 2;
         }
-        self.codec.char_len_at(bytes, i)
+        codec::char_len_at(bytes, i)
     }
 
     #[must_use]
@@ -51,11 +42,11 @@ impl<'a> TextCodec<'a> {
                 {
                     return Some(ch);
                 }
-                let (ch, width) = self.codec.next_char(bytes, 0)?;
+                let (ch, width) = codec::next_char(bytes, 0)?;
                 (width == 2).then_some(ch)
             }
             [_] => {
-                let (ch, width) = self.codec.next_char(bytes, 0)?;
+                let (ch, width) = codec::next_char(bytes, 0)?;
                 (width == 1).then_some(ch)
             }
             _ => None,
@@ -75,13 +66,13 @@ impl<'a> TextCodec<'a> {
                 i += 2;
                 continue;
             }
-            if let Some((ch, width)) = self.codec.next_char(bytes, i) {
+            if let Some((ch, width)) = codec::next_char(bytes, i) {
                 chars.push(ch);
                 i += width;
             } else {
                 chars.push(char::REPLACEMENT_CHARACTER);
                 invalid += 1;
-                i += self.codec.char_len_at(bytes, i).min(bytes.len() - i);
+                i += codec::char_len_at(bytes, i).min(bytes.len() - i);
             }
         }
         (chars, invalid)

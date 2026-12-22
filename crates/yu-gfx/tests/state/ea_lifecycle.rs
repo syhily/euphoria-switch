@@ -9,6 +9,7 @@ use yu_model::value::Value;
 use yu_test_support::evidence;
 
 use crate::support::add;
+use crate::support::apply_cg_named_test;
 
 #[test]
 fn ea_lifecycle_matches_0474_vectors() {
@@ -65,7 +66,8 @@ fn ea_lifecycle_matches_0474_vectors() {
             );
         };
         let cg = |state: &mut GfxState, id: &[u8], params: &[(&str, EngineValue)]| {
-            state.apply_cg_resolved(
+            apply_cg_named_test(
+                state,
                 id,
                 None,
                 &params

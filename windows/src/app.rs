@@ -70,16 +70,15 @@ pub fn font_bytes_list() -> Vec<Arc<Vec<u8>>> {
         .collect()
 }
 
-fn install_embedded_overlays(project: &mut Project) -> Result<(), String> {
-    let embedded = crate::overlay::EmbeddedOverlay::new(ASSETS);
-    project.set_extra_overlay_source(Some(embedded));
-    Ok(())
-}
-
 pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<Engine, String> {
-    let mut project = Project::discover(&dirs.data_root, None).map_err(|e| format!("project discover: {e}"))?;
-    project.clear_update_packs();
-    install_embedded_overlays(&mut project)?;
+    let project = Project::discover(&dirs.data_root, None).map_err(|e| format!("project discover: {e}"))?;
+    for (rel, bytes) in ASSETS {
+        let key = rel.replace('/', "\\");
+        project
+            .overlay()
+            .insert(key.as_bytes(), bytes.to_vec())
+            .map_err(|d| format!("overlay insert {rel} failed: {d}"))?;
+    }
 
     let fonts = font_bytes_list();
     if fonts.len() != 3 {

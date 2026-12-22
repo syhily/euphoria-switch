@@ -11,7 +11,6 @@ use crate::engine::EngineOptions;
 use crate::engine::FontChoice;
 use crate::engine::Renderer;
 use crate::engine::boot::device_options;
-use crate::project::CODEC;
 use crate::project::Project;
 
 pub(crate) struct RendererInitAssets<'a> {
@@ -37,7 +36,7 @@ pub(crate) fn init_renderer_and_fonts(
         display,
     } = params;
     let renderer_started = Instant::now();
-    let mut store = TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order, opts.tuning);
+    let mut store = TextureStore::new_with_tuning(Box::new(project.mount()?), probe_order, opts.tuning);
     store.set_resident_assets(state.borrow().resident_assets());
     let mut renderer = match opts.backend {
         Backend::Soft => Renderer::Soft(Box::new(SoftRenderer::new_with_tuning(store, opts.tuning))),
@@ -118,7 +117,7 @@ pub(crate) fn init_renderer_and_fonts(
         let default_name = renderer.host_default_cp932();
         let mut engine_families = renderer.engine_default_names_cp932();
         for name in yu_font::ENGINE_DEFAULT_FAMILIES {
-            let Ok(bytes) = yu_format::Codec.encode(name, b"fontlist") else {
+            let Ok(bytes) = yu_format::codec::encode(name, b"fontlist") else {
                 continue;
             };
             if !bytes.is_empty() && !engine_families.contains(&bytes) {
@@ -126,7 +125,7 @@ pub(crate) fn init_renderer_and_fonts(
             }
         }
         for name in ["MS Gothic", "MS PGothic", "MS Mincho", "MS PMincho"] {
-            let Ok(bytes) = yu_format::Codec.encode(name, b"fontlist") else {
+            let Ok(bytes) = yu_format::codec::encode(name, b"fontlist") else {
                 continue;
             };
             if !bytes.is_empty() && !engine_families.contains(&bytes) {

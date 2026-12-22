@@ -90,10 +90,6 @@ impl WinTray {
         }
     }
 
-    pub fn is_installed(&self) -> bool {
-        self.installed
-    }
-
     pub fn sync(&mut self, enabled: bool, tip_text: &[u8], icon_hicon: Option<HICON>) {
         let mut tip = if tip_text.is_empty() {
             wide("Euphoria HD")
@@ -240,11 +236,6 @@ impl WinTray {
             nid.szTip[i] = u;
         }
         nid
-    }
-
-    pub fn handle_callback(&self, lparam: usize) -> Option<TrayEventKind> {
-        let msg = (lparam & 0xffff) as u32;
-        callback_kind_for_message(msg)
     }
 
     pub fn show_menu(
@@ -411,9 +402,7 @@ fn wide_cp932_or_ascii(bytes: &[u8]) -> Vec<u16> {
 }
 
 fn cp932_to_string(bytes: &[u8]) -> String {
-    yu_format::Codec
-        .decode(bytes, b"tray-menu")
-        .unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned())
+    yu_format::codec::decode(bytes, b"tray-menu").unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned())
 }
 
 impl Drop for WinTray {

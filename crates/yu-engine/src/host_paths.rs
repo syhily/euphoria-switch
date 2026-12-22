@@ -65,14 +65,14 @@ fn script_dir(path: &Path) -> Vec<u8> {
 }
 
 fn script_text_bytes(text: &str) -> Vec<u8> {
-    use yu_format::Codec;
+    use yu_format::codec;
 
-    if let Ok(bytes) = Codec.encode(text, b"host-path") {
+    if let Ok(bytes) = codec::encode(text, b"host-path") {
         return bytes;
     }
     let mut out = Vec::with_capacity(text.len());
     for ch in text.chars() {
-        match Codec.encode_char(ch) {
+        match codec::encode_char(ch) {
             Some(code) if code <= 0xff => out.push(code as u8),
             Some(code) => {
                 out.push((code & 0xff) as u8);

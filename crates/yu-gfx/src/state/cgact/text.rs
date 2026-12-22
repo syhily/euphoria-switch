@@ -50,11 +50,9 @@ impl GfxState {
 
         let set = set.as_ref().and_then(EngineValue::as_int).unwrap_or(0);
 
-        let codec = self.payload_codec(&bytes);
         let draw = TextDraw {
             target: target.clone(),
             bytes,
-            codec,
 
             x: x.map_or(0, |v| v.round() as i64),
             y: y.map_or(0, |v| v.round() as i64),

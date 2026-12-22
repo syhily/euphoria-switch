@@ -54,9 +54,7 @@ impl TrayMenuTarget {
 }
 
 fn cp932_to_string(bytes: &[u8]) -> String {
-    yu_format::Codec
-        .decode(bytes, b"menu-label")
-        .unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned())
+    yu_format::codec::decode(bytes, b"menu-label").unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned())
 }
 
 fn localized_menu_label(raw: &[u8], id: &[u8]) -> String {

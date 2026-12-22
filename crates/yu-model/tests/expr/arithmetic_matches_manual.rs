@@ -32,7 +32,7 @@ fn int_flavor_truncates_float_literals_and_uses_i64_division() {
     };
     let int = Evaluator::new(&mut acc)
         .with_int_flavor()
-        .eval_value(&w)
+        .eval_value_instrs(&decode(&w).unwrap(), &mut Vec::new())
         .expect("int flavor");
     assert_eq!(int, Value::Int(1), "16 / trunc(16.6667) = 1");
 
@@ -40,7 +40,9 @@ fn int_flavor_truncates_float_literals_and_uses_i64_division() {
         scalar: Value::Int(8),
         array: Vec::new(),
     };
-    let float = Evaluator::new(&mut acc).eval_value(&w).expect("auto");
+    let float = Evaluator::new(&mut acc)
+        .eval_value_instrs(&decode(&w).unwrap(), &mut Vec::new())
+        .expect("auto");
     assert!(
         matches!(float, Value::Float(v) if (v - 16.0 / 16.666666666666668).abs() < 1e-12),
         "reference: the float coefficient is 0.96, not 1; got {float:?}"

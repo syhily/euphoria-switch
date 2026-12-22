@@ -1,6 +1,5 @@
 use yu_diag::Boundary;
 use yu_diag::Diag;
-use yu_format::Codec;
 use yu_format::script::scenario::UnitKind;
 use yu_format::text::DisplayConfig;
 use yu_format::text::TunnelTable;
@@ -82,14 +81,6 @@ impl<'a> Reader<'a> {
 
 fn bad(detail: &str) -> Diag {
     Diag::fatal(table::BAD_MAGIC, Boundary::Format).with_detail(format!("yusub: {detail}"))
-}
-
-fn codec_from_id(id: u32) -> Result<Codec, Diag> {
-    if id == 0 {
-        Ok(Codec)
-    } else {
-        Err(bad("unknown codec id"))
-    }
 }
 
 struct Pool {
@@ -215,7 +206,9 @@ impl Yusub {
         if version != VERSION {
             return Err(bad("unsupported version"));
         }
-        let default = codec_from_id(h.u32()?)?;
+        if h.u32()? != 0 {
+            return Err(bad("unknown codec id"));
+        }
         let tunnel_digest = h.u64()?;
         let tunnel_count = h.count()?;
         let word_count = h.count()?;
@@ -339,7 +332,7 @@ impl Yusub {
 
         Ok(Self {
             table,
-            display: DisplayConfig { default, tunnel },
+            display: DisplayConfig { tunnel },
         })
     }
 }

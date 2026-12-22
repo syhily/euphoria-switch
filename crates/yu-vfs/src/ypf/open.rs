@@ -5,13 +5,11 @@ use std::io::Seek;
 use std::io::SeekFrom;
 use std::path::Path;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicBool;
 use std::sync::atomic::AtomicUsize;
 
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::code;
-use yu_format::Codec;
 
 use crate::DirTree;
 use crate::LookupKey;
@@ -22,7 +20,6 @@ use crate::ypf::YPF_PROFILE;
 use crate::ypf::candidate::find_embedded_ypf;
 use crate::ypf::candidate::io_error;
 use crate::ypf::candidate::path_bytes;
-use crate::ypf::header::ChecksumPolicy;
 use crate::ypf::header::YpfHeader;
 use crate::ypf::header::YpfParseStats;
 use crate::ypf::parse::parse_index;
@@ -31,15 +28,11 @@ use crate::ypf::select::select_layout;
 use crate::ypf::source::YpfSource;
 
 impl YpfSource {
-    pub fn open(path: impl AsRef<Path>, codec: Codec) -> Result<Self, Diag> {
-        Self::open_with_policy(path, codec, ChecksumPolicy::Strict)
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, Diag> {
+        Self::open_path(path)
     }
 
-    pub fn open_with_policy(
-        path: impl AsRef<Path>,
-        codec: Codec,
-        checksum_policy: ChecksumPolicy,
-    ) -> Result<Self, Diag> {
+    pub(crate) fn open_path(path: impl AsRef<Path>) -> Result<Self, Diag> {
         let path = path.as_ref().to_path_buf();
         let mut file = File::open(&path).map_err(|e| io_error(&path, e))?;
         let total_len = file.metadata().map_err(|e| io_error(&path, e))?.len();
@@ -88,7 +81,6 @@ impl YpfSource {
         if entry_count == 0 {
             return Ok(Self {
                 path,
-                codec,
                 base_offset,
                 header: YpfHeader {
                     version,
@@ -116,8 +108,6 @@ impl YpfSource {
                 tree: DirTree::new(),
                 file: Mutex::new(file),
                 payload_bytes_read: AtomicUsize::new(0),
-                checksum_policy,
-                loose_warned: AtomicBool::new(false),
             });
         }
 
@@ -149,17 +139,16 @@ impl YpfSource {
                 .with_detail(format!("cannot read index block: {e}"))
         })?;
 
-        let loose = checksum_policy == ChecksumPolicy::Loose;
         let data_start = (HEADER_LEN + index_len) as u32;
-        let parsed = parse_index(&block, entry_count, data_start, file_len, loose);
-        let selected = select_layout(parsed, entry_count, index_len, codec, &path)?;
+        let parsed = parse_index(&block, entry_count, data_start, file_len);
+        let selected = select_layout(parsed, entry_count, index_len, &path)?;
 
         let mut entries = selected.entries;
         let mut lookup = HashMap::new();
         let mut tree = DirTree::new();
         for (idx, info) in entries.iter_mut().enumerate() {
             if info.normalized.is_root() && !info.name.is_empty() {
-                info.normalized = LookupKey::new(&info.name, codec)?;
+                info.normalized = LookupKey::new(&info.name)?;
             }
             if lookup.insert(info.normalized.clone(), idx).is_some() {
                 return Err(Diag::fatal(code::vfs::YPF_DUPLICATE_NAME, Boundary::Data)
@@ -182,7 +171,6 @@ impl YpfSource {
 
         Ok(Self {
             path,
-            codec,
             base_offset,
             header: YpfHeader {
                 version,
@@ -198,8 +186,6 @@ impl YpfSource {
             tree,
             file: Mutex::new(file),
             payload_bytes_read: AtomicUsize::new(0),
-            checksum_policy,
-            loose_warned: AtomicBool::new(false),
         })
     }
 }

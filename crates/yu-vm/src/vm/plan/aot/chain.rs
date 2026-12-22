@@ -47,7 +47,6 @@ impl Chain {
         if !finished && (st.script_id, st.pc) == (script, pc) {
             return Flow::Guard;
         }
-        vm.command_hits.add(opcode, 1);
         self.blocks += 1;
         if !vm.pending_effects.is_empty() {
             vm.cur_script = script;

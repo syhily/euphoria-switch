@@ -73,7 +73,7 @@ fn derives_address_forms_from_script_assignments() -> Result<()> {
         args_index.extend_from_slice(&(args_data.len() as u32).to_le_bytes());
         args_data.extend_from_slice(payload);
     }
-    let code = yu_format::script::ystb::Segments {
+    let segs = yu_format::script::ystb::Segments {
         version: 474,
         count: 1,
         inst: vec![0, 2, 0, 0],
@@ -82,8 +82,8 @@ fn derives_address_forms_from_script_assignments() -> Result<()> {
         line_numbers: vec![1, 0, 0, 0],
         tail_word: 0,
         trailing: vec![],
-    }
-    .encrypt(474, &yu_format::key::SCRIPT_KEY);
+    };
+    let code = yu_test_support::encrypt_segments(&segs, 474, &yu_format::key::SCRIPT_KEY);
 
     write_ypf(
         &root.join("game/pac/bn.ypf"),

@@ -8,7 +8,6 @@ license.workspace = true
 yu-diag = { path = "../yu-diag" }
 yu-format = { path = "../yu-format" }
 flate2 = { workspace = true, features = ["zlib"] }
-log.workspace = true
 
 [dev-dependencies]
 

@@ -216,7 +216,7 @@ pub(crate) fn handle_engine_dialogs(window: &WinWindow, engine: &mut Engine) {
         let mut text_bytes = answer
             .text
             .as_deref()
-            .and_then(|t| request.codec.encode(t, b"dialog-answer").ok());
+            .and_then(|t| yu_format::codec::encode(t, b"dialog-answer").ok());
         if request.requires_text() && text_bytes.is_none() {
             text_bytes = Some(Vec::new());
         }

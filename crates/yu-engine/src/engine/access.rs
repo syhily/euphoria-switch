@@ -38,22 +38,11 @@ impl Engine {
         self.frame
     }
 
-    pub fn events_drained(&self) -> u64 {
-        self.events_drained
-    }
-    pub fn events_dropped(&self) -> u64 {
-        self.vm.as_ref().map_or(0, |vm| vm.events_dropped())
-    }
     pub fn last_report(&self) -> &FrameReport {
         &self.last_report
     }
 
     pub fn gfx_state(&self) -> Option<std::cell::Ref<'_, yu_gfx::GfxState>> {
         self.state.as_ref().map(|state| state.borrow())
-    }
-    pub fn set_unfused(&mut self, enabled: bool) {
-        if let Some(vm) = self.vm.as_mut() {
-            vm.set_unfused(enabled);
-        }
     }
 }

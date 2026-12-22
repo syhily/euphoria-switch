@@ -8,7 +8,6 @@ use std::path::PathBuf;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::code;
-use yu_format::Codec;
 
 use crate::DataSource;
 use crate::DirTree;
@@ -24,14 +23,13 @@ pub struct DirSkip {
 
 pub struct DirSource {
     root: PathBuf,
-    codec: Codec,
     files: HashMap<LookupKey, PathBuf>,
     tree: DirTree,
     skipped: Vec<DirSkip>,
 }
 
 impl DirSource {
-    pub fn open(root: impl AsRef<Path>, codec: Codec) -> Result<Self, Diag> {
+    pub fn open(root: impl AsRef<Path>) -> Result<Self, Diag> {
         let root = root.as_ref().to_path_buf();
         let meta = fs::symlink_metadata(&root).map_err(|e| io_error(&root, e))?;
         if !meta.is_dir() {
@@ -41,17 +39,12 @@ impl DirSource {
         }
         let mut source = Self {
             root: root.clone(),
-            codec,
             files: Default::default(),
             tree: DirTree::new(),
             skipped: Vec::new(),
         };
         source.walk(&root)?;
         Ok(source)
-    }
-
-    pub fn codec(&self) -> Codec {
-        self.codec
     }
 
     pub fn root(&self) -> &Path {
@@ -97,11 +90,11 @@ impl DirSource {
                 continue;
             }
             if file_type.is_dir() {
-                let key = LookupKey::new(&raw_key, self.codec)?;
+                let key = LookupKey::new(&raw_key)?;
                 self.tree.insert_dir(&key)?;
                 self.walk(&path)?;
             } else if file_type.is_file() {
-                let key = LookupKey::new(&raw_key, self.codec)?;
+                let key = LookupKey::new(&raw_key)?;
                 let size = meta.len();
                 self.tree.insert_file(&key, size)?;
                 self.files.insert(key, path);
@@ -135,7 +128,7 @@ impl DirSource {
             let encoded = if text.is_ascii() {
                 text.as_bytes().to_vec()
             } else {
-                match self.codec.encode(text, &[]) {
+                match yu_format::codec::encode(text, &[]) {
                     Ok(encoded) => encoded,
                     Err(_) => {
                         self.skipped.push(DirSkip {

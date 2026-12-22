@@ -171,7 +171,7 @@ impl Vm {
         let Some(bytes) = file else {
             return Ok(StepOutcome::Continue);
         };
-        let mut present = match yu_vfs::LookupKey::new(&bytes, yu_format::Codec) {
+        let mut present = match yu_vfs::LookupKey::new(&bytes) {
             Ok(key) => self.src.exists(&key) || self.aux.as_ref().is_some_and(|aux| aux.exists(&key)),
             Err(diag) => {
                 self.report(diag);

@@ -1,7 +1,6 @@
 use yu_diag::Boundary;
 use yu_model::code;
 use yu_model::diag;
-use yu_model::event::JumpKind;
 use yu_model::value::Value;
 
 use crate::task::StepOutcome;
@@ -45,8 +44,7 @@ impl Vm {
             }
         }
         st.recycle_frame(frame);
-        let from_pc = cmd.pc;
-        self.jump_to(st, return_script, return_pc, base_a, JumpKind::Return, from_pc)?;
+        self.jump_to(st, return_script, return_pc, base_a)?;
         Ok(StepOutcome::Continue)
     }
 
@@ -63,7 +61,6 @@ impl Vm {
         let Some(mut st) = self.exec.remove(task_id) else {
             return Ok(false);
         };
-        let from_pc = st.pc;
         let base_a = st.base_a;
         let result = (|| {
             if st.frames.len() > GOSUB_MAX_CALLS {
@@ -73,7 +70,7 @@ impl Vm {
             frame.if_depth = st.if_stack.len();
             frame.loop_depth = st.loops.len();
             st.frames.push(frame);
-            self.jump_to(&mut st, target.script_id, target.pc, base_a, JumpKind::Gosub, from_pc)
+            self.jump_to(&mut st, target.script_id, target.pc, base_a)
         })();
         self.exec.insert(task_id.to_string(), st);
         result?;
@@ -114,10 +111,9 @@ impl Vm {
         frame.if_depth = st.if_stack.len();
         frame.loop_depth = st.loops.len();
         st.frames.push(frame);
-        let from_pc = cmd.pc;
 
         let base_a = st.base_a;
-        self.jump_to(st, label.script_id, label.pc, base_a, JumpKind::Gosub, from_pc)?;
+        self.jump_to(st, label.script_id, label.pc, base_a)?;
         Ok(StepOutcome::Continue)
     }
 }

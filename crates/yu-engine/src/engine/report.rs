@@ -16,33 +16,6 @@ impl Engine {
         }
     }
 
-    pub fn textures_cached(&self) -> usize {
-        match &self.renderer {
-            Renderer::Soft(r) => r.textures().cache_len(),
-            Renderer::Wgpu(renderer) => renderer.textures().cache_len(),
-        }
-    }
-
-    pub fn textures_decoded(&self) -> usize {
-        match &self.renderer {
-            Renderer::Soft(r) => r.textures().decoded_count() as usize,
-            Renderer::Wgpu(renderer) => renderer.textures().decoded_count() as usize,
-        }
-    }
-
-    pub fn texture_cache_bytes(&self) -> (usize, u64) {
-        match &self.renderer {
-            Renderer::Soft(r) => {
-                let store = r.textures();
-                (store.resident_bytes(), store.evicted_count())
-            }
-            Renderer::Wgpu(renderer) => {
-                let store = renderer.textures();
-                (store.resident_bytes(), store.evicted_count())
-            }
-        }
-    }
-
     pub fn take_frame_diag_totals(&mut self) -> Vec<(yu_gfx::FrameDiag, u64)> {
         let totals = std::mem::take(&mut self.frame_diag_totals);
         totals

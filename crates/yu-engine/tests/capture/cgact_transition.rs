@@ -1,4 +1,3 @@
-use yu_format::Codec;
 use yu_gfx::GfxConfig;
 use yu_gfx::GfxState;
 use yu_gfx::SizeU32;
@@ -17,7 +16,7 @@ use crate::cgact_transition_variant::cgact_transition_variant_state;
 use crate::screen_copy_table;
 
 pub(super) fn cgact_transition_store() -> TextureStore {
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     store.insert_rgba(b"transition-a", 1, 1, [0, 0, 255, 255].to_vec());
     store.insert_rgba(b"transition-b", 1, 1, [255, 0, 0, 255].to_vec());
     store.insert_rgba(b"transition-a2", 2, 1, [0, 0, 255, 255, 91, 92, 93, 94].to_vec());

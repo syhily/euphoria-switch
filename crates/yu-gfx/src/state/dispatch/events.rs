@@ -113,7 +113,6 @@ impl GfxState {
                 }
                 self.cur_call = None;
             }
-            _ => {}
         }
     }
 

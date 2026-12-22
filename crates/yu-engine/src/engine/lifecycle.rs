@@ -37,26 +37,6 @@ impl Engine {
         self.vm.as_mut().map(|vm| vm.write_variable(var, indices, value))
     }
 
-    pub fn vm_task_debug_json(&self) -> Option<String> {
-        let vm = self.vm.as_ref()?;
-        let mut out = String::from("[");
-        for (i, n) in vm.scheduler().nodes().iter().enumerate() {
-            if i > 0 {
-                out.push(',');
-            }
-            out.push_str(&format!(
-                "{{\"name\":{:?},\"script\":{},\"pc\":{},\"wait_frames\":{},\"deadline_ms\":{},\"priority\":{},\"enabled\":{},\"active\":{},\"finished\":{}}}",
-                n.id, n.script_id, n.pc, n.wait_frames, n.deadline_ms.unwrap_or(0), n.priority, n.enabled, n.active, n.finished
-            ));
-        }
-        out.push(']');
-        Some(out)
-    }
-
-    pub fn vm_store_text(&self) -> String {
-        self.vm.as_ref().map_or_else(String::new, |vm| vm.store().store_text())
-    }
-
     #[must_use]
     pub fn lifecycle(&self) -> Lifecycle {
         if self.exited {
@@ -133,12 +113,6 @@ impl Engine {
         self.vm.as_ref().map_or(0, |vm| vm.menu_code_value())
     }
 
-    pub fn set_window_exec_var(&mut self, which: &str, value: i64) {
-        if let Some(vm) = self.vm.as_mut() {
-            vm.set_window_exec_pub(which, value);
-        }
-    }
-
     pub fn set_menu_code(&mut self, code: i64) {
         if let Some(vm) = self.vm.as_mut() {
             vm.set_menu_code(code);
@@ -195,28 +169,12 @@ impl Engine {
         self.vm.as_ref().and_then(|vm| vm.text_tunnel()).cloned()
     }
 
-    pub fn clipboard_bytes(&self) -> &[u8] {
-        self.vm.as_ref().map_or(&[][..], |vm| vm.clipboard())
-    }
-
-    pub fn set_clipboard_bytes(&mut self, bytes: Vec<u8>) {
-        if let Some(vm) = self.vm.as_mut() {
-            vm.set_clipboard_bytes(bytes);
-        }
-    }
-
     pub fn main_window_state(&self) -> Option<yu_gfx::WindowState> {
         self.state.as_ref().and_then(|s| s.borrow().windows.get(&0).cloned())
     }
 
     pub fn script_windows_rev(&self) -> u64 {
         self.state.as_ref().map_or(0, |s| s.borrow().script_windows_rev())
-    }
-
-    pub fn set_window_minimize_flag(&self, no: u8, minimized: bool) {
-        if let Some(state) = &self.state {
-            state.borrow_mut().request_window_minimize_flag(no, minimized);
-        }
     }
 
     pub fn tray_state(&self) -> Option<yu_gfx::TrayState> {
@@ -247,11 +205,6 @@ impl Engine {
         }
     }
 
-    #[doc(hidden)]
-    pub fn debug_text_state(&self) -> Option<(Vec<u8>, Vec<u8>)> {
-        self.vm.as_ref().map(|vm| (vm.text_bytes().to_vec(), vm.text_flags()))
-    }
-
     pub fn restart(&mut self) -> CliResult<()> {
         self.vm = None;
         self.state = None;
@@ -278,7 +231,6 @@ impl Engine {
         self.last_preload_errors = 0;
         self.prefetch_scripts.clear();
         self.prefetch_scripts_scratch.clear();
-        self.events_drained = 0;
         self.sound_diags.clear();
         self.frame_diag_totals.clear();
         if let Some(audio) = &mut self.audio {

@@ -1,7 +1,6 @@
 mod style;
 
 pub use style::TextStyle;
-use yu_format::Codec;
 pub use yu_model::text::TextGlyphStyle;
 
 use crate::layer::LayerId;
@@ -41,7 +40,6 @@ pub struct TextRun {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextGlyph {
     pub bytes: smallvec::SmallVec<[u8; 4]>,
-    pub codec: yu_format::Codec,
     pub full: bool,
     pub x: i64,
     pub y: i64,
@@ -72,7 +70,6 @@ pub enum TextFlagsSource {
 pub struct TextDraw {
     pub target: LayerId,
     pub bytes: Vec<u8>,
-    pub codec: yu_format::Codec,
     pub x: i64,
     pub y: i64,
     pub style: TextStyle,
@@ -125,7 +122,6 @@ impl TextDraw {
 
         let mut h = rustc_hash::FxHasher::default();
         self.bytes.hash(&mut h);
-        self.codec.hash(&mut h);
         self.x.hash(&mut h);
         self.y.hash(&mut h);
         self.set.hash(&mut h);
@@ -138,7 +134,6 @@ impl TextDraw {
     pub fn dedup_key(&self) -> TextDrawKey {
         TextDrawKey {
             bytes: self.bytes.clone(),
-            codec: self.codec,
             x: self.x,
             y: self.y,
             set: self.set,
@@ -152,7 +147,6 @@ impl TextDraw {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TextDrawKey {
     bytes: Vec<u8>,
-    codec: Codec,
     x: i64,
     y: i64,
     set: i64,
@@ -165,7 +159,6 @@ impl TextDrawKey {
     #[must_use]
     pub fn matches_draw(&self, draw: &TextDraw) -> bool {
         self.bytes == draw.bytes
-            && self.codec == draw.codec
             && self.x == draw.x
             && self.y == draw.y
             && self.set == draw.set

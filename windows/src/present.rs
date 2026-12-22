@@ -23,10 +23,6 @@ impl DxPresenter {
         WindowPresenter::new(ctx, surface, size, "windows present", 2).map(Self)
     }
 
-    pub fn request_present(&mut self) {
-        self.0.reset_bindings();
-    }
-
     pub fn resize(&mut self, device: &wgpu::Device, width: u32, height: u32) {
         self.0.resize(device, width, height);
     }

@@ -13,8 +13,7 @@ use yu_model::value::VarSpace;
 fn boot(name: &str) -> Engine {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let game = root.join("game");
-    let mut proj = Project::discover(&game, None).unwrap();
-    proj.clear_update_packs();
+    let proj = Project::discover(&game, None).unwrap();
     let yusub_path = root.join("target/windows-build/localization.yusub");
     let yusub = std::fs::read(&yusub_path).unwrap_or_else(|e| {
         panic!(
@@ -69,7 +68,7 @@ fn story_pos(e: &Engine) -> Option<(String, u32)> {
 
 fn decode_text(e: &Engine, bytes: &[u8]) -> String {
     if let Some(t) = e.text_tunnel() {
-        let (chars, _) = yu_format::text::TextCodec::with_tunnel(yu_format::Codec, &t).decode_lossy(bytes);
+        let (chars, _) = yu_format::text::TextCodec::with_tunnel(&t).decode_lossy(bytes);
         return chars.into_iter().collect();
     }
     String::from_utf8_lossy(bytes).into_owned()
@@ -253,9 +252,7 @@ fn windows_camouflage_escmode_and_window_close_dialog() {
             .layer(&yu_gfx::LayerId::new(b":/W0/CAMOUFLAGE"))
             .is_none()
     );
-    let cap_after = yu_format::Codec
-        .decode(&e.last_frame().unwrap().windows[0].caption, b"t")
-        .unwrap();
+    let cap_after = yu_format::codec::decode(&e.last_frame().unwrap().windows[0].caption, b"t").unwrap();
     assert_eq!(cap_after, "euphoria ＨＤリマスター");
     assert!(e.script_errors().is_empty(), "{:?}", e.script_errors());
 

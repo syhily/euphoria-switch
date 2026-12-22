@@ -46,7 +46,6 @@ impl TextState {
         let mut bytes = smallvec::SmallVec::new();
         bytes.extend_from_slice(&self.bytes[start..end]);
         self.steps.push(TextStep::Glyph(TextGlyphDraw {
-            codec: self.codec,
             bytes,
             full,
             x: self.cursor_x,

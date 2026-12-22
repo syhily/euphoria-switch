@@ -1,5 +1,3 @@
-use yu_format::Codec;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DialogPlan {
     pub button: u8,
@@ -19,7 +17,7 @@ pub fn non_input_answer(button_count: u8, default_button: u8) -> u8 {
     default_button.max(1).min(button_count.max(1))
 }
 
-pub fn build_answer(input: bool, button_count: u8, default_button: u8, text: Option<&str>, codec: Codec) -> DialogPlan {
+pub fn build_answer(input: bool, button_count: u8, default_button: u8, text: Option<&str>) -> DialogPlan {
     if !input {
         return DialogPlan {
             button: non_input_answer(button_count, default_button),
@@ -30,9 +28,8 @@ pub fn build_answer(input: bool, button_count: u8, default_button: u8, text: Opt
         Some(value) => DialogPlan {
             button: 1,
             text: Some(
-                codec
-                    .encode(value, b"dialog-answer")
-                    .unwrap_or_else(|_| codec.encode_lossy(value)),
+                yu_format::codec::encode(value, b"dialog-answer")
+                    .unwrap_or_else(|_| yu_format::codec::encode_lossy(value)),
             ),
         },
         None => DialogPlan {
@@ -87,7 +84,6 @@ pub struct PendingDialogView<'a> {
     pub default_button: u8,
     pub input: bool,
     pub input_limit: u32,
-    pub codec: Codec,
 }
 
 pub fn decide_dialog_answer(
@@ -99,9 +95,9 @@ pub fn decide_dialog_answer(
         let button = non_input_answer(req.buttons_count, req.default_button);
         return (button, None);
     }
-    let initial = yu_host::dialog::decode_dialog_text(req.codec, tunnel, req.default_input, b"dialog-input");
-    let header = yu_host::dialog::decode_dialog_text(req.codec, tunnel, req.caption, b"dialog-caption");
-    let body = yu_host::dialog::decode_dialog_text(req.codec, tunnel, req.text, b"dialog-text");
+    let initial = yu_host::dialog::decode_dialog_text(tunnel, req.default_input, b"dialog-input");
+    let header = yu_host::dialog::decode_dialog_text(tunnel, req.caption, b"dialog-caption");
+    let body = yu_host::dialog::decode_dialog_text(tunnel, req.text, b"dialog-text");
     let guide = if header.is_empty() {
         body
     } else if body.is_empty() || body == header {
@@ -113,7 +109,7 @@ pub fn decide_dialog_answer(
     match typed {
         Some(value) => {
             let clipped = truncate_to_char_limit(&value, req.input_limit);
-            let plan = build_answer(true, req.buttons_count, req.default_button, Some(&clipped), req.codec);
+            let plan = build_answer(true, req.buttons_count, req.default_button, Some(&clipped));
             (plan.button, plan.text)
         }
         None => (
@@ -140,7 +136,6 @@ pub fn handle_engine_dialogs_with(engine: &mut yu_engine::engine::Engine, keyboa
             default_button: request.default_button,
             input: request.input,
             input_limit: request.input_limit,
-            codec: request.codec,
         };
         let (button, text) = decide_dialog_answer(view, tunnel.as_ref(), keyboard);
         if let Err(error) = engine.answer_dialog(request.id, button, text.as_deref()) {

@@ -17,7 +17,6 @@ pub mod ffi;
 mod pipeline;
 mod queue;
 mod shared;
-mod stats;
 mod surface;
 mod texture;
 
@@ -123,7 +122,6 @@ pub(crate) fn align_up(value: u64, alignment: u64) -> u64 {
 pub(crate) unsafe fn mem_block(device: DkDevice, size: u32, flags: u32) -> Option<DkMemBlock> {
     let mut maker = DkMemBlockMaker::defaults(device, size);
     maker.flags = flags;
-    stats::BLOCKS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
     let mem_block = unsafe { dkMemBlockCreate(&maker) };
     (!mem_block.is_null()).then_some(mem_block)
 }

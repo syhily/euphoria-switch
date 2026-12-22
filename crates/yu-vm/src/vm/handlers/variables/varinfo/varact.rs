@@ -254,7 +254,6 @@ impl Vm {
         let target = letv
             .or(set_lvalue)
             .ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT missing SET/LET"))?;
-        let codec = self.script_text_codec(st.script_id);
         let owned_fallback: Vec<u8>;
         let bytes: &[u8] = {
             let canon = self.canonical_var(set_var);
@@ -293,22 +292,22 @@ impl Vm {
             let pos = slot_num(flags, plan.pos_slot).max(1) as usize;
             let len = slot_num(flags, plan.length_slot).max(0) as usize;
             if flag_slot(flags, plan.copy_slot) {
-                copy_chars(bytes, pos, len, codec)
+                copy_chars(bytes, pos, len)
             } else {
-                cut_chars(bytes, pos, len, codec)
+                cut_chars(bytes, pos, len)
             }
         } else if flag_slot(flags, plan.upper_slot) {
-            ascii_case(bytes, true, codec)
+            ascii_case(bytes, true)
         } else if flag_slot(flags, plan.upper2_slot) {
-            fullwidth_case(bytes, true, codec)
+            fullwidth_case(bytes, true)
         } else if flag_slot(flags, plan.lower_slot) {
-            ascii_case(bytes, false, codec)
+            ascii_case(bytes, false)
         } else if flag_slot(flags, plan.lower2_slot) {
-            fullwidth_case(bytes, false, codec)
+            fullwidth_case(bytes, false)
         } else if flag_slot(flags, plan.hantozen_slot) {
-            crate::case_tables::hantozen_with(bytes, codec)
+            crate::case_tables::hantozen(bytes)
         } else if flag_slot(flags, plan.zentohan_slot) {
-            crate::case_tables::zentohan_with(bytes, codec)
+            crate::case_tables::zentohan(bytes)
         } else {
             return Err(diag::unimplemented(
                 code::rt::CMD_UNIMPLEMENTED,

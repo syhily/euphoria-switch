@@ -38,12 +38,13 @@ pub(super) fn ea_group(table: &ParamTable, id: &[u8]) -> VmEvent {
 
 pub(super) fn ea_query(gfx: &GfxState, table: &ParamTable, id: &[u8], key: &str) -> i64 {
     match gfx
-        .query_info(
+        .query_info_with(
             "CGINFO",
             &[
                 arg(table, "CGINFO", "ID", Value::Str(id.to_vec())),
                 arg(table, "CGINFO", key, Value::Int(1)),
             ],
+            None,
         )
         .unwrap()
     {

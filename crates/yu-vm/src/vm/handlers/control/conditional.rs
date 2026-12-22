@@ -1,8 +1,6 @@
 use yu_diag::Boundary;
 use yu_model::code;
 use yu_model::diag;
-use yu_model::event::JumpKind;
-use yu_model::event::VmEvent;
 
 use crate::task::StepOutcome;
 use crate::vm::Cmd;
@@ -47,16 +45,6 @@ impl Vm {
             )
             .into());
         }
-        if self.record_events {
-            self.emit_flow(VmEvent::Jump {
-                frame: self.frame(),
-                script: st.script_id,
-                pc: cmd.pc,
-                to_pc: to,
-                to_script: st.script_id,
-                kind: JumpKind::IfFalse,
-            });
-        }
         st.pc = to;
         Ok(StepOutcome::Continue)
     }
@@ -64,7 +52,7 @@ impl Vm {
     pub(crate) fn if_break_to(
         &mut self,
         st: &mut ExecState,
-        cmd: &Cmd,
+        _cmd: &Cmd,
         lv: usize,
         cont: bool,
     ) -> Result<StepOutcome, VmError> {
@@ -95,16 +83,6 @@ impl Vm {
             )
             .into());
         };
-        if self.record_events {
-            self.emit_flow(VmEvent::Jump {
-                frame: self.frame(),
-                script: st.script_id,
-                pc: cmd.pc,
-                to_pc: to,
-                to_script: st.script_id,
-                kind: if cont { JumpKind::IfContinue } else { JumpKind::IfBreak },
-            });
-        }
         st.pc = to;
         Ok(StepOutcome::Continue)
     }
@@ -151,35 +129,15 @@ impl Vm {
         }
         let next = cmd.windows[1].rec.length;
         let to = if next != 0 { next } else { top.end_pc };
-        if self.record_events {
-            self.emit_flow(VmEvent::Jump {
-                frame: self.frame(),
-                script: st.script_id,
-                pc: cmd.pc,
-                to_pc: to,
-                to_script: st.script_id,
-                kind: JumpKind::Else,
-            });
-        }
         st.pc = to;
         Ok(StepOutcome::Continue)
     }
 
-    pub(crate) fn op_ifblend(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_ifblend(&mut self, st: &mut ExecState, _cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let top = *st
             .if_stack
             .last()
             .ok_or_else(|| diag::fatal(code::rt::CMD_WINDOWS, Boundary::Script, "IFBLEND without a matching IF"))?;
-        if self.record_events {
-            self.emit_flow(VmEvent::Jump {
-                frame: self.frame(),
-                script: st.script_id,
-                pc: cmd.pc,
-                to_pc: top.end_pc,
-                to_script: st.script_id,
-                kind: JumpKind::Else,
-            });
-        }
         st.pc = top.end_pc;
         Ok(StepOutcome::Continue)
     }

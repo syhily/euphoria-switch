@@ -35,7 +35,6 @@ fn outline_pass_order_matches_the_0474_blits() {
     let d = TextDraw {
         target: LayerId::new(b"T"),
         bytes: vec![b'A'],
-        codec: yu_format::Codec,
         x: 0,
         y: 0,
         style: style(),
@@ -77,7 +76,6 @@ fn composite_passes_follow_rea_branches() {
     let mut d = TextDraw {
         target: LayerId::new(b"T"),
         bytes: vec![b'A'],
-        codec: yu_format::Codec,
         x: 0,
         y: 0,
         style: style(),

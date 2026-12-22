@@ -1,5 +1,4 @@
 use yu_engine::engine::Engine;
-use yu_format::Codec;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 use yu_gfx::WindowHostState;
@@ -63,7 +62,7 @@ pub fn window_title_for(engine: &Engine, default_title: &str) -> String {
         .last_frame()
         .and_then(|f| f.windows.iter().find(|w| w.number == 0))
         .map_or_else(String::new, |w| {
-            decode_dialog_text(Codec, engine.text_tunnel().as_ref(), &w.caption, b"script-text")
+            decode_dialog_text(engine.text_tunnel().as_ref(), &w.caption, b"script-text")
         });
     if caption.is_empty() {
         default_title.to_string()
@@ -89,14 +88,14 @@ fn tray_icon_candidates(engine: &Engine, icon_id: &[u8]) -> Vec<String> {
     if let Some(gfx) = engine.gfx_state()
         && let Some(layer) = gfx.layer(&LayerId::new(icon_id))
         && let TextureRef::Asset(key) = &layer.texture
-        && let Ok(name) = Codec.decode(key, b"tray-key")
+        && let Ok(name) = yu_format::codec::decode(key, b"tray-key")
     {
         candidates.push(name);
     }
     if icon_id == b"ICONCG" || icon_id.is_empty() {
         candidates.push(FALLBACK_TRAY_ICON.to_string());
     }
-    if let Ok(name) = Codec.decode(icon_id, b"tray-icon") {
+    if let Ok(name) = yu_format::codec::decode(icon_id, b"tray-icon") {
         let trimmed = name
             .trim_start_matches(':')
             .trim_start_matches("/W0/")
@@ -112,7 +111,7 @@ fn tray_icon_candidates(engine: &Engine, icon_id: &[u8]) -> Vec<String> {
 
 fn load_decoded_asset(engine: &Engine, name: &[u8]) -> Option<Surface> {
     let source = engine.project().open_source().ok()?;
-    let key = yu_vfs::LookupKey::new(name, Codec).ok()?;
+    let key = yu_vfs::LookupKey::new(name).ok()?;
     let bytes = source.open(&key).ok()?;
     let tex = yu_render::core::texture::decode_asset(&bytes, yu_render::core::RenderTuning::default()).ok()?;
     Some(Surface {

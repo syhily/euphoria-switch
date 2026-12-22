@@ -21,19 +21,10 @@ use crate::engine::boot::BootBundle;
 use crate::engine::boot::StoreSampler;
 use crate::engine::boot::host_paths;
 use crate::engine::boot::read_save_path_type;
-use crate::project::CODEC;
 use crate::project::Project;
 
 pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
     let boot_started = Instant::now();
-    struct ResetBootProgress;
-    impl Drop for ResetBootProgress {
-        fn drop(&mut self) {
-            crate::host_ui::finish_boot_progress();
-        }
-    }
-    let _boot_progress_reset = ResetBootProgress;
-    crate::host_ui::report_boot_progress("project", "reading project data…");
     let save_root: std::path::PathBuf = match &opts.save_root {
         Some(dir) => dir.clone(),
         None => project.root().join("save"),
@@ -49,7 +40,6 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         mount_started.elapsed().as_secs_f64() * 1000.0
     );
     let translate_started = Instant::now();
-    crate::host_ui::report_boot_progress("mount", "mounting game data…");
     let script_key = crate::SCRIPT_KEY;
     let mut display = yu_format::text::DisplayConfig::default();
     let translation = if let Some(bytes) = opts.yusub.as_deref() {
@@ -63,7 +53,6 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
             aot.table.literals_count(),
             aot.table.call_count(),
         );
-        display.default = aot.display.default;
         if aot.display.tunnel.is_some() {
             display.tunnel = aot.display.tunnel;
         }
@@ -75,12 +64,6 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         entry_label: "SYSTEM_START".to_string(),
         fps: opts.fps,
         local_time: opts.local_time,
-        record_events: opts.record_events,
-        debug_mode: opts.debug_mode,
-        screen_color: opts.screen_color,
-        dx_mode: opts.dx_mode,
-        os_sound: opts.os_sound,
-        media_readonly: opts.media_readonly,
         frame_ms: opts.frame_ms(),
         script_key,
         paths: host_paths(&save_root, &opts.path_overrides),
@@ -98,10 +81,8 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         "startup: patch+translate done in {:.1}ms",
         translate_started.elapsed().as_secs_f64() * 1000.0
     );
-    crate::host_ui::report_boot_progress("tables", "loading scripts and tables…");
     let mut vm =
         Vm::boot_with_aux(source, Some(aux), boot).map_err(|d| Failure::runtime(format!("boot failed: {d}")))?;
-    crate::host_ui::report_boot_progress("vm", "initializing the VM…");
     let identity =
         crate::identity::Identity::from_boot(project, &vm.tables().boot.config.title, vm.tables().boot.yscm.version);
     log::info!(target : "yu-cli::engine", "identity: {}", identity.summary());
@@ -124,10 +105,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
             from_config
         }
     };
-    let gfx_config = GfxConfig::new(viewport)
-        .with_display(display.clone())
-        .with_button_number_info(false);
-    crate::host_ui::report_boot_progress("render", "initializing rendering…");
+    let gfx_config = GfxConfig::new(viewport).with_button_number_info(false);
     let mut gfx_state = GfxState::from_tables(&vm.tables().boot, gfx_config)
         .map_err(|d| Failure::runtime(format!("GfxState construction failed: {d}")))?;
     gfx_state.set_filter(yu_gfx::TextureFilter::engine_settings(
@@ -145,7 +123,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     let gfx_mount_started = Instant::now();
     let mut gfx_host = GfxHost::new(state.clone());
     if let Ok(source) = project.open_source() {
-        let mut sampler_store = TextureStore::new_with_tuning(source, CODEC, probe_order.clone(), opts.tuning);
+        let mut sampler_store = TextureStore::new_with_tuning(source, probe_order.clone(), opts.tuning);
         sampler_store.set_resident_assets(state.borrow().resident_assets());
         let sampler = Rc::new(RefCell::new(sampler_store));
         {
@@ -166,7 +144,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     }
     let capture_bridge = if let Ok(source) = project.open_source() {
         let capture = Rc::new(RefCell::new(crate::capture::GfxCapture::new(
-            TextureStore::new_with_tuning(source, CODEC, probe_order.clone(), opts.tuning),
+            TextureStore::new_with_tuning(source, probe_order.clone(), opts.tuning),
             project.overlay().clone(),
         )));
         let bridge = crate::capture::SharedCapture(capture);

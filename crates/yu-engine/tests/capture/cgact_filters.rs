@@ -1,4 +1,3 @@
-use yu_format::Codec;
 use yu_gfx::GfxConfig;
 use yu_gfx::GfxState;
 use yu_gfx::SizeU32;
@@ -58,7 +57,7 @@ pub(super) fn cgact_pixels_against_vectors(gpu: bool) {
         let width: u32 = fields.next().unwrap().parse().unwrap();
         let height: u32 = fields.next().unwrap().parse().unwrap();
         let expected = pixels_of(fields.next().unwrap());
-        let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
+        let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
         let mut events = Vec::new();
         let mut sizes = Vec::new();
         for layer in layers.split('|') {
@@ -155,7 +154,7 @@ pub(super) fn cgact_pixels_against_vectors(gpu: bool) {
 #[test]
 pub(super) fn soft_merge2_with_xy_only_runs_in_texture_pass() {
     let table = screen_copy_table();
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     let base_px = [160u8, 160, 160, 255].repeat(4);
     let thumb_px = [220u8, 40, 30, 255].repeat(4);
     store.insert_rgba(b"placeholder", 2, 2, base_px);
@@ -300,12 +299,13 @@ pub(super) fn size4_zero_ratio_has_no_result() {
     assert!(gfx.images().is_empty());
     assert_eq!(gfx.layer_surface(&path), before);
     assert_eq!(
-        gfx.query_info(
+        gfx.query_info_with(
             "CGINFO",
             &[
                 arg(&table, "CGINFO", "ID", Value::Str(b"OUT".to_vec())),
                 arg(&table, "CGINFO", "SX", Value::Int(1)),
-            ]
+            ],
+            None
         )
         .ok(),
         Some(Value::Int(3))
@@ -346,7 +346,7 @@ pub(super) fn cgact_saido_state(set: i64) -> GfxState {
 }
 
 pub(super) fn cgact_saido_store() -> TextureStore {
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     store.insert_rgba(b"saido-input", 1, 1, [250, 100, 10, 255].to_vec());
     store
 }

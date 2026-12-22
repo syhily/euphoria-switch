@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use yu_engine::capture::GfxCapture;
-use yu_format::Codec;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 use yu_gfx::GfxConfig;
@@ -92,7 +91,7 @@ pub(super) fn clamped_copy_dimensions([x, y, x2, y2]: [i64; 4]) -> (u32, u32) {
 }
 
 pub(super) fn patch_store(pixels: &Surface) -> TextureStore {
-    let mut store = TextureStore::new(Box::new(MemSource::new(Codec)), Codec, Vec::new());
+    let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     store.insert_rgba(b"patch", pixels.width, pixels.height, pixels.rgba.clone());
     store
 }
@@ -137,7 +136,7 @@ pub(super) fn save_screen_copy_clamps_and_copies_compact_regions() {
     check_crops(|rect, screen, expected| {
         for source in [b":/W0/".as_slice(), b"src"] {
             let (gfx, _) = cropped_copy(rect, source);
-            let mut capture = GfxCapture::new(patch_store(screen), SharedMem::new(Codec));
+            let mut capture = GfxCapture::new(patch_store(screen), SharedMem::new());
             capture.set_last_screen(Some(Arc::new(screen.clone())));
             let frozen_size = gfx
                 .layer_surface(&yu_gfx::path::normalize(b"THUMB", None, false).path)
@@ -180,7 +179,7 @@ pub(super) fn save_applies_screen_and_layer_crops_in_command_order() {
     let mut screen = Surface::new(3, 2, [42, 42, 42, 255]);
     screen.set_pixel(2, 0, [255, 0, 0, 128]);
     screen.set_pixel(2, 1, [0, 0, 255, 255]);
-    let mut capture = GfxCapture::new(patch_store(&screen), SharedMem::new(Codec));
+    let mut capture = GfxCapture::new(patch_store(&screen), SharedMem::new());
     capture.set_last_screen(Some(Arc::new(screen)));
     let image = capture.capture(&gfx, b"SECOND").unwrap().unwrap();
     assert_eq!((image.width, image.height), (1, 2));

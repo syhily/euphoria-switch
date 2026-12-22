@@ -408,7 +408,10 @@ fn build_script() -> (Vec<u8>, u32) {
     debug_assert_eq!(s.pc(), plain_end + 1);
 
     s.fill_to(419);
-    (s.code.encrypt(VERSION, &yu_format::key::SCRIPT_KEY), sub_pc)
+    (
+        crate::encrypt_segments(&s.code, VERSION, &yu_format::key::SCRIPT_KEY),
+        sub_pc,
+    )
 }
 
 pub fn write_aot_fixture(root: &std::path::Path) -> Result<(), String> {
@@ -436,7 +439,7 @@ pub fn write_engine_fixture(root: &std::path::Path) -> Result<(), String> {
 }
 
 pub fn engine_vm_source() -> yu_vfs::MemSource {
-    let mut src = yu_vfs::MemSource::new(yu_format::Codec);
+    let mut src = yu_vfs::MemSource::new();
     let (_, sub_pc) = build_script();
     for (name, bytes) in [
         (b"ysbin/ysc.ybn".as_slice(), crate::synthetic_tables::ysc_engine()),

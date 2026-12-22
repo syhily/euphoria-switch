@@ -52,7 +52,7 @@ impl Vm {
         let ext_order = self.tables.boot.config.image_ext_order;
 
         let mut candidates: Vec<Vec<u8>> = Vec::new();
-        if has_image_extension_with(key, self.name_text_codec()) {
+        if has_image_extension(key) {
             candidates.push(key.to_vec());
         }
         for &code in ext_order.iter() {
@@ -69,7 +69,7 @@ impl Vm {
             }
         }
 
-        if !has_image_extension_with(key, self.name_text_codec()) {
+        if !has_image_extension(key) {
             let mut path = key.to_vec();
             path.extend_from_slice(b".webp");
             if !candidates.contains(&path) {
@@ -94,11 +94,11 @@ impl Vm {
     }
 }
 
-fn has_image_extension_with(key: &[u8], codec: yu_format::Codec) -> bool {
+fn has_image_extension_impl(key: &[u8]) -> bool {
     let mut start = 0;
     let mut i = 0;
     while i < key.len() {
-        let step = codec.char_len_at(key, i);
+        let step = yu_format::codec::char_len_at(key, i);
         if step == 1 && (key[i] == b'/' || key[i] == b'\\') {
             start = i + 1;
         }
@@ -112,5 +112,5 @@ fn has_image_extension_with(key: &[u8], codec: yu_format::Codec) -> bool {
 }
 
 pub fn has_image_extension(key: &[u8]) -> bool {
-    has_image_extension_with(key, yu_format::Codec)
+    has_image_extension_impl(key)
 }

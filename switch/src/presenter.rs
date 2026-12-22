@@ -35,11 +35,6 @@ impl GpuPresenter {
         self.window.config.present_mode != wgpu::PresentMode::Fifo
     }
 
-    pub fn needs_resize(&self) -> bool {
-        let (width, height) = NxWindow::size();
-        self.window.config.width != width || self.window.config.height != height
-    }
-
     pub fn present(
         &mut self,
         ctx: &GpuContext,

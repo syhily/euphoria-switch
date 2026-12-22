@@ -1,7 +1,6 @@
 use std::path::Path;
 
 use yu_engine::Failure;
-use yu_engine::project::CODEC;
 use yu_format::script::yscm;
 use yu_format::script::ystb;
 use yu_format::script::ystl;
@@ -23,8 +22,6 @@ pub(crate) struct ExportCharacterRequest<'a> {
     pub scripts: &'a [u32],
     pub table: &'a yscm::CommandTable,
     pub key: &'a [u8; 4],
-    pub fallback_codec: yu_format::Codec,
-    pub tunnel: Option<&'a yu_format::text::TunnelTable>,
     pub format: ExportFormat,
     pub out: &'a Path,
     pub report: &'a mut ExportReport,
@@ -40,8 +37,6 @@ pub(crate) fn export_characters(
         scripts,
         table,
         key,
-        fallback_codec,
-        tunnel,
         format,
         out,
         report,
@@ -65,9 +60,8 @@ pub(crate) fn export_characters(
     let mut variants: Vec<String> = Vec::new();
 
     if let Some(path) = profile.char_def.as_deref() {
-        let codec = profile.codec.unwrap_or(fallback_codec);
-        let encoded = codec.encode_lossy(path);
-        if let Ok(key_bytes) = LookupKey::new(&encoded, CODEC)
+        let encoded = yu_format::codec::encode_lossy(path);
+        if let Ok(key_bytes) = LookupKey::new(&encoded)
             && source.exists(&key_bytes)
         {
             let bytes = source
@@ -88,8 +82,7 @@ pub(crate) fn export_characters(
                 if raw.is_empty() {
                     continue;
                 }
-                let plain_tunnel = if codec == yu_format::Codec { tunnel } else { None };
-                let (text, _) = decode_text(codec, plain_tunnel, raw);
+                let (text, _) = decode_text(raw);
                 let trimmed = text.trim_start_matches('\u{feff}').trim_start();
                 if trimmed.is_empty()
                     || trimmed.starts_with("//")
@@ -110,10 +103,7 @@ pub(crate) fn export_characters(
                 }
                 let (display, name) = if is_call {
                     let args = text_quoted_segments(raw);
-                    let decode = |index: usize| {
-                        args.get(index)
-                            .map_or_default(|part| decode_text(codec, plain_tunnel, part).0)
-                    };
+                    let decode = |index: usize| args.get(index).map_or_default(|part| decode_text(part).0);
                     (decode(match_arg), decode(name_arg))
                 } else {
                     (text.clone(), text)
@@ -129,7 +119,7 @@ pub(crate) fn export_characters(
                     name,
                     "-1".into(),
                     "-".into(),
-                    codec.as_str().to_string(),
+                    "cp932".to_string(),
                 ]);
                 row_index += 1;
             }
@@ -147,16 +137,11 @@ pub(crate) fn export_characters(
     let list = ystl::ScriptList::parse(&list_bytes, origin)
         .map_err(|e| Failure::runtime(format!("yst_list.ybn parse failed: {e}")))?;
     for entry in &list.entries {
-        let path: String = yu_format::Codec.decode_lossy(&entry.name).0.into_iter().collect();
+        let path: String = yu_format::codec::decode_lossy(&entry.name).0.into_iter().collect();
         if !scripts.contains(&entry.index) {
             continue;
         }
-        let (variant, variant_codec) = character_variant(&path, fallback_codec);
-        let row_codec = if variant == "base" {
-            profile.script_codec.unwrap_or(variant_codec)
-        } else {
-            variant_codec
-        };
+        let variant = character_variant(&path);
         let name = format!("ysbin/yst{:05}.ybn", entry.index);
         let Some(data) = read_optional(source, &name)? else {
             report.skipped.push(format!(
@@ -174,7 +159,7 @@ pub(crate) fn export_characters(
                 continue;
             }
         };
-        let script = match ystb::decode(&segs, entry.index, table, yu_format::Codec, origin) {
+        let script = match ystb::decode(&segs, entry.index, table, origin) {
             Ok(script) => script,
             Err(e) => {
                 report
@@ -183,15 +168,12 @@ pub(crate) fn export_characters(
                 continue;
             }
         };
-        let file_tunnel = if row_codec == yu_format::Codec { tunnel } else { None };
         let (rows, variant_marks) = extract_character_rows(
             &script,
             CharacterExtractQuery {
                 args: &segs.args_data,
                 variant: &variant,
                 table: &path,
-                codec: row_codec,
-                tunnel: file_tunnel,
                 sid: entry.index,
                 name_api,
                 mark_api,
@@ -210,7 +192,6 @@ pub(crate) fn export_characters(
     }
 
     if !profile.marks.is_empty() {
-        let mark_codec = profile.script_codec.or(profile.codec).unwrap_or(fallback_codec);
         marks = profile
             .marks
             .iter()
@@ -220,7 +201,7 @@ pub(crate) fn export_characters(
                     "base".to_string(),
                     profile.char_def.clone().unwrap_or_default(),
                     index.to_string(),
-                    mark_codec.as_str().to_string(),
+                    "cp932".to_string(),
                     mark.clone(),
                 ]
             })

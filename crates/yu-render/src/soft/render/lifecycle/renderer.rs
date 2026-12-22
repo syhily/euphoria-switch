@@ -96,10 +96,6 @@ impl SoftRenderer {
         self.text.glyph_cache_stats()
     }
 
-    pub fn set_force_font(&mut self, family: Option<String>) {
-        self.text.set_force_font(family);
-    }
-
     pub fn reset(&mut self) {
         self.snapshots.clear();
         self.last_screen = None;

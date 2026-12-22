@@ -7,11 +7,22 @@ use std::io::Read;
 use std::path::Path;
 use std::path::PathBuf;
 
-use yu_format::Codec;
-use yu_vfs::ChecksumPolicy;
 use yu_vfs::YpfSource;
 
 use crate::Failure;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PackSet {
+    pub base: Vec<PathBuf>,
+    pub skipped: Vec<PathBuf>,
+}
+
+impl PackSet {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.base.is_empty()
+    }
+}
 
 #[derive(Clone)]
 pub struct Project {
@@ -21,19 +32,12 @@ pub struct Project {
     pub(crate) packs: PackSet,
     pub(crate) loose: Option<PathBuf>,
     pub(crate) resources: Option<PathBuf>,
-    pub(crate) source_order: SourceOrder,
-    pub(crate) checksum_policy: ChecksumPolicy,
     pub(crate) overlay: yu_vfs::SharedMem,
-    pub(crate) extra_overlay: Option<std::sync::Arc<dyn ProjectOverlaySource>>,
     pub(crate) pack_cache: std::sync::Arc<std::sync::Mutex<Option<PackCacheEntry>>>,
 }
 
-pub trait ProjectOverlaySource: yu_vfs::DataSource + Send + Sync {
-    fn label(&self) -> &str;
-}
-
 pub(crate) struct PackCacheEntry {
-    pub(crate) key: (Vec<PathBuf>, Vec<PathBuf>, yu_vfs::ChecksumPolicy),
+    pub(crate) key: Vec<PathBuf>,
     pub(crate) sources: Vec<std::sync::Arc<dyn yu_vfs::DataSource>>,
 }
 
@@ -48,23 +52,8 @@ impl std::fmt::Debug for Project {
 }
 
 impl Project {
-    pub fn checksum_policy(&self) -> ChecksumPolicy {
-        self.checksum_policy
-    }
-
     pub fn root(&self) -> &Path {
         &self.root
-    }
-
-    #[must_use]
-    pub fn ysc_version(&self) -> Option<u32> {
-        let source = self.open_source().ok()?;
-        let key = yu_vfs::LookupKey::new(b"ysbin/ysc.ybn", CODEC).ok()?;
-        let bytes = source.open(&key).ok()?;
-        if bytes.len() < 8 || &bytes[..4] != b"YSCM" {
-            return None;
-        }
-        Some(u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]))
     }
 
     pub fn aux_root(&self) -> &Path {
@@ -74,41 +63,8 @@ impl Project {
     pub fn data_root(&self) -> &Path {
         &self.data_root
     }
-
-    pub fn packs(&self) -> &PackSet {
-        &self.packs
-    }
-
-    pub fn loose(&self) -> Option<&Path> {
-        self.loose.as_deref()
-    }
-
-    pub fn resources(&self) -> Option<&Path> {
-        self.resources.as_deref()
-    }
-
-    pub fn set_loose_dir(&mut self, dir: Option<PathBuf>) {
-        self.loose = dir;
-    }
-
-    pub fn set_extra_overlay_source(&mut self, source: Option<std::sync::Arc<dyn ProjectOverlaySource>>) {
-        self.extra_overlay = source;
-    }
-
-    pub fn set_aux_root(&mut self, root: std::path::PathBuf) {
-        self.aux_root = root;
-    }
-
-    pub fn entry(&self) -> DataEntry {
-        if self.packs.is_empty() {
-            DataEntry::Loose(self.loose.clone().unwrap_or_else(|| self.data_root.clone()))
-        } else {
-            DataEntry::Packed(self.packs.clone())
-        }
-    }
 }
 
-pub const CODEC: Codec = Codec;
 const YPF_MAGIC: [u8; 4] = *b"YPF\0";
 const CONTENT_MARKERS: &[&str] = &[
     "ysbin",
@@ -122,101 +78,6 @@ const CONTENT_MARKERS: &[&str] = &[
     "save",
     "pac",
 ];
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct PackSet {
-    pub base: Vec<PathBuf>,
-    pub updates: Vec<PathBuf>,
-    pub skipped: Vec<PathBuf>,
-}
-
-impl PackSet {
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.base.is_empty() && self.updates.is_empty()
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum DataEntry {
-    Packed(PackSet),
-    Loose(PathBuf),
-}
-
-impl DataEntry {
-    #[must_use]
-    pub fn kind(&self) -> &'static str {
-        match self {
-            DataEntry::Packed(_) => "packed",
-            DataEntry::Loose(_) => "loose",
-        }
-    }
-
-    #[must_use]
-    pub fn path(&self) -> &Path {
-        match self {
-            DataEntry::Packed(packs) => packs
-                .base
-                .first()
-                .or_else(|| packs.updates.first())
-                .map_or_else(|| Path::new(""), PathBuf::as_path),
-            DataEntry::Loose(dir) => dir,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum SourceOrder {
-    #[default]
-    LooseFirst,
-    PackFirst,
-}
-
-impl SourceOrder {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            SourceOrder::LooseFirst => "loose-first",
-            SourceOrder::PackFirst => "pack-first",
-        }
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct DatasetInfo {
-    pub kind: &'static str,
-    pub path: PathBuf,
-    pub bytes: u64,
-    pub packs: usize,
-    pub updates: usize,
-    pub skipped: usize,
-}
-
-impl DatasetInfo {
-    pub fn summary(&self) -> String {
-        format!(
-            "{}:{} ({} bytes, packs={} updates={} skipped={})",
-            self.kind,
-            self.path.display(),
-            self.bytes,
-            self.packs,
-            self.updates,
-            self.skipped
-        )
-    }
-
-    pub fn to_json(&self) -> String {
-        format!(
-            "{{\"kind\":\"{}\",\"path\":\"{}\",\"bytes\":{},\"packs\":{},\"updates\":{},\"skipped\":{}}}",
-            self.kind,
-            json_escape(&self.path.to_string_lossy()),
-            self.bytes,
-            self.packs,
-            self.updates,
-            self.skipped
-        )
-    }
-}
 
 fn parent_dir(path: &Path) -> PathBuf {
     path.parent().unwrap_or_else(|| Path::new(".")).to_path_buf()
@@ -238,16 +99,6 @@ fn is_ypf_name(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("ypf"))
 }
 
-fn update_number(path: &Path) -> Option<u32> {
-    let name = path.file_name()?.to_str()?.to_ascii_lowercase();
-    let digits = name.strip_prefix("update")?.strip_suffix(".ypf")?;
-    if digits.len() != 1 {
-        return None;
-    }
-    let n = digits.parse::<u32>().ok()?;
-    (1..=9).contains(&n).then_some(n)
-}
-
 fn has_ypf_magic(path: &Path) -> bool {
     let Ok(mut file) = File::open(path) else {
         return false;
@@ -260,10 +111,10 @@ fn looks_like_data_root(dir: &Path) -> bool {
     dir.is_dir() && CONTENT_MARKERS.iter().any(|marker| dir.join(marker).is_dir())
 }
 
-fn open_ypf(path: &Path, checksum_policy: ChecksumPolicy) -> Result<YpfSource, Failure> {
+fn open_ypf(path: &Path) -> Result<YpfSource, Failure> {
     let started = std::time::Instant::now();
-    let source = YpfSource::open_with_policy(path, CODEC, checksum_policy)
-        .map_err(|d| Failure::runtime(format!("failed to open {}: {d}", path.display())))?;
+    let source =
+        YpfSource::open(path).map_err(|d| Failure::runtime(format!("failed to open {}: {d}", path.display())))?;
     log::info!(
         target: "yu-cli::engine",
         "startup: open ypf {} took {:.1}ms",

@@ -32,11 +32,7 @@ pub(super) fn csv_escape(field: &str) -> String {
 }
 
 pub fn summary(report: &ExportReport) -> String {
-    let codec_label = if report.text_tunnel {
-        format!("{}+tunnel", report.text_codec_source)
-    } else {
-        report.text_codec_source.clone()
-    };
+    let codec_label = "fixed cp932";
     let literal_summary = format!("{}(skipped {})", report.literal_units, report.literal_skipped);
     format!(
         "export: scripts={} text={} literals={} scenario={}({} files) characters={}({} variants) codec={}({})",
@@ -47,7 +43,7 @@ pub fn summary(report: &ExportReport) -> String {
         report.scenario_files,
         report.characters,
         report.character_variants,
-        report.text_codec.as_str(),
+        "cp932",
         codec_label
     )
 }

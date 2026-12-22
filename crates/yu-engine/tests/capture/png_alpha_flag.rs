@@ -1,6 +1,5 @@
 use std::rc::Rc;
 
-use yu_format::Codec;
 use yu_gfx::GfxConfig;
 use yu_gfx::GfxState;
 use yu_gfx::LayerId;
@@ -93,9 +92,9 @@ fn run_with(w: u32, h: u32, act: impl FnOnce(&mut GfxState, &ParamTable)) -> Vec
 }
 
 fn store_for(png: &[u8]) -> TextureStore {
-    let mut source = MemSource::new(Codec);
+    let mut source = MemSource::new();
     source.insert(b"stand.png", png.to_vec()).unwrap();
-    TextureStore::new(Box::new(source), Codec, Vec::new())
+    TextureStore::new(Box::new(source), Vec::new())
 }
 
 #[test]
@@ -105,9 +104,9 @@ fn first_render_without_preload_uses_png_alpha_channel_immediately() {
     let w = 4u32;
     let h = 4u32;
     let png = fixture_png(w, h);
-    let mut source = MemSource::new(Codec);
+    let mut source = MemSource::new();
     source.insert(b"stand.png", png.clone()).unwrap();
-    let store = Rc::new(RefCell::new(TextureStore::new(Box::new(source), Codec, Vec::new())));
+    let store = Rc::new(RefCell::new(TextureStore::new(Box::new(source), Vec::new())));
 
     let mut config = GfxConfig::new(Viewport::new(w, h));
     config.clear = yu_gfx::Clear::explicit([10, 120, 40, 255]);
@@ -129,9 +128,9 @@ fn first_render_without_preload_uses_png_alpha_channel_immediately() {
     load_src(&mut gfx);
 
     let frame = gfx.frame();
-    let mut source2 = MemSource::new(Codec);
+    let mut source2 = MemSource::new();
     source2.insert(b"stand.png", png).unwrap();
-    let renderer_store = TextureStore::new(Box::new(source2), Codec, Vec::new());
+    let renderer_store = TextureStore::new(Box::new(source2), Vec::new());
     assert!(!renderer_store.has_alpha_channel(b"stand.png"));
     let mut soft = SoftRenderer::new(renderer_store);
     let out = soft.render_frame(&frame);

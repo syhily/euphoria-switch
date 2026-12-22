@@ -1,7 +1,6 @@
 use std::path::PathBuf;
 
 use yu_diag::code;
-use yu_format::Codec;
 use yu_vfs::DataSource;
 use yu_vfs::LookupKey;
 use yu_vfs::ypf::ENTRY_META_LEN;
@@ -58,9 +57,9 @@ fn compressed_open_prefix_inflates_small_stored_chunk() {
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("prefix.ypf");
     std::fs::write(&path, &pack).unwrap();
-    let source = YpfSource::open(&path, Codec).unwrap();
+    let source = YpfSource::open(&path).unwrap();
     source.reset_payload_bytes_read();
-    let key = LookupKey::new(b"cg/big.png", Codec).unwrap();
+    let key = LookupKey::new(b"cg/big.png").unwrap();
     assert_eq!(source.open_prefix(&key, 64).unwrap(), raw[..64]);
     assert_eq!(source.payload_bytes_read(), 4096);
     assert!(source.payload_bytes_read() < compressed.len());
@@ -73,7 +72,7 @@ fn compressed_open_prefix_inflates_small_stored_chunk() {
     corrupt[hash_at..hash_at + 4].copy_from_slice(&0xdead_beefu32.to_le_bytes());
     let corrupt_path = dir.join("corrupt.ypf");
     std::fs::write(&corrupt_path, corrupt).unwrap();
-    let corrupt_source = YpfSource::open(&corrupt_path, Codec).unwrap();
+    let corrupt_source = YpfSource::open(&corrupt_path).unwrap();
     let diag = corrupt_source.open_prefix(&key, raw.len()).unwrap_err();
     assert_eq!(diag.code, yu_diag::code::vfs::YPF_CHECKSUM);
     assert_eq!(corrupt_source.open_prefix(&key, 64).unwrap(), raw[..64]);
@@ -125,7 +124,7 @@ fn decompress_payload_round_trips_zlib_across_sizes_and_levels() {
 #[test]
 fn hostile_entry_count_does_not_allocate() {
     let block = vec![0u8; 16];
-    let candidate = parse_index(&block, 99_999, 0x30, 0x30, false);
+    let candidate = parse_index(&block, 99_999, 0x30, 0x30);
     assert!(candidate.reject.is_some());
     assert!(candidate.entries.len() <= 1, "must not preallocate by entryCount");
 }

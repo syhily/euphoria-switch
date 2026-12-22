@@ -20,7 +20,6 @@ pub use scenarios::split_leading_command;
 pub use scenarios::text_quoted_segments;
 pub use translate::summary;
 use yu_engine::Failure;
-use yu_engine::project::CODEC;
 use yu_vfs::DataSource;
 use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
@@ -28,16 +27,16 @@ use yu_vfs::LookupKey;
 const BOM: &[u8] = &[0xef, 0xbb, 0xbf];
 
 fn read_required(source: &dyn DataSource, path: &str, _origin: &[u8]) -> Result<Vec<u8>, Failure> {
-    let key = LookupKey::new(path.as_bytes(), CODEC)
-        .map_err(|e| Failure::runtime(format!("lookup key {path} is invalid: {e}")))?;
+    let key =
+        LookupKey::new(path.as_bytes()).map_err(|e| Failure::runtime(format!("lookup key {path} is invalid: {e}")))?;
     source
         .open(&key)
         .map_err(|e| Failure::missing(format!("the data source lacks {path}: {e}")))
 }
 
 fn read_optional(source: &dyn DataSource, path: &str) -> Result<Option<Vec<u8>>, Failure> {
-    let key = LookupKey::new(path.as_bytes(), CODEC)
-        .map_err(|e| Failure::runtime(format!("lookup key {path} is invalid: {e}")))?;
+    let key =
+        LookupKey::new(path.as_bytes()).map_err(|e| Failure::runtime(format!("lookup key {path} is invalid: {e}")))?;
     match source.open(&key) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(diag) if diag.is_missing() => Ok(None),
@@ -46,8 +45,7 @@ fn read_optional(source: &dyn DataSource, path: &str) -> Result<Option<Vec<u8>>,
 }
 
 fn collect_scripts(source: &dyn DataSource) -> Result<Vec<u32>, Failure> {
-    let key =
-        LookupKey::new(b"ysbin", CODEC).map_err(|e| Failure::runtime(format!("invalid ysbin lookup key: {e}")))?;
+    let key = LookupKey::new(b"ysbin").map_err(|e| Failure::runtime(format!("invalid ysbin lookup key: {e}")))?;
     let entries = source
         .list(&key)
         .map_err(|e| Failure::runtime(format!("failed to list ysbin: {e}")))?;
@@ -56,7 +54,7 @@ fn collect_scripts(source: &dyn DataSource) -> Result<Vec<u32>, Failure> {
         if !matches!(entry.kind, EntryKind::File) {
             continue;
         }
-        let name = yu_format::Codec.decode_lossy(&entry.name).0;
+        let name = yu_format::codec::decode_lossy(&entry.name).0;
         let name: String = name.into_iter().collect();
         let Some(digits) = name.strip_prefix("yst").and_then(|rest| rest.strip_suffix(".ybn")) else {
             continue;

@@ -6,7 +6,6 @@ pub mod dx12_init;
 pub mod gdi_present;
 pub mod input;
 pub mod input_dialog;
-pub mod overlay;
 pub mod paths;
 pub mod present;
 pub mod seh_guard;

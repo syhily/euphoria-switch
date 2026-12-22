@@ -33,10 +33,7 @@ impl Vm {
         let mut call_targets = std::collections::BTreeMap::new();
         for &id in &ids {
             let path = format!("ysbin/yst{id:05}.ybn");
-            if !self
-                .src
-                .exists(&yu_vfs::LookupKey::new(path.as_bytes(), yu_format::Codec)?)
-            {
+            if !self.src.exists(&yu_vfs::LookupKey::new(path.as_bytes())?) {
                 continue;
             }
             self.tables.load_script(self.src.as_ref(), id)?;

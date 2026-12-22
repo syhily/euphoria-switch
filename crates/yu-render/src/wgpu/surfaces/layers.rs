@@ -126,14 +126,6 @@ impl LayerSurfaces {
         self.live_bytes() + self.pooled_bytes + self.pending_bytes
     }
 
-    pub fn compose_uv(inner: [f32; 4], outer: [f32; 4]) -> [f32; 4] {
-        [
-            inner[0] + outer[0] * (inner[2] - inner[0]),
-            inner[1] + outer[1] * (inner[3] - inner[1]),
-            inner[0] + outer[2] * (inner[2] - inner[0]),
-            inner[1] + outer[3] * (inner[3] - inner[1]),
-        ]
-    }
     pub fn bump_hash(&mut self) -> u64 {
         self.next_hash()
     }

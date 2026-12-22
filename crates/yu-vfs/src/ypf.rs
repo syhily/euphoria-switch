@@ -12,7 +12,6 @@ mod source;
 
 pub use hash::adler32;
 pub use hash::crc32;
-pub use header::ChecksumPolicy;
 pub use header::YpfEntryInfo;
 pub use header::YpfHeader;
 pub use header::YpfParseStats;

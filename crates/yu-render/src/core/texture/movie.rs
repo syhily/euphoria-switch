@@ -39,7 +39,7 @@ impl TextureStore {
         candidates.push(with_ext);
         let mut slot = MovieSlot::Missing;
         for candidate in candidates {
-            let Ok(lookup) = LookupKey::new(&candidate, self.codec) else {
+            let Ok(lookup) = LookupKey::new(&candidate) else {
                 continue;
             };
             if !self.source.exists(&lookup) {

@@ -95,7 +95,6 @@ pub(super) fn layout_prefix(layout: &TextLayoutFrame, len: usize) -> u64 {
     len.hash(&mut hasher);
     for glyph in layout.glyphs.iter().take(len) {
         glyph.bytes.hash(&mut hasher);
-        glyph.codec.hash(&mut hasher);
         glyph.x.hash(&mut hasher);
         glyph.y.hash(&mut hasher);
         glyph.width.hash(&mut hasher);

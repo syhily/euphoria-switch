@@ -4,10 +4,6 @@ mod subtitles;
 use crate::engine::Engine;
 
 impl Engine {
-    pub fn movie_active(&self) -> bool {
-        self.vm.as_ref().is_some_and(|vm| vm.movie_mode())
-    }
-
     pub(crate) fn movie_audible_clock_ms(&mut self, now_ms: u64, playing: bool) -> Option<u64> {
         if !playing {
             if let Some((pts, _, raw)) = self.movie_clock {

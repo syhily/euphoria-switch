@@ -1,4 +1,3 @@
-use yu_format::Codec;
 use yu_vfs::DataSource;
 use yu_vfs::LookupKey;
 use yu_vfs::ypf::ENTRY_META_LEN;
@@ -65,7 +64,7 @@ fn parse_index_reads_meta18_crc32_entries() {
     let rec = single_entry_record(name, b"abc");
     assert_eq!(rec.len(), 5 + name.len() + ENTRY_META_LEN);
     let data_start = HEADER_LEN + rec.len();
-    let parsed = parse_index(&rec, 1, data_start as u32, (data_start + 3) as u64, false);
+    let parsed = parse_index(&rec, 1, data_start as u32, (data_start + 3) as u64);
     assert!(parsed.full(), "{}", parsed.reject_detail());
     assert_eq!(parsed.entries[0].name, name);
     assert_eq!(parsed.name_hash_matches, 1);
@@ -77,17 +76,11 @@ fn parse_index_rejects_wrong_hash_or_truncation() {
     let mut rec = single_entry_record(name, b"xyz");
     let data_start = HEADER_LEN + rec.len();
     rec[0] ^= 0xff;
-    let parsed = parse_index(&rec, 1, data_start as u32, (data_start + 3) as u64, false);
+    let parsed = parse_index(&rec, 1, data_start as u32, (data_start + 3) as u64);
     assert!(!parsed.full());
     assert_eq!(parsed.name_hash_matches, 0);
 
-    let parsed = parse_index(
-        &rec[..rec.len() - 4],
-        1,
-        data_start as u32,
-        (data_start + 3) as u64,
-        false,
-    );
+    let parsed = parse_index(&rec[..rec.len() - 4], 1, data_start as u32, (data_start + 3) as u64);
     assert!(parsed.reject.is_some());
 }
 
@@ -98,13 +91,10 @@ fn ypf_source_opens_474_pack_and_verifies_hashes() {
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("bn.ypf");
     std::fs::write(&path, &pack).unwrap();
-    let src = YpfSource::open(&path, Codec).expect("open 474 pack");
+    let src = YpfSource::open(&path).expect("open 474 pack");
     assert_eq!(src.header().version, 474);
     assert_eq!(src.stats().parsed_entries, 2);
     assert_eq!(src.entries()[0].payload_hash, adler32(b"alpha"));
-    assert_eq!(
-        src.open(&LookupKey::new(br"bg\b.png", Codec).unwrap()).unwrap(),
-        b"beta"
-    );
+    assert_eq!(src.open(&LookupKey::new(br"bg\b.png").unwrap()).unwrap(), b"beta");
     let _ = std::fs::remove_dir_all(&dir);
 }

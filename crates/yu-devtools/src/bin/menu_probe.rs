@@ -40,10 +40,7 @@ fn run(engine: &mut yu_engine::engine::Engine, frames: usize, label: &str, click
             let report = engine.last_report();
             println!(
                 "  {label} frame {i}: layers={} ops={} events={} ms={:.1}",
-                report.layers,
-                report.ops,
-                engine.events_drained(),
-                times[i]
+                report.layers, report.ops, 0, times[i]
             );
         }
     }

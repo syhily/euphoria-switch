@@ -1921,7 +1921,6 @@ version = "2.0.0"
 dependencies = [
  "flate2",
  "libc",
- "log",
  "windows-sys",
  "yu-diag",
  "yu-format",

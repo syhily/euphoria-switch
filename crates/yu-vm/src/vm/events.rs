@@ -8,36 +8,6 @@ use crate::task::Effect;
 use crate::vm::Vm;
 
 impl Vm {
-    pub(crate) fn record_command(
-        &mut self,
-        st: &crate::vm::ExecState,
-        cmd: &crate::vm::Cmd,
-        args: Vec<yu_model::event::ArgValue>,
-    ) {
-        self.command_hits.add(cmd.opcode, 1);
-        if self.record_events {
-            self.emit(VmEvent::Command {
-                frame: self.frame,
-                script: st.script_id,
-                pc: cmd.pc,
-                name: cmd.name.clone(),
-                args,
-            });
-        }
-    }
-
-    pub fn events(&self) -> &[VmEvent] {
-        &self.events
-    }
-
-    pub fn take_events(&mut self) -> Vec<VmEvent> {
-        std::mem::take(&mut self.events)
-    }
-
-    pub fn events_dropped(&self) -> u64 {
-        self.events_dropped
-    }
-
     pub fn diags(&self) -> &[Diag] {
         &self.diags
     }
@@ -75,25 +45,18 @@ impl Vm {
         name: &str,
         args: Vec<yu_model::event::ArgValue>,
     ) {
-        if !self.record_events
-            && matches!(
-                domain,
-                yu_model::event::Domain::Graphics
-                    | yu_model::event::Domain::Window
-                    | yu_model::event::Domain::Menu
-                    | yu_model::event::Domain::System
-            )
-            && self.graphics_host.is_some()
+        if matches!(
+            domain,
+            yu_model::event::Domain::Graphics
+                | yu_model::event::Domain::Window
+                | yu_model::event::Domain::Menu
+                | yu_model::event::Domain::System
+        ) && self.graphics_host.is_some()
         {
-            let frame = self.frame;
-            let script = Some(self.cur_script);
-            let pc = Some(self.cur_pc);
-            if let Some(host) = self.graphics_host.as_mut() {
-                host.apply_domain(domain, name, &args, frame, script, pc);
-            }
+            self.emit_domain_slice(domain, name, &args);
             return;
         }
-        self.emit_domain(domain, name, args);
+        self.emit_domain(domain, name.to_string(), args);
     }
 
     pub(crate) fn emit_domain_slice(
@@ -110,25 +73,12 @@ impl Vm {
         }
     }
 
-    pub(crate) fn emit_flow(&mut self, ev: VmEvent) {
-        if self.record_events {
-            self.emit(ev);
-        }
-    }
-
     pub(crate) fn emit_diag(&mut self, d: Diag) {
         self.diags.push(d);
     }
 
     pub(crate) fn report(&mut self, d: Diag) {
         let d = self.locate(d);
-        let code = d.code.to_string();
-        let detail = d.detail.clone();
-        self.emit(VmEvent::Diag {
-            frame: self.frame,
-            code,
-            detail,
-        });
         self.emit_diag(d);
     }
 

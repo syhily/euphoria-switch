@@ -34,20 +34,11 @@ impl Vm {
     pub(crate) fn compile_script(&mut self, script_id: u32) -> CompiledScript {
         #[cfg(yu_aot)]
         let (from_archive, (mut ops, builder)) = match aot::load(self, script_id) {
-            Some(pair) => {
-                self.aot_stats.loaded_scripts += 1;
-                (true, pair)
-            }
-            None => {
-                self.aot_stats.lowered_scripts += 1;
-                (false, self.lower_script(script_id))
-            }
+            Some(pair) => (true, pair),
+            None => (false, self.lower_script(script_id)),
         };
         #[cfg(not(yu_aot))]
-        let (from_archive, (mut ops, builder)) = {
-            self.aot_stats.lowered_scripts += 1;
-            (false, self.lower_script(script_id))
-        };
+        let (from_archive, (mut ops, builder)) = { (false, self.lower_script(script_id)) };
         let count = ops.len();
         let mut row_copies = Vec::new();
         let mut numbered = Vec::new();

@@ -1,7 +1,6 @@
 use yu_diag::Boundary;
 use yu_model::code;
 use yu_model::diag;
-use yu_model::event::VmEvent;
 
 use crate::task::StepOutcome;
 use crate::vm::Cmd;
@@ -47,22 +46,10 @@ impl Vm {
             WaitOutcome::Continue => Ok(StepOutcome::Continue),
             WaitOutcome::Frames(n) => {
                 task.wait_frames = n;
-                self.emit(VmEvent::Wait {
-                    frame: self.frame(),
-                    task: task.id.clone(),
-                    frames: Some(n),
-                    time_ms: None,
-                });
                 Ok(StepOutcome::Yield)
             }
             WaitOutcome::Deadline(ms) => {
                 task.deadline_ms = Some(self.logical_now_ms().wrapping_add(ms));
-                self.emit(VmEvent::Wait {
-                    frame: self.frame(),
-                    task: task.id.clone(),
-                    frames: frames.map(|f| f as u32),
-                    time_ms: Some(ms),
-                });
                 Ok(StepOutcome::Yield)
             }
         }
@@ -101,11 +88,6 @@ impl Vm {
             }
         }
         self.set_fps(fps, skip);
-        self.emit(VmEvent::Fps {
-            frame: self.frame(),
-            fps,
-            skip,
-        });
         Ok(StepOutcome::Continue)
     }
 
@@ -120,10 +102,6 @@ impl Vm {
                 restart = (v.as_int().unwrap_or(0) as u8) != 0;
             }
         }
-        self.emit(VmEvent::End {
-            frame: self.frame(),
-            restart,
-        });
         Ok(StepOutcome::ExitProgram { restart })
     }
 }

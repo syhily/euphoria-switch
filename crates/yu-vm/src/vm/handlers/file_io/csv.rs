@@ -62,7 +62,7 @@ impl Vm {
             return Ok(StepOutcome::Yield);
         };
 
-        let cells = parse_csv_cells(&bytes, yu_format::Codec);
+        let cells = parse_csv_cells(&bytes);
         self.write_csv_cells(st, &target, cells, "CSV")?;
         Ok(StepOutcome::Continue)
     }
@@ -177,13 +177,13 @@ impl Vm {
             ));
             return Ok(StepOutcome::Yield);
         };
-        let count = count_csv_cells(&bytes, yu_format::Codec);
+        let count = count_csv_cells(&bytes);
         self.write_target(st, &target, &Value::Int(count as i64))?;
         Ok(StepOutcome::Continue)
     }
 }
 
-pub fn count_csv_cells(bytes: &[u8], codec: yu_format::Codec) -> usize {
+pub fn count_csv_cells(bytes: &[u8]) -> usize {
     let mut count = 0usize;
     let mut pos = 0usize;
     let mut in_double = false;
@@ -226,17 +226,17 @@ pub fn count_csv_cells(bytes: &[u8], codec: yu_format::Codec) -> usize {
             pos += 1;
             continue;
         }
-        pos += codec.char_len_at(bytes, pos);
+        pos += yu_format::codec::char_len_at(bytes, pos);
         seen = true;
     }
     count
 }
 
-pub fn parse_csv_cells(bytes: &[u8], codec: yu_format::Codec) -> Vec<Vec<u8>> {
-    parse_csv_cells_inner(bytes, codec)
+pub fn parse_csv_cells(bytes: &[u8]) -> Vec<Vec<u8>> {
+    parse_csv_cells_inner(bytes)
 }
 
-fn parse_csv_cells_inner(bytes: &[u8], codec: yu_format::Codec) -> Vec<Vec<u8>> {
+fn parse_csv_cells_inner(bytes: &[u8]) -> Vec<Vec<u8>> {
     let mut buf = Vec::with_capacity(bytes.len() + 2);
     buf.extend_from_slice(bytes);
     buf.extend_from_slice(b"\r\n");
@@ -294,7 +294,7 @@ fn parse_csv_cells_inner(bytes: &[u8], codec: yu_format::Codec) -> Vec<Vec<u8>> 
             field_start = pos;
             continue;
         }
-        pos += codec.char_len_at(&buf, pos);
+        pos += yu_format::codec::char_len_at(&buf, pos);
         seen_nonspace = true;
         empty = false;
     }

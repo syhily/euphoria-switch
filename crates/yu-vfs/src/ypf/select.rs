@@ -3,7 +3,6 @@ use std::path::Path;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::code;
-use yu_format::Codec;
 
 use crate::LookupKey;
 use crate::ypf::HEADER_LEN;
@@ -23,7 +22,6 @@ pub(super) fn select_layout(
     parsed: ParsedIndex,
     entry_count: u32,
     index_bytes: usize,
-    codec: Codec,
     path: &Path,
 ) -> Result<SelectedLayout, Diag> {
     if !parsed.full() {
@@ -53,7 +51,7 @@ pub(super) fn select_layout(
     let entry_len = parsed.entries.len();
     let mut entries = Vec::with_capacity(entry_len);
     for raw in parsed.entries {
-        let normalized = LookupKey::new(&raw.name, codec)?;
+        let normalized = LookupKey::new(&raw.name)?;
         entries.push(YpfEntryInfo {
             name: raw.name,
             normalized,

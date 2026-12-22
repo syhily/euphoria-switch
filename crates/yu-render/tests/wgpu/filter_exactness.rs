@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use yu_format::Codec;
 use yu_gfx::ImageAction;
 use yu_gfx::Viewport;
 use yu_gfx::layer::EngineValue;
@@ -43,9 +42,9 @@ fn empty_state(w: u32, h: u32) -> GfxState {
 
 fn make_store(png: &[u8]) -> (TextureStore, Arc<[u8]>) {
     let key: Arc<[u8]> = Arc::from(&b"filter_src.png"[..]);
-    let mut source = MemSource::new(Codec);
+    let mut source = MemSource::new();
     source.insert(&key[..], png.to_vec()).unwrap();
-    let mut store = TextureStore::new(Box::new(source), Codec, vec![yu_gfx::ImageFormat::Png]);
+    let mut store = TextureStore::new(Box::new(source), vec![yu_gfx::ImageFormat::Png]);
     store.resolve(&key).unwrap();
     (store, key)
 }
@@ -325,10 +324,10 @@ fn wgpu_wide_rows_and_pixel_alpha_carry_match_soft() {
 }
 
 fn clone_store(f1: &[u8], f2: &[u8], p1: &[u8], p2: &[u8]) -> TextureStore {
-    let mut source = MemSource::new(Codec);
+    let mut source = MemSource::new();
     source.insert(f1, encode_png(1100, 6, p1)).unwrap();
     source.insert(f2, encode_png(1100, 6, p2)).unwrap();
-    let mut store = TextureStore::new(Box::new(source), Codec, vec![yu_gfx::ImageFormat::Png]);
+    let mut store = TextureStore::new(Box::new(source), vec![yu_gfx::ImageFormat::Png]);
     store.resolve(f1).unwrap();
     store.resolve(f2).unwrap();
     store

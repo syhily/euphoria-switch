@@ -11,6 +11,7 @@ use yu_model::value::Value;
 use yu_test_support::evidence;
 
 use crate::support::add;
+use crate::support::apply_cg_named_test;
 
 #[test]
 fn ea_sequence_matches_0474_vectors() {
@@ -65,7 +66,8 @@ fn ea_sequence_matches_0474_vectors() {
             );
         };
         let cg = |state: &mut GfxState, id: &[u8], params: &[(&str, EngineValue, bool)]| {
-            state.apply_cg_resolved(
+            apply_cg_named_test(
+                state,
                 id,
                 None,
                 &params
@@ -76,12 +78,13 @@ fn ea_sequence_matches_0474_vectors() {
         };
         let info = |state: &GfxState, id: &[u8], field: &str| -> i64 {
             match state
-                .query_info(
+                .query_info_with(
                     "CGINFO",
                     &[
                         ArgValue::new(slot("CGINFO", "ID"), Value::Str(id.to_vec())),
                         ArgValue::new(slot("CGINFO", field), Value::Int(1)),
                     ],
+                    None,
                 )
                 .unwrap()
             {

@@ -38,8 +38,7 @@ impl Vm {
                     if let Ok(v) = self.eval_window(st, w) {
                         if let Value::Str(bytes) = &v {
                             file = Some(
-                                yu_format::Codec
-                                    .decode(bytes, b"save-file")
+                                yu_format::codec::decode(bytes, b"save-file")
                                     .unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned()),
                             );
                         }
@@ -144,7 +143,7 @@ impl Vm {
                 ));
                 return Ok(StepOutcome::Continue);
             }
-            if yu_format::Codec.encode_lossy(&raw_name).len() > 32 {
+            if yu_format::codec::encode_lossy(&raw_name).len() > 32 {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,

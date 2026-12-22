@@ -3,7 +3,6 @@
 use std::path::PathBuf;
 
 use yu_devtools::export::unpack::UnpackOptions;
-use yu_devtools::export::unpack::parse_name_codec;
 use yu_devtools::export::unpack::unpack_project;
 use yu_engine::project::Project;
 
@@ -18,13 +17,12 @@ fn run() -> Result<(), String> {
     let mut argv = std::env::args_os();
     let program = argv.next().unwrap_or_default();
     let usage = format!(
-        "usage: {} <project-root> [out-dir] [--path VIRTUAL] [--data PATH] [--name-codec cp932|gbk|big5|cp949|cp1252|utf8] [--list] [--force]",
+        "usage: {} <project-root> [out-dir] [--path VIRTUAL] [--data PATH] [--list] [--force]",
         program.to_string_lossy()
     );
     let mut positionals: Vec<PathBuf> = Vec::new();
     let mut data_override: Option<PathBuf> = None;
     let mut path = String::new();
-    let mut name_codec_raw: Option<String> = None;
     let mut list_flag = false;
     let mut force = false;
 
@@ -42,12 +40,6 @@ fn run() -> Result<(), String> {
                     return Err("--path requires a value".into());
                 };
                 path = value.to_string_lossy().into_owned();
-            }
-            "--name-codec" => {
-                let Some(value) = argv.next() else {
-                    return Err("--name-codec requires a value".into());
-                };
-                name_codec_raw = Some(value.to_string_lossy().into_owned());
             }
             "--list" => {
                 list_flag = true;
@@ -70,7 +62,6 @@ fn run() -> Result<(), String> {
     let root = &positionals[0];
     let list_only = list_flag || positionals.len() < 2;
     let out_dir = if list_only { None } else { positionals.get(1).cloned() };
-    let name_codec = parse_name_codec(name_codec_raw.as_deref()).map_err(|error| error.message)?;
 
     let project = match Project::discover(root, data_override.as_deref()) {
         Ok(project) => project,
@@ -82,7 +73,6 @@ fn run() -> Result<(), String> {
     let options = UnpackOptions {
         path,
         out_dir: out_dir.clone(),
-        name_codec,
         force,
     };
     let report = match unpack_project(&project, &options) {

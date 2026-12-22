@@ -37,10 +37,3 @@ pub struct YpfParseStats {
     pub type_counts: Vec<(u8, usize)>,
     pub compressed_entries: usize,
 }
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ChecksumPolicy {
-    #[default]
-    Strict,
-    Loose,
-}

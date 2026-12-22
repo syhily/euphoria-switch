@@ -60,7 +60,7 @@ precondition, or behavior contract changes.
 
 ### `yu-vfs`
 
-- `LookupKey::new(raw: &[u8], codec: Codec) -> Result<LookupKey, Diag>`: validates and normalizes a
+- `LookupKey::new(raw: &[u8]) -> Result<LookupKey, Diag>`: validates and normalizes a
   path into canonical backslash-separated components without `.` or `..`. Returns `Err(Diag)` with
   `code::vfs::PATH` on invalid bytes or illegal path segments. `LookupKey::root()` is the root key
   (`is_root() == true`); `parent()` returns `None` for the root key.
@@ -69,16 +69,17 @@ precondition, or behavior contract changes.
   `code::vfs::MISSING` from `open`/`list` and `false` from `exists`. `open_prefix` and `open_range`
   clamp offsets/lengths past EOF to the available bytes instead of failing or panicking.
 - `YpfSource` (YPF container mount): malformed headers, unsupported versions/dialects, bad entry
-  compression codes, checksum/hash mismatches (per `ChecksumPolicy`), and truncated payloads return
+  compression codes, checksum/hash mismatches (strict verification always on), and truncated payloads return
   `Err(Diag)` with `vfs.ypf.*` codes and never panic on untrusted bytes.
 
 ### `yu-format`
 
-- `Codec`: CP932 is the only text encoding for the game runtime (unit struct `Codec`). Methods
-  (`as_str`, `is_lead`, `is_trail`, `char_len_at`, `next_char`, `decode`, `decode_lossy`, `encode`,
-  `encode_lossy`, `encode_char`, `can_encode`) implement Shift-JIS (CP932) directly with no multi-codec
-  branches. Multi-codec variants (`Gbk`, `Big5`, `Cp949`, `Cp1252`, `Utf8`), `CodecConfig`/`StringDomain`,
-  and `codec::auto` detection are removed; `yu_vfs::encoding` is also removed.
+- `codec` module (`yu_format::codec`): CP932 is the only text encoding for the game runtime. Free
+  functions (`as_str`, `is_lead`, `is_trail`, `forms_two_byte`, `char_len_at`, `next_char`, `decode`,
+  `decode_lossy`, `encode`, `encode_lossy`, `encode_char`) implement Shift-JIS (CP932) directly. The
+  `Codec` unit struct, `CODEC` constants, and `codec` parameters/fields across VFS, VM, model, text,
+  render, and dialog APIs are removed; `TextCodec` now carries only `tunnel: Option<&TunnelTable>`.
+  `DisplayConfig` holds only `tunnel: Option<TunnelTable>`.
 - `json::parse(text: &str) -> Result<Value, JsonError>`: parses a complete JSON document. Rejects
   trailing non-whitespace bytes, unterminated strings/escapes, malformed `\u` escapes, control bytes
   inside strings, and malformed numbers. Never panics on arbitrary input. Lone UTF-16 surrogates in
@@ -201,10 +202,10 @@ precondition, or behavior contract changes.
     behind schedule (never accumulates negative sleep debt, and `pre_tick`'s resume path resets the deadline
     to the resume timestamp).
 - `yusub` precompiled translation (`yu_vm::translation::yusub::Yusub`, magic `"YSUB"`, version 1):
-  - `Yusub { table, display }` carries a pre-encoded `TranslationTable` and `DisplayConfig` (codec plus the
-    merged `TunnelTable` used to encode all tunnel characters). `to_bytes()` serializes sorted word, call,
-    literal, and scenario sections plus a shared byte pool with a tunnel digest; `from_bytes(bytes)` validates
-    magic, version, codec id, ranges, UTF-8 file names, unit kinds, codepoints, and tunnel digest, returning
+  - `Yusub { table, display }` carries a pre-encoded `TranslationTable` and `DisplayConfig` (`tunnel:
+    Option<TunnelTable>`). `to_bytes()` writes a fixed `0` codec id header word plus sorted word, call,
+    literal, and scenario sections and a shared byte pool with a tunnel digest; `from_bytes(bytes)`
+    validates magic, version, the zero codec id, ranges, UTF-8 file names, unit kinds, codepoints, and tunnel digest, returning
     `Err(Diag)` (`table.bad_magic`) on malformed input rather than panicking.
 - `EngineOptions::yusub: Option<Vec<u8>>` is the only runtime translation input: boot decodes it
     via `Yusub::from_bytes` and applies its `TunnelTable` (defaulting to CP932 with no tunnel
@@ -223,8 +224,14 @@ precondition, or behavior contract changes.
     backend (`MovieBackend`, `MovieHostFactory`, `MovieHostSelector`, `UnavailableMovieHost`,
     and `EngineOptions::movie_backend`/`movie_external_factory`) is removed.
     `Project::patch_root` and the `patch_root` arguments on `yu_host::create_engine_*` are gone;
-    pack/loose mounting, `data/` update packs, `extra_overlay`, and bundled subtitle tracks
-    remain.
+    `SourceOrder` (mounts always pack, then loose, then resources, then `overlay`), `update*.ypf`
+    patch-pack layering, `ProjectOverlaySource`/`extra_overlay` (bundled assets go through
+    `Project::overlay()` `SharedMem` inserts on every host), and `ChecksumPolicy` (`Loose` index/payload
+    hash bypass removed) are removed. `EngineOptions` and `BootConfig` no longer carry `record_events`,
+    `unfused`, `debug_mode`, `screen_color`, `dx_mode`, `os_sound`, or `media_readonly`; VM profiling
+    counters (`command_hits`, `aot_stats`, `logical_commands`), the `events` event-log Vec (hosts
+    receive `VmEvent` directly via `emit`, limited to `FrameStart`, `FrameEnd`, `Text`, and
+    `DomainCall` variants), and the `VariableStore` fingerprint cache are removed.
 
   - Offline `yusub` compilation lives in `yu-devtools::translation` (`compile_dir`, `compile`, `encode_text`,
     `allocate_tunnel`, etc., returning `Result<_, yu_diag::Diag>` and encoding in fixed CP932 + tunnel),

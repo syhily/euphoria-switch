@@ -185,28 +185,6 @@ impl TranslationTable {
         }
     }
 
-    pub fn lookup_scenario(&mut self, file: &str, line: u32) -> Option<Vec<ScenarioUnit>> {
-        let key = ScenarioKey::new(file, line);
-        if !self.scenario_files.contains(&key.file) {
-            return None;
-        }
-        match self.scenarios.get(&key) {
-            Some(units) => {
-                self.stats.scenario_line_hits += 1;
-                self.stats.scenario_units += units.len() as u64;
-                Some(units.clone())
-            }
-            None => {
-                self.stats.scenario_line_misses += 1;
-                None
-            }
-        }
-    }
-
-    pub fn lookup_call(&mut self, script_id: u32, pc: u32) -> Option<Vec<CallArg>> {
-        self.calls.get(&(script_id, pc)).cloned()
-    }
-
     #[must_use]
     pub fn stats(&self) -> TranslationStats {
         self.stats

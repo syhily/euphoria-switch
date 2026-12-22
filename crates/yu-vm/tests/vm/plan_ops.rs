@@ -233,26 +233,20 @@ fn fused_false_if_skips_stack_work_and_accounts_for_if_end() {
         base_a: 0,
         loop_depth: 0,
     });
-    let mut hits = yu_vm::vm::CommandHits::new(12);
-
-    assert!(!skip_fused_if_end(&mut st, &mut hits, &mut None, 1, 11));
-    assert!(!skip_fused_if_end(&mut st, &mut hits, &mut None, 7, 11));
-    assert_eq!((st.pc, hits.by_opcode[11]), (1, 0));
+    assert!(!skip_fused_if_end(&mut st, &mut None, 1, 11));
+    assert!(!skip_fused_if_end(&mut st, &mut None, 7, 11));
+    assert_eq!(st.pc, 1);
     let mut extra = Some(0);
-    assert!(skip_fused_if_end(&mut st, &mut hits, &mut extra, 7, 11));
+    assert!(skip_fused_if_end(&mut st, &mut extra, 7, 11));
     assert_eq!(extra, Some(1));
     assert_eq!(st.pc, 8);
     assert_eq!(st.base_a, 1);
     assert_eq!(st.if_stack.len(), 1);
-    assert_eq!(hits.by_opcode[11], 1);
 
-    assert_eq!(hits.total, 1);
     let before = st.pc;
-    assert!(!skip_fused_if_end(&mut st, &mut hits, &mut extra, 7, 0));
+    assert!(!skip_fused_if_end(&mut st, &mut extra, 7, 0));
     assert_eq!(st.pc, before);
-    assert_eq!(hits.by_opcode[11], 1);
-    assert!(skip_fused_if_end(&mut st, &mut hits, &mut extra, before, 11));
-    assert_eq!((hits.total, hits.by_opcode[11], extra), (2, 2, Some(1)));
+    assert!(skip_fused_if_end(&mut st, &mut extra, before, 11));
 }
 
 #[test]

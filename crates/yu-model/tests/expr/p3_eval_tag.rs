@@ -57,12 +57,14 @@ fn unhex(text: &str) -> Vec<u8> {
 
 fn eval_int(window: &[u8]) -> Result<Value, yu_diag::Diag> {
     let mut store = EvalStore;
-    Evaluator::new(&mut store).with_int_flavor().eval_value(window)
+    Evaluator::new(&mut store)
+        .with_int_flavor()
+        .eval_value_instrs(&decode(window)?, &mut Vec::new())
 }
 
 fn eval_auto(window: &[u8]) -> Result<Value, yu_diag::Diag> {
     let mut store = EvalStore;
-    Evaluator::new(&mut store).eval_value(window)
+    Evaluator::new(&mut store).eval_value_instrs(&decode(window)?, &mut Vec::new())
 }
 
 fn string_literal(bytes: &[u8]) -> Vec<u8> {
@@ -142,7 +144,7 @@ fn real_evaluator_tags_match_0474_vectors() {
         if name == "tag_118_lvalue_ref" {
             let mut store = EvalStore;
             let lvalue = Evaluator::new(&mut store)
-                .eval_lvalue(&expr)
+                .eval_lvalue_instrs_with(&decode(&expr).unwrap(), &mut Vec::new())
                 .expect("0x76 is an lvalue variable reference");
             assert_eq!(lvalue.var.id, 1100);
             assert!(lvalue.indices.is_empty());

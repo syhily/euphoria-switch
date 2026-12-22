@@ -26,8 +26,7 @@ impl TextComposer {
                 );
                 return None;
             }
-            match yu_format::Codec
-                .encode(name, b"fontlist")
+            match yu_format::codec::encode(name, b"fontlist")
                 .ok()
                 .filter(|bytes| !bytes.is_empty())
             {
@@ -52,7 +51,7 @@ impl TextComposer {
                 } else {
                     name
                 };
-                if let Ok(bytes) = yu_format::Codec.encode(target_name, b"fontlist")
+                if let Ok(bytes) = yu_format::codec::encode(target_name, b"fontlist")
                     && !bytes.is_empty()
                     && seen.insert(bytes.clone())
                 {
@@ -75,7 +74,7 @@ impl TextComposer {
             let bytes = if renamed {
                 host_bytes.clone().expect("checked above")
             } else {
-                match yu_format::Codec.encode(&entry.name, b"fontlist") {
+                match yu_format::codec::encode(&entry.name, b"fontlist") {
                     Ok(bytes) => bytes,
                     Err(_) => continue,
                 }
@@ -117,7 +116,7 @@ impl TextComposer {
             if !source.is_engine_default_family(&entry.name) {
                 continue;
             }
-            let Ok(bytes) = yu_format::Codec.encode(&entry.name, b"fontlist") else {
+            let Ok(bytes) = yu_format::codec::encode(&entry.name, b"fontlist") else {
                 continue;
             };
             if !bytes.is_empty() && !out.contains(&bytes) {
@@ -138,7 +137,7 @@ impl TextComposer {
         let mut seen = std::collections::BTreeSet::new();
         let mut out = Vec::new();
         for entry in renderer.source().catalog() {
-            let Ok(bytes) = yu_format::Codec.encode(&entry.name, b"fontlist") else {
+            let Ok(bytes) = yu_format::codec::encode(&entry.name, b"fontlist") else {
                 continue;
             };
             if seen.insert(bytes.clone()) {

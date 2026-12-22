@@ -114,13 +114,6 @@ pub fn button_name_for_keycode(keycode: u16) -> Option<String> {
     keycode_to_button_name(keycode).map(|name| format!("KEY_{name}"))
 }
 
-pub fn is_modifier_keycode(keycode: u16) -> bool {
-    matches!(
-        keycode,
-        vk::CONTROL | vk::RIGHT_CONTROL | vk::SHIFT | vk::RIGHT_SHIFT | vk::OPTION | vk::RIGHT_OPTION
-    )
-}
-
 pub fn window_point_to_game(
     x_points: f64,
     y_from_top_points: f64,

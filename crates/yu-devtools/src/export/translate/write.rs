@@ -47,12 +47,9 @@ pub(crate) fn write_manifest(
         "data_root".into(),
         Value::String(project.data_root().display().to_string()),
     );
-    root.insert("text_codec".into(), Value::String(report.text_codec.as_str().into()));
-    root.insert(
-        "text_codec_source".into(),
-        Value::String(report.text_codec_source.clone()),
-    );
-    root.insert("text_tunnel".into(), Value::Bool(report.text_tunnel));
+    root.insert("text_codec".into(), Value::String("cp932".into()));
+    root.insert("text_codec_source".into(), Value::String("fixed cp932".into()));
+    root.insert("text_tunnel".into(), Value::Bool(false));
     root.insert("script_key".into(), Value::String(report.script_key_hex.clone()));
     root.insert(
         "script_key_source".into(),

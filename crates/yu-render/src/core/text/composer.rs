@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 
 use rustc_hash::FxHashMap;
 use yu_font::FontRenderer;
-use yu_format::Codec;
 use yu_format::text::TunnelTable;
 use yu_gfx::LayerId;
 use yu_gfx::TextDraw;
@@ -23,11 +22,10 @@ pub struct TextComposer {
     pub(super) failure: Option<String>,
     pub faces: FxHashMap<FaceKey, Option<(yu_font::FaceId, FaceFallback)>>,
     pub(super) ascent_cache: FxHashMap<(yu_font::FaceId, u16), Option<i32>>,
-    pub(super) decode_cache: FxHashMap<(Codec, u64), Rc<DecodedDisplay>>,
+    pub(super) decode_cache: FxHashMap<u64, Rc<DecodedDisplay>>,
     pub(super) load_ms: Option<u128>,
     pub compose_cache: BTreeMap<LayerId, ComposeCacheEntry>,
     pub(super) source_summary: Option<String>,
-    pub(super) force_font: Option<String>,
     pub(super) default_font: Option<String>,
     pub(super) catalog_cache: Option<Vec<Vec<u8>>>,
     pub catalog_faces: Option<Vec<yu_font::FaceId>>,

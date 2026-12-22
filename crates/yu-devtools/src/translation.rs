@@ -8,7 +8,6 @@ pub use load::compile;
 pub use load::compile_dir;
 use yu_diag::Boundary;
 use yu_diag::Diag;
-use yu_format::Codec;
 use yu_format::script::scenario::UnitKind;
 use yu_format::text::DisplayConfig;
 use yu_format::text::TunnelTable;
@@ -109,7 +108,7 @@ pub fn encode_text(
 ) -> Result<Vec<u8>, Diag> {
     let mut out = Vec::with_capacity(text.len());
     for ch in text.chars() {
-        if let Some(unit) = Codec.encode_char(ch) {
+        if let Some(unit) = yu_format::codec::encode_char(ch) {
             if unit < 0x100 {
                 out.push(unit as u8);
             } else {
@@ -186,7 +185,7 @@ fn collect_scenario_pairs(source: &dyn DataSource, used: &mut BTreeSet<[u8; 2]>)
         yu_engine::project::scenario_walk::walk_files(source, &dir_bytes, &dir_name, 0, &mut files)
             .map_err(|e| err(e.to_string()))?;
         for (_rel, name_bytes) in files {
-            let key = yu_vfs::LookupKey::new(&name_bytes, yu_engine::project::CODEC)
+            let key = yu_vfs::LookupKey::new(&name_bytes)
                 .map_err(|e| err(format!("translation tunnel scan: invalid script key {e}")))?;
             match source.open(&key) {
                 Ok(bytes) => collect_pairs(&bytes, used),

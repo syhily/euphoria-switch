@@ -52,14 +52,6 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
         ..ExportReport::default()
     };
 
-    let codec = yu_format::Codec;
-    report.text_codec = codec;
-    report.text_codec_source = "fixed cp932".to_string();
-
-    let tunnel: Option<yu_format::text::TunnelTable> = None;
-    report.text_tunnel = tunnel.is_some();
-    let tunnel = tunnel.as_ref();
-
     let mut text_rows: Vec<[String; 7]> = Vec::new();
     let mut literal_rows: Vec<[String; 9]> = Vec::new();
     let mut choice_rows: Vec<[String; 5]> = Vec::new();
@@ -89,7 +81,7 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
                 continue;
             }
         };
-        let script = match ystb::decode(&segs, *sid, &table, yu_format::Codec, origin) {
+        let script = match ystb::decode(&segs, *sid, &table, origin) {
             Ok(script) => script,
             Err(e) => {
                 report.skipped.push(format!("s{sid}: decode failed: {e}"));
@@ -98,7 +90,7 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
         };
         let entry = list.entries.iter().find(|e| e.index == *sid);
         let source_path: String =
-            entry.map_or_default(|e| yu_format::Codec.decode_lossy(&e.name).0.into_iter().collect());
+            entry.map_or_default(|e| yu_format::codec::decode_lossy(&e.name).0.into_iter().collect());
         report.scripts += 1;
 
         let mut line = 1u32;
@@ -133,12 +125,11 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
                     .push(format!("s{sid} pc{pc}: WORD payload out of bounds; skipped"));
                 continue;
             };
-            let (text, invalid) = decode_text(codec, tunnel, payload);
+            let (text, invalid) = decode_text(payload);
             if invalid > 0 {
                 report.warnings.push(format!(
                     "s{sid} pc{pc}: {} bytes failed to decode under {} (exported as U+FFFD)",
-                    invalid,
-                    codec.as_str()
+                    invalid, "cp932"
                 ));
             }
             report.text_units += 1;
@@ -148,7 +139,7 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
                 pc.to_string(),
                 unit.to_string(),
                 line.to_string(),
-                codec.as_str().to_string(),
+                "cp932".to_string(),
                 text.clone(),
             ]);
             unit += 1;
@@ -165,7 +156,7 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
 
         if options.format == ExportFormat::TranslateJson {
             for (pc, group) in script.groups.iter().enumerate() {
-                let rows = extract_choice_rows(group, pc, &segs.args_data, codec, tunnel, *sid);
+                let rows = extract_choice_rows(group, pc, &segs.args_data, *sid);
                 report.choices += rows.len() as u64;
                 choice_rows.extend(rows);
             }
@@ -174,15 +165,14 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
         if options.include_literals {
             for (pc, group) in script.groups.iter().enumerate() {
                 let context = if group.command.as_ref() == "GOSUB" {
-                    group_literal_bytes(group, &segs.args_data, codec).first().map_or_else(
-                        || group.command.to_string(),
-                        |(_, _, raw)| decode_text(codec, tunnel, raw).0,
-                    )
+                    group_literal_bytes(group, &segs.args_data)
+                        .first()
+                        .map_or_else(|| group.command.to_string(), |(_, _, raw)| decode_text(raw).0)
                 } else {
                     group.command.to_string()
                 };
-                for (window, segment, raw) in group_literal_bytes(group, &segs.args_data, codec) {
-                    let (text, invalid) = decode_text(codec, tunnel, raw);
+                for (window, segment, raw) in group_literal_bytes(group, &segs.args_data) {
+                    let (text, invalid) = decode_text(raw);
                     if !text_literal_ok(&text, invalid) {
                         report.literal_skipped += 1;
                         continue;
@@ -195,7 +185,7 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
                         group.command.to_string(),
                         window.to_string(),
                         segment.to_string(),
-                        codec.as_str().to_string(),
+                        "cp932".to_string(),
                         text,
                         context.clone(),
                     ]);
@@ -233,8 +223,6 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
     let scenario_rows = export_scenarios(
         source.as_ref(),
         out,
-        codec,
-        tunnel,
         skip_prefix.as_deref(),
         options.format,
         &mut report,
@@ -246,8 +234,6 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
             scripts: &scripts,
             table: &table,
             key: &key,
-            fallback_codec: codec,
-            tunnel,
             format: options.format,
             out,
             report: &mut report,
@@ -260,8 +246,6 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
             project,
             &key,
             RuntimeCharacterExport {
-                codec,
-                tunnel,
                 static_rows: &character_rows,
                 ticks: options.runtime_ticks,
                 out,
@@ -279,7 +263,6 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
             project,
             out,
             TranslateJsonRows {
-                codec,
                 report: &report,
                 text_rows: &text_rows,
                 scenario_rows: &scenario_rows,

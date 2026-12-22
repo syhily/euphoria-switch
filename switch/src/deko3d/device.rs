@@ -59,7 +59,6 @@ use crate::deko3d::ffi::dkMemBlockDestroy;
 use crate::deko3d::ffi::dkMemBlockGetGpuAddr;
 use crate::deko3d::mem_block;
 use crate::deko3d::shared::Pending;
-use crate::deko3d::stats;
 
 // External constraint: wgpu-hal trait signatures include parameters that deko3d does not consume.
 #[allow(unused_variables)]
@@ -280,20 +279,14 @@ impl hal::Device for Device {
         &self,
         desc: &hal::RenderPipelineDescriptor<PipelineLayout, ShaderModule, Resource>,
     ) -> Result<RenderPipeline, hal::PipelineError> {
-        let started = stats::ticks();
-        let pipeline = self.new_render_pipeline(desc);
-        stats::pipeline(started);
-        pipeline
+        self.new_render_pipeline(desc)
     }
     unsafe fn destroy_render_pipeline(&self, pipeline: RenderPipeline) {}
     unsafe fn create_compute_pipeline(
         &self,
         desc: &hal::ComputePipelineDescriptor<PipelineLayout, ShaderModule, Resource>,
     ) -> Result<ComputePipeline, hal::PipelineError> {
-        let started = stats::ticks();
-        let pipeline = self.new_compute_pipeline(desc);
-        stats::pipeline(started);
-        pipeline
+        self.new_compute_pipeline(desc)
     }
     unsafe fn destroy_compute_pipeline(&self, pipeline: ComputePipeline) {}
     unsafe fn create_pipeline_cache(

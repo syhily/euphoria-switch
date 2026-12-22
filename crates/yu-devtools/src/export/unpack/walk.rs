@@ -3,7 +3,6 @@ use std::path::Path;
 
 use yu_engine::CliResult;
 use yu_engine::Failure;
-use yu_format::Codec as TextCodec;
 use yu_vfs::DataSource;
 use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
@@ -18,7 +17,6 @@ use crate::export::unpack::write_file::write_file;
 
 pub(super) struct UnpackWalkOptions<'a> {
     pub out_dir: Option<&'a Path>,
-    pub codec: TextCodec,
     pub force: bool,
     pub report: &'a mut UnpackReport,
     pub manifest: &'a mut Manifest,
@@ -32,16 +30,15 @@ pub(super) fn walk(
 ) -> CliResult<()> {
     let UnpackWalkOptions {
         out_dir,
-        codec,
         force,
         report,
         manifest,
     } = params;
     let entries = source
         .list(key)
-        .map_err(|error| Failure::runtime(format!("failed to list {}: {error}", display_key(key, codec))))?;
+        .map_err(|error| Failure::runtime(format!("failed to list {}: {error}", display_key(key))))?;
     for entry in entries {
-        let name = match list_target_name(&entry.name, codec) {
+        let name = match list_target_name(&entry.name) {
             Ok(name) => name,
             Err(error) => {
                 report.skipped += 1;
@@ -53,7 +50,7 @@ pub(super) fn walk(
         };
         let child = child_key(key, &entry.name)?;
         let child_rel = rel.join(&name);
-        let virtual_path = display_key(&child, codec);
+        let virtual_path = display_key(&child);
         match entry.kind {
             EntryKind::Dir => {
                 report.dirs += 1;
@@ -76,7 +73,6 @@ pub(super) fn walk(
                         &child_rel,
                         UnpackWalkOptions {
                             out_dir,
-                            codec,
                             force,
                             report,
                             manifest,

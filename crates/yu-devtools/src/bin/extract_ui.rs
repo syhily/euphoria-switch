@@ -4,17 +4,15 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use yu_engine::project::Project;
-use yu_format::Codec as TextCodec;
-use yu_format::Codec;
 use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
 
 fn decode(name: &[u8]) -> String {
-    TextCodec.decode_lossy(name).0.into_iter().collect()
+    yu_format::codec::decode_lossy(name).0.into_iter().collect()
 }
 
 fn walk(source: &dyn yu_vfs::DataSource, dir: &str, out_root: &Path, count: &mut usize) {
-    let key = match LookupKey::new(dir.as_bytes(), Codec) {
+    let key = match LookupKey::new(dir.as_bytes()) {
         Ok(k) => k,
         Err(_) => return,
     };
@@ -39,7 +37,7 @@ fn walk(source: &dyn yu_vfs::DataSource, dir: &str, out_root: &Path, count: &mut
                 {
                     continue;
                 }
-                let Ok(key) = LookupKey::new(path.as_bytes(), Codec) else {
+                let Ok(key) = LookupKey::new(path.as_bytes()) else {
                     continue;
                 };
                 let Ok(bytes) = source.open(&key) else {

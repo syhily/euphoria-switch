@@ -1,6 +1,5 @@
 #![allow(clippy::unwrap_used)]
 
-use yu_format::codec::Codec;
 use yu_format::text::TextCodec;
 use yu_format::text::TunnelTable;
 use yu_format::text::idx_to_code_point;
@@ -9,13 +8,13 @@ use yu_format::text::idx_to_code_point;
 fn tunnel_pair_wins_over_cp932() {
     let tunnel = TunnelTable::from_pairs([([0x81, 0xad], '中')]).unwrap();
     let pair = [0x81, 0xad];
-    let text = TextCodec::with_tunnel(Codec, &tunnel);
+    let text = TextCodec::with_tunnel(&tunnel);
     assert_eq!(text.decode_char(&pair), Some('中'));
     let (chars, invalid) = text.decode_lossy(&pair);
     assert_eq!(chars, vec!['中']);
     assert_eq!(invalid, 0);
 
-    let (_, invalid) = TextCodec::new(Codec).decode_lossy(&pair);
+    let (_, invalid) = TextCodec::new().decode_lossy(&pair);
     assert!(invalid > 0);
 }
 
@@ -35,7 +34,7 @@ fn tunnel_from_pairs_roundtrips_encode() {
     assert_eq!(table.encode_char('文'), Some([0xf0, 0x41]));
     assert_eq!(table.char_for([0xf0, 0x41]), Some('文'));
     assert_eq!(table.pairs().count(), 2);
-    let codec = TextCodec::with_tunnel(Codec, &table);
+    let codec = TextCodec::with_tunnel(&table);
     assert_eq!(codec.decode_lossy(&[0xf0, 0x40]), (vec!['中'], 0));
 }
 
@@ -55,8 +54,8 @@ fn tunnel_from_pairs_accepts_official_low_trail() {
 
 #[test]
 fn codec_encode_char_covers_ascii_and_double_byte() {
-    assert_eq!(Codec.encode_char('A'), Some(0x41));
-    assert!(Codec.encode_char('あ').is_some());
-    assert!(Codec.encode_char('あ').is_some());
-    assert!(Codec.encode_char('𠀀').is_none());
+    assert_eq!(yu_format::codec::encode_char('A'), Some(0x41));
+    assert!(yu_format::codec::encode_char('あ').is_some());
+    assert!(yu_format::codec::encode_char('あ').is_some());
+    assert!(yu_format::codec::encode_char('𠀀').is_none());
 }

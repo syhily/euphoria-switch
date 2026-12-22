@@ -1,5 +1,4 @@
 use yu_engine::capture::GfxCapture;
-use yu_format::Codec;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 use yu_gfx::GfxConfig;
@@ -133,7 +132,7 @@ pub(super) fn frozen_image_glyph(
     let ink = [110, 180, 253, 255];
     let half = [61, 108, 154, 255];
     let expected = [PAPER, ink, PAPER, PAPER, half, ink].concat();
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec));
+    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new());
     assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
     gfx.on_event(&(call(1, "CGACT", vec![id(b"font"), dest(b"src"), act("MERGE", Value::Int(1))])));
     assert_eq!(

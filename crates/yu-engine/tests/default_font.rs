@@ -6,7 +6,6 @@ use std::sync::Arc;
 use yu_engine::engine::FontChoice;
 use yu_engine::engine::preferred_host_font_choice;
 use yu_engine::project::Project;
-use yu_format::Codec;
 use yu_model::value::VarRef;
 use yu_model::value::VarSpace;
 use yu_test_support::repo_bytes;
@@ -65,7 +64,7 @@ fn real_game_script_default_font_literal_maps_to_host_family() {
             .read_str(VarRef::new(VarSpace::Dollar, 0x472), &[36, 11])
             .unwrap()
             .unwrap();
-        Codec.decode_lossy(bytes).0.into_iter().collect()
+        yu_format::codec::decode_lossy(bytes).0.into_iter().collect()
     };
 
     assert_eq!(run(false), "ＭＳ ゴシック");

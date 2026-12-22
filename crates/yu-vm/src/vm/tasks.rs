@@ -3,7 +3,6 @@ mod prefetch;
 use yu_diag::Boundary;
 use yu_model::code;
 use yu_model::diag;
-use yu_model::event::VmEvent;
 use yu_model::value::Value;
 
 use crate::vm::ExecState;
@@ -88,16 +87,7 @@ impl Vm {
         let Some(st) = self.exec.get_mut(task) else {
             return Ok(false);
         };
-        let from = (st.script_id, st.pc);
         **st = ExecState::new(script_id, pc);
-        self.emit_flow(VmEvent::Jump {
-            frame: self.frame(),
-            script: from.0,
-            pc: from.1,
-            to_pc: pc,
-            to_script: script_id,
-            kind: yu_model::event::JumpKind::Gosub,
-        });
         Ok(true)
     }
 

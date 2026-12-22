@@ -3,7 +3,6 @@ use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
 
 use crate::Failure;
-use crate::project::CODEC;
 
 pub fn find_scenario_dirs(
     source: &dyn DataSource,
@@ -19,7 +18,7 @@ pub fn find_scenario_dirs(
     let key = if dir_bytes.is_empty() {
         LookupKey::root()
     } else {
-        LookupKey::new(dir_bytes, CODEC).map_err(|e| Failure::runtime(format!("invalid directory key: {e}")))?
+        LookupKey::new(dir_bytes).map_err(|e| Failure::runtime(format!("invalid directory key: {e}")))?
     };
     let entries = match source.list(&key) {
         Ok(entries) => entries,
@@ -50,7 +49,7 @@ pub fn find_scenario_dirs(
 
         let mut marker = child.clone();
         marker.extend_from_slice(b"/manifest.json");
-        if LookupKey::new(&marker, CODEC).is_ok_and(|key| source.exists(&key)) {
+        if LookupKey::new(&marker).is_ok_and(|key| source.exists(&key)) {
             continue;
         }
         if is_scenario_dir(&name) {
@@ -72,7 +71,7 @@ pub fn walk_files(
     if depth > 3 {
         return Ok(());
     }
-    let key = LookupKey::new(dir_bytes, CODEC).map_err(|e| Failure::runtime(format!("invalid directory key: {e}")))?;
+    let key = LookupKey::new(dir_bytes).map_err(|e| Failure::runtime(format!("invalid directory key: {e}")))?;
     let entries = match source.list(&key) {
         Ok(entries) => entries,
         Err(diag) if diag.is_missing() => return Ok(()),
@@ -97,7 +96,7 @@ pub fn walk_files(
 }
 
 pub fn display_name(bytes: &[u8]) -> String {
-    yu_format::Codec.decode_lossy(bytes).0.into_iter().collect()
+    yu_format::codec::decode_lossy(bytes).0.into_iter().collect()
 }
 
 pub fn is_scenario_dir(name: &str) -> bool {

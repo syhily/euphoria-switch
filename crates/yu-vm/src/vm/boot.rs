@@ -8,7 +8,6 @@ use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_model::code;
 use yu_model::diag;
-use yu_model::event::VmEvent;
 use yu_model::input::InputBinding;
 use yu_model::input::InputState;
 use yu_model::value::VariableStore;
@@ -16,10 +15,7 @@ use yu_model::value::VariableStore;
 use crate::task::MAIN_TASK_ID;
 use crate::task::Scheduler;
 use crate::task::TaskSeed;
-use crate::vm::AotStats;
 use crate::vm::BootConfig;
-use crate::vm::CommandHits;
-use crate::vm::DEFAULT_EVENT_CAPACITY;
 use crate::vm::ExecState;
 use crate::vm::MoviePlayerState;
 use crate::vm::TableSet;
@@ -55,7 +51,7 @@ impl Vm {
             .map(|cmd| cmd.params.iter().map(|p| p.name.clone()).collect::<Rc<[String]>>())
             .collect();
 
-        let entry_name = match yu_format::Codec.encode(&cfg.entry_label, b"entry") {
+        let entry_name = match yu_format::codec::encode(&cfg.entry_label, b"entry") {
             Ok(bytes) => bytes,
             Err(_) => cfg.entry_label.as_bytes().to_vec(),
         };
@@ -109,8 +105,7 @@ impl Vm {
             total.min(i64::MAX as u64) as i64
         };
 
-        let handler_len = handler_of.len();
-        let command_hits = CommandHits::new(handler_len);
+        let _handler_len = handler_of.len();
 
         let mut vm = Vm {
             src,
@@ -128,7 +123,6 @@ impl Vm {
             sound_host: None,
             save_host: None,
             registry_host: None,
-            events: Vec::new(),
             diags: Vec::new(),
             pending_effects: Vec::new(),
             script_errors: Vec::new(),
@@ -143,21 +137,15 @@ impl Vm {
             sys_count,
             text_total,
             screen,
-            debug_mode: cfg.debug_mode,
             argv: cfg.argv,
-            screen_color: cfg.screen_color,
             paths: cfg.paths,
             save_root: cfg.save_root,
             system_root: cfg.system_root,
-            media_readonly: cfg.media_readonly,
-            os_sound: cfg.os_sound,
-            dx_mode: cfg.dx_mode,
             math3d_position_scale: cfg.math3d_position_scale,
             window_init_pos: cfg.window_init_pos,
             save_path_type: cfg.save_path_type,
             disk_free_bytes: cfg.disk_free_bytes,
             rng: crate::rng::Mt19937::new(cfg.rng_seed),
-            record_events: cfg.record_events,
             handler_of,
             param_plans,
             param_names,
@@ -171,7 +159,7 @@ impl Vm {
             decode_cache: rustc_hash::FxHashMap::default(),
             decode_cache_entries: 0,
             texts: BTreeMap::new(),
-            text: yu_model::text::TextState::with_codec(cfg.display.default),
+            text: yu_model::text::TextState::default(),
             text_layer_probe: None,
             display: cfg.display,
             translation: cfg.translation,
@@ -182,10 +170,7 @@ impl Vm {
             window_exec_min: 0,
             window_exec_close: 0,
             window_exec_caption: 0,
-            command_hits,
-            unfused: false,
             fused_commands: None,
-            aot_stats: AotStats::default(),
             #[cfg(yu_aot)]
             archive_compatible: Default::default(),
 
@@ -198,8 +183,6 @@ impl Vm {
             unimplemented_reported: std::collections::BTreeSet::new(),
             aligned_stub_reported: std::collections::BTreeSet::new(),
             taskinfo_type_reported: std::collections::BTreeSet::new(),
-            event_capacity: DEFAULT_EVENT_CAPACITY,
-            events_dropped: 0,
             cur_script: script_id,
             cur_pc: pc,
             cur_task: MAIN_TASK_ID.to_string(),
@@ -216,14 +199,6 @@ impl Vm {
         vm.exec
             .insert(MAIN_TASK_ID.to_string(), Box::new(ExecState::new(script_id, pc)));
         vm.scheduler.spawn(TaskSeed::main(script_id, pc));
-        vm.events.push(VmEvent::TaskSpawn {
-            frame: 0,
-            id: MAIN_TASK_ID.to_string(),
-            script: script_id,
-            pc,
-            enabled: true,
-            main: true,
-        });
 
         Ok(vm)
     }

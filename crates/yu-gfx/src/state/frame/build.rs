@@ -64,7 +64,6 @@ impl GfxState {
     }
 
     fn frame_header(&self, f: &mut CompositorFrame) {
-        f.dx_mode = self.config.dx_mode;
         f.clear = self.config.clear;
         f.filter = self.config.filter;
 

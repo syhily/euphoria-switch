@@ -1,38 +1,38 @@
 use yu_model::value::Value;
 
-pub fn str_char_count(codec: yu_format::Codec, bytes: &[u8]) -> usize {
+pub fn str_char_count(bytes: &[u8]) -> usize {
     let mut i = 0;
     let mut n = 0;
     while i < bytes.len() {
-        i += codec.char_len_at(bytes, i);
+        i += yu_format::codec::char_len_at(bytes, i);
         n += 1;
     }
     n
 }
 
-pub fn copy_chars(bytes: &[u8], pos: usize, len: usize, codec: yu_format::Codec) -> Vec<u8> {
-    let n = str_char_count(codec, bytes);
+pub fn copy_chars(bytes: &[u8], pos: usize, len: usize) -> Vec<u8> {
+    let n = str_char_count(bytes);
     let start = pos.saturating_sub(1).min(n);
-    slice_chars(codec, bytes, start, start + len)
+    slice_chars(bytes, start, start + len)
 }
 
-pub fn cut_chars(bytes: &[u8], pos: usize, len: usize, codec: yu_format::Codec) -> Vec<u8> {
-    let n = str_char_count(codec, bytes);
+pub fn cut_chars(bytes: &[u8], pos: usize, len: usize) -> Vec<u8> {
+    let n = str_char_count(bytes);
     let start = pos.saturating_sub(1).min(n);
     let end = (start + len).min(n);
-    let mut out = slice_chars(codec, bytes, 0, start);
-    out.extend_from_slice(&slice_chars(codec, bytes, end, n));
+    let mut out = slice_chars(bytes, 0, start);
+    out.extend_from_slice(&slice_chars(bytes, end, n));
     out
 }
 
-pub(crate) fn slice_chars(codec: yu_format::Codec, bytes: &[u8], start: usize, end: usize) -> Vec<u8> {
+pub(crate) fn slice_chars(bytes: &[u8], start: usize, end: usize) -> Vec<u8> {
     if start >= end {
         return Vec::new();
     }
     let mut spans = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        let step = codec.char_len_at(bytes, i);
+        let step = yu_format::codec::char_len_at(bytes, i);
         spans.push((i, i + step));
         i += step;
     }
@@ -44,11 +44,11 @@ pub(crate) fn slice_chars(codec: yu_format::Codec, bytes: &[u8], start: usize, e
     bytes[spans[start].0..spans[end - 1].1].to_vec()
 }
 
-pub fn ascii_case(bytes: &[u8], upper: bool, codec: yu_format::Codec) -> Vec<u8> {
+pub fn ascii_case(bytes: &[u8], upper: bool) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        let step = codec.char_len_at(bytes, i);
+        let step = yu_format::codec::char_len_at(bytes, i);
         if step == 2 {
             out.extend_from_slice(&bytes[i..i + step]);
             i += step;
@@ -64,11 +64,11 @@ pub fn ascii_case(bytes: &[u8], upper: bool, codec: yu_format::Codec) -> Vec<u8>
     out
 }
 
-pub fn fullwidth_case(bytes: &[u8], upper: bool, codec: yu_format::Codec) -> Vec<u8> {
+pub fn fullwidth_case(bytes: &[u8], upper: bool) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if codec == yu_format::Codec && i + 1 < bytes.len() && bytes[i] == 0x82 {
+        if i + 1 < bytes.len() && bytes[i] == 0x82 {
             let t = bytes[i + 1];
             let mapped = if upper && (0x81..=0x9a).contains(&t) {
                 Some(0x82u8)
@@ -89,7 +89,7 @@ pub fn fullwidth_case(bytes: &[u8], upper: bool, codec: yu_format::Codec) -> Vec
                 continue;
             }
         }
-        let step = codec.char_len_at(bytes, i);
+        let step = yu_format::codec::char_len_at(bytes, i);
         if step == 2 {
             out.extend_from_slice(&bytes[i..i + step]);
             i += step;

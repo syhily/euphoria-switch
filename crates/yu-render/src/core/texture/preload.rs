@@ -190,7 +190,7 @@ impl TextureStore {
 
     pub(crate) fn candidates(&self, key: &[u8]) -> Vec<(Vec<u8>, Option<ImageFormat>)> {
         let mut out = Vec::new();
-        if has_extension(key, self.codec) {
+        if has_extension(key) {
             out.push((key.to_vec(), known_extension_format(key)));
         }
         for format in &self.probe_order {
@@ -202,7 +202,7 @@ impl TextureStore {
             out.push((candidate, Some(*format)));
         }
 
-        if !has_extension(key, self.codec) && !self.probe_order.iter().any(|f| f.extension() == Some(".webp")) {
+        if !has_extension(key) && !self.probe_order.iter().any(|f| f.extension() == Some(".webp")) {
             let mut candidate = key.to_vec();
             candidate.extend_from_slice(b".webp");
             out.push((candidate, Some(ImageFormat::Webp)));

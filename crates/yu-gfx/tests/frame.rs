@@ -17,8 +17,6 @@ fn output_comparison_ignores_only_the_frame_number() {
     let mut next = first.clone();
     next.frame = 2;
     assert!(first.same_output(&next));
-    next.dx_mode = 1;
-    assert!(!first.same_output(&next));
 }
 
 #[test]

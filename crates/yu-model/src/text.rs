@@ -100,7 +100,6 @@ impl Default for TextGlyphStyle {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextGlyphDraw {
-    pub codec: yu_format::Codec,
     pub bytes: smallvec::SmallVec<[u8; 2]>,
     pub full: bool,
     pub x: i64,
@@ -141,7 +140,6 @@ pub struct TextSnapshot {
     pub flags: Vec<u8>,
     pub cells: Vec<TextCell>,
     pub font: TextFontState,
-    pub codec: yu_format::Codec,
     pub output_mode: u8,
     pub wait_ms: i64,
     pub autoreturn: i64,
@@ -169,7 +167,6 @@ impl From<&TextState> for TextSnapshot {
             flags: s.flags.clone(),
             cells: s.cells.clone(),
             font: s.font,
-            codec: s.codec,
             output_mode: s.output_mode,
             wait_ms: s.wait_ms,
             autoreturn: s.autoreturn,
