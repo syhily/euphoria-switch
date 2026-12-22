@@ -63,7 +63,23 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         patch_profile.evidence
     );
     let mut display = patch_profile.display();
-    let translation = if let Some(bytes) = opts.translate_bytes.as_deref() {
+    let translation = if let Some(bytes) = opts.yusub.as_deref() {
+        let aot = yu_vm::translation::yusub::Yusub::from_bytes(bytes)
+            .map_err(|d| Failure::runtime(format!("embedded translation AOT decode failed: {d}")))?;
+        let summary = format!(
+            "words={} scenario_units_files={} literals_sites={} calls={}",
+            aot.table.word_count(),
+            aot.table.scenario_count(),
+            aot.table.literals_count(),
+            aot.table.call_count(),
+        );
+        log::info!(target: "yu-cli::engine", "translate: precompiled AOT ({summary})");
+        display.default = aot.display.default;
+        if aot.display.tunnel.is_some() {
+            display.tunnel = aot.display.tunnel;
+        }
+        Some(aot.table)
+    } else if let Some(bytes) = opts.translate_bytes.as_deref() {
         let loaded = crate::translation::load_bytes(
             bytes,
             "embedded translate.json",

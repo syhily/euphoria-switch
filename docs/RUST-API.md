@@ -200,8 +200,32 @@ precondition, or behavior contract changes.
     `Sleep(next_frame - now)` if in the future, or resets `next_frame = now` and returns `Yield` when
     behind schedule (never accumulates negative sleep debt, and `pre_tick`'s resume path resets the deadline
     to the resume timestamp).
+- `yusub` precompiled translation (`yu_vm::translation::yusub::Yusub`, magic `"YSUB"`, version 1):
+  - `Yusub { table, display }` carries a pre-encoded `TranslationTable` and `DisplayConfig` (codec plus the
+    merged `TunnelTable` used to encode all tunnel characters). `to_bytes()` serializes sorted word, call,
+    literal, and scenario sections plus a shared byte pool with a tunnel digest; `from_bytes(bytes)` validates
+    magic, version, codec id, ranges, UTF-8 file names, unit kinds, codepoints, and tunnel digest, returning
+    `Err(Diag)` (`table.bad_magic`) on malformed input rather than panicking.
+  - `EngineOptions::yusub: Option<Vec<u8>>` takes precedence over `translate_bytes` and `translate` when set:
+    boot decodes it via `Yusub::from_bytes` and applies its `TunnelTable` without reading any `translate.json`
+    or scanning game scripts.
+  - `yu-devtools --bin yu-yusub <GAME_DATA_ROOT> <TRANSLATE_JSON> <OUTPUT.yusub>` builds a `.yusub` file on the
+    host by running `load_bytes` under the `tunnel` patch profile and verifying a `Yusub` roundtrip. Switch
+    `build.rs` embeds the file named by `YU_YUSUB` into the binary (`yusub_bytes()`); when `yusub` is embedded,
+    `create_switch_engine` passes it through `EngineFactoryConfig::yusub` and never loads external
+    `translate.json` overrides from `data_root` or `patch_root`. macOS and Windows `build.rs` embed a
+    compressed `.yusub` (`YUSUB_Z`, prebuilt via `yu-yusub` when `game/pac/bn.ypf` is present, or built in an
+    isolated `target/desktop-translation-tool` Cargo target dir) into `EngineOptions::yusub`, falling back to
+    `TRANSLATE_JSON_Z` (`translate_bytes`) when `.yusub` is unavailable. Custom translation/patch overrides
+    from external `patch_root`/`patch` directories are disabled on Switch, macOS, and Windows.
+- `SwitchPointerMotion` (`switch/src/display_flow.rs`) and `gamepad::pointer_stick_axis`:
+  - `gamepad::axis_events` applies `pointer_stick_axis` (deadzone `POINTER_DEADZONE_RAW` = 4200 with rescaling
+    to `[-1.0, 1.0]`) to the left stick axes 5/6, while axes 7/8 (right stick scroll) keep the raw 8000 deadzone.
+  - `SwitchPointerMotion::step(stick, elapsed)` clamps `elapsed` to `0..=0.1`, uses a 120 ms ramp starting at
+    75% speed (no 100 ms dead-start delay), and `pointer_switch_velocity` uses a `0.6*c + 0.4*c^2` deflection
+    curve with a 1500 px/s maximum speed.
 - Switch main loop (`switch/src/app.rs` on Horizon) and `yu-render` `RenderTuning`:
-  - `app::run` presents every loop tick (not gated on `frame.report.rendered`), so the pointer overlay
+  - `app::run` presents every loop tick (not gated on any frame report field), so the pointer overlay
     moves even when the engine skips redrawing an unchanged scene frame; the deko3d `Surface` queue
     present signals a fence after each `dkQueuePresentImage` and waits on the previous frame's fence
     (one frame in flight) to bound GPU queue depth.

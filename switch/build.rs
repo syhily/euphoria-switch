@@ -8,12 +8,33 @@ fn main() {
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("manifest dir"));
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
     bake_pointers(&manifest.join("../localization/assets/pointers"), &out);
+    bake_yusub(&out);
     println!("cargo:rerun-if-env-changed=DEVKITPRO");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("horizon") {
         let devkitpro = env::var("DEVKITPRO").unwrap_or_else(|_| "/opt/devkitpro".into());
         println!("cargo:rustc-link-search=native={devkitpro}/libnx/lib");
         println!("cargo:rustc-link-lib=static=deko3d");
     }
+}
+
+fn bake_yusub(out: &Path) {
+    println!("cargo:rerun-if-env-changed=YU_YUSUB");
+    let content = match env::var_os("YU_YUSUB") {
+        Some(path) => {
+            let path = PathBuf::from(path);
+            if path.is_file() {
+                println!("cargo:rerun-if-changed={}", path.display());
+                format!(
+                    "pub(crate) const YUSUB_BYTES: &[u8] = include_bytes!({:?}).as_slice();\n",
+                    path.to_string_lossy()
+                )
+            } else {
+                "pub(crate) const YUSUB_BYTES: &[u8] = &[];\n".to_string()
+            }
+        }
+        None => "pub(crate) const YUSUB_BYTES: &[u8] = &[];\n".to_string(),
+    };
+    fs::write(out.join("yusub.rs"), content).expect("write translation AOT metadata");
 }
 
 fn bake_pointers(manifest: &Path, out: &Path) {

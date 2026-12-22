@@ -11,6 +11,8 @@ pub struct EngineFactoryConfig {
     pub font_bytes: Vec<Arc<Vec<u8>>>,
     pub prefetch_mb: Option<usize>,
     pub asset_cache_mb: Option<usize>,
+    pub yusub: Option<Vec<u8>>,
+    pub translate_path: Option<std::path::PathBuf>,
 }
 
 pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, String> {
@@ -89,20 +91,10 @@ pub fn create_engine_configured(
     }
     let localized_scripts =
         data_root.join("ysbin").is_dir() || patch_root.is_some_and(|root| root.join("ysbin").is_dir());
-    let patch_translation = patch_root
-        .map(|root| root.join("translate.json"))
-        .filter(|path| path.is_file());
-    let local_translation = data_root.join("translate.json");
-    let translation = if let Some(path) = patch_translation {
-        Some(path)
-    } else if local_translation.is_file() {
-        Some(local_translation)
-    } else {
-        None
-    };
+    let translation = config.translate_path.clone();
     let patch = yu_engine::patch::PatchSelection::parse(if localized_scripts {
         "gbk"
-    } else if translation.is_some() {
+    } else if config.yusub.is_some() || translation.is_some() {
         "tunnel"
     } else {
         "original"
@@ -142,7 +134,8 @@ pub fn create_engine_configured(
         movie_backend: yu_model::event::MovieBackend::Builtin,
         patch,
         script_key: Some(yu_engine::SCRIPT_KEY),
-        translate: translation,
+        translate: if config.yusub.is_some() { None } else { translation },
+        yusub: config.yusub.clone(),
         true_names,
         tuning,
         local_time,

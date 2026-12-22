@@ -32,18 +32,26 @@ fn migrate_legacy_saves(save: &yu_save::SystemSave) {
 fn create_switch_engine(
     data_root: &Path,
     save_root: &Path,
-    patch_root: Option<&Path>,
     context: &yu_render::wgpu::GpuContext,
 ) -> Result<Engine, String> {
+    let yusub = crate::yusub_bytes();
+    let romfs_translate = Path::new(SWITCH_ROMFS_DATA_ROOT).join("translate.json");
+    let translate_path = if yusub.is_none() && romfs_translate.is_file() {
+        Some(romfs_translate)
+    } else {
+        None
+    };
     let config = yu_host::EngineFactoryConfig {
         font_bytes: host_fonts(),
         prefetch_mb: Some(64),
         asset_cache_mb: Some(128),
+        yusub,
+        translate_path,
     };
     yu_host::create_engine_configured(
         data_root,
         save_root,
-        patch_root,
+        None,
         Some(context.clone()),
         false,
         yu_engine::host_clock::local_now(),
@@ -66,18 +74,17 @@ pub fn run() -> Result<(), String> {
     }
     let romfs = crate::horizon::RomFs::mount();
     let mounted = romfs.is_some();
-    let sd_root = Path::new(SWITCH_DATA_ROOT);
-    let (data_root, patch_root) = if mounted && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
-        (SWITCH_ROMFS_DATA_ROOT, sd_root.is_dir().then_some(sd_root))
+    let data_root = if mounted && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
+        SWITCH_ROMFS_DATA_ROOT
     } else {
-        (SWITCH_DATA_ROOT, mounted.then_some(Path::new(SWITCH_ROMFS_DATA_ROOT)))
+        SWITCH_DATA_ROOT
     };
     let mut display = Display::new(1024, 768)?;
     log::info!("display and input initialized; opening GPU context");
     let context = gpu::context()?;
     let mut presenter = GpuPresenter::new(&context)?;
 
-    let mut engine = create_switch_engine(Path::new(data_root), Path::new(save_root), patch_root, &context)?;
+    let mut engine = create_switch_engine(Path::new(data_root), Path::new(save_root), &context)?;
     log::info!("engine created and entering main loop");
     let audio = Audio::new(&display.sdl().audio()?)?;
     engine.attach_audio(Box::new(audio));

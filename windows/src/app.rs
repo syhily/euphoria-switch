@@ -57,26 +57,16 @@ pub fn font_bytes_list() -> Vec<Arc<Vec<u8>>> {
         .collect()
 }
 
-fn install_embedded_overlays(dirs: &HostDirs, project: &mut Project) -> Result<(), String> {
+fn install_embedded_overlays(project: &mut Project) -> Result<(), String> {
     let embedded = crate::overlay::EmbeddedOverlay::new(ASSETS);
     project.set_extra_overlay_source(Some(embedded));
-
-    fs::create_dir_all(&dirs.patch_dir).map_err(|e| format!("create {} failed: {e}", dirs.patch_dir.display()))?;
-    let sjis_bytes = decompress_z(SJIS_EXT_Z)?;
-    let sjis_path = dirs.patch_dir.join("sjis_ext.bin");
-    if fs::metadata(&sjis_path).map(|m| m.len()).ok() != Some(sjis_bytes.len() as u64) || !sjis_path.is_file() {
-        fs::write(&sjis_path, &sjis_bytes).map_err(|e| format!("write sjis_ext.bin failed: {e}"))?;
-    }
-    let legacy_tr = dirs.patch_dir.join("translate.json");
-    let _ = fs::remove_file(legacy_tr);
-    project.set_patch_root(Some(dirs.patch_dir.clone()));
     Ok(())
 }
 
 pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<Engine, String> {
     let mut project = Project::discover(&dirs.data_root, None).map_err(|e| format!("project discover: {e}"))?;
     project.clear_update_packs();
-    install_embedded_overlays(dirs, &mut project)?;
+    install_embedded_overlays(&mut project)?;
 
     let fonts = font_bytes_list();
     if fonts.len() != 3 {
@@ -107,7 +97,16 @@ pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<
     };
     tuning.font_fallback = false;
 
-    let translate_bytes = decompress_z(TRANSLATE_JSON_Z)?;
+    let yusub = if YUSUB_Z.is_empty() {
+        None
+    } else {
+        Some(decompress_z(YUSUB_Z)?)
+    };
+    let translate_bytes = if yusub.is_some() {
+        None
+    } else {
+        Some(decompress_z(TRANSLATE_JSON_Z)?)
+    };
     let subtitle_files: Vec<(Vec<u8>, Vec<u8>)> = SUBTITLES
         .iter()
         .map(|(rel, z)| Ok((rel.as_bytes().to_vec(), decompress_z(z)?)))
@@ -138,7 +137,8 @@ pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<
         patch,
         script_key: Some(SCRIPT_KEY),
         translate: None,
-        translate_bytes: Some(translate_bytes),
+        translate_bytes,
+        yusub,
         subtitle_store,
         local_time: yu_engine::host_clock::local_now(),
         true_names: dirs.true_names,

@@ -11,7 +11,6 @@ pub struct HostDirs {
     pub support_dir: PathBuf,
     pub save_dir: PathBuf,
     pub data_root: PathBuf,
-    pub patch_root: Option<PathBuf>,
     pub font_roots: Vec<PathBuf>,
     pub true_names: bool,
 }
@@ -155,31 +154,10 @@ impl HostDirs {
                 .unwrap_or_else(|| PathBuf::from("game"))
         };
 
-        let mut patch_candidates = Vec::new();
-        if let Some(dir) = &options.resources_dir {
-            patch_candidates.push(dir.clone());
-            patch_candidates.push(dir.join("game"));
-        }
-        if let Some(res) = &resources_dir {
-            patch_candidates.push(res.join("game"));
-            patch_candidates.push(res.clone());
-        }
-        if let Some(env_patch) = std::env::var_os("EUPHORIA_PATCH_DIR").filter(|value| !value.is_empty()) {
-            patch_candidates.push(PathBuf::from(env_patch));
-        }
-        let patch_root = patch_candidates.into_iter().find(|dir| {
-            ["translate.json", "sjis_ext.bin"]
-                .iter()
-                .any(|name| dir.join(name).is_file())
-                || dir.join("resources").is_dir()
-                || dir.join("subtitles").is_dir()
-        });
-
         Ok(Self {
             save_dir: options.save_dir.clone().unwrap_or_else(|| support_dir.join("save")),
             support_dir,
             data_root,
-            patch_root,
             font_roots,
             true_names: options.true_names || truthy_env("EUPHORIA_TRUE_NAMES"),
         })
@@ -190,7 +168,6 @@ impl HostDirs {
             data_root,
             support_dir: self.support_dir.clone(),
             save_dir: self.save_dir.clone(),
-            patch_root: self.patch_root.clone(),
             font_roots: self.font_roots.clone(),
             true_names: self.true_names,
         }

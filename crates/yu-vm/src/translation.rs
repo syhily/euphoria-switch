@@ -1,3 +1,5 @@
+pub mod yusub;
+
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 use yu_format::script::scenario::UnitKind;
@@ -148,6 +150,11 @@ impl TranslationTable {
             .filter(|((sid, at, _), _)| *sid == script_id && *at == pc)
             .map(|((_, _, window), entries)| (*window, entries.clone()))
             .collect()
+    }
+
+    #[must_use]
+    pub fn literals_count(&self) -> usize {
+        self.literals.len()
     }
 
     #[must_use]

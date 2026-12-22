@@ -7,7 +7,6 @@ use crate::patch::PatchSource;
 use crate::patch::detect;
 use crate::patch::hooks::attach_patch_font;
 use crate::patch::literals::attach_uif;
-use crate::patch::manifest::read_tunnel;
 use crate::project::Project;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -78,21 +77,16 @@ impl PatchSelection {
                 evidence: vec!["cli: utf8".to_string()],
                 ..PatchProfile::default()
             },
-            PatchKind::Tunnel => {
-                let tunnel = read_tunnel(project, None)?.ok_or_else(|| {
-                    Failure::runtime("patch type tunnel needs the game root's sjis_ext.bin (not found)")
-                })?;
-                PatchProfile {
-                    kind: PatchKind::Tunnel,
-                    execution: Codec::Cp932,
-                    text_default: Codec::Cp932,
-                    name: Codec::Cp932,
-                    tunnel: Some(tunnel),
-                    source: PatchSource::Cli,
-                    evidence: vec!["cli: tunnel".to_string()],
-                    ..PatchProfile::default()
-                }
-            }
+            PatchKind::Tunnel => PatchProfile {
+                kind: PatchKind::Tunnel,
+                execution: Codec::Cp932,
+                text_default: Codec::Cp932,
+                name: Codec::Cp932,
+                tunnel: None,
+                source: PatchSource::Cli,
+                evidence: vec!["cli: tunnel".to_string()],
+                ..PatchProfile::default()
+            },
             PatchKind::Auto => return detect(project),
         };
         attach_patch_font(&mut profile, project)?;

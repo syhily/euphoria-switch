@@ -22,6 +22,7 @@ fn main() {
         println!("cargo:rerun-if-changed={}", path.display());
     }
 
+    let tool_target = root.join("target/desktop-translation-tool");
     let prebuilt = root.join("target/windows-build/localization_translate.json");
     let translate_src = out_dir.join("localization_translate.json");
     if prebuilt.is_file() {
@@ -29,6 +30,7 @@ fn main() {
     } else {
         let status = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
             .current_dir(&root)
+            .env("CARGO_TARGET_DIR", &tool_target)
             .args([
                 "run",
                 "--locked",
@@ -47,6 +49,39 @@ fn main() {
             .expect("run pack-translation");
         assert!(status.success(), "pack-translation failed: {status}");
     }
+    let yusub_src = out_dir.join("localization.yusub");
+    let _ = fs::remove_file(&yusub_src);
+    let prebuilt_yusub = root.join("target/windows-build/localization.yusub");
+    if prebuilt_yusub.is_file() {
+        fs::copy(&prebuilt_yusub, &yusub_src).expect("copy prebuilt localization.yusub");
+    } else if root.join("game/pac/bn.ypf").is_file() {
+        let status = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+            .current_dir(&root)
+            .env("CARGO_TARGET_DIR", &tool_target)
+            .args([
+                "run",
+                "--locked",
+                "--release",
+                "-q",
+                "-p",
+                "yu-devtools",
+                "--bin",
+                "yu-yusub",
+                "--",
+            ])
+            .arg(root.join("game"))
+            .arg(&translate_src)
+            .arg(&yusub_src)
+            .status()
+            .expect("run yu-yusub");
+        if !status.success() {
+            println!("cargo:warning=yu-yusub failed ({status}); falling back to embedded JSON translation");
+            let _ = fs::remove_file(&yusub_src);
+        }
+    }
+    if prebuilt_yusub.is_file() {
+        println!("cargo:rerun-if-changed={}", prebuilt_yusub.display());
+    }
     println!(
         "cargo:rerun-if-changed={}",
         root.join("localization/translate").display()
@@ -60,18 +95,21 @@ fn main() {
             rust_string_literal(&zpath)
         ));
     }
-    let translate_z = compress_bytes_to(&out_dir, "TRANSLATE_JSON_Z", &fs::read(&translate_src).unwrap());
-    let sjis_src = root.join("localization/sjis_ext.bin");
-    println!("cargo:rerun-if-changed={}", sjis_src.display());
-    let sjis_z = compress_to(&out_dir, "SJIS_EXT_Z", &sjis_src);
-    codegen.push_str(&format!(
-        "pub static SJIS_EXT_Z: &[u8] = include_bytes!({});\n",
-        rust_string_literal(&sjis_z)
-    ));
-    codegen.push_str(&format!(
-        "pub static TRANSLATE_JSON_Z: &[u8] = include_bytes!({});\n",
-        rust_string_literal(&translate_z)
-    ));
+    if yusub_src.is_file() {
+        let yusub_z = compress_bytes_to(&out_dir, "YUSUB_Z", &fs::read(&yusub_src).unwrap());
+        codegen.push_str(&format!(
+            "pub static YUSUB_Z: &[u8] = include_bytes!({});\n",
+            rust_string_literal(&yusub_z)
+        ));
+        codegen.push_str("pub static TRANSLATE_JSON_Z: &[u8] = &[];\n");
+    } else {
+        let translate_z = compress_bytes_to(&out_dir, "TRANSLATE_JSON_Z", &fs::read(&translate_src).unwrap());
+        codegen.push_str(&format!(
+            "pub static TRANSLATE_JSON_Z: &[u8] = include_bytes!({});\n",
+            rust_string_literal(&translate_z)
+        ));
+        codegen.push_str("pub static YUSUB_Z: &[u8] = &[];\n");
+    }
     for (sym, rel) in [
         ("POINTER_NORMAL_Z", "localization/assets/pointers/pointer.png"),
         ("POINTER_CLICK_Z", "localization/assets/pointers/hand.png"),

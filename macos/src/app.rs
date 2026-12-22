@@ -434,11 +434,6 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
             .insert(key.as_bytes(), bytes)
             .map_err(|d| format!("overlay insert {rel} failed: {d}"))?;
     }
-    let sjis_bytes = decompress_z(SJIS_EXT_Z)?;
-    project
-        .overlay()
-        .insert(b"sjis_ext.bin", sjis_bytes)
-        .map_err(|d| format!("overlay insert sjis_ext.bin failed: {d}"))?;
 
     let fonts = embedded_font_bytes()?;
     if fonts.len() != 3 {
@@ -446,7 +441,16 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
     }
 
     let localized_scripts = dirs.data_root.join("ysbin").is_dir();
-    let patch = PatchSelection::parse(if localized_scripts { "gbk" } else { "tunnel" })?;
+    let yusub = if YUSUB_Z.is_empty() {
+        None
+    } else {
+        Some(decompress_z(YUSUB_Z)?)
+    };
+    let patch = PatchSelection::parse(if yusub.is_none() && localized_scripts {
+        "gbk"
+    } else {
+        "tunnel"
+    })?;
     let font = FontChoice::HostFont(0);
 
     let subtitle_files: Vec<(Vec<u8>, Vec<u8>)> = SUBTITLES
@@ -468,7 +472,11 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
         );
     }
 
-    let translate_bytes = decompress_z(TRANSLATE_JSON_Z)?;
+    let translate_bytes = if yusub.is_some() {
+        None
+    } else {
+        Some(decompress_z(TRANSLATE_JSON_Z)?)
+    };
     let sys_root = dirs.data_root.clone();
     let mut tuning = yu_render::core::RenderTuning {
         prefetch: true,
@@ -500,7 +508,8 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
         patch,
         script_key: Some(SCRIPT_KEY),
         translate: None,
-        translate_bytes: Some(translate_bytes),
+        translate_bytes,
+        yusub,
         subtitle_store,
         local_time: yu_engine::host_clock::local_now(),
         true_names: dirs.true_names,

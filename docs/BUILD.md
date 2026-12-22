@@ -21,6 +21,7 @@ the same precompiled DXIL shader modules as x86_64.
 | `SWITCH_KEYSET` | `$PWD/prod.keys`, then `$HOME/.switch/prod.keys` | Path to `prod.keys`; mounted read-only into Docker. |
 | `EUPHORIA_BUNDLE_GAME` | `auto` | `1` embeds `game/pac` and `ys*.dat` in the NSP, `0` omits them, `auto` bundles when `game/pac` exists. |
 | `EUPHORIA_AOT` | `auto` | `1` builds native script plans (requires `game/pac/bn.ypf`), `0` builds the interpreter-only binary, `auto` enables AOT when `game/pac/bn.ypf` exists. |
+| `EUPHORIA_YUSUB` | `auto` | `1` precompiles `translate.json` into `yusub` (`.yusub` file, embedded via `YU_YUSUB` in `switch/build.rs`) so the Switch loads pre-encoded translation tables and tunnel mapping at startup instead of parsing JSON and scanning all scripts on console; `auto` enables it when `game/pac/bn.ypf` exists. macOS and Windows builds (`build-macos.sh`, `build-windows.sh`) likewise precompile `.yusub` with `yu-yusub` and embed it compressed (`YUSUB_Z`) via `macos/build.rs` / `windows/build.rs` whenever `game/pac/bn.ypf` exists (falling back to embedded `translate.json` otherwise). |
 
 Output: `dist/switch/euphoria-switch-<version>.nsp` (for example
 `dist/switch/euphoria-switch-2.0.0.nsp`) and `dist/switch/euphoria-switch.nacp`. The shared release
@@ -56,7 +57,7 @@ licenses/                Shared third-party license texts packaged by Switch, Wi
 localization/            Shared Simplified Chinese localization resources used by Switch, Windows,
                          and macOS packages: translate/ (JSONL sources), fonts/ (TTFs), subtitles/
                          (.ASS), assets/ (localization UI images and assets/pointers/ cursor PNGs),
-                         sjis_ext.bin, icon.jpg (app icon)
+                         icon.jpg (app icon)
 switch/                  Nintendo Switch platform package `euphoria-switch` (own single-member Cargo
                          workspace with Cargo.toml and Cargo.lock): src/ (main.rs, lib.rs, app.rs,
                          display.rs, input.rs, gpu.rs, presenter.rs, audio.rs, viewport.rs),
@@ -137,8 +138,8 @@ the linker command line — `tests/deko3d_flow/main.rs` therefore keeps a small 
    - RomFS staging: `switch/shaders/` (`manifest.tsv` and `*.dksh`) → `shaders/`,
      `LICENSE`/`NOTICE`/`licenses/` → `licenses/`,
      `localization/assets/` → `game/resources/`, `localization/subtitles/` → `game/subtitles/`,
-     `localization/sjis_ext.bin` → `game/sjis_ext.bin`, and packed `localization/translate/` →
-     `game/translate.json` (via `pack-translation`).
+     and, when `EUPHORIA_YUSUB=0`, packed `localization/translate/` → `game/translate.json` (via
+     `pack-translation`, used as fallback when no precompiled `.yusub` is embedded).
      With `EUPHORIA_BUNDLE_GAME=1`, `game/pac/` (excluding `.DS_Store` and `*.bak`) and
      `game/yscfg.dat`/`game/yssfs.dat` (if present) go to `game/`. Bundling requires `game/pac/` to exist.
    - `hacbrewpack` assembles the NSP under `target/nsp/out/` and `build-switch.sh` moves it to

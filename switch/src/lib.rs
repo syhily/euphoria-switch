@@ -53,3 +53,14 @@ pub fn host_fonts() -> Vec<std::sync::Arc<Vec<u8>>> {
         std::sync::Arc::new(include_bytes!("../../localization/fonts/OPPOSerif.ttf").to_vec()),
     ]
 }
+
+pub fn yusub_bytes() -> Option<Vec<u8>> {
+    mod embedded {
+        include!(concat!(env!("OUT_DIR"), "/yusub.rs"));
+    }
+    if embedded::YUSUB_BYTES.is_empty() {
+        None
+    } else {
+        Some(embedded::YUSUB_BYTES.to_vec())
+    }
+}

@@ -12,7 +12,6 @@ pub struct LaunchOptions {
 #[derive(Debug, Clone)]
 pub struct HostDirs {
     pub support_dir: PathBuf,
-    pub patch_dir: PathBuf,
     pub save_dir: PathBuf,
     pub data_root: PathBuf,
     pub true_names: bool,
@@ -114,7 +113,6 @@ impl HostDirs {
             .unwrap_or_else(|| default_save_dir(&data_root, &support_dir));
 
         Ok(Self {
-            patch_dir: support_dir.join("patch"),
             save_dir,
             support_dir,
             data_root,

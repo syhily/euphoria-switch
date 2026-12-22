@@ -149,10 +149,18 @@ export CARGO_TARGET_DIR="$WORKSPACE_TARGET"
 
 mkdir -p "$BUILD_ROOT"
 TR_JSON="$BUILD_ROOT/localization_translate.json"
+YUSUB_FILE="$BUILD_ROOT/localization.yusub"
+TOOL_TARGET="$ROOT/target/desktop-translation-tool"
 if [ ! -f "$TR_JSON" ] || [ "$RES_ROOT/translate/metadata.json" -nt "$TR_JSON" ] || [ -n "$(find "$RES_ROOT/translate/scenes" -newer "$TR_JSON" -type f 2>/dev/null | head -n 1)" ]; then
-    log "packing Switch translation into translate.json"
-    (cd "$ROOT" && cargo run --release --quiet -p yu-translate --bin pack-translation -- \
+    log "packing translation into translate.json"
+    (cd "$ROOT" && CARGO_TARGET_DIR="$TOOL_TARGET" cargo run --locked --release --quiet -p yu-translate --bin pack-translation -- \
         --input "$RES_ROOT/translate" --output "$TR_JSON")
+fi
+rm -f "$YUSUB_FILE"
+if [ -f "$ROOT/game/pac/bn.ypf" ]; then
+    log "precompiling translation into yusub"
+    (cd "$ROOT" && CARGO_TARGET_DIR="$TOOL_TARGET" cargo run --locked --release --quiet -p yu-devtools --bin yu-yusub -- \
+        "$ROOT/game" "$TR_JSON" "$YUSUB_FILE")
 fi
 
 AOT="${EUPHORIA_WINDOWS_AOT:-auto}"
