@@ -21,14 +21,11 @@ impl GfxState {
             && set_str.is_none()
             && !self.glyph_chains.contains_key(source)
             && let Some(degrees) = set.as_ref().and_then(EngineValue::as_int)
+            && let Some(target_key) = target.as_ref()
         {
-            let reuse = target.as_ref() != Some(source);
-            if self.update_surface(
-                target.as_ref().unwrap(),
-                None,
-                SurfaceEdit::Rotation(source, degrees, reuse),
-            ) {
-                if let Some(node) = self.nodes.get_mut(target.as_ref().unwrap()) {
+            let reuse = target_key != source;
+            if self.update_surface(target_key, None, SurfaceEdit::Rotation(source, degrees, reuse)) {
+                if let Some(node) = self.nodes.get_mut(target_key) {
                     Rc::make_mut(&mut node.layer).alpha_aware = degrees % 180 != 0;
                 }
                 self.next_texture_seq();

@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_host::ARROW_HOTSPOT_X;
 use yu_host::ARROW_HOTSPOT_Y;
 use yu_host::ARROW_SRC_H;

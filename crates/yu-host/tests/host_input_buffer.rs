@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;

@@ -86,12 +86,14 @@ pub fn emit_links(
         if targets.is_empty() {
             continue;
         }
-        writeln!(
+        let _ = writeln!(
             code,
             "fn link_{id}_{pc}(vm:&mut Vm,st:&mut ExecState,c:&mut Chain)->Flow {{"
-        )
-        .unwrap();
-        writeln!(code, "match c.step(vm,st,{id},{pc},{opcode},block_{id}_{pc}) {{Flow::Next if st.script_id=={id}=>{{}}, other=>return other}} match st.pc {{").unwrap();
+        );
+        let _ = writeln!(
+            code,
+            "match c.step(vm,st,{id},{pc},{opcode},block_{id}_{pc}) {{Flow::Next if st.script_id=={id}=>{{}}, other=>return other}} match st.pc {{"
+        );
         for &to in &targets {
             let (depth, op) = if is_return || is_call {
                 (depths.get(&(*id, to)).map_or(0, |entry| entry.0), entry_ops[&(*id, to)])
@@ -99,9 +101,9 @@ pub fn emit_links(
                 depths[&(*id, to)]
             };
             if depth > 1 && !is_call {
-                writeln!(code, "{to}=>link_{id}_{to}(vm,st,c),").unwrap();
+                let _ = writeln!(code, "{to}=>link_{id}_{to}(vm,st,c),");
             } else {
-                writeln!(code, "{to}=>c.step(vm,st,{id},{to},{op},block_{id}_{to}),").unwrap();
+                let _ = writeln!(code, "{to}=>c.step(vm,st,{id},{to},{op},block_{id}_{to}),");
             }
         }
         code.push_str("_=>Flow::Next}}\n");

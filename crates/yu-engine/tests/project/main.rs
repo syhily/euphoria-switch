@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 mod preferred_pack;
 mod support;
 mod update_packs;

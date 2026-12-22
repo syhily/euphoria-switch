@@ -89,8 +89,11 @@ impl Review {
         if target == Target::Sync {
             let local = self.preview_target(choices, Target::Local)?;
             let source = self.preview_target(choices, Target::Source)?;
-            let pr_head = self.opt.pr.as_ref().unwrap().info["headRefOid"]
-                .as_str()
+            let pr_head = self
+                .opt
+                .pr
+                .as_ref()
+                .and_then(|pr| pr.info["headRefOid"].as_str())
                 .context("missing PR HEAD")?;
             return Ok(
                 json ! ({ "head" : self . head , "prHead" : pr_head , "scenes" : local , "sourceScenes" : source , }),
@@ -98,8 +101,10 @@ impl Review {
         }
         let result = self.preview_target(choices, target)?;
         let head = if target == Target::Source {
-            self.opt.pr.as_ref().unwrap().info["headRefOid"]
-                .as_str()
+            self.opt
+                .pr
+                .as_ref()
+                .and_then(|pr| pr.info["headRefOid"].as_str())
                 .context("missing PR HEAD")?
         } else {
             &self.head

@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_host::emergency::emergency_escape_mode;
 
 #[test]

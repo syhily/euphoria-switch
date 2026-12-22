@@ -23,7 +23,7 @@ pub(super) fn html(data: &Value, offline: bool) -> Result<Vec<u8>> {
     let mut tabs = String::new();
     let mut total = 0;
     for (i, s) in scenes.iter().enumerate() {
-        let id = escape(s["id"].as_str().unwrap());
+        let id = escape(s["id"].as_str().unwrap_or_default());
         let h = s["hLines"].as_u64().unwrap_or(0);
         let h_review = s["hReview"].as_bool().unwrap_or(false);
         let count = s["changeCount"].as_u64().unwrap_or(0);
@@ -55,9 +55,13 @@ pub(super) fn html(data: &Value, offline: bool) -> Result<Vec<u8>> {
                 page = String::from_utf8(bytes.0)?;
             }
             "TABS" => page.push_str(&tabs),
-            "TITLE" => page.push_str(&escape(data["title"].as_str().unwrap())),
-            "BASE" => page.push_str(&escape(data["base"].as_str().unwrap())),
-            "BASE_COMMIT" => page.push_str(&data["baseCommit"].as_str().unwrap()[..12]),
+            "TITLE" => page.push_str(&escape(data["title"].as_str().unwrap_or_default())),
+            "BASE" => page.push_str(&escape(data["base"].as_str().unwrap_or_default())),
+            "BASE_COMMIT" => {
+                let commit = data["baseCommit"].as_str().unwrap_or_default();
+                let short: String = commit.chars().take(12).collect();
+                page.push_str(&short);
+            }
             "SCENE_COUNT" => write!(page, "{}", scenes.len())?,
             "CHANGE_COUNT" => write!(page, "{total}")?,
             "FIRST_SCENE_ID" => write!(
@@ -155,6 +159,7 @@ impl std::io::Write for ScriptSafe {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::inline_page;
 

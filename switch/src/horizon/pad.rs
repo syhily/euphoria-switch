@@ -186,6 +186,7 @@ impl Default for InputDevices {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use crate::horizon::pad::HidAnalogStickState;
     use crate::horizon::pad::axis_events;

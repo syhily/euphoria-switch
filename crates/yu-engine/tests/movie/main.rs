@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 mod plm;
 use std::cell::RefCell;
 use std::rc::Rc;

@@ -149,7 +149,12 @@ impl RowKernel {
             let pairs = (pixels - head) & !1;
             let (dst, src) = (&mut *dst, src);
             if head == 1 {
-                let out = normal_pixel_scalar(dst[..4].try_into().unwrap(), src[..4].try_into().unwrap(), full, a);
+                let out = normal_pixel_scalar(
+                    [dst[0], dst[1], dst[2], dst[3]],
+                    [src[0], src[1], src[2], src[3]],
+                    full,
+                    a,
+                );
                 dst[..4].copy_from_slice(&out);
             }
             let body = &mut dst[head * 4..(head + pairs) * 4];
@@ -166,8 +171,8 @@ impl RowKernel {
             if pairs != pixels - head {
                 let at = (head + pairs) * 4;
                 let out = normal_pixel_scalar(
-                    dst[at..at + 4].try_into().unwrap(),
-                    src[at..at + 4].try_into().unwrap(),
+                    [dst[at], dst[at + 1], dst[at + 2], dst[at + 3]],
+                    [src[at], src[at + 1], src[at + 2], src[at + 3]],
                     full,
                     a,
                 );

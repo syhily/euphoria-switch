@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 mod append;
 mod out_fold;
 mod support;

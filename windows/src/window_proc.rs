@@ -610,6 +610,7 @@ pub fn aspect_clamped_client_size(cw: i32, ch: i32, logical: (i32, i32), edge: u
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
 
     use windows_sys::Win32::UI::WindowsAndMessaging::WM_CANCELMODE;

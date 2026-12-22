@@ -137,8 +137,8 @@ impl GfxState {
         let sy = find_f64(&params, "SY").or_else(|| find_f64(&params, "FSY").map(|v| v / 100.0));
 
         match selected {
-            Some("COPY" | "COPY2" | "TEXCOPY") => {
-                let kind = match selected.unwrap() {
+            Some(cmd @ ("COPY" | "COPY2" | "TEXCOPY")) => {
+                let kind = match cmd {
                     "COPY" => CopyKind::Copy,
                     "COPY2" => CopyKind::Copy2,
                     _ => CopyKind::TexCopy,

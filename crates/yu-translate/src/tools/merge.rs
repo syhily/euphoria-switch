@@ -78,23 +78,22 @@ fn record(p: &Project, sid: u32, verdict: &str, note: &str) -> Result<()> {
 fn export(sid: u32, v: &Versions) -> String {
     let mut out = format!("######## scene s{sid} ({} keys) ########\n", v.text.len());
     for (r, j, m, h) in v.entries() {
-        writeln!(out, "--- {} line={} ---\nJP: {j}", key(r), r["line"]).unwrap();
+        let _ = writeln!(out, "--- {} line={} ---\nJP: {j}", key(r), r["line"]);
         if h == m {
-            writeln!(out, "MT=HU: {m}").unwrap();
+            let _ = writeln!(out, "MT=HU: {m}");
         } else {
-            writeln!(
+            let _ = writeln!(
                 out,
                 "MT: {m}\nHU: {}",
                 if h == j { "(untranslated, same as Japanese)" } else { h }
-            )
-            .unwrap();
+            );
         }
     }
     out
 }
 fn body(s: &str, mark: char) -> String {
     let text = if cut(s, 8).contains(mark) && !(mark == '：' && s.starts_with('“')) {
-        s.split_once(mark).unwrap().1
+        s.split_once(mark).map_or(s, |(_, r)| r)
     } else {
         s
     };
@@ -236,7 +235,11 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
                 let v = Versions::load(|s| p.scene(sid, s))?;
                 match mode.as_str() {
                     "dump" => dump(sid, &v),
-                    "scan" => proof::scan(sid, &v, catalog.as_ref().unwrap()),
+                    "scan" => {
+                        if let Some(cat) = catalog.as_ref() {
+                            proof::scan(sid, &v, cat);
+                        }
+                    }
                     _ => save(&dir.join(format!("s{sid}.txt")), &export(sid, &v))?,
                 }
             }

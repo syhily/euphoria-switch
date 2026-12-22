@@ -118,7 +118,7 @@ impl Index {
     fn voice_refs(&mut self, owner: &str, note: &str, id: &str) -> Result<Vec<String>> {
         static PCS: LazyLock<Regex> = LazyLock::new(|| {
             Regex::new(r"(?:(s[0-9]+):)?pc([0-9]+(?:[–~-](?:pc)?[0-9]+)?(?:、(?:pc)?[0-9]+(?:[–~-](?:pc)?[0-9]+)?)*)")
-                .unwrap()
+                .expect("static regex pattern is valid")
         });
         let mut anchors = vec![];
         let mut local = BTreeSet::new();
@@ -178,7 +178,7 @@ impl Index {
             .chain(spoken.iter().copied())
             .chain(notes.into_iter().flat_map(|m| m.keys().map(String::as_str)))
         {
-            let raw = label.rsplit('／').next().unwrap().trim();
+            let raw = label.rsplit('／').next().unwrap_or("").trim();
             let name = self.voices.aliases.get(raw).map_or(raw, String::as_str);
             if (self.voices.profiles.contains_key(name) || self.examples.contains_key(name)) && !names.contains(&name) {
                 names.push(name);
@@ -191,16 +191,14 @@ impl Index {
             .map(|name| {
                 let doc = self.voices.profiles.get(name);
                 let summary = doc.map_or("Compare against the character examples.", |id| {
-                    self.docs[id]["excerpt"].as_str().unwrap()
+                    self.docs[id]["excerpt"].as_str().unwrap_or("")
                 });
                 let cases = notes.and_then(|m| m.get(name)).map_or(&[][..], Vec::as_slice);
                 let mut examples: Vec<_> = self.examples.get(name).into_iter().flatten().collect();
                 examples.sort_by_key(|e| {
                     !e["keys"]
                         .as_array()
-                        .unwrap()
-                        .iter()
-                        .any(|k| k.as_str().unwrap().starts_with(&prefix))
+                        .is_some_and(|arr| arr.iter().filter_map(Value::as_str).any(|k| k.starts_with(&prefix)))
                 });
                 examples.truncate(3);
                 json!({"character":name,"summary":summary,"doc":doc,"cases":cases,"examples":examples})

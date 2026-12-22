@@ -85,8 +85,8 @@ fn cells(line: &str) -> Option<Vec<&str>> {
 }
 
 fn examples(raw: &str, speakers: &[&str], errors: &mut Vec<String>) {
-    let anchor =
-        Regex::new(r"^- `word:s[0-9]+:pc[0-9]+`(?:(?:、| 与 |＋)`word:s[0-9]+:pc[0-9]+`|–`pc[0-9]+`)*$").unwrap();
+    let anchor = Regex::new(r"^- `word:s[0-9]+:pc[0-9]+`(?:(?:、| 与 |＋)`word:s[0-9]+:pc[0-9]+`|–`pc[0-9]+`)*$")
+        .expect("static regex pattern is valid");
     let mut owner = None;
     let mut positive = None;
     let mut quotes = 0;

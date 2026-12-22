@@ -60,7 +60,7 @@ pub fn parse_args(mut args: impl Iterator<Item = String>) -> Options {
         true_names: false,
         pump_cap: None,
         unfused: false,
-        clock: replay_clock("12:34:20").unwrap(),
+        clock: replay_clock("12:34:20").expect("default 12:34:20 clock literal is valid"),
         baseline: None,
         save_baseline: None,
         fail_on: FailOn::Critical,

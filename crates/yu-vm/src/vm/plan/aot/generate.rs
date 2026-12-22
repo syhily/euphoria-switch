@@ -81,12 +81,11 @@ impl Vm {
             let start = data.len();
             data.extend_from_slice(&encoded);
             let digest = yu_model::sysvar_abi::sha256_hex(&encoded);
-            writeln!(
+            let _ = writeln!(
                 index,
                 "{id} => Some(({start}..{}, {fingerprint:?}, {digest:?})),",
                 data.len()
-            )
-            .unwrap();
+            );
             let mut covered_until = 0;
             let mut resume_sites = std::collections::BTreeSet::new();
             for pc in 0..ops.len() {
@@ -152,11 +151,10 @@ impl Vm {
                 HandlerKind::Domain(domain) => format!("Domain(Domain::{domain:?})"),
                 other => format!("{other:?}"),
             };
-            writeln!(
+            let _ = writeln!(
                 code,
                 "Some(|vm,st,task,cmd| vm.invoke_handler(HandlerKind::{kind},st,task,cmd,None)),"
-            )
-            .unwrap();
+            );
         }
         code.push_str("];\n");
         for (_, id, pc, body) in &selected {
@@ -169,19 +167,22 @@ impl Vm {
             .map(|row| row.1)
             .collect::<std::collections::BTreeSet<_>>()
         {
-            writeln!(code, "{id}=>&[").unwrap();
+            let _ = writeln!(code, "{id}=>&[");
             for (_, _, pc, body) in selected.iter().filter(|(_, sid, _, _)| *sid == id) {
                 let link = match links.get(&(id, *pc)) {
                     Some(targets) => format!("Some((link_{id}_{pc}, &{targets:?}))"),
                     None => "None".to_owned(),
                 };
-                writeln!(code, "({pc}, {:?}, block_{id}_{pc}, {link}),", format!("{body:?}")).unwrap();
+                let _ = writeln!(code, "({pc}, {:?}, block_{id}_{pc}, {link}),", format!("{body:?}"));
             }
             code.push_str("],\n");
         }
         code.push_str("_=>&[]}}\n");
-        writeln!(code, "const ABI: &str = {abi:?};").unwrap();
-        writeln!(code, "fn archive_slot(id:u32) -> Option<(std::ops::Range<usize>, &'static str, &'static str)> {{ match id {{ {index} _ => None }} }}").unwrap();
+        let _ = writeln!(code, "const ABI: &str = {abi:?};");
+        let _ = writeln!(
+            code,
+            "fn archive_slot(id:u32) -> Option<(std::ops::Range<usize>, &'static str, &'static str)> {{ match id {{ {index} _ => None }} }}"
+        );
         Ok((code, data))
     }
 }

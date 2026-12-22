@@ -38,6 +38,7 @@ impl Viewport {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::Viewport;
 
@@ -125,6 +126,7 @@ impl TouchSession {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod touch_session_tests {
     use super::TouchSession;
 

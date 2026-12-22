@@ -58,10 +58,9 @@ pub fn preview(payload: &Value) -> Result<Value> {
             if g.y / capacity >= pages.len() as i64 {
                 pages.push(Vec::new());
             }
-            pages
-                .last_mut()
-                .unwrap()
-                .push(json!([std::str::from_utf8(&g.bytes)?, g.x, g.y % capacity]));
+            if let Some(last_page) = pages.last_mut() {
+                last_page.push(json!([std::str::from_utf8(&g.bytes)?, g.x, g.y % capacity]));
+            }
             count += 1;
         }
     }
@@ -80,9 +79,11 @@ fn inspect_breaks(pages: &[Value]) -> std::collections::BTreeSet<&'static str> {
     let mut last = None;
     let mut line_length = 0;
     for (n, page) in pages.iter().enumerate() {
-        for glyph in page.as_array().unwrap() {
-            let ch = glyph[0].as_str().unwrap();
-            let pos = (n, glyph[2].as_i64().unwrap());
+        let Some(glyphs) = page.as_array() else { continue };
+        for glyph in glyphs {
+            let Some(ch) = glyph[0].as_str() else { continue };
+            let Some(g_y) = glyph[2].as_i64() else { continue };
+            let pos = (n, g_y);
             if let Some((prev, row)) = last
                 && pos != row
             {
@@ -125,7 +126,7 @@ pub fn audit(root: &Path, request: &Value) -> Result<Value> {
         let (label, text) = split_label(full);
         settings["text"] = json!(text);
         let layout = preview(&settings).with_context(|| format!("{k} layout failed"))?;
-        let pages = layout["pages"].as_array().unwrap();
+        let pages = layout["pages"].as_array().context("preview pages missing")?;
         let mut warnings = inspect_breaks(pages);
         if let Some(prior) = counts.insert(k, pages.len())
             && prior != pages.len()
@@ -134,7 +135,7 @@ pub fn audit(root: &Path, request: &Value) -> Result<Value> {
         }
         if let Some(before) = row["before"].as_str().filter(|b| *b != full) {
             settings["text"] = json!(split_label(before).1);
-            if preview(&settings)?["pages"].as_array().unwrap().len() < pages.len() {
+            if preview(&settings)?["pages"].as_array().map_or(0, Vec::len) < pages.len() {
                 warnings.insert("edit increases page count");
             }
         }
@@ -146,8 +147,10 @@ pub fn audit(root: &Path, request: &Value) -> Result<Value> {
         for name in label.split('／').filter(|s| !s.is_empty()) {
             settings["text"] = json!(name);
             let glyphs = preview(&settings)?;
-            if glyphs["pages"].as_array().unwrap().len() > 1
-                || glyphs["pages"][0].as_array().unwrap().iter().any(|g| g[2] != 0)
+            if glyphs["pages"].as_array().map_or(0, Vec::len) > 1
+                || glyphs["pages"][0]
+                    .as_array()
+                    .is_some_and(|arr| arr.iter().any(|g| g[2] != 0))
             {
                 warnings.insert("name tag exceeds window width");
                 hard = true;

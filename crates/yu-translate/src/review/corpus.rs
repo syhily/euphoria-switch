@@ -36,7 +36,10 @@ pub(super) fn load(
         }
         for file in std::fs::read_dir(folder)? {
             let path = file?.path();
-            let name = path.file_name().unwrap().to_string_lossy();
+            let Some(file_name) = path.file_name() else {
+                continue;
+            };
+            let name = file_name.to_string_lossy();
             if let Some(num) = name.strip_prefix('s').and_then(|s| s.strip_suffix(".jp.jsonl"))
                 && num.parse::<u32>().is_ok()
             {
@@ -45,7 +48,10 @@ pub(super) fn load(
         }
     }
     for path in sources {
-        let name = path.file_name().unwrap().to_string_lossy();
+        let Some(file_name) = path.file_name() else {
+            continue;
+        };
+        let name = file_name.to_string_lossy();
         let cn = field(
             parse_rows(
                 &optional(&path.with_file_name(name.replace(".jp.", ".")))?.unwrap_or_default(),
@@ -80,7 +86,9 @@ pub(super) fn load(
         .collect();
     for i in index.approved_rows(&current) {
         let (_, _, cn, history) = &mut entries[i];
-        history.insert(0, ["定稿正例".into(), cn.clone().unwrap()]);
+        if let Some(cn) = cn.as_deref() {
+            history.insert(0, ["定稿正例".into(), cn.to_owned()]);
+        }
     }
     let mut args = vec!["log", "-3", "--format=%H", base, "--"];
     args.extend(dirs);

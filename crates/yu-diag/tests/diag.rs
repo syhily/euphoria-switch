@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::code;

@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 mod build;
 mod documents;
 mod frontend;

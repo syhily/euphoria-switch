@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_vm::image::pixel_size;
 
 #[test]

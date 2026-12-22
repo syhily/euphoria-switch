@@ -64,7 +64,7 @@ pub fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u6
             reject = Some((pos, format!("truncated at entry {i}")));
             break;
         }
-        let name_hash = u32::from_le_bytes(block[pos..pos + 4].try_into().unwrap());
+        let name_hash = u32::from_le_bytes([block[pos], block[pos + 1], block[pos + 2], block[pos + 3]]);
         let len_enc = block[pos + 4];
         let name_len = usize::from(NAME_LEN_TABLE[0xffu8.wrapping_sub(len_enc) as usize]);
         let name_start = pos + 5;
@@ -83,12 +83,30 @@ pub fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u6
         let name_enc = &block[name_start..meta_start];
         let file_type = block[meta_start];
         let compression = block[meta_start + 1];
-        let uncompressed_size = u32::from_le_bytes(block[meta_start + 2..meta_start + 6].try_into().unwrap());
-        let compressed_size = u32::from_le_bytes(block[meta_start + 6..meta_start + 10].try_into().unwrap());
-        let data_offset = u64::from(u32::from_le_bytes(
-            block[meta_start + 10..meta_start + 14].try_into().unwrap(),
-        ));
-        let payload_hash = u32::from_le_bytes(block[meta_start + 14..meta_start + 18].try_into().unwrap());
+        let uncompressed_size = u32::from_le_bytes([
+            block[meta_start + 2],
+            block[meta_start + 3],
+            block[meta_start + 4],
+            block[meta_start + 5],
+        ]);
+        let compressed_size = u32::from_le_bytes([
+            block[meta_start + 6],
+            block[meta_start + 7],
+            block[meta_start + 8],
+            block[meta_start + 9],
+        ]);
+        let data_offset = u64::from(u32::from_le_bytes([
+            block[meta_start + 10],
+            block[meta_start + 11],
+            block[meta_start + 12],
+            block[meta_start + 13],
+        ]));
+        let payload_hash = u32::from_le_bytes([
+            block[meta_start + 14],
+            block[meta_start + 15],
+            block[meta_start + 16],
+            block[meta_start + 17],
+        ]);
         pos = meta_end;
 
         if name_len == 0 {

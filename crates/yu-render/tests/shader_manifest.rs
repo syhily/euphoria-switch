@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used)]
 #![cfg(feature = "backend-wgpu")]
 
 use std::collections::BTreeSet;

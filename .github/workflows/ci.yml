@@ -113,22 +113,29 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install Rust toolchain
         run: |
           rustup toolchain install nightly-2026-11-25 --profile minimal --component clippy
           rustup default nightly-2026-11-25
       - name: Cache cargo
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          key: ${{ runner.os }}-windows-check-cargo-${{ hashFiles('Cargo.lock', 'windows/Cargo.lock') }}
       - name: Clippy on Windows host target
         run: |
           cargo clippy --workspace --all-targets --locked --config 'target.x86_64-pc-windows-msvc.freetype.rustc-link-lib=["freetype"]' -- -D warnings
           bash tools/rust-lints.sh clippy-windows
+      - name: Test Windows package (pure unit and behavior tests)
+        shell: pwsh
+        run: |
+          cargo fetch --manifest-path windows/Cargo.toml --locked
+          $zlib = Get-ChildItem "$env:USERPROFILE\.cargo\registry\src\*\libz-sys-*\src\zlib" -Directory | Select-Object -First 1
+          $env:CFLAGS = "-I" + $zlib.FullName
+          cargo test --manifest-path windows/Cargo.toml --locked --features bundled-freetype-test --no-fail-fast
 
   macos-check:
     runs-on: ubuntu-latest

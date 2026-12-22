@@ -76,7 +76,7 @@ pub fn run_perf(args: impl Iterator<Item = String>) {
             if count < minimum {
                 continue;
             }
-            writeln!(data, "{id}\t{pc}\t{count}").unwrap();
+            let _ = writeln!(data, "{id}\t{pc}\t{count}");
         }
         std::fs::write(opts.out.join("aot.tsv"), data).expect("write AOT site counts");
     }

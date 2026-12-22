@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_model::event::CapturedImage;
 use yu_save::image_block::decode;
 use yu_save::image_block::encode;

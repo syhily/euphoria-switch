@@ -113,7 +113,14 @@ pub(crate) fn ids(dir: &Path) -> Result<Vec<u32>> {
     crate::scene_files(dir)
         .map_err(anyhow::Error::msg)?
         .iter()
-        .map(|p| Ok(p.file_stem().unwrap().to_str().unwrap()[1..].parse()?))
+        .map(|p| -> Result<u32> {
+            let stem = p
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .context("non-UTF8 scenario filename")?;
+            let num = stem.get(1..).context("scenario filename too short")?;
+            Ok(num.parse()?)
+        })
         .collect()
 }
 pub fn read(path: &Path) -> Result<Rows> {

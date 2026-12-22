@@ -26,7 +26,7 @@ pub(super) fn find_embedded_ypf(file: &mut File, file_len: u64, path: &Path) -> 
             };
             let at = start + rel;
             if at + 8 <= want {
-                let hs = u32::from_le_bytes(buf[at + 4..at + 8].try_into().unwrap());
+                let hs = u32::from_le_bytes([buf[at + 4], buf[at + 5], buf[at + 6], buf[at + 7]]);
                 if hs > 0 && hs < 0x0100_0000 {
                     let candidate = pos + at as u64 + u64::from(hs);
                     if candidate.checked_add(4).is_some_and(|end| end <= file_len) {

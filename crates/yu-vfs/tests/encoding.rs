@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_vfs::encoding::TextEncoding;
 use yu_vfs::encoding::detect;
 

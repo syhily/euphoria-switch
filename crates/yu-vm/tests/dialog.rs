@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_test_support::evidence;
 use yu_vm::dialog::DialogButtons;
 use yu_vm::dialog::DialogIcon;

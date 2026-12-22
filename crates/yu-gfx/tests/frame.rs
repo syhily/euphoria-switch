@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_gfx::frame::CompositorFrame;
 use yu_gfx::frame::Viewport;
 use yu_gfx::frame::probe_order_from_codes;

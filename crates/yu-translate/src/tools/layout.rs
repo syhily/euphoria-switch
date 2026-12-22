@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use anyhow::Context;
 use anyhow::Result;
 use anyhow::ensure;
 use serde_json::Value;
@@ -75,7 +76,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     }
     settings["items"] = Value::Array(items);
     let report = audit(&p.root, &settings)?;
-    let rows = report["issues"].as_array().unwrap();
+    let rows = report["issues"].as_array().context("layout audit issues missing")?;
     let hard = rows.iter().filter(|r| r["hard"] == true).count();
     let path = out.join("layout.jsonl");
     write(&path, Some(&serialize(rows)))?;

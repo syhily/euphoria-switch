@@ -105,15 +105,17 @@ pub struct CharMap {
 }
 
 impl CharMap {
-    pub fn from_pairs(source: &str, target: &str) -> Result<Self, String> {
+    pub fn from_pairs(source: &str, target: &str) -> Result<Self, yu_diag::Diag> {
         let source: Vec<char> = source.chars().collect();
         let target: Vec<char> = target.chars().collect();
         if source.len() != target.len() {
-            return Err(format!(
-                "character map length mismatch: source={} target={}",
-                source.len(),
-                target.len()
-            ));
+            return Err(
+                yu_diag::Diag::recoverable(crate::code::LIMIT, yu_diag::Boundary::Format).with_detail(format!(
+                    "character map length mismatch: source={} target={}",
+                    source.len(),
+                    target.len()
+                )),
+            );
         }
         let mut map = BTreeMap::new();
         for (from, to) in source.into_iter().zip(target) {

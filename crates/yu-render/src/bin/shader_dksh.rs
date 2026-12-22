@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use std::path::PathBuf;
 
 use yu_render::wgpu::shader_specs::collect_program_stages;

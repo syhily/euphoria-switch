@@ -80,7 +80,7 @@ impl hal::Device for Device {
 
     unsafe fn map_buffer(&self, buffer: &Buffer, range: hal::MemoryRange) -> DeviceResult<hal::BufferMapping> {
         Ok(hal::BufferMapping {
-            ptr: ptr::NonNull::new(buffer.ptr(&range)).unwrap(),
+            ptr: ptr::NonNull::new(buffer.ptr(&range)).ok_or(hal::DeviceError::OutOfMemory)?,
             is_coherent: true,
         })
     }

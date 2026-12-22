@@ -28,6 +28,8 @@ impl std::fmt::Display for RewriteError {
     }
 }
 
+impl std::error::Error for RewriteError {}
+
 fn step(codec: Codec, bytes: &[u8], at: usize) -> usize {
     if at >= bytes.len() {
         return 1;

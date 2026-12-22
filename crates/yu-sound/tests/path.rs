@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_sound::path::normalize;
 
 fn key(id: &[u8]) -> Vec<u8> {

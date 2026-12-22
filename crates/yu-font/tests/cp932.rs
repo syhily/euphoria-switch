@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_font::cp932::decode;
 use yu_font::cp932::decode_char;
 

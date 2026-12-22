@@ -16,7 +16,7 @@ DROP_EXACT = {
 
 out = ["zig", "cc", "-target", "x86_64-windows-gnu"]
 for a in sys.argv[1:]:
-    if a in DROP_EXACT or a == "-Wl,-Bdynamic" or a == "-Wl,--disable-auto-image-base" or a.startswith("--target="):
+    if a in DROP_EXACT or a == "-Wl,-Bdynamic" or a == "-Wl,--disable-auto-image-base" or a.startswith("--target=") or a.startswith("-Wl,-O"):
         continue
     out.append(a)
 

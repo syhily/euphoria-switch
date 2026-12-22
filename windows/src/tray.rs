@@ -444,6 +444,7 @@ pub fn callback_kind_for_message(msg: u32) -> Option<TrayEventKind> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
 
     use windows_sys::Win32::UI::WindowsAndMessaging::WM_CONTEXTMENU;

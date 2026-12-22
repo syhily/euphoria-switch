@@ -110,8 +110,8 @@ pub fn editor_vote_key(samples: &[Sample]) -> Option<[u8; 4]> {
         let mut at = args_start;
         while at + 12 <= args_start + header.args_index {
             let key = [data[at], data[at + 1], data[at + 2], data[at + 3]];
-            let size = u32::from_le_bytes(data[at + 4..at + 8].try_into().unwrap()) ^ u32::from_le_bytes(key);
-            let offset = u32::from_le_bytes(data[at + 8..at + 12].try_into().unwrap()) ^ u32::from_le_bytes(key);
+            let size = read_u32_le(&data[at + 4..at + 8]) ^ u32::from_le_bytes(key);
+            let offset = read_u32_le(&data[at + 8..at + 12]) ^ u32::from_le_bytes(key);
             if size > 0 && size <= MAX_WINDOW_SIZE && offset <= header.args_data && size <= header.args_data - offset {
                 *votes.entry(key).or_insert(0) += 1;
             }
@@ -119,6 +119,10 @@ pub fn editor_vote_key(samples: &[Sample]) -> Option<[u8; 4]> {
         }
     }
     votes.into_iter().max_by_key(|(_, count)| *count).map(|(key, _)| key)
+}
+
+fn read_u32_le(bytes: &[u8]) -> u32 {
+    u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
 }
 
 struct Header {
@@ -132,9 +136,9 @@ fn header(data: &[u8]) -> Option<Header> {
         return None;
     }
     Some(Header {
-        inst_index: u32::from_le_bytes(data[0x0c..0x10].try_into().unwrap()) as usize,
-        args_index: u32::from_le_bytes(data[0x10..0x14].try_into().unwrap()) as usize,
-        args_data: u32::from_le_bytes(data[0x14..0x18].try_into().unwrap()),
+        inst_index: read_u32_le(&data[0x0c..0x10]) as usize,
+        args_index: read_u32_le(&data[0x10..0x14]) as usize,
+        args_data: read_u32_le(&data[0x14..0x18]),
     })
 }
 
@@ -147,7 +151,7 @@ pub fn validate_key(key: [u8; 4], samples: &[Sample], command_count: Option<usiz
         let Some(header) = header(data) else {
             return false;
         };
-        let count = u32::from_le_bytes(data[8..12].try_into().unwrap()) as usize;
+        let count = read_u32_le(&data[8..12]) as usize;
         let args_index = header.args_index;
         if count == 0 || header.inst_index < count * 4 || data.len() < 0x20 + count * 4 {
             return false;

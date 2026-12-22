@@ -69,6 +69,12 @@ impl std::fmt::Display for Failure {
     }
 }
 
+impl std::error::Error for Failure {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.diag.as_deref().map(|d| d as &(dyn std::error::Error + 'static))
+    }
+}
+
 impl From<String> for Failure {
     fn from(value: String) -> Self {
         Self::runtime(value)

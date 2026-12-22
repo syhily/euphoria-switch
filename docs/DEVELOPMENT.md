@@ -37,6 +37,14 @@ into `target/yu-native.rs`, and runs clippy (`yu-vm`, `yu-model`, `yu-engine`) a
 integration tests (`crates/<crate>/tests/`). Run package tests without `--lib` unless you specifically
 intend to filter to the library target.
 
+`clippy::unwrap_used = "deny"` applies in every workspace (`Cargo.toml` and the `macos/`, `windows/`,
+and `switch/` manifests). Test crate roots, `src/bin/` entry points, `build.rs`, `yu-test-support`, and
+`#[cfg(test)]` modules in `src/` carry `#[allow(clippy::unwrap_used)]`; production `src/` code must avoid
+`.unwrap()` and instead propagate errors with `?`, handle `Option` via `let ... else`, or use a specific
+`.expect("invariant")` only for provable invariants. Data, format, and codec parsers return `yu_diag::Diag`
+or typed errors implementing `Display` and `std::error::Error` (never `Result<_, String>`), and public
+API contracts are documented in [RUST-API.md](RUST-API.md) rather than `///` or `//!` doc comments.
+
 Optional sample-dependent tests in `yu-engine` (`tests/movie/plm.rs`, in the `movie` test target) and
 `yu-format` (`tests/movie/ymv.rs`, in the `movie` test target) read `YURIS_SAMPLE_SDK0495` /
 `YURIS_SAMPLE_MOVIE_MP2` and skip when unset unless `YURIS_REQUIRE_SAMPLES=1`;
@@ -104,9 +112,14 @@ crates and their shader packing tools) share one formatting and clippy policy:
   workspaces and lockfiles because CI host runners cannot link all three target SDKs into one workspace
   build, but clippy always runs from the repository root so it uses the root `clippy.toml`.
 - `bash tools/rust-lints.sh all` runs formatting checks, Rust style checks, root clippy +
-  `yu-render` feature matrix, and the host platform's desktop crate clippy. Cross clippy runs on native
-  CI jobs: `macos-check` (`clippy-macos`), `windows-check` (`clippy-windows`), and `switch-cross-check`
-  in devkit.
+  `yu-render` feature matrix, and the host platform's desktop crate clippy. Platform CI jobs run:
+  `macos-check` (cross `clippy-macos-cross` on Linux, avoiding scarce `macos-latest` runners),
+  `windows-check` (on `windows-latest`: workspace and `windows/` clippy with the
+  `rustc-link-lib` override plus `cargo test` built with `--features bundled-freetype-test`),
+  and `switch-cross-check` in devkit. On Windows, clippy uses Cargo's
+  `target.*.freetype.rustc-link-lib` override (which skips `freetype-sys` build scripts), while
+  `bundled-freetype-test` enables `freetype-sys`'s `bundled` build to statically compile and link
+  FreeType for tests (CI passes the `libz-sys` source `zlib` header directory via `CFLAGS`).
 
 Install pre-commit once (`brew install pre-commit` or `pipx install pre-commit`), then enable it once
 per clone with `pre-commit install`. Hooks in `.pre-commit-config.yaml` run `tools/rust-lints.sh`

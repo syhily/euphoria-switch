@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_format::key::DEFAULT_KEY_BYTES;
 use yu_format::key::DEFAULT_KEY_U32;
 use yu_format::key::crc32;

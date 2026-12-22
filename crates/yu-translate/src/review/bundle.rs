@@ -163,6 +163,7 @@ pub(super) fn js_modules_json() -> Value {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::asset;
     use super::css_source;

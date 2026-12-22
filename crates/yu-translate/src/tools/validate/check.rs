@@ -72,7 +72,10 @@ pub fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> Result<R
             if !sep.is_empty() && src.contains(sep) {
                 match target.rsplit_once(sep) {
                     Some((l, right)) if !l.trim().is_empty() && !right.trim().is_empty() => {
-                        if !name.is_empty() && val(r, "name") == src.rsplit_once(sep).unwrap().0 && name != l {
+                        if !name.is_empty()
+                            && val(r, "name") == src.rsplit_once(sep).map_or(src, |(l, _)| l)
+                            && name != l
+                        {
                             issues.push(Issue::new(
                                 "hard",
                                 k,

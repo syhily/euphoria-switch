@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 mod boot_parity;
 mod cycles;
 mod save_load_gallery;

@@ -110,9 +110,9 @@ pub(crate) fn capabilities() -> hal::Capabilities {
     hal::Capabilities {
         limits,
         alignments: hal::Alignments {
-            buffer_copy_offset: wgt::BufferSize::new(4).unwrap(),
-            buffer_copy_pitch: wgt::BufferSize::new(4).unwrap(),
-            uniform_bounds_check_alignment: wgt::BufferSize::new(16).unwrap(),
+            buffer_copy_offset: wgt::BufferSize::new(4).expect("non-zero alignment constant"),
+            buffer_copy_pitch: wgt::BufferSize::new(4).expect("non-zero alignment constant"),
+            uniform_bounds_check_alignment: wgt::BufferSize::new(16).expect("non-zero alignment constant"),
             raw_tlas_instance_size: 0,
             ray_tracing_scratch_buffer_alignment: 1,
             ray_tracing_pipeline_data_offset_alignment: 1,

@@ -79,9 +79,9 @@ pub(crate) fn evaluate_audits(result: &mut ScenarioResult) {
         if indices.len() < 2 {
             continue;
         }
-        let first_index = *indices.first().unwrap();
-        let last_index = *indices.last().unwrap();
-        compare_audits(result, first_index, last_index);
+        if let (Some(first), Some(last)) = (indices.first(), indices.last()) {
+            compare_audits(result, *first, *last);
+        }
     }
 
     let fatal: Vec<(String, u64, String)> = result

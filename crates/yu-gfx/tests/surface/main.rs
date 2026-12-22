@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 mod blend_row;
 mod cgact_evidence;
 mod default_paths;

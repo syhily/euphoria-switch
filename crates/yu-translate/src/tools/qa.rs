@@ -33,7 +33,7 @@ fn check(
                 continue;
             }
             let msg = format!("{} · {} · {}", f.message(), f.reason, f.doc);
-            writeln!(report, "{}\t{k}\t{msg}\t{}\t{text}", f.level.name(), get(jp, k)).unwrap();
+            let _ = writeln!(report, "{}\t{k}\t{msg}\t{}\t{text}", f.level.name(), get(jp, k));
             if f.level.blocking() {
                 issues.push(Issue::new(
                     "hard",
@@ -56,15 +56,14 @@ fn check(
                     format!("{} · {} · {}", spec.title, spec.action, cut(text, 50)),
                 ));
             } else {
-                writeln!(
+                let _ = writeln!(
                     report,
                     "review\t{k}\t{} · {} · {}\t{}\t{text}",
                     spec.title,
                     spec.action,
                     spec.doc,
                     get(jp, k)
-                )
-                .unwrap();
+                );
             }
         }
     }
@@ -97,14 +96,13 @@ fn duplicates(c: &Corpus) -> (usize, String) {
         if group.len() > 1 {
             count += 1;
             for (text, keys) in group {
-                writeln!(
+                let _ = writeln!(
                     out,
                     "{}\t{}\t{}",
                     cut(j, 60),
                     cut(text, 60),
                     keys[..keys.len().min(6)].join(",")
-                )
-                .unwrap();
+                );
             }
         }
     }

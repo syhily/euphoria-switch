@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_host::viewport::fit_viewport;
 use yu_host::viewport::pointer_origin;
 

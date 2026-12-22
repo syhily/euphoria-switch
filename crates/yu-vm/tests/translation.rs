@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_format::script::scenario::UnitKind;
 use yu_model::value::Value;
 use yu_vm::translation::ScenarioUnit;

@@ -28,7 +28,9 @@ const NAMES: [(&str, &str); 11] = [
     ("聖", "圣"),
 ];
 fn numbers(s: &str) -> HashSet<String> {
-    static NUM: LazyLock<Regex> = LazyLock::new(|| Regex::new("[0-9０-９]+|[〇零一二两三四五六七八九十百]+").unwrap());
+    static NUM: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new("[0-9０-９]+|[〇零一二两三四五六七八九十百]+").expect("static regex pattern is valid")
+    });
     let s = s.replace("二の腕", "");
     NUM.find_iter(&s)
         .map(|m| {
@@ -48,7 +50,7 @@ fn numbers(s: &str) -> HashSet<String> {
             t.chars()
                 .map(|c| {
                     if matches!(c, '０'..='９') {
-                        char::from_u32(c as u32 - 0xfee0).unwrap()
+                        char::from_u32(c as u32 - 0xfee0).unwrap_or(c)
                     } else {
                         c
                     }
@@ -58,7 +60,8 @@ fn numbers(s: &str) -> HashSet<String> {
         .collect()
 }
 pub(super) fn scan(sid: u32, v: &Versions, catalog: &crate::terms::Catalog) {
-    static JP: LazyLock<Regex> = LazyLock::new(|| Regex::new("[ぁ-ゖァ-ヺー「」『』〜・]").unwrap());
+    static JP: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new("[ぁ-ゖァ-ヺー「」『』〜・]").expect("static regex pattern is valid"));
     let mut flags = vec![];
     let mut untranslated = 0;
     for (r, j, m, h) in v.entries() {
@@ -110,8 +113,10 @@ pub(super) fn scan(sid: u32, v: &Versions, catalog: &crate::terms::Catalog) {
     }
 }
 fn negative(j: &str) -> bool {
-    static NEG: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new("ません|なかった|だめ|駄目|違う|違っ|無理|やめろ|やめて|禁止").unwrap());
+    static NEG: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new("ません|なかった|だめ|駄目|違う|違っ|無理|やめろ|やめて|禁止")
+            .expect("static regex pattern is valid")
+    });
     NEG.is_match(j)
         || j.char_indices().any(|(i, c)| {
             let before = |excluded: &str| j[..i].ends_with(|x| excluded.contains(x));
@@ -133,15 +138,17 @@ fn exempt(j: &str, m: &str) -> bool {
         ("変わらない","一样|依旧|照旧|如常"),("(ひど|酷)く?ない","过分|太"),("ずっと","比|更"),("かもしれない","也许|可能|或许|说不定|怕是"),
         ("なくては(ならない)?|ないと(いけ|だめ)?","必须|得|要|才行|不然|不能|只好|不得不"),("(ない|んか)(よな)?…*(だろうか)?[」』。！？　 ]*$","[吧吗呢么对]|还能|再"),
         ("変わりはない","依然|依旧|照旧"),("こと(も|は)?ない","必|何|曾|首次|头一回|第一次"),
-    ].into_iter().map(|(a,b)|(Regex::new(a).unwrap(),Regex::new(b).unwrap())).collect()
+    ].into_iter().map(|(a,b)|(Regex::new(a).expect("static regex pattern is valid"),Regex::new(b).expect("static regex pattern is valid"))).collect()
     });
     let n = j.chars().count();
     (n <= 40 && j.chars().filter(|&c| "ぁぃぅぇぉっー぀-ゖァ-ヺ".contains(c)).count() * 10 > n * 7)
         || PAIRS.iter().any(|(a, b)| a.is_match(j) && b.is_match(m))
 }
 fn negation(j: &str, m: &str) -> Option<&'static str> {
-    static CN: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new("[不没别无非未莫休岂少]|哪里|怎么可|谁能|何曾|错[了世]|难以|难掩").unwrap());
+    static CN: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new("[不没别无非未莫休岂少]|哪里|怎么可|谁能|何曾|错[了世]|难以|难掩")
+            .expect("static regex pattern is valid")
+    });
     if !negative(j) || CN.is_match(m) || exempt(j, m) {
         return None;
     }
@@ -156,9 +163,11 @@ fn negation(j: &str, m: &str) -> Option<&'static str> {
     }
 }
 fn direction(j: &str, m: &str) -> Option<&'static str> {
-    static PASS: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new("される|された|れている|れていた|られる|られた").unwrap());
-    static CAUS: LazyLock<Regex> = LazyLock::new(|| Regex::new("させる|させた|させて|せる|せろ|せよ").unwrap());
+    static PASS: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new("される|された|れている|れていた|られる|られた").expect("static regex pattern is valid")
+    });
+    static CAUS: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new("させる|させた|させて|せる|せろ|せよ").expect("static regex pattern is valid"));
     if m.chars().count() < 14 {
         return None;
     }

@@ -88,7 +88,7 @@ impl Review {
                         && self
                             .store
                             .applied
-                            .get(owner(k).unwrap())
+                            .get(owner(k).unwrap_or(""))
                             .is_some_and(|m| m.contains_key(k))
             }) {
                 continue;
@@ -125,7 +125,11 @@ impl Review {
                             std::fs::read(safe_path(&self.opt.root, &path)?)?
                         } else {
                             let rev = if target == Target::Source {
-                                self.opt.pr.as_ref().unwrap().info["headRefOid"].as_str().unwrap()
+                                self.opt
+                                    .pr
+                                    .as_ref()
+                                    .and_then(|pr| pr.info["headRefOid"].as_str())
+                                    .context("missing PR HEAD")?
                             } else {
                                 &self.head
                             };

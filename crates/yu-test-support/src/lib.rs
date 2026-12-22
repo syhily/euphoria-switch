@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 pub mod evidence;
 pub mod synthetic;
 mod synthetic_tables;

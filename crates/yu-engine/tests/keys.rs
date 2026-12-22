@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_engine::keys::KeySource;
 use yu_engine::keys::Sample;
 use yu_engine::keys::ScriptKey;

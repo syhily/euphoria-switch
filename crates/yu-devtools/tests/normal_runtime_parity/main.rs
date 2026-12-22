@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 mod controls;
 mod emergency;
 mod navigation;

@@ -25,9 +25,11 @@ pub struct RouteLine {
     pub nodes: Vec<RouteNode>,
 }
 
-static PC_PIECE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(?:(?:s)?([0-9]+):)?pc([0-9]+)(?:[–~\-](?:pc)?([0-9]+))?$").unwrap());
-static SCENE_RANGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^s?([0-9]+)(?:[–~-]s?([0-9]+))?$").unwrap());
+static PC_PIECE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?:(?:s)?([0-9]+):)?pc([0-9]+)(?:[–~\-](?:pc)?([0-9]+))?$").expect("static regex pattern is valid")
+});
+static SCENE_RANGE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^s?([0-9]+)(?:[–~-]s?([0-9]+))?$").expect("static regex pattern is valid"));
 
 fn clean(s: &str) -> String {
     s.trim().trim_matches('`').trim().to_owned()

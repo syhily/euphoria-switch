@@ -247,7 +247,7 @@ pub(crate) fn overall(result: &ScenarioResult) -> Overall {
     if sorted.is_empty() {
         sorted = result.times.iter().map(|(_, ms)| *ms).collect();
     }
-    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     Overall {
         frames: sorted.len(),
         p50: percentile(&sorted, 0.5),

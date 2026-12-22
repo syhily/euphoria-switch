@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 mod frame_counter;
 mod mouse_keywords;
 mod mouse_parity;

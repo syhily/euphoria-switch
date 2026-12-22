@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -216,10 +218,12 @@ fn compress_bytes_to(out_dir: &Path, name: &str, data: &[u8]) -> PathBuf {
 fn build_native_helpers() {
     println!("cargo:rerun-if-changed=src/native/seh_guard.c");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-        cc::Build::new()
-            .file("src/native/seh_guard.c")
-            .flag("-fms-extensions")
-            .compile("yu_seh_guard");
+        let mut build = cc::Build::new();
+        build.file("src/native/seh_guard.c");
+        if !build.get_compiler().is_like_msvc() {
+            build.flag_if_supported("-fms-extensions");
+        }
+        build.compile("yu_seh_guard");
     }
 }
 
@@ -280,9 +284,6 @@ fn build_av_link_stubs() {
         fs::create_dir_all(&dir).unwrap();
         let c_path = dir.join("stubs.c");
         fs::write(&c_path, src).unwrap();
-        cc::Build::new()
-            .file(&c_path)
-            .cargo_metadata(false)
-            .compile("yu_av_link_stubs");
+        cc::Build::new().file(&c_path).compile("yu_av_link_stubs");
     }
 }

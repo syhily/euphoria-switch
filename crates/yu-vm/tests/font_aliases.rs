@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_format::Codec;
 use yu_format::script::ystb::Segments;
 use yu_vm::BootConfig;

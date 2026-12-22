@@ -28,9 +28,9 @@ pub fn source_path(name: &str) -> String {
 fn files() -> impl Iterator<Item = &'static str> {
     policy()["files"]
         .as_array()
-        .unwrap()
-        .iter()
-        .map(|s| s.as_str().unwrap())
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
 }
 
 pub fn policy() -> &'static Value {
@@ -45,7 +45,8 @@ pub struct Quotation {
     text: String,
 }
 fn numbers(s: &str) -> Vec<u32> {
-    static NUM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"([0-9]+)(?:[–~-]([0-9]+))?").unwrap());
+    static NUM: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"([0-9]+)(?:[–~-]([0-9]+))?").expect("static regex pattern is valid"));
     let mut out = vec![];
     for cap in NUM.captures_iter(s) {
         if let Ok(first) = cap[1].parse::<u32>() {

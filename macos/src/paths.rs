@@ -194,6 +194,7 @@ fn truthy_env(name: &str) -> bool {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::fs;
     use super::is_game_data_dir;

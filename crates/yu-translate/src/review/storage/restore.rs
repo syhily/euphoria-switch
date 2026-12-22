@@ -63,7 +63,9 @@ impl Store {
             "bookError",
             "syncRevision",
         ] {
-            state.as_object_mut().unwrap().remove(k);
+            if let Some(obj) = state.as_object_mut() {
+                obj.remove(k);
+            }
         }
         if let Some(groups) = state.get_mut("choices").and_then(Value::as_object_mut) {
             groups.retain(|_, choices| {

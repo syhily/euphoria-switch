@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use crate::json::JsonError;
 use crate::json::Value;
 use crate::json::utf8_width;
 
@@ -23,16 +24,16 @@ impl<'a> Parser<'a> {
         self.bytes.get(self.at).copied()
     }
 
-    pub(super) fn expect(&mut self, byte: u8) -> Result<(), String> {
+    pub(super) fn expect(&mut self, byte: u8) -> Result<(), JsonError> {
         if self.peek() == Some(byte) {
             self.at += 1;
             Ok(())
         } else {
-            Err(format!("json: expected `{}` at offset {}", byte as char, self.at))
+            Err(format!("json: expected `{}` at offset {}", byte as char, self.at).into())
         }
     }
 
-    pub(super) fn value(&mut self) -> Result<Value, String> {
+    pub(super) fn value(&mut self) -> Result<Value, JsonError> {
         match self.peek() {
             Some(b'{') => self.object(),
             Some(b'[') => self.array(),
@@ -41,20 +42,20 @@ impl<'a> Parser<'a> {
             Some(b'f') => self.literal(b"false", Value::Bool(false)),
             Some(b'n') => self.literal(b"null", Value::Null),
             Some(byte) if byte == b'-' || byte.is_ascii_digit() => self.number(),
-            other => Err(format!("json: unexpected {:?} at offset {}", other, self.at)),
+            other => Err(format!("json: unexpected {:?} at offset {}", other, self.at).into()),
         }
     }
 
-    pub(super) fn literal(&mut self, text: &[u8], value: Value) -> Result<Value, String> {
+    pub(super) fn literal(&mut self, text: &[u8], value: Value) -> Result<Value, JsonError> {
         if self.bytes[self.at..].starts_with(text) {
             self.at += text.len();
             Ok(value)
         } else {
-            Err(format!("json: bad literal at offset {}", self.at))
+            Err(format!("json: bad literal at offset {}", self.at).into())
         }
     }
 
-    pub(super) fn object(&mut self) -> Result<Value, String> {
+    pub(super) fn object(&mut self) -> Result<Value, JsonError> {
         self.expect(b'{')?;
         let mut map = BTreeMap::new();
         self.skip_ws();
@@ -79,12 +80,12 @@ impl<'a> Parser<'a> {
                     self.at += 1;
                     return Ok(Value::Object(map));
                 }
-                _ => return Err(format!("json: expected , or }} at offset {}", self.at)),
+                _ => return Err(format!("json: expected , or }} at offset {}", self.at).into()),
             }
         }
     }
 
-    pub(super) fn array(&mut self) -> Result<Value, String> {
+    pub(super) fn array(&mut self) -> Result<Value, JsonError> {
         self.expect(b'[')?;
         let mut items = Vec::new();
         self.skip_ws();
@@ -104,21 +105,21 @@ impl<'a> Parser<'a> {
                     self.at += 1;
                     return Ok(Value::Array(items));
                 }
-                _ => return Err(format!("json: expected , or ] at offset {}", self.at)),
+                _ => return Err(format!("json: expected , or ] at offset {}", self.at).into()),
             }
         }
     }
 
-    pub(super) fn string(&mut self) -> Result<String, String> {
+    pub(super) fn string(&mut self) -> Result<String, JsonError> {
         self.expect(b'"')?;
         let mut out = String::new();
         loop {
-            let byte = self.peek().ok_or_else(|| "json: unterminated string".to_string())?;
+            let byte = self.peek().ok_or_else(|| JsonError::new("json: unterminated string"))?;
             self.at += 1;
             match byte {
                 b'"' => return Ok(out),
                 b'\\' => {
-                    let escape = self.peek().ok_or_else(|| "json: unterminated escape".to_string())?;
+                    let escape = self.peek().ok_or_else(|| JsonError::new("json: unterminated escape"))?;
                     self.at += 1;
                     match escape {
                         b'"' => out.push('"'),
@@ -150,16 +151,16 @@ impl<'a> Parser<'a> {
                                 out.push(char::from_u32(code as u32).unwrap_or('\u{FFFD}'));
                             }
                         }
-                        other => return Err(format!("json: bad escape `\\{}`", other as char)),
+                        other => return Err(format!("json: bad escape `\\{}`", other as char).into()),
                     }
                 }
-                byte if byte < 0x20 => return Err(format!("json: control byte {byte:#x} in string")),
+                byte if byte < 0x20 => return Err(format!("json: control byte {byte:#x} in string").into()),
                 _ => {
                     let start = self.at - 1;
                     let width = utf8_width(byte);
                     let end = (start + width).min(self.bytes.len());
-                    let text =
-                        std::str::from_utf8(&self.bytes[start..end]).map_err(|_| "json: invalid UTF-8".to_string())?;
+                    let text = std::str::from_utf8(&self.bytes[start..end])
+                        .map_err(|_| JsonError::new("json: invalid UTF-8".to_string()))?;
                     out.push_str(text);
                     self.at = end;
                 }
@@ -167,18 +168,18 @@ impl<'a> Parser<'a> {
         }
     }
 
-    pub(super) fn hex4(&mut self) -> Result<u16, String> {
+    pub(super) fn hex4(&mut self) -> Result<u16, JsonError> {
         if self.at + 4 > self.bytes.len() {
-            return Err("json: truncated \\u escape".to_string());
+            return Err("json: truncated \\u escape".to_string().into());
         }
-        let text =
-            std::str::from_utf8(&self.bytes[self.at..self.at + 4]).map_err(|_| "json: bad \\u escape".to_string())?;
-        let value = u16::from_str_radix(text, 16).map_err(|_| "json: bad \\u escape".to_string())?;
+        let text = std::str::from_utf8(&self.bytes[self.at..self.at + 4])
+            .map_err(|_| JsonError::new("json: bad \\u escape".to_string()))?;
+        let value = u16::from_str_radix(text, 16).map_err(|_| JsonError::new("json: bad \\u escape".to_string()))?;
         self.at += 4;
         Ok(value)
     }
 
-    pub(super) fn number(&mut self) -> Result<Value, String> {
+    pub(super) fn number(&mut self) -> Result<Value, JsonError> {
         let start = self.at;
         if self.peek() == Some(b'-') {
             self.at += 1;
@@ -201,9 +202,10 @@ impl<'a> Parser<'a> {
                 self.at += 1;
             }
         }
-        let text = std::str::from_utf8(&self.bytes[start..self.at]).map_err(|_| "json: bad number".to_string())?;
+        let text = std::str::from_utf8(&self.bytes[start..self.at])
+            .map_err(|_| JsonError::new("json: bad number".to_string()))?;
         text.parse::<f64>()
             .map(Value::Number)
-            .map_err(|_| format!("json: bad number `{text}`"))
+            .map_err(|_| JsonError::new(format!("json: bad number `{text}`")))
     }
 }

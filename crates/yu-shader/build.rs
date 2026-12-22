@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+#[allow(clippy::unwrap_used)]
 fn main() {
     if std::env::var_os("CARGO_FEATURE_COMPILER").is_none() {
         return;

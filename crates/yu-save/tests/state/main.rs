@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 mod dno;
 mod fileact;
 mod image_block;

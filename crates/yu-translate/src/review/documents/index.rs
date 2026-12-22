@@ -116,7 +116,9 @@ impl Index {
                     sources.insert(source_path(name), raw);
                 }
             }
-            let style = sources.remove("docs/translate/style-guide.md").unwrap();
+            let Some(style) = sources.remove("docs/translate/style-guide.md") else {
+                bail!("historical style guide is missing");
+            };
             let (voices, checks) = style
                 .split_once("## 机械检查契约")
                 .context("historical version is missing mechanical check contract")?;
@@ -153,7 +155,10 @@ impl Index {
         index.contract.parse(raw)?;
         for (id, spec) in index.contract.specs() {
             if let Some(raw) = contract {
-                let n = spec.doc.split_once(":L").unwrap().1.parse::<usize>()?;
+                let Some((_, line_part)) = spec.doc.split_once(":L") else {
+                    continue;
+                };
+                let n = line_part.parse::<usize>()?;
                 if let Some(line) = raw.lines().nth(n - 1) {
                     index.docs.insert(
                         spec.doc.clone(),
@@ -185,7 +190,9 @@ impl Index {
     }
     pub fn metadata(&self) -> Value {
         let mut data = policy().clone();
-        let map = data.as_object_mut().unwrap();
+        let Some(map) = data.as_object_mut() else {
+            return data;
+        };
         map.insert("sources".into(), json!(self.sources));
         for k in ["rules", "files"] {
             map.remove(k);

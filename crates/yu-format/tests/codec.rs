@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_format::code;
 use yu_format::codec::Codec;
 use yu_format::codec::auto;

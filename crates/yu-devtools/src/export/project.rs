@@ -125,7 +125,13 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
                 continue;
             };
 
-            if u32::from_le_bytes(window.bytes[4..8].try_into().unwrap()) == 0 {
+            if window
+                .bytes
+                .get(4..8)
+                .and_then(|b| b.try_into().ok())
+                .map(u32::from_le_bytes)
+                == Some(0)
+            {
                 continue;
             }
             let Some(payload) = window_payload(&window.bytes, &segs.args_data) else {

@@ -115,6 +115,7 @@ impl Index {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     #[test]
     fn parses_single_scene_scopes_and_ranges() {

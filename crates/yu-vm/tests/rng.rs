@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_test_support::evidence;
 use yu_vm::rng::Mt19937;
 

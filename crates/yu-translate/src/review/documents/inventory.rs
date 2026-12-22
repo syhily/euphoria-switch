@@ -60,7 +60,7 @@ impl Index {
                     "人物线|顺序|区间|衔接与审校说明" => format!("人物线 {} #{}", c[0], c[1]),
                     "绑定 ID|核对要求" | "审次 ID|标题|审校要点" => continue,
                     "在 Review 里|看什么" | "分段|场号|定位" => continue,
-                    _ => format!("{} {}", header.split('|').next().unwrap(), c[0]),
+                    _ => format!("{} {}", header.split('|').next().unwrap_or(""), c[0]),
                 };
                 add(id, c.join(" | "));
             }
@@ -102,7 +102,7 @@ impl Inventory {
                 _ => 0,
             };
             let weakened = old.len() > new.len()
-                || match key.split_whitespace().next().unwrap() {
+                || match key.split_whitespace().next().unwrap_or("") {
                     "检测器" | "词条" => old.iter().map(level).max() > new.iter().map(level).max(),
                     "语境" | "豁免" | "限定" => old
                         .iter()

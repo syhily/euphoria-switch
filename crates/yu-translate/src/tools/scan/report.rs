@@ -118,7 +118,7 @@ impl Report {
             }
             self.signals[signal] += 1;
             *self.scenes.entry((origin.into(), sid)).or_default() += 1;
-            let distance = d.map_or_else(|| json!(""), |n| json!(format!("{n:.3}").parse::<f64>().unwrap()));
+            let distance = d.map_or_else(|| json!(""), |n| json!((n * 1000.0).round() / 1000.0));
             self.rows.push(json!({
                 "key": key(r), "origin": origin, "signal": SIGNALS[signal], "cats": cats.join("+"),
                 "d": distance, "hints": hints, "jp": j, "mt": m, "hu": h
@@ -134,11 +134,11 @@ impl Report {
             self.rows.len()
         );
         for (c, (n, _)) in self.cats.ranked() {
-            writeln!(out, "- {c}: {n}").unwrap();
+            let _ = writeln!(out, "- {c}: {n}");
         }
         out.push_str("\n## By marker (top 30)\n\n```\n");
         for (pat, (n, _)) in self.patterns.ranked().into_iter().take(30) {
-            writeln!(
+            let _ = writeln!(
                 out,
                 "  {pat}\t{n}{}",
                 if *n > 200 {
@@ -146,8 +146,7 @@ impl Report {
                 } else {
                     ""
                 }
-            )
-            .unwrap();
+            );
         }
         out.push_str("```\n");
         out
@@ -166,8 +165,8 @@ impl Report {
             };
             let hint = r["hints"]
                 .as_array()
-                .unwrap()
-                .iter()
+                .into_iter()
+                .flatten()
                 .filter_map(Value::as_str)
                 .collect::<Vec<_>>()
                 .join(" | ");

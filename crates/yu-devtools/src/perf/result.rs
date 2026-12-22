@@ -244,7 +244,12 @@ impl ScenarioResult {
             position,
             op_summary,
         });
-        list.sort_by(|a, b| b.report.ms.partial_cmp(&a.report.ms).unwrap());
+        list.sort_by(|a, b| {
+            b.report
+                .ms
+                .partial_cmp(&a.report.ms)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         list.truncate(TOP);
     }
 }
