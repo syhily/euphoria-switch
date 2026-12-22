@@ -120,8 +120,15 @@ fn main() {
     }
     codegen.push_str("];\n");
 
+    let dxc_arch_dir = match std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
+        Ok("aarch64") => "arm64",
+        _ => "x64",
+    };
     for (sym, fname) in [("DXCOMPILER_DLL_Z", "dxcompiler.dll"), ("DXIL_DLL_Z", "dxil.dll")] {
-        let path = root.join("target/windows-build/dxc-win-v1.8.2502/bin/x64").join(fname);
+        let path = root
+            .join("target/windows-build/dxc-win-v1.8.2502/bin")
+            .join(dxc_arch_dir)
+            .join(fname);
         if path.is_file() {
             println!("cargo:rerun-if-changed={}", path.display());
             let z = compress_to(&out_dir, sym, &path);

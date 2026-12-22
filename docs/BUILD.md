@@ -6,9 +6,15 @@
 | --- | --- |
 | `./tools/build/build-switch.sh` | Builds the `euphoria-switch-devkit` Docker image and runs the Switch build and NSP packaging inside it. |
 | `./tools/build/build-switch.sh --in-container` | Runs the build and packaging directly in a devkitPro shell (skips the Docker wrapper). Extra args after this are forwarded to `cargo build`. |
-| `./tools/build/build-windows.sh` | Cross-builds the Windows host from `windows/` and packages `dist/windows/`. |
+| `./tools/build/build-windows.sh` | Cross-builds the Windows host from `windows/` and packages `dist/windows/` (x86_64 by default; pass `--arch arm64` for Windows on ARM). |
 | `./tools/build/build-macos.sh` | Builds the Universal macOS binary and `.app` bundle from `macos/`. |
 | `./tools/build/review.sh` | Builds `yu-translate` into `target/fast/` when stale and runs `yu-translate review` (localization review). |
+
+`build-windows.sh` accepts `--arch x86_64` (default, `x86_64-pc-windows-gnu` with zig/lld) or `--arch arm64`
+(`aarch64-pc-windows-gnullvm` with zig/lld). The arm64 package is written to
+`dist/windows/Euphoria-arm64/` and `dist/windows/Euphoria-<version>-Windows-arm64.zip`, bundles the
+ARM64 `dxcompiler.dll` / `dxil.dll` from the official Microsoft DirectXShaderCompiler release, and reuses
+the same precompiled DXIL shader modules as x86_64.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |

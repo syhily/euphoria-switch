@@ -12,7 +12,9 @@ use crate::window::WinWindow;
 
 include!(concat!(env!("OUT_DIR"), "/embedded_assets.rs"));
 
-const DXC_STAMP: &str = "dxc-1.8.2502-v2";
+fn dxc_stamp() -> String {
+    format!("dxc-1.8.2502-{}", std::env::consts::ARCH)
+}
 
 fn is_software_adapter(info: &wgpu::AdapterInfo) -> bool {
     if info.device_type == wgpu::DeviceType::Cpu {
@@ -56,12 +58,13 @@ pub(crate) fn dxc_path(dirs: &HostDirs) -> Result<std::path::PathBuf, String> {
         return res.clone();
     }
     let res = (|| -> Result<std::path::PathBuf, String> {
-        let dir = dirs.support_dir.join("d3d");
+        let dir = dirs.support_dir.join(format!("d3d-{}", std::env::consts::ARCH));
         fs::create_dir_all(&dir).map_err(|e| format!("create d3d cache dir failed: {e}"))?;
         let dxc_path = dir.join("dxcompiler.dll");
         let dxil_path = dir.join("dxil.dll");
         let stamp_path = dir.join(".stamp");
-        let stamp_ok = fs::read_to_string(&stamp_path).ok().as_deref() == Some(DXC_STAMP)
+        let stamp = dxc_stamp();
+        let stamp_ok = fs::read_to_string(&stamp_path).ok().as_deref() == Some(stamp.as_str())
             && dxc_path.is_file()
             && dxil_path.is_file();
         if !stamp_ok {
@@ -69,7 +72,7 @@ pub(crate) fn dxc_path(dirs: &HostDirs) -> Result<std::path::PathBuf, String> {
             let dxc_bytes = decompress_z(DXCOMPILER_DLL_Z)?;
             fs::write(&dxil_path, &dxil_bytes).map_err(|e| format!("write dxil.dll failed: {e}"))?;
             fs::write(&dxc_path, &dxc_bytes).map_err(|e| format!("write dxcompiler.dll failed: {e}"))?;
-            fs::write(&stamp_path, DXC_STAMP).map_err(|e| format!("write d3d stamp failed: {e}"))?;
+            fs::write(&stamp_path, &stamp).map_err(|e| format!("write d3d stamp failed: {e}"))?;
         }
         preload_dll(&dxil_path)?;
         preload_dll(&dxc_path)?;

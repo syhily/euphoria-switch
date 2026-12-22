@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import subprocess
 import sys
 
@@ -21,5 +22,8 @@ for a in sys.argv[1:]:
     out.append(a)
 
 out.extend(["-lunwind"])
+shim_obj = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sincos_shim.o")
+if os.path.isfile(shim_obj):
+    out.append(shim_obj)
 
 sys.exit(subprocess.run(out).returncode)
