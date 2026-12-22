@@ -240,6 +240,8 @@ impl Engine {
         self.pressed_for.clear();
         self.deferred_release.clear();
         self.pulses.clear();
+        self.released_for_next.clear();
+        self.repressed_for_next.clear();
         self.cursor = (0, 0);
         self.frame = 0;
         self.main_finished = false;
@@ -268,7 +270,7 @@ impl Engine {
         let mut restart_opts = self.opts.clone();
         restart_opts.with_icon = false;
         let BootBundle {
-            vm,
+            mut vm,
             state,
             sound,
             save_host,
@@ -277,6 +279,7 @@ impl Engine {
             display,
             ..
         } = boot(&self.project, &restart_opts)?;
+        crate::engine::font::apply_default_font_script_aliases(&mut vm, &restart_opts);
         {
             let mut ct = self.command_text.borrow_mut();
             ct.set_tunnel(display.tunnel);

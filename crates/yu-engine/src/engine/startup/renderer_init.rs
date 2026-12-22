@@ -134,7 +134,7 @@ pub(crate) fn init_renderer_and_fonts(
     if opts.host_fonts_only {
         let families = renderer.font_families();
         let default_name = renderer.host_default_cp932().or_else(|| families.first().cloned());
-        let engine_families = families.clone();
+        let engine_families = Vec::new();
         let mut state = state.borrow_mut();
         state.set_font_families(families);
         state.set_font_selection_meta(default_name, engine_families);

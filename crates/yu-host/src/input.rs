@@ -115,7 +115,7 @@ pub struct HostInputBuffer {
     pub mouse_moved: bool,
     pub key_states: std::collections::BTreeMap<String, bool>,
     pub pulses: std::collections::VecDeque<String>,
-    dirty_keys: Vec<String>,
+    pending_keys: std::collections::VecDeque<(String, bool)>,
 }
 
 impl HostInputBuffer {
@@ -140,7 +140,7 @@ impl HostInputBuffer {
     pub fn update_key_state(&mut self, name: &str, down: bool) {
         let prev = self.key_states.insert(name.to_string(), down);
         if prev != Some(down) {
-            self.mark_dirty(name);
+            self.pending_keys.push_back((name.to_string(), down));
         }
     }
 
@@ -148,13 +148,7 @@ impl HostInputBuffer {
         let prev = self.key_states.get(name).copied().unwrap_or(false);
         if prev != down || (down && !repeat) {
             self.key_states.insert(name.to_string(), down);
-            self.mark_dirty(name);
-        }
-    }
-
-    fn mark_dirty(&mut self, name: &str) {
-        if !self.dirty_keys.iter().any(|k| k == name) {
-            self.dirty_keys.push(name.to_string());
+            self.pending_keys.push_back((name.to_string(), down));
         }
     }
 
@@ -170,10 +164,17 @@ impl HostInputBuffer {
     }
 
     pub fn release_all_held(&mut self, engine: &mut yu_engine::engine::Engine) {
-        self.dirty_keys.clear();
-        let names: Vec<String> = self.key_states.keys().cloned().collect();
-        for name in names {
-            engine.set_input(&name, false);
+        while let Some((name, down)) = self.pending_keys.pop_front() {
+            engine.set_input(&name, down);
+        }
+        let mut released = std::collections::BTreeSet::new();
+        for name in self.key_states.keys() {
+            released.insert(name.clone());
+        }
+        for name in &released {
+            engine.set_input(name, false);
+        }
+        for name in released {
             self.key_states.insert(name, false);
         }
         engine.set_input("MOUSE_L", false);
@@ -184,12 +185,8 @@ impl HostInputBuffer {
     }
 
     pub fn flush(&mut self, engine: &mut yu_engine::engine::Engine) {
-        if !self.dirty_keys.is_empty() {
-            let dirty = std::mem::take(&mut self.dirty_keys);
-            for name in dirty {
-                let down = self.key_states.get(&name).copied().unwrap_or(false);
-                engine.set_input(&name, down);
-            }
+        while let Some((name, down)) = self.pending_keys.pop_front() {
+            engine.set_input(&name, down);
         }
         for pulse in self.pulses.drain(..) {
             engine.pulse_input(&pulse);

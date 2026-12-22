@@ -4,7 +4,6 @@ use std::sync::Arc;
 use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;
-use yu_engine::engine::FontChoice;
 use yu_engine::project::Project;
 
 #[derive(Clone, Default)]
@@ -102,11 +101,7 @@ pub fn create_engine_configured(
         ..yu_render::core::RenderTuning::default()
     };
     let font_bytes = config.font_bytes.clone();
-    let font = if font_bytes.is_empty() {
-        FontChoice::Script
-    } else {
-        FontChoice::HostFont(0)
-    };
+    let font = yu_engine::engine::preferred_host_font_choice(&font_bytes);
     let sys_root = data_root;
     let app_root = save_root;
     let options = EngineOptions {

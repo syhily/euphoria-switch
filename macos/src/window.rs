@@ -1,5 +1,4 @@
 use objc2::AnyThread;
-use objc2::DefinedClass;
 use objc2::MainThreadMarker;
 use objc2::MainThreadOnly;
 use objc2::msg_send;
@@ -105,6 +104,7 @@ pub use crate::menu::TrayMenuTarget;
 pub struct MacWindow {
     pub(crate) mtm: MainThreadMarker,
     pub(crate) window: Retained<NSWindow>,
+    #[allow(dead_code)]
     delegate: Retained<crate::window_delegate::WindowDelegate>,
     #[allow(dead_code)]
     app_delegate: Retained<crate::window_delegate::AppDelegate>,
@@ -557,60 +557,6 @@ impl MacWindow {
             if !self.translate_event(&event) {
                 app.sendEvent(&event);
             }
-        }
-
-        let (close, fullscreen, minimize, zoom, reset_size) = {
-            let mut flags = self.delegate.ivars().lock().unwrap_or_else(|e| e.into_inner());
-            let out = (
-                flags.close_requested,
-                flags.fullscreen_requested,
-                flags.minimize_requested,
-                flags.zoom_requested,
-                flags.reset_size_requested,
-            );
-            flags.close_requested = false;
-            flags.fullscreen_requested = false;
-            flags.minimize_requested = false;
-            flags.zoom_requested = false;
-            flags.reset_size_requested = false;
-            out
-        };
-        if close {
-            push_event(RawInputEvent::Quit);
-        }
-        if fullscreen {
-            push_event(RawInputEvent::FullscreenToggle);
-        }
-        if minimize {
-            push_event(RawInputEvent::HostMinimizeButton);
-        }
-        if zoom {
-            push_event(RawInputEvent::HostZoomToggle);
-        }
-        if reset_size {
-            push_event(RawInputEvent::ResetWindowSize);
-        }
-
-        let (min_ev, fs_ev, focus_ev) = {
-            let mut flags = self.delegate.ivars().lock().unwrap_or_else(|e| e.into_inner());
-            (
-                flags.minimized_event.take(),
-                flags.fullscreen_event.take(),
-                flags.focus_event.take(),
-            )
-        };
-        if let Some(m) = min_ev {
-            push_event(RawInputEvent::MinimizedChanged(m));
-        }
-        if let Some(f) = fs_ev {
-            push_event(RawInputEvent::FullscreenChanged(f));
-        }
-        if let Some(f) = focus_ev {
-            push_event(if f {
-                RawInputEvent::FocusGained
-            } else {
-                RawInputEvent::FocusLost
-            });
         }
     }
 

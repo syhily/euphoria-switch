@@ -170,6 +170,12 @@ impl InputState {
                 down.insert(code);
             }
         }
+        let mut repressed = DownSet::default();
+        for name in now.repressed.iter() {
+            if let Some(code) = self.resolve_button_code(name) {
+                repressed.insert(code);
+            }
+        }
 
         let any_down = self
             .counters
@@ -188,6 +194,9 @@ impl InputState {
             };
             if !allowed {
                 continue;
+            }
+            if repressed.contains(*code) {
+                counter.down = false;
             }
             let pressed = if *code == 0 { any_down } else { down.contains(*code) };
             let rising = pressed && !counter.down;

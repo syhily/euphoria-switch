@@ -29,7 +29,7 @@ use crate::window::WinWindow;
 include!(concat!(env!("OUT_DIR"), "/embedded_assets.rs"));
 
 pub const WINDOW_TITLE: &str = "Euphoria HD";
-const FONT_NAMES: [&str; 3] = ["MiSans VF", "OPPO Sans 4.0", "OPPO Serif SC"];
+const DEFAULT_FONT_FAMILY_FALLBACK: &str = yu_engine::engine::DEFAULT_HOST_FONT_FAMILY;
 const DXC_STAMP: &str = "dxc-1.8.2502-v2";
 
 #[derive(Debug, Clone, Default)]
@@ -83,10 +83,16 @@ fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<Engine, Str
     }
 
     let patch = PatchSelection::parse("tunnel")?;
-    let primary_family = yu_font::families_from_bytes(&fonts[0])
-        .into_iter()
-        .next()
-        .unwrap_or_else(|| FONT_NAMES[0].to_string());
+    let font = match yu_engine::engine::preferred_host_font_choice(&fonts) {
+        FontChoice::HostFont(index) => {
+            let primary_family = yu_font::families_from_bytes(&fonts[index])
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| DEFAULT_FONT_FAMILY_FALLBACK.to_string());
+            FontChoice::Family(primary_family)
+        }
+        other => other,
+    };
 
     let sys_root = dirs.data_root.clone();
     let mut tuning = yu_render::core::RenderTuning {
@@ -115,7 +121,7 @@ fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<Engine, Str
         gpu_backend: yu_render::wgpu::GpuBackend::Auto,
         gpu_context: gpu.cloned(),
         font_bytes: fonts,
-        font: FontChoice::Family(primary_family),
+        font,
         font_lock: false,
         host_fonts_only: true,
         warm_text: true,

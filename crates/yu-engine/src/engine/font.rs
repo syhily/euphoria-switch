@@ -93,6 +93,43 @@ pub fn apply_patch_font(opts: &mut EngineOptions, font: &crate::patch::PatchFont
     Ok(())
 }
 
+pub const DEFAULT_HOST_FONT_FAMILY: &str = "OPPO Sans 4.0";
+
+pub fn preferred_host_font_choice(font_bytes: &[std::sync::Arc<Vec<u8>>]) -> FontChoice {
+    if font_bytes.is_empty() {
+        return FontChoice::Script;
+    }
+    for (index, bytes) in font_bytes.iter().enumerate() {
+        let matches = yu_font::families_from_bytes(bytes)
+            .iter()
+            .any(|family| same_font_family(family, DEFAULT_HOST_FONT_FAMILY));
+        if matches {
+            return FontChoice::HostFont(index);
+        }
+    }
+    FontChoice::HostFont(0)
+}
+
+pub(crate) fn apply_default_font_script_aliases(vm: &mut yu_vm::Vm, opts: &EngineOptions) {
+    let Some(family) = host_font_family(opts) else {
+        return;
+    };
+    let mut aliases: Vec<&str> = yu_font::ENGINE_DEFAULT_FAMILIES.to_vec();
+    aliases.extend(["MS Gothic", "MS PGothic", "MS Mincho", "MS PMincho"]);
+    match vm.apply_default_font_aliases(&family, &aliases) {
+        Ok(count) if count > 0 => {
+            log::info!(
+                target: "yu-font",
+                "[font] script default-font name aliases mapped to \"{family}\" ({count} literals)"
+            );
+        }
+        Ok(_) => {}
+        Err(error) => {
+            log::warn!(target: "yu-font", "[font] {error}; script default-font name aliases left unchanged");
+        }
+    }
+}
+
 pub(super) fn host_font_family(opts: &EngineOptions) -> Option<String> {
     match &opts.font {
         FontChoice::Script => None,

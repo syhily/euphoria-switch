@@ -25,14 +25,6 @@ use crate::window::RawInputEvent;
 #[derive(Default)]
 pub struct DelegateFlags {
     pub mouse_inside: bool,
-    pub close_requested: bool,
-    pub fullscreen_requested: bool,
-    pub minimize_requested: bool,
-    pub zoom_requested: bool,
-    pub reset_size_requested: bool,
-    pub minimized_event: Option<bool>,
-    pub fullscreen_event: Option<bool>,
-    pub focus_event: Option<bool>,
 }
 
 thread_local! {
@@ -111,101 +103,68 @@ define_class!(
                 window.setContentSize(NSSize::new(size.0, size.1));
                 window.center();
             }
-            self.ivars()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .reset_size_requested = true;
+            push_event(RawInputEvent::ResetWindowSize);
         }
 
         #[unsafe(method(hostMinimizeClicked:))]
         fn host_minimize_clicked(&self, _sender: &AnyObject) {
-            self.ivars()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .minimize_requested = true;
+            push_event(RawInputEvent::HostMinimizeButton);
         }
 
         #[unsafe(method(hostZoomClicked:))]
         fn host_zoom_clicked(&self, _sender: &AnyObject) {
-            self.ivars()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .zoom_requested = true;
+            push_event(RawInputEvent::HostZoomToggle);
         }
     }
 
     unsafe impl NSWindowDelegate for WindowDelegate {
         #[unsafe(method(windowShouldClose:))]
         fn window_should_close(&self, _sender: &NSWindow) -> bool {
-            self.ivars().lock().unwrap_or_else(|e| e.into_inner()).close_requested = true;
+            push_event(RawInputEvent::Quit);
             false
         }
 
         #[unsafe(method(windowShouldZoom:toFrame:))]
         fn window_should_zoom(&self, _window: &NSWindow, _new_frame: NSRect) -> bool {
-            self.ivars()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .fullscreen_requested = true;
+            push_event(RawInputEvent::FullscreenToggle);
             false
         }
 
         #[unsafe(method(windowDidMiniaturize:))]
         fn window_did_miniaturize(&self, _notification: &NSNotification) {
-            self.ivars()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .minimized_event = Some(true);
+            push_event(RawInputEvent::MinimizedChanged(true));
         }
 
         #[unsafe(method(windowDidDeminiaturize:))]
         fn window_did_deminiaturize(&self, _notification: &NSNotification) {
-            self.ivars()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .minimized_event = Some(false);
+            push_event(RawInputEvent::MinimizedChanged(false));
         }
 
         #[unsafe(method(windowDidEnterFullScreen:))]
         fn window_did_enter_fullscreen(&self, _notification: &NSNotification) {
-            self.ivars()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .fullscreen_event = Some(true);
+            push_event(RawInputEvent::FullscreenChanged(true));
         }
 
         #[unsafe(method(windowDidExitFullScreen:))]
         fn window_did_exit_fullscreen(&self, _notification: &NSNotification) {
-            self.ivars()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .fullscreen_event = Some(false);
+            push_event(RawInputEvent::FullscreenChanged(false));
         }
 
         #[unsafe(method(windowDidBecomeKey:))]
         fn window_did_become_key(&self, _notification: &NSNotification) {
-            self.ivars()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .focus_event = Some(true);
+            push_event(RawInputEvent::FocusGained);
         }
 
         #[unsafe(method(windowDidResignKey:))]
         fn window_did_resign_key(&self, _notification: &NSNotification) {
-            self.ivars()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .focus_event = Some(false);
+            push_event(RawInputEvent::FocusLost);
         }
     }
 );
 
 impl WindowDelegate {
     pub(crate) fn new(mtm: MainThreadMarker) -> Retained<Self> {
-        let flags = DelegateFlags {
-            mouse_inside: true,
-            ..DelegateFlags::default()
-        };
+        let flags = DelegateFlags { mouse_inside: true };
         let this = Self::alloc(mtm).set_ivars(Mutex::new(flags));
         // SAFETY: NSObject init selector is valid on the allocated receiver and matches the superclass ABI.
         unsafe { msg_send![super(this), init] }

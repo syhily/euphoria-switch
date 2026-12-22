@@ -64,6 +64,7 @@ pub fn pad_button_code(pad: i64, button: i64) -> i64 {
 pub struct InputFrame {
     pub pressed: BTreeSet<ButtonName>,
     pub pulses: BTreeSet<ButtonName>,
+    pub repressed: BTreeSet<ButtonName>,
 
     pub cursor: (i64, i64),
 }
@@ -73,8 +74,14 @@ impl InputFrame {
         Self {
             pressed: pressed.into_iter().map(Into::into).collect(),
             pulses: BTreeSet::new(),
+            repressed: BTreeSet::new(),
             cursor: (0, 0),
         }
+    }
+
+    pub fn with_repressed(mut self, button: impl Into<ButtonName>) -> Self {
+        self.repressed.insert(button.into());
+        self
     }
 
     pub fn with_cursor(mut self, x: i64, y: i64) -> Self {

@@ -65,6 +65,7 @@ impl Engine {
                 display: &display,
             },
         )?;
+        crate::engine::font::apply_default_font_script_aliases(&mut vm, &opts);
         let command_text = Rc::new(RefCell::new(yu_render::core::TextComposer::new()));
         {
             let mut ct = command_text.borrow_mut();
@@ -125,6 +126,8 @@ impl Engine {
             pressed_for: std::collections::BTreeMap::new(),
             deferred_release: BTreeSet::new(),
             pulses: BTreeSet::new(),
+            released_for_next: BTreeSet::new(),
+            repressed_for_next: BTreeSet::new(),
             cursor: (0, 0),
             last_frame: None,
             last_surface: None,

@@ -109,6 +109,7 @@ pub use decode::take_skip_flag;
 mod access;
 mod boot;
 mod events;
+mod font_literals;
 mod hosts;
 mod profile;
 mod profiler;

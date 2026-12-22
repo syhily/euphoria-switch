@@ -9,19 +9,26 @@ impl Engine {
     pub fn set_input(&mut self, button: &str, pressed: bool) {
         if pressed {
             self.deferred_release.remove(button);
+            if self.released_for_next.remove(button) {
+                self.repressed_for_next.insert(button.to_string());
+            }
             if self.held.insert(button.to_string()) {
                 self.pressed_for
                     .insert(button.to_string(), self.frame.saturating_add(1));
             }
-        } else if let Some(at) = self.pressed_for.get(button).copied() {
-            if at >= self.frame.saturating_add(1) {
-                self.deferred_release.insert(button.to_string());
-                return;
-            }
-            self.held.remove(button);
-            self.pressed_for.remove(button);
         } else {
-            self.held.remove(button);
+            self.released_for_next.insert(button.to_string());
+            self.repressed_for_next.remove(button);
+            if let Some(at) = self.pressed_for.get(button).copied() {
+                if at >= self.frame.saturating_add(1) {
+                    self.deferred_release.insert(button.to_string());
+                    return;
+                }
+                self.held.remove(button);
+                self.pressed_for.remove(button);
+            } else {
+                self.held.remove(button);
+            }
         }
         self.sync_input();
     }
@@ -48,12 +55,17 @@ impl Engine {
         self.vm.as_ref().map(|vm| vm.input().counter_code(code))
     }
 
+    pub fn input_count(&self, button: &str) -> Option<i64> {
+        self.vm.as_ref().map(|vm| vm.input().count(button))
+    }
+
     pub(super) fn sync_input(&mut self) {
-        write_input_timeline(
+        write_input_timeline_inner(
             &mut self.timeline,
             self.frame.saturating_add(1),
             &self.held,
             &self.pulses,
+            &self.repressed_for_next,
             self.cursor,
         );
     }
@@ -66,8 +78,20 @@ pub fn write_input_timeline(
     pulses: &BTreeSet<String>,
     cursor: (i64, i64),
 ) {
+    write_input_timeline_inner(timeline, next, held, pulses, &BTreeSet::new(), cursor);
+}
+
+fn write_input_timeline_inner(
+    timeline: &mut InputTimeline,
+    next: u64,
+    held: &BTreeSet<String>,
+    pulses: &BTreeSet<String>,
+    repressed: &BTreeSet<String>,
+    cursor: (i64, i64),
+) {
     let mut frame = InputFrame::new(held.iter().cloned()).with_cursor(cursor.0, cursor.1);
     frame.pulses.extend(pulses.iter().cloned());
+    frame.repressed.extend(repressed.iter().cloned());
     timeline.set(next, frame);
 }
 

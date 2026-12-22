@@ -50,6 +50,18 @@ pub enum RawInputEvent {
 
 pub const IDM_RESET_WINDOW_SIZE: u32 = 0x7531;
 
+pub fn mouse_button_for_message(msg: u32) -> Option<(&'static str, bool)> {
+    match msg {
+        WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => Some(("MOUSE_L", true)),
+        WM_LBUTTONUP => Some(("MOUSE_L", false)),
+        WM_RBUTTONDOWN | WM_RBUTTONDBLCLK => Some(("MOUSE_R", true)),
+        WM_RBUTTONUP => Some(("MOUSE_R", false)),
+        WM_MBUTTONDOWN | WM_MBUTTONDBLCLK => Some(("MOUSE_M", true)),
+        WM_MBUTTONUP => Some(("MOUSE_M", false)),
+        _ => None,
+    }
+}
+
 pub fn logical_from_physical(px: u32, dpi: u32) -> u32 {
     let dpi = if dpi < 96 { 96 } else { dpi } as u64;
     ((u64::from(px) * 96 + dpi / 2) / dpi).max(1) as u32
@@ -266,9 +278,17 @@ pub(crate) unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPAR
         }
         WM_KILLFOCUS => {
             let next_focus = wparam as HWND;
-            // SAFETY: next_focus is checked non-null and IsWindow safely tests whether the HWND is a live window.
-            let same_app = !next_focus.is_null() && unsafe { IsWindow(next_focus) != 0 };
-            if !same_app {
+            // SAFETY: next_focus is null-checked and pid points to a valid stack u32 for GetWindowThreadProcessId.
+            let same_process = unsafe {
+                if next_focus.is_null() {
+                    false
+                } else {
+                    let mut pid = 0u32;
+                    GetWindowThreadProcessId(next_focus, &mut pid);
+                    pid != 0 && pid == windows_sys::Win32::System::Threading::GetCurrentProcessId()
+                }
+            };
+            if !same_process {
                 push_event(RawInputEvent::FocusLost);
             }
             return 0;
@@ -312,9 +332,8 @@ pub(crate) unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPAR
             return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
         }
         WM_CANCELMODE => {
-            push_event(RawInputEvent::FocusLost);
             // SAFETY: hwnd, msg, wparam, and lparam are the unmodified parameters forwarded by Windows to this window
-            // procedure.
+            // procedure. Cancel-mode enters modal UI (menus, dialogs) without losing window focus.
             return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
         }
         WM_CHAR => return 0,
@@ -344,16 +363,12 @@ pub(crate) unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPAR
             });
             return 0;
         }
-        WM_LBUTTONDOWN | WM_LBUTTONUP | WM_RBUTTONDOWN | WM_RBUTTONUP | WM_MBUTTONDOWN | WM_MBUTTONUP => {
+        WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONUP | WM_RBUTTONDBLCLK
+        | WM_MBUTTONDOWN | WM_MBUTTONUP | WM_MBUTTONDBLCLK => {
             let x = (lparam & 0xffff) as i16 as i32;
             let y = ((lparam >> 16) & 0xffff) as i16 as i32;
-            let (button, down) = match msg {
-                WM_LBUTTONDOWN => ("MOUSE_L", true),
-                WM_LBUTTONUP => ("MOUSE_L", false),
-                WM_RBUTTONDOWN => ("MOUSE_R", true),
-                WM_RBUTTONUP => ("MOUSE_R", false),
-                WM_MBUTTONDOWN => ("MOUSE_M", true),
-                _ => ("MOUSE_M", false),
+            let Some((button, down)) = mouse_button_for_message(msg) else {
+                return 0;
             };
             // SAFETY: SetCapture/ReleaseCapture are called with the valid message-dispatch hwnd from Windows.
             unsafe {
@@ -551,6 +566,16 @@ mod tests {
                 assert!(ow >= 320 && oh >= 240);
             }
         }
+    }
+
+    #[test]
+    fn double_click_messages_map_to_button_presses() {
+        assert_eq!(mouse_button_for_message(WM_LBUTTONDBLCLK), Some(("MOUSE_L", true)));
+        assert_eq!(mouse_button_for_message(WM_RBUTTONDBLCLK), Some(("MOUSE_R", true)));
+        assert_eq!(mouse_button_for_message(WM_MBUTTONDBLCLK), Some(("MOUSE_M", true)));
+        assert_eq!(mouse_button_for_message(WM_LBUTTONUP), Some(("MOUSE_L", false)));
+        assert_eq!(mouse_button_for_message(WM_MOUSEMOVE), None);
+        assert_eq!(mouse_button_for_message(WM_CANCELMODE), None);
     }
 
     #[test]

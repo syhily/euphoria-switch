@@ -67,6 +67,8 @@ pub struct Engine {
     pub(crate) deferred_release: BTreeSet<String>,
 
     pub(crate) pulses: BTreeSet<String>,
+    pub(crate) released_for_next: BTreeSet<String>,
+    pub(crate) repressed_for_next: BTreeSet<String>,
     pub(crate) cursor: (i64, i64),
     pub last_frame: Option<CompositorFrame>,
     pub last_surface: Option<Arc<Surface>>,
@@ -136,7 +138,9 @@ pub use clock::RealtimeClock;
 
 mod font;
 mod sound;
+pub use font::DEFAULT_HOST_FONT_FAMILY;
 pub use font::apply_patch_font;
+pub use font::preferred_host_font_choice;
 
 mod boot;
 

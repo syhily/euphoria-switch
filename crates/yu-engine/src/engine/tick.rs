@@ -228,6 +228,8 @@ impl Engine {
             self.cursor = (x.unwrap_or(cursor_x), y.unwrap_or(cursor_y));
             self.sync_input();
         }
+        self.released_for_next.clear();
+        self.repressed_for_next.clear();
         expire_input_pulses(
             &mut self.pulses,
             &mut self.timeline,
@@ -241,17 +243,14 @@ impl Engine {
                 self.held.remove(&name);
                 self.pressed_for.remove(&name);
             }
-            self.sync_input();
         }
-        if self.deferred_release.is_empty() {
-            write_input_timeline(
-                &mut self.timeline,
-                self.frame.saturating_add(1),
-                &self.held,
-                &std::collections::BTreeSet::new(),
-                self.cursor,
-            );
-        }
+        write_input_timeline(
+            &mut self.timeline,
+            self.frame.saturating_add(1),
+            &self.held,
+            &std::collections::BTreeSet::new(),
+            self.cursor,
+        );
     }
 
     fn run_tick_preloads(&mut self, tick_started: Instant) -> (f64, Duration) {
