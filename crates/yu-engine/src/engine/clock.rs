@@ -61,7 +61,6 @@ impl Engine {
     }
     pub fn tick_realtime_at(&mut self, now: Instant) -> CliResult<RenderedFrame> {
         let (now_ms, delta_ms, dropped_ms) = self.clock.advance(now);
-        self.last_clock_drop_ms = dropped_ms;
         if dropped_ms > 0 && (self.clock.dropped_frames <= 3 || self.clock.dropped_frames % 600 == 0) {
             log::warn!(
                 target: "yu-cli::engine",
@@ -78,11 +77,6 @@ impl Engine {
         let result = self.tick_inner(now_ms, delta_ms);
         self.timeline.prune_before(self.frame);
         result
-    }
-    pub fn set_pump_cap(&mut self, cap: Option<usize>) {
-        if let Some(vm) = self.vm.as_mut() {
-            vm.set_pump_cap(cap);
-        }
     }
 }
 

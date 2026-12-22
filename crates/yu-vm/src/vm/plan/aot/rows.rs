@@ -84,7 +84,6 @@ pub(super) fn clear_rows(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Opti
     head.sink = Sink::ClearRows {
         ids: [counter, flags, ints.var.id, strings.var.id],
         cols,
-        hits,
     };
     Some(head)
 }
@@ -150,7 +149,6 @@ pub(super) fn descending_rows(ops: &[Op], exprs: &[ExprOp], rows: &[RowCopy], pc
         arrays: inner.arrays.iter().map(|v| v.id).collect(),
         start: inner.start,
         count: inner.count,
-        hits,
         end,
     };
     Some(head)
@@ -184,7 +182,6 @@ pub(super) fn row_run(body: &[Statement]) -> usize {
 pub(super) struct MoveRowsChunk {
     pub start: usize,
     pub count: usize,
-    pub hits: [u8; 3],
 }
 
 #[cfg(yu_aot)]
@@ -197,7 +194,7 @@ pub(super) fn move_rows(
     arrays: &[VarRef],
     chunk: MoveRowsChunk,
 ) -> Option<()> {
-    let MoveRowsChunk { start, count, hits } = chunk;
+    let MoveRowsChunk { start, count } = chunk;
     let rows = usize::try_from(limit).ok()?;
     let last = usize::try_from(vm.store.scalar_int(at(base))?).ok()?;
     if st.loops.len() + 2 > NEST_LIMIT
@@ -208,26 +205,16 @@ pub(super) fn move_rows(
         return None;
     }
     let assignments = 2 + count * (arrays.len() + 1);
-    for (opcode, n) in hits.into_iter().zip([assignments, 1, count + 1]) {}
     *vm.fused_commands.as_mut().expect("uncapped execution") += rows * (assignments + count + 2);
     Some(())
 }
 
 #[cfg(yu_aot)]
-pub(super) fn reset_rows(
-    vm: &mut Vm,
-    st: &ExecState,
-    ids: [u16; 4],
-    limit: i64,
-    cols: usize,
-    hits: [u8; 3],
-) -> Option<()> {
+pub(super) fn reset_rows(vm: &mut Vm, st: &ExecState, ids: [u16; 4], limit: i64, cols: usize) -> Option<()> {
     let rows = usize::try_from(limit).ok()?;
     if st.loops.len() + 2 > NEST_LIMIT || !vm.store.clear_rows(ids, rows, cols) {
         return None;
     }
-    let inner = 2 * cols as u64;
-    for (opcode, count) in hits.into_iter().zip([inner + 2, 2, inner + 1]) {}
     *vm.fused_commands.as_mut().expect("uncapped execution") += 5 * rows;
     Some(())
 }
@@ -330,8 +317,6 @@ pub(super) fn lower_loop_fill(op: Op, builder: &ScriptBuilder) -> Option<Stateme
                 LoopFillValue::Int(_) => 0,
             },
             row_index,
-            let_opcode: p.let_opcode,
-            loopend_opcode: p.loopend_opcode,
         },
     })
 }
@@ -344,8 +329,7 @@ pub(super) fn lower_transfer_row(op: Op) -> Option<Statement> {
         dst_row,
         strings,
         count,
-        assign,
-        end,
+        ..
     } = op.plan
     else {
         return None;
@@ -361,8 +345,6 @@ pub(super) fn lower_transfer_row(op: Op) -> Option<Statement> {
             dst_row,
             strings,
             count,
-            assign,
-            end,
         },
     })
 }

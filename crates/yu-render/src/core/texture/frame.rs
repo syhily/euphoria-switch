@@ -34,8 +34,6 @@ impl TextureStore {
 
     pub(super) fn begin_frame_inner(&mut self, live: Option<&FxHashSet<&[u8]>>) {
         self.issues.clear();
-        self.decode_us = 0;
-        self.decode_bytes = 0;
         self.frame_load_attempts.clear();
 
         self.drain_prefetch();

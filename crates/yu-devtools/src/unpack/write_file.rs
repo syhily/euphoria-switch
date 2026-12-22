@@ -6,8 +6,8 @@ use std::path::Path;
 use yu_vfs::DataSource;
 use yu_vfs::LookupKey;
 
-use crate::export::unpack::Manifest;
-use crate::export::unpack::UnpackReport;
+use crate::unpack::Manifest;
+use crate::unpack::UnpackReport;
 
 pub(super) fn write_file(
     source: &dyn DataSource,

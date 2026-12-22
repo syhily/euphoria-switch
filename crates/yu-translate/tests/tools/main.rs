@@ -83,7 +83,6 @@ fn cli_help_flags_cover_top_level_and_all_subcommands() {
 
     for cmd in [
         "review",
-        "pack",
         "validate",
         "rules",
         "sync-names",
@@ -104,22 +103,8 @@ fn cli_help_flags_cover_top_level_and_all_subcommands() {
                 .unwrap();
             assert_eq!(out.status.code(), Some(0), "help for {cmd} {flag} failed: {out:?}");
             let text = String::from_utf8(out.stdout).unwrap();
-            assert!(
-                text.contains(cmd) || (cmd == "pack" && text.contains("yu-translate pack")),
-                "unexpected help for {cmd}: {text}"
-            );
+            assert!(text.contains(cmd), "unexpected help for {cmd}: {text}");
             assert!(text.contains("--help"), "help text for {cmd} lacks option list: {text}");
         }
-    }
-
-    let pack_bin = env!("CARGO_BIN_EXE_pack-translation");
-    for flag in ["--help", "-h"] {
-        let out = std::process::Command::new(pack_bin)
-            .arg(flag)
-            .current_dir(tmp.path())
-            .output()
-            .unwrap();
-        assert_eq!(out.status.code(), Some(0));
-        assert!(String::from_utf8(out.stdout).unwrap().contains("pack-translation"));
     }
 }

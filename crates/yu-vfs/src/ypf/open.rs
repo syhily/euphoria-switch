@@ -5,7 +5,6 @@ use std::io::Seek;
 use std::io::SeekFrom;
 use std::path::Path;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
 
 use yu_diag::Boundary;
 use yu_diag::Diag;
@@ -107,7 +106,6 @@ impl YpfSource {
                 lookup_ci: HashMap::new(),
                 tree: DirTree::new(),
                 file: Mutex::new(file),
-                payload_bytes_read: AtomicUsize::new(0),
             });
         }
 
@@ -185,7 +183,6 @@ impl YpfSource {
             lookup_ci,
             tree,
             file: Mutex::new(file),
-            payload_bytes_read: AtomicUsize::new(0),
         })
     }
 }

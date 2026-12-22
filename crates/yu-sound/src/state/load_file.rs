@@ -111,15 +111,10 @@ impl SoundState {
         layer.file_arg = resolved.clone();
         layer.resolved = resolved.clone();
 
-        let load_started = std::time::Instant::now();
         let probe = meta::probe(&resolved, &bytes);
         match probe {
             Ok(header) if header.codec == Codec::Ogg && header.is_exact() => {
-                let stream = Stream::ogg(resolved, bytes, &header, Arc::clone(&self.stream_counters));
-
-                self.tick_decode_us = self
-                    .tick_decode_us
-                    .saturating_add(u64::try_from(load_started.elapsed().as_micros()).unwrap_or(u64::MAX));
+                let stream = Stream::ogg(resolved, bytes, &header);
                 match stream {
                     Ok(stream) => install_stream(layer, stream),
                     Err(diag) => {
@@ -129,16 +124,9 @@ impl SoundState {
                 }
             }
             Ok(_) => {
-                self.tick_decode_us = self
-                    .tick_decode_us
-                    .saturating_add(u64::try_from(load_started.elapsed().as_micros()).unwrap_or(u64::MAX));
-
                 self.decode_whole(layer, resolved, bytes, prev);
             }
             Err(diag) => {
-                self.tick_decode_us = self
-                    .tick_decode_us
-                    .saturating_add(u64::try_from(load_started.elapsed().as_micros()).unwrap_or(u64::MAX));
                 fail_load(layer, prev);
                 self.report(diag);
             }
@@ -155,25 +143,16 @@ impl SoundState {
     ) {
         if let Some(hit) = self.pcm_cache.get(&key) {
             let pcm = Arc::clone(hit);
-            install_stream(layer, Stream::pcm(key, pcm, Arc::clone(&self.stream_counters)));
+            install_stream(layer, Stream::pcm(key, pcm));
             return;
         }
-        let started = std::time::Instant::now();
         match decode(&key, &bytes) {
             Ok(pcm) => {
-                let us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
-                self.stream_counters.add_us_direct(us);
-                self.tick_decode_us = self.tick_decode_us.saturating_add(us);
-                self.full_decodes = self.full_decodes.saturating_add(1);
                 let pcm = Arc::new(pcm);
                 self.cache_put(key.clone(), Arc::clone(&pcm));
-                install_stream(layer, Stream::pcm(key, pcm, Arc::clone(&self.stream_counters)));
+                install_stream(layer, Stream::pcm(key, pcm));
             }
             Err(diag) => {
-                let us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
-                self.stream_counters.add_us_direct(us);
-                self.tick_decode_us = self.tick_decode_us.saturating_add(us);
-                self.full_decodes = self.full_decodes.saturating_add(1);
                 fail_load(layer, prev);
                 self.report(diag);
             }

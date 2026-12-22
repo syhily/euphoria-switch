@@ -31,7 +31,7 @@ impl Vm {
         if replacement.trim().is_empty() || aliases.is_empty() {
             return Ok(0);
         }
-        let tunnel = self.display.tunnel.as_ref();
+        let tunnel = self.tunnel.as_ref();
         let Some(encoded) = encode_alias(replacement, tunnel) else {
             return Err(format!(
                 "default family {replacement:?} is not encodable in script codec {}",

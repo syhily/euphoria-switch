@@ -10,27 +10,7 @@ pub const SCHEMA_V1: &str = "yuris-translate-1";
 pub const SCHEMA_V2: &str = "yuris-translate-2";
 pub const GROUPS: [&str; 3] = ["characters", "choices", "literals"];
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Counts {
-    pub characters: usize,
-    pub choices: usize,
-    pub literals: usize,
-    pub text: usize,
-    pub scenes: usize,
-}
-
-pub fn pack(input: &Path, output: &Path) -> Result<Counts, String> {
-    let (packed_value, counts) = pack_value(input)?;
-    let mut packed = json::to_compact(&packed_value);
-    packed.push('\n');
-    if let Some(parent) = output.parent() {
-        fs::create_dir_all(parent).map_err(|error| format!("failed to create {}: {error}", parent.display()))?;
-    }
-    fs::write(output, packed).map_err(|error| format!("failed to write {}: {error}", output.display()))?;
-    Ok(counts)
-}
-
-pub fn pack_value(input: &Path) -> Result<(Value, Counts), String> {
+pub fn pack_value(input: &Path) -> Result<Value, String> {
     let metadata_path = input.join("metadata.json");
     let metadata = read_json(&metadata_path)?;
     let schema = metadata.get("schema").and_then(Value::as_str);
@@ -43,30 +23,21 @@ pub fn pack_value(input: &Path) -> Result<(Value, Counts), String> {
     let Value::Object(mut root) = metadata else {
         return Err(format!("root of {} must be an object", metadata_path.display()));
     };
-
-    let mut counts = Counts::default();
     for group in GROUPS {
         let entries = load_entries(&input.join(group).join(format!("{group}.jsonl")))?;
-        match group {
-            "characters" => counts.characters = entries.len(),
-            "choices" => counts.choices = entries.len(),
-            _ => counts.literals = entries.len(),
-        }
         root.insert(group.to_owned(), Value::Array(entries));
     }
 
     let scenes_dir = input.join("scenes");
     let scene_files = scene_files(&scenes_dir)?;
-    counts.scenes = scene_files.len();
     let mut text = Vec::new();
     let mut keys = BTreeSet::new();
     for path in &scene_files {
         load_entries_into(path, &mut keys, &mut text)?;
     }
-    counts.text = text.len();
     root.insert("text".to_owned(), Value::Array(text));
 
-    Ok((Value::Object(root), counts))
+    Ok(Value::Object(root))
 }
 
 pub(crate) fn scene_files(scenes_dir: &Path) -> Result<Vec<PathBuf>, String> {
@@ -138,46 +109,4 @@ fn load_entries_into(path: &Path, keys: &mut BTreeSet<String>, entries: &mut Vec
         entries.push(value);
     }
     Ok(())
-}
-
-fn usage() -> &'static str {
-    crate::cli::pack_translation_help()
-}
-
-pub fn pack_cli(mut args: impl Iterator<Item = String>, root: PathBuf) -> Result<(), String> {
-    let root = if root.as_os_str().is_empty() {
-        std::env::current_dir().map_err(|e| e.to_string())?
-    } else {
-        root
-    };
-    let mut input = root.join("localization/translate");
-    let mut output = root.join("target/translate/translate.json");
-    while let Some(flag) = args.next() {
-        match flag.as_str() {
-            "--input" => input = value(&mut args, "--input")?.into(),
-            "--output" => output = value(&mut args, "--output")?.into(),
-            "-h" | "--help" => {
-                println!("{}", usage());
-                return Ok(());
-            }
-            other => return Err(format!("unknown argument `{other}`\n{}", usage())),
-        }
-    }
-
-    let counts = pack(&input, &output)?;
-    println!(
-        "wrote {} (characters={} choices={} literals={} text={} scenes={})",
-        output.display(),
-        counts.characters,
-        counts.choices,
-        counts.literals,
-        counts.text,
-        counts.scenes
-    );
-    Ok(())
-}
-
-fn value(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<String, String> {
-    args.next()
-        .ok_or_else(|| format!("{flag} requires an argument\n{}", usage()))
 }

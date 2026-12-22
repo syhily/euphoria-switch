@@ -30,7 +30,7 @@ pub(super) struct BootBundle {
     pub(super) probe_order: Vec<yu_gfx::ImageFormat>,
     pub(super) capture_bridge: Option<crate::capture::SharedCapture>,
     pub(super) identity: crate::identity::Identity,
-    pub(super) display: yu_format::text::DisplayConfig,
+    pub(super) tunnel: Option<yu_format::text::TunnelTable>,
 }
 
 pub(super) struct StoreSampler {

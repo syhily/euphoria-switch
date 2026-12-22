@@ -9,7 +9,6 @@ use crate::state::QUERY_FIELDS_IN_ORDER;
 use crate::state::SoundState;
 use crate::state::display;
 use crate::state::layer::FileType;
-use crate::state::layer::Layer;
 use crate::state::layer::QueryField;
 use crate::state::layer::pcm_data_sample_inner;
 
@@ -116,7 +115,6 @@ impl SoundState {
         };
         let mut value: Option<Value> = None;
 
-        let mut query_decode_us = 0u64;
         for (index, &on) in effective.iter().enumerate() {
             if !on {
                 continue;
@@ -143,23 +141,14 @@ impl SoundState {
                 QueryField::Bit => Value::Int(layer.meta.as_ref().map_or(0, |m| i64::from(m.bits))),
                 QueryField::Sampling => Value::Int(layer.meta.as_ref().map_or(0, |m| i64::from(m.sample_rate))),
                 QueryField::DataLeft | QueryField::DataRight => {
-                    let (v, us) = pcm_data_sample(layer, field == QueryField::DataRight);
-                    query_decode_us = query_decode_us.saturating_add(us);
-                    Value::Int(v)
+                    Value::Int(pcm_data_sample_inner(layer, field == QueryField::DataRight))
                 }
                 QueryField::Codec => Value::Int(layer.meta.as_ref().map_or(0, |m| m.codec.value())),
             });
         }
-        self.tick_decode_us = self.tick_decode_us.saturating_add(query_decode_us);
         match value {
             Some(v) => Ok(v),
             None => Ok(Value::Int(0)),
         }
     }
-}
-
-fn pcm_data_sample(layer: &Layer, right: bool) -> (i64, u64) {
-    let started = std::time::Instant::now();
-    let value = pcm_data_sample_inner(layer, right);
-    (value, u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX))
 }

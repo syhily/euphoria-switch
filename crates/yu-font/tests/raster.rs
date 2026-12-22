@@ -6,6 +6,10 @@ use yu_font::raster::Rasterizer;
 use yu_font::source::FontSource;
 use yu_test_support::repo_bytes;
 
+fn ink(bm: &yu_font::GlyphBitmap) -> u64 {
+    bm.coverage.iter().map(|&v| u64::from(v)).sum()
+}
+
 #[test]
 fn zero_size_draws_nothing_without_touching_font() {
     assert_eq!(RasterParams::new(0, 12).sx, 0);
@@ -18,7 +22,7 @@ fn renders_cjk_outline_and_synthetic_bold() {
         FaceOrigin::Embedded,
     )
     .unwrap();
-    let face = source.face_by_no(0).unwrap();
+    let face = source.catalog()[0].face;
     let mut rasterizer = Rasterizer::new();
     let regular = rasterizer
         .rasterize(&source, face, '就', RasterParams::new(20, 20))
@@ -30,7 +34,7 @@ fn renders_cjk_outline_and_synthetic_bold() {
     assert_eq!(regular.coverage.len(), (regular.width * regular.height) as usize);
     assert!(regular.coverage.iter().any(|&value| value > 0));
     assert!(regular.coverage.iter().any(|&value| value > 0 && value < 255));
-    assert!(bold.mass() > regular.mass());
+    assert!(ink(&bold) > ink(&regular));
     assert_eq!(bold.advance, regular.advance + 256);
 
     let space = rasterizer
@@ -55,19 +59,19 @@ fn variable_fonts_render_default_and_bold_instances() {
     ] {
         let source = FontSource::from_bytes(bytes.to_vec(), FaceOrigin::Embedded).unwrap();
         assert_eq!(source.catalog()[0].name, family);
-        let face = source.face_by_no(0).unwrap();
+        let face = source.catalog()[0].face;
         let mut rasterizer = Rasterizer::new();
 
         let regular = rasterizer
             .rasterize(&source, face, '就', RasterParams::new(20, 20))
             .unwrap();
         assert!(!regular.is_empty(), "{family}: empty glyph");
-        assert!(regular.mass() > 0, "{family}: no ink");
+        assert!(ink(&regular) > 0, "{family}: no ink");
         assert_eq!(regular.coverage.len(), (regular.width * regular.height) as usize);
 
         let mut bold_params = RasterParams::new(20, 20);
         bold_params.bold = true;
         let bold = rasterizer.rasterize(&source, face, '就', bold_params).unwrap();
-        assert!(bold.mass() > regular.mass(), "{family}: bold not heavier");
+        assert!(ink(&bold) > ink(&regular), "{family}: bold not heavier");
     }
 }

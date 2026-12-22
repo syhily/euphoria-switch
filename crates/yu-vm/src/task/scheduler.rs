@@ -13,7 +13,6 @@ pub struct Scheduler {
     pub(super) frame: u64,
     pub(super) next_seq: u64,
     pub(super) extra_frame: bool,
-    pub(super) pump_cap: Option<usize>,
 }
 
 impl Default for Scheduler {
@@ -29,7 +28,6 @@ impl Scheduler {
             frame: 0,
             next_seq: 0,
             extra_frame: false,
-            pump_cap: None,
         }
     }
 
@@ -39,10 +37,6 @@ impl Scheduler {
             .iter()
             .filter(|n| !n.finished && n.active && n.enabled)
             .count()
-    }
-
-    pub fn set_pump_cap(&mut self, cap: Option<usize>) {
-        self.pump_cap = cap;
     }
 
     pub fn spawn(&mut self, seed: TaskSeed) -> usize {
@@ -133,7 +127,6 @@ impl Scheduler {
 
         let end = nodes.len();
         let mut ctx = PumpCtx {
-            cap: self.pump_cap,
             extra: false,
             pending: Vec::new(),
             next_seq: self.next_seq,

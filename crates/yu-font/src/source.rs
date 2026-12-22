@@ -131,35 +131,6 @@ fn mac_roman_string(name: ttf_parser::name::Name<'_>) -> Option<String> {
     )
 }
 
-pub fn parse_kern_format0(table: &[u8], left: u16, right: u16) -> Option<i16> {
-    let u16_at = |at: usize| -> Option<u16> { table.get(at..at + 2).map(|b| u16::from_be_bytes([b[0], b[1]])) };
-    let n_tables = u16_at(2)?;
-    let mut at = 4usize;
-    for _ in 0..n_tables {
-        let length = u16_at(at + 2)? as usize;
-        let coverage = u16_at(at + 4)?;
-        let format = (coverage >> 8) as u8;
-        if format == 0 && length >= 14 {
-            let n_pairs = u16_at(at + 6)? as usize;
-            let mut p = at + 14;
-            for _ in 0..n_pairs {
-                let l = u16_at(p)?;
-                let r = u16_at(p + 2)?;
-                let v = u16_at(p + 4)? as i16;
-                if l == left && r == right {
-                    return Some(v);
-                }
-                p += 6;
-            }
-        }
-        at = at.checked_add(length)?;
-        if at > table.len() {
-            return None;
-        }
-    }
-    None
-}
-
 #[must_use]
 pub fn normalize_name(name: &str) -> String {
     let mut out = String::with_capacity(name.len());

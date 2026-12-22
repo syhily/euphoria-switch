@@ -38,5 +38,4 @@ fn main() {
         bytes
     );
     println!("translation_counts={:?}", engine.translation_counts());
-    println!("translation_stats={:?}", engine.translation_stats());
 }

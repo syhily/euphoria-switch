@@ -13,10 +13,6 @@ use crate::core::texture::display_bytes;
 use crate::core::texture::source_has_alpha_channel;
 
 impl TextureStore {
-    #[must_use]
-    pub fn decode_stats(&self) -> (u64, u64) {
-        (self.decode_us, self.decode_bytes)
-    }
     pub(crate) fn set_alpha_channel(&mut self, key: &[u8], present: bool) {
         self.resident_assets.set_alpha_channel(std::rc::Rc::from(key), present);
     }
@@ -94,14 +90,7 @@ impl TextureStore {
         self.cache.get(key).and_then(|entry| entry.cached.resolved.as_deref())
     }
     pub(crate) fn load(&mut self, key: &[u8]) -> Cached {
-        let started = std::time::Instant::now();
-        let cached = self.load_inner(key);
-        let elapsed_us = started.elapsed().as_micros() as u64;
-        self.decode_us = self.decode_us.saturating_add(elapsed_us);
-        if let Ok(texture) = &cached.result {
-            self.decode_bytes = self.decode_bytes.saturating_add(texture.rgba.len() as u64);
-        }
-        cached
+        self.load_inner(key)
     }
     pub(crate) fn read_source(&mut self, key: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Cached> {
         let (resolved, lookup) = self.resolve_lookup(key)?;

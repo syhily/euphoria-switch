@@ -41,9 +41,9 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     );
     let translate_started = Instant::now();
     let script_key = crate::SCRIPT_KEY;
-    let mut display = yu_format::text::DisplayConfig::default();
+    let mut tunnel: Option<yu_format::text::TunnelTable> = None;
     let translation = if let Some(bytes) = opts.yusub.as_deref() {
-        let aot = yu_vm::translation::yusub::Yusub::from_bytes(bytes)
+        let aot = yu_format::translation::yusub::Yusub::from_bytes(bytes)
             .map_err(|d| Failure::runtime(format!("embedded yusub decode failed: {d}")))?;
         log::info!(
             target: "yu-cli::engine",
@@ -53,8 +53,8 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
             aot.table.literals_count(),
             aot.table.call_count(),
         );
-        if aot.display.tunnel.is_some() {
-            display.tunnel = aot.display.tunnel;
+        if aot.tunnel.is_some() {
+            tunnel = aot.tunnel;
         }
         Some(aot.table)
     } else {
@@ -71,7 +71,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         system_root: Some(crate::host_paths::resolve_system_root(&save_root, &opts.path_overrides)),
         save_path_type: i64::from(read_save_path_type(project.root(), project.aux_root())),
         disk_free_bytes: yu_vfs::disk::free_bytes(&save_root),
-        display: display.clone(),
+        tunnel: tunnel.clone(),
         translation,
         math3d_position_scale: 1.28,
         ..BootConfig::default()
@@ -176,6 +176,6 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         probe_order,
         capture_bridge,
         identity,
-        display,
+        tunnel,
     })
 }

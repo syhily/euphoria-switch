@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::time::Duration;
 
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
@@ -40,7 +39,6 @@ pub(crate) struct TexturePassEnv<'a> {
     pub(crate) chain_index: &'a mut BTreeMap<LayerId, usize>,
     pub(crate) contents: &'a mut Contents,
     pub(crate) copy_ops: &'a mut u64,
-    pub(crate) copy_time: &'a mut Duration,
     pub(crate) ctx: &'a GpuContext,
     pub(crate) dead_writes: &'a BTreeSet<(LayerId, u64)>,
     pub(crate) force_materialize: &'a BTreeSet<LayerId>,
@@ -58,7 +56,6 @@ pub(crate) struct TexturePassEnv<'a> {
     pub(crate) targets: &'a mut TargetSet,
     pub(crate) text: &'a mut TextComposer,
     pub(crate) textures: &'a mut TextureStore,
-    pub(crate) timing: bool,
     pub(crate) tuning: crate::core::RenderTuning,
 }
 
@@ -71,7 +68,6 @@ pub(crate) fn plan_texture_pass_ops(env: &mut TexturePassEnv<'_>, writes: &mut S
         chain_index,
         contents,
         copy_ops,
-        copy_time,
         ctx,
         dead_writes,
         force_materialize,
@@ -89,7 +85,6 @@ pub(crate) fn plan_texture_pass_ops(env: &mut TexturePassEnv<'_>, writes: &mut S
         targets,
         text,
         textures,
-        timing,
         tuning,
     } = env;
     for pass in &frame.passes {
@@ -134,7 +129,6 @@ pub(crate) fn plan_texture_pass_ops(env: &mut TexturePassEnv<'_>, writes: &mut S
                 Op::Copy(copy) if op.status() == OpStatus::Executable => {
                     acc.ops_total += 1;
                     **copy_ops += 1;
-                    let copy_start = (*timing).then(std::time::Instant::now);
                     let result = apply_copy(
                         CopyInput {
                             tuning: *tuning,
@@ -160,9 +154,6 @@ pub(crate) fn plan_texture_pass_ops(env: &mut TexturePassEnv<'_>, writes: &mut S
                         pass_target,
                         copy,
                     );
-                    if let Some(start) = copy_start {
-                        **copy_time += start.elapsed();
-                    }
                     match result {
                         Ok(()) => acc.ops_drawn += 1,
                         Err(reason) => acc.skip(op, reason),

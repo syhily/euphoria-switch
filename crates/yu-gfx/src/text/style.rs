@@ -1,5 +1,4 @@
 use crate::text::DEFAULT_FONT_SIZE;
-use crate::text::TextStroke;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TextStyle {
@@ -14,8 +13,6 @@ pub struct TextStyle {
     pub draw_mode: i64,
     pub gradation: i64,
     pub rotation: i64,
-    pub line_spacing: Option<i64>,
-    pub stroke: Option<TextStroke>,
 }
 
 impl Default for TextStyle {
@@ -32,8 +29,6 @@ impl Default for TextStyle {
             draw_mode: 0,
             gradation: 1,
             rotation: 0,
-            line_spacing: None,
-            stroke: None,
         }
     }
 }
@@ -52,9 +47,6 @@ impl TextStyle {
     }
 
     pub fn line_height(&self) -> i64 {
-        if let Some(v) = self.line_spacing {
-            return v;
-        }
         if self.size_y == 0 { 20 } else { self.size_y }
     }
 }

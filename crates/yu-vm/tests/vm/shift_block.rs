@@ -163,7 +163,7 @@ fn links_use_the_last_statements_static_if_end() {
     );
     assert_eq!(blend_links.get(&(0, 2)), Some(&vec![4]));
     assert!(blend_code.contains("fn link_0_2"));
-    assert!(blend_code.contains("4=>c.step(vm,st,0,4,7,block_0_4)"));
+    assert!(blend_code.contains("4=>c.step(vm,st,0,4,block_0_4)"));
     let mut else_code = String::new();
     let else_links = emit_links(
         &mut else_code,
@@ -174,7 +174,7 @@ fn links_use_the_last_statements_static_if_end() {
     );
     assert_eq!(else_links.get(&(0, 5)), Some(&vec![7]));
     assert!(else_code.contains("fn link_0_5"));
-    assert!(else_code.contains("7=>c.step(vm,st,0,7,7,block_0_7)"));
+    assert!(else_code.contains("7=>c.step(vm,st,0,7,block_0_7)"));
 }
 
 #[test]
@@ -226,8 +226,8 @@ fn return_links_resume_every_selected_local_call_site() {
     );
     assert_eq!(links.get(&(0, 10)), Some(&vec![5, 15]));
     assert!(generated.contains("fn link_0_10"));
-    assert!(generated.contains("5=>c.step(vm,st,0,5,7,block_0_5)"));
-    assert!(generated.contains("15=>c.step(vm,st,0,15,7,block_0_15)"));
+    assert!(generated.contains("5=>c.step(vm,st,0,5,block_0_5)"));
+    assert!(generated.contains("15=>c.step(vm,st,0,15,block_0_15)"));
     assert!(!generated.contains("block_0_20"));
 }
 
@@ -262,7 +262,7 @@ fn call_links_enter_only_selected_same_script_callees() {
     );
     assert_eq!(links.get(&(0, 5)), Some(&vec![20]));
     assert!(!links.contains_key(&(0, 10)));
-    assert!(generated.contains("20=>c.step(vm,st,0,20,7,block_0_20)"));
+    assert!(generated.contains("20=>c.step(vm,st,0,20,block_0_20)"));
     assert!(!generated.contains("20=>link_0_20"));
 }
 

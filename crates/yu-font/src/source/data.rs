@@ -24,10 +24,6 @@ impl FontSource {
             source_path: r.source_path.clone(),
         })
     }
-    #[must_use]
-    pub fn face_by_no(&self, no: usize) -> Option<FaceId> {
-        self.catalog.get(no).map(|e| e.face)
-    }
     pub(super) fn face_declared_bold(&self, face: FaceId) -> bool {
         if let Some(&hit) = self
             .bold_cache

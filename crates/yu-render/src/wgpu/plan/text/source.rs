@@ -17,7 +17,6 @@ use crate::wgpu::passes::Accum;
 use crate::wgpu::passes::merge_text_stats;
 use crate::wgpu::passes::note_text_diag;
 use crate::wgpu::pipelines::PipelineCache;
-use crate::wgpu::plan::CpuBaseInfo;
 use crate::wgpu::plan::SOURCE_TEXT_SUFFIX;
 use crate::wgpu::plan::TextUploads;
 use crate::wgpu::plan::base_token;
@@ -86,10 +85,7 @@ pub(crate) fn source_with_texts(
             layout: None,
         },
         &images,
-        || {
-            source_text_cpu_base(ctx, layers, textures, contents, id, fallback, &source)
-                .map(|(texture, _)| Rc::new(texture))
-        },
+        || source_text_cpu_base(ctx, layers, textures, contents, id, fallback, &source).map(Rc::new),
     );
     let (composed, stats) = match composed {
         Ok(value) => value,
@@ -152,7 +148,7 @@ pub(crate) fn source_text_cpu_base(
     id: &LayerId,
     fallback: Option<&TextureRef>,
     source: &Content,
-) -> Result<(Texture, CpuBaseInfo), Diag> {
+) -> Result<Texture, Diag> {
     let layer = layers.get(id).copied();
     let replaced = matches!((layer, fallback), (Some(layer), Some(fallback)) if layer.texture != *fallback);
     if !replaced
@@ -162,14 +158,11 @@ pub(crate) fn source_text_cpu_base(
         && matches!(layer.texture, TextureRef::SolidBlack1x1)
     {
         let px = layer.fill.unwrap_or(SOLID_EMPTY);
-        return Ok((
-            Texture {
-                width: source.width,
-                height: source.height,
-                rgba: px.repeat(source.width as usize * source.height as usize),
-            },
-            CpuBaseInfo::default(),
-        ));
+        return Ok(Texture {
+            width: source.width,
+            height: source.height,
+            rgba: px.repeat(source.width as usize * source.height as usize),
+        });
     }
     content_cpu(ctx, layers, textures, contents, id, source)
 }

@@ -203,7 +203,6 @@ fn view_of(nodes: &[TaskNode], pending: &[TaskNode]) -> Vec<TaskView> {
 }
 
 struct PumpCtx {
-    cap: Option<usize>,
     extra: bool,
     pending: Vec<TaskNode>,
     next_seq: u64,

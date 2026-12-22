@@ -142,12 +142,6 @@ fn text_gpu_identity(revision: u64, signature: u64, raw_hash: u64, base_key: u64
     hash
 }
 
-#[derive(Default, Clone, Copy)]
-pub(crate) struct CpuBaseInfo {
-    pub(crate) readback_us: u64,
-    pub(crate) readbacks: u64,
-}
-
 const SOURCE_TEXT_SUFFIX: &[u8] = b"\0#t";
 
 fn content_region(content: &Content) -> (i64, i64, i64, i64) {

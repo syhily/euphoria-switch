@@ -1,4 +1,4 @@
-use yu_devtools::export::unpack::safe_component;
+use yu_devtools::unpack::safe_component;
 
 #[test]
 fn safe_component_strips_windows_unsafe_chars() {

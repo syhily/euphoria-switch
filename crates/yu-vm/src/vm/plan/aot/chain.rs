@@ -34,15 +34,7 @@ use crate::vm::plan::fuse_if_end_ops;
 #[cfg(yu_aot)]
 impl Chain {
     #[inline(always)]
-    pub(super) fn step(
-        &mut self,
-        vm: &mut Vm,
-        st: &mut ExecState,
-        script: u32,
-        pc: u32,
-        opcode: u8,
-        run: Native,
-    ) -> Flow {
+    pub(super) fn step(&mut self, vm: &mut Vm, st: &mut ExecState, script: u32, pc: u32, run: Native) -> Flow {
         let finished = run(vm, st).is_some();
         if !finished && (st.script_id, st.pc) == (script, pc) {
             return Flow::Guard;

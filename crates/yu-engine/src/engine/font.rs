@@ -7,16 +7,6 @@ impl Engine {
         self.renderer.warm_text();
     }
 
-    #[must_use]
-    pub fn font_summary(&self) -> Option<&str> {
-        self.renderer.font_summary()
-    }
-
-    #[must_use]
-    pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
-        self.renderer.glyph_cache_stats()
-    }
-
     pub fn set_default_font(&mut self, family: Option<String>) {
         self.renderer.set_default_font(family);
     }

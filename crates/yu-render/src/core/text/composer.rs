@@ -25,7 +25,6 @@ pub struct TextComposer {
     pub(super) decode_cache: FxHashMap<u64, Rc<DecodedDisplay>>,
     pub(super) load_ms: Option<u128>,
     pub compose_cache: BTreeMap<LayerId, ComposeCacheEntry>,
-    pub(super) source_summary: Option<String>,
     pub(super) default_font: Option<String>,
     pub(super) catalog_cache: Option<Vec<Vec<u8>>>,
     pub catalog_faces: Option<Vec<yu_font::FaceId>>,

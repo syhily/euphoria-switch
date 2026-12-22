@@ -59,17 +59,13 @@ pub struct TextureInventory {
 pub struct GpuStats {
     pub adapter: AdapterSummary,
     pub draw_calls: u64,
-    pub texture_uploads: u64,
     pub upload_bytes: u64,
-    pub total_texture_uploads: u64,
     pub total_upload_bytes: u64,
     pub pipelines_created: u64,
     pub bind_groups_created: u64,
     pub pipelines: usize,
     pub bind_groups: usize,
     pub cached_textures: usize,
-    pub offscreen_targets: usize,
-    pub layer_composites: usize,
     pub vertex_bytes: u64,
     pub readback_bytes: u64,
 }

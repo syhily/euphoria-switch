@@ -153,7 +153,7 @@ TOOL_TARGET="$ROOT/target/desktop-translation-tool"
 rm -f "$YUSUB_FILE"
 if [ -f "$ROOT/game/pac/bn.ypf" ]; then
     log "precompiling translation into yusub"
-    (cd "$ROOT" && CARGO_TARGET_DIR="$TOOL_TARGET" cargo run --locked --release --quiet -p yu-devtools --bin yu-yusub -- \
+    (cd "$ROOT" && CARGO_TARGET_DIR="$TOOL_TARGET" cargo run --locked --release --quiet -p yu-translate --bin yu-yusub -- \
         "$ROOT/game" "$RES_ROOT/translate" "$YUSUB_FILE")
 fi
 

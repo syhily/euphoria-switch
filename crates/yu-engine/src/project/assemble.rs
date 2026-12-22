@@ -121,7 +121,6 @@ impl Project {
             } else {
                 data_root.to_path_buf()
             },
-            data_root: data_root.to_path_buf(),
             packs,
             loose,
             resources,

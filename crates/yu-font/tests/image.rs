@@ -14,7 +14,7 @@ fn hash_is_stable_across_calls() {
         coverage: vec![0, 255],
     };
     assert_eq!(b.hash64(), b.hash64());
-    assert_eq!(b.mass(), 255);
+    assert_eq!(b.coverage, [0, 255]);
 }
 
 #[test]

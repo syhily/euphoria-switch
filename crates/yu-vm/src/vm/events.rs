@@ -83,12 +83,6 @@ impl Vm {
     }
 
     pub(crate) fn report_unimplemented(&mut self, name: &str, detail: &str) {
-        match self.unimplemented_cmds.get_mut(name) {
-            Some(hit) => *hit += 1,
-            None => {
-                self.unimplemented_cmds.insert(name.to_string(), 1);
-            }
-        }
         if !self.unimplemented_reported.contains(name) {
             self.unimplemented_reported.insert(name.to_string());
             self.report(diag::cmd_unimplemented(name, detail.to_string()));
@@ -96,12 +90,6 @@ impl Vm {
     }
 
     pub(crate) fn report_unimplemented_variant(&mut self, command: &str, variant: &str, detail: &str) {
-        match self.unimplemented_cmds.get_mut(command) {
-            Some(hit) => *hit += 1,
-            None => {
-                self.unimplemented_cmds.insert(command.to_string(), 1);
-            }
-        }
         let key = format!("{command}/{variant}");
         if self.unimplemented_reported.insert(key) {
             self.report(diag::cmd_unimplemented(command, detail.to_string()));
@@ -116,15 +104,6 @@ impl Vm {
                 Boundary::Script,
                 format!("{name}: {detail}"),
             ));
-        }
-    }
-
-    pub(crate) fn note_unimplemented(&mut self, name: &str) {
-        match self.unimplemented_cmds.get_mut(name) {
-            Some(hit) => *hit += 1,
-            None => {
-                self.unimplemented_cmds.insert(name.to_string(), 1);
-            }
         }
     }
 

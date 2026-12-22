@@ -26,7 +26,6 @@ pub use input::expire_input_pulses;
 pub use input::write_input_timeline;
 pub use options::AudioOut;
 pub use options::Backend;
-pub use options::DiagReport;
 pub use options::EngineOptions;
 pub use options::FontChoice;
 use options::FrameDiagTotal;
@@ -34,7 +33,6 @@ pub use options::FrameReport;
 pub use options::Lifecycle;
 pub use options::RenderedFrame;
 use options::Renderer;
-pub use options::WaitingTask;
 pub use options::connect_command_text;
 pub use options::text_paint;
 use yu_gfx::CompositorFrame;
@@ -76,7 +74,6 @@ pub struct Engine {
     pub(crate) movie_audio_silent_warned: bool,
     pub(crate) movie_clock: Option<(f64, u64, f64)>,
     pub(crate) clock: RealtimeClock,
-    pub(crate) last_clock_drop_ms: u32,
     pub(crate) renderer: Renderer,
     pub(crate) last_render_out: RenderOutputCache,
     pub(crate) prefetch_scripts: Vec<u32>,
@@ -98,9 +95,6 @@ pub struct Engine {
     pub(crate) last_report: FrameReport,
     pub(crate) last_render: Option<Arc<RenderReport>>,
     pub(crate) last_frame_build_ms: f64,
-    pub(crate) last_preload_ms: f64,
-    pub(crate) last_preload_assets: u64,
-    pub(crate) last_preload_errors: u64,
     pub(crate) main_finished: bool,
     pub(crate) restart_requested: bool,
     pub(crate) exited: bool,

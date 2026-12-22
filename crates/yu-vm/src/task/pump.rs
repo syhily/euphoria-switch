@@ -14,7 +14,6 @@ pub(super) fn pump_node(
     ctx: &mut PumpCtx,
     report: &mut ChainReport,
 ) {
-    let cap = ctx.cap;
     let mut pumped = 0usize;
     let mut finished = false;
 
@@ -25,12 +24,6 @@ pub(super) fn pump_node(
         ctx.view_dirty = false;
     }
     loop {
-        if let Some(cap) = cap
-            && pumped >= cap
-        {
-            break;
-        }
-
         let cur = match cur_index {
             Some(index) if nodes.get(index).is_some_and(|node| node.seq == seq) => index,
             _ => {
@@ -41,8 +34,7 @@ pub(super) fn pump_node(
                 index
             }
         };
-        let budget = cap.map_or(usize::MAX, |c| c.saturating_sub(pumped));
-        let (ran, out) = exec.step_burst(&mut nodes[cur], budget);
+        let (ran, out) = exec.step_burst(&mut nodes[cur], usize::MAX);
         let mut chain_changed = false;
         for effect in exec.drain_effects() {
             match effect {

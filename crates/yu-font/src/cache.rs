@@ -86,20 +86,15 @@ impl Default for CacheLimits {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CacheStats {
-    pub hits: u64,
-    pub misses: u64,
-    pub insertions: u64,
     pub evictions: u64,
     pub entries: usize,
     pub pixels: u64,
-    pub memory_bytes: u64,
 }
 
 struct Entry {
     image: Arc<GlyphImage>,
     tick: u64,
     pixels: u64,
-    bytes: u64,
 }
 
 pub struct GlyphCache {
@@ -133,22 +128,17 @@ impl GlyphCache {
     #[must_use]
     pub fn get(&mut self, key: &GlyphKey) -> Option<Arc<GlyphImage>> {
         let tick = self.next_tick();
-        let Some(entry) = self.entries.get_mut(key) else {
-            self.stats.misses += 1;
-            return None;
-        };
+        let entry = self.entries.get_mut(key)?;
         let old_tick = entry.tick;
         entry.tick = tick;
         let image = Arc::clone(&entry.image);
         self.lru.remove(&old_tick);
         self.lru.insert(tick, *key);
-        self.stats.hits += 1;
         Some(image)
     }
 
     pub fn insert(&mut self, key: GlyphKey, image: Arc<GlyphImage>) -> Arc<GlyphImage> {
         let pixels = u64::from(image.width) * u64::from(image.height);
-        let bytes = pixels * 4 + 128;
         if let Some(old) = self.entries.remove(&key) {
             self.lru.remove(&old.tick);
             self.pixels = self.pixels.saturating_sub(old.pixels);
@@ -160,12 +150,10 @@ impl GlyphCache {
                 image: Arc::clone(&image),
                 tick,
                 pixels,
-                bytes,
             },
         );
         self.lru.insert(tick, key);
         self.pixels += pixels;
-        self.stats.insertions += 1;
         self.evict();
         image
     }
@@ -190,12 +178,10 @@ impl GlyphCache {
 
     #[must_use]
     pub fn stats(&self) -> CacheStats {
-        let memory_bytes: u64 = self.entries.values().map(|e| e.bytes).sum();
         CacheStats {
             entries: self.entries.len(),
             pixels: self.pixels,
-            memory_bytes,
-            ..self.stats.clone()
+            ..self.stats
         }
     }
 

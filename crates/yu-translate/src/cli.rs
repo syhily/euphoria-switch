@@ -5,7 +5,6 @@ use anyhow::ensure;
 
 pub const COMMANDS: &[(&str, &str)] = &[
     ("review", "启动本地浏览器审校服务（支持路线连读、PR 审校）"),
-    ("pack", "将 v1/v2 译稿目录打包为单文件 translate.json"),
     ("validate", "数据完整性、名签、标点注册与注音检查"),
     ("rules", "术语规则审计、跨条落点核对与关联译文查询"),
     ("sync-names", "按 characters.jsonl 同步 v2 名签与识别标记"),
@@ -35,10 +34,9 @@ pub const TOOLS_COMMANDS: &[&str] = &[
 
 pub fn top_help() -> String {
     let mut out = String::from(
-        "yu-translate — 译稿审校、校验、规范化与打包工具\n\n\
+        "yu-translate — 译稿审校、校验与规范化工具\n\n\
          用法：\n  \
-         yu-translate <命令> [选项] [参数]\n  \
-         yu-translate pack [选项]\n\n\
+         yu-translate <命令> [选项] [参数]\n\n\
          命令：\n",
     );
     for (name, desc) in COMMANDS {
@@ -65,7 +63,6 @@ pub fn top_help() -> String {
 pub fn command_help(cmd: &str) -> Option<String> {
     let text = match cmd {
         "review" => REVIEW_HELP,
-        "pack" => PACK_HELP,
         "validate" => TOOL_VALIDATE_HELP,
         "rules" => TOOL_RULES_HELP,
         "sync-names" => TOOL_SYNC_NAMES_HELP,
@@ -80,19 +77,6 @@ pub fn command_help(cmd: &str) -> Option<String> {
         _ => return None,
     };
     Some(text.to_owned())
-}
-
-pub(crate) fn pack_translation_help() -> &'static str {
-    "pack-translation — 打包 v1/v2 译稿为 translate.json\n\n\
-     用法：\n  pack-translation [--input <dir>] [--output <file>]\n  \
-     yu-translate pack [--input <dir>] [--output <file>]\n\n\
-     选项：\n  \
-     --input DIR      输入译稿目录（默认 localization/translate）\n  \
-     --output FILE    输出 JSON 路径（默认 target/translate/translate.json）\n  \
-     -h, --help       显示本说明\n\n\
-     输入布局：metadata.json + characters/characters.jsonl + choices/choices.jsonl + \
-     literals/literals.jsonl + scenes/s<编号>.jsonl。\n\
-     scenes/ 下的 *.jp.jsonl 与 *.human.jsonl 仅作审校参考，不写入打包结果。"
 }
 
 pub(crate) fn has_help_flag(args: &[String]) -> bool {
@@ -166,20 +150,6 @@ yu-translate review — 本地浏览器审校服务
   -h, --help       显示本说明
 
 PATH 参数相对于仓库根目录，默认 localization/translate/scenes。";
-
-pub const PACK_HELP: &str = "\
-yu-translate pack — 打包 v1/v2 译稿为 translate.json
-
-用法：
-  yu-translate pack [--input <dir>] [--output <file>]
-
-选项：
-  --input DIR      输入译稿目录，默认 localization/translate
-  --output FILE    输出文件，默认 target/translate/translate.json
-  -h, --help       显示本说明
-
-输入需包含 metadata.json、characters/、choices/、literals/ 与 scenes/s<编号>.jsonl。
-scenes/ 下的 *.jp.jsonl 与 *.human.jsonl 为审校参考，不参与打包。";
 
 const TOOL_VALIDATE_HELP: &str = "\
 yu-translate validate — 数据完整性、名签、标点与注音检查

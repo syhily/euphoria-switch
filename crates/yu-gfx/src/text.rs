@@ -5,12 +5,6 @@ pub use yu_model::text::TextGlyphStyle;
 
 use crate::layer::LayerId;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct TextStroke {
-    pub color: u32,
-    pub width: i64,
-}
-
 const DEFAULT_FONT_SIZE: i64 = 20;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

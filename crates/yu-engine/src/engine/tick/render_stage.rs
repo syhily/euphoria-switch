@@ -56,7 +56,6 @@ impl Engine {
         let will_render = ((self.opts.render && !unchanged) || self.last_render_out.is_none())
             && (!skip_frame || self.last_render_out.is_none());
         if will_render {
-            let sweep_started = Instant::now();
             let mut missing_assets: Vec<Vec<u8>> = Vec::new();
             {
                 let mut seen: std::collections::BTreeSet<&[u8]> = std::collections::BTreeSet::new();
@@ -76,11 +75,7 @@ impl Engine {
                 }
             }
             if !missing_assets.is_empty() {
-                let (assets, errors) = self.renderer.preload_assets(&missing_assets);
-                let ms = sweep_started.elapsed().as_secs_f64() * 1000.0;
-                self.last_preload_ms += ms;
-                self.last_preload_assets += assets;
-                self.last_preload_errors += errors;
+                self.renderer.preload_assets(&missing_assets);
             }
         }
         let render_started = Instant::now();

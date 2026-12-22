@@ -71,19 +71,11 @@ pub struct BlockValues {
 }
 
 #[cfg(yu_aot)]
-pub(super) fn scan_counted_prefix(
-    vm: &mut Vm,
-    st: &mut ExecState,
-    array: u16,
-    op: u8,
-    constant: Option<i64>,
-    hits: [u8; 3],
-    (id, opcode): (u16, u8),
-) {
+pub(super) fn scan_counted_prefix(vm: &mut Vm, st: &mut ExecState, array: u16, op: u8, constant: Option<i64>, id: u16) {
     if vm.store.scalar_int(at(id)).is_none() {
         return;
     }
-    let skipped = scan_prefix(vm, st, array, op, constant, hits);
+    let skipped = scan_prefix(vm, st, array, op, constant);
     if skipped > 0 {
         assert!(vm.store.write_skipped_counter(at(id), skipped));
         *vm.fused_commands.as_mut().expect("uncapped execution") += skipped;
@@ -92,14 +84,7 @@ pub(super) fn scan_counted_prefix(
 
 #[cfg(yu_aot)]
 #[inline(always)]
-pub(super) fn scan_prefix(
-    vm: &mut Vm,
-    st: &mut ExecState,
-    array: u16,
-    op: u8,
-    constant: Option<i64>,
-    hits: [u8; 3],
-) -> usize {
+pub(super) fn scan_prefix(vm: &mut Vm, st: &mut ExecState, array: u16, op: u8, constant: Option<i64>) -> usize {
     let Some(slot) = vm.store.slot(at(array)) else {
         return 0;
     };
@@ -111,7 +96,6 @@ pub(super) fn scan_prefix(
     };
     let skipped = scan_false_iterations(st, values, op, constant);
     if skipped != 0 {
-        for opcode in hits {}
         *vm.fused_commands.as_mut().expect("uncapped execution") += skipped * 3;
     }
     skipped

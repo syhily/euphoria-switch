@@ -97,8 +97,11 @@ impl Vm {
             let value = self.eval_window(st, w)?;
 
             let value = if cmd.call_translated {
-                match self.translation.as_mut() {
-                    Some(table) => table.translate_call_arg(st.script_id, cmd.pc, arg_ord, value),
+                match self.translation.as_ref() {
+                    Some(table) => match (table.lookup_call_arg(st.script_id, cmd.pc, arg_ord), &value) {
+                        (Some(bytes), Value::Str(_)) => Value::Str(bytes.to_vec()),
+                        _ => value,
+                    },
                     None => value,
                 }
             } else {

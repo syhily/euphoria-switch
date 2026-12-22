@@ -31,11 +31,6 @@ pub const fn is_trail(byte: u8) -> bool {
 }
 
 #[must_use]
-pub const fn forms_two_byte(lead: u8, next: u8) -> bool {
-    is_lead(lead) && is_trail(next)
-}
-
-#[must_use]
 pub fn char_len_at(bytes: &[u8], i: usize) -> usize {
     let Some(&byte) = bytes.get(i) else {
         return 1;
@@ -109,11 +104,6 @@ pub fn encode_char(ch: char) -> Option<u16> {
         }
     }
     decode_back_map().get(&ch).copied()
-}
-
-#[must_use]
-pub fn can_encode(ch: char) -> bool {
-    encode_char(ch).is_some()
 }
 
 pub fn encode(text: &str, origin: &[u8]) -> Result<Vec<u8>, Diag> {

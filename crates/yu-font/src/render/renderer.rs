@@ -3,7 +3,6 @@ use std::sync::Arc;
 use yu_diag::Diag;
 
 use crate::CacheLimits;
-use crate::CacheStats;
 use crate::FaceId;
 use crate::FaceOrigin;
 use crate::FontSource;
@@ -60,11 +59,6 @@ impl FontRenderer {
     #[must_use]
     pub fn source(&self) -> &FontSource {
         &self.source
-    }
-
-    #[must_use]
-    pub fn cache_stats(&self) -> CacheStats {
-        self.cache.stats()
     }
 
     pub fn clear_cache(&mut self) {

@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use yu_vfs::DirSource;
@@ -10,7 +11,7 @@ use yu_vm::Vm;
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1).map(PathBuf::from);
-    let root = args.next().ok_or("usage: yu-aot GAME OUTPUT.rs [PROFILE.tsv]")?;
+    let root = args.next().ok_or("usage: yu-aot GAME OUTPUT.rs")?;
     let output = args.next().ok_or("missing output file")?;
     let mut source = Mount::new();
     if root.join("ysbin").is_dir() {
@@ -26,12 +27,8 @@ fn main() -> Result<(), String> {
         ..BootConfig::default()
     };
     let vm = Vm::boot(Box::new(source), cfg).map_err(|e| e.to_string())?;
-    let profile = match args.next() {
-        Some(path) => std::fs::read_to_string(path).map_err(|e| e.to_string())?,
-        None => include_str!("aot/hot.tsv").to_owned(),
-    };
-    let mut counts = std::collections::BTreeMap::new();
-    for (i, line) in profile.lines().enumerate() {
+    let mut counts = BTreeMap::new();
+    for (i, line) in include_str!("aot/hot.tsv").lines().enumerate() {
         let mut cols = line.split_whitespace();
         let invalid = || format!("invalid AOT profile line {}", i + 1);
         let id = cols.next().and_then(|v| v.parse().ok()).ok_or_else(invalid)?;

@@ -135,7 +135,7 @@ YUSUB_FILE="$BUILD_ROOT/localization.yusub"
 TOOL_TARGET="$ROOT/target/desktop-translation-tool"
 rm -f "$YUSUB_FILE"
 if [ -f "$ROOT/game/pac/bn.ypf" ]; then
-    (cd "$ROOT" && CARGO_TARGET_DIR="$TOOL_TARGET" cargo run --locked --release --quiet -p yu-devtools --bin yu-yusub -- \
+    (cd "$ROOT" && CARGO_TARGET_DIR="$TOOL_TARGET" cargo run --locked --release --quiet -p yu-translate --bin yu-yusub -- \
         "$ROOT/game" "$ROOT/localization/translate" "$YUSUB_FILE")
 fi
 

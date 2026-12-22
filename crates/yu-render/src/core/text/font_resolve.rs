@@ -48,7 +48,6 @@ impl TextComposer {
             Ok(source) => {
                 let summary = font_source_summary(&source, 0);
                 log::info!(target: "yu-font", "{}", summary);
-                self.source_summary = Some(summary);
                 let mut renderer = FontRenderer::new(source, CacheLimits::default());
                 renderer.set_trace(false);
                 renderer.set_fallback(self.tuning.font_fallback);
@@ -92,7 +91,6 @@ impl TextComposer {
             Ok(source) => {
                 let summary = font_source_summary(&source, started.elapsed().as_millis());
                 log::info!(target: "yu-font", "{}", summary);
-                self.source_summary = Some(summary);
                 let mut renderer = FontRenderer::new(source, CacheLimits::default());
                 renderer.set_trace(false);
                 renderer.set_fallback(self.tuning.font_fallback);

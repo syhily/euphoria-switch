@@ -63,7 +63,6 @@ use runtime::cg;
 #[cfg(yu_aot)]
 use runtime::cgact;
 #[cfg(yu_aot)]
-use runtime::hit;
 #[cfg(yu_aot)]
 pub use runtime::loop_fill_native;
 #[cfg(yu_aot)]
@@ -197,21 +196,18 @@ pub enum Sink {
         arrays: Vec<u16>,
         start: usize,
         count: i32,
-        hits: [u8; 3],
         end: u32,
     },
     ClearRows {
         ids: [u16; 4],
         cols: i32,
-        hits: [u8; 3],
     },
     Scan {
         end: u32,
-        counter: Option<(u16, u8)>,
+        counter: Option<u16>,
         array: u16,
         op: u8,
         constant: Option<i64>,
-        hits: [u8; 3],
     },
     LoopFill {
         var: u16,
@@ -220,8 +216,6 @@ pub enum Sink {
         value_int: i64,
         value_span: u16,
         row_index: Option<usize>,
-        let_opcode: u8,
-        loopend_opcode: u8,
     },
     TransferRow {
         src: u16,
@@ -230,8 +224,6 @@ pub enum Sink {
         dst_row: u16,
         strings: bool,
         count: i32,
-        assign: u8,
-        end: u8,
     },
     EndLoop,
     Barrier,

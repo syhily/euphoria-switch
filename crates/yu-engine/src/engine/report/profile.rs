@@ -7,10 +7,6 @@ impl Engine {
         self.vm.as_ref().map(|vm| vm.current_position())
     }
 
-    pub fn translation_stats(&self) -> Option<yu_vm::translation::TranslationStats> {
-        self.vm.as_ref().and_then(Vm::translation_stats)
-    }
-
     pub fn translation_counts(&self) -> Option<(usize, usize, usize)> {
         self.vm.as_ref().and_then(Vm::translation_counts)
     }

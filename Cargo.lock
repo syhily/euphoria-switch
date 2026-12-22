@@ -1918,17 +1918,12 @@ version = "2.0.0"
 dependencies = [
  "log",
  "wgpu",
- "yu-diag",
  "yu-engine",
  "yu-format",
- "yu-gfx",
  "yu-host",
  "yu-model",
  "yu-render",
- "yu-test-support",
- "yu-translate",
  "yu-vfs",
- "yu-vm",
 ]
 
 [[package]]
@@ -2026,7 +2021,6 @@ dependencies = [
  "log",
  "naga",
  "pollster",
- "raw-window-handle",
  "rustc-hash 2.1.4",
  "rusty_png",
  "wgpu",
@@ -2067,7 +2061,6 @@ dependencies = [
  "log",
  "opus-pure",
  "yu-diag",
- "yu-format",
  "yu-model",
  "yu-test-support",
  "yu-vfs",
@@ -2099,6 +2092,7 @@ dependencies = [
  "time",
  "tiny_http",
  "ttf-parser",
+ "yu-diag",
  "yu-format",
  "yu-model",
  "yu-test-support",

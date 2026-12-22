@@ -20,7 +20,6 @@ impl TextComposer {
             decode_cache: FxHashMap::default(),
             load_ms: None,
             compose_cache: BTreeMap::new(),
-            source_summary: None,
             default_font: None,
             catalog_cache: None,
             catalog_faces: None,
@@ -53,7 +52,6 @@ impl TextComposer {
             decode_cache: FxHashMap::default(),
             load_ms: None,
             compose_cache: BTreeMap::new(),
-            source_summary: None,
             default_font: None,
             catalog_cache: None,
             catalog_faces: None,
@@ -98,16 +96,6 @@ impl TextComposer {
     #[must_use]
     pub fn failure(&self) -> Option<&str> {
         self.failure.as_deref()
-    }
-
-    #[must_use]
-    pub fn source_summary(&self) -> Option<&str> {
-        self.source_summary.as_deref()
-    }
-
-    #[must_use]
-    pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
-        self.renderer.as_ref().map(|renderer| renderer.cache_stats())
     }
 
     pub fn set_default_font(&mut self, family: Option<String>) {

@@ -75,11 +75,12 @@ precondition, or behavior contract changes.
 ### `yu-format`
 
 - `codec` module (`yu_format::codec`): CP932 is the only text encoding for the game runtime. Free
-  functions (`as_str`, `is_lead`, `is_trail`, `forms_two_byte`, `char_len_at`, `next_char`, `decode`,
-  `decode_lossy`, `encode`, `encode_lossy`, `encode_char`) implement Shift-JIS (CP932) directly. The
-  `Codec` unit struct, `CODEC` constants, and `codec` parameters/fields across VFS, VM, model, text,
-  render, and dialog APIs are removed; `TextCodec` now carries only `tunnel: Option<&TunnelTable>`.
-  `DisplayConfig` holds only `tunnel: Option<TunnelTable>`.
+  functions (`as_str`, `is_lead`, `is_trail`, `char_len_at`, `next_char`, `decode`, `decode_lossy`,
+  `encode`, `encode_lossy`, `encode_char`) implement Shift-JIS (CP932) directly. The `Codec` unit
+  struct, `CODEC` constants, and `codec` parameters/fields across VFS, VM, model, text, render, and
+  dialog APIs are removed; `TextCodec` now carries only `tunnel: Option<&TunnelTable>`. The
+  `DisplayConfig` wrapper is also removed: `Yusub`, `BootConfig`, and `Vm` carry
+  `tunnel: Option<TunnelTable>` directly (`Yusub.tunnel`, `BootConfig.tunnel`).
 - `json::parse(text: &str) -> Result<Value, JsonError>`: parses a complete JSON document. Rejects
   trailing non-whitespace bytes, unterminated strings/escapes, malformed `\u` escapes, control bytes
   inside strings, and malformed numbers. Never panics on arbitrary input. Lone UTF-16 surrogates in
@@ -201,12 +202,33 @@ precondition, or behavior contract changes.
     `Sleep(next_frame - now)` if in the future, or resets `next_frame = now` and returns `Yield` when
     behind schedule (never accumulates negative sleep debt, and `pre_tick`'s resume path resets the deadline
     to the resume timestamp).
-- `yusub` precompiled translation (`yu_vm::translation::yusub::Yusub`, magic `"YSUB"`, version 1):
-  - `Yusub { table, display }` carries a pre-encoded `TranslationTable` and `DisplayConfig` (`tunnel:
-    Option<TunnelTable>`). `to_bytes()` writes a fixed `0` codec id header word plus sorted word, call,
-    literal, and scenario sections and a shared byte pool with a tunnel digest; `from_bytes(bytes)`
-    validates magic, version, the zero codec id, ranges, UTF-8 file names, unit kinds, codepoints, and tunnel digest, returning
-    `Err(Diag)` (`table.bad_magic`) on malformed input rather than panicking.
+- `yu-devtools::unpack` (`yu-unpack`), `yu-export` removal, and `yu-translate` offline workflow:
+  - `yu-export` and the entire CSV/`translate.json` offline text export module (`yu_devtools::export`)
+    are removed; `yu-unpack` (`yu_devtools::unpack`) and its `output` helper live directly under
+    `yu_devtools`. `Project::data_root` (getter and field) is removed.
+  - Removed upstream profiling and counter APIs: `GlyphRun` and `TextStroke` types, `TextStyle.stroke`/`line_spacing`,
+    `Engine::font_summary`/`glyph_cache_stats`, the `CacheStats` hit/miss/insertion/memory-bytes counters,
+    `TranslationStats` and `Vm` unimplemented-command counters, `YpfSource::payload_bytes_read`,
+    `Engine::render_phases`, `SoundState::take_decode_stats` with `DecodeStats` and `StreamCounters`,
+    `TextureStore` `decode_us`/`decode_bytes` with `RenderTransfer::decode_us`/`decode_bytes`,
+    `DisplayConfig` (callers hold `Option<TunnelTable>` directly), and write-only
+    `FrameReport`/`RenderTiming`/`GpuStats` timing fields are removed.
+  - `yu-aot` takes only `<game-dir> <output.rs>` and selects blocks from the built-in profile
+    in `src/bin/aot/hot.tsv` embedded via `include_str!` (the external `PROFILE.tsv` argument is removed).
+  - `yu-translate pack` and the `pack-translation` binary are removed; `yu_translate::pack_value` returns the merged
+    root `json::Value` in memory. Offline translation compilation (`yu_translate::compile` with `compile_dir`,
+    `compile`, `open_game_source`) and the `yu-yusub` binary live in `yu-translate` (moved out of `yu-devtools`;
+    `yu-devtools` no longer depends on `yu-translate` or `yu-vm`, and the unused `yu_engine` `scenario_walk` module is removed).
+
+- `yusub` precompiled translation (`yu_format::translation::yusub::Yusub`, magic `"YSUB"`, version 1):
+  - `Yusub { table, tunnel }` carries a pre-encoded `TranslationTable` and `tunnel: Option<TunnelTable>`.
+    `TranslationTable` (and `lookup_word` / `lookup_call_arg` / `literals_for` read-only queries) and
+    `Yusub` live in `yu_format::translation` (the `yu_vm::translation` module is removed;
+    callers match `Option<Value::Str>` at `GOSUB` via `lookup_call_arg`).
+  - `to_bytes()` writes a fixed `0` codec id header word plus sorted word, call, literal, and scenario
+    sections and a shared byte pool with a tunnel digest; `from_bytes(bytes)` validates magic, version,
+    the zero codec id, ranges, UTF-8 file names, unit kinds, codepoints, and tunnel digest, returning
+    `Err(Diag)` (`fmt.magic`) on malformed input rather than panicking.
 - `EngineOptions::yusub: Option<Vec<u8>>` is the only runtime translation input: boot decodes it
     via `Yusub::from_bytes` and applies its `TunnelTable` (defaulting to CP932 with no tunnel
     when absent), without reading `translate.json` or scanning game scripts. The runtime third-
@@ -233,10 +255,12 @@ precondition, or behavior contract changes.
     receive `VmEvent` directly via `emit`, limited to `FrameStart`, `FrameEnd`, `Text`, and
     `DomainCall` variants), and the `VariableStore` fingerprint cache are removed.
 
-  - Offline `yusub` compilation lives in `yu-devtools::translation` (`compile_dir`, `compile`, `encode_text`,
+  - Offline `yusub` compilation lives in `yu_translate::compile` (`compile_dir`, `compile`, `encode_text`,
     `allocate_tunnel`, etc., returning `Result<_, yu_diag::Diag>` and encoding in fixed CP932 + tunnel),
-    used by tests and `yu-devtools --bin yu-yusub <GAME_DATA_ROOT> <TRANSLATE_DIR> <OUTPUT.yusub>`. `yu-yusub` reads
-    `localization/translate` directly in memory via `yu_translate::pack_value` and encodes under CP932 +
+    used by tests and `yu-translate --bin yu-yusub <GAME_DATA_ROOT> <TRANSLATE_DIR> <OUTPUT.yusub>`. `yu-yusub` reads
+    `localization/translate` directly in memory via `yu_translate::pack_value` (returns the root `Value`
+    root JSON without writing `translate.json`; the `yu-translate pack` subcommand and
+    `pack-translation` binary were removed) and encodes under CP932 +
     tunnel. Switch `build.rs` embeds `YU_YUSUB` (`yusub_bytes()`) via `EngineFactoryConfig::yusub`; macOS
     and Windows `build.rs` embed compressed `YUSUB_Z` (built via `yu-yusub` when `game/pac/bn.ypf` exists).
 - `SwitchPointerMotion` (`switch/src/display_flow.rs`) and `gamepad::pointer_stick_axis`:

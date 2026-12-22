@@ -150,7 +150,6 @@ impl VariableStore {
             }
         }
         let writes = rows as u64 * (2 + (arrays.len() as u64 + 1) * count as u64);
-        for &id in arrays {}
         self.generation = self.generation.wrapping_add(writes - 3);
         for &id in arrays {
             self.touch_slot_seq_after_rows_write(id);

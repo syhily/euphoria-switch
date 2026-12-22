@@ -255,7 +255,7 @@ fn resolve_layer_copy_content(input: &mut CopyInput<'_, '_>, id: &LayerId, copy:
         return Ok(content);
     }
     let raw = input.surfaces.raw_content(id).unwrap_or_else(|| content.clone());
-    let (cpu, _info) = content_cpu(input.ctx, input.layers, input.textures, input.contents, id, &raw)?;
+    let cpu = content_cpu(input.ctx, input.layers, input.textures, input.contents, id, &raw)?;
     let refs: Vec<&yu_gfx::TextDraw> = copy.texts.iter().collect();
     let images = text_images_for_draws(input.textures, &refs);
     let (composed, stats) = input.text.compose_layer_assets(&cpu, &copy.texts, None, &images);

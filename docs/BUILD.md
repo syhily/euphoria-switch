@@ -126,7 +126,8 @@ the linker command line — `tests/deko3d_flow/main.rs` therefore keeps a small 
    ([UAM.md](UAM.md)).
 3. **Script AOT** (when enabled): runs `yu-aot` from the `yu-vm` crate
    (`cargo run -p yu-vm --bin yu-aot -- game target/yu-native.rs`), which reads the built-in
-   `crates/yu-vm/src/bin/aot/hot.tsv` profile. This writes `target/yu-native.rs` and
+   hotspot profile in `crates/yu-vm/src/bin/aot/hot.tsv` (embedded with `include_str!`). It writes
+   `target/yu-native.rs` and
    `target/yu-native.yuir`; `YU_AOT_RS` points at the `.rs` file and enables the `yu_aot` cfg in
    `crates/yu-vm/build.rs` and `crates/yu-model/build.rs`.
 4. **Compile**: runs `cargo build` against `switch/Cargo.toml` with `--locked -p euphoria-switch

@@ -2,11 +2,9 @@
 
 use std::fs;
 
-use yu_format::json;
-use yu_translate::Counts;
 use yu_translate::GROUPS;
 use yu_translate::SCHEMA_V2;
-use yu_translate::pack;
+use yu_translate::pack_value;
 
 fn fixture(tag: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("yu-translate-{}-{tag}", std::process::id()));
@@ -63,22 +61,7 @@ fn fixture(tag: &str) -> std::path::PathBuf {
 #[test]
 fn packs_metadata_groups_and_ordered_scenes() {
     let input = fixture("ok");
-    let output = input.join("out/translate.json");
-    let counts = pack(&input, &output).unwrap();
-    assert_eq!(
-        counts,
-        Counts {
-            characters: 1,
-            choices: 1,
-            literals: 1,
-            text: 2,
-            scenes: 2
-        }
-    );
-    let packed = fs::read_to_string(&output).unwrap();
-    assert!(packed.ends_with('\n'));
-    assert_eq!(packed.lines().count(), 1, "the output must be single-line JSON");
-    let value = json::parse(&packed).unwrap();
+    let value = pack_value(&input).unwrap();
     assert_eq!(value.get("schema").unwrap().as_str(), Some(SCHEMA_V2));
     let text = value.get("text").unwrap().as_array().unwrap();
     assert_eq!(text.len(), 2);
@@ -100,7 +83,7 @@ fn rejects_duplicate_keys_across_scenes() {
         "{\"key\":\"word:s2:pc1\",\"translation\":\"甲\"}\n",
     )
     .unwrap();
-    let error = pack(&input, &input.join("out/translate.json")).unwrap_err();
+    let error = pack_value(&input).unwrap_err();
     assert!(error.contains("duplicate key"), "{error}");
     let _ = fs::remove_dir_all(&input);
 }
@@ -109,7 +92,7 @@ fn rejects_duplicate_keys_across_scenes() {
 fn rejects_missing_scenes_dir() {
     let input = fixture("nosd");
     fs::remove_dir_all(input.join("scenes")).unwrap();
-    let error = pack(&input, &input.join("out/translate.json")).unwrap_err();
+    let error = pack_value(&input).unwrap_err();
     assert!(error.contains("scenes"), "{error}");
     let _ = fs::remove_dir_all(&input);
 }
@@ -118,7 +101,7 @@ fn rejects_missing_scenes_dir() {
 fn rejects_wrong_schema() {
     let input = fixture("schema");
     fs::write(input.join("metadata.json"), r#"{"schema":"other"}"#).unwrap();
-    let error = pack(&input, &input.join("out/translate.json")).unwrap_err();
+    let error = pack_value(&input).unwrap_err();
     assert!(error.contains("schema"), "{error}");
     let _ = fs::remove_dir_all(&input);
 }

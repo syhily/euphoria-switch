@@ -18,7 +18,7 @@ fn every_valid_cp932_code_roundtrips() {
         for trail in 0x00u8..=0xff {
             if let Some((ch, width)) = yu_format::codec::next_char(&[lead, trail], 0) {
                 assert_eq!(width, 2, "{lead:02X} {trail:02X}");
-                assert!(yu_format::codec::forms_two_byte(lead, trail));
+                assert!(yu_format::codec::is_lead(lead) && yu_format::codec::is_trail(trail));
                 assert_eq!(yu_format::codec::char_len_at(&[lead, trail], 0), 2);
                 let text = ch.to_string();
                 assert_eq!(yu_format::codec::decode(&[lead, trail], b"t").unwrap(), text);
@@ -65,7 +65,7 @@ fn invalid_sequences_report_the_offset_and_unmappable_errors() {
 
     let err = yu_format::codec::encode("𠀀", b"origin").unwrap_err();
     assert!(format!("{err:?}").contains("offset: 0"), "{err:?}");
-    assert!(!yu_format::codec::can_encode('𠀀'));
-    assert!(yu_format::codec::can_encode('中'));
+    assert!(yu_format::codec::encode_char('𠀀').is_none());
+    assert!(yu_format::codec::encode_char('中').is_some());
     assert_eq!(yu_format::codec::encode_lossy("A𠀀あ"), b"A?\x82\xa0");
 }

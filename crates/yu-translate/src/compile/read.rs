@@ -2,11 +2,11 @@ use yu_diag::Diag;
 use yu_format::json::Value;
 use yu_format::script::scenario::UnitKind;
 
-use crate::translation::Pending;
-use crate::translation::PendingTarget;
-use crate::translation::TranslationReport;
-use crate::translation::err;
-use crate::translation::split_name_segments;
+use crate::compile::Pending;
+use crate::compile::PendingTarget;
+use crate::compile::TranslationReport;
+use crate::compile::err;
+use crate::compile::split_name_segments;
 
 pub(super) fn read_characters(
     document: &Value,

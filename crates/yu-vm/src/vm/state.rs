@@ -3,7 +3,8 @@ use std::rc::Rc;
 
 use rustc_hash::FxHashMap;
 use yu_diag::Diag;
-use yu_format::text::DisplayConfig;
+use yu_format::text::TunnelTable;
+use yu_format::translation::TranslationTable;
 use yu_model::input::InputBinding;
 use yu_model::input::InputState;
 use yu_model::value::Value;
@@ -77,8 +78,8 @@ pub struct Vm {
     pub(super) texts: BTreeMap<String, Vec<u8>>,
     pub(super) text: yu_model::text::TextState,
     pub(super) text_layer_probe: Option<TextLayerProbe>,
-    pub(super) display: DisplayConfig,
-    pub(crate) translation: Option<crate::translation::TranslationTable>,
+    pub(super) tunnel: Option<TunnelTable>,
+    pub(crate) translation: Option<TranslationTable>,
     pub(super) menu_code: i64,
     pub(super) background_exec: bool,
     pub(super) screensaver_allowed: bool,
@@ -94,7 +95,6 @@ pub struct Vm {
     pub(super) next_dialog_id: u64,
     pub(super) clipboard: Vec<u8>,
     pub(super) command_enable: Vec<u8>,
-    pub(super) unimplemented_cmds: BTreeMap<String, u64>,
     pub(super) unimplemented_reported: std::collections::BTreeSet<String>,
     pub(super) aligned_stub_reported: std::collections::BTreeSet<String>,
     pub(super) taskinfo_type_reported: std::collections::BTreeSet<String>,

@@ -3,25 +3,19 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use yu_devtools::translation::TranslationReport;
-use yu_devtools::translation::allocate_tunnel;
-use yu_devtools::translation::collect_pairs;
-use yu_devtools::translation::compile;
-use yu_devtools::translation::compile_dir;
-use yu_devtools::translation::encode_text;
-use yu_devtools::translation::valid_tunnel_pair;
-use yu_engine::SCRIPT_KEY;
-use yu_engine::project::Project;
 use yu_format::json;
 use yu_format::json::Value;
 use yu_format::text::TunnelTable;
-use yu_vm::translation::yusub::Yusub;
+use yu_format::translation::yusub::Yusub;
+use yu_translate::compile::TranslationReport;
+use yu_translate::compile::allocate_tunnel;
+use yu_translate::compile::collect_pairs;
+use yu_translate::compile::compile;
+use yu_translate::compile::compile_dir;
+use yu_translate::compile::encode_text;
 
-fn call_bytes(table: &mut yu_vm::translation::TranslationTable, pc: u32, arg: u32) -> Vec<u8> {
-    match table.translate_call_arg(121, pc, arg, yu_model::value::Value::Str(b"<sentinel>".to_vec())) {
-        yu_model::value::Value::Str(bytes) if bytes != b"<sentinel>" => bytes,
-        _ => Vec::new(),
-    }
+fn call_bytes(table: &yu_format::translation::TranslationTable, pc: u32, arg: u32) -> Vec<u8> {
+    table.lookup_call_arg(121, pc, arg).unwrap_or_default().to_vec()
 }
 
 #[test]
@@ -36,27 +30,27 @@ fn characters_v2_separate_match_and_name_strings() {
     )
     .unwrap();
     let source = yu_vfs::MemSource::new();
-    let mut loaded = compile(&document, "test", &source, [0; 4], false).unwrap();
+    let loaded = compile(&document, "test", &source, [0; 4], false).unwrap();
     assert_eq!(
-        call_bytes(&mut loaded.table, 4, 0),
+        call_bytes(&loaded.table, 4, 0),
         yu_format::codec::encode(" ？？？／恵輔 ", b"test").unwrap()
     );
     assert_eq!(
-        call_bytes(&mut loaded.table, 4, 1),
+        call_bytes(&loaded.table, 4, 1),
         yu_format::codec::encode(" ？？？ ", b"test").unwrap()
     );
     assert_eq!(
-        call_bytes(&mut loaded.table, 5, 1),
+        call_bytes(&loaded.table, 5, 1),
         yu_format::codec::encode("千尋", b"test").unwrap()
     );
 
-    let mut loaded = compile(&document, "test", &source, [0; 4], true).unwrap();
+    let loaded = compile(&document, "test", &source, [0; 4], true).unwrap();
     assert_eq!(
-        call_bytes(&mut loaded.table, 4, 1),
+        call_bytes(&loaded.table, 4, 1),
         yu_format::codec::encode("恵輔", b"test").unwrap()
     );
     assert_eq!(
-        call_bytes(&mut loaded.table, 5, 1),
+        call_bytes(&loaded.table, 5, 1),
         yu_format::codec::encode("葉", b"test").unwrap()
     );
 }
@@ -71,9 +65,9 @@ fn legacy_v1_character_translation_maps_display_to_match() {
     )
     .unwrap();
     let source = yu_vfs::MemSource::new();
-    let mut loaded = compile(&document, "test", &source, [0; 4], false).unwrap();
+    let loaded = compile(&document, "test", &source, [0; 4], false).unwrap();
     assert_eq!(
-        call_bytes(&mut loaded.table, 4, 0),
+        call_bytes(&loaded.table, 4, 0),
         yu_format::codec::encode("？？？／恵輔", b"test").unwrap()
     );
 }
@@ -85,7 +79,7 @@ fn load_keeps_two_segment_prefix_and_ruby_verbatim() {
     )
     .unwrap();
     let source = yu_vfs::MemSource::new();
-    let mut loaded = compile(&document, "test", &source, [0; 4], false).unwrap();
+    let loaded = compile(&document, "test", &source, [0; 4], false).unwrap();
     assert_eq!(
         loaded.table.lookup_word(1, 2).unwrap(),
         yu_format::codec::encode("？？？／恵輔「≪専制／せんせい≫……」", b"test").unwrap()
@@ -107,11 +101,8 @@ fn tunnel_allocation_skips_source_and_forbidden_pairs() {
     source.insert(yu_format::text::idx_to_code_point(0));
     let (allocated, mapping) = allocate_tunnel(['这', '们'].into_iter(), None, &source).unwrap();
     assert_eq!(allocated.len(), 2);
-    assert!(
-        !allocated
-            .iter()
-            .any(|(pair, _)| source.contains(pair) || !valid_tunnel_pair(*pair))
-    );
+    assert!(allocated.iter().all(|(pair, _)| !source.contains(pair)));
+    assert!(TunnelTable::from_pairs(allocated.iter().copied()).is_ok());
     assert_eq!(mapping.len(), 2);
 }
 
@@ -140,37 +131,38 @@ fn yusub_roundtrip_preserves_compiled_translation_and_tunnel() {
     if !game.join("pac/bn.ypf").is_file() {
         return;
     }
-    let project = Project::discover(&game, None).unwrap();
-    let source = project.open_source().unwrap();
-    let key = SCRIPT_KEY;
-    let loaded = compile_dir(&root.join("localization/translate"), source.as_ref(), key, false).unwrap();
+    let source = yu_translate::compile::open_game_source(&game).unwrap();
+    let loaded = compile_dir(
+        &root.join("localization/translate"),
+        source.as_ref(),
+        yu_format::key::SCRIPT_KEY,
+        false,
+    )
+    .unwrap();
 
     let expected_words = loaded.table.word_count();
     let expected_calls = loaded.table.call_count();
     let expected_literals = loaded.table.literals_count();
     let expected_scenarios = loaded.table.scenario_count();
-    let expected_tunnel_digest = loaded.display.tunnel.as_ref().map(TunnelTable::digest);
+    let expected_tunnel_digest = loaded.tunnel.as_ref().map(TunnelTable::digest);
     assert!(expected_words > 0);
     assert!(expected_tunnel_digest.is_some());
 
     let encoded = Yusub {
         table: loaded.table,
-        display: loaded.display,
+        tunnel: loaded.tunnel,
     }
     .to_bytes()
     .unwrap();
-    let mut decoded = Yusub::from_bytes(&encoded).unwrap();
-    assert_eq!(
-        decoded.display.tunnel.as_ref().map(TunnelTable::digest),
-        expected_tunnel_digest
-    );
+    let decoded = Yusub::from_bytes(&encoded).unwrap();
+    assert_eq!(decoded.tunnel.as_ref().map(TunnelTable::digest), expected_tunnel_digest);
     assert_eq!(decoded.table.word_count(), expected_words);
     assert_eq!(decoded.table.call_count(), expected_calls);
     assert_eq!(decoded.table.literals_count(), expected_literals);
     assert_eq!(decoded.table.scenario_count(), expected_scenarios);
 
-    let name_arg = call_bytes(&mut decoded.table, 5, 1);
-    let tunnel = decoded.display.tunnel.as_ref().unwrap();
+    let name_arg = call_bytes(&decoded.table, 5, 1);
+    let tunnel = decoded.tunnel.as_ref().unwrap();
     let (chars, invalid) = yu_format::text::TextCodec::with_tunnel(tunnel).decode_lossy(&name_arg);
     assert_eq!(invalid, 0);
     assert_eq!(chars.into_iter().collect::<String>(), "？？？");

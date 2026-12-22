@@ -293,14 +293,12 @@ pub(super) fn emit_fragmented_loop(out: &mut String, id: u32, pc: usize, body: &
             if matches!(stmt.sink, Sink::Call(..) | Sink::Return(..)) {
                 let _ = writeln!(
                     out,
-                    "if entry_pc!=Some({here}) {{hit(vm,{});}}return Some(());",
-                    stmt.opcode
+                    "if entry_pc!=Some({here}) {{*vm.fused_commands.as_mut()? += 1;}}return Some(());",
                 );
             } else {
                 let _ = writeln!(
                     out,
-                    "if entry_pc!=Some({here}) {{hit(vm,{});}}entry_pc=None;",
-                    stmt.opcode
+                    "if entry_pc!=Some({here}) {{*vm.fused_commands.as_mut()? += 1;}}entry_pc=None;",
                 );
             }
             if matches!(stmt.sink, Sink::Loop(..)) {

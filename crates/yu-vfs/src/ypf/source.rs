@@ -8,8 +8,6 @@ use std::io::Seek;
 use std::io::SeekFrom;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 
 use yu_diag::Boundary;
 use yu_diag::Diag;
@@ -33,7 +31,6 @@ pub struct YpfSource {
     pub(crate) lookup_ci: HashMap<CiBytes, Option<usize>>,
     pub(crate) tree: DirTree,
     pub(crate) file: Mutex<File>,
-    pub(crate) payload_bytes_read: AtomicUsize,
 }
 
 impl std::fmt::Debug for YpfSource {
@@ -72,14 +69,6 @@ impl YpfSource {
         &self.entries
     }
 
-    pub fn payload_bytes_read(&self) -> usize {
-        self.payload_bytes_read.load(Ordering::Relaxed)
-    }
-
-    pub fn reset_payload_bytes_read(&self) {
-        self.payload_bytes_read.store(0, Ordering::Relaxed);
-    }
-
     pub(crate) fn source_name(&self) -> &str {
         "ypf"
     }
@@ -105,7 +94,6 @@ impl YpfSource {
                     entry.data_offset
                 ))
         })?;
-        self.payload_bytes_read.fetch_add(len, Ordering::Relaxed);
         Ok(raw)
     }
 

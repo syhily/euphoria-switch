@@ -297,7 +297,6 @@ dependencies = [
  "raw-window-handle",
  "wgpu",
  "windows-sys 0.59.0",
- "yu-diag",
  "yu-engine",
  "yu-font",
  "yu-format",
@@ -306,7 +305,6 @@ dependencies = [
  "yu-model",
  "yu-render",
  "yu-sound",
- "yu-vfs",
  "yu-vm",
 ]
 
@@ -1887,7 +1885,6 @@ dependencies = [
  "log",
  "naga",
  "pollster",
- "raw-window-handle",
  "rustc-hash 2.1.5",
  "rusty_png",
  "wgpu",

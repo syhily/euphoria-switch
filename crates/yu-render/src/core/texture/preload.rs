@@ -42,7 +42,6 @@ impl TextureStore {
         if jobs.is_empty() {
             return;
         }
-        let started = std::time::Instant::now();
         let tuning = self.tuning;
         let source = std::sync::Arc::clone(&self.source);
 
@@ -57,8 +56,6 @@ impl TextureStore {
                 }
                 Err(diag) => Err(diag),
             };
-            let elapsed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
-            self.decode_us = self.decode_us.saturating_add(elapsed_us);
             match outcome {
                 Ok((has_alpha, result)) => {
                     self.store_preload_result(0, result, has_alpha, &jobs);
@@ -130,8 +127,6 @@ impl TextureStore {
                 })
                 .collect()
         });
-        let elapsed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
-        self.decode_us = self.decode_us.saturating_add(elapsed_us);
         let mut read_bytes = 0usize;
         decoded.sort_unstable_by_key(|(index, _)| *index);
         for (index, outcome) in decoded {
@@ -171,7 +166,6 @@ impl TextureStore {
         let cached = match result {
             Ok(texture) => {
                 self.decoded += 1;
-                self.decode_bytes = self.decode_bytes.saturating_add(texture.rgba.len() as u64);
                 self.set_alpha_channel(key, has_alpha);
                 Cached {
                     resolved: Some(std::rc::Rc::from(candidate.as_slice())),

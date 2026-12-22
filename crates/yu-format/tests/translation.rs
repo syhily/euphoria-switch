@@ -1,10 +1,9 @@
 #![allow(clippy::unwrap_used)]
 
 use yu_format::script::scenario::UnitKind;
-use yu_model::value::Value;
-use yu_vm::translation::ScenarioUnit;
-use yu_vm::translation::TranslationTable;
-use yu_vm::translation::normalize_scenario_path;
+use yu_format::translation::ScenarioUnit;
+use yu_format::translation::TranslationTable;
+use yu_format::translation::normalize_scenario_path;
 
 #[test]
 fn normalizes_scenario_paths() {
@@ -19,34 +18,20 @@ fn word_lookup_counts_hits_and_misses() {
     table.insert_word(3, 9, b"ok".to_vec());
     assert_eq!(table.lookup_word(3, 9), Some(b"ok".to_vec()));
     assert_eq!(table.lookup_word(3, 10), None);
-    let stats = table.stats();
-    assert_eq!(stats.word_hits, 1);
-    assert_eq!(stats.word_misses, 1);
 }
 
 #[test]
-fn call_translation_replaces_only_strings_and_known_args() {
+fn call_lookup_returns_only_known_args() {
     let mut table = TranslationTable::default();
     table.insert_call(5, 12, 0, b"name".to_vec());
-    assert_eq!(
-        table.translate_call_arg(5, 12, 0, Value::Str(b"old".to_vec())),
-        Value::Str(b"name".to_vec())
-    );
-    assert_eq!(table.translate_call_arg(5, 12, 0, Value::Int(1)), Value::Int(1));
-    assert_eq!(
-        table.translate_call_arg(5, 12, 7, Value::Str(b"x".to_vec())),
-        Value::Str(b"x".to_vec())
-    );
-    let stats = table.stats();
-    assert_eq!(stats.call_hits, 1);
-    assert_eq!(stats.call_misses, 2);
+    assert_eq!(table.lookup_call_arg(5, 12, 0), Some(&b"name"[..]));
+    assert_eq!(table.lookup_call_arg(5, 12, 7), None);
 }
 
 #[test]
 fn aot_roundtrip_preserves_all_tables_and_tunnel() {
-    use yu_format::text::DisplayConfig;
     use yu_format::text::TunnelTable;
-    use yu_vm::translation::yusub::Yusub;
+    use yu_format::translation::yusub::Yusub;
 
     let mut table = TranslationTable::default();
     table.insert_word(2, 40, b"\x93\x5c".to_vec());
@@ -74,16 +59,14 @@ fn aot_roundtrip_preserves_all_tables_and_tunnel() {
         ],
     );
     let tunnel = TunnelTable::from_pairs([([0xf0, 0x40], '这'), ([0xf0, 0x41], '们')]).unwrap();
-    let display = DisplayConfig {
-        tunnel: Some(tunnel.clone()),
-    };
+    let tunnel_opt = Some(tunnel.clone());
     let aot = Yusub {
         table: table.clone(),
-        display,
+        tunnel: tunnel_opt,
     };
     let bytes = aot.to_bytes().unwrap();
-    let mut decoded = Yusub::from_bytes(&bytes).unwrap();
-    assert_eq!(decoded.display.tunnel.as_ref().unwrap().digest(), tunnel.digest());
+    let decoded = Yusub::from_bytes(&bytes).unwrap();
+    assert_eq!(decoded.tunnel.as_ref().unwrap().digest(), tunnel.digest());
     assert_eq!(decoded.table.word_count(), 2);
     assert_eq!(decoded.table.call_count(), 1);
     assert_eq!(decoded.table.literals_count(), 1);
@@ -91,13 +74,8 @@ fn aot_roundtrip_preserves_all_tables_and_tunnel() {
     assert_eq!(decoded.table.lookup_word(2, 40), Some(b"\x93\x5c".to_vec()));
     assert_eq!(decoded.table.lookup_word(2, 41), None);
 
-    let mut orig = table;
-    assert_eq!(
-        decoded
-            .table
-            .translate_call_arg(5, 12, 0, yu_model::value::Value::Str(Vec::new())),
-        orig.translate_call_arg(5, 12, 0, yu_model::value::Value::Str(Vec::new())),
-    );
+    let orig = table;
+    assert_eq!(decoded.table.lookup_call_arg(5, 12, 0), orig.lookup_call_arg(5, 12, 0));
     assert_eq!(
         decoded.table.literals_for(7, 30),
         orig.literals_for(7, 30),

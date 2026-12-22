@@ -1,7 +1,6 @@
 use std::io::Read;
 use std::io::Seek;
 use std::io::SeekFrom;
-use std::sync::atomic::Ordering;
 
 use yu_diag::Boundary;
 use yu_diag::Diag;
@@ -90,7 +89,6 @@ impl DataSource for YpfSource {
                 .at_data(entry.name.clone(), entry.data_offset + offset)
                 .with_detail(format!("payload range read failed ({want} bytes at +{offset:#x}): {e}"))
         })?;
-        self.payload_bytes_read.fetch_add(want, Ordering::Relaxed);
         Ok(raw)
     }
 

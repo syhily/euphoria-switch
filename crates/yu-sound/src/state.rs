@@ -9,7 +9,6 @@ mod prewarm;
 mod query;
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 pub use layer::FileType;
 pub use layer::Layer;
@@ -25,7 +24,6 @@ use crate::decode::Pcm;
 use crate::loader::SoundLoader;
 use crate::stream::LEAD_MS;
 use crate::stream::Stream;
-use crate::stream::StreamCounters;
 
 pub struct SoundState {
     pub(super) layers: BTreeMap<Vec<u8>, Layer>,
@@ -41,13 +39,10 @@ pub struct SoundState {
     pub(super) async_decode: bool,
     pub(super) diags: Vec<Diag>,
     pub(super) frame: u64,
-    pub(super) stream_counters: Arc<StreamCounters>,
     pub(crate) clipped_samples: std::sync::atomic::AtomicU64,
     pub(crate) rt_silence_samples: std::sync::atomic::AtomicU64,
     pub(crate) rt_miss_samples: std::sync::atomic::AtomicU64,
     pub(crate) movie: std::cell::RefCell<crate::movie::MovieAudio>,
-    pub(super) full_decodes: u64,
-    pub(super) tick_decode_us: u64,
     pub(super) probe_opus: bool,
 }
 
@@ -79,13 +74,10 @@ impl SoundState {
             async_decode: false,
             diags: Vec::new(),
             frame: 0,
-            stream_counters: Arc::new(StreamCounters::default()),
             clipped_samples: std::sync::atomic::AtomicU64::new(0),
             rt_silence_samples: std::sync::atomic::AtomicU64::new(0),
             rt_miss_samples: std::sync::atomic::AtomicU64::new(0),
             movie: std::cell::RefCell::new(crate::movie::MovieAudio::new()),
-            full_decodes: 0,
-            tick_decode_us: 0,
             probe_opus: false,
         }
     }
@@ -173,19 +165,6 @@ pub const QUERY_FIELDS_IN_ORDER: [QueryField; 22] = [
     QueryField::Codec,
 ];
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct DecodeStats {
-    pub full_decodes: u64,
-    pub decode_us: u64,
-    pub tick_decode_us: u64,
-    pub decoded_frames: u64,
-    pub seeks: u64,
-    pub seek_us: u64,
-    pub slow_seeks: u64,
-    pub underruns: u64,
-    pub decode_errors: u64,
-}
-
 const DIAG_CAP: usize = 4096;
 const PCM_CACHE_CAP: usize = 96 * 1024 * 1024;
 const RESOLVE_CACHE_CAP: usize = 4096;
@@ -202,12 +181,10 @@ fn reset_for_load(layer: &mut Layer) {
     layer.fade = Fade::none();
 }
 
-fn prefetch_stream(layer: &Layer, position_ms: i64) -> u64 {
-    let started = std::time::Instant::now();
+fn prefetch_stream(layer: &Layer, position_ms: i64) {
     if let Some(stream) = layer.stream.borrow_mut().as_mut() {
         stream.prefetch(position_ms, LEAD_MS);
     }
-    u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX)
 }
 
 fn display(bytes: &[u8]) -> String {

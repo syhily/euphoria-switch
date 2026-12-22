@@ -7,7 +7,7 @@ description = "Renderer contracts shared by both backends, plus the deterministi
 
 [features]
 backend-soft = []
-backend-wgpu = ["dep:wgpu", "dep:raw-window-handle", "dep:bytemuck", "dep:pollster", "dep:naga", "dep:yu-shader"]
+backend-wgpu = ["dep:wgpu", "dep:bytemuck", "dep:pollster", "dep:naga", "dep:yu-shader"]
 shader-compiler = ["backend-wgpu", "yu-shader/compiler"]
 
 [dependencies]
@@ -25,7 +25,6 @@ bytemuck = { version = "1.25", features = ["derive"], optional = true }
 pollster = { version = "0.4", optional = true }
 wgpu = { workspace = true, optional = true }
 naga = { workspace = true, optional = true, features = ["wgsl-in"] }
-raw-window-handle = { workspace = true, optional = true }
 
 [dev-dependencies]
 yu-model = { path = "../yu-model" }

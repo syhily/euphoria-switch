@@ -33,16 +33,15 @@ impl Vm {
 
         debug_assert!(self.fused_commands.is_some());
         let mut chain = Chain { ..Chain::default() };
-        let mut indirect = 0u64;
         let mut inline_commands = 0usize;
         let mut early = None;
-        let exit = loop {
+        loop {
             let (script, pc) = (st.script_id, st.pc);
             let Some(Some(table)) = self.compiled.get(script as usize) else {
-                break "missing_script";
+                break;
             };
             let Some(op) = table.ops.get(pc as usize) else {
-                break "outside_script";
+                break;
             };
             let Plan::Native(index) = op.plan else {
                 let entry = *op;
@@ -67,32 +66,32 @@ impl Vm {
                     );
                     let graphics_domain = matches!(handler, HandlerKind::Domain(yu_model::event::Domain::Graphics));
                     if (!pure_query_or_info && !graphics_domain) || self.bound_runtime(script, entry.opcode).is_none() {
-                        break "handler";
+                        break;
                     }
                     let Ok(cmd) = self.command(script, pc) else {
                         st.script_id = script;
                         st.pc = pc;
-                        break "cmd_error";
+                        break;
                     };
                     st.pc = pc.wrapping_add(1);
                     let Some(run) = self.bound_runtime(script, entry.opcode) else {
-                        break "handler";
+                        break;
                     };
                     let result = run(self, st, task, &cmd);
                     self.restore_cmd(script, pc, cmd);
                     inline_commands += 1;
                     match result {
                         Ok(StepOutcome::Continue) if self.pending_effects.is_empty() => continue,
-                        Ok(StepOutcome::Continue) => break "inline_effect",
+                        Ok(StepOutcome::Continue) => break,
                         Ok(other) => {
                             early = Some(Ok(other));
-                            break "inline_yield";
+                            break;
                         }
                         Err(e) => {
                             let (done, out) = self.handle_burst_error((script, pc), e, inline_commands, usize::MAX);
                             if done {
                                 early = Some(out);
-                                break "inline_error";
+                                break;
                             }
                             continue;
                         }
@@ -121,7 +120,7 @@ impl Vm {
                         | Plan::IfBlend
                 ) || matches!(entry.plan, Plan::If { end_pc, .. } if end_pc != 0);
                 if !simple {
-                    break "planned";
+                    break;
                 }
                 let var_ok = match entry.plan {
                     Plan::LetScalar { var, .. } | Plan::LetArray { var, .. } => {
@@ -137,7 +136,7 @@ impl Vm {
                     _ => true,
                 };
                 if !var_ok {
-                    break "planned";
+                    break;
                 }
                 st.pc = pc.wrapping_add(1);
                 match self.run_op(st, script, pc, entry) {
@@ -148,22 +147,20 @@ impl Vm {
                     _ => {
                         st.script_id = script;
                         st.pc = pc;
-                        break "planned_inline";
+                        break;
                     }
                 }
             };
-            let opcode = op.opcode;
-            indirect += 1;
             let flow = match table.native[index as usize].0 {
-                Dispatch::Single(run) => chain.step(self, st, script, pc, opcode, run),
+                Dispatch::Single(run) => chain.step(self, st, script, pc, run),
                 Dispatch::Linked(run) => run(self, st, &mut chain),
             };
             match flow {
-                Flow::Guard => break "guard",
-                Flow::Effect => break "effect",
+                Flow::Guard => break,
+                Flow::Effect => break,
                 Flow::Next | Flow::Resume => {}
             }
-        };
+        }
         let blocks = chain.blocks;
         NativeChainRun {
             blocks,

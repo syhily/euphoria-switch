@@ -19,7 +19,7 @@ pub(crate) struct RendererInitAssets<'a> {
     pub probe_order: Vec<yu_gfx::ImageFormat>,
     pub state: &'a std::rc::Rc<std::cell::RefCell<yu_gfx::GfxState>>,
     pub capture_bridge: &'a mut Option<crate::capture::SharedCapture>,
-    pub display: &'a yu_format::text::DisplayConfig,
+    pub tunnel: &'a Option<yu_format::text::TunnelTable>,
 }
 
 pub(crate) fn init_renderer_and_fonts(
@@ -33,7 +33,7 @@ pub(crate) fn init_renderer_and_fonts(
         probe_order,
         state,
         capture_bridge,
-        display,
+        tunnel,
     } = params;
     let renderer_started = Instant::now();
     let mut store = TextureStore::new_with_tuning(Box::new(project.mount()?), probe_order, opts.tuning);
@@ -65,8 +65,8 @@ pub(crate) fn init_renderer_and_fonts(
             Renderer::Soft(_) => bridge.set_eager(true),
         }
     }
-    if display.tunnel.is_some() {
-        renderer.set_text_tunnel(display.tunnel.clone());
+    if tunnel.is_some() {
+        renderer.set_text_tunnel(tunnel.clone());
     }
     if opts.host_fonts_only {
         renderer.set_host_fonts_only(true);

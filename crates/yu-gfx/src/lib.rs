@@ -99,7 +99,6 @@ pub use text::TextGlyphStyle;
 pub use text::TextImage;
 pub use text::TextLayoutFrame;
 pub use text::TextRun;
-pub use text::TextStroke;
 pub use text::TextStyle;
 pub use transition::MaskTransform;
 pub use transition::TransitionDraw;

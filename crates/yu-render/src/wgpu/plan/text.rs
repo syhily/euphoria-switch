@@ -25,7 +25,6 @@ use crate::core::TextureStore;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::Accum;
 use crate::wgpu::pipelines::PipelineCache;
-use crate::wgpu::plan::CpuBaseInfo;
 use crate::wgpu::plan::ResolveRefRequest;
 use crate::wgpu::plan::TextUploads;
 use crate::wgpu::plan::content_region;
@@ -148,8 +147,7 @@ pub(crate) fn content_cpu(
     contents: &Contents,
     id: &LayerId,
     content: &Content,
-) -> Result<(Texture, CpuBaseInfo), Diag> {
-    let mut info = CpuBaseInfo::default();
+) -> Result<Texture, Diag> {
     let mut texture = if !contents.contains_key(id) {
         let layer = layers.get(id).copied();
         match layer.map(|layer| &layer.texture) {
@@ -157,29 +155,16 @@ pub(crate) fn content_cpu(
             Some(TextureRef::Movie { asset, frame }) => textures.resolve_movie(asset, *frame).cloned()?,
             Some(TextureRef::SolidBlack1x1) => {
                 let rgba = layer.and_then(|layer| layer.fill).unwrap_or(SOLID_BLACK_PX);
-                return Ok((
-                    Texture {
-                        width: content.width,
-                        height: content.height,
-                        rgba: rgba.repeat(content.width as usize * content.height as usize),
-                    },
-                    info,
-                ));
+                return Ok(Texture {
+                    width: content.width,
+                    height: content.height,
+                    rgba: rgba.repeat(content.width as usize * content.height as usize),
+                });
             }
-            _ => {
-                let t = std::time::Instant::now();
-                let texture = read_back(ctx, content)?;
-                info.readback_us = u64::try_from(t.elapsed().as_micros()).unwrap_or(u64::MAX);
-                info.readbacks = 1;
-                texture
-            }
+            _ => read_back(ctx, content)?,
         }
     } else {
-        let t = std::time::Instant::now();
-        let texture = read_back(ctx, content)?;
-        info.readback_us = u64::try_from(t.elapsed().as_micros()).unwrap_or(u64::MAX);
-        info.readbacks = 1;
-        texture
+        read_back(ctx, content)?
     };
     if !content.is_identity() {
         let (x0, y0, x1, y1) = content_region(content);
@@ -193,7 +178,7 @@ pub(crate) fn content_cpu(
     } else if texture.width != content.width || texture.height != content.height {
         texture = crate::core::scale_region(&texture, content.width, content.height, None, false);
     }
-    Ok((texture, info))
+    Ok(texture)
 }
 
 pub(super) fn read_back(ctx: &GpuContext, content: &Content) -> Result<Texture, Diag> {
@@ -307,7 +292,7 @@ pub(crate) struct TextPassInput<'a> {
     pub(crate) text_jobs: &'a mut Vec<crate::wgpu::text_gpu::TextGpuJob>,
 }
 
-pub(crate) fn apply_text(input: TextPassInput<'_>) -> CpuBaseInfo {
+pub(crate) fn apply_text(input: TextPassInput<'_>) {
     let TextPassInput {
         ctx,
         frame,
@@ -325,7 +310,6 @@ pub(crate) fn apply_text(input: TextPassInput<'_>) -> CpuBaseInfo {
         text_gpu,
         text_jobs,
     } = input;
-    let mut cpu_info = CpuBaseInfo::default();
     let mut ids: BTreeSet<LayerId> = frame.text_draws.iter().map(|d| d.target.clone()).collect();
     if let Some(layout) = &frame.text_layout
         && let Some(target) = &layout.target
@@ -356,9 +340,6 @@ pub(crate) fn apply_text(input: TextPassInput<'_>) -> CpuBaseInfo {
             text_jobs: &mut *text_jobs,
             draws_by_target: &draws_by_target,
             ctx,
-            cpu_info: &mut cpu_info,
         });
     }
-
-    cpu_info
 }

@@ -226,9 +226,6 @@ impl Engine {
         self.last_report = FrameReport::empty(0);
         self.last_render = None;
         self.last_frame_build_ms = 0.0;
-        self.last_preload_ms = 0.0;
-        self.last_preload_assets = 0;
-        self.last_preload_errors = 0;
         self.prefetch_scripts.clear();
         self.prefetch_scripts_scratch.clear();
         self.sound_diags.clear();
@@ -245,13 +242,13 @@ impl Engine {
             save_host,
             viewport,
             capture_bridge,
-            display,
+            tunnel,
             ..
         } = boot(&self.project, &restart_opts)?;
         crate::engine::font::apply_default_font_script_aliases(&mut vm, &restart_opts);
         {
             let mut ct = self.command_text.borrow_mut();
-            ct.set_tunnel(display.tunnel);
+            ct.set_tunnel(tunnel);
         }
         self.vm = Some(vm);
         connect_command_text(&mut state.borrow_mut(), self.command_text.clone());
@@ -286,7 +283,6 @@ impl Engine {
         self.renderer.reset();
 
         self.clock = RealtimeClock::new(Instant::now());
-        self.last_clock_drop_ms = 0;
         Ok(())
     }
 }

@@ -10,3 +10,4 @@ pub mod movie;
 pub mod save;
 pub mod script;
 pub mod text;
+pub mod translation;

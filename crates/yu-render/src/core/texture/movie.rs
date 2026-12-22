@@ -121,14 +121,7 @@ impl TextureStore {
     }
 
     pub(crate) fn load_movie(&mut self, asset: &[u8], frame: u32) -> Cached {
-        let started = std::time::Instant::now();
-        let cached = self.load_movie_inner(asset, frame);
-        let elapsed_us = started.elapsed().as_micros() as u64;
-        self.decode_us = self.decode_us.saturating_add(elapsed_us);
-        if let Ok(texture) = &cached.result {
-            self.decode_bytes = self.decode_bytes.saturating_add(texture.rgba.len() as u64);
-        }
-        cached
+        self.load_movie_inner(asset, frame)
     }
 
     pub(crate) fn load_movie_inner(&mut self, asset: &[u8], frame: u32) -> Cached {

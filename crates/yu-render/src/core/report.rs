@@ -80,20 +80,11 @@ impl IntoSkip for String {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RenderTiming {
     pub plan_us: u64,
-    pub image_us: u64,
-    pub text_us: u64,
     pub encode_us: u64,
     pub submit_us: u64,
     pub readback_us: u64,
     pub asset_upload_us: u64,
-    pub apply_copy_us: Option<u64>,
     pub tail_us: u64,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct TextRenderPhases {
-    pub cpu_readback_us: u64,
-    pub cpu_readbacks: u64,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -103,14 +94,11 @@ pub struct RenderTransfer {
     pub upload_asset_bytes: u64,
     pub readback_bytes: u64,
     pub copy_bytes: u64,
-    pub decode_us: u64,
-    pub decode_bytes: u64,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RenderPhases {
     pub timing: RenderTiming,
-    pub text: TextRenderPhases,
     pub transfer: RenderTransfer,
     pub image_ops: u64,
     pub copy_ops: u64,

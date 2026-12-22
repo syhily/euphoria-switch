@@ -134,16 +134,6 @@ impl WgpuRenderer {
         let _ = self.text.warm();
     }
 
-    #[must_use]
-    pub fn font_summary(&self) -> Option<&str> {
-        self.text.source_summary()
-    }
-
-    #[must_use]
-    pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
-        self.text.glyph_cache_stats()
-    }
-
     pub fn textures(&self) -> &TextureStore {
         &self.textures
     }

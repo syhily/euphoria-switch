@@ -34,8 +34,6 @@ yu-font = { path = "../crates/yu-font" }
 yu-model = { path = "../crates/yu-model" }
 yu-format = { path = "../crates/yu-format" }
 yu-gfx = { path = "../crates/yu-gfx" }
-yu-vfs = { path = "../crates/yu-vfs" }
-yu-diag = { path = "../crates/yu-diag" }
 yu-vm = { path = "../crates/yu-vm" }
 log = "0.4"
 wgpu = { version = "31", default-features = false, features = ["std", "dx12", "wgsl"] }

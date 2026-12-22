@@ -6,7 +6,6 @@ pub mod image;
 pub mod rng;
 pub mod sysvar;
 pub mod task;
-pub mod translation;
 pub mod vm;
 
 pub use task::ChainReport;

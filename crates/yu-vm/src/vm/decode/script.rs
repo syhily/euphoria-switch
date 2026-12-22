@@ -54,8 +54,6 @@ impl Vm {
             .translation
             .as_ref()
             .map_or_default(|table| table.literals_for(script_id, pc));
-        let mut literal_applied = 0usize;
-        let mut literal_missing = 0usize;
         let mut literal_errors: Vec<String> = Vec::new();
         let script = self.tables.script(script_id).expect("just loaded");
         let Some(group) = script.group(pc as usize) else {
@@ -132,8 +130,6 @@ impl Vm {
                     .collect();
                 match yu_format::script::literal::rewrite_payload(payload, &replacements) {
                     Ok(result) => {
-                        literal_applied += result.applied;
-                        literal_missing += result.missing;
                         if let Some(bytes) = result.payload {
                             instrs = yu_model::expr::decode(&bytes)
                                 .ok()
@@ -188,11 +184,6 @@ impl Vm {
             .translation
             .as_ref()
             .is_some_and(|table| table.has_call(script_id, pc));
-        if (literal_applied > 0 || literal_missing > 0)
-            && let Some(table) = self.translation.as_mut()
-        {
-            table.note_literal_rewrite(literal_applied, literal_missing);
-        }
         for error in literal_errors {
             self.report(diag::verbose(code::rt::SCRIPT_ERROR, Boundary::Script, error));
         }

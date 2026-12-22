@@ -1,5 +1,6 @@
 use yu_diag::Diag;
-use yu_format::text::DisplayConfig;
+use yu_format::text::TunnelTable;
+use yu_format::translation::TranslationTable;
 pub use yu_model::clock::HostLocalTime;
 
 #[derive(Clone, Debug)]
@@ -19,8 +20,8 @@ pub struct BootConfig {
     pub disk_free_bytes: Option<u64>,
     pub rng_seed: u32,
     pub math3d_position_scale: f64,
-    pub display: DisplayConfig,
-    pub translation: Option<crate::translation::TranslationTable>,
+    pub tunnel: Option<TunnelTable>,
+    pub translation: Option<TranslationTable>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -50,7 +51,7 @@ impl Default for BootConfig {
             disk_free_bytes: None,
             rng_seed: 5489,
             math3d_position_scale: 1.0,
-            display: DisplayConfig::default(),
+            tunnel: None,
             translation: None,
         }
     }

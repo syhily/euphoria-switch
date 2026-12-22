@@ -10,13 +10,11 @@ pub use backend::Backend;
 pub use backend::FontChoice;
 pub use backend::Lifecycle;
 pub(super) use renderer::Renderer;
-pub use report::DiagReport;
 pub(super) use report::FrameDiagTotal;
 pub use report::FrameReport;
 pub(super) use report::MovieAudioDelta;
 pub(super) use report::Probe;
 pub use report::RenderedFrame;
-pub use report::WaitingTask;
 use yu_gfx::GfxState;
 use yu_render::wgpu::GpuBackend;
 

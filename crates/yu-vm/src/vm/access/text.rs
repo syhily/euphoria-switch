@@ -51,13 +51,6 @@ impl Vm {
     }
 
     #[must_use]
-    pub fn translation_stats(&self) -> Option<crate::translation::TranslationStats> {
-        self.translation
-            .as_ref()
-            .map(crate::translation::TranslationTable::stats)
-    }
-
-    #[must_use]
     pub fn translation_counts(&self) -> Option<(usize, usize, usize)> {
         self.translation
             .as_ref()

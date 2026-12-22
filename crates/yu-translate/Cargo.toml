@@ -3,10 +3,11 @@ name = "yu-translate"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Review, validate, normalize, merge and pack JSONL translations"
+description = "Review, validate, normalize, merge and compile JSONL translations"
 default-run = "yu-translate"
 
 [dependencies]
+yu-diag = { path = "../yu-diag" }
 yu-format = { path = "../yu-format" }
 yu-model = { path = "../yu-model" }
 yu-vfs = { path = "../yu-vfs" }
@@ -29,8 +30,8 @@ name = "yu-translate"
 path = "src/main.rs"
 
 [[bin]]
-name = "pack-translation"
-path = "src/bin/pack-translation.rs"
+name = "yu-yusub"
+path = "src/bin/yu-yusub.rs"
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }

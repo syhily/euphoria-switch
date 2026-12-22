@@ -94,7 +94,7 @@ pub(super) fn varinfo(vm: &mut Vm, st: &ExecState, id: u32, _pc: u32, index: u32
 
 #[cfg(yu_aot)]
 #[inline(always)]
-pub(super) fn hit(vm: &mut Vm, opcode: u8) {
+fn hit(vm: &mut Vm) {
     *vm.fused_commands.as_mut().expect("uncapped execution") += 1;
 }
 
@@ -117,7 +117,7 @@ pub(super) fn branch(
         if end == pc + 1 {
             return Some(());
         }
-        hit(vm, opcode);
+        hit(vm);
     } else {
         st.if_stack.push(IfFrame {
             entry_pc: pc,
@@ -304,8 +304,6 @@ pub fn loop_fill_native(
     lc_offset: i32,
     value_int: i64,
     value_span: u16,
-    let_opcode: u8,
-    loopend_opcode: u8,
     limit: i64,
     row: Option<i64>,
 ) -> Option<()> {
@@ -318,8 +316,6 @@ pub fn loop_fill_native(
     let var = VarRef::new(if strings { VarSpace::Dollar } else { VarSpace::At }, var);
     let limit = crate::vm::canonical_loop_limit(limit);
     if limit < 0 {
-        // Fall back to loop stack semantics matching run_op's enter_loop? run_op LoopFill returns None on limit < 0,
-        // letting interpreter run.
         return None;
     }
     if limit == 0 {
@@ -365,8 +361,6 @@ pub fn transfer_row_native(
     dst_row: u16,
     strings: bool,
     count: i32,
-    assign: u8,
-    end: u8,
 ) -> Option<()> {
     if count < 0 {
         return None;
@@ -387,7 +381,6 @@ pub fn transfer_row_native(
                 count as usize,
             )
         {
-            for opcode in [assign, end] {}
             *vm.fused_commands.as_mut()? += count as usize * 2;
             st.pc = pc + 3;
             return Some(());

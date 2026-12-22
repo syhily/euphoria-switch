@@ -1,22 +1,13 @@
 #![allow(clippy::unwrap_used)]
 
-use std::sync::Arc;
-
 use yu_sound::stream::Stream;
-use yu_sound::stream::StreamCounters;
 use yu_vfs::DataSource;
 
 const SEEK_LONG_OGG: &[u8] = include_bytes!("test_fixtures/seek_long.bin");
 
 fn load_ogg_stream(bytes: &[u8]) -> Stream {
     let meta = yu_sound::meta::probe(b"bgm/seek_long.bin", bytes).expect("probe ogg");
-    Stream::ogg(
-        b"bgm/seek_long.bin".to_vec(),
-        bytes.to_vec(),
-        &meta,
-        Arc::new(StreamCounters::default()),
-    )
-    .expect("create ogg stream")
+    Stream::ogg(b"bgm/seek_long.bin".to_vec(), bytes.to_vec(), &meta).expect("create ogg stream")
 }
 
 fn read_frames(stream: &mut Stream, start_frame: u64, count: u64) -> Vec<i16> {

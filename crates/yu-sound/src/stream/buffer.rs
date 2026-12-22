@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use crate::error;
 use crate::error::code;
 use crate::stream::Kind;
@@ -45,12 +43,10 @@ impl Stream {
             }
             Kind::Ogg { .. } | Kind::Opus { .. } => {
                 if !self.ensure(frame) {
-                    self.counters.add_underrun();
                     self.note_underrun(frame);
                     return None;
                 }
                 if frame < self.window_start {
-                    self.counters.add_underrun();
                     self.note_underrun(frame);
                     return None;
                 }
@@ -86,20 +82,16 @@ impl Stream {
 
         let window_end = self.window_end();
         let total_frames = self.total_frames;
-        let started = Instant::now();
         match &mut self.kind {
             Kind::Pcm(_) => false,
             Kind::Ogg { reader, .. } => {
                 let result = reader.read_dec_packet_itl();
-                self.counters
-                    .add_us(u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX));
                 match result {
                     Ok(Some(packet)) => {
                         let room = total_frames.saturating_sub(window_end) as usize;
                         let frames = (packet.len() / channels.max(1)).min(room);
                         let take = frames * channels;
                         self.window.extend_from_slice(&packet[..take]);
-                        self.counters.add_frames(frames as u64);
                         true
                     }
                     Ok(None) => {
@@ -111,7 +103,6 @@ impl Stream {
                             code::DECODE_FAILED,
                             format!("OGG decode failed ({}): {e}", display(&self.name)),
                         ));
-                        self.counters.add_error();
                         self.eof = true;
                         false
                     }
@@ -126,8 +117,6 @@ impl Stream {
                 ..
             } => {
                 let result = reader.read_packet_into(packet);
-                self.counters
-                    .add_us(u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX));
                 match result {
                     Ok(false) => {
                         self.eof = true;
@@ -141,7 +130,6 @@ impl Stream {
                             let mut window = std::mem::take(&mut self.window);
                             window.extend_from_slice(&audio[..frames * channels]);
                             self.window = window;
-                            self.counters.add_frames(frames as u64);
                             true
                         }
                         Err(e) => {
@@ -149,7 +137,6 @@ impl Stream {
                                 code::DECODE_FAILED,
                                 format!("Ogg Opus decode failed ({}): {e}", display(&self.name)),
                             ));
-                            self.counters.add_error();
                             self.eof = true;
                             false
                         }
@@ -159,7 +146,6 @@ impl Stream {
                             code::DECODE_FAILED,
                             format!("Ogg Opus packet read failed ({}): {e}", display(&self.name)),
                         ));
-                        self.counters.add_error();
                         self.eof = true;
                         false
                     }
@@ -184,7 +170,6 @@ impl Stream {
             }
             Kind::Ogg { .. } | Kind::Opus { .. } => {
                 if !self.ensure(frame1.max(frame0)) {
-                    self.counters.add_underrun();
                     self.note_underrun(frame1.max(frame0));
                     return None;
                 }
@@ -194,7 +179,6 @@ impl Stream {
                 match (a, b) {
                     (Some(a), Some(b)) => Some((a, b)),
                     _ => {
-                        self.counters.add_underrun();
                         self.note_underrun(frame0);
                         None
                     }

@@ -185,7 +185,7 @@ impl SoundState {
         let position = layer.position_ms;
 
         if should_prefetch && !self.async_decode {
-            self.tick_decode_us = self.tick_decode_us.saturating_add(prefetch_stream(&layer, position));
+            prefetch_stream(&layer, position);
         }
         self.layers.insert(key, layer);
     }

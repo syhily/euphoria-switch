@@ -6,7 +6,6 @@ use crate::stream::LEAD_MS;
 
 impl SoundState {
     pub(super) fn prefetch_layers(&mut self) {
-        let started = std::time::Instant::now();
         for layer in self.layers.values() {
             if !layer.state.audible() || layer.paused {
                 continue;
@@ -15,8 +14,6 @@ impl SoundState {
                 stream.prefetch(layer.position_ms, LEAD_MS);
             }
         }
-        let us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
-        self.tick_decode_us = self.tick_decode_us.saturating_add(us);
     }
 
     pub(super) fn drain_stream_errors(&mut self) {

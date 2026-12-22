@@ -31,7 +31,7 @@ impl Engine {
             probe_order,
             mut capture_bridge,
             identity,
-            display,
+            tunnel,
         } = boot_bundle;
         let boot_ms = boot_started.elapsed().as_secs_f64() * 1000.0;
         let renderer = init_renderer_and_fonts(
@@ -43,14 +43,14 @@ impl Engine {
                 probe_order,
                 state: &state,
                 capture_bridge: &mut capture_bridge,
-                display: &display,
+                tunnel: &tunnel,
             },
         )?;
         crate::engine::font::apply_default_font_script_aliases(&mut vm, &opts);
         let command_text = Rc::new(RefCell::new(yu_render::core::TextComposer::new()));
         {
             let mut ct = command_text.borrow_mut();
-            if let Some(tunnel) = display.tunnel {
+            if let Some(tunnel) = tunnel {
                 ct.set_tunnel(Some(tunnel));
             }
             if opts.host_fonts_only {
@@ -92,7 +92,6 @@ impl Engine {
             subtitle_current: None,
             last_movie_av_clock: None,
             clock: RealtimeClock::new(Instant::now()),
-            last_clock_drop_ms: 0,
             renderer,
             last_render_out: None,
             prefetch_scripts: Vec::new(),
@@ -114,9 +113,6 @@ impl Engine {
             last_report: FrameReport::empty(0),
             last_render: None,
             last_frame_build_ms: 0.0,
-            last_preload_ms: 0.0,
-            last_preload_assets: 0,
-            last_preload_errors: 0,
             main_finished: false,
             restart_requested: false,
             exited: false,

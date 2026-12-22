@@ -246,34 +246,27 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 arrays,
                 start,
                 count,
-                hits,
                 end,
             } => writeln!(
                 out,
-                "move_rows(vm,st,r{val},{base},{indices:?},&{arrays:?}.map(at),MoveRowsChunk{{start:{start},count:{count},hits:{hits:?}}})?;st.pc={};",
+                "move_rows(vm,st,r{val},{base},{indices:?},&{arrays:?}.map(at),MoveRowsChunk{{start:{start},count:{count}}})?;st.pc={};",
                 end + 1
             ),
-            Sink::ClearRows { ids, cols, hits } => writeln!(
-                out,
-                "reset_rows(vm,st,{ids:?},r{val},{cols},{hits:?})?;st.pc={};",
-                here + 10
-            ),
+            Sink::ClearRows { ids, cols } => {
+                writeln!(out, "reset_rows(vm,st,{ids:?},r{val},{cols})?;st.pc={};", here + 10)
+            }
             Sink::Scan {
                 end,
                 counter,
                 array,
                 op,
                 constant,
-                hits,
             } => {
                 let _ = writeln!(out, "start_loop(st,{here},{end},r{val})?;");
-                if let Some((var, opcode)) = counter {
-                    writeln!(
-                        out,
-                        "scan_counted_prefix(vm,st,{array},{op},{constant:?},{hits:?},({var},{opcode}));"
-                    )
+                if let Some(var) = counter {
+                    writeln!(out, "scan_counted_prefix(vm,st,{array},{op},{constant:?},{var});")
                 } else {
-                    writeln!(out, "scan_prefix(vm,st,{array},{op},{constant:?},{hits:?});")
+                    writeln!(out, "scan_prefix(vm,st,{array},{op},{constant:?});")
                 }
             }
             Sink::EndLoop => writeln!(out, "next_loop(st,{})?;", here + 1),
@@ -284,8 +277,6 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 value_int,
                 value_span,
                 row_index,
-                let_opcode,
-                loopend_opcode,
             } => {
                 let row_expr = match row_index {
                     Some(idx) => format!("Some(r{})", ids[*idx]),
@@ -293,7 +284,7 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 };
                 writeln!(
                     out,
-                    "loop_fill_native(vm,st,{id},{here},{var},{strings},{lc_offset},{value_int}i64,{value_span},{let_opcode},{loopend_opcode},r{val},{row_expr})?;"
+                    "loop_fill_native(vm,st,{id},{here},{var},{strings},{lc_offset},{value_int}i64,{value_span},r{val},{row_expr})?;"
                 )
             }
             Sink::TransferRow {
@@ -303,12 +294,10 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 dst_row,
                 strings,
                 count,
-                assign,
-                end,
             } => {
                 writeln!(
                     out,
-                    "transfer_row_native(vm,st,{here},{src},{dst},{src_row},{dst_row},{strings},{count},{assign},{end})?;"
+                    "transfer_row_native(vm,st,{here},{src},{dst},{src_row},{dst_row},{strings},{count})?;"
                 )
             }
             Sink::Barrier => unreachable!(),
@@ -317,9 +306,6 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
         };
         if stmt.sink.advances_pc_implicitly() {
             let _ = writeln!(out, "st.pc={};", here + 1);
-        }
-        if i > 0 {
-            let _ = writeln!(out, "hit(vm,{});", stmt.opcode);
         }
         values.commit(&stmt.sink, &ids, stmt.result);
         match stmt.sink {

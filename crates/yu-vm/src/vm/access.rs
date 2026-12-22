@@ -61,14 +61,6 @@ impl Vm {
         self.store.declare(var, ty, dims, init);
     }
 
-    pub fn install_script_file(&mut self, id: u32, file: Box<yu_model::tables::ScriptFile>) {
-        #[cfg(yu_aot)]
-        self.archive_compatible.take();
-        let scripts = &mut self.tables.scripts;
-        scripts.resize_with(id as usize + 1, || None);
-        scripts[id as usize] = Some(file);
-    }
-
     pub fn input(&self) -> &InputState {
         &self.input
     }

@@ -2,9 +2,8 @@
 
 use std::path::PathBuf;
 
-use yu_engine::SCRIPT_KEY;
-use yu_engine::project::Project;
-use yu_vm::translation::yusub::Yusub;
+use yu_format::key::SCRIPT_KEY;
+use yu_format::translation::yusub::Yusub;
 
 fn main() {
     if let Err(error) = run(std::env::args_os().skip(1).map(PathBuf::from).collect()) {
@@ -21,14 +20,12 @@ fn run(mut args: Vec<PathBuf>) -> Result<(), String> {
     let translate_dir = args.pop().unwrap();
     let game = args.pop().unwrap();
 
-    let project = Project::discover(&game, None).map_err(|e| format!("discover {}: {e}", game.display()))?;
-    let source = project.open_source().map_err(|e| e.to_string())?;
-    let script_key = SCRIPT_KEY;
-    let loaded = yu_devtools::translation::compile_dir(&translate_dir, source.as_ref(), script_key, false)
+    let source = yu_translate::compile::open_game_source(&game)?;
+    let loaded = yu_translate::compile::compile_dir(&translate_dir, source.as_ref(), SCRIPT_KEY, false)
         .map_err(|e| format!("compile translation {}: {e}", translate_dir.display()))?;
     let aot = Yusub {
         table: loaded.table,
-        display: loaded.display,
+        tunnel: loaded.tunnel,
     };
     let encoded = aot.to_bytes().map_err(|e| format!("encode yusub: {e}"))?;
     Yusub::from_bytes(&encoded).map_err(|e| format!("verify yusub roundtrip: {e}"))?;

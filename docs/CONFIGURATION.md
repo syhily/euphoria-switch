@@ -12,14 +12,6 @@
 | Embedded fonts | On Horizon, `OPPOSans.ttf`, `MiSans.ttf`, and `OPPOSerif.ttf` from `localization/fonts/` (in that order, so `OPPOSans.ttf` is `font_bytes[0]`) are embedded in the binary via `include_bytes!` (`host_fonts` in `switch/src/lib.rs`) and passed to the engine. The default host font is OPPOSans (`OPPO Sans 4.0`, selected by family name in `preferred_host_font_choice`), and script literals naming the engine default font (`ＭＳ ゴシック` and the other `ENGINE_DEFAULT_FAMILIES` names) are rewritten to the active host default family so the in-game font menu displays and selects it instead of the script's Japanese default name. Subtitle rasterization also prefers the `OPPO Sans 4.0` family from the embedded font list and enables per-glyph fallback to `MiSans.ttf` for glyphs OPPOSans lacks (such as Japanese kana). |
 | `save:/` (Horizon system SaveData) | Save files (account save data, `0x3e00000`-byte data + `0x180000`-byte journal matching `control.nacp`, title ID `05E0F0A100000000`, device name `save` in `crates/yu-save/src/horizon.rs`). Created on first launch if absent. On startup, top-level `*.sd` files from `sdmc:/switch/euphoria/save` that do **not** already exist in `save:/` (existing files are never overwritten, so `config.sd` in `save:/` does not block migration) are copied in via `yu_save::migrate_missing_save_files` and the save device is committed if any file was copied. If system SaveData mounting or creation fails, startup falls back to `sdmc:/switch/euphoria/save` on the SD card and logs a warning. |
 
-## Optional tuning files
-
-Plain-text files in `sdmc:/switch/euphoria/`. Missing or invalid files keep the default behavior.
-
-| File | Effect |
-| --- | --- |
-| `pump_cap.txt` | Positive decimal VM-command cap per task per tick (for example `200000`). Zero or non-numeric values are ignored. |
-
 ## Localization
 
 Source editing, review, and packaging are described in the [translation guide](translate/README.md).

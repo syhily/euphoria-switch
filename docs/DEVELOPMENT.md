@@ -119,7 +119,7 @@ Cargo integration-test targets are either a flat top-level
 (Cargo also honors explicit `[[test]]` paths):
 
 - A flat test target is `tests/<name>.rs`, e.g. `crates/yu-gfx/tests/path.rs` or
-  `crates/yu-devtools/tests/translation.rs`. Child modules declared with `mod child;` in
+  `crates/yu-translate/tests/compile.rs`. Child modules declared with `mod child;` in
   `tests/<name>.rs` live in `tests/<name>/child.rs` (Rust module directory rules), never alongside it in
   top-level `tests/`.
 - A grouped test target is `tests/<name>/main.rs` (Cargo target name = directory name), with child
@@ -182,11 +182,11 @@ are exempt; target-specific Horizon dependencies are included below):
 | 0 | `yu-diag` (`Diag` records; none), `yu-shader` (GLSL generation and libuam bindings; none) |
 | 1 | `yu-font` (`yu-diag`), `yu-format` (`yu-diag`) |
 | 2 | `yu-model` (`yu-diag`, `yu-format`), `yu-vfs` (`yu-diag`, `yu-format`) |
-| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`; owns Horizon save mount/commit in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-model`), `yu-test-support` (`yu-format`, `yu-model`, `yu-vfs`), `yu-translate` (`yu-format`, `yu-model`, `yu-vfs`) |
+| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`; owns Horizon save mount/commit in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-model`), `yu-test-support` (`yu-format`, `yu-model`, `yu-vfs`), `yu-translate` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bins `yu-translate` and `yu-yusub`) |
 | 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu`; bins `shader-dksh`/`shader-dksh-check`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-test-support`, `yu-vfs`; bins `yu-aot` and `aot-fixture`) |
 | 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-soft,backend-wgpu`, `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`) |
 | 6 | `yu-host` (`yu-engine`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-sound`; pure platform-neutral helpers only) |
-| 7 | `yu-devtools` (`yu-diag`, `yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-translate`, `yu-vfs`, `yu-vm`; offline scenario/unpack export lives in `yu_devtools::export` with `yu-export` and `yu-unpack` bins; `yu-gfx` and `yu-test-support` are dev-dependencies) |
+| 7 | `yu-devtools` (`log`, `wgpu`, `yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`; unpacking lives in `yu_devtools::unpack` with the `yu-unpack` bin; `yu-yusub` lives in `yu-translate`) |
 
 The `shader-dksh` binary in `yu-render` (`shader-compiler` feature) compiles pipeline stages to DKSH via
 libuam and is run by `switch/uam/docker-build.sh` into `switch/shaders/`. The Switch platform package

@@ -2,20 +2,11 @@ mod profile;
 mod summary;
 
 use yu_gfx::CompositorFrame;
-use yu_render::core::RenderPhases;
 
 use crate::engine::Engine;
-use crate::engine::Renderer;
 use crate::engine::options::FrameDiagTotal;
 
 impl Engine {
-    pub fn render_phases(&self) -> Option<RenderPhases> {
-        match &self.renderer {
-            Renderer::Wgpu(renderer) => Some(renderer.render_phases()),
-            Renderer::Soft(_) => None,
-        }
-    }
-
     pub fn take_frame_diag_totals(&mut self) -> Vec<(yu_gfx::FrameDiag, u64)> {
         let totals = std::mem::take(&mut self.frame_diag_totals);
         totals

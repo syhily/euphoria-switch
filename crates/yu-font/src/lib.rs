@@ -10,7 +10,6 @@ pub mod source;
 pub mod style;
 
 pub use cache::CacheLimits;
-pub use cache::CacheStats;
 pub use cache::GlyphCache;
 pub use cache::GlyphKey;
 pub use color::Rgb;
@@ -23,7 +22,6 @@ pub use face::FamilyEntry;
 pub use face::ResolvedFace;
 pub use image::GlyphBitmap;
 pub use image::GlyphImage;
-pub use image::GlyphRun;
 pub use raster::RasterParams;
 pub use raster::Rasterizer;
 pub use render::FontRenderer;

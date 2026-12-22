@@ -86,12 +86,6 @@ fn mismatch(detail: String) -> yu_diag::Diag {
     .at_table("ysv.ybn")
 }
 
-pub fn sha256_digest(bytes: &[u8]) -> [u8; 32] {
-    use sha2::Digest;
-
-    sha2::Sha256::digest(bytes).into()
-}
-
 pub fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::Digest;
 

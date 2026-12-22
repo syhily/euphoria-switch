@@ -1,9 +1,9 @@
 pub mod yusub;
 
-use rustc_hash::FxHashMap;
-use rustc_hash::FxHashSet;
-use yu_format::script::scenario::UnitKind;
-use yu_model::value::Value;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+
+use crate::script::scenario::UnitKind;
 
 #[must_use]
 pub fn normalize_scenario_path(path: &str) -> String {
@@ -17,7 +17,7 @@ pub fn normalize_scenario_path(path: &str) -> String {
     out
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ScenarioKey {
     pub file: String,
     pub line: u32,
@@ -53,29 +53,14 @@ pub struct LiteralSegment {
     pub bytes: Vec<u8>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct TranslationStats {
-    pub word_hits: u64,
-    pub word_misses: u64,
-    pub scenario_line_hits: u64,
-    pub scenario_line_misses: u64,
-    pub scenario_units: u64,
-    pub scenario_rewrite_errors: u64,
-    pub call_hits: u64,
-    pub call_misses: u64,
-    pub literal_hits: u64,
-    pub literal_misses: u64,
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct TranslationTable {
-    words: FxHashMap<(u32, u32), Vec<u8>>,
-    scenarios: FxHashMap<ScenarioKey, Vec<ScenarioUnit>>,
-    scenario_files: FxHashSet<String>,
-    calls: FxHashMap<(u32, u32), Vec<CallArg>>,
-    literals: FxHashMap<(u32, u32, u16), Vec<LiteralSegment>>,
-    literal_sites: FxHashSet<(u32, u32)>,
-    stats: TranslationStats,
+    pub(in crate::translation) words: BTreeMap<(u32, u32), Vec<u8>>,
+    pub(in crate::translation) scenarios: BTreeMap<ScenarioKey, Vec<ScenarioUnit>>,
+    pub(in crate::translation) scenario_files: BTreeSet<String>,
+    pub(in crate::translation) calls: BTreeMap<(u32, u32), Vec<CallArg>>,
+    pub(in crate::translation) literals: BTreeMap<(u32, u32, u16), Vec<LiteralSegment>>,
+    pub(in crate::translation) literal_sites: BTreeSet<(u32, u32)>,
 }
 
 impl TranslationTable {
@@ -167,46 +152,13 @@ impl TranslationTable {
         self.calls.contains_key(&(script_id, pc))
     }
 
-    pub fn note_literal_rewrite(&mut self, applied: usize, missing: usize) {
-        self.stats.literal_hits += applied as u64;
-        self.stats.literal_misses += missing as u64;
+    pub fn lookup_word(&self, script_id: u32, pc: u32) -> Option<Vec<u8>> {
+        self.words.get(&(script_id, pc)).cloned()
     }
 
-    pub fn lookup_word(&mut self, script_id: u32, pc: u32) -> Option<Vec<u8>> {
-        match self.words.get(&(script_id, pc)) {
-            Some(bytes) => {
-                self.stats.word_hits += 1;
-                Some(bytes.clone())
-            }
-            None => {
-                self.stats.word_misses += 1;
-                None
-            }
-        }
-    }
-
-    #[must_use]
-    pub fn stats(&self) -> TranslationStats {
-        self.stats
-    }
-
-    pub fn translate_call_arg(&mut self, script_id: u32, pc: u32, arg: u32, value: Value) -> Value {
-        let Some(entries) = self.calls.get(&(script_id, pc)) else {
-            return value;
-        };
-        let Some(entry) = entries.iter().find(|entry| entry.arg == arg) else {
-            self.stats.call_misses += 1;
-            return value;
-        };
-        match value {
-            Value::Str(_) => {
-                self.stats.call_hits += 1;
-                Value::Str(entry.bytes.clone())
-            }
-            other => {
-                self.stats.call_misses += 1;
-                other
-            }
-        }
+    pub fn lookup_call_arg(&self, script_id: u32, pc: u32, arg: u32) -> Option<&[u8]> {
+        let entries = self.calls.get(&(script_id, pc))?;
+        let entry = entries.iter().find(|entry| entry.arg == arg)?;
+        Some(entry.bytes.as_slice())
     }
 }

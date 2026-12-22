@@ -72,17 +72,16 @@ pub fn emit_links(
             if is_return || is_call {
                 entry_ops.contains_key(&(*id, to))
             } else {
-                depths.get(&(*id, to)).is_some_and(|&(depth, _)| depth < MAX_DEPTH)
+                depths.get(&(*id, to)).is_some_and(|&depth| depth < MAX_DEPTH)
             }
         });
         let depth = targets
             .iter()
-            .map(|&to| depths.get(&(*id, to)).map_or(0, |entry| entry.0))
+            .map(|&to| depths.get(&(*id, to)).copied().unwrap_or(0))
             .max()
             .unwrap_or(0)
             + 1;
-        let opcode = body[0].opcode;
-        depths.insert((*id, *pc), (depth, opcode));
+        depths.insert((*id, *pc), depth);
         if targets.is_empty() {
             continue;
         }
@@ -92,18 +91,18 @@ pub fn emit_links(
         );
         let _ = writeln!(
             code,
-            "match c.step(vm,st,{id},{pc},{opcode},block_{id}_{pc}) {{Flow::Next if st.script_id=={id}=>{{}}, other=>return other}} match st.pc {{"
+            "match c.step(vm,st,{id},{pc},block_{id}_{pc}) {{Flow::Next if st.script_id=={id}=>{{}}, other=>return other}} match st.pc {{"
         );
         for &to in &targets {
-            let (depth, op) = if is_return || is_call {
-                (depths.get(&(*id, to)).map_or(0, |entry| entry.0), entry_ops[&(*id, to)])
+            let depth = if is_return || is_call {
+                depths.get(&(*id, to)).copied().unwrap_or(0)
             } else {
                 depths[&(*id, to)]
             };
             if depth > 1 && !is_call {
                 let _ = writeln!(code, "{to}=>link_{id}_{to}(vm,st,c),");
             } else {
-                let _ = writeln!(code, "{to}=>c.step(vm,st,{id},{to},{op},block_{id}_{to}),");
+                let _ = writeln!(code, "{to}=>c.step(vm,st,{id},{to},block_{id}_{to}),");
             }
         }
         code.push_str("_=>Flow::Next}}\n");

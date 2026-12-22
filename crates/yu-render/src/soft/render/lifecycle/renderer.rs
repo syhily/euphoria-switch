@@ -86,16 +86,6 @@ impl SoftRenderer {
         let _ = self.text.warm();
     }
 
-    #[must_use]
-    pub fn font_summary(&self) -> Option<&str> {
-        self.text.source_summary()
-    }
-
-    #[must_use]
-    pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
-        self.text.glyph_cache_stats()
-    }
-
     pub fn reset(&mut self) {
         self.snapshots.clear();
         self.last_screen = None;

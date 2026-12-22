@@ -17,7 +17,6 @@ use crate::wgpu::passes::Accum;
 use crate::wgpu::passes::merge_text_stats;
 use crate::wgpu::passes::note_text_diag;
 use crate::wgpu::pipelines::PipelineCache;
-use crate::wgpu::plan::CpuBaseInfo;
 use crate::wgpu::plan::TextUploads;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::image::resolve_source;
@@ -51,7 +50,6 @@ pub(super) struct TextLayerInput<'a> {
     pub(super) text_jobs: &'a mut Vec<crate::wgpu::text_gpu::TextGpuJob>,
     pub(super) draws_by_target: &'a HashMap<&'a LayerId, Vec<&'a yu_gfx::TextDraw>>,
     pub(super) ctx: &'a GpuContext,
-    pub(super) cpu_info: &'a mut CpuBaseInfo,
 }
 
 pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
@@ -73,7 +71,6 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         text_jobs,
         draws_by_target,
         ctx,
-        cpu_info,
     } = input;
     let Some(layer) = layers.get(&id).copied() else {
         note_text_diag(acc, format!("text.layer_missing: {}", id.display()));
@@ -180,17 +177,7 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         Ok(asset)
     } else {
         match content_cpu(ctx, layers, textures, contents, &id, &raw) {
-            Ok((texture, info)) => {
-                if info.readbacks > 0 {
-                    log::debug!(
-                        target : "yu-render",
-                        "[text-base] layer={} raw={}x{} base_key={:#x} raw_hash={:#x} readback={}us",
-                        id.display(), raw.width, raw.height, base_key, raw.hash, info
-                        .readback_us
-                    );
-                }
-                cpu_info.readback_us = cpu_info.readback_us.saturating_add(info.readback_us);
-                cpu_info.readbacks = cpu_info.readbacks.saturating_add(info.readbacks);
+            Ok(texture) => {
                 let texture = Rc::new(texture);
                 text.store_base(&id, base_key, Rc::clone(&texture));
                 Ok(texture)

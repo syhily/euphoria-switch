@@ -1,5 +1,4 @@
 mod assemble;
-pub mod scenario_walk;
 mod sources;
 
 use std::fs::File;
@@ -28,7 +27,6 @@ impl PackSet {
 pub struct Project {
     pub(crate) root: PathBuf,
     pub(crate) aux_root: PathBuf,
-    pub(crate) data_root: PathBuf,
     pub(crate) packs: PackSet,
     pub(crate) loose: Option<PathBuf>,
     pub(crate) resources: Option<PathBuf>,
@@ -45,7 +43,6 @@ impl std::fmt::Debug for Project {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Project")
             .field("root", &self.root)
-            .field("data_root", &self.data_root)
             .field("packs", &self.packs)
             .finish_non_exhaustive()
     }
@@ -58,10 +55,6 @@ impl Project {
 
     pub fn aux_root(&self) -> &Path {
         &self.aux_root
-    }
-
-    pub fn data_root(&self) -> &Path {
-        &self.data_root
     }
 }
 

@@ -1,12 +1,6 @@
-use std::collections::BTreeMap;
-
 use crate::vm::Vm;
 
 impl Vm {
-    pub fn set_pump_cap(&mut self, cap: Option<usize>) {
-        self.scheduler.set_pump_cap(cap);
-    }
-
     pub(crate) fn menu_code(&self) -> i64 {
         self.menu_code
     }
@@ -52,7 +46,7 @@ impl Vm {
     }
 
     pub fn text_tunnel(&self) -> Option<&yu_format::text::TunnelTable> {
-        self.display.tunnel.as_ref()
+        self.tunnel.as_ref()
     }
 
     pub fn background_exec_enabled(&self) -> bool {
@@ -65,10 +59,6 @@ impl Vm {
 
     pub fn command_enable(&self) -> &[u8] {
         &self.command_enable
-    }
-
-    pub fn unimplemented_cmds(&self) -> &BTreeMap<String, u64> {
-        &self.unimplemented_cmds
     }
 
     pub fn script_error_reported(&self) -> bool {

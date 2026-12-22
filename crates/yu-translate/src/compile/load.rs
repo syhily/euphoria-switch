@@ -3,24 +3,23 @@ use std::collections::BTreeSet;
 
 use yu_diag::Diag;
 use yu_format::json::Value;
-use yu_format::text::DisplayConfig;
 use yu_format::text::TunnelTable;
+use yu_format::translation::ScenarioUnit;
+use yu_format::translation::TranslationTable;
 use yu_vfs::DataSource;
-use yu_vm::translation::ScenarioUnit;
-use yu_vm::translation::TranslationTable;
 
-use crate::translation::LoadedTranslation;
-use crate::translation::Pending;
-use crate::translation::PendingTarget;
-use crate::translation::TranslationReport;
-use crate::translation::allocate_tunnel;
-use crate::translation::collect_source_pairs;
-use crate::translation::encode_text;
-use crate::translation::err;
-use crate::translation::read::read_characters;
-use crate::translation::read::read_choices;
-use crate::translation::read::read_literals;
-use crate::translation::read::read_text;
+use crate::compile::LoadedTranslation;
+use crate::compile::Pending;
+use crate::compile::PendingTarget;
+use crate::compile::TranslationReport;
+use crate::compile::allocate_tunnel;
+use crate::compile::collect_source_pairs;
+use crate::compile::encode_text;
+use crate::compile::err;
+use crate::compile::read::read_characters;
+use crate::compile::read::read_choices;
+use crate::compile::read::read_literals;
+use crate::compile::read::read_text;
 
 pub fn compile_dir(
     input: &std::path::Path,
@@ -28,7 +27,7 @@ pub fn compile_dir(
     script_key: [u8; 4],
     true_names: bool,
 ) -> Result<LoadedTranslation, Diag> {
-    let (document, _) = yu_translate::pack_value(input).map_err(err)?;
+    let document = crate::pack_value(input).map_err(err)?;
     compile(
         &document,
         input.display().to_string().as_str(),
@@ -158,9 +157,66 @@ pub fn compile(
         report.scenario_units += unit_count;
     }
     report.call_sites = table.call_count();
-    Ok(LoadedTranslation {
-        table,
-        display: DisplayConfig { tunnel },
-        report,
-    })
+    Ok(LoadedTranslation { table, tunnel, report })
+}
+
+pub fn open_game_source(root: &std::path::Path) -> Result<Box<dyn DataSource>, String> {
+    use std::io::Read;
+
+    fn has_ypf_magic(path: &std::path::Path) -> bool {
+        let Ok(mut file) = std::fs::File::open(path) else {
+            return false;
+        };
+        let mut magic = [0u8; 4];
+        file.read_exact(&mut magic).is_ok() && &magic == b"YPF\0"
+    }
+
+    let root = if root.is_file() {
+        root.parent().unwrap_or_else(|| std::path::Path::new(".")).to_path_buf()
+    } else {
+        root.to_path_buf()
+    };
+    let data_root = if root.join("data").is_dir() {
+        root.join("data")
+    } else {
+        root.clone()
+    };
+    let mut dirs = Vec::new();
+    for base in [&data_root, &root] {
+        for candidate in [base.clone(), base.join("pac")] {
+            if !dirs.contains(&candidate) {
+                dirs.push(candidate);
+            }
+        }
+    }
+    let mut packs = Vec::new();
+    for dir in dirs {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        let mut files: Vec<_> = entries
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| p.is_file() && p.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("ypf")))
+            .collect();
+        files.sort();
+        for path in files {
+            if !packs.contains(&path) && has_ypf_magic(&path) {
+                packs.push(path);
+            }
+        }
+    }
+    packs.sort();
+    let mut mount = yu_vfs::Mount::new();
+    for path in packs {
+        let source = yu_vfs::YpfSource::open(&path).map_err(|d| format!("open {}: {d}", path.display()))?;
+        mount.push(Box::new(source));
+    }
+    for dir in [&data_root, &data_root.join("resources")] {
+        if dir.is_dir() {
+            let source = yu_vfs::DirSource::open(dir).map_err(|d| format!("open {}: {d}", dir.display()))?;
+            mount.push(Box::new(source));
+        }
+    }
+    Ok(Box::new(mount))
 }

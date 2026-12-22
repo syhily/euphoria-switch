@@ -24,11 +24,6 @@ impl GlyphBitmap {
     }
 
     #[must_use]
-    pub fn mass(&self) -> u64 {
-        self.coverage.iter().map(|&v| u64::from(v)).sum()
-    }
-
-    #[must_use]
     pub fn hash64(&self) -> u64 {
         let mut h = Fnv64::new();
         h.write_u32(self.width);
@@ -124,30 +119,6 @@ impl GlyphImage {
                 dst[di..di + 4].copy_from_slice(&o.to_array());
             }
         }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GlyphRun {
-    pub width: u32,
-    pub height: u32,
-    pub baseline_x: i32,
-    pub baseline_y: i32,
-    pub rgba: Vec<u8>,
-    pub advance: i32,
-}
-
-impl GlyphRun {
-    #[must_use]
-    pub fn hash64(&self) -> u64 {
-        let mut h = Fnv64::new();
-        h.write_u32(self.width);
-        h.write_u32(self.height);
-        h.write_i32(self.baseline_x);
-        h.write_i32(self.baseline_y);
-        h.write_i32(self.advance);
-        h.write(&self.rgba);
-        h.finish()
     }
 }
 

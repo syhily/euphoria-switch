@@ -1,7 +1,6 @@
 mod render_stage;
 
 use std::sync::Arc;
-use std::time::Duration;
 use std::time::Instant;
 
 use yu_vm::task::ProgramExit;
@@ -26,7 +25,6 @@ struct PumpOutcome {
 impl Engine {
     pub fn tick(&mut self) -> CliResult<RenderedFrame> {
         let now_ms = (self.frame as u32).saturating_mul(self.opts.frame_ms());
-        self.last_clock_drop_ms = 0;
         if let Some(vm) = self.vm.as_mut() {
             vm.set_live_clock(None);
         }
@@ -50,13 +48,13 @@ impl Engine {
             self.exited = true;
         }
 
-        let sound_stats = self.drain_sound_stats();
+        self.drain_sound_diags();
         self.frame = self.frame.saturating_add(1);
 
         let skip_frame = self.vm.as_mut().expect("vm checked above").take_skip();
         let text_frame = self.collect_text_frame();
         self.sync_tick_input();
-        let (tick_preload_ms, _) = self.run_tick_preloads(tick_started);
+        self.run_tick_preloads();
 
         self.sync_movie_overlay(u64::from(now_ms));
         self.sync_movie_audio();
@@ -78,21 +76,12 @@ impl Engine {
             tick_ms,
             pump_ms: pump.pump_ms,
 
-            tick_preload_ms,
             render_ms,
             rendered: rendered_now,
             ms: tick_ms + render_ms,
             drawable,
             clock_ms: now_ms,
-            lag_ms: self.last_clock_drop_ms,
             commands: u32::try_from(pump.commands_pumped).unwrap_or(u32::MAX),
-            sound_decode_ms: sound_stats.tick_decode_us as f64 / 1000.0,
-            sound_stream_ms: sound_stats.decode_us as f64 / 1000.0,
-            sound_decodes: u32::try_from(sound_stats.full_decodes).unwrap_or(u32::MAX),
-            sound_stream_frames: u32::try_from(sound_stats.decoded_frames).unwrap_or(u32::MAX),
-            sound_underruns: u32::try_from(sound_stats.underruns).unwrap_or(u32::MAX),
-            sound_seeks: u32::try_from(sound_stats.seeks).unwrap_or(u32::MAX),
-            sound_slow_seeks: u32::try_from(sound_stats.slow_seeks).unwrap_or(u32::MAX),
         };
         self.accumulate_frame_diags(&frame);
         if !skip_frame || rendered_now {
@@ -160,11 +149,9 @@ impl Engine {
         })
     }
 
-    fn drain_sound_stats(&mut self) -> yu_sound::DecodeStats {
-        let mut sound_stats = yu_sound::DecodeStats::default();
+    fn drain_sound_diags(&mut self) {
         if let Some(sound) = &self.sound {
             let mut guard = sound.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-            sound_stats = guard.take_decode_stats();
             let mut fresh = guard.take_diags();
             self.sound_diags.append(&mut fresh);
             if self.sound_diags.len() > SOUND_DIAG_CAP {
@@ -172,7 +159,6 @@ impl Engine {
                 self.sound_diags.drain(..drop);
             }
         }
-        sound_stats
     }
 
     fn collect_text_frame(&mut self) -> Option<yu_model::text::TextFrame> {
@@ -225,29 +211,19 @@ impl Engine {
         );
     }
 
-    fn run_tick_preloads(&mut self, tick_started: Instant) -> (f64, Duration) {
+    fn run_tick_preloads(&mut self) {
         let preloads = self
             .state
             .as_ref()
             .map_or_default(|state| state.borrow_mut().take_preloads());
         if preloads.is_empty() {
-            self.last_preload_ms = 0.0;
-            self.last_preload_assets = 0;
-            self.last_preload_errors = 0;
-        } else if self.renderer.prefetch_enabled() {
-            let started = Instant::now();
-            self.renderer.prefetch_assets(&preloads);
-            self.last_preload_ms = started.elapsed().as_secs_f64() * 1000.0;
-            self.last_preload_assets = preloads.len() as u64;
-            self.last_preload_errors = 0;
-        } else {
-            let started = Instant::now();
-            let (assets, errors) = self.renderer.preload_assets(&preloads);
-            self.last_preload_ms = started.elapsed().as_secs_f64() * 1000.0;
-            self.last_preload_assets = assets;
-            self.last_preload_errors = errors;
+            return;
         }
-        (self.last_preload_ms, tick_started.elapsed())
+        if self.renderer.prefetch_enabled() {
+            self.renderer.prefetch_assets(&preloads);
+        } else {
+            self.renderer.preload_assets(&preloads);
+        }
     }
 
     fn observe_capture(&mut self, frame: &yu_gfx::CompositorFrame, surface: &Arc<yu_render::core::Surface>) {

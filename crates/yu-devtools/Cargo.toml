@@ -9,18 +9,11 @@ publish = false
 yu-model = { path = "../yu-model" }
 log.workspace = true
 wgpu.workspace = true
-yu-diag = { path = "../yu-diag" }
 yu-engine = { path = "../yu-engine" }
 yu-format = { path = "../yu-format" }
 yu-host = { path = "../yu-host" }
 yu-render = { path = "../yu-render", features = ["backend-wgpu"] }
-yu-translate = { path = "../yu-translate" }
 yu-vfs = { path = "../yu-vfs" }
-yu-vm = { path = "../yu-vm" }
-
-[dev-dependencies]
-yu-gfx = { path = "../yu-gfx" }
-yu-test-support = { path = "../yu-test-support" }
 
 [lints]
 workspace = true

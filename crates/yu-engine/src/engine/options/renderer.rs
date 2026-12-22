@@ -89,22 +89,6 @@ impl Renderer {
         }
     }
 
-    #[must_use]
-    pub(crate) fn font_summary(&self) -> Option<&str> {
-        match self {
-            Renderer::Soft(renderer) => renderer.font_summary(),
-            Renderer::Wgpu(renderer) => renderer.font_summary(),
-        }
-    }
-
-    #[must_use]
-    pub(crate) fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
-        match self {
-            Renderer::Soft(renderer) => renderer.glyph_cache_stats(),
-            Renderer::Wgpu(renderer) => renderer.glyph_cache_stats(),
-        }
-    }
-
     pub(crate) fn set_default_font(&mut self, family: Option<String>) {
         self.text_composer().set_default_font(family);
     }

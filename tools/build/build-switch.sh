@@ -65,7 +65,7 @@ mkdir -p "$STAGE_TRANSLATE"
 YUSUB_FILE="$STAGE_TRANSLATE/translate.yusub"
 if [[ -f "$ROOT/game/pac/bn.ypf" ]]; then
     rm -f "$YUSUB_FILE"
-    cargo run --manifest-path "$ROOT/Cargo.toml" --locked --release --quiet -p yu-devtools --bin yu-yusub -- \
+    cargo run --manifest-path "$ROOT/Cargo.toml" --locked --release --quiet -p yu-translate --bin yu-yusub -- \
         "$ROOT/game" "$ROOT/localization/translate" "$YUSUB_FILE"
     export YU_YUSUB="$YUSUB_FILE"
 else

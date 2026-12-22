@@ -6,11 +6,6 @@ use std::collections::BTreeMap;
 pub use codec::TextCodec;
 pub use tunnel::TunnelTable;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct DisplayConfig {
-    pub tunnel: Option<TunnelTable>,
-}
-
 fn valid_tunnel_pair(pair: [u8; 2]) -> bool {
     let lead = matches!(pair[0], 0x81..=0x9F | 0xE0..=0xFC);
     let standard_trail = matches!(pair[1], 0x40..=0x7E | 0x80..=0xFC);

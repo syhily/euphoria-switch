@@ -14,21 +14,12 @@ pub struct FrameReport {
     pub visible: u32,
     pub tick_ms: f64,
     pub pump_ms: f64,
-    pub tick_preload_ms: f64,
     pub render_ms: f64,
     pub rendered: bool,
     pub ms: f64,
     pub drawable: bool,
     pub clock_ms: u32,
-    pub lag_ms: u32,
     pub commands: u32,
-    pub sound_decode_ms: f64,
-    pub sound_stream_ms: f64,
-    pub sound_decodes: u32,
-    pub sound_stream_frames: u32,
-    pub sound_underruns: u32,
-    pub sound_seeks: u32,
-    pub sound_slow_seeks: u32,
 }
 
 impl FrameReport {
@@ -43,35 +34,6 @@ impl FrameReport {
 pub struct RenderedFrame {
     pub surface: Arc<Surface>,
     pub report: FrameReport,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct WaitingTask {
-    pub id: String,
-    pub main: bool,
-    pub script: u32,
-    pub pc: u32,
-    pub wait_frames: u32,
-    pub deadline_ms: Option<u32>,
-    pub text_rest: bool,
-    pub enabled: bool,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct DiagReport {
-    pub frame: u64,
-    pub waiting_tasks: Vec<WaitingTask>,
-    pub unimplemented_cmds: Vec<(String, u64)>,
-    pub script_errors: Vec<String>,
-    pub diags: Vec<yu_diag::Diag>,
-    pub sound_layers: usize,
-    pub save_slots: usize,
-    pub save_reservations: usize,
-    pub save_calls: u64,
-    pub load_calls: u64,
-    pub saveend_calls: u64,
-    pub fileact_calls: u64,
-    pub sound_diags_dropped: u64,
 }
 
 pub(crate) struct FrameDiagTotal {

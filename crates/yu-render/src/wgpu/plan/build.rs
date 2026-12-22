@@ -175,8 +175,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
     merge_patches.populate(frame);
     let mut image_ops = 0;
     let mut copy_ops = 0;
-    let mut copy_time = std::time::Duration::ZERO;
-    let mark_ops = started.elapsed();
     {
         let mut pass_writes = crate::wgpu::passes::SurfaceWrites {
             passes: &mut passes,
@@ -188,7 +186,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         };
         plan_texture_pass_ops(
             &mut texture_ops::TexturePassEnv {
-                timing: false,
                 acc: &mut acc,
                 backbuffer,
                 backbuffer_gpu,
@@ -196,7 +193,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
                 chain_index: &mut chain_index,
                 contents: &mut contents,
                 copy_ops: &mut copy_ops,
-                copy_time: &mut copy_time,
                 ctx,
                 dead_writes: &dead_writes,
                 force_materialize: &force_materialize,
@@ -219,13 +215,11 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
             &mut pass_writes,
         );
     }
-    let t_ops = started.elapsed() - mark_ops;
-    let mark_text = started.elapsed();
     if let Some(gpu_text) = text_gpu.as_mut() {
         gpu_text.begin_frame();
     }
     let mut text_jobs: Vec<crate::wgpu::text_gpu::TextGpuJob> = Vec::new();
-    let text_cpu_info = apply_text(TextPassInput {
+    apply_text(TextPassInput {
         ctx,
         frame,
         layers: &layer_index,
@@ -242,7 +236,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         text_gpu,
         text_jobs: &mut text_jobs,
     });
-    let mark_text_done = started.elapsed();
     plan_offscreen_pass_ops(PassOpsInput {
         acc: &mut acc,
         bases: &mut bases,
@@ -275,7 +268,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         views: &mut views,
         exact_compute: tuning.exact_compute,
     })?;
-    let t_text = mark_text_done - mark_text;
     surfaces.retain_failed_image_prefixes(&acc.failed_targets);
     merge_patches.clear();
     scratch.merge_patches = merge_patches;
@@ -294,16 +286,10 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
     let total = started.elapsed();
     let stats = surfaces.stats();
     let phases = build_frame_phases(phases::FramePhasesInput {
-        timing: false,
         copy_ops,
-        copy_time,
         image_ops,
         stats: &stats,
-        t_ops,
-        t_text,
-        text_cpu_info: &text_cpu_info,
         total,
-        textures,
     });
     Ok((
         FramePlan {

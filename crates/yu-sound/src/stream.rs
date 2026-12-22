@@ -4,8 +4,6 @@ mod window;
 
 use std::io::Cursor;
 use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::Ordering;
 
 use opus_pure::OggOpusReader;
 use opus_pure::OggPacket;
@@ -19,17 +17,6 @@ use crate::decode::Pcm;
 use crate::error;
 use crate::error::code;
 use crate::meta::AudioMeta;
-
-#[derive(Default)]
-pub(crate) struct StreamCountersSnapshot {
-    pub(crate) decode_us: u64,
-    pub(crate) decoded_frames: u64,
-    pub(crate) seeks: u64,
-    pub(crate) seek_us: u64,
-    pub(crate) slow_seeks: u64,
-    pub(crate) underruns: u64,
-    pub(crate) decode_errors: u64,
-}
 
 pub struct Stream {
     pub(crate) name: Vec<u8>,
@@ -48,11 +35,10 @@ pub struct Stream {
     pub(crate) error: Option<Diag>,
     pub(crate) underrun_note: Option<String>,
     pub(crate) underrun_reported: bool,
-    pub(crate) counters: Arc<StreamCounters>,
 }
 
 impl Stream {
-    pub fn ogg(name: Vec<u8>, bytes: Vec<u8>, meta: &AudioMeta, counters: Arc<StreamCounters>) -> Result<Self, Diag> {
+    pub fn ogg(name: Vec<u8>, bytes: Vec<u8>, meta: &AudioMeta) -> Result<Self, Diag> {
         let bytes: Arc<[u8]> = Arc::from(bytes.into_boxed_slice());
         let kind = if crate::meta::ogg_is_opus(&bytes) {
             let reader = Box::new(OggOpusReader::new(Cursor::new(Arc::clone(&bytes))).map_err(|e| {
@@ -111,11 +97,10 @@ impl Stream {
             error: None,
             underrun_note: None,
             underrun_reported: false,
-            counters,
         })
     }
 
-    pub fn pcm(name: Vec<u8>, pcm: Arc<Pcm>, counters: Arc<StreamCounters>) -> Self {
+    pub fn pcm(name: Vec<u8>, pcm: Arc<Pcm>) -> Self {
         let channels = pcm.channels;
         let bits = pcm.bits;
         let sample_rate = pcm.sample_rate;
@@ -139,7 +124,6 @@ impl Stream {
             error: None,
             underrun_note: None,
             underrun_reported: false,
-            counters,
         }
     }
 
@@ -170,66 +154,9 @@ impl Stream {
     pub fn take_error(&mut self) -> Option<Diag> {
         self.error.take()
     }
-
-    pub(crate) fn rebind_counters(&mut self, counters: Arc<StreamCounters>) {
-        self.counters = counters;
-    }
 }
 
 pub const LEAD_MS: i64 = 1500;
-
-#[derive(Default)]
-pub struct StreamCounters {
-    decode_us: AtomicU64,
-    decoded_frames: AtomicU64,
-    seeks: AtomicU64,
-    seek_us: AtomicU64,
-    slow_seeks: AtomicU64,
-    underruns: AtomicU64,
-    errors: AtomicU64,
-}
-
-impl StreamCounters {
-    fn add_us(&self, us: u64) {
-        self.decode_us.fetch_add(us, Ordering::Relaxed);
-    }
-
-    pub(crate) fn add_us_direct(&self, us: u64) {
-        self.decode_us.fetch_add(us, Ordering::Relaxed);
-    }
-
-    fn add_frames(&self, frames: u64) {
-        self.decoded_frames.fetch_add(frames, Ordering::Relaxed);
-    }
-
-    fn add_seek(&self, us: u64) {
-        self.seeks.fetch_add(1, Ordering::Relaxed);
-        self.seek_us.fetch_add(us, Ordering::Relaxed);
-        if us > 2_000 {
-            self.slow_seeks.fetch_add(1, Ordering::Relaxed);
-        }
-    }
-
-    fn add_underrun(&self) {
-        self.underruns.fetch_add(1, Ordering::Relaxed);
-    }
-
-    fn add_error(&self) {
-        self.errors.fetch_add(1, Ordering::Relaxed);
-    }
-
-    pub(crate) fn take(&self) -> StreamCountersSnapshot {
-        StreamCountersSnapshot {
-            decode_us: self.decode_us.swap(0, Ordering::Relaxed),
-            decoded_frames: self.decoded_frames.swap(0, Ordering::Relaxed),
-            seeks: self.seeks.swap(0, Ordering::Relaxed),
-            seek_us: self.seek_us.swap(0, Ordering::Relaxed),
-            slow_seeks: self.slow_seeks.swap(0, Ordering::Relaxed),
-            underruns: self.underruns.swap(0, Ordering::Relaxed),
-            decode_errors: self.errors.swap(0, Ordering::Relaxed),
-        }
-    }
-}
 
 pub enum Kind {
     Ogg {

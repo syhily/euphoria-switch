@@ -1,10 +1,9 @@
 use yu_diag::Boundary;
 use yu_diag::Diag;
-use yu_format::script::scenario::UnitKind;
-use yu_format::text::DisplayConfig;
-use yu_format::text::TunnelTable;
-use yu_model::code::table;
 
+use crate::code;
+use crate::script::scenario::UnitKind;
+use crate::text::TunnelTable;
 use crate::translation::CallArg;
 use crate::translation::LiteralSegment;
 use crate::translation::ScenarioUnit;
@@ -80,7 +79,7 @@ impl<'a> Reader<'a> {
 }
 
 fn bad(detail: &str) -> Diag {
-    Diag::fatal(table::BAD_MAGIC, Boundary::Format).with_detail(format!("yusub: {detail}"))
+    Diag::fatal(code::MAGIC, Boundary::Format).with_detail(format!("yusub: {detail}"))
 }
 
 struct Pool {
@@ -98,7 +97,7 @@ impl Pool {
 
 pub struct Yusub {
     pub table: TranslationTable,
-    pub display: DisplayConfig,
+    pub tunnel: Option<TunnelTable>,
 }
 
 impl Yusub {
@@ -112,13 +111,7 @@ impl Yusub {
         let mut scenarios: Vec<_> = self.table.scenarios.iter().collect();
         scenarios.sort_by(|(a, _), (b, _)| (&a.file, a.line).cmp(&(&b.file, b.line)));
 
-        let tunnel_pairs: Vec<_> = self
-            .display
-            .tunnel
-            .as_ref()
-            .into_iter()
-            .flat_map(|t| t.pairs())
-            .collect();
+        let tunnel_pairs: Vec<_> = self.tunnel.as_ref().into_iter().flat_map(|t| t.pairs()).collect();
         let mut pool = Pool { bytes: Vec::new() };
         let mut body = Writer { out: Vec::new() };
 
@@ -185,7 +178,7 @@ impl Yusub {
         w.out.extend_from_slice(MAGIC);
         w.u32(VERSION);
         w.u32(0);
-        w.u64(self.display.tunnel.as_ref().map_or(0, TunnelTable::digest));
+        w.u64(self.tunnel.as_ref().map_or(0, TunnelTable::digest));
         w.u32(u32::try_from(tunnel_pairs.len()).map_err(|_| bad("tunnel pairs exceed u32"))?);
         w.u32(u32::try_from(words.len()).map_err(|_| bad("word count exceeds u32"))?);
         w.u32(u32::try_from(calls.len()).map_err(|_| bad("call group count exceeds u32"))?);
@@ -253,7 +246,6 @@ impl Yusub {
             calls: Default::default(),
             literals: Default::default(),
             literal_sites: Default::default(),
-            stats: Default::default(),
         };
 
         for _ in 0..word_count {
@@ -330,9 +322,6 @@ impl Yusub {
             table.insert_scenario(&file, line, units);
         }
 
-        Ok(Self {
-            table,
-            display: DisplayConfig { tunnel },
-        })
+        Ok(Self { table, tunnel })
     }
 }

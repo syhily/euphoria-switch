@@ -88,7 +88,6 @@ impl TaskExecutor for Vm {
                     if done {
                         break out;
                     }
-                    let _ = out;
                 }
             }
         };
@@ -121,7 +120,9 @@ impl TaskExecutor for Vm {
             self.exec_slot = None;
             self.exec_slot_seq = u64::MAX;
         }
-        if cached_hit || self.exec.remove(id).is_some() {}
+        if !cached_hit {
+            self.exec.remove(id);
+        }
     }
 
     fn text_advance_requested(&self) -> bool {
@@ -165,10 +166,6 @@ impl Vm {
             d.severity,
             yu_diag::Severity::Unimplemented | yu_diag::Severity::Recoverable
         );
-        if matches!(d.severity, yu_diag::Severity::Unimplemented) {
-            let name = self.current_cmd().map_or_default(|cmd| cmd.name.clone());
-            self.note_unimplemented(&name);
-        }
         let positioned = self.locate(d.clone());
         self.emit_diag(positioned);
         if recoverable {

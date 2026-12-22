@@ -149,9 +149,7 @@ pub fn guarded_scan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Statement
     }
     let first = lower(ops[pc + 1], exprs)?;
     let (counter, guard) = match first.sink {
-        Sink::Assign(id, 0) if first.regs == [Reg::Counter] && tail >= pc + 5 => {
-            (Some((id, first.opcode)), lower(ops[pc + 2], exprs)?)
-        }
+        Sink::Assign(id, 0) if first.regs == [Reg::Counter] && tail >= pc + 5 => (Some(id), lower(ops[pc + 2], exprs)?),
         _ => (None, first),
     };
     let Sink::Branch(0, close, fused) = guard.sink else {
@@ -163,7 +161,7 @@ pub fn guarded_scan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Statement
     let (array, op, constant) = match guard.regs.as_slice() {
         [Reg::Counter, Reg::Index(v, 0), Reg::Imm(n), Reg::Binary(op, 1, 2)] => (*v, *op, Some(*n)),
         [Reg::Load(id), Reg::Index(v, 0), Reg::Imm(n), Reg::Binary(op, 1, 2)]
-            if counter.is_some_and(|(var, _)| var == *id) =>
+            if counter.is_some_and(|var| var == *id) =>
         {
             (*v, *op, Some(*n))
         }
@@ -186,7 +184,6 @@ pub fn guarded_scan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Statement
         array,
         op,
         constant,
-        hits: [guard.opcode, fused, ops[tail].opcode],
     };
     Some(head)
 }

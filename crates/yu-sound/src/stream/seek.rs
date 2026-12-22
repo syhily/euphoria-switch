@@ -1,6 +1,5 @@
 use std::io::Cursor;
 use std::sync::Arc;
-use std::time::Instant;
 
 use opus_pure::Trim;
 
@@ -14,14 +13,13 @@ impl Stream {
     pub(crate) fn apply_seek(&mut self, target: u64) {
         let target = target.min(self.total_frames);
         self.underrun_reported = false;
-        let started = Instant::now();
         match &mut self.kind {
             Kind::Pcm(_) => {
                 self.window_start = target;
             }
             Kind::Ogg { .. } => {
-                if !self.seek_ogg_vorbis_prewarmed(target) && !self.seek_ogg_sequential_from_start(target) {
-                    return;
+                if !self.seek_ogg_vorbis_prewarmed(target) {
+                    self.seek_ogg_sequential_from_start(target);
                 }
             }
             Kind::Opus {
@@ -36,7 +34,6 @@ impl Stream {
                         code::DECODE_FAILED,
                         format!("Ogg Opus fallback failed ({}): {e}", display(&self.name)),
                     ));
-                    self.counters.add_error();
                     return;
                 }
                 if let Err(e) = decoder.reset_state() {
@@ -44,7 +41,6 @@ impl Stream {
                         code::DECODE_FAILED,
                         format!("Ogg Opus decoder reset failed ({}): {e}", display(&self.name)),
                     ));
-                    self.counters.add_error();
                     return;
                 }
                 match Trim::new(head, 48_000, usize::from(head.channel_count)) {
@@ -54,7 +50,6 @@ impl Stream {
                             code::DECODE_FAILED,
                             format!("Ogg Opus pre-skip rebuild failed ({}): {e}", display(&self.name)),
                         ));
-                        self.counters.add_error();
                         return;
                     }
                 }
@@ -75,9 +70,6 @@ impl Stream {
                 }
             }
         }
-
-        let us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
-        self.counters.add_seek(us);
     }
 
     fn seek_ogg_vorbis_prewarmed(&mut self, target: u64) -> bool {
@@ -141,7 +133,6 @@ impl Stream {
                 code::DECODE_FAILED,
                 format!("OGG reopen failed ({})", display(&self.name)),
             ));
-            self.counters.add_error();
             return false;
         };
         **reader = fresh;

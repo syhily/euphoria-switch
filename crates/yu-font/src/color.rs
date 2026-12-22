@@ -31,11 +31,6 @@ impl Rgb {
     }
 
     #[must_use]
-    pub const fn to_rgb_u32(self) -> u32 {
-        ((self.r as u32) << 16) | ((self.g as u32) << 8) | self.b as u32
-    }
-
-    #[must_use]
     pub fn lerp(self, other: Self, t: f32) -> Self {
         let t = t.clamp(0.0, 1.0);
         let f = |a: u8, b: u8| {

@@ -38,7 +38,7 @@ fn main() {
                 "--release",
                 "-q",
                 "-p",
-                "yu-devtools",
+                "yu-translate",
                 "--bin",
                 "yu-yusub",
                 "--",

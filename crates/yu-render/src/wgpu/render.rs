@@ -247,17 +247,13 @@ impl WgpuRenderer {
         let stats = GpuStats {
             adapter: self.ctx.adapter_info.clone(),
             draw_calls,
-            texture_uploads: self.gpu_textures.total_uploads - uploads_before,
             upload_bytes: self.gpu_textures.total_upload_bytes - bytes_before,
-            total_texture_uploads: self.gpu_textures.total_uploads,
             total_upload_bytes: self.gpu_textures.total_upload_bytes,
             pipelines_created: self.pipelines.total_pipelines_created,
             bind_groups_created: self.pipelines.total_bind_groups_created,
             pipelines: self.pipelines.pipelines(),
             bind_groups: self.pipelines.bind_group_count(),
             cached_textures: self.gpu_textures.cached_textures(),
-            offscreen_targets: self.targets.offscreen_count(),
-            layer_composites: self.surfaces.stats().surface_passes as usize,
             vertex_bytes: vertex_bytes.len() as u64,
             readback_bytes,
         };

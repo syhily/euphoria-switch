@@ -96,7 +96,7 @@ Review 的游戏预览可调整窗口尺寸和字体。本机服务用 `yu_vm::T
 
 ## 日常审校
 
-命令行帮助：`yu-translate --help`（或 `-h`）列出全部子命令与常用入口脚本；`yu-translate <命令> --help` 列出该命令的完整参数说明。不带任何参数直接运行 `yu-translate` 只打印帮助，不执行打包或写文件。多数校验与报告命令共用 `--input DIR`（译稿目录，默认 `localization/translate`）和 `--reports DIR`（报告根目录，默认 `target/review`）。
+命令行帮助：`yu-translate --help`（或 `-h`）列出全部子命令与常用入口脚本；`yu-translate <命令> --help` 列出该命令的完整参数说明。不带任何参数直接运行 `yu-translate` 只打印帮助，不写文件。多数校验与报告命令共用 `--input DIR`（译稿目录，默认 `localization/translate`）和 `--reports DIR`（报告根目录，默认 `target/review`）。
 
 | 命令 | 何时用 |
 | --- | --- |
@@ -108,7 +108,6 @@ Review 的游戏预览可调整窗口尺寸和字体。本机服务用 `yu_vm::T
 | `yu-translate routes [--name NAME]` | 校验人物线引用的区间确实存在正文条目，列出全部人物线或导出单线节点，并附带非阻断的节点说明提示（跨线跳转疑似冲突、线路自称不符、首尾引文过时） |
 | `yu-translate routes --check-notes` / `--fix-note-quotes` | `--check-notes` 把节点说明提示全部写到标准错误；`--fix-note-quotes` 只把节点说明末尾的「本节点区间（首句…末句…）」后缀按现稿区间首末句重写并原子写回 `scenes.md`，不改动区间和顺序，也不给原本没有后缀的节点强加后缀 |
 | `yu-translate quotes [--check \| --write]` | 检查或刷新文档中的显式引文标记；默认只检查并逐条打印失配位置（有差异返回 `1`），加 `--write` 按当前工作区现稿自动替换标记内引文 |
-| `yu-translate pack` | 把译稿目录打包为单文件 `translate.json` 便于导出/检查（游戏运行时不读取），默认输出 `target/translate/translate.json` |
 
 ### 看报告
 

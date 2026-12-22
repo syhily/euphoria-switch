@@ -58,11 +58,8 @@ fn compressed_open_prefix_inflates_small_stored_chunk() {
     let path = dir.join("prefix.ypf");
     std::fs::write(&path, &pack).unwrap();
     let source = YpfSource::open(&path).unwrap();
-    source.reset_payload_bytes_read();
     let key = LookupKey::new(b"cg/big.png").unwrap();
     assert_eq!(source.open_prefix(&key, 64).unwrap(), raw[..64]);
-    assert_eq!(source.payload_bytes_read(), 4096);
-    assert!(source.payload_bytes_read() < compressed.len());
     assert_eq!(source.open_range(&key, 10, 32).unwrap(), raw[10..42]);
     assert_eq!(source.file_len(&key), None);
     assert_eq!(source.open(&key).unwrap(), raw);
