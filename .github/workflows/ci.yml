@@ -202,7 +202,7 @@ jobs:
       - name: Cross check Switch Horizon targets
         run: |
           mkdir -p "$RUNNER_TEMP/cargo-home" "$RUNNER_TEMP/switch-target"
-          docker run --rm \
+          docker run --rm -i \
             -e GITHUB_WORKSPACE="$GITHUB_WORKSPACE" \
             -e CARGO_HOME=/tmp/cargo-home \
             -e CARGO_TARGET_DIR=/tmp/switch-target \
@@ -211,18 +211,18 @@ jobs:
             -v "$RUNNER_TEMP/switch-target:/tmp/switch-target" \
             -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
             -w "$GITHUB_WORKSPACE" \
-            euphoria-switch-devkit bash -c '
-              set -e
-              export ROOT="$GITHUB_WORKSPACE"
-              . tools/build/env-switch.sh
-              export CARGO_TARGET_DIR=/tmp/switch-target
-              export YU_AOT_RS="$GITHUB_WORKSPACE/target/yu-native.rs"
-              cargo clippy --manifest-path switch/Cargo.toml --locked --target "$TARGET_SPEC" $BUILD_STD --workspace --all-targets -- -D warnings
-              cargo test --manifest-path switch/Cargo.toml --locked --target "$TARGET_SPEC" $BUILD_STD --no-run --tests
-              cargo build --manifest-path switch/Cargo.toml --locked -p euphoria-switch --bin euphoria-switch --release $BUILD_STD
-              ELF="$CARGO_TARGET_DIR/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf"
-              test -s "$ELF"
-              mkdir -p /tmp/switch-exefs
-              elf2nso "$ELF" /tmp/switch-exefs/main
-              python3 -c 'd = open("/tmp/switch-exefs/main", "rb").read(4); assert d == b"NSO0", d; print("elf2nso NSO0 magic verified")'
-            '
+            euphoria-switch-devkit bash -se <<'EOF'
+          set -e
+          export ROOT="$GITHUB_WORKSPACE"
+          . tools/build/env-switch.sh
+          export CARGO_TARGET_DIR=/tmp/switch-target
+          export YU_AOT_RS="$GITHUB_WORKSPACE/target/yu-native.rs"
+          cargo clippy --manifest-path switch/Cargo.toml --locked --target "$TARGET_SPEC" $BUILD_STD --workspace --all-targets -- -D warnings
+          cargo test --manifest-path switch/Cargo.toml --locked --target "$TARGET_SPEC" $BUILD_STD --no-run --tests
+          cargo build --manifest-path switch/Cargo.toml --locked -p euphoria-switch --bin euphoria-switch --release $BUILD_STD
+          ELF="$CARGO_TARGET_DIR/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf"
+          test -s "$ELF"
+          mkdir -p /tmp/switch-exefs
+          elf2nso "$ELF" /tmp/switch-exefs/main
+          python3 -c 'd = open("/tmp/switch-exefs/main", "rb").read(4); assert d == b"NSO0", d; print("elf2nso NSO0 magic verified")'
+          EOF
