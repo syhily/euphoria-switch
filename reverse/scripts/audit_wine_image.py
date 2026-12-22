@@ -145,7 +145,7 @@ def audit_saved_layers(image):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Audit reverse/wine Docker image for copyrighted files (zero hits required)")
-    ap.add_argument("--image", default="yuris-re-wine:24.04")
+    ap.add_argument("--image", default="yuris-re-wine:latest")
     ap.add_argument("--skip-layers", action="store_true")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args(argv)

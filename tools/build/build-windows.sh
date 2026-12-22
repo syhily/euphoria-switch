@@ -150,7 +150,7 @@ if [ "${EUPHORIA_WINDOWS_DXIL:-auto}" != "0" ] && command -v docker >/dev/null 2
         (cd "$WIN_DIR/tools/dxil-pack" &&             CARGO_TARGET_DIR="$BUILD_ROOT/dxil-pack-target" cargo run --release --quiet --             "$ROOT/crates/yu-render/src/wgpu/shaders" "$DXIL_DIR")
         rm -f "$DXIL_DIR"/*.dxil
         log "compiling DXIL via pinned dxc v1.8.2502 in Docker"
-        if docker run --rm --platform linux/amd64 -v "$DXIL_DIR:/work" -v "$DXC_LINUX_DIR:/dxc:ro" yuris-re-wine:x11 bash -c '
+        if docker run --rm --platform linux/amd64 -v "$DXIL_DIR:/work" -v "$DXC_LINUX_DIR:/dxc:ro" ubuntu:latest bash -c '
 set -e
 cd /work
 while IFS=$(printf "\t") read -r rel entry prof id; do

@@ -41,7 +41,7 @@ bash reverse/wine/run-in-docker.sh --no-build \
 | `--game-data PATH` | Game data directory containing `pac/bn.ypf` (default `game/`) |
 | `--platform` | `linux/amd64` |
 | `--task` | `all` / `w1-w2-suite` (Wine W1/W2 suite + startup observation), `verify` (bootstrap + `verify_doc_claims.py` default/`--with-binaries`/`--with-unicorn` + SMT + replays + 4 dual-build `--check` suites), `smt`, `fast` (`/usr/bin/python3` `--fast`) |
-| `--image NAME` | `yuris-re-wine:24.04` |
+| `--image NAME` | `yuris-re-wine:latest` |
 | `--apt-mirror URL` | `http://mirrors.ustc.edu.cn/ubuntu` (pass `http://archive.ubuntu.com/ubuntu` for Ubuntu's default archive) |
 | `--no-build` | Reuse existing local image (skip `docker build`) |
 | `--keep-stage` | Keep host staging directory for debugging |
@@ -55,14 +55,17 @@ bash reverse/wine/run-in-docker.sh --no-build \
   `reverse/scripts/requirements-verify.txt`. `run-in-docker.sh` aborts before `docker build` if that
   context contains any `.exe`, `.dll`, `.ypf`, or `.ybn` file. Never run `docker build` with the
   repository root or `game/` as context.
-- `reverse/wine/Dockerfile` pins `ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18`,
-  enables `i386` multiarch, and installs `wine` + `wine32:i386` + `wine64` + `libwine:i386` (Ubuntu
-  multiarch Wine 9.0 verified to execute 32-bit PEs in a pure 32-bit `WINEARCH=win32` prefix using
-  `WINELOADER=/usr/lib/wine/wine` and `WINESERVER=/usr/lib/wine/wineserver32`), `xvfb`, `xauth`,
-  Mesa `llvmpipe` libraries, `gcc-mingw-w64-i686`, `gcc`, `make`, `binutils`, and Python
-  (`python3-venv`, `python3-pip`). Its `/opt/venv` installs `requirements-verify.txt`
-  (`unicorn==2.1.4`, `capstone==5.0.9`, `pefile==2024.8.26`, `z3-solver==4.13.4.0`), and `PATH` puts
-  `/opt/venv/bin` first.
+- `reverse/wine/Dockerfile` uses `ubuntu:latest`, enables `i386` multiarch, and installs `wine` +
+  `wine32:i386` + `wine64` + `libwine:i386` (Ubuntu multiarch Wine executing 32-bit PEs in a pure
+  32-bit `WINEARCH=win32` prefix), `xvfb`, `xauth`, Mesa `llvmpipe` libraries, `gcc-mingw-w64-i686`,
+  `gcc`, `make`, `binutils`, and Python (`python3-venv`, `python3-pip`). On `ubuntu:latest`
+  (Ubuntu 26.04, Wine 10.0), the 32-bit loader and wineserver live under `/usr/lib/i386-linux-gnu/wine/`
+  and are symlinked to `/usr/lib/wine/wine`, `/usr/lib/wine/wineserver32`, `/usr/local/bin/wine`, and
+  `/usr/local/bin/wineserver`, so `WINELOADER`, `WINESERVER`, and the `wine`/`wineserver` commands
+  bypass the WoW64-oriented `wine-stable` wrappers. Committed `claims/wine_trace_summary.json`
+  baselines were recorded on the earlier `ubuntu:24.04` / Wine 9.0 image. Its `/opt/venv` installs
+  `requirements-verify.txt` (`unicorn==2.1.4`, `capstone==5.0.9`, `pefile==2024.8.26`,
+  `z3-solver==4.13.4.0`), and `PATH` puts `/opt/venv/bin` first.
 - Build-time 32-bit PE smoke gate: `reverse/wine/smoke.c` (`fputs("SMOKE_OK", stdout)` and
   `return 42;`) is compiled with `i686-w64-mingw32-gcc` and run under `xvfb-run` + Wine on a fresh
   `WINEPREFIX`; `docker build` fails unless stdout is exactly `SMOKE_OK` and exit code is `42`.

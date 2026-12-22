@@ -1,4 +1,4 @@
-FROM ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18
+FROM ubuntu:latest
 
 ARG APT_MIRROR="http://archive.ubuntu.com/ubuntu"
 ENV DEBIAN_FRONTEND=noninteractive
@@ -12,9 +12,18 @@ RUN set -eux; \
     apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
         wine wine32:i386 wine64 libwine:i386 \
         python3 python3-venv python3-pip \
-        xvfb xauth libgl1-mesa-dri libgl1:i386 libglx-mesa0:i386 libglapi-mesa:i386 mesa-utils \
+        xvfb xauth libgl1-mesa-dri libgl1:i386 libglx-mesa0:i386 mesa-libgallium:i386 mesa-utils \
         gcc-mingw-w64-i686 gcc make binutils ca-certificates coreutils procps; \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/*; \
+    wine32=$(dpkg -L wine32:i386 | grep '/wine/wine$' | head -n 1); \
+    wineserver32=$(dirname "$wine32")/wineserver; \
+    test -x "$wine32" && test -x "$wineserver32"; \
+    mkdir -p /usr/lib/wine; \
+    ln -sf "$wine32" /usr/lib/wine/wine; \
+    ln -sf "$wineserver32" /usr/lib/wine/wineserver32
+
+RUN ln -sf /usr/lib/wine/wine /usr/local/bin/wine && \
+    ln -sf /usr/lib/wine/wineserver32 /usr/local/bin/wineserver
 
 COPY requirements-verify.txt /opt/build/requirements-verify.txt
 RUN set -eux; \

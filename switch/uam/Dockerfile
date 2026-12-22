@@ -1,4 +1,4 @@
-FROM debian:bookworm-slim
+FROM ubuntu:latest
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential ca-certificates curl git bison flex libfreetype-dev meson ninja-build pkg-config python3-mako \

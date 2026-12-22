@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
-IMAGE="${YURIS_WINE_IMAGE:-yuris-re-wine:24.04}"
+IMAGE="${YURIS_WINE_IMAGE:-yuris-re-wine:latest}"
 PLATFORM="linux/amd64"
 SDK_EXE="${YURIS_SDK_EXE:-}"
 GAME_EXE="${YURIS_GAME_EXE:-$ROOT/game/euphoriaHD.exe}"
@@ -24,7 +24,7 @@ Usage: reverse/wine/run-in-docker.sh [options]
   --game-data PATH     game data dir containing pac/bn.ypf (default game/)
   --platform PLAT      docker platform (default linux/amd64)
   --task NAME          all | w1-w2-suite | smt | fast | verify
-  --image NAME         docker image tag (default yuris-re-wine:24.04)
+  --image NAME         docker image tag (default yuris-re-wine:latest)
   --apt-mirror URL     ubuntu mirror URL for apt (default http://mirrors.ustc.edu.cn/ubuntu; pass "" for archive.ubuntu.com)
   --no-build           reuse existing image (skip docker build)
   --keep-stage         keep staging directory for debugging
@@ -81,9 +81,9 @@ trap cleanup EXIT
 
 # Build context restricted to reverse/wine + requirements-verify.txt (never repo root or game/)
 BUILD_CTX="$STAGE/build-ctx"
-mkdir -p "$BUILD_CTX/wine"
-cp -R "$ROOT/reverse/wine/Dockerfile" "$ROOT/reverse/wine/smoke.c" "$ROOT/reverse/wine/build-runner.sh" "$ROOT/reverse/wine/run-in-docker.sh" "$BUILD_CTX/wine/"
-cp -R "$ROOT/reverse/wine/src" "$BUILD_CTX/wine/src"
+mkdir -p "$BUILD_CTX"
+cp -R "$ROOT/reverse/wine/Dockerfile" "$ROOT/reverse/wine/smoke.c" "$ROOT/reverse/wine/build-runner.sh" "$ROOT/reverse/wine/run-in-docker.sh" "$BUILD_CTX/"
+cp -R "$ROOT/reverse/wine/src" "$BUILD_CTX/src"
 cp "$ROOT/reverse/scripts/requirements-verify.txt" "$BUILD_CTX/requirements-verify.txt"
 
 # Verify build context has zero copyrighted assets / executables
@@ -95,7 +95,7 @@ fi
 if [[ "$NO_BUILD" -eq 0 ]]; then
     docker build --platform "$PLATFORM" \
         --build-arg "APT_MIRROR=$APT_MIRROR" \
-        -f "$BUILD_CTX/wine/Dockerfile" \
+        -f "$BUILD_CTX/Dockerfile" \
         -t "$IMAGE" \
         "$BUILD_CTX"
 fi

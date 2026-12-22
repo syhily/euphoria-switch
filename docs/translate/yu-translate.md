@@ -96,6 +96,8 @@ Review 的游戏预览可调整窗口尺寸和字体。本机服务用 `yu_vm::T
 
 ## 日常审校
 
+命令行帮助：`yu-translate --help`（或 `-h`）列出全部子命令与常用入口脚本；`yu-translate <命令> --help` 列出该命令的完整参数说明。不带任何参数直接运行 `yu-translate` 只打印帮助，不执行打包或写文件。多数校验与报告命令共用 `--input DIR`（译稿目录，默认 `localization/translate`）和 `--reports DIR`（报告根目录，默认 `target/review`）。
+
 | 命令 | 何时用 |
 | --- | --- |
 | `yu-translate qa --strict` | 改稿后查质量问题、识别流程和已采纳决策分歧。先读 `target/review/qa/summary.md` |

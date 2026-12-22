@@ -66,7 +66,7 @@ Requires only Docker. `switch/uam/docker-build.sh` builds `switch/uam/Dockerfile
 (BuildKit caches its layers), runs it as the invoking user with `target/cargo-home` as cargo cache, and
 removes the container. Inside the container:
 
-1. The base layer is `debian:bookworm-slim` with meson, ninja, bison, flex, `python3-mako`, FreeType dev
+1. The base layer is `ubuntu:latest` with meson, ninja, bison, flex, `python3-mako`, FreeType dev
    headers (`libfreetype-dev`), and the Rust `nightly-2026-11-25` toolchain from `rust-toolchain.toml`
    (with `rust-src`).
 2. `$LIBUAM_REPO` (default `syhily/libuam`) is cloned at `LIBUAM_COMMIT` and built with meson
