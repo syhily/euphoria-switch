@@ -218,10 +218,12 @@ fn compress_bytes_to(out_dir: &Path, name: &str, data: &[u8]) -> PathBuf {
 fn build_native_helpers() {
     println!("cargo:rerun-if-changed=src/native/seh_guard.c");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-        cc::Build::new()
-            .file("src/native/seh_guard.c")
-            .flag("-fms-extensions")
-            .compile("yu_seh_guard");
+        let mut build = cc::Build::new();
+        build.file("src/native/seh_guard.c");
+        if !build.get_compiler().is_like_msvc() {
+            build.flag_if_supported("-fms-extensions");
+        }
+        build.compile("yu_seh_guard");
     }
 }
 
