@@ -305,7 +305,6 @@ dependencies = [
  "yu-engine",
  "yu-format",
  "yu-host",
- "yu-model",
  "yu-render",
  "yu-save",
  "yu-shader",
@@ -1879,7 +1878,6 @@ dependencies = [
  "yu-gfx",
  "yu-model",
  "yu-render",
- "yu-sound",
  "yu-vfs",
 ]
 

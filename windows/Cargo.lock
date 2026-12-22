@@ -305,7 +305,6 @@ dependencies = [
  "yu-host",
  "yu-model",
  "yu-render",
- "yu-save",
  "yu-sound",
  "yu-vfs",
  "yu-vm",
@@ -1872,7 +1871,6 @@ dependencies = [
  "yu-gfx",
  "yu-model",
  "yu-render",
- "yu-sound",
  "yu-vfs",
 ]
 

@@ -2002,7 +2002,6 @@ dependencies = [
  "yu-gfx",
  "yu-model",
  "yu-render",
- "yu-sound",
  "yu-test-support",
  "yu-vfs",
 ]

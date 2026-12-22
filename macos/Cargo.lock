@@ -295,19 +295,15 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "objc2-quartz-core",
- "pollster",
  "raw-window-handle",
  "wgpu",
  "yu-engine",
- "yu-font",
  "yu-format",
  "yu-gfx",
  "yu-host",
  "yu-model",
  "yu-render",
- "yu-save",
  "yu-sound",
- "yu-vfs",
  "yu-vm",
 ]
 
@@ -1883,7 +1879,6 @@ dependencies = [
  "yu-gfx",
  "yu-model",
  "yu-render",
- "yu-sound",
  "yu-vfs",
 ]
 

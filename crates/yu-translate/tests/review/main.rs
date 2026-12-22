@@ -3,12 +3,14 @@
 mod build;
 mod documents;
 mod frontend;
+mod guidance_coordinates;
 mod guides;
 mod layout;
 mod pr_review;
 mod pr_support;
 mod pr_sync;
 mod qa_and_encoding;
+mod routes;
 mod signatures;
 mod support;
 

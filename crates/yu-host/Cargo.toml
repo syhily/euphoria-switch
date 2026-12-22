@@ -12,7 +12,6 @@ log.workspace = true
 yu-engine = { path = "../yu-engine" }
 yu-model = { path = "../yu-model" }
 yu-render = { path = "../yu-render", features = ["backend-wgpu"] }
-yu-sound = { path = "../yu-sound" }
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }

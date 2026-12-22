@@ -157,20 +157,3 @@ impl std::io::Write for ScriptSafe {
         Ok(())
     }
 }
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used)]
-mod tests {
-    use super::inline_page;
-
-    #[test]
-    fn offline_html_inlines_style_and_native_module_map() {
-        let page = r#"<link rel="stylesheet" href="/assets/css/main.css">
-<script type="module" src="/assets/js/main.js"></script>"#;
-        let out = inline_page(page);
-        assert!(out.contains("<style>"));
-        assert!(out.contains(r#"id="yu-modules""#));
-        assert!(out.contains("importmap"));
-        assert!(!out.contains(r#"src="/assets/"#));
-    }
-}

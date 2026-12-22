@@ -9,7 +9,8 @@ Nintendo's controller-pairing applet). Hardware polling is encapsulated in
 `switch::horizon::InputDevices` (`switch/src/horizon/pad.rs`, `touch.rs`), returning an `InputSnapshot`
 (`buttons`, `axes`, `touch`, `quit`):
 
-- `switch/src/horizon/pad.rs`: `padConfigureInput(1, 0x1f)` (`HidNpadStyleSet_NpadStandard`: Pro Controller,
+- `switch/src/horizon/pad/platform.rs` (exported via `pad.rs`): `padConfigureInput(1, 0x1f)`
+  (`HidNpadStyleSet_NpadStandard`: Pro Controller,
   Handheld, dual Joy-Con, and single left/right Joy-Con styles) and `padInitializeWithMask` for
   `HidNpadIdType_No1 | HidNpadIdType_Handheld` (bits `0` and `32`, equivalent to libnx `padInitializeDefault`).
 - `switch/src/horizon/touch.rs`: `hidInitializeTouchScreen` and `hidGetTouchScreenStates` (first active
@@ -19,7 +20,7 @@ Nintendo's controller-pairing applet). Hardware polling is encapsulated in
 - Dock / TV resolution changes are handled even while the game screen is idle: `app::run` presents when
   either `frame.report.rendered` or `presenter.needs_resize()` (swapchain size differs from `NxWindow`)
   is true, and `GpuPresenter::present` resizes and reconfigures the surface before drawing.
-- A libnx `appletHook` (`switch/src/horizon/focus.rs`) tracks focus state (`OnFocusState` / `OnResume`).
+- A libnx `appletHook` (`switch/src/horizon/focus/platform.rs`) tracks focus state (`OnFocusState` / `OnResume`).
   While unfocused (`snapshot.suspended == true`), `Display` releases held pointer/scroll/touch state and
   `app::run` suspends the engine (`set_host_suspended(true)`: releases held inputs, pauses SDL audio, stops
   ticking and presenting) until focus returns, where the clock is reset and audio resumes.

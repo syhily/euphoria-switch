@@ -1,6 +1,9 @@
+mod present;
+mod self_test;
+mod sync;
+
 use std::fs;
 use std::io::Read;
-use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,12 +28,24 @@ use crate::paths::HostDirs;
 use crate::paths::LaunchOptions;
 use crate::present::DxPresenter;
 use crate::window::RawInputEvent;
-use crate::window::TrayEventKind;
 use crate::window::WinWindow;
 
 include!(concat!(env!("OUT_DIR"), "/embedded_assets.rs"));
 
+use self::present::HostPresenter;
+use self::present::TimerResolutionGuard;
+use self::present::sleep_until_next_tick;
+use self::self_test::decode_png_rgba;
+use self::self_test::run_self_test;
+use self::self_test::warp_game_cursor_to_client;
+use self::self_test::write_boot;
+use self::sync::WindowSync;
+use self::sync::handle_engine_dialogs;
+use self::sync::handle_tray_events;
+use self::sync::sync_window_with_engine;
+
 pub const WINDOW_TITLE: &str = "Euphoria HD";
+
 const DEFAULT_FONT_FAMILY_FALLBACK: &str = yu_engine::engine::DEFAULT_HOST_FONT_FAMILY;
 
 #[derive(Debug, Clone, Default)]
@@ -141,331 +156,6 @@ pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<
     let mut engine = Engine::new(project, options).map_err(|e| format!("engine init: {e}"))?;
     yu_host::create::prewarm_engine_assets(&mut engine).map_err(|e| format!("asset prewarm failed: {e}"))?;
     Ok(engine)
-}
-
-#[derive(Default)]
-struct WindowSync {
-    force_unpause_until: Option<Instant>,
-    last_tray_enabled: bool,
-    last_title_set: Option<String>,
-    cursor_kind: i64,
-    cursor_asset: Vec<u8>,
-    cursor_custom: Option<(u32, u32, Vec<u8>, u32, u32)>,
-    engine_paused: bool,
-    background_exec: bool,
-}
-
-fn sync_window_with_engine(
-    window: &mut WinWindow,
-    engine: &mut Engine,
-    sync: &mut WindowSync,
-    input_state: Option<&mut input::HostInputState>,
-) {
-    if let Some((vw, vh)) = engine
-        .gfx_state()
-        .map(|g| (g.config.viewport.width, g.config.viewport.height))
-    {
-        window.last_logical_size = (vw, vh);
-        window.set_logical_size(vw, vh);
-    }
-    if let Some((resize_en, fs_btn)) = engine
-        .last_frame()
-        .and_then(|f| f.windows.iter().find(|w| w.number == 0).cloned())
-        .map(|w| (w.resize_enabled, w.fullscreen_button))
-        .or_else(|| {
-            engine
-                .main_window_state()
-                .map(|w| (w.resize_enabled, w.fullscreen_button))
-        })
-    {
-        window.set_frame_options(resize_en != 0, fs_btn != 0);
-    }
-    let req = yu_host::window_sync::take_main_window_requests(engine);
-    if let Some(mode) = req.minimize {
-        window.apply_minimize_mode(mode);
-        if mode != 0
-            && let Some(state) = input_state
-        {
-            state.release_all_held(engine);
-        }
-    }
-    if let Some(max) = req.maximize {
-        window.set_maximized(max);
-    }
-    if let Some((cw, ch)) = yu_host::window_sync::resolve_client_resize(
-        req.resize,
-        yu_host::window_sync::WindowResizeContext {
-            current: window.client_size_logical(),
-            logical: window.last_logical_size,
-            fullscreen: window.fullscreen_flag(),
-            maximized: window.is_maximized(),
-        },
-    ) {
-        window.set_client_size(cw, ch);
-    }
-    if let Some((x, y)) = req.pos {
-        window.set_logical_position(x, y);
-    }
-    if req.focus {
-        window.focus_window();
-    }
-    if let Some((count, timeout)) = req.flash {
-        window.flash_window(count, timeout);
-    }
-
-    let win_state = engine
-        .last_frame()
-        .and_then(|f| f.windows.iter().find(|w| w.number == 0).cloned())
-        .or_else(|| engine.main_window_state());
-
-    if let Some(ws) = &win_state {
-        if (ws.fullscreen != 0) != window.fullscreen_flag() {
-            window.set_fullscreen(ws.fullscreen != 0);
-        }
-        yu_host::window_sync::report_host_window_state(
-            engine,
-            yu_host::window_sync::HostStateSnapshot {
-                minimized: window.is_minimized(),
-                maximized: window.is_maximized(),
-                active: window.app_active && !window.tray_hidden,
-                client_size: window.client_size(),
-                pos: window.outer_pos(),
-            },
-        );
-    }
-
-    let desired_title = yu_host::tray::window_title_for(engine, WINDOW_TITLE);
-    if sync.last_title_set.as_deref() != Some(desired_title.as_str()) {
-        window.set_title(&desired_title);
-        sync.last_title_set = Some(desired_title);
-    }
-
-    let tray = engine.tray_state().unwrap_or_default();
-    if tray.enabled {
-        let tip: &[u8] = if tray.name.is_empty() {
-            WINDOW_TITLE.as_bytes()
-        } else {
-            tray.name.as_slice()
-        };
-        window.tray.sync(true, tip, None);
-    } else if sync.last_tray_enabled {
-        window.tray.remove_icon();
-    }
-    sync.last_tray_enabled = tray.enabled;
-
-    for (menu_id, _context) in engine.take_menu_popup_requests() {
-        let root = menu_id.unwrap_or_else(|| tray.menu_id.clone());
-        show_engine_menu(window, engine, &root);
-    }
-}
-
-fn show_engine_menu(window: &mut WinWindow, engine: &mut Engine, root_id: &[u8]) {
-    let root = yu_host::tray::menu_root(root_id);
-    let items = engine.menu_items_for(&root);
-    if let Some(res) = window.tray.show_menu(&items, &|id| engine.menu_items_for(id)) {
-        if res.restore_direct {
-            restore_game_window_now(window, engine);
-        } else if let Some(code) = res.command {
-            log::info!("menu selected code={code}");
-            engine.set_menu_code(code);
-        }
-    }
-}
-
-fn restore_from_tray_direct(engine: &mut Engine) {
-    yu_host::tray::restore_from_tray(engine);
-}
-
-fn restore_game_window_now_with_sync(window: &mut WinWindow, engine: &mut Engine, sync: &mut WindowSync) {
-    sync.force_unpause_until = Some(Instant::now() + Duration::from_millis(2000));
-    restore_game_window_now(window, engine);
-}
-
-pub(crate) fn restore_game_window_now(window: &mut WinWindow, engine: &mut Engine) {
-    let in_tray = window.tray_hidden || window.is_minimized() || engine.tray_state().is_some_and(|t| t.enabled);
-    window.restore_from_tray_window();
-    window.focus_window();
-    window.request_redraw();
-    if in_tray {
-        restore_from_tray_direct(engine);
-        engine.set_window_host_state(
-            0,
-            yu_gfx::WindowHostState {
-                minimized: Some(false),
-                active: Some(true),
-                ..Default::default()
-            },
-        );
-    }
-}
-
-fn handle_tray_events(events: Vec<TrayEventKind>, window: &mut WinWindow, engine: &mut Engine, sync: &mut WindowSync) {
-    for ev in events {
-        match ev {
-            TrayEventKind::LeftUp | TrayEventKind::LeftDown | TrayEventKind::DoubleClick => {
-                if !window.tray.try_mark_activate() {
-                    continue;
-                }
-                let in_tray =
-                    window.tray_hidden || window.is_minimized() || engine.tray_state().is_some_and(|t| t.enabled);
-                if in_tray {
-                    restore_game_window_now(window, engine);
-                } else {
-                    window.restore_from_tray_window();
-                    window.focus_window();
-                }
-            }
-            TrayEventKind::ContextMenu => {
-                let root = engine.tray_state().map_or_else(
-                    || yu_host::tray::menu_root(&[]),
-                    |t| yu_host::tray::menu_root(&t.menu_id),
-                );
-                if let Some(res) = {
-                    let items = engine.menu_items_for(&root);
-                    window.tray.show_menu(&items, &|id| engine.menu_items_for(id))
-                } {
-                    if res.restore_direct {
-                        restore_game_window_now_with_sync(window, engine, sync);
-                    } else if let Some(code) = res.command {
-                        log::info!("tray menu selected code={code}");
-                        engine.set_menu_code(code);
-                    }
-                }
-            }
-        }
-    }
-}
-
-fn handle_engine_dialogs(window: &WinWindow, engine: &mut Engine) {
-    if engine.pending_dialogs().is_empty() {
-        return;
-    }
-    let tunnel = engine.text_tunnel();
-    while let Some(request) = engine.pending_dialogs().first().cloned() {
-        let answer = window.present_dialog_with_tunnel(&request, tunnel.as_ref());
-        let mut text_bytes = answer
-            .text
-            .as_deref()
-            .and_then(|t| request.codec.encode(t, b"dialog-answer").ok());
-        if request.requires_text() && text_bytes.is_none() {
-            text_bytes = Some(Vec::new());
-        }
-        if let Err(e) = engine.answer_dialog(request.id, answer.button, text_bytes.as_deref()) {
-            log::warn!("answer_dialog failed: {e}");
-            break;
-        }
-    }
-}
-
-enum HostPresenter {
-    Wgpu {
-        ctx: Box<GpuContext>,
-        presenter: Box<DxPresenter>,
-    },
-    D3d12CpuFrame {
-        ctx: Box<GpuContext>,
-        presenter: Box<DxPresenter>,
-    },
-    Soft(crate::gdi_present::GdiPresenter),
-}
-
-impl HostPresenter {
-    fn resize(&mut self, w: u32, h: u32) {
-        match self {
-            Self::Wgpu { ctx, presenter } | Self::D3d12CpuFrame { ctx, presenter } => {
-                presenter.resize(&ctx.device, w, h);
-            }
-            Self::Soft(_) => {}
-        }
-    }
-
-    fn reset_bindings(&mut self) {
-        match self {
-            Self::Wgpu { presenter, .. } | Self::D3d12CpuFrame { presenter, .. } => {
-                presenter.reset_bindings();
-            }
-            Self::Soft(_) => {}
-        }
-    }
-
-    fn present(
-        &mut self,
-        engine: &Engine,
-        last_surface: Option<&std::sync::Arc<yu_render::core::Surface>>,
-        content_changed: bool,
-        hwnd: *mut std::ffi::c_void,
-    ) -> Result<(), String> {
-        match self {
-            Self::Wgpu { ctx, presenter } => {
-                presenter.present_if_needed(ctx.as_ref(), engine, content_changed)?;
-                Ok(())
-            }
-            Self::D3d12CpuFrame { ctx, presenter } => {
-                if let Some(surface) = last_surface {
-                    presenter.present_surface(ctx.as_ref(), surface)?;
-                }
-                Ok(())
-            }
-            Self::Soft(presenter) => {
-                if let Some(surface) = last_surface {
-                    presenter.present(hwnd, &surface.rgba, surface.width, surface.height);
-                }
-                Ok(())
-            }
-        }
-    }
-
-    fn save_screenshot(
-        &self,
-        engine: &Engine,
-        last_surface: Option<&std::sync::Arc<yu_render::core::Surface>>,
-        path: &Path,
-    ) -> Result<(), String> {
-        match self {
-            Self::Wgpu { ctx, .. } => save_screen_target(ctx.as_ref(), engine, path),
-            Self::D3d12CpuFrame { .. } | Self::Soft(_) => {
-                let surface = last_surface.ok_or_else(|| "no rendered frame surface available".to_string())?;
-                yu_render::core::png::write_png(path, surface)
-                    .map_err(|e| format!("write screenshot {}: {e}", path.display()))
-            }
-        }
-    }
-}
-
-fn save_screen_target(ctx: &GpuContext, engine: &Engine, path: &Path) -> Result<(), String> {
-    let (_id, width, height, texture) = engine
-        .wgpu_renderer()
-        .and_then(|r| r.screen_target())
-        .ok_or_else(|| "engine has no GPU screen target".to_string())?;
-    let rgba = yu_render::wgpu::readback::dump_texture(ctx, texture, width, height)
-        .map_err(|e| format!("read GPU screen target: {e}"))?;
-    let surface = yu_render::core::Surface { width, height, rgba };
-    yu_render::core::png::write_png(path, &surface).map_err(|e| format!("write screenshot {}: {e}", path.display()))?;
-    Ok(())
-}
-
-struct TimerResolutionGuard;
-
-impl TimerResolutionGuard {
-    fn acquire() -> Self {
-        #[cfg(windows)]
-        // SAFETY: timeBeginPeriod adjusts process timer resolution without touching pointers and pairs with
-        // timeEndPeriod in Drop.
-        unsafe {
-            windows_sys::Win32::Media::timeBeginPeriod(1);
-        }
-        Self
-    }
-}
-
-impl Drop for TimerResolutionGuard {
-    fn drop(&mut self) {
-        #[cfg(windows)]
-        // SAFETY: timeEndPeriod balances the timeBeginPeriod(1) call made in TimerResolutionGuard::acquire.
-        unsafe {
-            windows_sys::Win32::Media::timeEndPeriod(1);
-        }
-    }
 }
 
 pub fn run(options: RunOptions) -> Result<(), String> {
@@ -847,97 +537,4 @@ pub fn run(options: RunOptions) -> Result<(), String> {
     window.force_cursor_visible();
     write_boot(&dirs, "99 clean exit");
     Ok(())
-}
-
-fn sleep_until_next_tick(target: Instant, interval: Duration) -> Instant {
-    let now = Instant::now();
-    if now >= target {
-        let behind = now.saturating_duration_since(target);
-        if behind > interval {
-            return now + interval;
-        }
-        return target + interval;
-    }
-    loop {
-        let remaining = target.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            break;
-        }
-        if remaining > Duration::from_millis(2) {
-            std::thread::sleep(remaining - Duration::from_millis(2));
-        } else {
-            std::hint::spin_loop();
-            if remaining > Duration::from_micros(200) {
-                std::thread::yield_now();
-            }
-        }
-    }
-    let after = Instant::now();
-    if after > target + interval {
-        after + interval
-    } else {
-        target + interval
-    }
-}
-
-fn warp_game_cursor_to_client(window: &WinWindow, gx: i64, gy: i64, game_w: u32, game_h: u32) {
-    let (vw, vh) = window.client_size();
-    let rect = yu_host::viewport::fit_viewport_rect(f64::from(vw), f64::from(vh), f64::from(game_w), f64::from(game_h));
-    let nx = (gx as f64 + 0.5) / f64::from(game_w.max(1));
-    let ny = (gy as f64 + 0.5) / f64::from(game_h.max(1));
-    let x = (rect.x + nx * rect.width).round() as i32;
-    let y = (rect.y + ny * rect.height).round() as i32;
-    window.warp_cursor_client(x, y);
-}
-
-fn write_boot(dirs: &HostDirs, stage: &str) {
-    let _ = fs::create_dir_all(&dirs.support_dir);
-    let _ = fs::write(dirs.support_dir.join("boot.txt"), format!("{stage}\n"));
-}
-
-fn run_self_test(
-    window: &mut WinWindow,
-    presenter: &mut HostPresenter,
-    engine: &mut Engine,
-    frames: u32,
-    screenshot: Option<&Path>,
-) -> Result<(), String> {
-    let total = if screenshot.is_some() {
-        frames.saturating_add(600).max(600)
-    } else {
-        frames
-    };
-    let mut sync = WindowSync::default();
-    for i in 0..total {
-        handle_engine_dialogs(window, engine);
-        window.pump_once();
-        let last_surface = Some(
-            engine
-                .tick()
-                .map_err(|e| format!("self-test tick {i} failed: {e}"))?
-                .surface,
-        );
-        sync_window_with_engine(window, engine, &mut sync, None);
-        if i % 5 == 0 || i + 1 == total {
-            let (w, h) = window.client_size();
-            presenter.resize(w, h);
-            presenter.present(engine, last_surface.as_ref(), true, window.hwnd_c_void())?;
-        }
-        if let Some(path) = screenshot.filter(|_| i + 1 == total) {
-            if let HostPresenter::Wgpu { ctx, .. } = presenter {
-                save_screen_target(ctx.as_ref(), engine, path)?;
-            } else {
-                presenter.save_screenshot(engine, last_surface.as_ref(), path)?;
-            }
-        }
-        std::thread::sleep(Duration::from_millis(12));
-    }
-    println!("self-test ok: frames={total} layers={}", engine.last_report().layers);
-    Ok(())
-}
-
-fn decode_png_rgba(zbytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
-    let png = decompress_z(zbytes).ok()?;
-    let tex = yu_render::core::png::decode_texture(&png).ok()?;
-    Some((tex.width, tex.height, tex.rgba))
 }

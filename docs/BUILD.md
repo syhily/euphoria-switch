@@ -66,7 +66,7 @@ switch/                  Nintendo Switch platform package `euphoria-switch` (own
                          workspace with Cargo.toml and Cargo.lock): src/ (main.rs, lib.rs, app.rs,
                          display.rs, input.rs, gpu.rs, presenter.rs, audio.rs, viewport.rs),
                          src/deko3d.rs and src/deko3d/ (the deko3d wgpu-hal backend module inside the
-                         package, with deko3d/ffi.rs bindings and host-runnable tests under
+                         package, with deko3d/ffi.rs re-exporting deko3d/ffi/*.rs bindings and host-runnable tests under
                          tests/ for ffi, deko3d, input, gamepad, viewport, audio pump, and DKSH logic), build.rs
                          (cursor overlay baking and Horizon deko3d link flags), shaders/,
                          application.json, aarch64-nintendo-switch-newlib.json, uam/ (Switch-only
@@ -203,7 +203,8 @@ Platform-specific pieces inside shared crates use Rust target cfg gating (the sa
   `yu_save::commit_save_device()` from a `#[cfg(target_os = "horizon")]` helper so `SAVE`/`FILEACT`
   writes flush Horizon SaveData via `fsdevCommitDevice("save")` without unsafe code in `yu-save` and
   without runtime hooks. Switch pad/touch hardware polling lives in `switch/src/horizon/pad.rs`
-  and `touch.rs` (button and stick decoding in `switch/src/gamepad.rs`), driven from
+  (`pad/platform.rs` for libnx initialization) and `touch.rs` (button and stick decoding in
+  `switch/src/gamepad.rs`), driven from
   `switch/src/display.rs` via `InputDevices::poll()`.
 - `crates/yu-render` `DeviceOptions` accepts an optional `instance: Option<wgpu::Instance>` and
   `error_file: Option<PathBuf>`. `switch/src/gpu.rs` passes

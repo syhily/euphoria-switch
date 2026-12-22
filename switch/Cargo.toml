@@ -28,7 +28,6 @@ sdl2 = { version = "0.39", features = ["static-link", "use-pkgconfig"] }
 yu-engine = { path = "../crates/yu-engine" }
 yu-format = { path = "../crates/yu-format" }
 yu-host = { path = "../crates/yu-host" }
-yu-model = { path = "../crates/yu-model" }
 yu-render = { path = "../crates/yu-render", features = ["backend-wgpu", "backend-soft"] }
 yu-save = { path = "../crates/yu-save" }
 yu-shader = { path = "../crates/yu-shader" }
