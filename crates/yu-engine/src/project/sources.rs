@@ -96,14 +96,6 @@ impl Project {
     }
 
     pub(crate) fn push_resources(&self, mount: &mut Mount) -> Result<(), Failure> {
-        if let Some(patch_root) = &self.patch_root {
-            let dir = patch_root.join("resources");
-            if dir.is_dir() && self.resources.as_deref() != Some(dir.as_path()) {
-                mount.push(Box::new(DirSource::open(&dir, CODEC).map_err(|d| {
-                    Failure::runtime(format!("failed to open {}: {d}", dir.display()))
-                })?));
-            }
-        }
         if let Some(dir) = &self.resources {
             mount.push(Box::new(DirSource::open(dir, CODEC).map_err(|d| {
                 Failure::runtime(format!("failed to open {}: {d}", dir.display()))

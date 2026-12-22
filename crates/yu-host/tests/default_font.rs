@@ -56,7 +56,6 @@ fn default_fontinfo_name_matches_opposans() {
         &game,
         &saves,
         None,
-        None,
         yu_model::clock::HostLocalTime::new(2026, 12, 22, 12, 0, 0, 0),
         &config,
     )

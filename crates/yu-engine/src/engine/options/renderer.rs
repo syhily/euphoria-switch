@@ -125,10 +125,6 @@ impl Renderer {
         self.text_composer().set_tunnel(tunnel);
     }
 
-    pub(crate) fn set_text_transform(&mut self, transform: std::sync::Arc<yu_format::text::TextTransform>) {
-        self.text_composer().set_transform(Some(transform));
-    }
-
     pub(crate) fn textures_mut(&mut self) -> &mut yu_render::core::TextureStore {
         match self {
             Renderer::Soft(renderer) => renderer.textures_mut(),

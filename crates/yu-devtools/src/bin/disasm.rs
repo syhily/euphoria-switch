@@ -109,15 +109,14 @@ fn main() {
 
     let project = Project::discover(Path::new(&root), None).expect("project");
     let source = project.open_source().expect("source");
-    let key = project.resolve_script_key(None).expect("key");
-    eprintln!("key={}", key.hex());
+    let key = yu_engine::SCRIPT_KEY;
 
     let ysc = yscm::CommandTable::parse(&read(source.as_ref(), "ysbin/ysc.ybn"), b"ysc").expect("ysc");
     let ysl = yslb::YslLabels::parse(&read(source.as_ref(), "ysbin/ysl.ybn"), b"ysl").expect("ysl");
 
     let path = format!("ysbin/yst{script_id:05}.ybn");
     let bytes = read(source.as_ref(), &path);
-    let segs = ystb::Segments::decrypt_with_table(&bytes, &key.bytes, &ysc, path.as_bytes()).expect("decrypt");
+    let segs = ystb::Segments::decrypt_with_table(&bytes, &key, &ysc, path.as_bytes()).expect("decrypt");
     let script = ystb::decode(&segs, script_id, &ysc, TextCodec::Cp932, path.as_bytes()).expect("decode");
 
     let mut labels: BTreeMap<u32, Vec<String>> = BTreeMap::new();

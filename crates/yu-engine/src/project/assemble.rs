@@ -135,7 +135,6 @@ impl Project {
             packs,
             loose,
             resources,
-            patch_root: None,
             source_order: SourceOrder::default(),
             checksum_policy: ChecksumPolicy::Strict,
             overlay,

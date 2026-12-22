@@ -1,10 +1,8 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
 use yu_font::FontRenderer;
 use yu_format::Codec;
-use yu_format::text::TextTransform;
 use yu_format::text::TunnelTable;
 use yu_gfx::LayerId;
 use yu_gfx::TextDraw;
@@ -34,7 +32,6 @@ pub struct TextComposer {
     pub(super) catalog_cache: Option<Vec<Vec<u8>>>,
     pub catalog_faces: Option<Vec<yu_font::FaceId>>,
     pub(super) tunnel: Option<TunnelTable>,
-    pub(super) transform: Option<Arc<TextTransform>>,
     pub(super) cache_bytes: u64,
     pub(super) base_cache: BTreeMap<(LayerId, u64), BaseCacheEntry>,
     pub(super) base_cache_bytes: u64,

@@ -1,11 +1,6 @@
 mod decode;
-mod icon;
 
 use decode::decode_title;
-pub use icon::IconImage;
-use icon::load_icon;
-
-use crate::project::Project;
 
 pub const KERNEL_NAME: &str = "yuris-kernel";
 pub const KERNEL_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -16,24 +11,21 @@ pub struct Identity {
     pub game_title: Option<String>,
     pub engine_version: u32,
     pub kernel_version: &'static str,
-    pub icon: Option<IconImage>,
 }
 
 impl Identity {
     #[must_use]
-    pub fn from_boot(project: &Project, title_bytes: &[u8], engine_version: u32, with_icon: bool) -> Self {
+    pub fn from_boot(project: &crate::project::Project, title_bytes: &[u8], engine_version: u32) -> Self {
         let project_name = project
             .root()
             .file_name()
             .map_or_default(|name| name.to_string_lossy().into_owned());
         let game_title = decode_title(title_bytes);
-        let icon = if with_icon { load_icon(project.root()) } else { None };
         Self {
             project_name,
             game_title,
             engine_version,
             kernel_version: KERNEL_VERSION,
-            icon,
         }
     }
 
@@ -68,12 +60,8 @@ impl Identity {
 
     #[must_use]
     pub fn summary(&self) -> String {
-        let icon = match &self.icon {
-            Some(icon) => format!("{}x{}", icon.width, icon.height),
-            None => "none".to_string(),
-        };
         format!(
-            "game=\"{}\" yuris={} kernel={} {} icon={icon}",
+            "game=\"{}\" yuris={} kernel={} {}",
             self.display_title(),
             self.engine_version_text(),
             KERNEL_NAME,

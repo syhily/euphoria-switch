@@ -66,13 +66,8 @@ pub struct EngineOptions {
     pub font: FontChoice,
     pub font_lock: bool,
     pub host_fonts_only: bool,
-    pub script_key: Option<[u8; 4]>,
-    pub with_icon: bool,
-    pub patch: crate::patch::PatchSelection,
     pub yusub: Option<Vec<u8>>,
     pub subtitle_store: Option<crate::subtitles::SubtitleStore>,
-    pub movie_backend: yu_model::event::MovieBackend,
-    pub movie_external_factory: Option<yu_model::event::MovieHostFactory>,
     pub compat: CompatMode,
 }
 
@@ -102,13 +97,8 @@ impl Default for EngineOptions {
             font: FontChoice::Script,
             font_lock: false,
             host_fonts_only: false,
-            script_key: None,
-            with_icon: false,
-            patch: crate::patch::PatchSelection::default(),
             yusub: None,
             subtitle_store: None,
-            movie_backend: yu_model::event::MovieBackend::Auto,
-            movie_external_factory: None,
             compat: CompatMode::Auto,
         }
     }

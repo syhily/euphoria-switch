@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 use yu_diag::Diag;
-use yu_engine::patch::PatchProfile;
 use yu_format::Codec;
 use yu_format::json::Value;
 use yu_format::text::DisplayConfig;
@@ -26,7 +25,7 @@ use crate::translation::read::read_text;
 
 pub fn compile_dir(
     input: &std::path::Path,
-    profile: &PatchProfile,
+    codec: Codec,
     source: &dyn DataSource,
     script_key: [u8; 4],
     true_names: bool,
@@ -35,7 +34,7 @@ pub fn compile_dir(
     compile(
         &document,
         input.display().to_string().as_str(),
-        profile,
+        codec,
         source,
         script_key,
         true_names,
@@ -45,7 +44,7 @@ pub fn compile_dir(
 pub fn compile(
     document: &Value,
     label: &str,
-    profile: &PatchProfile,
+    codec: Codec,
     source: &dyn DataSource,
     script_key: [u8; 4],
     true_names: bool,
@@ -58,7 +57,6 @@ pub fn compile(
     }
 
     let mut report = TranslationReport::default();
-    let codec = profile.text_default;
     let mut pending = Vec::new();
     read_characters(document, schema, &mut pending, &mut report, true_names)?;
     read_choices(document, &mut pending, &mut report)?;
@@ -94,7 +92,7 @@ pub fn compile(
             }
         }
     }
-    let mut tunnel = profile.tunnel.clone();
+    let mut tunnel = None;
     if !chars.is_empty() {
         if codec != Codec::Cp932 {
             let mut detail = String::new();
@@ -111,7 +109,7 @@ pub fn compile(
                 }
             }
             return Err(err(format!(
-                "the translated text has {} characters not encodable in {}; switch to a GBK/Big5/CP949/CP1252/UTF-8 patch or the CP932+tunnel route{detail}",
+                "the translated text has {} characters not encodable in {}; build translations with the tunnel profile (CP932 + tunnel table){detail}",
                 chars.len(),
                 codec.as_str()
             )));
@@ -198,11 +196,7 @@ pub fn compile(
     report.call_sites = table.call_count();
     Ok(LoadedTranslation {
         table,
-        display: DisplayConfig {
-            default: codec,
-            tunnel,
-            transform: None,
-        },
+        display: DisplayConfig { default: codec, tunnel },
         report,
     })
 }

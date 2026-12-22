@@ -5,9 +5,11 @@ impl Engine {
     pub(crate) fn sync_subtitles(&mut self, _now_ms: u64) {
         if !self.subtitles_checked {
             self.subtitles_checked = true;
-            self.subtitles = self.opts.subtitle_store.clone().or_else(|| {
-                crate::subtitles::SubtitleStore::discover_with_fallback(self.project.root(), self.project.patch_root())
-            });
+            self.subtitles = self
+                .opts
+                .subtitle_store
+                .clone()
+                .or_else(|| crate::subtitles::SubtitleStore::discover(self.project.root()));
         }
         if self.subtitles.is_none() {
             return;

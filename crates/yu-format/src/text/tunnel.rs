@@ -5,8 +5,6 @@ use yu_diag::Diag;
 
 use crate::code;
 use crate::text::digest_pairs;
-use crate::text::fnv1a64;
-use crate::text::idx_to_code_point;
 use crate::text::valid_tunnel_pair;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,67 +16,6 @@ pub struct TunnelTable {
 }
 
 impl TunnelTable {
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, Diag> {
-        if !bytes.len().is_multiple_of(2) {
-            return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format).with_detail(format!(
-                "sjis_ext.bin length {} is not a multiple of 2 (UTF-16LE)",
-                bytes.len()
-            )));
-        }
-        let units: Vec<u16> = bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|pair| u16::from_le_bytes(*pair))
-            .collect();
-        let mut chars = Vec::with_capacity(units.len());
-        let mut i = 0usize;
-        while i < units.len() {
-            let unit = units[i];
-            let ch = if (0xd800..=0xdbff).contains(&unit) {
-                let Some(low) = units.get(i + 1).copied() else {
-                    return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format)
-                        .with_detail(format!("sjis_ext.bin has a lone high surrogate at index {i}")));
-                };
-                if !(0xdc00..=0xdfff).contains(&low) {
-                    return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format).with_detail(format!(
-                        "sjis_ext.bin index {i}: not a low surrogate after the high surrogate: 0x{low:04X}"
-                    )));
-                }
-                let scalar = 0x1_0000 + ((u32::from(unit) - 0xd800) << 10) + (u32::from(low) - 0xdc00);
-                i += 2;
-                char::from_u32(scalar).ok_or_else(|| {
-                    Diag::fatal(code::CODEC_INVALID, Boundary::Format).with_detail(format!(
-                        "sjis_ext.bin surrogate pair yields invalid code point U+{scalar:04X}"
-                    ))
-                })?
-            } else if (0xdc00..=0xdfff).contains(&unit) {
-                return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format)
-                    .with_detail(format!("sjis_ext.bin has a lone low surrogate at index {i}")));
-            } else {
-                i += 1;
-                char::from_u32(u32::from(unit)).ok_or_else(|| {
-                    Diag::fatal(code::CODEC_INVALID, Boundary::Format)
-                        .with_detail(format!("sjis_ext.bin invalid code point at index {i}"))
-                })?
-            };
-            chars.push(ch);
-        }
-        let mut map = BTreeMap::new();
-        let mut reverse = BTreeMap::new();
-        for (index, &ch) in chars.iter().enumerate() {
-            let pair = idx_to_code_point(index);
-            map.insert(pair, ch);
-            reverse.entry(ch).or_insert(pair);
-        }
-        Ok(Self {
-            chars,
-            map,
-            reverse,
-            digest: fnv1a64(bytes),
-        })
-    }
-
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.chars.is_empty()

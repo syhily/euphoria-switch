@@ -13,7 +13,6 @@ path = "src/lib.rs"
 yu-model = { path = "../yu-model" }
 log.workspace = true
 southstar-codecs = { version = "1.0.5", default-features = false }
-memchr.workspace = true
 sha2.workspace = true
 yu-render = { path = "../yu-render", features = ["backend-soft", "backend-wgpu"] }
 yu-font = { path = "../yu-font" }

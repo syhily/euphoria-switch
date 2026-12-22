@@ -21,7 +21,6 @@ pub struct Project {
     pub(crate) packs: PackSet,
     pub(crate) loose: Option<PathBuf>,
     pub(crate) resources: Option<PathBuf>,
-    pub(crate) patch_root: Option<PathBuf>,
     pub(crate) source_order: SourceOrder,
     pub(crate) checksum_policy: ChecksumPolicy,
     pub(crate) overlay: yu_vfs::SharedMem,
@@ -44,7 +43,6 @@ impl std::fmt::Debug for Project {
             .field("root", &self.root)
             .field("data_root", &self.data_root)
             .field("packs", &self.packs)
-            .field("patch_root", &self.patch_root)
             .finish_non_exhaustive()
     }
 }
@@ -91,14 +89,6 @@ impl Project {
 
     pub fn resources(&self) -> Option<&Path> {
         self.resources.as_deref()
-    }
-
-    pub fn patch_root(&self) -> Option<&Path> {
-        self.patch_root.as_deref()
-    }
-
-    pub fn set_patch_root(&mut self, root: Option<PathBuf>) {
-        self.patch_root = root;
     }
 
     pub fn set_loose_dir(&mut self, dir: Option<PathBuf>) {

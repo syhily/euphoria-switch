@@ -22,7 +22,6 @@ use crate::engine::boot::BootBundle;
 use crate::engine::boot::StoreSampler;
 use crate::engine::boot::host_paths;
 use crate::engine::boot::read_save_path_type;
-use crate::engine::boot::resolve_math3d_scale;
 use crate::project::CODEC;
 use crate::project::Project;
 
@@ -52,17 +51,8 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     );
     let translate_started = Instant::now();
     crate::host_ui::report_boot_progress("mount", "mounting game data…");
-    let script_key = project.resolve_script_key(opts.script_key)?;
-    log::info!(
-        target : "yu-cli::engine", "script key: {} (source={})", script_key.hex(),
-        script_key.source.describe()
-    );
-    let patch_profile = opts.patch.profile(project)?;
-    log::info!(
-        target : "yu-cli::engine", "patch: {} evidence={:?}", patch_profile.summary(),
-        patch_profile.evidence
-    );
-    let mut display = patch_profile.display();
+    let script_key = crate::SCRIPT_KEY;
+    let mut display = yu_format::text::DisplayConfig::default();
     let translation = if let Some(bytes) = opts.yusub.as_deref() {
         let aot = yu_vm::translation::yusub::Yusub::from_bytes(bytes)
             .map_err(|d| Failure::runtime(format!("embedded yusub decode failed: {d}")))?;
@@ -82,9 +72,6 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     } else {
         None
     };
-    let patch_font = patch_profile.font.clone();
-    let uif = patch_profile.uif.clone();
-    let font_fallback = patch_profile.execution != yu_format::Codec::Cp932;
     let yscf_lenient = project.checksum_policy() == ChecksumPolicy::Loose;
     if yscf_lenient {
         log::info!(
@@ -103,16 +90,16 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         os_sound: opts.os_sound,
         media_readonly: opts.media_readonly,
         frame_ms: opts.frame_ms(),
-        script_key: script_key.bytes,
+        script_key,
         paths: host_paths(&save_root, &opts.path_overrides),
         save_root: Some(save_root.clone()),
         system_root: Some(crate::host_paths::resolve_system_root(&save_root, &opts.path_overrides)),
         save_path_type: i64::from(read_save_path_type(project.root(), project.aux_root())),
         disk_free_bytes: yu_vfs::disk::free_bytes(&save_root),
-        codecs: patch_profile.codecs(),
+        codecs: yu_format::text::CodecConfig::default(),
         display: display.clone(),
         translation,
-        math3d_position_scale: resolve_math3d_scale(opts, project),
+        math3d_position_scale: opts.math3d_position_scale.unwrap_or(1.28),
         yscf_lenient,
         ..BootConfig::default()
     };
@@ -125,12 +112,8 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     let mut vm =
         Vm::boot_with_aux(source, Some(aux), boot).map_err(|d| Failure::runtime(format!("boot failed: {d}")))?;
     crate::host_ui::report_boot_progress("vm", "initializing the VM…");
-    let identity = crate::identity::Identity::from_boot(
-        project,
-        &vm.tables().boot.config.title,
-        vm.tables().boot.yscm.version,
-        opts.with_icon,
-    );
+    let identity =
+        crate::identity::Identity::from_boot(project, &vm.tables().boot.config.title, vm.tables().boot.yscm.version);
     log::info!(target : "yu-cli::engine", "identity: {}", identity.summary());
     log::info!(
         target : "yu-cli::engine", "startup: vm boot (tables/entry/script)={:.1}ms",
@@ -209,7 +192,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         gfx_mount_started.elapsed().as_secs_f64() * 1000.0
     );
     vm.set_graphics_host(Box::new(gfx_host));
-    vm.set_movie_host(crate::movie::build_movie_host(opts));
+    vm.set_movie_host(crate::movie::build_movie_host());
     let (save_host, sound_state) = init_sound_and_save(opts, project, &save_root, &mut vm)?;
     log::info!(
         target : "yu-cli::engine", "startup: boot rest (gfx hosts/sound/save)={:.1}ms total_boot={:.1}ms",
@@ -226,8 +209,5 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         capture_bridge,
         identity,
         display,
-        patch_font,
-        uif,
-        font_fallback,
     })
 }

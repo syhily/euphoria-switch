@@ -17,14 +17,7 @@ impl Engine {
         &self.identity
     }
     pub fn window_title(&self) -> String {
-        let Some(uif) = self.uif.as_ref() else {
-            return self.identity.window_title();
-        };
-        if let Some(title) = uif.window_title.as_deref() {
-            return title.to_string();
-        }
-        let display = uif.apply_ui(self.identity.display_title());
-        self.identity.window_title_for(&display)
+        self.identity.window_title()
     }
     pub fn backend(&self) -> &'static str {
         self.renderer.backend_name()

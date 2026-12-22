@@ -42,8 +42,6 @@ fn main() {
     println!("adapter={:?}", context.adapter_info);
 
     let project = Project::discover(root, None).expect("project");
-    let localized_scripts = root.join("ysbin").is_dir();
-    let patch = yu_engine::patch::PatchSelection::parse(if localized_scripts { "gbk" } else { "original" }).unwrap();
     let tuning = yu_render::core::RenderTuning {
         prefetch: true,
         prefetch_mb: 192,
@@ -72,9 +70,6 @@ fn main() {
             ..Default::default()
         },
         math3d_position_scale: Some(1.28),
-        movie_backend: yu_model::event::MovieBackend::Builtin,
-        patch,
-        script_key: Some([0x78, 0x1b, 0x73, 0x30]),
         tuning,
         local_time: yu_engine::host_clock::local_now(),
         ..EngineOptions::default()

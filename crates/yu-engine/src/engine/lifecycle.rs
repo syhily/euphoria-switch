@@ -287,8 +287,7 @@ impl Engine {
             audio.detach();
         }
 
-        let mut restart_opts = self.opts.clone();
-        restart_opts.with_icon = false;
+        let restart_opts = self.opts.clone();
         let BootBundle {
             mut vm,
             state,

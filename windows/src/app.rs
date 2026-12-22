@@ -10,12 +10,10 @@ use std::time::Duration;
 use std::time::Instant;
 
 use flate2::read::ZlibDecoder;
-use yu_engine::SCRIPT_KEY;
 use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;
 use yu_engine::engine::FontChoice;
-use yu_engine::patch::PatchSelection;
 use yu_engine::project::Project;
 use yu_render::wgpu::GpuContext;
 
@@ -88,7 +86,6 @@ pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<
         return Err(format!("expected 3 embedded fonts, decoded {}", fonts.len()));
     }
 
-    let patch = PatchSelection::parse("tunnel")?;
     let font = match yu_engine::engine::preferred_host_font_choice(&fonts) {
         FontChoice::HostFont(index) => {
             let primary_family = yu_font::families_from_bytes(&fonts[index])
@@ -143,9 +140,6 @@ pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<
             project_path: None,
         },
         math3d_position_scale: Some(1.28),
-        movie_backend: yu_model::event::MovieBackend::Builtin,
-        patch,
-        script_key: Some(SCRIPT_KEY),
         yusub,
         subtitle_store,
         local_time: yu_engine::host_clock::local_now(),

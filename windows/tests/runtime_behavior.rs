@@ -5,7 +5,6 @@ use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;
 use yu_engine::engine::Lifecycle;
-use yu_engine::patch::PatchSelection;
 use yu_engine::project::Project;
 use yu_model::value::Value;
 use yu_model::value::VarRef;
@@ -27,8 +26,6 @@ fn boot(name: &str) -> Engine {
         backend: Backend::Soft,
         render: false,
         save_root: Some(root.join(format!("target/bt-save-{name}-{}", std::process::id()))),
-        script_key: Some(yu_engine::SCRIPT_KEY),
-        patch: PatchSelection::parse("tunnel").unwrap(),
         yusub: Some(yusub),
         ..EngineOptions::default()
     };

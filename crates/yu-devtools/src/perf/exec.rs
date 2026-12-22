@@ -99,7 +99,7 @@ pub(super) fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> Scena
         None
     };
     let mut engine =
-        create_engine_at(root, &save_dir, None, gpu_context, Some(opts.clock)).expect("failed to create the engine");
+        create_engine_at(root, &save_dir, gpu_context, Some(opts.clock)).expect("failed to create the engine");
     engine.set_pump_cap(opts.pump_cap);
     engine.set_unfused(opts.unfused);
     if opts.graphics_profile {

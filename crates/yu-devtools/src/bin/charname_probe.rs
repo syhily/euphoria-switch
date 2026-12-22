@@ -48,7 +48,7 @@ fn main() {
     let project = Project::discover(Path::new(&root), None).expect("project");
     let source = project.open_source().expect("source");
 
-    let key = project.resolve_script_key(None).expect("script key");
+    let key = yu_engine::SCRIPT_KEY;
     let list_bytes = read_optional(source.as_ref(), "ysbin/yst_list.ybn")
         .expect("reading yst_list")
         .expect("missing yst_list.ybn");
@@ -69,7 +69,7 @@ fn main() {
             continue;
         };
         let origin = name.as_bytes();
-        let Ok(segs) = ystb::Segments::decrypt(&data, &key.bytes, origin) else {
+        let Ok(segs) = ystb::Segments::decrypt(&data, &key, origin) else {
             continue;
         };
         let Ok(script) = ystb::decode(&segs, entry.index, &table, Codec::Cp932, origin) else {

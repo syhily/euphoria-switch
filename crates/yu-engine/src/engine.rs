@@ -22,7 +22,6 @@ use std::sync::Mutex;
 
 pub use clock::RealtimeClock;
 pub use font::DEFAULT_HOST_FONT_FAMILY;
-pub use font::apply_patch_font;
 pub use font::preferred_host_font_choice;
 pub use input::expire_input_pulses;
 pub use input::write_input_timeline;
@@ -44,8 +43,6 @@ pub use options::text_paint;
 use yu_gfx::CompositorFrame;
 use yu_gfx::GfxState;
 use yu_gfx::Viewport;
-pub use yu_model::event::MovieBackend;
-pub use yu_model::event::MovieHostFactory;
 use yu_model::input::InputTimeline;
 use yu_render::core::RenderReport;
 use yu_render::core::Surface;
@@ -59,7 +56,6 @@ pub struct Engine {
     pub(crate) project: Project,
     pub(crate) opts: EngineOptions,
     pub(crate) identity: crate::identity::Identity,
-    pub(crate) uif: Option<crate::uif::UifProfile>,
     pub vm: Option<Vm>,
     pub(crate) graphics_profile: Option<crate::graphics_profile::HostCounters>,
     pub state: Option<Rc<RefCell<GfxState>>>,

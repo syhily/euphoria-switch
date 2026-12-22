@@ -16,7 +16,6 @@ use crate::engine::CompatMode;
 use crate::engine::Engine;
 use crate::engine::EngineOptions;
 use crate::engine::FrameReport;
-use crate::engine::apply_patch_font;
 use crate::engine::boot::BootBundle;
 use crate::engine::clock::RealtimeClock;
 use crate::engine::options::connect_command_text;
@@ -37,21 +36,8 @@ impl Engine {
             mut capture_bridge,
             identity,
             display,
-            patch_font,
-            uif,
-            font_fallback,
         } = boot_bundle;
         vm.set_data_loose(resolved_compat == CompatMode::Loose);
-        if font_fallback {
-            opts.tuning.font_fallback = true;
-            log::info!(
-                target : "yu-font",
-                "[patch] non-CP932 patch route: enabling per-glyph missing-glyph fallback"
-            );
-        }
-        if let Some(font) = patch_font.as_ref() {
-            apply_patch_font(&mut opts, font)?;
-        }
         let boot_ms = boot_started.elapsed().as_secs_f64() * 1000.0;
         let renderer = init_renderer_and_fonts(
             &project,
@@ -82,7 +68,6 @@ impl Engine {
             project,
             opts,
             identity,
-            uif,
             command_text,
             vm: Some(vm),
             graphics_profile: None,

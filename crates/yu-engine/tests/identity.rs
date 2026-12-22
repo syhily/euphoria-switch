@@ -9,7 +9,6 @@ fn sample_identity(engine_version: u32) -> Identity {
         game_title: Some("euphoria".to_string()),
         engine_version,
         kernel_version: "2.0.0",
-        icon: None,
     }
 }
 

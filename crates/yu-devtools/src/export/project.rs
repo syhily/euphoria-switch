@@ -36,7 +36,7 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
         .map_err(|e| Failure::runtime(format!("failed to create the output directory {}: {e}", out.display())))?;
 
     let source = project.open_source()?;
-    let key = project.resolve_script_key(options.script_key)?;
+    let key = options.script_key.unwrap_or(yu_engine::SCRIPT_KEY);
     let origin = b"yu-cli export";
 
     let ysc = read_required(source.as_ref(), "ysbin/ysc.ybn", origin)?;
@@ -48,22 +48,18 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
 
     let scripts = collect_scripts(source.as_ref())?;
     let mut report = ExportReport {
-        script_key_hex: key.hex(),
-        script_key_source: key.source.describe(),
+        script_key_hex: format!("{:02X}{:02X}{:02X}{:02X}", key[0], key[1], key[2], key[3]),
+        script_key_source: "euphoria fixed key".to_string(),
         ..ExportReport::default()
     };
 
     let (codec, source_label, scores) =
-        resolve_text_codec(source.as_ref(), &scripts, &table, &key.bytes, options, &mut report)?;
+        resolve_text_codec(source.as_ref(), &scripts, &table, &key, options, &mut report)?;
     report.text_codec = codec;
     report.text_codec_source = source_label;
     report.text_codec_scores = scores;
 
-    let tunnel = if codec == yu_format::Codec::Cp932 {
-        yu_engine::patch::load_tunnel(project)?
-    } else {
-        None
-    };
+    let tunnel: Option<yu_format::text::TunnelTable> = None;
     report.text_tunnel = tunnel.is_some();
     let tunnel = tunnel.as_ref();
 
@@ -89,7 +85,7 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
                 continue;
             }
         };
-        let segs = match ystb::Segments::decrypt(&data, &key.bytes, origin) {
+        let segs = match ystb::Segments::decrypt(&data, &key, origin) {
             Ok(segs) => segs,
             Err(e) => {
                 report.skipped.push(format!("s{sid}: decrypt failed: {e}"));
@@ -252,7 +248,7 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
         ExportCharacterRequest {
             scripts: &scripts,
             table: &table,
-            key: &key.bytes,
+            key: &key,
             fallback_codec: codec,
             tunnel,
             format: options.format,
@@ -265,7 +261,7 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
         && options.format == ExportFormat::Csv
         && let Err(e) = export_runtime_characters(
             project,
-            &key.bytes,
+            &key,
             RuntimeCharacterExport {
                 codec,
                 tunnel,

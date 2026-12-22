@@ -96,7 +96,6 @@ fn aot_roundtrip_preserves_all_tables_and_tunnel() {
     let display = DisplayConfig {
         default: Codec::Cp932,
         tunnel: Some(tunnel.clone()),
-        transform: None,
     };
     let aot = Yusub {
         table: table.clone(),

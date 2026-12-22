@@ -1,11 +1,9 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
 use yu_font::FontRenderer;
 use yu_font::FontSource;
 use yu_font::cache::CacheLimits;
-use yu_format::text::TextTransform;
 use yu_format::text::TunnelTable;
 
 use crate::core::text::composer::TextComposer;
@@ -28,7 +26,6 @@ impl TextComposer {
             catalog_cache: None,
             catalog_faces: None,
             tunnel: None,
-            transform: None,
             cache_bytes: 0,
             base_cache: BTreeMap::new(),
             base_cache_bytes: 0,
@@ -63,7 +60,6 @@ impl TextComposer {
             catalog_cache: None,
             catalog_faces: None,
             tunnel: None,
-            transform: None,
             cache_bytes: 0,
             base_cache: BTreeMap::new(),
             base_cache_bytes: 0,
@@ -134,18 +130,6 @@ impl TextComposer {
             return;
         }
         self.tunnel = tunnel;
-        self.compose_cache.clear();
-        self.base_cache.clear();
-        self.decode_cache.clear();
-        self.cache_bytes = 0;
-        self.base_cache_bytes = 0;
-    }
-
-    pub fn set_transform(&mut self, transform: Option<Arc<TextTransform>>) {
-        if self.transform == transform {
-            return;
-        }
-        self.transform = transform;
         self.compose_cache.clear();
         self.base_cache.clear();
         self.decode_cache.clear();

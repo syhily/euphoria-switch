@@ -43,7 +43,7 @@ fn real_game_script_default_font_literal_maps_to_host_family() {
         return;
     }
     let project = Project::discover(&game, None).unwrap();
-    let key = project.resolve_script_key(Some(yu_engine::SCRIPT_KEY)).unwrap().bytes;
+    let key = yu_engine::SCRIPT_KEY;
 
     let run = |alias: bool| -> String {
         let cfg = BootConfig {

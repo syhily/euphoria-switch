@@ -10,25 +10,17 @@ use crate::core::text::hash::decode_fingerprint;
 
 impl TextComposer {
     pub fn decode_display(&self, codec: Codec, bytes: &[u8]) -> (Vec<char>, usize) {
-        let (chars, invalid) = match &self.tunnel {
+        match &self.tunnel {
             Some(tunnel) => TextCodec::with_tunnel(codec, tunnel).decode_lossy(bytes),
             None => TextCodec::new(codec).decode_lossy(bytes),
-        };
-        match &self.transform {
-            Some(transform) => (transform.apply_chars(chars), invalid),
-            None => (chars, invalid),
         }
     }
 
     pub(crate) fn decode_display_char(&self, codec: Codec, bytes: &[u8]) -> Option<char> {
-        let ch = match &self.tunnel {
+        match &self.tunnel {
             Some(tunnel) => TextCodec::with_tunnel(codec, tunnel).decode_char(bytes),
             None => TextCodec::new(codec).decode_char(bytes),
-        }?;
-        Some(match &self.transform {
-            Some(transform) => transform.map_char(ch),
-            None => ch,
-        })
+        }
     }
 
     pub(crate) fn decode_display_cached(&mut self, codec: Codec, bytes: &[u8]) -> Rc<DecodedDisplay> {

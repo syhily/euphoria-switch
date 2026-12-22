@@ -11,8 +11,6 @@ use yu_devtools::translation::compile_dir;
 use yu_devtools::translation::encode_text;
 use yu_devtools::translation::valid_tunnel_pair;
 use yu_engine::SCRIPT_KEY;
-use yu_engine::patch::PatchProfile;
-use yu_engine::patch::PatchSelection;
 use yu_engine::project::Project;
 use yu_format::Codec;
 use yu_format::json;
@@ -42,16 +40,12 @@ fn characters_v2_separate_match_and_name_strings() {
     )
     .unwrap();
     let source = yu_vfs::MemSource::new(yu_format::Codec::Cp932);
-    let profile = PatchProfile {
-        text_default: Codec::Utf8,
-        ..PatchProfile::default()
-    };
-    let mut loaded = compile(&document, "test", &profile, &source, [0; 4], false).unwrap();
+    let mut loaded = compile(&document, "test", Codec::Utf8, &source, [0; 4], false).unwrap();
     assert_eq!(call_bytes(&mut loaded.table, 4, 0), " ？？？／惠辅 ".as_bytes());
     assert_eq!(call_bytes(&mut loaded.table, 4, 1), " ？？？ ".as_bytes());
     assert_eq!(call_bytes(&mut loaded.table, 5, 1), "广播".as_bytes());
 
-    let mut loaded = compile(&document, "test", &profile, &source, [0; 4], true).unwrap();
+    let mut loaded = compile(&document, "test", Codec::Utf8, &source, [0; 4], true).unwrap();
     assert_eq!(call_bytes(&mut loaded.table, 4, 1), "惠辅".as_bytes());
     assert_eq!(call_bytes(&mut loaded.table, 5, 1), "叶".as_bytes());
 }
@@ -66,11 +60,7 @@ fn legacy_v1_character_translation_maps_display_to_match() {
     )
     .unwrap();
     let source = yu_vfs::MemSource::new(yu_format::Codec::Cp932);
-    let profile = PatchProfile {
-        text_default: Codec::Utf8,
-        ..PatchProfile::default()
-    };
-    let mut loaded = compile(&document, "test", &profile, &source, [0; 4], false).unwrap();
+    let mut loaded = compile(&document, "test", Codec::Utf8, &source, [0; 4], false).unwrap();
     assert_eq!(call_bytes(&mut loaded.table, 4, 0), "？？？／惠辅".as_bytes());
 }
 
@@ -81,11 +71,7 @@ fn load_keeps_two_segment_prefix_and_ruby_verbatim() {
     )
     .unwrap();
     let source = yu_vfs::MemSource::new(yu_format::Codec::Cp932);
-    let profile = PatchProfile {
-        text_default: Codec::Utf8,
-        ..PatchProfile::default()
-    };
-    let mut loaded = compile(&document, "test", &profile, &source, [0; 4], false).unwrap();
+    let mut loaded = compile(&document, "test", Codec::Utf8, &source, [0; 4], false).unwrap();
     assert_eq!(
         loaded.table.lookup_word(1, 2).unwrap(),
         "？？？／恵輔「≪専制／せんせい≫……」".as_bytes()
@@ -160,12 +146,11 @@ fn yusub_roundtrip_preserves_compiled_translation_and_tunnel() {
         return;
     }
     let project = Project::discover(&game, None).unwrap();
-    let profile = PatchSelection::parse("tunnel").unwrap().profile(&project).unwrap();
     let source = project.open_source().unwrap();
-    let key = project.resolve_script_key(Some(SCRIPT_KEY)).unwrap().bytes;
+    let key = SCRIPT_KEY;
     let loaded = compile_dir(
         &root.join("localization/translate"),
-        &profile,
+        Codec::Cp932,
         source.as_ref(),
         key,
         false,

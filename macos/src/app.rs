@@ -5,12 +5,10 @@ use std::time::Duration;
 use std::time::Instant;
 
 use flate2::read::ZlibDecoder;
-use yu_engine::SCRIPT_KEY;
 use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;
 use yu_engine::engine::FontChoice;
-use yu_engine::patch::PatchSelection;
 use yu_engine::project::Project;
 use yu_format::Codec;
 use yu_render::wgpu::DeviceOptions;
@@ -440,17 +438,11 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
         return Err(format!("expected 3 embedded fonts, decoded {}", fonts.len()));
     }
 
-    let localized_scripts = dirs.data_root.join("ysbin").is_dir();
     let yusub = if YUSUB_Z.is_empty() {
         None
     } else {
         Some(decompress_z(YUSUB_Z)?)
     };
-    let patch = PatchSelection::parse(if !yusub.is_none() || !localized_scripts {
-        "tunnel"
-    } else {
-        "gbk"
-    })?;
     let font = FontChoice::HostFont(0);
 
     let subtitle_files: Vec<(Vec<u8>, Vec<u8>)> = SUBTITLES
@@ -499,9 +491,6 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
             project_path: None,
         },
         math3d_position_scale: Some(1.28),
-        movie_backend: yu_model::event::MovieBackend::Builtin,
-        patch,
-        script_key: Some(SCRIPT_KEY),
         yusub,
         subtitle_store,
         local_time: yu_engine::host_clock::local_now(),

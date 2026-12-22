@@ -354,11 +354,7 @@ impl Yusub {
 
         Ok(Self {
             table,
-            display: DisplayConfig {
-                default,
-                tunnel,
-                transform: None,
-            },
+            display: DisplayConfig { default, tunnel },
         })
     }
 }

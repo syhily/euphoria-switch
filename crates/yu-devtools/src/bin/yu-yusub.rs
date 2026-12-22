@@ -3,7 +3,6 @@
 use std::path::PathBuf;
 
 use yu_engine::SCRIPT_KEY;
-use yu_engine::patch::PatchSelection;
 use yu_engine::project::Project;
 use yu_vm::translation::yusub::Yusub;
 
@@ -23,17 +22,16 @@ fn run(mut args: Vec<PathBuf>) -> Result<(), String> {
     let game = args.pop().unwrap();
 
     let project = Project::discover(&game, None).map_err(|e| format!("discover {}: {e}", game.display()))?;
-    let profile = PatchSelection::parse("tunnel")
-        .map_err(|e| format!("parse tunnel patch: {e}"))?
-        .profile(&project)
-        .map_err(|e| format!("tunnel profile: {e}"))?;
     let source = project.open_source().map_err(|e| e.to_string())?;
-    let script_key = project
-        .resolve_script_key(Some(SCRIPT_KEY))
-        .map_err(|e| e.to_string())?
-        .bytes;
-    let loaded = yu_devtools::translation::compile_dir(&translate_dir, &profile, source.as_ref(), script_key, false)
-        .map_err(|e| format!("compile translation {}: {e}", translate_dir.display()))?;
+    let script_key = SCRIPT_KEY;
+    let loaded = yu_devtools::translation::compile_dir(
+        &translate_dir,
+        yu_format::Codec::Cp932,
+        source.as_ref(),
+        script_key,
+        false,
+    )
+    .map_err(|e| format!("compile translation {}: {e}", translate_dir.display()))?;
     let aot = Yusub {
         table: loaded.table,
         display: loaded.display,

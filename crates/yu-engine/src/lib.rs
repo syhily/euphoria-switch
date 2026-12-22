@@ -7,13 +7,9 @@ pub mod host_clock;
 pub mod host_paths;
 pub mod host_ui;
 pub mod identity;
-pub mod keys;
-pub mod math3d_scale;
 pub mod movie;
-pub mod patch;
 pub mod project;
 pub mod subtitles;
-pub mod uif;
 
 pub use yu_format::key::SCRIPT_KEY;
 pub use yu_gfx::CompositorFrame;

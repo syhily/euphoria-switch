@@ -3,7 +3,6 @@ mod rasterizer;
 
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::path::PathBuf;
 
 pub use ass::parse_ass;
 pub use rasterizer::SubtitleRasterizer;
@@ -107,24 +106,12 @@ impl SubtitleStore {
 
     #[must_use]
     pub fn discover(root: &Path) -> Option<Self> {
-        Self::discover_with_fallback(root, None)
-    }
-
-    #[must_use]
-    pub fn discover_with_fallback(root: &Path, fallback: Option<&Path>) -> Option<Self> {
-        let mut candidates: Vec<PathBuf> = vec![root.join("subtitles")];
-        if let Some(fallback_root) = fallback {
-            candidates.push(fallback_root.join("subtitles"));
-        }
-        if let Some(parent) = root.parent() {
-            candidates.push(parent.join("switch").join("subtitles"));
-        }
-        candidates.iter().find_map(|dir| Self::load_dir(dir)).inspect(|store| {
+        Self::load_dir(&root.join("subtitles")).inspect(|store| {
             log::info!(
                 target: "yu-engine::subtitles",
-                "[subtitles] loaded {} subtitle tracks: {:?}",
+                "[subtitles] loaded {} subtitle tracks from {}",
                 store.tracks.len(),
-                store.tracks.keys().collect::<Vec<_>>()
+                root.display(),
             );
         })
     }

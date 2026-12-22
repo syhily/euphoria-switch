@@ -14,7 +14,6 @@ pub use create::create_engine;
 pub use create::create_engine_at;
 pub use create::create_engine_configured;
 pub use create::create_engine_with_gpu;
-pub use create::create_engine_with_gpu_and_patch;
 pub use emergency::enable_emergency_escape;
 pub use tray::config_visible;
 

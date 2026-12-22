@@ -23,35 +23,18 @@ pub fn create_engine_with_gpu(
     save_root: &Path,
     gpu_context: Option<yu_render::wgpu::GpuContext>,
 ) -> Result<Engine, String> {
-    create_engine_with_gpu_and_patch(data_root, save_root, None, gpu_context)
-}
-
-pub fn create_engine_with_gpu_and_patch(
-    data_root: &Path,
-    save_root: &Path,
-    patch_root: Option<&Path>,
-    gpu_context: Option<yu_render::wgpu::GpuContext>,
-) -> Result<Engine, String> {
-    create_engine_at(
-        data_root,
-        save_root,
-        patch_root,
-        gpu_context,
-        yu_engine::host_clock::local_now(),
-    )
+    create_engine_at(data_root, save_root, gpu_context, yu_engine::host_clock::local_now())
 }
 
 pub fn create_engine_at(
     data_root: &Path,
     save_root: &Path,
-    patch_root: Option<&Path>,
     gpu_context: Option<yu_render::wgpu::GpuContext>,
     local_time: Option<yu_model::HostLocalTime>,
 ) -> Result<Engine, String> {
     create_engine_configured(
         data_root,
         save_root,
-        patch_root,
         gpu_context,
         local_time,
         &EngineFactoryConfig::default(),
@@ -61,7 +44,6 @@ pub fn create_engine_at(
 pub fn create_engine_configured(
     data_root: &Path,
     save_root: &Path,
-    patch_root: Option<&Path>,
     gpu_context: Option<yu_render::wgpu::GpuContext>,
     local_time: Option<yu_model::HostLocalTime>,
     config: &EngineFactoryConfig,
@@ -69,28 +51,12 @@ pub fn create_engine_configured(
     let started = std::time::Instant::now();
     std::fs::create_dir_all(save_root)
         .map_err(|error| format!("failed to create the save directory {}: {error}", save_root.display()))?;
-    let mut project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
+    let project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
     log::info!(
         target: "yu-cli::engine",
         "startup: project discover={:.1}ms",
         started.elapsed().as_secs_f64() * 1000.0
     );
-    if let Some(patch_root) = patch_root {
-        project.set_patch_root(Some(patch_root.to_path_buf()));
-        if patch_root.join("ysbin").is_dir() {
-            project.set_loose_dir(Some(patch_root.to_path_buf()));
-            project.set_source_order(yu_engine::project::SourceOrder::LooseFirst);
-        }
-    }
-    let localized_scripts =
-        data_root.join("ysbin").is_dir() || patch_root.is_some_and(|root| root.join("ysbin").is_dir());
-    let patch = yu_engine::patch::PatchSelection::parse(if localized_scripts {
-        "gbk"
-    } else if config.yusub.is_some() {
-        "tunnel"
-    } else {
-        "original"
-    })?;
     let tuning = yu_render::core::RenderTuning {
         prefetch: true,
         prefetch_mb: config.prefetch_mb.unwrap_or(192),
@@ -123,9 +89,6 @@ pub fn create_engine_configured(
             project_path: None,
         },
         math3d_position_scale: Some(1.28),
-        movie_backend: yu_model::event::MovieBackend::Builtin,
-        patch,
-        script_key: Some(yu_engine::SCRIPT_KEY),
         yusub: config.yusub.clone(),
         tuning,
         local_time,

@@ -2,7 +2,6 @@ mod codec;
 mod tunnel;
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 pub use codec::TextCodec;
 pub use tunnel::TunnelTable;
@@ -79,7 +78,6 @@ impl CodecConfig {
 pub struct DisplayConfig {
     pub default: Codec,
     pub tunnel: Option<TunnelTable>,
-    pub transform: Option<Arc<TextTransform>>,
 }
 
 impl Default for DisplayConfig {
@@ -87,7 +85,6 @@ impl Default for DisplayConfig {
         Self {
             default: Codec::Cp932,
             tunnel: None,
-            transform: None,
         }
     }
 }
@@ -96,136 +93,6 @@ impl DisplayConfig {
     #[must_use]
     pub const fn codec(&self) -> Codec {
         self.default
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct CharMap {
-    map: BTreeMap<char, char>,
-}
-
-impl CharMap {
-    pub fn from_pairs(source: &str, target: &str) -> Result<Self, yu_diag::Diag> {
-        let source: Vec<char> = source.chars().collect();
-        let target: Vec<char> = target.chars().collect();
-        if source.len() != target.len() {
-            return Err(
-                yu_diag::Diag::recoverable(crate::code::LIMIT, yu_diag::Boundary::Format).with_detail(format!(
-                    "character map length mismatch: source={} target={}",
-                    source.len(),
-                    target.len()
-                )),
-            );
-        }
-        let mut map = BTreeMap::new();
-        for (from, to) in source.into_iter().zip(target) {
-            map.insert(from, to);
-        }
-        Ok(Self { map })
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.map.is_empty()
-    }
-
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.map.len()
-    }
-
-    #[must_use]
-    pub fn map_char(&self, ch: char) -> char {
-        self.map.get(&ch).copied().unwrap_or(ch)
-    }
-
-    #[must_use]
-    pub fn map_str(&self, text: &str) -> String {
-        text.chars().map(|ch| self.map_char(ch)).collect()
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum TextRule {
-    ReplaceChars(CharMap),
-    ReplaceFull(Vec<(String, String)>),
-    ReplaceSubstring(Vec<(String, String)>),
-    Overwrite(String),
-}
-
-impl TextRule {
-    #[must_use]
-    pub fn apply(&self, text: &str) -> String {
-        match self {
-            TextRule::ReplaceChars(map) => map.map_str(text),
-            TextRule::ReplaceFull(pairs) => {
-                for (from, to) in pairs {
-                    if text == from {
-                        return to.clone();
-                    }
-                }
-                text.to_string()
-            }
-            TextRule::ReplaceSubstring(pairs) => {
-                let mut out = text.to_string();
-                for (from, to) in pairs {
-                    if from.is_empty() {
-                        continue;
-                    }
-                    out = out.replace(from.as_str(), to.as_str());
-                }
-                out
-            }
-            TextRule::Overwrite(value) => value.clone(),
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct TextTransform {
-    pub rules: Vec<TextRule>,
-}
-
-impl TextTransform {
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.rules.is_empty()
-    }
-
-    #[must_use]
-    pub fn map_char(&self, ch: char) -> char {
-        let mut ch = ch;
-        for rule in &self.rules {
-            if let TextRule::ReplaceChars(map) = rule {
-                ch = map.map_char(ch);
-            }
-        }
-        ch
-    }
-
-    #[must_use]
-    pub fn apply(&self, text: &str) -> String {
-        let mut out = text.to_string();
-        for rule in &self.rules {
-            out = rule.apply(&out);
-        }
-        out
-    }
-
-    #[must_use]
-    pub fn apply_chars(&self, chars: Vec<char>) -> Vec<char> {
-        if self.rules.is_empty() {
-            return chars;
-        }
-        if self.rules.iter().all(|rule| matches!(rule, TextRule::ReplaceChars(_))) {
-            let mut chars = chars;
-            for ch in &mut chars {
-                *ch = self.map_char(*ch);
-            }
-            return chars;
-        }
-        let text: String = chars.into_iter().collect();
-        self.apply(&text).chars().collect()
     }
 }
 

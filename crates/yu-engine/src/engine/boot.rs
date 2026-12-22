@@ -21,7 +21,6 @@ use yu_vm::Vm;
 use crate::engine::EngineOptions;
 use crate::host_paths::HostPathOverrides;
 use crate::host_paths::PlatformHome as HostPlatformHome;
-use crate::project::Project;
 
 pub(super) struct BootBundle {
     pub(super) vm: Vm,
@@ -33,9 +32,6 @@ pub(super) struct BootBundle {
     pub(super) capture_bridge: Option<crate::capture::SharedCapture>,
     pub(super) identity: crate::identity::Identity,
     pub(super) display: yu_format::text::DisplayConfig,
-    pub(super) patch_font: Option<crate::patch::PatchFont>,
-    pub(super) uif: Option<crate::uif::UifProfile>,
-    pub(super) font_fallback: bool,
 }
 
 pub(super) struct StoreSampler {
@@ -73,23 +69,6 @@ impl TextureSampler for StoreSampler {
 
     fn sample(&mut self, texture: &TextureRef, x: i64, y: i64) -> Option<[u8; 4]> {
         self.resolve_pixel(texture, x, y)
-    }
-}
-
-pub(super) fn resolve_math3d_scale(opts: &EngineOptions, project: &Project) -> f64 {
-    if let Some(scale) = opts.math3d_position_scale {
-        return scale;
-    }
-    match crate::math3d_scale::detect(project.root()) {
-        Some((scale, path)) => {
-            log::info!(
-                target: "yu-cli::engine",
-                "math3d: auto-detected position scale {scale} ({})",
-                path.display()
-            );
-            scale
-        }
-        None => 1.0,
     }
 }
 

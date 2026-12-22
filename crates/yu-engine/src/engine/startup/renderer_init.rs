@@ -69,9 +69,6 @@ pub(crate) fn init_renderer_and_fonts(
     if display.tunnel.is_some() {
         renderer.set_text_tunnel(display.tunnel.clone());
     }
-    if let Some(transform) = display.transform.clone() {
-        renderer.set_text_transform(transform);
-    }
     if opts.host_fonts_only {
         renderer.set_host_fonts_only(true);
     }

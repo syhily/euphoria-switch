@@ -1,25 +1,11 @@
 #![allow(clippy::unwrap_used)]
 
 use yu_format::codec::Codec;
-use yu_format::text::CharMap;
 use yu_format::text::CodecConfig;
 use yu_format::text::StringDomain;
 use yu_format::text::TextCodec;
-use yu_format::text::TextRule;
-use yu_format::text::TextTransform;
 use yu_format::text::TunnelTable;
 use yu_format::text::idx_to_code_point;
-
-fn utf16le(chars: &[char]) -> Vec<u8> {
-    let mut out = Vec::new();
-    for &ch in chars {
-        let mut buf = [0u16; 2];
-        for unit in ch.encode_utf16(&mut buf) {
-            out.extend_from_slice(&unit.to_le_bytes());
-        }
-    }
-    out
-}
 
 #[test]
 fn gbk_and_cp932_step_differ_on_halfwidth_range() {
@@ -30,8 +16,8 @@ fn gbk_and_cp932_step_differ_on_halfwidth_range() {
 
 #[test]
 fn tunnel_pair_wins_over_cp932() {
-    let tunnel = TunnelTable::from_bytes(&utf16le(&['中', '文'])).unwrap();
-    let pair = idx_to_code_point(0);
+    let tunnel = TunnelTable::from_pairs([([0xf0, 0x40], '中')]).unwrap();
+    let pair = [0xf0, 0x40];
     let text = TextCodec::with_tunnel(Codec::Cp932, &tunnel);
     assert_eq!(text.decode_char(&pair), Some('中'));
     let (chars, invalid) = text.decode_lossy(&pair);
@@ -43,10 +29,11 @@ fn tunnel_pair_wins_over_cp932() {
 }
 
 #[test]
-fn tunnel_parses_surrogate_pairs() {
-    let table = TunnelTable::from_bytes(&utf16le(&['中', '𠀀'])).unwrap();
+fn tunnel_handles_non_bmp_characters() {
+    let table = TunnelTable::from_pairs([([0xf0, 0x40], '中'), ([0xf0, 0x41], '𠀀')]).unwrap();
     assert_eq!(table.len(), 2);
-    assert_eq!(table.chars(), &['中', '𠀀']);
+    assert_eq!(table.encode_char('𠀀'), Some([0xf0, 0x41]));
+    assert_eq!(table.char_for([0xf0, 0x41]), Some('𠀀'));
 }
 
 #[test]
@@ -92,29 +79,4 @@ fn codec_config_domains() {
     };
     assert_eq!(cfg.for_domain(StringDomain::Script), Codec::Gbk);
     assert_eq!(cfg.for_domain(StringDomain::Text), Codec::Cp932);
-}
-
-#[test]
-fn char_map_and_text_rules_compose() {
-    let map = CharMap::from_pairs("abc", "甲乙丙").unwrap();
-    assert_eq!(map.len(), 3);
-    assert_eq!(map.map_str("abc"), "甲乙丙");
-    let transform = TextTransform {
-        rules: vec![
-            TextRule::ReplaceChars(map),
-            TextRule::ReplaceFull(vec![("XYZ".to_string(), "整串替换".to_string())]),
-            TextRule::ReplaceSubstring(vec![("foo".to_string(), "bar".to_string())]),
-        ],
-    };
-    assert_eq!(transform.apply("XYZ"), "整串替换");
-    assert_eq!(transform.apply("abcfoo"), "甲乙丙bar");
-    assert_eq!(
-        transform.apply_chars("abc".chars().collect()),
-        "甲乙丙".chars().collect::<Vec<_>>()
-    );
-}
-
-#[test]
-fn char_map_rejects_length_mismatch() {
-    assert!(CharMap::from_pairs("東絲", "东").is_err());
 }

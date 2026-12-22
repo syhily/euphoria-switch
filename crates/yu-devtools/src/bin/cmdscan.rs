@@ -18,7 +18,7 @@ fn main() {
 
     let project = Project::discover(Path::new(&root), None).expect("project");
     let source = project.open_source().expect("source");
-    let key = project.resolve_script_key(None).expect("key");
+    let key = yu_engine::SCRIPT_KEY;
     let ysc = yscm::CommandTable::parse(&read(source.as_ref(), "ysbin/ysc.ybn"), b"ysc").expect("ysc");
 
     for script_id in from..to {
@@ -26,7 +26,7 @@ fn main() {
         let Some(bytes) = read_opt(source.as_ref(), &path) else {
             continue;
         };
-        let Ok(segs) = ystb::Segments::decrypt_with_table(&bytes, &key.bytes, &ysc, path.as_bytes()) else {
+        let Ok(segs) = ystb::Segments::decrypt_with_table(&bytes, &key, &ysc, path.as_bytes()) else {
             continue;
         };
         let Ok(script) = ystb::decode(&segs, script_id, &ysc, TextCodec::Cp932, path.as_bytes()) else {

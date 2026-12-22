@@ -121,34 +121,6 @@ fn resources_overlay_sits_above_loose() {
 }
 
 #[test]
-fn patch_root_resources_fallback_and_precedence() {
-    let root = temp_root("patch-root-game");
-    let patch = temp_root("patch-root-romfs");
-    write_pack(
-        &root.join("data.ypf"),
-        &[
-            (b"cg/ev/a.png".as_slice(), b"pack-a"),
-            (b"cg/ev/b.png", b"pack-b"),
-            (b"cg/ev/c.png", b"pack-c"),
-        ],
-    );
-    std::fs::create_dir_all(patch.join("resources/cg/ev")).unwrap();
-    std::fs::write(patch.join("resources/cg/ev/a.png"), b"romfs-a").unwrap();
-    std::fs::write(patch.join("resources/cg/ev/b.png"), b"romfs-b").unwrap();
-    std::fs::create_dir_all(root.join("resources/cg/ev")).unwrap();
-    std::fs::write(root.join("resources/cg/ev/b.png"), b"sd-b").unwrap();
-
-    let mut project = Project::discover(&root, None).unwrap();
-    project.set_patch_root(Some(patch.clone()));
-    let source = project.open_source().unwrap();
-    assert_eq!(lookup(source.as_ref(), b"cg/ev/a.png"), b"romfs-a");
-    assert_eq!(lookup(source.as_ref(), b"cg/ev/b.png"), b"sd-b");
-    assert_eq!(lookup(source.as_ref(), b"cg/ev/c.png"), b"pack-c");
-    std::fs::remove_dir_all(&root).ok();
-    std::fs::remove_dir_all(&patch).ok();
-}
-
-#[test]
 fn project_checksum_policy_flows_into_open_source() {
     let root = temp_root("checksum-policy");
     write_pack_ex(&root.join("data.ypf"), &[(b"a.txt".as_slice(), b"patched")], true);

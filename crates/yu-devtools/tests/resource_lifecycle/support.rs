@@ -30,7 +30,6 @@ pub(crate) fn boot(case: &str) -> (Saves, Engine) {
     let engine = yu_host::create_engine_at(
         &game,
         &saves.0,
-        None,
         Some(ctx),
         yu_model::clock::HostLocalTime::new(2026, 11, 12, 12, 34, 20, 0),
     )

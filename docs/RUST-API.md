@@ -206,21 +206,32 @@ precondition, or behavior contract changes.
     literal, and scenario sections plus a shared byte pool with a tunnel digest; `from_bytes(bytes)` validates
     magic, version, codec id, ranges, UTF-8 file names, unit kinds, codepoints, and tunnel digest, returning
     `Err(Diag)` (`table.bad_magic`) on malformed input rather than panicking.
-  - `EngineOptions::yusub: Option<Vec<u8>>` is the only runtime translation input: boot decodes it via
-    `Yusub::from_bytes` and applies its `TunnelTable`, without reading `translate.json` or scanning game
-    scripts. `EngineOptions` has no `translate`, `translate_bytes`, or `true_names` fields, and `yu-engine`
-    contains no JSON translation loader (removed with `yu_engine::translation`).
+- `EngineOptions::yusub: Option<Vec<u8>>` is the only runtime translation input: boot decodes it
+    via `Yusub::from_bytes` and applies its `TunnelTable` (defaulting to CP932 with no tunnel
+    when absent), without reading `translate.json` or scanning game scripts. The runtime third-
+    party patch layer (`yu_engine::patch`, `PatchSelection`/`PatchKind`, `hook.ini` patch-font
+    forcing, `codecs.json`, `sjis_ext.bin` tunnel file loading, DLL/EXE heuristics, and the
+    UniversalInjectorFramework `uif` / `uif_config.json` / `uif_config.dat` emulator and
+    `TextTransform` rules) has been removed from `yu-engine`, `yu-format`, and `yu-render`. PE
+    `.exe` icon extraction (`Identity::icon`/`with_icon`) and PE `math3d` auto-detection
+    (`math3d_scale`) are also removed: hosts pass `math3d_position_scale` (default `1.28`) and
+    embedded icons directly. Script decryption uses the fixed euphoria `yu_engine::SCRIPT_KEY`
+    (`[0x78, 0x1b, 0x73, 0x30]`): the general-purpose key-cracking layer (`yu_engine::keys`,
+    `resolve_script_key`, header/editor voting, and `.exe` binary key scans, plus
+    `EngineOptions::script_key`) is removed. Video playback uses only the built-in
+    `plm::PlmMovieHost` (`crate::movie::build_movie_host()`): the pluggable external movie
+    backend (`MovieBackend`, `MovieHostFactory`, `MovieHostSelector`, `UnavailableMovieHost`,
+    and `EngineOptions::movie_backend`/`movie_external_factory`) is removed.
+    `Project::patch_root` and the `patch_root` arguments on `yu_host::create_engine_*` are gone;
+    pack/loose mounting, `data/` update packs, `extra_overlay`, and bundled subtitle tracks
+    remain.
+
   - Offline `yusub` compilation lives in `yu-devtools::translation` (`compile_dir`, `compile`, `encode_text`,
-    `allocate_tunnel`, etc., returning `Result<_, yu_diag::Diag>`), shared by tests and
-    `yu-devtools --bin yu-yusub <GAME_DATA_ROOT> <TRANSLATE_DIR> <OUTPUT.yusub>`. `yu-yusub` reads the
-    `localization/translate` JSONL source directory directly in memory via `yu_translate::pack_value` (no
-    intermediate `translate.json`), compiles it under the `tunnel` patch profile, and verifies a `Yusub`
-    roundtrip. Switch `build.rs` embeds the file named by `YU_YUSUB` into the binary (`yusub_bytes()`), and
-    `create_switch_engine` passes it through `EngineFactoryConfig::yusub`. macOS and Windows `build.rs`
-    embed a compressed `.yusub` (`YUSUB_Z`, prebuilt via `yu-yusub` when `game/pac/bn.ypf` is present, or
-    built in an isolated `target/desktop-translation-tool` Cargo target dir) into `EngineOptions::yusub`
-    (empty when no `.yusub` can be built). Custom translation/patch overrides from external
-    `patch_root`/`patch` directories and RomFS `translate.json` are disabled on Switch, macOS, and Windows.
+    `allocate_tunnel`, etc., taking `codec: Codec` and returning `Result<_, yu_diag::Diag>`), shared by
+    tests and `yu-devtools --bin yu-yusub <GAME_DATA_ROOT> <TRANSLATE_DIR> <OUTPUT.yusub>`. `yu-yusub` reads
+    `localization/translate` directly in memory via `yu_translate::pack_value` and encodes under CP932 +
+    tunnel. Switch `build.rs` embeds `YU_YUSUB` (`yusub_bytes()`) via `EngineFactoryConfig::yusub`; macOS
+    and Windows `build.rs` embed compressed `YUSUB_Z` (built via `yu-yusub` when `game/pac/bn.ypf` exists).
 - `SwitchPointerMotion` (`switch/src/display_flow.rs`) and `gamepad::pointer_stick_axis`:
   - `gamepad::axis_events` applies `pointer_stick_axis` (deadzone `POINTER_DEADZONE_RAW` = 4200 with rescaling
     to `[-1.0, 1.0]`) to the left stick axes 5/6, while axes 7/8 (right stick scroll) keep the raw 8000 deadzone.

@@ -43,7 +43,6 @@ fn create_switch_engine(
     yu_host::create_engine_configured(
         data_root,
         save_root,
-        None,
         Some(context.clone()),
         yu_engine::host_clock::local_now(),
         &config,
