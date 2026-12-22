@@ -244,8 +244,7 @@ precondition, or behavior contract changes.
     present signals a fence after each `dkQueuePresentImage` and waits on the previous frame's fence
     (one frame in flight) to bound GPU queue depth.
   - `RenderTuning::exact_compute` (default `true`) controls the compute `exact_compose` scene compositor.
-    `create_engine_configured` sets it to `false` on `target_os = "horizon"` because the precompiled
-    `exact_compose` kernel spills to ~10 KiB of thread-local stack per thread (~326 KiB/warp). When `false`,
+    `create_engine_configured` leaves it enabled on all platforms including Horizon. When `false`,
     scene layers are planned as fragment quad passes and deferred frozen composites materialize on the
     CPU via `FrozenAsset::pixels()`, and `ExactComposer` is not constructed.
 - `logger`: `FileLogger` (`log::Log` implementation, thread-safe via `Mutex<File>`) appends flushed lines

@@ -114,11 +114,8 @@ fn shipped_compute_shaders_fit_selected_queue_scratch_budget() {
     let budget = select_queue_per_warp_scratch(&[max_from_files.min(MAX_PER_WARP_SCRATCH_BYTES)]);
     assert!(budget % 512 == 0);
     assert!(budget <= MAX_PER_WARP_SCRATCH_BYTES);
-    for c in compute_costs
-        .iter()
-        .copied()
-        .filter(|c| *c <= MAX_PER_WARP_SCRATCH_BYTES)
-    {
+    for c in compute_costs.iter().copied() {
+        assert!(c <= MAX_PER_WARP_SCRATCH_BYTES);
         assert!(
             scratch_within_budget(c, budget),
             "compute shader {c} fits budget {budget}"

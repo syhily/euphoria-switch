@@ -135,7 +135,7 @@ Rust nightly installed:
 
 ```bash
 git clone https://github.com/syhily/libuam /tmp/libuam
-git -C /tmp/libuam checkout fe80c4d67e74c68af14eef20e35025456a70d205  # or another LIBUAM_COMMIT
+git -C /tmp/libuam checkout 4f83d77a5459a0d68c9d2a3bb704ee0d4ea7d0b5  # or another LIBUAM_COMMIT
 meson setup /tmp/libuam-build /tmp/libuam --buildtype=release --prefix=/usr --libdir=lib
 ninja -C /tmp/libuam-build
 meson install -C /tmp/libuam-build --destdir=/tmp/libuam-dist --no-rebuild

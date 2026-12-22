@@ -14,7 +14,7 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
     chmod -R a+rwX /opt/rustup /opt/cargo
 
 ARG LIBUAM_REPO=syhily/libuam
-ARG LIBUAM_COMMIT=fe80c4d67e74c68af14eef20e35025456a70d205
+ARG LIBUAM_COMMIT=4f83d77a5459a0d68c9d2a3bb704ee0d4ea7d0b5
 RUN git clone --quiet "https://github.com/$LIBUAM_REPO" /opt/libuam/src && \
     git -C /opt/libuam/src checkout --quiet --detach "$LIBUAM_COMMIT" && \
     meson setup /opt/libuam/build /opt/libuam/src --buildtype=release --prefix=/usr --libdir=lib >/dev/null && \

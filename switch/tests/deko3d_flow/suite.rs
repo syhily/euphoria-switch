@@ -930,10 +930,20 @@ fn adapter_open_public_trait_happy_path_sets_flags_and_scratch_budget() {
         assert_eq!(g.live_devices, 1);
         assert_eq!(g.live_queues, 1);
         assert_eq!(g.live_blocks.len(), 6);
+        let dir = real_shaders_dir();
+        let files: Vec<Vec<u8>> = std::fs::read_dir(&dir)
+            .expect("read shipped shader directory")
+            .filter_map(|entry| entry.ok().map(|e| e.path()))
+            .filter(|path| path.extension().is_some_and(|ext| ext == "dksh"))
+            .map(|path| std::fs::read(path).expect("read shipped DKSH"))
+            .collect();
+        let expected_scratch = euphoria_switch::deko3d::budget::select_queue_per_warp_scratch(&[
+            euphoria_switch::deko3d::budget::max_compute_scratch_in_dksh_files(files.iter().map(Vec::as_slice))
+                .min(euphoria_switch::deko3d::budget::MAX_PER_WARP_SCRATCH_BYTES),
+        ]);
         assert_eq!(
-            g.queue_scratch,
-            euphoria_switch::deko3d::budget::MAX_PER_WARP_SCRATCH_BYTES,
-            "queue scratch budget is capped to the hardware local-memory window"
+            g.queue_scratch, expected_scratch,
+            "queue scratch budget matches shipped compute shaders within the local-memory window"
         );
         assert_eq!(g.queue_scratch % 512, 0);
         assert_eq!(g.img_desc_init, 1, "placeholder slot 0 descriptor initialized");

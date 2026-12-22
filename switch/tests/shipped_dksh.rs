@@ -99,7 +99,7 @@ fn every_shipped_dksh_parses_loads_and_fits_in_code_memory_budget() {
     assert_eq!(stages_seen[0], 5, "expected 5 unique vertex stages");
     assert_eq!(stages_seen[4], 20, "expected 20 unique fragment stages");
     assert_eq!(stages_seen[5], 2, "expected 2 unique compute stages");
-    assert_eq!(total_aligned_used, 1_249_024);
+    assert_eq!(total_aligned_used, 1_229_056);
     assert!(total_aligned_used < CODE_MEMORY_SIZE / 2);
 }
 

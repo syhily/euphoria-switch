@@ -89,8 +89,8 @@ implementations inside `switch/src/horizon/` (`FocusMonitor`, `LibnxPadIo`, `Lib
 `switch::deko3d` backend compile and run on a host target:
 
 - `cargo test --manifest-path switch/Cargo.toml --tests --locked --no-fail-fast` runs all host-runnable
-  Switch tests (Linux needs `libsdl2-dev libfreetype-dev pkg-config` because `sdl2` uses
-  `static-link` + `use-pkgconfig`). This includes `tests/deko3d_flow/` (host-only `suite.rs`), which drives the real
+  Switch tests (Linux needs `libfreetype-dev pkg-config`). This includes `tests/deko3d_flow/` (host-only
+  `suite.rs`), which drives the real
   `hal::Instance` / `Adapter` / `Device` / `CommandEncoder` / `Queue` production code against a mock
   deko3d C ABI (all 72 `dk*` entry points) for end-to-end command-stream recording, command-list
   splitting, discard/submit, and allocation/address/queue fault injection, plus
@@ -223,11 +223,9 @@ Platform-specific pieces inside shared crates use Rust target cfg gating (the sa
 - **wgpu / deko3d**: `wgpu` 31 and `wgpu-hal` 31 are crates.io dependencies. The `deko3d` module of
   `euphoria-switch` (`switch/src/deko3d.rs`, `switch/src/deko3d/`) is the first-party `wgpu-hal` backend
   on deko3d and uses `yu-shader` for GLSL-to-DKSH stage keys and sampling metadata.
-- **SDL2**: `sdl2` 0.39 (`static-link`, `use-pkgconfig`, dependency of the `switch/` package) links
-  devkitPro's `switch-sdl2` through `PKG_CONFIG_aarch64_nintendo_switch_newlib` from
-  `tools/build/env-switch.sh`. The Switch host creates no SDL window (switch-sdl2 binds every SDL
-  window to an EGL surface on `nwindowGetDefault()`, conflicting with the deko3d presentation surface).
-  SDL is used for audio only; gamepad input (`switch/src/horizon/pad.rs` polling,
-  `switch/src/gamepad.rs` mapping) and touch input (`switch/src/horizon/touch.rs`) use libnx directly.
+- **Audio and input (libnx)**: audio output (`switch/src/audio/output.rs`, `switch/src/audio/queue.rs`)
+  uses libnx's native `audout` service (`AudioOut` PCM16 at 48 kHz, 2 channels) directly through FFI; no SDL2
+  or external audio library is linked. Gamepad input (`switch/src/horizon/pad.rs` polling,
+  `switch/src/gamepad.rs` mapping) and touch input (`switch/src/horizon/touch.rs`) also use libnx directly.
   Fonts are embedded via `include_bytes!` on Horizon
   (and are not duplicated into `romfs/fonts/`) so startup does not read ~79 MiB of TTFs from RomFS into heap memory.
