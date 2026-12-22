@@ -55,6 +55,10 @@ pub(crate) fn apply_image_op(
         st.override_bases.remove(target);
     }
 
+    if apply_layer_composite(textures, snapshots, frame, image, st, target, target_fallback)? {
+        return Ok(());
+    }
+
     let region = if matches!(&image.action, ImageAction::Other("transition" | "transition2")) {
         None
     } else {
@@ -67,9 +71,6 @@ pub(crate) fn apply_image_op(
         }
     };
 
-    if apply_layer_composite(textures, snapshots, frame, image, st, target, target_fallback)? {
-        return Ok(());
-    }
     if apply_scale_op(
         &mut SoftImageOpContext {
             textures: &mut *textures,

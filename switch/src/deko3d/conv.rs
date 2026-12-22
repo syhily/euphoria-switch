@@ -4,7 +4,7 @@ use wgpu_types as wgt;
 use crate::deko3d::ffi::DkImageFormat;
 use crate::deko3d::ffi::DkImageType;
 
-pub(crate) fn dk_format(format: wgt::TextureFormat) -> Option<DkImageFormat> {
+pub fn dk_format(format: wgt::TextureFormat) -> Option<DkImageFormat> {
     use DkImageFormat as F;
     use wgt::TextureFormat as T;
 
@@ -76,7 +76,7 @@ pub(crate) fn dk_format(format: wgt::TextureFormat) -> Option<DkImageFormat> {
     })
 }
 
-pub(crate) fn image_type(desc: &hal::TextureDescriptor) -> DkImageType {
+pub fn image_type(desc: &hal::TextureDescriptor) -> DkImageType {
     use DkImageType as I;
 
     let layers = desc.size.depth_or_array_layers;
@@ -93,7 +93,7 @@ pub(crate) fn image_type(desc: &hal::TextureDescriptor) -> DkImageType {
     }
 }
 
-pub(crate) fn view_type(dim: wgt::TextureViewDimension, multisample: bool) -> DkImageType {
+pub fn view_type(dim: wgt::TextureViewDimension, multisample: bool) -> DkImageType {
     use DkImageType as I;
     use wgt::TextureViewDimension as V;
 
@@ -109,7 +109,7 @@ pub(crate) fn view_type(dim: wgt::TextureViewDimension, multisample: bool) -> Dk
     }
 }
 
-pub(crate) fn ms_mode(count: u32) -> crate::deko3d::ffi::DkMsMode {
+pub fn ms_mode(count: u32) -> crate::deko3d::ffi::DkMsMode {
     use crate::deko3d::ffi::DkMsMode as M;
 
     match count {

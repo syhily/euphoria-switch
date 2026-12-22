@@ -1,564 +1,90 @@
-#[repr(C)]
-#[derive(Copy, Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct __BindgenBitfieldUnit<Storage> {
-    storage: Storage,
+#![allow(
+    clippy::enum_variant_names,
+    non_camel_case_types,
+    non_snake_case,
+    non_upper_case_globals
+)]
+
+use core::ffi::c_char;
+use core::ffi::c_void;
+
+pub type DkGpuAddr = u64;
+pub type DkCmdList = usize;
+pub type DkResHandle = u32;
+
+#[inline]
+pub const fn make_image_handle(id: u32) -> DkResHandle {
+    id & ((1u32 << 20) - 1)
 }
-impl<Storage> __BindgenBitfieldUnit<Storage> {
-    #[inline]
-    pub const fn new(storage: Storage) -> Self {
-        Self { storage }
-    }
+
+#[inline]
+pub const fn make_texture_handle(image_id: u32, sampler_id: u32) -> DkResHandle {
+    make_image_handle(image_id) | (sampler_id << 20)
 }
-impl<Storage> __BindgenBitfieldUnit<Storage>
-where
-    Storage: AsRef<[u8]> + AsMut<[u8]>,
-{
-    #[inline]
-    fn extract_bit(byte: u8, index: usize) -> bool {
-        let bit_index = if cfg!(target_endian = "big") {
-            7 - (index % 8)
-        } else {
-            index % 8
-        };
-        let mask = 1 << bit_index;
-        byte & mask == mask
-    }
-    #[inline]
-    pub fn get_bit(&self, index: usize) -> bool {
-        debug_assert!(index / 8 < self.storage.as_ref().len());
-        let byte_index = index / 8;
-        let byte = self.storage.as_ref()[byte_index];
-        Self::extract_bit(byte, index)
-    }
-    #[inline]
-    pub unsafe fn raw_get_bit(this: *const Self, index: usize) -> bool {
-        debug_assert!(index / 8 < core::mem::size_of::<Storage>());
-        let byte_index = index / 8;
-        let byte = unsafe { *(core::ptr::addr_of!((*this).storage) as *const u8).offset(byte_index as isize) };
-        Self::extract_bit(byte, index)
-    }
-    #[inline]
-    fn change_bit(byte: u8, index: usize, val: bool) -> u8 {
-        let bit_index = if cfg!(target_endian = "big") {
-            7 - (index % 8)
-        } else {
-            index % 8
-        };
-        let mask = 1 << bit_index;
-        if val { byte | mask } else { byte & !mask }
-    }
-    #[inline]
-    pub fn set_bit(&mut self, index: usize, val: bool) {
-        debug_assert!(index / 8 < self.storage.as_ref().len());
-        let byte_index = index / 8;
-        let byte = &mut self.storage.as_mut()[byte_index];
-        *byte = Self::change_bit(*byte, index, val);
-    }
-    #[inline]
-    pub unsafe fn raw_set_bit(this: *mut Self, index: usize, val: bool) {
-        debug_assert!(index / 8 < core::mem::size_of::<Storage>());
-        let byte_index = index / 8;
-        let byte = unsafe { (core::ptr::addr_of_mut!((*this).storage) as *mut u8).offset(byte_index as isize) };
-        unsafe { *byte = Self::change_bit(*byte, index, val) };
-    }
-    #[inline]
-    pub fn get(&self, bit_offset: usize, bit_width: u8) -> u64 {
-        debug_assert!(bit_width <= 64);
-        debug_assert!(bit_offset / 8 < self.storage.as_ref().len());
-        debug_assert!((bit_offset + (bit_width as usize) + 7) / 8 <= self.storage.as_ref().len());
-        if bit_width == 0 {
-            return 0;
-        }
-        let mut val = 0u64;
-        let storage = self.storage.as_ref();
-        let start_byte = bit_offset / 8;
-        let bit_shift = bit_offset % 8;
-        let bytes_needed = (bit_width as usize + bit_shift + 7) / 8;
-        if cfg!(target_endian = "big") {
-            for i in 0..bytes_needed {
-                val |= (storage[start_byte + i].reverse_bits() as u64) << (i * 8);
-            }
-        } else {
-            for i in 0..bytes_needed {
-                val |= (storage[start_byte + i] as u64) << (i * 8);
-            }
-        }
-        val >>= bit_shift;
-        if bit_width < 64 {
-            val &= (1u64 << bit_width) - 1;
-        }
-        if cfg!(target_endian = "big") {
-            val = val.reverse_bits() >> (64 - bit_width as usize);
-        }
-        val
-    }
-    #[inline]
-    pub unsafe fn raw_get(this: *const Self, bit_offset: usize, bit_width: u8) -> u64 {
-        debug_assert!(bit_width <= 64);
-        debug_assert!(bit_offset / 8 < core::mem::size_of::<Storage>());
-        debug_assert!((bit_offset + (bit_width as usize) + 7) / 8 <= core::mem::size_of::<Storage>());
-        if bit_width == 0 {
-            return 0;
-        }
-        let mut val = 0u64;
-        let start_byte = bit_offset / 8;
-        let bit_shift = bit_offset % 8;
-        let bytes_needed = (bit_width as usize + bit_shift + 7) / 8;
-        let storage_ptr = unsafe { core::ptr::addr_of!((*this).storage) as *const u8 };
-        if cfg!(target_endian = "big") {
-            for i in 0..bytes_needed {
-                let byte = unsafe { *storage_ptr.add(start_byte + i) };
-                val |= (byte.reverse_bits() as u64) << (i * 8);
-            }
-        } else {
-            for i in 0..bytes_needed {
-                let byte = unsafe { *storage_ptr.add(start_byte + i) };
-                val |= (byte as u64) << (i * 8);
-            }
-        }
-        val >>= bit_shift;
-        if bit_width < 64 {
-            val &= (1u64 << bit_width) - 1;
-        }
-        if cfg!(target_endian = "big") {
-            val = val.reverse_bits() >> (64 - bit_width as usize);
-        }
-        val
-    }
-    #[inline]
-    pub fn set(&mut self, bit_offset: usize, bit_width: u8, val: u64) {
-        debug_assert!(bit_width <= 64);
-        debug_assert!(bit_offset / 8 < self.storage.as_ref().len());
-        debug_assert!((bit_offset + (bit_width as usize) + 7) / 8 <= self.storage.as_ref().len());
-        if bit_width == 0 {
-            return;
-        }
-        let mut val = val;
-        if bit_width < 64 {
-            val &= (1u64 << bit_width) - 1;
-        }
-        if cfg!(target_endian = "big") {
-            val = val.reverse_bits() >> (64 - bit_width as usize);
-        }
-        let storage = self.storage.as_mut();
-        let start_byte = bit_offset / 8;
-        let bit_shift = bit_offset % 8;
-        let bytes_needed = (bit_width as usize + bit_shift + 7) / 8;
-        val <<= bit_shift;
-        let field_mask = if bit_width as usize + bit_shift >= 64 {
-            !0u64 << bit_shift
-        } else {
-            ((1u64 << bit_width) - 1) << bit_shift
-        };
-        for i in 0..bytes_needed {
-            let byte_val = (val >> (i * 8)) as u8;
-            let byte_mask = (field_mask >> (i * 8)) as u8;
-            if cfg!(target_endian = "big") {
-                let byte = storage[start_byte + i].reverse_bits();
-                let new_byte = (byte & !byte_mask) | (byte_val & byte_mask);
-                storage[start_byte + i] = new_byte.reverse_bits();
-            } else {
-                storage[start_byte + i] = (storage[start_byte + i] & !byte_mask) | (byte_val & byte_mask);
-            }
-        }
-    }
-    #[inline]
-    pub unsafe fn raw_set(this: *mut Self, bit_offset: usize, bit_width: u8, val: u64) {
-        debug_assert!(bit_width <= 64);
-        debug_assert!(bit_offset / 8 < core::mem::size_of::<Storage>());
-        debug_assert!((bit_offset + (bit_width as usize) + 7) / 8 <= core::mem::size_of::<Storage>());
-        if bit_width == 0 {
-            return;
-        }
-        let mut val = val;
-        if bit_width < 64 {
-            val &= (1u64 << bit_width) - 1;
-        }
-        if cfg!(target_endian = "big") {
-            val = val.reverse_bits() >> (64 - bit_width as usize);
-        }
-        let start_byte = bit_offset / 8;
-        let bit_shift = bit_offset % 8;
-        let bytes_needed = (bit_width as usize + bit_shift + 7) / 8;
-        val <<= bit_shift;
-        let field_mask = if bit_width as usize + bit_shift >= 64 {
-            !0u64 << bit_shift
-        } else {
-            ((1u64 << bit_width) - 1) << bit_shift
-        };
-        let storage_ptr = unsafe { core::ptr::addr_of_mut!((*this).storage) as *mut u8 };
-        for i in 0..bytes_needed {
-            let byte_val = (val >> (i * 8)) as u8;
-            let byte_mask = (field_mask >> (i * 8)) as u8;
-            let byte_ptr = unsafe { storage_ptr.add(start_byte + i) };
-            if cfg!(target_endian = "big") {
-                let byte = unsafe { (*byte_ptr).reverse_bits() };
-                let new_byte = (byte & !byte_mask) | (byte_val & byte_mask);
-                unsafe { *byte_ptr = new_byte.reverse_bits() };
-            } else {
-                unsafe { *byte_ptr = (*byte_ptr & !byte_mask) | (byte_val & byte_mask) };
-            }
-        }
-    }
-}
-impl<const N: usize> __BindgenBitfieldUnit<[u8; N]> {
-    #[inline]
-    pub const fn get_const<const BIT_OFFSET: usize, const BIT_WIDTH: u8>(&self) -> u64 {
-        debug_assert!(BIT_WIDTH <= 64);
-        debug_assert!(BIT_OFFSET / 8 < N);
-        debug_assert!((BIT_OFFSET + (BIT_WIDTH as usize) + 7) / 8 <= N);
-        if BIT_WIDTH == 0 {
-            return 0;
-        }
-        let start_byte = BIT_OFFSET / 8;
-        let bit_shift = BIT_OFFSET % 8;
-        let bytes_needed = (BIT_WIDTH as usize + bit_shift + 7) / 8;
-        if BIT_WIDTH as usize + bit_shift <= usize::BITS as usize {
-            let mut val = 0usize;
-            if cfg!(target_endian = "big") {
-                let mut i = 0;
-                while i < bytes_needed {
-                    val |= (self.storage[start_byte + i].reverse_bits() as usize) << (i * 8);
-                    i += 1;
-                }
-            } else {
-                let mut i = 0;
-                while i < bytes_needed {
-                    val |= (self.storage[start_byte + i] as usize) << (i * 8);
-                    i += 1;
-                }
-            }
-            val >>= bit_shift;
-            if (BIT_WIDTH as u32) < usize::BITS {
-                val &= (1usize << BIT_WIDTH) - 1;
-            }
-            if cfg!(target_endian = "big") {
-                val = val.reverse_bits() >> (usize::BITS as usize - BIT_WIDTH as usize);
-            }
-            val as u64
-        } else {
-            let mut val = 0u64;
-            if cfg!(target_endian = "big") {
-                let mut i = 0;
-                while i < bytes_needed {
-                    val |= (self.storage[start_byte + i].reverse_bits() as u64) << (i * 8);
-                    i += 1;
-                }
-            } else {
-                let mut i = 0;
-                while i < bytes_needed {
-                    val |= (self.storage[start_byte + i] as u64) << (i * 8);
-                    i += 1;
-                }
-            }
-            val >>= bit_shift;
-            if BIT_WIDTH < 64 {
-                val &= (1u64 << BIT_WIDTH) - 1;
-            }
-            if cfg!(target_endian = "big") {
-                val = val.reverse_bits() >> (64 - BIT_WIDTH as usize);
-            }
-            val
-        }
-    }
-    #[inline]
-    pub fn set_const<const BIT_OFFSET: usize, const BIT_WIDTH: u8>(&mut self, val: u64) {
-        debug_assert!(BIT_WIDTH <= 64);
-        debug_assert!(BIT_OFFSET / 8 < N);
-        debug_assert!((BIT_OFFSET + (BIT_WIDTH as usize) + 7) / 8 <= N);
-        if BIT_WIDTH == 0 {
-            return;
-        }
-        let start_byte = BIT_OFFSET / 8;
-        let bit_shift = BIT_OFFSET % 8;
-        let bytes_needed = (BIT_WIDTH as usize + bit_shift + 7) / 8;
-        if BIT_WIDTH as usize + bit_shift <= usize::BITS as usize {
-            let mut val = val as usize;
-            if (BIT_WIDTH as u32) < usize::BITS {
-                val &= (1usize << BIT_WIDTH) - 1;
-            }
-            if cfg!(target_endian = "big") {
-                val = val.reverse_bits() >> (usize::BITS as usize - BIT_WIDTH as usize);
-            }
-            val <<= bit_shift;
-            let field_mask = if BIT_WIDTH as usize + bit_shift >= usize::BITS as usize {
-                !0usize << bit_shift
-            } else {
-                ((1usize << BIT_WIDTH) - 1) << bit_shift
-            };
-            let mut i = 0;
-            while i < bytes_needed {
-                let byte_val = (val >> (i * 8)) as u8;
-                let byte_mask = (field_mask >> (i * 8)) as u8;
-                if cfg!(target_endian = "big") {
-                    let byte = self.storage[start_byte + i].reverse_bits();
-                    let new_byte = (byte & !byte_mask) | (byte_val & byte_mask);
-                    self.storage[start_byte + i] = new_byte.reverse_bits();
-                } else {
-                    self.storage[start_byte + i] = (self.storage[start_byte + i] & !byte_mask) | (byte_val & byte_mask);
-                }
-                i += 1;
-            }
-        } else {
-            let mut val = val;
-            if BIT_WIDTH < 64 {
-                val &= (1u64 << BIT_WIDTH) - 1;
-            }
-            if cfg!(target_endian = "big") {
-                val = val.reverse_bits() >> (64 - BIT_WIDTH as usize);
-            }
-            val <<= bit_shift;
-            let field_mask = if BIT_WIDTH as usize + bit_shift >= 64 {
-                !0u64 << bit_shift
-            } else {
-                ((1u64 << BIT_WIDTH) - 1) << bit_shift
-            };
-            let mut i = 0;
-            while i < bytes_needed {
-                let byte_val = (val >> (i * 8)) as u8;
-                let byte_mask = (field_mask >> (i * 8)) as u8;
-                if cfg!(target_endian = "big") {
-                    let byte = self.storage[start_byte + i].reverse_bits();
-                    let new_byte = (byte & !byte_mask) | (byte_val & byte_mask);
-                    self.storage[start_byte + i] = new_byte.reverse_bits();
-                } else {
-                    self.storage[start_byte + i] = (self.storage[start_byte + i] & !byte_mask) | (byte_val & byte_mask);
-                }
-                i += 1;
-            }
-        }
-    }
-    #[inline]
-    pub const unsafe fn raw_get_const<const BIT_OFFSET: usize, const BIT_WIDTH: u8>(this: *const Self) -> u64 {
-        debug_assert!(BIT_WIDTH <= 64);
-        debug_assert!(BIT_OFFSET / 8 < N);
-        debug_assert!((BIT_OFFSET + (BIT_WIDTH as usize) + 7) / 8 <= N);
-        if BIT_WIDTH == 0 {
-            return 0;
-        }
-        let start_byte = BIT_OFFSET / 8;
-        let bit_shift = BIT_OFFSET % 8;
-        let bytes_needed = (BIT_WIDTH as usize + bit_shift + 7) / 8;
-        let storage_ptr = unsafe { core::ptr::addr_of!((*this).storage) as *const u8 };
-        if BIT_WIDTH as usize + bit_shift <= usize::BITS as usize {
-            let mut val = 0usize;
-            if cfg!(target_endian = "big") {
-                let mut i = 0;
-                while i < bytes_needed {
-                    let byte = unsafe { *storage_ptr.add(start_byte + i) };
-                    val |= (byte.reverse_bits() as usize) << (i * 8);
-                    i += 1;
-                }
-            } else {
-                let mut i = 0;
-                while i < bytes_needed {
-                    let byte = unsafe { *storage_ptr.add(start_byte + i) };
-                    val |= (byte as usize) << (i * 8);
-                    i += 1;
-                }
-            }
-            val >>= bit_shift;
-            if (BIT_WIDTH as u32) < usize::BITS {
-                val &= (1usize << BIT_WIDTH) - 1;
-            }
-            if cfg!(target_endian = "big") {
-                val = val.reverse_bits() >> (usize::BITS as usize - BIT_WIDTH as usize);
-            }
-            val as u64
-        } else {
-            let mut val = 0u64;
-            if cfg!(target_endian = "big") {
-                let mut i = 0;
-                while i < bytes_needed {
-                    let byte = unsafe { *storage_ptr.add(start_byte + i) };
-                    val |= (byte.reverse_bits() as u64) << (i * 8);
-                    i += 1;
-                }
-            } else {
-                let mut i = 0;
-                while i < bytes_needed {
-                    let byte = unsafe { *storage_ptr.add(start_byte + i) };
-                    val |= (byte as u64) << (i * 8);
-                    i += 1;
-                }
-            }
-            val >>= bit_shift;
-            if BIT_WIDTH < 64 {
-                val &= (1u64 << BIT_WIDTH) - 1;
-            }
-            if cfg!(target_endian = "big") {
-                val = val.reverse_bits() >> (64 - BIT_WIDTH as usize);
-            }
-            val
-        }
-    }
-    #[inline]
-    pub unsafe fn raw_set_const<const BIT_OFFSET: usize, const BIT_WIDTH: u8>(this: *mut Self, val: u64) {
-        debug_assert!(BIT_WIDTH <= 64);
-        debug_assert!(BIT_OFFSET / 8 < N);
-        debug_assert!((BIT_OFFSET + (BIT_WIDTH as usize) + 7) / 8 <= N);
-        if BIT_WIDTH == 0 {
-            return;
-        }
-        let start_byte = BIT_OFFSET / 8;
-        let bit_shift = BIT_OFFSET % 8;
-        let bytes_needed = (BIT_WIDTH as usize + bit_shift + 7) / 8;
-        let storage_ptr = this.cast::<[u8; N]>().cast::<u8>();
-        if BIT_WIDTH as usize + bit_shift <= usize::BITS as usize {
-            let mut val = val as usize;
-            if (BIT_WIDTH as u32) < usize::BITS {
-                val &= (1usize << BIT_WIDTH) - 1;
-            }
-            if cfg!(target_endian = "big") {
-                val = val.reverse_bits() >> (usize::BITS as usize - BIT_WIDTH as usize);
-            }
-            val <<= bit_shift;
-            let field_mask = if BIT_WIDTH as usize + bit_shift >= usize::BITS as usize {
-                !0usize << bit_shift
-            } else {
-                ((1usize << BIT_WIDTH) - 1) << bit_shift
-            };
-            let mut i = 0;
-            while i < bytes_needed {
-                let byte_val = (val >> (i * 8)) as u8;
-                let byte_mask = (field_mask >> (i * 8)) as u8;
-                let byte_ptr = unsafe { storage_ptr.add(start_byte + i) };
-                if cfg!(target_endian = "big") {
-                    let byte = unsafe { (*byte_ptr).reverse_bits() };
-                    let new_byte = (byte & !byte_mask) | (byte_val & byte_mask);
-                    unsafe { *byte_ptr = new_byte.reverse_bits() };
-                } else {
-                    unsafe { *byte_ptr = (*byte_ptr & !byte_mask) | (byte_val & byte_mask) };
-                }
-                i += 1;
-            }
-        } else {
-            let mut val = val;
-            if BIT_WIDTH < 64 {
-                val &= (1u64 << BIT_WIDTH) - 1;
-            }
-            if cfg!(target_endian = "big") {
-                val = val.reverse_bits() >> (64 - BIT_WIDTH as usize);
-            }
-            val <<= bit_shift;
-            let field_mask = if BIT_WIDTH as usize + bit_shift >= 64 {
-                !0u64 << bit_shift
-            } else {
-                ((1u64 << BIT_WIDTH) - 1) << bit_shift
-            };
-            let mut i = 0;
-            while i < bytes_needed {
-                let byte_val = (val >> (i * 8)) as u8;
-                let byte_mask = (field_mask >> (i * 8)) as u8;
-                let byte_ptr = unsafe { storage_ptr.add(start_byte + i) };
-                if cfg!(target_endian = "big") {
-                    let byte = unsafe { (*byte_ptr).reverse_bits() };
-                    let new_byte = (byte & !byte_mask) | (byte_val & byte_mask);
-                    unsafe { *byte_ptr = new_byte.reverse_bits() };
-                } else {
-                    unsafe { *byte_ptr = (*byte_ptr & !byte_mask) | (byte_val & byte_mask) };
-                }
-                i += 1;
-            }
-        }
-    }
-}
+
+pub enum DkDeviceHandle {}
+pub type DkDevice = *mut DkDeviceHandle;
+
+pub enum DkMemBlockHandle {}
+pub type DkMemBlock = *mut DkMemBlockHandle;
+
+pub enum DkCmdBufHandle {}
+pub type DkCmdBuf = *mut DkCmdBufHandle;
+
+pub enum DkQueueHandle {}
+pub type DkQueue = *mut DkQueueHandle;
+
+pub enum DkSwapchainHandle {}
+pub type DkSwapchain = *mut DkSwapchainHandle;
+
 pub const DK_MEMBLOCK_ALIGNMENT: u32 = 4096;
-pub const DK_CMDMEM_ALIGNMENT: u32 = 4;
 pub const DK_QUEUE_MIN_CMDMEM_SIZE: u32 = 65536;
 pub const DK_PER_WARP_SCRATCH_MEM_ALIGNMENT: u32 = 512;
-pub const DK_NUM_UNIFORM_BUFS: u32 = 16;
-pub const DK_NUM_STORAGE_BUFS: u32 = 16;
 pub const DK_NUM_TEXTURE_BINDINGS: u32 = 32;
 pub const DK_NUM_IMAGE_BINDINGS: u32 = 8;
-pub const DK_UNIFORM_BUF_ALIGNMENT: u32 = 256;
 pub const DK_UNIFORM_BUF_MAX_SIZE: u32 = 65536;
 pub const DK_DEFAULT_MAX_COMPUTE_CONCURRENT_JOBS: u32 = 128;
 pub const DK_SHADER_CODE_ALIGNMENT: u32 = 256;
 pub const DK_SHADER_CODE_UNUSABLE_SIZE: u32 = 1024;
-pub const DK_IMAGE_DESCRIPTOR_ALIGNMENT: u32 = 32;
-pub const DK_SAMPLER_DESCRIPTOR_ALIGNMENT: u32 = 32;
-pub const DK_MAX_RENDER_TARGETS: u32 = 8;
-pub const DK_NUM_VIEWPORTS: u32 = 16;
-pub const DK_NUM_SCISSORS: u32 = 16;
-pub const DK_MAX_VERTEX_ATTRIBS: u32 = 32;
-pub const DK_MAX_VERTEX_BUFFERS: u32 = 16;
-pub const DK_IMAGE_LINEAR_STRIDE_ALIGNMENT: u32 = 32;
-#[repr(C)]
-#[derive(Debug)]
-pub struct tag_DkDevice {
-    _unused: [u8; 0],
-}
-pub type DkDevice = *mut tag_DkDevice;
-#[repr(C)]
-#[derive(Debug)]
-pub struct tag_DkMemBlock {
-    _unused: [u8; 0],
-}
-pub type DkMemBlock = *mut tag_DkMemBlock;
-#[repr(C)]
-#[repr(align(8))]
-#[derive(Debug, Copy, Clone)]
-pub struct DkFence {
-    pub _storage: [u8; 64usize],
-}
-#[repr(C)]
-#[repr(align(8))]
-#[derive(Debug, Copy, Clone)]
-pub struct DkVariable {
-    pub _storage: [u8; 16usize],
-}
-#[repr(C)]
-#[derive(Debug)]
-pub struct tag_DkCmdBuf {
-    _unused: [u8; 0],
-}
-pub type DkCmdBuf = *mut tag_DkCmdBuf;
-#[repr(C)]
-#[derive(Debug)]
-pub struct tag_DkQueue {
-    _unused: [u8; 0],
-}
-pub type DkQueue = *mut tag_DkQueue;
-#[repr(C)]
-#[repr(align(8))]
-#[derive(Debug, Copy, Clone)]
-pub struct DkShader {
-    pub _storage: [u8; 128usize],
-}
-#[repr(C)]
-#[repr(align(8))]
-#[derive(Debug, Copy, Clone)]
-pub struct DkImageLayout {
-    pub _storage: [u8; 128usize],
-}
-#[repr(C)]
-#[repr(align(8))]
-#[derive(Debug, Copy, Clone)]
-pub struct DkImage {
-    pub _storage: [u8; 128usize],
-}
-#[repr(C)]
-#[repr(align(4))]
-#[derive(Debug, Copy, Clone)]
-pub struct DkImageDescriptor {
-    pub _storage: [u8; 32usize],
-}
-#[repr(C)]
-#[repr(align(4))]
-#[derive(Debug, Copy, Clone)]
-pub struct DkSamplerDescriptor {
-    pub _storage: [u8; 32usize],
-}
-#[repr(C)]
-#[derive(Debug)]
-pub struct tag_DkSwapchain {
-    _unused: [u8; 0],
-}
-pub type DkSwapchain = *mut tag_DkSwapchain;
+pub const DkDeviceFlags_DepthZeroToOne: u32 = 0;
+pub const DkDeviceFlags_OriginUpperLeft: u32 = 0;
+pub const DkMemBlockFlags_CpuUncached: u32 = 1;
+pub const DkMemBlockFlags_GpuCached: u32 = 8;
+pub const DkMemBlockFlags_Code: u32 = 16;
+pub const DkMemBlockFlags_Image: u32 = 32;
+pub const DkMemBlockFlags_ZeroFillInit: u32 = 256;
+pub const DkQueueFlags_Compute: u32 = 2;
+pub const DkQueueFlags_EnableZcull: u32 = 0;
+pub const DkQueueFlags_Graphics: u32 = 1;
+pub const DkQueueFlags_HighPrio: u32 = 4;
+pub const DkQueueFlags_MediumPrio: u32 = 0;
+pub const DkStageFlag_Compute: u32 = 32;
+pub const DkStageFlag_GraphicsMask: u32 = 31;
+pub const DkImageFlags_CustomTileSize: u32 = 2;
+pub const DkImageFlags_HwCompression: u32 = 4;
+pub const DkImageFlags_Usage2DEngine: u32 = 2048;
+pub const DkImageFlags_UsageLoadStore: u32 = 512;
+pub const DkImageFlags_UsagePresent: u32 = 1024;
+pub const DkImageFlags_UsageRender: u32 = 256;
+pub const DkColorMask_RGBA: u32 = 15;
+pub const DkInvalidateFlags_Descriptors: u32 = 4;
+pub const DkInvalidateFlags_Image: u32 = 1;
+pub const DkInvalidateFlags_Shader: u32 = 2;
+pub const DkPolygonFlag_All: u32 = 7;
+
+pub type DkDebugFunc =
+    Option<unsafe extern "C" fn(user: *mut c_void, context: *const c_char, result: DkResult, message: *const c_char)>;
+
+pub type DkAllocFunc =
+    Option<unsafe extern "C" fn(user: *mut c_void, alignment: usize, size: usize, out: *mut *mut c_void) -> DkResult>;
+
+pub type DkFreeFunc = Option<unsafe extern "C" fn(user: *mut c_void, mem: *mut c_void)>;
+
+pub type DkCmdBufAddMemFunc = Option<unsafe extern "C" fn(user: *mut c_void, cmdbuf: DkCmdBuf, min_req_size: usize)>;
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkResult {
     DkResult_Success = 0,
     DkResult_Fail = 1,
@@ -571,157 +97,10 @@ pub enum DkResult {
     DkResult_BadFlags = 8,
     DkResult_BadState = 9,
 }
-pub type DkGpuAddr = u64;
-pub type DkCmdList = usize;
-pub type DkResHandle = u32;
-pub type DkDebugFunc = ::core::option::Option<
-    unsafe extern "C" fn(
-        userData: *mut ::core::ffi::c_void,
-        context: *const ::core::ffi::c_char,
-        result: DkResult,
-        message: *const ::core::ffi::c_char,
-    ),
->;
-pub type DkAllocFunc = ::core::option::Option<
-    unsafe extern "C" fn(
-        userData: *mut ::core::ffi::c_void,
-        alignment: usize,
-        size: usize,
-        out: *mut *mut ::core::ffi::c_void,
-    ) -> DkResult,
->;
-pub type DkFreeFunc =
-    ::core::option::Option<unsafe extern "C" fn(userData: *mut ::core::ffi::c_void, mem: *mut ::core::ffi::c_void)>;
-pub type DkCmdBufAddMemFunc = ::core::option::Option<
-    unsafe extern "C" fn(userData: *mut ::core::ffi::c_void, cmdbuf: DkCmdBuf, minReqSize: usize),
->;
-pub const DkDeviceFlags_DepthZeroToOne: _bindgen_ty_1 = 0;
-pub const DkDeviceFlags_DepthMinusOneToOne: _bindgen_ty_1 = 256;
-pub const DkDeviceFlags_OriginUpperLeft: _bindgen_ty_1 = 0;
-pub const DkDeviceFlags_OriginLowerLeft: _bindgen_ty_1 = 512;
-pub type _bindgen_ty_1 = ::core::ffi::c_uint;
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkDeviceMaker {
-    pub userData: *mut ::core::ffi::c_void,
-    pub cbDebug: DkDebugFunc,
-    pub cbAlloc: DkAllocFunc,
-    pub cbFree: DkFreeFunc,
-    pub flags: u32,
-}
-pub const DkMemAccess_None: _bindgen_ty_2 = 0;
-pub const DkMemAccess_Uncached: _bindgen_ty_2 = 1;
-pub const DkMemAccess_Cached: _bindgen_ty_2 = 2;
-pub const DkMemAccess_Mask: _bindgen_ty_2 = 3;
-pub type _bindgen_ty_2 = ::core::ffi::c_uint;
-pub const DkMemBlockFlags_CpuAccessShift: _bindgen_ty_3 = 0;
-pub const DkMemBlockFlags_GpuAccessShift: _bindgen_ty_3 = 2;
-pub const DkMemBlockFlags_CpuUncached: _bindgen_ty_3 = 1;
-pub const DkMemBlockFlags_CpuCached: _bindgen_ty_3 = 2;
-pub const DkMemBlockFlags_CpuAccessMask: _bindgen_ty_3 = 3;
-pub const DkMemBlockFlags_GpuUncached: _bindgen_ty_3 = 4;
-pub const DkMemBlockFlags_GpuCached: _bindgen_ty_3 = 8;
-pub const DkMemBlockFlags_GpuAccessMask: _bindgen_ty_3 = 12;
-pub const DkMemBlockFlags_Code: _bindgen_ty_3 = 16;
-pub const DkMemBlockFlags_Image: _bindgen_ty_3 = 32;
-pub const DkMemBlockFlags_ZeroFillInit: _bindgen_ty_3 = 256;
-pub type _bindgen_ty_3 = ::core::ffi::c_uint;
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkMemBlockMaker {
-    pub device: DkDevice,
-    pub size: u32,
-    pub flags: u32,
-    pub storage: *mut ::core::ffi::c_void,
-}
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
-pub enum DkVarOp {
-    DkVarOp_Set = 0,
-    DkVarOp_Add = 1,
-    DkVarOp_Sub = 2,
-    DkVarOp_And = 3,
-    DkVarOp_Or = 4,
-    DkVarOp_Xor = 5,
-}
-#[repr(u32)]
-#[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
-pub enum DkVarCompareOp {
-    DkVarCompareOp_Equal = 0,
-    DkVarCompareOp_Sequential = 1,
-}
-#[repr(u32)]
-#[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
-pub enum DkPipelinePos {
-    DkPipelinePos_Top = 0,
-    DkPipelinePos_Rasterizer = 1,
-    DkPipelinePos_Bottom = 2,
-}
-#[repr(u32)]
-#[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
-pub enum DkCounter {
-    DkCounter_TimestampPipelineTop = 0,
-    DkCounter_Timestamp = 1,
-    DkCounter_SamplesPassed = 2,
-    DkCounter_ZcullStats = 3,
-    DkCounter_InputVertices = 4,
-    DkCounter_InputPrimitives = 5,
-    DkCounter_VertexShaderInvocations = 6,
-    DkCounter_TessControlShaderInvocations = 7,
-    DkCounter_TessEvaluationShaderInvocations = 8,
-    DkCounter_GeometryShaderInvocations = 9,
-    DkCounter_FragmentShaderInvocations = 10,
-    DkCounter_TessEvaluationShaderPrimitives = 11,
-    DkCounter_GeometryShaderPrimitives = 12,
-    DkCounter_ClipperInputPrimitives = 13,
-    DkCounter_ClipperOutputPrimitives = 14,
-    DkCounter_PrimitivesGenerated = 15,
-    DkCounter_TransformFeedbackPrimitivesWritten = 16,
-}
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkCmdBufMaker {
-    pub device: DkDevice,
-    pub userData: *mut ::core::ffi::c_void,
-    pub cbAddMem: DkCmdBufAddMemFunc,
-}
-pub const DkQueueFlags_Graphics: _bindgen_ty_4 = 1;
-pub const DkQueueFlags_Compute: _bindgen_ty_4 = 2;
-pub const DkQueueFlags_MediumPrio: _bindgen_ty_4 = 0;
-pub const DkQueueFlags_HighPrio: _bindgen_ty_4 = 4;
-pub const DkQueueFlags_LowPrio: _bindgen_ty_4 = 8;
-pub const DkQueueFlags_PrioMask: _bindgen_ty_4 = 12;
-pub const DkQueueFlags_EnableZcull: _bindgen_ty_4 = 0;
-pub const DkQueueFlags_DisableZcull: _bindgen_ty_4 = 16;
-pub type _bindgen_ty_4 = ::core::ffi::c_uint;
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkQueueMaker {
-    pub device: DkDevice,
-    pub flags: u32,
-    pub commandMemorySize: u32,
-    pub flushThreshold: u32,
-    pub perWarpScratchMemorySize: u32,
-    pub maxConcurrentComputeJobs: u32,
-}
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkShaderMaker {
-    pub codeMem: DkMemBlock,
-    pub control: *const ::core::ffi::c_void,
-    pub codeOffset: u32,
-    pub programId: u32,
-}
-impl DkStage {
-    pub const DkStage_MaxGraphics: DkStage = DkStage::DkStage_Compute;
-}
-#[repr(u32)]
-#[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkStage {
     DkStage_Vertex = 0,
     DkStage_TessCtrl = 1,
@@ -730,17 +109,10 @@ pub enum DkStage {
     DkStage_Fragment = 4,
     DkStage_Compute = 5,
 }
-pub const DkStageFlag_Vertex: _bindgen_ty_5 = 1;
-pub const DkStageFlag_TessCtrl: _bindgen_ty_5 = 2;
-pub const DkStageFlag_TessEval: _bindgen_ty_5 = 4;
-pub const DkStageFlag_Geometry: _bindgen_ty_5 = 8;
-pub const DkStageFlag_Fragment: _bindgen_ty_5 = 16;
-pub const DkStageFlag_Compute: _bindgen_ty_5 = 32;
-pub const DkStageFlag_GraphicsMask: _bindgen_ty_5 = 31;
-pub type _bindgen_ty_5 = ::core::ffi::c_uint;
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkBarrier {
     DkBarrier_None = 0,
     DkBarrier_Tiles = 1,
@@ -748,15 +120,10 @@ pub enum DkBarrier {
     DkBarrier_Primitives = 3,
     DkBarrier_Full = 4,
 }
-pub const DkInvalidateFlags_Image: _bindgen_ty_6 = 1;
-pub const DkInvalidateFlags_Shader: _bindgen_ty_6 = 2;
-pub const DkInvalidateFlags_Descriptors: _bindgen_ty_6 = 4;
-pub const DkInvalidateFlags_Zcull: _bindgen_ty_6 = 8;
-pub const DkInvalidateFlags_L2Cache: _bindgen_ty_6 = 16;
-pub type _bindgen_ty_6 = ::core::ffi::c_uint;
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkImageType {
     DkImageType_None = 0,
     DkImageType_1D = 1,
@@ -771,20 +138,10 @@ pub enum DkImageType {
     DkImageType_CubemapArray = 10,
     DkImageType_Buffer = 11,
 }
-pub const DkImageFlags_BlockLinear: _bindgen_ty_7 = 0;
-pub const DkImageFlags_PitchLinear: _bindgen_ty_7 = 1;
-pub const DkImageFlags_CustomTileSize: _bindgen_ty_7 = 2;
-pub const DkImageFlags_HwCompression: _bindgen_ty_7 = 4;
-pub const DkImageFlags_Z16EnableZbc: _bindgen_ty_7 = 8;
-pub const DkImageFlags_UsageRender: _bindgen_ty_7 = 256;
-pub const DkImageFlags_UsageLoadStore: _bindgen_ty_7 = 512;
-pub const DkImageFlags_UsagePresent: _bindgen_ty_7 = 1024;
-pub const DkImageFlags_Usage2DEngine: _bindgen_ty_7 = 2048;
-pub const DkImageFlags_UsageVideo: _bindgen_ty_7 = 4096;
-pub type _bindgen_ty_7 = ::core::ffi::c_uint;
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkImageFormat {
     DkImageFormat_None = 0,
     DkImageFormat_R8_Unorm = 1,
@@ -918,9 +275,10 @@ pub enum DkImageFormat {
     DkImageFormat_RGBA_ETC2_sRGB = 129,
     DkImageFormat_Count = 130,
 }
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkImageSwizzle {
     DkImageSwizzle_Zero = 0,
     DkImageSwizzle_One = 1,
@@ -929,25 +287,28 @@ pub enum DkImageSwizzle {
     DkImageSwizzle_Blue = 4,
     DkImageSwizzle_Alpha = 5,
 }
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkMsMode {
     DkMsMode_1x = 0,
     DkMsMode_2x = 1,
     DkMsMode_4x = 2,
     DkMsMode_8x = 3,
 }
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkDsSource {
     DkDsSource_Depth = 0,
     DkDsSource_Stencil = 1,
 }
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkTileSize {
     DkTileSize_OneGob = 0,
     DkTileSize_TwoGobs = 1,
@@ -956,55 +317,27 @@ pub enum DkTileSize {
     DkTileSize_SixteenGobs = 4,
     DkTileSize_ThirtyTwoGobs = 5,
 }
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub struct DkImageLayoutMaker {
-    pub device: DkDevice,
-    pub type_: DkImageType,
-    pub flags: u32,
-    pub format: DkImageFormat,
-    pub msMode: DkMsMode,
-    pub dimensions: [u32; 3usize],
-    pub mipLevels: u32,
-    pub __bindgen_anon_1: DkImageLayoutMaker__bindgen_ty_1,
-}
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub union DkImageLayoutMaker__bindgen_ty_1 {
-    pub pitchStride: u32,
-    pub tileSize: DkTileSize,
-}
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkImageView {
-    pub pImage: *const DkImage,
-    pub type_: DkImageType,
-    pub format: DkImageFormat,
-    pub swizzle: [DkImageSwizzle; 4usize],
-    pub dsSource: DkDsSource,
-    pub layerOffset: u16,
-    pub layerCount: u16,
-    pub mipLevelOffset: u8,
-    pub mipLevelCount: u8,
-}
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkFilter {
     DkFilter_Nearest = 1,
     DkFilter_Linear = 2,
 }
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkMipFilter {
     DkMipFilter_None = 1,
     DkMipFilter_Nearest = 2,
     DkMipFilter_Linear = 3,
 }
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkWrapMode {
     DkWrapMode_Repeat = 0,
     DkWrapMode_MirroredRepeat = 1,
@@ -1015,9 +348,10 @@ pub enum DkWrapMode {
     DkWrapMode_MirrorClampToBorder = 6,
     DkWrapMode_MirrorClamp = 7,
 }
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkCompareOp {
     DkCompareOp_Never = 1,
     DkCompareOp_Less = 2,
@@ -1028,814 +362,64 @@ pub enum DkCompareOp {
     DkCompareOp_Gequal = 7,
     DkCompareOp_Always = 8,
 }
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkSamplerReduction {
     DkSamplerReduction_WeightedAverage = 0,
     DkSamplerReduction_Min = 1,
     DkSamplerReduction_Max = 2,
 }
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub struct DkSampler {
-    pub minFilter: DkFilter,
-    pub magFilter: DkFilter,
-    pub mipFilter: DkMipFilter,
-    pub wrapMode: [DkWrapMode; 3usize],
-    pub lodClampMin: f32,
-    pub lodClampMax: f32,
-    pub lodBias: f32,
-    pub lodSnap: f32,
-    pub compareEnable: bool,
-    pub compareOp: DkCompareOp,
-    pub borderColor: [DkSampler__bindgen_ty_1; 4usize],
-    pub maxAnisotropy: f32,
-    pub reductionMode: DkSamplerReduction,
-}
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub union DkSampler__bindgen_ty_1 {
-    pub value_f: f32,
-    pub value_ui: u32,
-    pub value_i: i32,
-}
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkBufExtents {
-    pub addr: DkGpuAddr,
-    pub size: u32,
-}
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkViewport {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-    pub near: f32,
-    pub far: f32,
-}
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
-pub enum DkSwizzle {
-    DkSwizzle_PositiveX = 0,
-    DkSwizzle_NegativeX = 1,
-    DkSwizzle_PositiveY = 2,
-    DkSwizzle_NegativeY = 3,
-    DkSwizzle_PositiveZ = 4,
-    DkSwizzle_NegativeZ = 5,
-    DkSwizzle_PositiveW = 6,
-    DkSwizzle_NegativeW = 7,
-}
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkViewportSwizzle {
-    pub x: DkSwizzle,
-    pub y: DkSwizzle,
-    pub z: DkSwizzle,
-    pub w: DkSwizzle,
-}
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkScissor {
-    pub x: u32,
-    pub y: u32,
-    pub width: u32,
-    pub height: u32,
-}
-#[repr(u32)]
-#[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkPolygonMode {
     DkPolygonMode_Point = 0,
     DkPolygonMode_Line = 1,
     DkPolygonMode_Fill = 2,
 }
-pub const DkPolygonFlag_Point: _bindgen_ty_8 = 1;
-pub const DkPolygonFlag_Line: _bindgen_ty_8 = 2;
-pub const DkPolygonFlag_Fill: _bindgen_ty_8 = 4;
-pub const DkPolygonFlag_All: _bindgen_ty_8 = 7;
-pub type _bindgen_ty_8 = ::core::ffi::c_uint;
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkFace {
     DkFace_None = 0,
     DkFace_Front = 1,
     DkFace_Back = 2,
     DkFace_FrontAndBack = 3,
 }
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkFrontFace {
     DkFrontFace_CW = 0,
     DkFrontFace_CCW = 1,
 }
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkProvokingVertex {
     DkProvokingVertex_First = 0,
     DkProvokingVertex_Last = 1,
 }
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkRasterizerState {
-    pub _bindgen_align: [u32; 0],
-    pub _bitfield_1: __BindgenBitfieldUnit<[u8; 3usize]>,
-    pub __bindgen_padding_0: u8,
-}
-impl DkRasterizerState {
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn rasterizerEnable(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<0usize, 1u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_rasterizerEnable(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<0usize, 1u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn rasterizerEnable_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<0usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_rasterizerEnable_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_set_const::<0usize, 1u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn depthClampEnable(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<1usize, 1u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_depthClampEnable(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<1usize, 1u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn depthClampEnable_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<1usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_depthClampEnable_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_set_const::<1usize, 1u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn fillRectangleEnable(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<2usize, 1u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_fillRectangleEnable(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<2usize, 1u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn fillRectangleEnable_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<2usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_fillRectangleEnable_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_set_const::<2usize, 1u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn polygonModeFront(&self) -> DkPolygonMode {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<3usize, 2u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_polygonModeFront(&mut self, val: DkPolygonMode) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<3usize, 2u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn polygonModeFront_raw(this: *const Self) -> DkPolygonMode {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<3usize, 2u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_polygonModeFront_raw(this: *mut Self, val: DkPolygonMode) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_set_const::<3usize, 2u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn polygonModeBack(&self) -> DkPolygonMode {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<5usize, 2u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_polygonModeBack(&mut self, val: DkPolygonMode) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<5usize, 2u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn polygonModeBack_raw(this: *const Self) -> DkPolygonMode {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<5usize, 2u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_polygonModeBack_raw(this: *mut Self, val: DkPolygonMode) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_set_const::<5usize, 2u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn cullMode(&self) -> DkFace {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<7usize, 2u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_cullMode(&mut self, val: DkFace) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<7usize, 2u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn cullMode_raw(this: *const Self) -> DkFace {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<7usize, 2u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_cullMode_raw(this: *mut Self, val: DkFace) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_set_const::<7usize, 2u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn frontFace(&self) -> DkFrontFace {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<9usize, 1u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_frontFace(&mut self, val: DkFrontFace) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<9usize, 1u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn frontFace_raw(this: *const Self) -> DkFrontFace {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<9usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_frontFace_raw(this: *mut Self, val: DkFrontFace) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_set_const::<9usize, 1u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn provokingVertex(&self) -> DkProvokingVertex {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<10usize, 1u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_provokingVertex(&mut self, val: DkProvokingVertex) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<10usize, 1u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn provokingVertex_raw(this: *const Self) -> DkProvokingVertex {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<10usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_provokingVertex_raw(this: *mut Self, val: DkProvokingVertex) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_set_const::<10usize, 1u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn polygonSmoothEnableMask(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<11usize, 3u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_polygonSmoothEnableMask(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<11usize, 3u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn polygonSmoothEnableMask_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<11usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_polygonSmoothEnableMask_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_set_const::<11usize, 3u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn depthBiasEnableMask(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<14usize, 3u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_depthBiasEnableMask(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<14usize, 3u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn depthBiasEnableMask_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 3usize]>>::raw_get_const::<14usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_depthBiasEnableMask_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 3usize]>>::raw_set_const::<14usize, 3u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn new_bitfield_1(
-        rasterizerEnable: u32,
-        depthClampEnable: u32,
-        fillRectangleEnable: u32,
-        polygonModeFront: DkPolygonMode,
-        polygonModeBack: DkPolygonMode,
-        cullMode: DkFace,
-        frontFace: DkFrontFace,
-        provokingVertex: DkProvokingVertex,
-        polygonSmoothEnableMask: u32,
-        depthBiasEnableMask: u32,
-    ) -> __BindgenBitfieldUnit<[u8; 3usize]> {
-        let mut __bindgen_bitfield_unit: __BindgenBitfieldUnit<[u8; 3usize]> = Default::default();
-        __bindgen_bitfield_unit.set_const::<0usize, 1u8>({
-            let rasterizerEnable: u32 = unsafe { ::core::mem::transmute(rasterizerEnable) };
-            rasterizerEnable as u64
-        });
-        __bindgen_bitfield_unit.set_const::<1usize, 1u8>({
-            let depthClampEnable: u32 = unsafe { ::core::mem::transmute(depthClampEnable) };
-            depthClampEnable as u64
-        });
-        __bindgen_bitfield_unit.set_const::<2usize, 1u8>({
-            let fillRectangleEnable: u32 = unsafe { ::core::mem::transmute(fillRectangleEnable) };
-            fillRectangleEnable as u64
-        });
-        __bindgen_bitfield_unit.set_const::<3usize, 2u8>({
-            let polygonModeFront: u32 = unsafe { ::core::mem::transmute(polygonModeFront) };
-            polygonModeFront as u64
-        });
-        __bindgen_bitfield_unit.set_const::<5usize, 2u8>({
-            let polygonModeBack: u32 = unsafe { ::core::mem::transmute(polygonModeBack) };
-            polygonModeBack as u64
-        });
-        __bindgen_bitfield_unit.set_const::<7usize, 2u8>({
-            let cullMode: u32 = unsafe { ::core::mem::transmute(cullMode) };
-            cullMode as u64
-        });
-        __bindgen_bitfield_unit.set_const::<9usize, 1u8>({
-            let frontFace: u32 = unsafe { ::core::mem::transmute(frontFace) };
-            frontFace as u64
-        });
-        __bindgen_bitfield_unit.set_const::<10usize, 1u8>({
-            let provokingVertex: u32 = unsafe { ::core::mem::transmute(provokingVertex) };
-            provokingVertex as u64
-        });
-        __bindgen_bitfield_unit.set_const::<11usize, 3u8>({
-            let polygonSmoothEnableMask: u32 = unsafe { ::core::mem::transmute(polygonSmoothEnableMask) };
-            polygonSmoothEnableMask as u64
-        });
-        __bindgen_bitfield_unit.set_const::<14usize, 3u8>({
-            let depthBiasEnableMask: u32 = unsafe { ::core::mem::transmute(depthBiasEnableMask) };
-            depthBiasEnableMask as u64
-        });
-        __bindgen_bitfield_unit
-    }
-}
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkCoverageModulation {
     DkCoverageModulation_None = 0,
     DkCoverageModulation_Rgb = 1,
     DkCoverageModulation_Alpha = 2,
     DkCoverageModulation_Rgba = 3,
 }
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkMultisampleState {
-    pub _bitfield_1: __BindgenBitfieldUnit<[u8; 4usize]>,
-    pub sampleLocations: [u32; 4usize],
-}
-impl DkMultisampleState {
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn mode(&self) -> DkMsMode {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<0usize, 3u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_mode(&mut self, val: DkMsMode) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<0usize, 3u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn mode_raw(this: *const Self) -> DkMsMode {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<0usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_mode_raw(this: *mut Self, val: DkMsMode) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<0usize, 3u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn rasterizerMode(&self) -> DkMsMode {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<3usize, 3u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_rasterizerMode(&mut self, val: DkMsMode) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<3usize, 3u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn rasterizerMode_raw(this: *const Self) -> DkMsMode {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<3usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_rasterizerMode_raw(this: *mut Self, val: DkMsMode) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<3usize, 3u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn alphaToCoverageEnable(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<6usize, 1u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_alphaToCoverageEnable(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<6usize, 1u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn alphaToCoverageEnable_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<6usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_alphaToCoverageEnable_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<6usize, 1u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn alphaToCoverageDither(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<7usize, 1u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_alphaToCoverageDither(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<7usize, 1u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn alphaToCoverageDither_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<7usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_alphaToCoverageDither_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<7usize, 1u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn coverageToColorEnable(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<8usize, 1u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_coverageToColorEnable(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<8usize, 1u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn coverageToColorEnable_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<8usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_coverageToColorEnable_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<8usize, 1u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn coverageToColorOutput(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<9usize, 3u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_coverageToColorOutput(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<9usize, 3u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn coverageToColorOutput_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<9usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_coverageToColorOutput_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<9usize, 3u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn coverageModulation(&self) -> DkCoverageModulation {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<12usize, 2u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_coverageModulation(&mut self, val: DkCoverageModulation) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<12usize, 2u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn coverageModulation_raw(this: *const Self) -> DkCoverageModulation {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<12usize, 2u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_coverageModulation_raw(this: *mut Self, val: DkCoverageModulation) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<12usize, 2u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn new_bitfield_1(
-        mode: DkMsMode,
-        rasterizerMode: DkMsMode,
-        alphaToCoverageEnable: u32,
-        alphaToCoverageDither: u32,
-        coverageToColorEnable: u32,
-        coverageToColorOutput: u32,
-        coverageModulation: DkCoverageModulation,
-    ) -> __BindgenBitfieldUnit<[u8; 4usize]> {
-        let mut __bindgen_bitfield_unit: __BindgenBitfieldUnit<[u8; 4usize]> = Default::default();
-        __bindgen_bitfield_unit.set_const::<0usize, 3u8>({
-            let mode: u32 = unsafe { ::core::mem::transmute(mode) };
-            mode as u64
-        });
-        __bindgen_bitfield_unit.set_const::<3usize, 3u8>({
-            let rasterizerMode: u32 = unsafe { ::core::mem::transmute(rasterizerMode) };
-            rasterizerMode as u64
-        });
-        __bindgen_bitfield_unit.set_const::<6usize, 1u8>({
-            let alphaToCoverageEnable: u32 = unsafe { ::core::mem::transmute(alphaToCoverageEnable) };
-            alphaToCoverageEnable as u64
-        });
-        __bindgen_bitfield_unit.set_const::<7usize, 1u8>({
-            let alphaToCoverageDither: u32 = unsafe { ::core::mem::transmute(alphaToCoverageDither) };
-            alphaToCoverageDither as u64
-        });
-        __bindgen_bitfield_unit.set_const::<8usize, 1u8>({
-            let coverageToColorEnable: u32 = unsafe { ::core::mem::transmute(coverageToColorEnable) };
-            coverageToColorEnable as u64
-        });
-        __bindgen_bitfield_unit.set_const::<9usize, 3u8>({
-            let coverageToColorOutput: u32 = unsafe { ::core::mem::transmute(coverageToColorOutput) };
-            coverageToColorOutput as u64
-        });
-        __bindgen_bitfield_unit.set_const::<12usize, 2u8>({
-            let coverageModulation: u32 = unsafe { ::core::mem::transmute(coverageModulation) };
-            coverageModulation as u64
-        });
-        __bindgen_bitfield_unit
-    }
-}
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkSampleLocation {
-    pub x: f32,
-    pub y: f32,
-}
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkLogicOp {
     DkLogicOp_Clear = 0,
     DkLogicOp_And = 1,
@@ -1854,150 +438,10 @@ pub enum DkLogicOp {
     DkLogicOp_Nand = 14,
     DkLogicOp_Set = 15,
 }
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkColorState {
-    pub _bindgen_align: [u32; 0],
-    pub _bitfield_1: __BindgenBitfieldUnit<[u8; 4usize]>,
-}
-impl DkColorState {
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn blendEnableMask(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<0usize, 8u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_blendEnableMask(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<0usize, 8u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn blendEnableMask_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<0usize, 8u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_blendEnableMask_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<0usize, 8u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn logicOp(&self) -> DkLogicOp {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<8usize, 8u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_logicOp(&mut self, val: DkLogicOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<8usize, 8u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn logicOp_raw(this: *const Self) -> DkLogicOp {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<8usize, 8u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_logicOp_raw(this: *mut Self, val: DkLogicOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<8usize, 8u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn alphaCompareOp(&self) -> DkCompareOp {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<16usize, 4u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_alphaCompareOp(&mut self, val: DkCompareOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<16usize, 4u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn alphaCompareOp_raw(this: *const Self) -> DkCompareOp {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<16usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_alphaCompareOp_raw(this: *mut Self, val: DkCompareOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<16usize, 4u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn new_bitfield_1(
-        blendEnableMask: u32,
-        logicOp: DkLogicOp,
-        alphaCompareOp: DkCompareOp,
-    ) -> __BindgenBitfieldUnit<[u8; 4usize]> {
-        let mut __bindgen_bitfield_unit: __BindgenBitfieldUnit<[u8; 4usize]> = Default::default();
-        __bindgen_bitfield_unit.set_const::<0usize, 8u8>({
-            let blendEnableMask: u32 = unsafe { ::core::mem::transmute(blendEnableMask) };
-            blendEnableMask as u64
-        });
-        __bindgen_bitfield_unit.set_const::<8usize, 8u8>({
-            let logicOp: u32 = unsafe { ::core::mem::transmute(logicOp) };
-            logicOp as u64
-        });
-        __bindgen_bitfield_unit.set_const::<16usize, 4u8>({
-            let alphaCompareOp: u32 = unsafe { ::core::mem::transmute(alphaCompareOp) };
-            alphaCompareOp as u64
-        });
-        __bindgen_bitfield_unit
-    }
-}
-pub const DkColorMask_R: _bindgen_ty_9 = 1;
-pub const DkColorMask_G: _bindgen_ty_9 = 2;
-pub const DkColorMask_B: _bindgen_ty_9 = 4;
-pub const DkColorMask_A: _bindgen_ty_9 = 8;
-pub const DkColorMask_RGB: _bindgen_ty_9 = 7;
-pub const DkColorMask_RGBA: _bindgen_ty_9 = 15;
-pub type _bindgen_ty_9 = ::core::ffi::c_uint;
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkColorWriteState {
-    pub masks: u32,
-}
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkBlendOp {
     DkBlendOp_Add = 1,
     DkBlendOp_Sub = 2,
@@ -2005,9 +449,10 @@ pub enum DkBlendOp {
     DkBlendOp_Min = 4,
     DkBlendOp_Max = 5,
 }
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkBlendFactor {
     DkBlendFactor_Zero = 1,
     DkBlendFactor_One = 2,
@@ -2029,252 +474,10 @@ pub enum DkBlendFactor {
     DkBlendFactor_ConstAlpha = 35,
     DkBlendFactor_InvConstAlpha = 36,
 }
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkBlendState {
-    pub _bindgen_align: [u32; 0],
-    pub _bitfield_1: __BindgenBitfieldUnit<[u8; 4usize]>,
-}
-impl DkBlendState {
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn colorBlendOp(&self) -> DkBlendOp {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<0usize, 3u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_colorBlendOp(&mut self, val: DkBlendOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<0usize, 3u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn colorBlendOp_raw(this: *const Self) -> DkBlendOp {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<0usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_colorBlendOp_raw(this: *mut Self, val: DkBlendOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<0usize, 3u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn srcColorBlendFactor(&self) -> DkBlendFactor {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<3usize, 6u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_srcColorBlendFactor(&mut self, val: DkBlendFactor) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<3usize, 6u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn srcColorBlendFactor_raw(this: *const Self) -> DkBlendFactor {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<3usize, 6u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_srcColorBlendFactor_raw(this: *mut Self, val: DkBlendFactor) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<3usize, 6u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn dstColorBlendFactor(&self) -> DkBlendFactor {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<9usize, 6u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_dstColorBlendFactor(&mut self, val: DkBlendFactor) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<9usize, 6u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn dstColorBlendFactor_raw(this: *const Self) -> DkBlendFactor {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<9usize, 6u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_dstColorBlendFactor_raw(this: *mut Self, val: DkBlendFactor) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<9usize, 6u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn alphaBlendOp(&self) -> DkBlendOp {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<15usize, 3u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_alphaBlendOp(&mut self, val: DkBlendOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<15usize, 3u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn alphaBlendOp_raw(this: *const Self) -> DkBlendOp {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<15usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_alphaBlendOp_raw(this: *mut Self, val: DkBlendOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<15usize, 3u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn srcAlphaBlendFactor(&self) -> DkBlendFactor {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<18usize, 6u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_srcAlphaBlendFactor(&mut self, val: DkBlendFactor) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<18usize, 6u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn srcAlphaBlendFactor_raw(this: *const Self) -> DkBlendFactor {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<18usize, 6u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_srcAlphaBlendFactor_raw(this: *mut Self, val: DkBlendFactor) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<18usize, 6u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn dstAlphaBlendFactor(&self) -> DkBlendFactor {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<24usize, 6u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_dstAlphaBlendFactor(&mut self, val: DkBlendFactor) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<24usize, 6u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn dstAlphaBlendFactor_raw(this: *const Self) -> DkBlendFactor {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<24usize, 6u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_dstAlphaBlendFactor_raw(this: *mut Self, val: DkBlendFactor) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<24usize, 6u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn new_bitfield_1(
-        colorBlendOp: DkBlendOp,
-        srcColorBlendFactor: DkBlendFactor,
-        dstColorBlendFactor: DkBlendFactor,
-        alphaBlendOp: DkBlendOp,
-        srcAlphaBlendFactor: DkBlendFactor,
-        dstAlphaBlendFactor: DkBlendFactor,
-    ) -> __BindgenBitfieldUnit<[u8; 4usize]> {
-        let mut __bindgen_bitfield_unit: __BindgenBitfieldUnit<[u8; 4usize]> = Default::default();
-        __bindgen_bitfield_unit.set_const::<0usize, 3u8>({
-            let colorBlendOp: u32 = unsafe { ::core::mem::transmute(colorBlendOp) };
-            colorBlendOp as u64
-        });
-        __bindgen_bitfield_unit.set_const::<3usize, 6u8>({
-            let srcColorBlendFactor: u32 = unsafe { ::core::mem::transmute(srcColorBlendFactor) };
-            srcColorBlendFactor as u64
-        });
-        __bindgen_bitfield_unit.set_const::<9usize, 6u8>({
-            let dstColorBlendFactor: u32 = unsafe { ::core::mem::transmute(dstColorBlendFactor) };
-            dstColorBlendFactor as u64
-        });
-        __bindgen_bitfield_unit.set_const::<15usize, 3u8>({
-            let alphaBlendOp: u32 = unsafe { ::core::mem::transmute(alphaBlendOp) };
-            alphaBlendOp as u64
-        });
-        __bindgen_bitfield_unit.set_const::<18usize, 6u8>({
-            let srcAlphaBlendFactor: u32 = unsafe { ::core::mem::transmute(srcAlphaBlendFactor) };
-            srcAlphaBlendFactor as u64
-        });
-        __bindgen_bitfield_unit.set_const::<24usize, 6u8>({
-            let dstAlphaBlendFactor: u32 = unsafe { ::core::mem::transmute(dstAlphaBlendFactor) };
-            dstAlphaBlendFactor as u64
-        });
-        __bindgen_bitfield_unit
-    }
-}
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkStencilOp {
     DkStencilOp_Keep = 1,
     DkStencilOp_Zero = 2,
@@ -2285,491 +488,10 @@ pub enum DkStencilOp {
     DkStencilOp_IncrWrap = 7,
     DkStencilOp_DecrWrap = 8,
 }
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkDepthStencilState {
-    pub _bindgen_align: [u32; 0],
-    pub _bitfield_1: __BindgenBitfieldUnit<[u8; 8usize]>,
-}
-impl DkDepthStencilState {
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn depthTestEnable(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<0usize, 1u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_depthTestEnable(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<0usize, 1u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn depthTestEnable_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<0usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_depthTestEnable_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_set_const::<0usize, 1u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn depthWriteEnable(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<1usize, 1u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_depthWriteEnable(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<1usize, 1u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn depthWriteEnable_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<1usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_depthWriteEnable_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_set_const::<1usize, 1u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn stencilTestEnable(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<2usize, 1u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_stencilTestEnable(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<2usize, 1u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn stencilTestEnable_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<2usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_stencilTestEnable_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_set_const::<2usize, 1u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn depthCompareOp(&self) -> DkCompareOp {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<4usize, 4u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_depthCompareOp(&mut self, val: DkCompareOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<4usize, 4u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn depthCompareOp_raw(this: *const Self) -> DkCompareOp {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<4usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_depthCompareOp_raw(this: *mut Self, val: DkCompareOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_set_const::<4usize, 4u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn stencilFrontFailOp(&self) -> DkStencilOp {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<32usize, 4u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_stencilFrontFailOp(&mut self, val: DkStencilOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<32usize, 4u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn stencilFrontFailOp_raw(this: *const Self) -> DkStencilOp {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<32usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_stencilFrontFailOp_raw(this: *mut Self, val: DkStencilOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_set_const::<32usize, 4u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn stencilFrontPassOp(&self) -> DkStencilOp {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<36usize, 4u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_stencilFrontPassOp(&mut self, val: DkStencilOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<36usize, 4u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn stencilFrontPassOp_raw(this: *const Self) -> DkStencilOp {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<36usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_stencilFrontPassOp_raw(this: *mut Self, val: DkStencilOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_set_const::<36usize, 4u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn stencilFrontDepthFailOp(&self) -> DkStencilOp {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<40usize, 4u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_stencilFrontDepthFailOp(&mut self, val: DkStencilOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<40usize, 4u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn stencilFrontDepthFailOp_raw(this: *const Self) -> DkStencilOp {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<40usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_stencilFrontDepthFailOp_raw(this: *mut Self, val: DkStencilOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_set_const::<40usize, 4u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn stencilFrontCompareOp(&self) -> DkCompareOp {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<44usize, 4u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_stencilFrontCompareOp(&mut self, val: DkCompareOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<44usize, 4u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn stencilFrontCompareOp_raw(this: *const Self) -> DkCompareOp {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<44usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_stencilFrontCompareOp_raw(this: *mut Self, val: DkCompareOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_set_const::<44usize, 4u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn stencilBackFailOp(&self) -> DkStencilOp {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<48usize, 4u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_stencilBackFailOp(&mut self, val: DkStencilOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<48usize, 4u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn stencilBackFailOp_raw(this: *const Self) -> DkStencilOp {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<48usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_stencilBackFailOp_raw(this: *mut Self, val: DkStencilOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_set_const::<48usize, 4u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn stencilBackPassOp(&self) -> DkStencilOp {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<52usize, 4u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_stencilBackPassOp(&mut self, val: DkStencilOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<52usize, 4u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn stencilBackPassOp_raw(this: *const Self) -> DkStencilOp {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<52usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_stencilBackPassOp_raw(this: *mut Self, val: DkStencilOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_set_const::<52usize, 4u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn stencilBackDepthFailOp(&self) -> DkStencilOp {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<56usize, 4u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_stencilBackDepthFailOp(&mut self, val: DkStencilOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<56usize, 4u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn stencilBackDepthFailOp_raw(this: *const Self) -> DkStencilOp {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<56usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_stencilBackDepthFailOp_raw(this: *mut Self, val: DkStencilOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_set_const::<56usize, 4u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn stencilBackCompareOp(&self) -> DkCompareOp {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<60usize, 4u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_stencilBackCompareOp(&mut self, val: DkCompareOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<60usize, 4u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn stencilBackCompareOp_raw(this: *const Self) -> DkCompareOp {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 8usize]>>::raw_get_const::<60usize, 4u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_stencilBackCompareOp_raw(this: *mut Self, val: DkCompareOp) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 8usize]>>::raw_set_const::<60usize, 4u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn new_bitfield_1(
-        depthTestEnable: u32,
-        depthWriteEnable: u32,
-        stencilTestEnable: u32,
-        depthCompareOp: DkCompareOp,
-        stencilFrontFailOp: DkStencilOp,
-        stencilFrontPassOp: DkStencilOp,
-        stencilFrontDepthFailOp: DkStencilOp,
-        stencilFrontCompareOp: DkCompareOp,
-        stencilBackFailOp: DkStencilOp,
-        stencilBackPassOp: DkStencilOp,
-        stencilBackDepthFailOp: DkStencilOp,
-        stencilBackCompareOp: DkCompareOp,
-    ) -> __BindgenBitfieldUnit<[u8; 8usize]> {
-        let mut __bindgen_bitfield_unit: __BindgenBitfieldUnit<[u8; 8usize]> = Default::default();
-        __bindgen_bitfield_unit.set_const::<0usize, 1u8>({
-            let depthTestEnable: u32 = unsafe { ::core::mem::transmute(depthTestEnable) };
-            depthTestEnable as u64
-        });
-        __bindgen_bitfield_unit.set_const::<1usize, 1u8>({
-            let depthWriteEnable: u32 = unsafe { ::core::mem::transmute(depthWriteEnable) };
-            depthWriteEnable as u64
-        });
-        __bindgen_bitfield_unit.set_const::<2usize, 1u8>({
-            let stencilTestEnable: u32 = unsafe { ::core::mem::transmute(stencilTestEnable) };
-            stencilTestEnable as u64
-        });
-        __bindgen_bitfield_unit.set_const::<4usize, 4u8>({
-            let depthCompareOp: u32 = unsafe { ::core::mem::transmute(depthCompareOp) };
-            depthCompareOp as u64
-        });
-        __bindgen_bitfield_unit.set_const::<32usize, 4u8>({
-            let stencilFrontFailOp: u32 = unsafe { ::core::mem::transmute(stencilFrontFailOp) };
-            stencilFrontFailOp as u64
-        });
-        __bindgen_bitfield_unit.set_const::<36usize, 4u8>({
-            let stencilFrontPassOp: u32 = unsafe { ::core::mem::transmute(stencilFrontPassOp) };
-            stencilFrontPassOp as u64
-        });
-        __bindgen_bitfield_unit.set_const::<40usize, 4u8>({
-            let stencilFrontDepthFailOp: u32 = unsafe { ::core::mem::transmute(stencilFrontDepthFailOp) };
-            stencilFrontDepthFailOp as u64
-        });
-        __bindgen_bitfield_unit.set_const::<44usize, 4u8>({
-            let stencilFrontCompareOp: u32 = unsafe { ::core::mem::transmute(stencilFrontCompareOp) };
-            stencilFrontCompareOp as u64
-        });
-        __bindgen_bitfield_unit.set_const::<48usize, 4u8>({
-            let stencilBackFailOp: u32 = unsafe { ::core::mem::transmute(stencilBackFailOp) };
-            stencilBackFailOp as u64
-        });
-        __bindgen_bitfield_unit.set_const::<52usize, 4u8>({
-            let stencilBackPassOp: u32 = unsafe { ::core::mem::transmute(stencilBackPassOp) };
-            stencilBackPassOp as u64
-        });
-        __bindgen_bitfield_unit.set_const::<56usize, 4u8>({
-            let stencilBackDepthFailOp: u32 = unsafe { ::core::mem::transmute(stencilBackDepthFailOp) };
-            stencilBackDepthFailOp as u64
-        });
-        __bindgen_bitfield_unit.set_const::<60usize, 4u8>({
-            let stencilBackCompareOp: u32 = unsafe { ::core::mem::transmute(stencilBackCompareOp) };
-            stencilBackCompareOp as u64
-        });
-        __bindgen_bitfield_unit
-    }
-}
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
-pub enum DkTiledCacheOp {
-    DkTiledCacheOp_Disable = 0,
-    DkTiledCacheOp_Enable = 1,
-    DkTiledCacheOp_Flush = 2,
-    DkTiledCacheOp_FlushAlt = 3,
-    DkTiledCacheOp_UnkDisable = 4,
-    DkTiledCacheOp_UnkEnable = 5,
-}
-#[repr(u32)]
-#[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkVtxAttribSize {
     DkVtxAttribSize_1x32 = 18,
     DkVtxAttribSize_2x32 = 4,
@@ -2786,9 +508,10 @@ pub enum DkVtxAttribSize {
     DkVtxAttribSize_10_10_10_2 = 48,
     DkVtxAttribSize_11_11_10 = 49,
 }
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkVtxAttribType {
     DkVtxAttribType_None = 0,
     DkVtxAttribType_Snorm = 1,
@@ -2799,258 +522,10 @@ pub enum DkVtxAttribType {
     DkVtxAttribType_Sscaled = 6,
     DkVtxAttribType_Float = 7,
 }
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkVtxAttribState {
-    pub _bindgen_align: [u32; 0],
-    pub _bitfield_1: __BindgenBitfieldUnit<[u8; 4usize]>,
-}
-impl DkVtxAttribState {
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn bufferId(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<0usize, 5u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_bufferId(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<0usize, 5u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn bufferId_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<0usize, 5u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_bufferId_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<0usize, 5u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn isFixed(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<6usize, 1u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_isFixed(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<6usize, 1u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn isFixed_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<6usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_isFixed_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<6usize, 1u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn offset(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<7usize, 14u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_offset(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<7usize, 14u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn offset_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<7usize, 14u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_offset_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<7usize, 14u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn size(&self) -> DkVtxAttribSize {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<21usize, 6u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_size(&mut self, val: DkVtxAttribSize) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<21usize, 6u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn size_raw(this: *const Self) -> DkVtxAttribSize {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<21usize, 6u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_size_raw(this: *mut Self, val: DkVtxAttribSize) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<21usize, 6u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn type_(&self) -> DkVtxAttribType {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<27usize, 3u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_type(&mut self, val: DkVtxAttribType) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<27usize, 3u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn type__raw(this: *const Self) -> DkVtxAttribType {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<27usize, 3u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_type_raw(this: *mut Self, val: DkVtxAttribType) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<27usize, 3u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn isBgra(&self) -> u32 {
-        unsafe { ::core::mem::transmute(self._bitfield_1.get_const::<31usize, 1u8>() as u32) }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn set_isBgra(&mut self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            self._bitfield_1.set_const::<31usize, 1u8>(val as u64)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn isBgra_raw(this: *const Self) -> u32 {
-        unsafe {
-            ::core::mem::transmute(<__BindgenBitfieldUnit<[u8; 4usize]>>::raw_get_const::<31usize, 1u8>(
-                ::core::ptr::addr_of!((*this)._bitfield_1),
-            ) as u32)
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub unsafe fn set_isBgra_raw(this: *mut Self, val: u32) {
-        unsafe {
-            let val: u32 = ::core::mem::transmute(val);
-            <__BindgenBitfieldUnit<[u8; 4usize]>>::raw_set_const::<31usize, 1u8>(
-                ::core::ptr::addr_of_mut!((*this)._bitfield_1),
-                val as u64,
-            )
-        }
-    }
-    #[inline]
-    #[allow(unnecessary_transmutes)]
-    pub fn new_bitfield_1(
-        bufferId: u32,
-        isFixed: u32,
-        offset: u32,
-        size: DkVtxAttribSize,
-        type_: DkVtxAttribType,
-        isBgra: u32,
-    ) -> __BindgenBitfieldUnit<[u8; 4usize]> {
-        let mut __bindgen_bitfield_unit: __BindgenBitfieldUnit<[u8; 4usize]> = Default::default();
-        __bindgen_bitfield_unit.set_const::<0usize, 5u8>({
-            let bufferId: u32 = unsafe { ::core::mem::transmute(bufferId) };
-            bufferId as u64
-        });
-        __bindgen_bitfield_unit.set_const::<6usize, 1u8>({
-            let isFixed: u32 = unsafe { ::core::mem::transmute(isFixed) };
-            isFixed as u64
-        });
-        __bindgen_bitfield_unit.set_const::<7usize, 14u8>({
-            let offset: u32 = unsafe { ::core::mem::transmute(offset) };
-            offset as u64
-        });
-        __bindgen_bitfield_unit.set_const::<21usize, 6u8>({
-            let size: u32 = unsafe { ::core::mem::transmute(size) };
-            size as u64
-        });
-        __bindgen_bitfield_unit.set_const::<27usize, 3u8>({
-            let type_: u32 = unsafe { ::core::mem::transmute(type_) };
-            type_ as u64
-        });
-        __bindgen_bitfield_unit.set_const::<31usize, 1u8>({
-            let isBgra: u32 = unsafe { ::core::mem::transmute(isBgra) };
-            isBgra as u64
-        });
-        __bindgen_bitfield_unit
-    }
-}
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct DkVtxBufferState {
-    pub stride: u32,
-    pub divisor: u32,
-}
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkPrimitive {
     DkPrimitive_Points = 0,
     DkPrimitive_Lines = 1,
@@ -3068,52 +543,235 @@ pub enum DkPrimitive {
     DkPrimitive_TriangleStripAdjacency = 13,
     DkPrimitive_Patches = 14,
 }
+
 #[repr(u32)]
 #[non_exhaustive]
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum DkIdxFormat {
     DkIdxFormat_Uint8 = 0,
     DkIdxFormat_Uint16 = 1,
     DkIdxFormat_Uint32 = 2,
 }
+
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub union DkImageLayoutStride {
+    pub pitchStride: u32,
+    pub tileSize: DkTileSize,
+}
+
+impl core::fmt::Debug for DkImageLayoutStride {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("DkImageLayoutStride")
+    }
+}
+
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub union DkBorderColor {
+    pub value_f: f32,
+    pub value_ui: u32,
+    pub value_i: i32,
+}
+
+impl core::fmt::Debug for DkBorderColor {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("DkBorderColor")
+    }
+}
+
+#[repr(C, align(8))]
+#[derive(Debug, Copy, Clone)]
+pub struct DkFence {
+    _storage: [u8; 64],
+}
+
+impl Default for DkFence {
+    fn default() -> Self {
+        Self { _storage: [0; 64] }
+    }
+}
+
+#[repr(C, align(8))]
+#[derive(Debug, Copy, Clone)]
+pub struct DkShader {
+    _storage: [u8; 128],
+}
+
+impl Default for DkShader {
+    fn default() -> Self {
+        Self { _storage: [0; 128] }
+    }
+}
+
+#[repr(C, align(8))]
+#[derive(Debug, Copy, Clone)]
+pub struct DkImageLayout {
+    _storage: [u8; 128],
+}
+
+impl Default for DkImageLayout {
+    fn default() -> Self {
+        Self { _storage: [0; 128] }
+    }
+}
+
+#[repr(C, align(8))]
+#[derive(Debug, Copy, Clone)]
+pub struct DkImage {
+    _storage: [u8; 128],
+}
+
+impl Default for DkImage {
+    fn default() -> Self {
+        Self { _storage: [0; 128] }
+    }
+}
+
+#[repr(C, align(4))]
+#[derive(Debug, Copy, Clone, Default)]
+pub struct DkImageDescriptor {
+    _storage: [u8; 32],
+}
+
+#[repr(C, align(4))]
+#[derive(Debug, Copy, Clone, Default)]
+pub struct DkSamplerDescriptor {
+    _storage: [u8; 32],
+}
+
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
-pub struct DkDrawIndirectData {
-    pub vertexCount: u32,
-    pub instanceCount: u32,
-    pub firstVertex: u32,
-    pub firstInstance: u32,
+pub struct DkDeviceMaker {
+    pub userData: *mut c_void,
+    pub cbDebug: DkDebugFunc,
+    pub cbAlloc: DkAllocFunc,
+    pub cbFree: DkFreeFunc,
+    pub flags: u32,
 }
+
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
-pub struct DkDrawIndexedIndirectData {
-    pub indexCount: u32,
-    pub instanceCount: u32,
-    pub firstIndex: u32,
-    pub vertexOffset: i32,
-    pub firstInstance: u32,
+pub struct DkMemBlockMaker {
+    pub device: DkDevice,
+    pub size: u32,
+    pub flags: u32,
+    pub storage: *mut c_void,
 }
+
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
-pub struct DkDispatchIndirectData {
-    pub numGroupsX: u32,
-    pub numGroupsY: u32,
-    pub numGroupsZ: u32,
+pub struct DkCmdBufMaker {
+    pub device: DkDevice,
+    pub userData: *mut c_void,
+    pub cbAddMem: DkCmdBufAddMemFunc,
 }
-pub const DkBlitFlag_Flip_Mask: _bindgen_ty_10 = 7;
-pub const DkBlitFlag_FlipX: _bindgen_ty_10 = 1;
-pub const DkBlitFlag_FlipY: _bindgen_ty_10 = 2;
-pub const DkBlitFlag_FlipZ: _bindgen_ty_10 = 4;
-pub const DkBlitFlag_Filter_Mask: _bindgen_ty_10 = 16;
-pub const DkBlitFlag_FilterNearest: _bindgen_ty_10 = 0;
-pub const DkBlitFlag_FilterLinear: _bindgen_ty_10 = 16;
-pub const DkBlitFlag_Mode_Mask: _bindgen_ty_10 = 224;
-pub const DkBlitFlag_ModeBlit: _bindgen_ty_10 = 0;
-pub const DkBlitFlag_ModeAlphaMask: _bindgen_ty_10 = 32;
-pub const DkBlitFlag_ModeAlphaBlend: _bindgen_ty_10 = 64;
-pub const DkBlitFlag_ModePremultBlit: _bindgen_ty_10 = 96;
-pub const DkBlitFlag_ModePremultBlend: _bindgen_ty_10 = 128;
-pub type _bindgen_ty_10 = ::core::ffi::c_uint;
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkQueueMaker {
+    pub device: DkDevice,
+    pub flags: u32,
+    pub commandMemorySize: u32,
+    pub flushThreshold: u32,
+    pub perWarpScratchMemorySize: u32,
+    pub maxConcurrentComputeJobs: u32,
+}
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkShaderMaker {
+    pub codeMem: DkMemBlock,
+    pub control: *const c_void,
+    pub codeOffset: u32,
+    pub programId: u32,
+}
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkImageLayoutMaker {
+    pub device: DkDevice,
+    pub type_: DkImageType,
+    pub flags: u32,
+    pub format: DkImageFormat,
+    pub msMode: DkMsMode,
+    pub dimensions: [u32; 3],
+    pub mipLevels: u32,
+    pub stride: DkImageLayoutStride,
+}
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkImageView {
+    pub pImage: *const DkImage,
+    pub type_: DkImageType,
+    pub format: DkImageFormat,
+    pub swizzle: [DkImageSwizzle; 4],
+    pub dsSource: DkDsSource,
+    pub layerOffset: u16,
+    pub layerCount: u16,
+    pub mipLevelOffset: u8,
+    pub mipLevelCount: u8,
+}
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkSampler {
+    pub minFilter: DkFilter,
+    pub magFilter: DkFilter,
+    pub mipFilter: DkMipFilter,
+    pub wrapMode: [DkWrapMode; 3],
+    pub lodClampMin: f32,
+    pub lodClampMax: f32,
+    pub lodBias: f32,
+    pub lodSnap: f32,
+    pub compareEnable: bool,
+    pub compareOp: DkCompareOp,
+    pub borderColor: [DkBorderColor; 4],
+    pub maxAnisotropy: f32,
+    pub reductionMode: DkSamplerReduction,
+}
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkBufExtents {
+    pub addr: DkGpuAddr,
+    pub size: u32,
+}
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkViewport {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub near: f32,
+    pub far: f32,
+}
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkScissor {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkColorWriteState {
+    pub masks: u32,
+}
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkVtxBufferState {
+    pub stride: u32,
+    pub divisor: u32,
+}
+
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
 pub struct DkImageRect {
@@ -3124,6 +782,7 @@ pub struct DkImageRect {
     pub height: u32,
     pub depth: u32,
 }
+
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
 pub struct DkCopyBuf {
@@ -3131,129 +790,1013 @@ pub struct DkCopyBuf {
     pub rowLength: u32,
     pub imageHeight: u32,
 }
+
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
 pub struct DkSwapchainMaker {
     pub device: DkDevice,
-    pub nativeWindow: *mut ::core::ffi::c_void,
+    pub nativeWindow: *mut c_void,
     pub pImages: *const *const DkImage,
     pub numImages: u32,
 }
-unsafe extern "C" {
-    pub fn dkDeviceCreate(maker: *const DkDeviceMaker) -> DkDevice;
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkRasterizerState {
+    pub bits: u32,
 }
-unsafe extern "C" {
-    pub fn dkDeviceDestroy(obj: DkDevice);
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkMultisampleState {
+    pub bits: u32,
+    pub sampleLocations: [u32; 4],
 }
-unsafe extern "C" {
-    pub fn dkDeviceGetCurrentTimestamp(obj: DkDevice) -> u64;
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkColorState {
+    pub bits: u32,
 }
-unsafe extern "C" {
-    pub fn dkDeviceGetCurrentTimestampInNs(obj: DkDevice) -> u64;
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkBlendState {
+    pub bits: u32,
 }
-unsafe extern "C" {
-    pub fn dkMemBlockCreate(maker: *const DkMemBlockMaker) -> DkMemBlock;
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct DkDepthStencilState {
+    pub lo: u32,
+    pub hi: u32,
 }
-unsafe extern "C" {
-    pub fn dkMemBlockDestroy(obj: DkMemBlock);
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone, Default)]
+pub struct DkVtxAttribState {
+    pub bits: u32,
 }
-unsafe extern "C" {
-    pub fn dkMemBlockGetCpuAddr(obj: DkMemBlock) -> *mut ::core::ffi::c_void;
+
+impl DkRasterizerState {
+    fn set_bits(&mut self, offset: u32, width: u32, val: u32) {
+        let mask = ((1u32 << width) - 1) << offset;
+        self.bits = (self.bits & !mask) | ((val << offset) & mask);
+    }
+    #[inline]
+    pub fn set_rasterizerEnable(&mut self, val: u32) {
+        self.set_bits(0, 1, val);
+    }
+    #[inline]
+    pub fn set_depthClampEnable(&mut self, val: u32) {
+        self.set_bits(1, 1, val);
+    }
+    #[inline]
+    pub fn set_fillRectangleEnable(&mut self, val: u32) {
+        self.set_bits(2, 1, val);
+    }
+    #[inline]
+    pub fn set_polygonModeFront(&mut self, val: DkPolygonMode) {
+        self.set_bits(3, 2, val as u32);
+    }
+    #[inline]
+    pub fn set_polygonModeBack(&mut self, val: DkPolygonMode) {
+        self.set_bits(5, 2, val as u32);
+    }
+    #[inline]
+    pub fn set_cullMode(&mut self, val: DkFace) {
+        self.set_bits(7, 2, val as u32);
+    }
+    #[inline]
+    pub fn set_frontFace(&mut self, val: DkFrontFace) {
+        self.set_bits(9, 1, val as u32);
+    }
+    #[inline]
+    pub fn set_provokingVertex(&mut self, val: DkProvokingVertex) {
+        self.set_bits(10, 1, val as u32);
+    }
+    #[inline]
+    pub fn set_polygonSmoothEnableMask(&mut self, val: u32) {
+        self.set_bits(11, 3, val);
+    }
+    #[inline]
+    pub fn set_depthBiasEnableMask(&mut self, val: u32) {
+        self.set_bits(14, 3, val);
+    }
+    #[inline]
+    pub fn rasterizerEnable(&self) -> u32 {
+        self.bits & 1
+    }
+    #[inline]
+    pub fn depthClampEnable(&self) -> u32 {
+        (self.bits >> 1) & 1
+    }
+    #[inline]
+    pub fn fillRectangleEnable(&self) -> u32 {
+        (self.bits >> 2) & 1
+    }
+    #[inline]
+    pub fn polygonModeFront(&self) -> DkPolygonMode {
+        match (self.bits >> 3) & 3 {
+            0 => DkPolygonMode::DkPolygonMode_Point,
+            1 => DkPolygonMode::DkPolygonMode_Line,
+            2 => DkPolygonMode::DkPolygonMode_Fill,
+            _ => DkPolygonMode::DkPolygonMode_Point,
+        }
+    }
+    #[inline]
+    pub fn polygonModeBack(&self) -> DkPolygonMode {
+        match (self.bits >> 5) & 3 {
+            0 => DkPolygonMode::DkPolygonMode_Point,
+            1 => DkPolygonMode::DkPolygonMode_Line,
+            2 => DkPolygonMode::DkPolygonMode_Fill,
+            _ => DkPolygonMode::DkPolygonMode_Point,
+        }
+    }
+    #[inline]
+    pub fn cullMode(&self) -> DkFace {
+        match (self.bits >> 7) & 3 {
+            0 => DkFace::DkFace_None,
+            1 => DkFace::DkFace_Front,
+            2 => DkFace::DkFace_Back,
+            3 => DkFace::DkFace_FrontAndBack,
+            _ => DkFace::DkFace_None,
+        }
+    }
+    #[inline]
+    pub fn frontFace(&self) -> DkFrontFace {
+        match (self.bits >> 9) & 1 {
+            0 => DkFrontFace::DkFrontFace_CW,
+            1 => DkFrontFace::DkFrontFace_CCW,
+            _ => DkFrontFace::DkFrontFace_CW,
+        }
+    }
+    #[inline]
+    pub fn provokingVertex(&self) -> DkProvokingVertex {
+        match (self.bits >> 10) & 1 {
+            0 => DkProvokingVertex::DkProvokingVertex_First,
+            1 => DkProvokingVertex::DkProvokingVertex_Last,
+            _ => DkProvokingVertex::DkProvokingVertex_First,
+        }
+    }
+    #[inline]
+    pub fn polygonSmoothEnableMask(&self) -> u32 {
+        (self.bits >> 11) & 7
+    }
+    #[inline]
+    pub fn depthBiasEnableMask(&self) -> u32 {
+        (self.bits >> 14) & 7
+    }
 }
-unsafe extern "C" {
-    pub fn dkMemBlockGetGpuAddr(obj: DkMemBlock) -> DkGpuAddr;
+
+impl DkMultisampleState {
+    fn set_bits(&mut self, offset: u32, width: u32, val: u32) {
+        let mask = ((1u32 << width) - 1) << offset;
+        self.bits = (self.bits & !mask) | ((val << offset) & mask);
+    }
+    #[inline]
+    pub fn set_mode(&mut self, val: DkMsMode) {
+        self.set_bits(0, 3, val as u32);
+    }
+    #[inline]
+    pub fn set_rasterizerMode(&mut self, val: DkMsMode) {
+        self.set_bits(3, 3, val as u32);
+    }
+    #[inline]
+    pub fn set_alphaToCoverageEnable(&mut self, val: u32) {
+        self.set_bits(6, 1, val);
+    }
+    #[inline]
+    pub fn set_alphaToCoverageDither(&mut self, val: u32) {
+        self.set_bits(7, 1, val);
+    }
+    #[inline]
+    pub fn set_coverageToColorEnable(&mut self, val: u32) {
+        self.set_bits(8, 1, val);
+    }
+    #[inline]
+    pub fn set_coverageToColorOutput(&mut self, val: u32) {
+        self.set_bits(9, 3, val);
+    }
+    #[inline]
+    pub fn set_coverageModulation(&mut self, val: DkCoverageModulation) {
+        self.set_bits(12, 2, val as u32);
+    }
+    #[inline]
+    pub fn mode(&self) -> DkMsMode {
+        match self.bits & 7 {
+            0 => DkMsMode::DkMsMode_1x,
+            1 => DkMsMode::DkMsMode_2x,
+            2 => DkMsMode::DkMsMode_4x,
+            3 => DkMsMode::DkMsMode_8x,
+            _ => DkMsMode::DkMsMode_1x,
+        }
+    }
+    #[inline]
+    pub fn rasterizerMode(&self) -> DkMsMode {
+        match (self.bits >> 3) & 7 {
+            0 => DkMsMode::DkMsMode_1x,
+            1 => DkMsMode::DkMsMode_2x,
+            2 => DkMsMode::DkMsMode_4x,
+            3 => DkMsMode::DkMsMode_8x,
+            _ => DkMsMode::DkMsMode_1x,
+        }
+    }
+    #[inline]
+    pub fn alphaToCoverageEnable(&self) -> u32 {
+        (self.bits >> 6) & 1
+    }
+    #[inline]
+    pub fn alphaToCoverageDither(&self) -> u32 {
+        (self.bits >> 7) & 1
+    }
+    #[inline]
+    pub fn coverageToColorEnable(&self) -> u32 {
+        (self.bits >> 8) & 1
+    }
+    #[inline]
+    pub fn coverageToColorOutput(&self) -> u32 {
+        (self.bits >> 9) & 7
+    }
+    #[inline]
+    pub fn coverageModulation(&self) -> DkCoverageModulation {
+        match (self.bits >> 12) & 3 {
+            0 => DkCoverageModulation::DkCoverageModulation_None,
+            1 => DkCoverageModulation::DkCoverageModulation_Rgb,
+            2 => DkCoverageModulation::DkCoverageModulation_Alpha,
+            3 => DkCoverageModulation::DkCoverageModulation_Rgba,
+            _ => DkCoverageModulation::DkCoverageModulation_None,
+        }
+    }
 }
-unsafe extern "C" {
-    pub fn dkMemBlockGetSize(obj: DkMemBlock) -> u32;
+
+impl DkColorState {
+    fn set_bits(&mut self, offset: u32, width: u32, val: u32) {
+        let mask = ((1u32 << width) - 1) << offset;
+        self.bits = (self.bits & !mask) | ((val << offset) & mask);
+    }
+    #[inline]
+    pub fn set_blendEnableMask(&mut self, val: u32) {
+        self.set_bits(0, 8, val);
+    }
+    #[inline]
+    pub fn blendEnableMask(&self) -> u32 {
+        self.bits & 255
+    }
+    #[inline]
+    pub fn set_logicOp(&mut self, val: DkLogicOp) {
+        self.set_bits(8, 8, val as u32);
+    }
+    #[inline]
+    pub fn set_alphaCompareOp(&mut self, val: DkCompareOp) {
+        self.set_bits(16, 4, val as u32);
+    }
+    pub fn set_blend_enabled(&mut self, id: u32, enabled: bool) {
+        let mask = 1u32 << id;
+        let current = self.blendEnableMask();
+        self.set_blendEnableMask(if enabled { current | mask } else { current & !mask });
+    }
+    #[inline]
+    pub fn logicOp(&self) -> DkLogicOp {
+        match (self.bits >> 8) & 255 {
+            0 => DkLogicOp::DkLogicOp_Clear,
+            1 => DkLogicOp::DkLogicOp_And,
+            2 => DkLogicOp::DkLogicOp_AndReverse,
+            3 => DkLogicOp::DkLogicOp_Copy,
+            4 => DkLogicOp::DkLogicOp_AndInverted,
+            5 => DkLogicOp::DkLogicOp_NoOp,
+            6 => DkLogicOp::DkLogicOp_Xor,
+            7 => DkLogicOp::DkLogicOp_Or,
+            8 => DkLogicOp::DkLogicOp_Nor,
+            9 => DkLogicOp::DkLogicOp_Equivalent,
+            10 => DkLogicOp::DkLogicOp_Invert,
+            11 => DkLogicOp::DkLogicOp_OrReverse,
+            12 => DkLogicOp::DkLogicOp_CopyInverted,
+            13 => DkLogicOp::DkLogicOp_OrInverted,
+            14 => DkLogicOp::DkLogicOp_Nand,
+            15 => DkLogicOp::DkLogicOp_Set,
+            _ => DkLogicOp::DkLogicOp_Clear,
+        }
+    }
+    #[inline]
+    pub fn alphaCompareOp(&self) -> DkCompareOp {
+        match (self.bits >> 16) & 15 {
+            1 => DkCompareOp::DkCompareOp_Never,
+            2 => DkCompareOp::DkCompareOp_Less,
+            3 => DkCompareOp::DkCompareOp_Equal,
+            4 => DkCompareOp::DkCompareOp_Lequal,
+            5 => DkCompareOp::DkCompareOp_Greater,
+            6 => DkCompareOp::DkCompareOp_NotEqual,
+            7 => DkCompareOp::DkCompareOp_Gequal,
+            8 => DkCompareOp::DkCompareOp_Always,
+            _ => DkCompareOp::DkCompareOp_Never,
+        }
+    }
 }
-unsafe extern "C" {
-    pub fn dkMemBlockFlushCpuCache(obj: DkMemBlock, offset: u32, size: u32) -> DkResult;
+
+impl DkBlendState {
+    fn set_bits(&mut self, offset: u32, width: u32, val: u32) {
+        let mask = ((1u32 << width) - 1) << offset;
+        self.bits = (self.bits & !mask) | ((val << offset) & mask);
+    }
+    #[inline]
+    pub fn set_colorBlendOp(&mut self, val: DkBlendOp) {
+        self.set_bits(0, 3, val as u32);
+    }
+    #[inline]
+    pub fn set_srcColorBlendFactor(&mut self, val: DkBlendFactor) {
+        self.set_bits(3, 6, val as u32);
+    }
+    #[inline]
+    pub fn set_dstColorBlendFactor(&mut self, val: DkBlendFactor) {
+        self.set_bits(9, 6, val as u32);
+    }
+    #[inline]
+    pub fn set_alphaBlendOp(&mut self, val: DkBlendOp) {
+        self.set_bits(15, 3, val as u32);
+    }
+    #[inline]
+    pub fn set_srcAlphaBlendFactor(&mut self, val: DkBlendFactor) {
+        self.set_bits(18, 6, val as u32);
+    }
+    #[inline]
+    pub fn set_dstAlphaBlendFactor(&mut self, val: DkBlendFactor) {
+        self.set_bits(24, 6, val as u32);
+    }
+    pub fn set_ops(&mut self, color_op: DkBlendOp, alpha_op: DkBlendOp) {
+        self.set_colorBlendOp(color_op);
+        self.set_alphaBlendOp(alpha_op);
+    }
+    pub fn set_factors(
+        &mut self,
+        src_color: DkBlendFactor,
+        dst_color: DkBlendFactor,
+        src_alpha: DkBlendFactor,
+        dst_alpha: DkBlendFactor,
+    ) {
+        self.set_srcColorBlendFactor(src_color);
+        self.set_dstColorBlendFactor(dst_color);
+        self.set_srcAlphaBlendFactor(src_alpha);
+        self.set_dstAlphaBlendFactor(dst_alpha);
+    }
+    #[inline]
+    pub fn colorBlendOp(&self) -> DkBlendOp {
+        match self.bits & 7 {
+            1 => DkBlendOp::DkBlendOp_Add,
+            2 => DkBlendOp::DkBlendOp_Sub,
+            3 => DkBlendOp::DkBlendOp_RevSub,
+            4 => DkBlendOp::DkBlendOp_Min,
+            5 => DkBlendOp::DkBlendOp_Max,
+            _ => DkBlendOp::DkBlendOp_Add,
+        }
+    }
+    #[inline]
+    pub fn srcColorBlendFactor(&self) -> DkBlendFactor {
+        match (self.bits >> 3) & 63 {
+            1 => DkBlendFactor::DkBlendFactor_Zero,
+            2 => DkBlendFactor::DkBlendFactor_One,
+            3 => DkBlendFactor::DkBlendFactor_SrcColor,
+            4 => DkBlendFactor::DkBlendFactor_InvSrcColor,
+            5 => DkBlendFactor::DkBlendFactor_SrcAlpha,
+            6 => DkBlendFactor::DkBlendFactor_InvSrcAlpha,
+            7 => DkBlendFactor::DkBlendFactor_DstAlpha,
+            8 => DkBlendFactor::DkBlendFactor_InvDstAlpha,
+            9 => DkBlendFactor::DkBlendFactor_DstColor,
+            10 => DkBlendFactor::DkBlendFactor_InvDstColor,
+            11 => DkBlendFactor::DkBlendFactor_SrcAlphaSaturate,
+            16 => DkBlendFactor::DkBlendFactor_Src1Color,
+            17 => DkBlendFactor::DkBlendFactor_InvSrc1Color,
+            18 => DkBlendFactor::DkBlendFactor_Src1Alpha,
+            19 => DkBlendFactor::DkBlendFactor_InvSrc1Alpha,
+            33 => DkBlendFactor::DkBlendFactor_ConstColor,
+            34 => DkBlendFactor::DkBlendFactor_InvConstColor,
+            35 => DkBlendFactor::DkBlendFactor_ConstAlpha,
+            36 => DkBlendFactor::DkBlendFactor_InvConstAlpha,
+            _ => DkBlendFactor::DkBlendFactor_Zero,
+        }
+    }
+    #[inline]
+    pub fn dstColorBlendFactor(&self) -> DkBlendFactor {
+        match (self.bits >> 9) & 63 {
+            1 => DkBlendFactor::DkBlendFactor_Zero,
+            2 => DkBlendFactor::DkBlendFactor_One,
+            3 => DkBlendFactor::DkBlendFactor_SrcColor,
+            4 => DkBlendFactor::DkBlendFactor_InvSrcColor,
+            5 => DkBlendFactor::DkBlendFactor_SrcAlpha,
+            6 => DkBlendFactor::DkBlendFactor_InvSrcAlpha,
+            7 => DkBlendFactor::DkBlendFactor_DstAlpha,
+            8 => DkBlendFactor::DkBlendFactor_InvDstAlpha,
+            9 => DkBlendFactor::DkBlendFactor_DstColor,
+            10 => DkBlendFactor::DkBlendFactor_InvDstColor,
+            11 => DkBlendFactor::DkBlendFactor_SrcAlphaSaturate,
+            16 => DkBlendFactor::DkBlendFactor_Src1Color,
+            17 => DkBlendFactor::DkBlendFactor_InvSrc1Color,
+            18 => DkBlendFactor::DkBlendFactor_Src1Alpha,
+            19 => DkBlendFactor::DkBlendFactor_InvSrc1Alpha,
+            33 => DkBlendFactor::DkBlendFactor_ConstColor,
+            34 => DkBlendFactor::DkBlendFactor_InvConstColor,
+            35 => DkBlendFactor::DkBlendFactor_ConstAlpha,
+            36 => DkBlendFactor::DkBlendFactor_InvConstAlpha,
+            _ => DkBlendFactor::DkBlendFactor_Zero,
+        }
+    }
+    #[inline]
+    pub fn alphaBlendOp(&self) -> DkBlendOp {
+        match (self.bits >> 15) & 7 {
+            1 => DkBlendOp::DkBlendOp_Add,
+            2 => DkBlendOp::DkBlendOp_Sub,
+            3 => DkBlendOp::DkBlendOp_RevSub,
+            4 => DkBlendOp::DkBlendOp_Min,
+            5 => DkBlendOp::DkBlendOp_Max,
+            _ => DkBlendOp::DkBlendOp_Add,
+        }
+    }
+    #[inline]
+    pub fn srcAlphaBlendFactor(&self) -> DkBlendFactor {
+        match (self.bits >> 18) & 63 {
+            1 => DkBlendFactor::DkBlendFactor_Zero,
+            2 => DkBlendFactor::DkBlendFactor_One,
+            3 => DkBlendFactor::DkBlendFactor_SrcColor,
+            4 => DkBlendFactor::DkBlendFactor_InvSrcColor,
+            5 => DkBlendFactor::DkBlendFactor_SrcAlpha,
+            6 => DkBlendFactor::DkBlendFactor_InvSrcAlpha,
+            7 => DkBlendFactor::DkBlendFactor_DstAlpha,
+            8 => DkBlendFactor::DkBlendFactor_InvDstAlpha,
+            9 => DkBlendFactor::DkBlendFactor_DstColor,
+            10 => DkBlendFactor::DkBlendFactor_InvDstColor,
+            11 => DkBlendFactor::DkBlendFactor_SrcAlphaSaturate,
+            16 => DkBlendFactor::DkBlendFactor_Src1Color,
+            17 => DkBlendFactor::DkBlendFactor_InvSrc1Color,
+            18 => DkBlendFactor::DkBlendFactor_Src1Alpha,
+            19 => DkBlendFactor::DkBlendFactor_InvSrc1Alpha,
+            33 => DkBlendFactor::DkBlendFactor_ConstColor,
+            34 => DkBlendFactor::DkBlendFactor_InvConstColor,
+            35 => DkBlendFactor::DkBlendFactor_ConstAlpha,
+            36 => DkBlendFactor::DkBlendFactor_InvConstAlpha,
+            _ => DkBlendFactor::DkBlendFactor_Zero,
+        }
+    }
+    #[inline]
+    pub fn dstAlphaBlendFactor(&self) -> DkBlendFactor {
+        match (self.bits >> 24) & 63 {
+            1 => DkBlendFactor::DkBlendFactor_Zero,
+            2 => DkBlendFactor::DkBlendFactor_One,
+            3 => DkBlendFactor::DkBlendFactor_SrcColor,
+            4 => DkBlendFactor::DkBlendFactor_InvSrcColor,
+            5 => DkBlendFactor::DkBlendFactor_SrcAlpha,
+            6 => DkBlendFactor::DkBlendFactor_InvSrcAlpha,
+            7 => DkBlendFactor::DkBlendFactor_DstAlpha,
+            8 => DkBlendFactor::DkBlendFactor_InvDstAlpha,
+            9 => DkBlendFactor::DkBlendFactor_DstColor,
+            10 => DkBlendFactor::DkBlendFactor_InvDstColor,
+            11 => DkBlendFactor::DkBlendFactor_SrcAlphaSaturate,
+            16 => DkBlendFactor::DkBlendFactor_Src1Color,
+            17 => DkBlendFactor::DkBlendFactor_InvSrc1Color,
+            18 => DkBlendFactor::DkBlendFactor_Src1Alpha,
+            19 => DkBlendFactor::DkBlendFactor_InvSrc1Alpha,
+            33 => DkBlendFactor::DkBlendFactor_ConstColor,
+            34 => DkBlendFactor::DkBlendFactor_InvConstColor,
+            35 => DkBlendFactor::DkBlendFactor_ConstAlpha,
+            36 => DkBlendFactor::DkBlendFactor_InvConstAlpha,
+            _ => DkBlendFactor::DkBlendFactor_Zero,
+        }
+    }
 }
-unsafe extern "C" {
-    pub fn dkFenceWait(obj: *mut DkFence, timeout_ns: i64) -> DkResult;
+
+impl DkDepthStencilState {
+    fn set_bits(&mut self, offset: u32, width: u32, val: u32) {
+        let mask = ((1u64 << width) - 1) << offset;
+        let full = ((self.hi as u64) << 32) | (self.lo as u64);
+        let next = (full & !mask) | ((val as u64) << offset);
+        self.lo = next as u32;
+        self.hi = (next >> 32) as u32;
+    }
+    #[inline]
+    pub fn set_depthTestEnable(&mut self, val: u32) {
+        self.set_bits(0, 1, val);
+    }
+    #[inline]
+    pub fn set_depthWriteEnable(&mut self, val: u32) {
+        self.set_bits(1, 1, val);
+    }
+    #[inline]
+    pub fn set_stencilTestEnable(&mut self, val: u32) {
+        self.set_bits(2, 1, val);
+    }
+    #[inline]
+    pub fn set_depthCompareOp(&mut self, val: DkCompareOp) {
+        self.set_bits(4, 4, val as u32);
+    }
+    #[inline]
+    pub fn set_stencilFrontFailOp(&mut self, val: DkStencilOp) {
+        self.set_bits(32, 4, val as u32);
+    }
+    #[inline]
+    pub fn set_stencilFrontPassOp(&mut self, val: DkStencilOp) {
+        self.set_bits(36, 4, val as u32);
+    }
+    #[inline]
+    pub fn set_stencilFrontDepthFailOp(&mut self, val: DkStencilOp) {
+        self.set_bits(40, 4, val as u32);
+    }
+    #[inline]
+    pub fn set_stencilFrontCompareOp(&mut self, val: DkCompareOp) {
+        self.set_bits(44, 4, val as u32);
+    }
+    #[inline]
+    pub fn set_stencilBackFailOp(&mut self, val: DkStencilOp) {
+        self.set_bits(48, 4, val as u32);
+    }
+    #[inline]
+    pub fn set_stencilBackPassOp(&mut self, val: DkStencilOp) {
+        self.set_bits(52, 4, val as u32);
+    }
+    #[inline]
+    pub fn set_stencilBackDepthFailOp(&mut self, val: DkStencilOp) {
+        self.set_bits(56, 4, val as u32);
+    }
+    #[inline]
+    pub fn set_stencilBackCompareOp(&mut self, val: DkCompareOp) {
+        self.set_bits(60, 4, val as u32);
+    }
+    #[inline]
+    pub fn depthTestEnable(&self) -> u32 {
+        self.lo & 1
+    }
+    #[inline]
+    pub fn depthWriteEnable(&self) -> u32 {
+        (self.lo >> 1) & 1
+    }
+    #[inline]
+    pub fn stencilTestEnable(&self) -> u32 {
+        (self.lo >> 2) & 1
+    }
+    #[inline]
+    pub fn depthCompareOp(&self) -> DkCompareOp {
+        match (self.lo >> 4) & 15 {
+            1 => DkCompareOp::DkCompareOp_Never,
+            2 => DkCompareOp::DkCompareOp_Less,
+            3 => DkCompareOp::DkCompareOp_Equal,
+            4 => DkCompareOp::DkCompareOp_Lequal,
+            5 => DkCompareOp::DkCompareOp_Greater,
+            6 => DkCompareOp::DkCompareOp_NotEqual,
+            7 => DkCompareOp::DkCompareOp_Gequal,
+            8 => DkCompareOp::DkCompareOp_Always,
+            _ => DkCompareOp::DkCompareOp_Never,
+        }
+    }
+    #[inline]
+    pub fn stencilFrontFailOp(&self) -> DkStencilOp {
+        match self.hi & 15 {
+            1 => DkStencilOp::DkStencilOp_Keep,
+            2 => DkStencilOp::DkStencilOp_Zero,
+            3 => DkStencilOp::DkStencilOp_Replace,
+            4 => DkStencilOp::DkStencilOp_Incr,
+            5 => DkStencilOp::DkStencilOp_Decr,
+            6 => DkStencilOp::DkStencilOp_Invert,
+            7 => DkStencilOp::DkStencilOp_IncrWrap,
+            8 => DkStencilOp::DkStencilOp_DecrWrap,
+            _ => DkStencilOp::DkStencilOp_Keep,
+        }
+    }
+    #[inline]
+    pub fn stencilFrontPassOp(&self) -> DkStencilOp {
+        match (self.hi >> 4) & 15 {
+            1 => DkStencilOp::DkStencilOp_Keep,
+            2 => DkStencilOp::DkStencilOp_Zero,
+            3 => DkStencilOp::DkStencilOp_Replace,
+            4 => DkStencilOp::DkStencilOp_Incr,
+            5 => DkStencilOp::DkStencilOp_Decr,
+            6 => DkStencilOp::DkStencilOp_Invert,
+            7 => DkStencilOp::DkStencilOp_IncrWrap,
+            8 => DkStencilOp::DkStencilOp_DecrWrap,
+            _ => DkStencilOp::DkStencilOp_Keep,
+        }
+    }
+    #[inline]
+    pub fn stencilFrontDepthFailOp(&self) -> DkStencilOp {
+        match (self.hi >> 8) & 15 {
+            1 => DkStencilOp::DkStencilOp_Keep,
+            2 => DkStencilOp::DkStencilOp_Zero,
+            3 => DkStencilOp::DkStencilOp_Replace,
+            4 => DkStencilOp::DkStencilOp_Incr,
+            5 => DkStencilOp::DkStencilOp_Decr,
+            6 => DkStencilOp::DkStencilOp_Invert,
+            7 => DkStencilOp::DkStencilOp_IncrWrap,
+            8 => DkStencilOp::DkStencilOp_DecrWrap,
+            _ => DkStencilOp::DkStencilOp_Keep,
+        }
+    }
+    #[inline]
+    pub fn stencilFrontCompareOp(&self) -> DkCompareOp {
+        match (self.hi >> 12) & 15 {
+            1 => DkCompareOp::DkCompareOp_Never,
+            2 => DkCompareOp::DkCompareOp_Less,
+            3 => DkCompareOp::DkCompareOp_Equal,
+            4 => DkCompareOp::DkCompareOp_Lequal,
+            5 => DkCompareOp::DkCompareOp_Greater,
+            6 => DkCompareOp::DkCompareOp_NotEqual,
+            7 => DkCompareOp::DkCompareOp_Gequal,
+            8 => DkCompareOp::DkCompareOp_Always,
+            _ => DkCompareOp::DkCompareOp_Never,
+        }
+    }
+    #[inline]
+    pub fn stencilBackFailOp(&self) -> DkStencilOp {
+        match (self.hi >> 16) & 15 {
+            1 => DkStencilOp::DkStencilOp_Keep,
+            2 => DkStencilOp::DkStencilOp_Zero,
+            3 => DkStencilOp::DkStencilOp_Replace,
+            4 => DkStencilOp::DkStencilOp_Incr,
+            5 => DkStencilOp::DkStencilOp_Decr,
+            6 => DkStencilOp::DkStencilOp_Invert,
+            7 => DkStencilOp::DkStencilOp_IncrWrap,
+            8 => DkStencilOp::DkStencilOp_DecrWrap,
+            _ => DkStencilOp::DkStencilOp_Keep,
+        }
+    }
+    #[inline]
+    pub fn stencilBackPassOp(&self) -> DkStencilOp {
+        match (self.hi >> 20) & 15 {
+            1 => DkStencilOp::DkStencilOp_Keep,
+            2 => DkStencilOp::DkStencilOp_Zero,
+            3 => DkStencilOp::DkStencilOp_Replace,
+            4 => DkStencilOp::DkStencilOp_Incr,
+            5 => DkStencilOp::DkStencilOp_Decr,
+            6 => DkStencilOp::DkStencilOp_Invert,
+            7 => DkStencilOp::DkStencilOp_IncrWrap,
+            8 => DkStencilOp::DkStencilOp_DecrWrap,
+            _ => DkStencilOp::DkStencilOp_Keep,
+        }
+    }
+    #[inline]
+    pub fn stencilBackDepthFailOp(&self) -> DkStencilOp {
+        match (self.hi >> 24) & 15 {
+            1 => DkStencilOp::DkStencilOp_Keep,
+            2 => DkStencilOp::DkStencilOp_Zero,
+            3 => DkStencilOp::DkStencilOp_Replace,
+            4 => DkStencilOp::DkStencilOp_Incr,
+            5 => DkStencilOp::DkStencilOp_Decr,
+            6 => DkStencilOp::DkStencilOp_Invert,
+            7 => DkStencilOp::DkStencilOp_IncrWrap,
+            8 => DkStencilOp::DkStencilOp_DecrWrap,
+            _ => DkStencilOp::DkStencilOp_Keep,
+        }
+    }
+    #[inline]
+    pub fn stencilBackCompareOp(&self) -> DkCompareOp {
+        match (self.hi >> 28) & 15 {
+            1 => DkCompareOp::DkCompareOp_Never,
+            2 => DkCompareOp::DkCompareOp_Less,
+            3 => DkCompareOp::DkCompareOp_Equal,
+            4 => DkCompareOp::DkCompareOp_Lequal,
+            5 => DkCompareOp::DkCompareOp_Greater,
+            6 => DkCompareOp::DkCompareOp_NotEqual,
+            7 => DkCompareOp::DkCompareOp_Gequal,
+            8 => DkCompareOp::DkCompareOp_Always,
+            _ => DkCompareOp::DkCompareOp_Never,
+        }
+    }
 }
-unsafe extern "C" {
-    pub fn dkVariableInitialize(obj: *mut DkVariable, mem: DkMemBlock, offset: u32);
+
+impl DkVtxAttribState {
+    fn set_bits(&mut self, offset: u32, width: u32, val: u32) {
+        let mask = ((1u32 << width) - 1) << offset;
+        self.bits = (self.bits & !mask) | ((val << offset) & mask);
+    }
+    #[inline]
+    pub fn set_bufferId(&mut self, val: u32) {
+        self.set_bits(0, 5, val);
+    }
+    #[inline]
+    pub fn set_isFixed(&mut self, val: u32) {
+        self.set_bits(6, 1, val);
+    }
+    #[inline]
+    pub fn set_offset(&mut self, val: u32) {
+        self.set_bits(7, 14, val);
+    }
+    #[inline]
+    pub fn set_size(&mut self, val: DkVtxAttribSize) {
+        self.set_bits(21, 6, val as u32);
+    }
+    #[inline]
+    pub fn set_type(&mut self, val: DkVtxAttribType) {
+        self.set_bits(27, 3, val as u32);
+    }
+    #[inline]
+    pub fn set_isBgra(&mut self, val: u32) {
+        self.set_bits(31, 1, val);
+    }
+    #[inline]
+    pub fn bufferId(&self) -> u32 {
+        self.bits & 31
+    }
+    #[inline]
+    pub fn isFixed(&self) -> u32 {
+        (self.bits >> 6) & 1
+    }
+    #[inline]
+    pub fn offset(&self) -> u32 {
+        (self.bits >> 7) & 16383
+    }
+    #[inline]
+    pub fn size(&self) -> DkVtxAttribSize {
+        match (self.bits >> 21) & 63 {
+            18 => DkVtxAttribSize::DkVtxAttribSize_1x32,
+            4 => DkVtxAttribSize::DkVtxAttribSize_2x32,
+            2 => DkVtxAttribSize::DkVtxAttribSize_3x32,
+            1 => DkVtxAttribSize::DkVtxAttribSize_4x32,
+            27 => DkVtxAttribSize::DkVtxAttribSize_1x16,
+            15 => DkVtxAttribSize::DkVtxAttribSize_2x16,
+            5 => DkVtxAttribSize::DkVtxAttribSize_3x16,
+            3 => DkVtxAttribSize::DkVtxAttribSize_4x16,
+            29 => DkVtxAttribSize::DkVtxAttribSize_1x8,
+            24 => DkVtxAttribSize::DkVtxAttribSize_2x8,
+            19 => DkVtxAttribSize::DkVtxAttribSize_3x8,
+            10 => DkVtxAttribSize::DkVtxAttribSize_4x8,
+            48 => DkVtxAttribSize::DkVtxAttribSize_10_10_10_2,
+            49 => DkVtxAttribSize::DkVtxAttribSize_11_11_10,
+            _ => DkVtxAttribSize::DkVtxAttribSize_1x32,
+        }
+    }
+    #[inline]
+    pub fn type_(&self) -> DkVtxAttribType {
+        match (self.bits >> 27) & 7 {
+            0 => DkVtxAttribType::DkVtxAttribType_None,
+            1 => DkVtxAttribType::DkVtxAttribType_Snorm,
+            2 => DkVtxAttribType::DkVtxAttribType_Unorm,
+            3 => DkVtxAttribType::DkVtxAttribType_Sint,
+            4 => DkVtxAttribType::DkVtxAttribType_Uint,
+            5 => DkVtxAttribType::DkVtxAttribType_Uscaled,
+            6 => DkVtxAttribType::DkVtxAttribType_Sscaled,
+            7 => DkVtxAttribType::DkVtxAttribType_Float,
+            _ => DkVtxAttribType::DkVtxAttribType_None,
+        }
+    }
+    #[inline]
+    pub fn isBgra(&self) -> u32 {
+        (self.bits >> 31) & 1
+    }
 }
-unsafe extern "C" {
-    pub fn dkVariableRead(obj: *const DkVariable) -> u32;
+
+impl DkColorWriteState {
+    pub fn set_mask(&mut self, id: u32, mask: u32) {
+        let shift = id * 4;
+        self.masks = (self.masks & !(0xfu32 << shift)) | ((mask & 0xf) << shift);
+    }
 }
-unsafe extern "C" {
-    pub fn dkVariableSignal(obj: *const DkVariable, op: DkVarOp, value: u32);
+
+impl Default for DkColorWriteState {
+    fn default() -> Self {
+        Self { masks: u32::MAX }
+    }
 }
-unsafe extern "C" {
-    pub fn dkCmdBufCreate(maker: *const DkCmdBufMaker) -> DkCmdBuf;
+
+impl DkDeviceMaker {
+    pub fn defaults() -> Self {
+        Self {
+            userData: core::ptr::null_mut(),
+            cbDebug: None,
+            cbAlloc: None,
+            cbFree: None,
+            flags: DkDeviceFlags_DepthZeroToOne | DkDeviceFlags_OriginUpperLeft,
+        }
+    }
 }
-unsafe extern "C" {
-    pub fn dkCmdBufDestroy(obj: DkCmdBuf);
+
+impl DkMemBlockMaker {
+    pub fn defaults(device: DkDevice, size: u32) -> Self {
+        Self {
+            device,
+            size,
+            flags: DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached,
+            storage: core::ptr::null_mut(),
+        }
+    }
 }
+
+impl DkCmdBufMaker {
+    pub fn defaults(device: DkDevice) -> Self {
+        Self {
+            device,
+            userData: core::ptr::null_mut(),
+            cbAddMem: None,
+        }
+    }
+}
+
+impl DkQueueMaker {
+    pub fn defaults(device: DkDevice) -> Self {
+        Self {
+            device,
+            flags: DkQueueFlags_Graphics | DkQueueFlags_Compute | DkQueueFlags_MediumPrio | DkQueueFlags_EnableZcull,
+            commandMemorySize: DK_QUEUE_MIN_CMDMEM_SIZE,
+            flushThreshold: DK_QUEUE_MIN_CMDMEM_SIZE / 8,
+            perWarpScratchMemorySize: 4 * DK_PER_WARP_SCRATCH_MEM_ALIGNMENT,
+            maxConcurrentComputeJobs: DK_DEFAULT_MAX_COMPUTE_CONCURRENT_JOBS,
+        }
+    }
+}
+
+impl DkShaderMaker {
+    pub fn defaults(code_mem: DkMemBlock, code_offset: u32) -> Self {
+        Self {
+            codeMem: code_mem,
+            control: core::ptr::null(),
+            codeOffset: code_offset,
+            programId: 0,
+        }
+    }
+}
+
+impl DkImageLayoutMaker {
+    pub fn defaults(device: DkDevice) -> Self {
+        Self {
+            device,
+            type_: DkImageType::DkImageType_2D,
+            flags: 0,
+            format: DkImageFormat::DkImageFormat_None,
+            msMode: DkMsMode::DkMsMode_1x,
+            dimensions: [0; 3],
+            mipLevels: 1,
+            stride: DkImageLayoutStride { pitchStride: 0 },
+        }
+    }
+}
+
+impl DkImageView {
+    pub fn defaults(image: *const DkImage) -> Self {
+        Self {
+            pImage: image,
+            type_: DkImageType::DkImageType_None,
+            format: DkImageFormat::DkImageFormat_None,
+            swizzle: [
+                DkImageSwizzle::DkImageSwizzle_Red,
+                DkImageSwizzle::DkImageSwizzle_Green,
+                DkImageSwizzle::DkImageSwizzle_Blue,
+                DkImageSwizzle::DkImageSwizzle_Alpha,
+            ],
+            dsSource: DkDsSource::DkDsSource_Depth,
+            layerOffset: 0,
+            layerCount: 0,
+            mipLevelOffset: 0,
+            mipLevelCount: 0,
+        }
+    }
+}
+
+impl DkSwapchainMaker {
+    pub fn defaults(
+        device: DkDevice,
+        native_window: *mut c_void,
+        images: *const *const DkImage,
+        num_images: u32,
+    ) -> Self {
+        Self {
+            device,
+            nativeWindow: native_window,
+            pImages: images,
+            numImages: num_images,
+        }
+    }
+}
+
+impl Default for DkSampler {
+    fn default() -> Self {
+        Self {
+            minFilter: DkFilter::DkFilter_Nearest,
+            magFilter: DkFilter::DkFilter_Nearest,
+            mipFilter: DkMipFilter::DkMipFilter_None,
+            wrapMode: [DkWrapMode::DkWrapMode_Repeat; 3],
+            lodClampMin: 0.0,
+            lodClampMax: 1000.0,
+            lodBias: 0.0,
+            lodSnap: 0.0,
+            compareEnable: false,
+            compareOp: DkCompareOp::DkCompareOp_Less,
+            borderColor: [DkBorderColor { value_ui: 0 }; 4],
+            maxAnisotropy: 1.0,
+            reductionMode: DkSamplerReduction::DkSamplerReduction_WeightedAverage,
+        }
+    }
+}
+
+impl Default for DkRasterizerState {
+    fn default() -> Self {
+        let mut s = Self { bits: 0 };
+        s.set_rasterizerEnable(1);
+        s.set_depthClampEnable(0);
+        s.set_fillRectangleEnable(0);
+        s.set_polygonModeFront(DkPolygonMode::DkPolygonMode_Fill);
+        s.set_polygonModeBack(DkPolygonMode::DkPolygonMode_Fill);
+        s.set_cullMode(DkFace::DkFace_Back);
+        s.set_frontFace(DkFrontFace::DkFrontFace_CCW);
+        s.set_provokingVertex(DkProvokingVertex::DkProvokingVertex_Last);
+        s.set_polygonSmoothEnableMask(0);
+        s.set_depthBiasEnableMask(0);
+        s
+    }
+}
+
+impl Default for DkMultisampleState {
+    fn default() -> Self {
+        let mut s = Self {
+            bits: 0,
+            sampleLocations: [0x8888_8888; 4],
+        };
+        s.set_mode(DkMsMode::DkMsMode_1x);
+        s.set_rasterizerMode(DkMsMode::DkMsMode_1x);
+        s.set_alphaToCoverageEnable(0);
+        s.set_alphaToCoverageDither(1);
+        s.set_coverageToColorEnable(0);
+        s.set_coverageToColorOutput(0);
+        s.set_coverageModulation(DkCoverageModulation::DkCoverageModulation_None);
+        s
+    }
+}
+
+impl Default for DkColorState {
+    fn default() -> Self {
+        let mut s = Self { bits: 0 };
+        s.set_blendEnableMask(0);
+        s.set_logicOp(DkLogicOp::DkLogicOp_Copy);
+        s.set_alphaCompareOp(DkCompareOp::DkCompareOp_Always);
+        s
+    }
+}
+
+impl Default for DkBlendState {
+    fn default() -> Self {
+        let mut s = Self { bits: 0 };
+        s.set_colorBlendOp(DkBlendOp::DkBlendOp_Add);
+        s.set_srcColorBlendFactor(DkBlendFactor::DkBlendFactor_SrcAlpha);
+        s.set_dstColorBlendFactor(DkBlendFactor::DkBlendFactor_InvSrcAlpha);
+        s.set_alphaBlendOp(DkBlendOp::DkBlendOp_Add);
+        s.set_srcAlphaBlendFactor(DkBlendFactor::DkBlendFactor_One);
+        s.set_dstAlphaBlendFactor(DkBlendFactor::DkBlendFactor_Zero);
+        s
+    }
+}
+
+impl Default for DkDepthStencilState {
+    fn default() -> Self {
+        let mut s = Self { lo: 0, hi: 0 };
+        s.set_depthTestEnable(1);
+        s.set_depthWriteEnable(1);
+        s.set_stencilTestEnable(0);
+        s.set_depthCompareOp(DkCompareOp::DkCompareOp_Less);
+        s.set_stencilFrontFailOp(DkStencilOp::DkStencilOp_Keep);
+        s.set_stencilFrontPassOp(DkStencilOp::DkStencilOp_Replace);
+        s.set_stencilFrontDepthFailOp(DkStencilOp::DkStencilOp_Keep);
+        s.set_stencilFrontCompareOp(DkCompareOp::DkCompareOp_Always);
+        s.set_stencilBackFailOp(DkStencilOp::DkStencilOp_Keep);
+        s.set_stencilBackPassOp(DkStencilOp::DkStencilOp_Replace);
+        s.set_stencilBackDepthFailOp(DkStencilOp::DkStencilOp_Keep);
+        s.set_stencilBackCompareOp(DkCompareOp::DkCompareOp_Always);
+        s
+    }
+}
+
+impl DkCopyBuf {
+    pub fn from_texel_layout(
+        format: wgpu_types::TextureFormat,
+        layout: wgpu_types::TexelCopyBufferLayout,
+        width: u32,
+        height: u32,
+        stencil_only: bool,
+        addr: DkGpuAddr,
+    ) -> Self {
+        let (bw, bh) = format.block_dimensions();
+        let aspect = if stencil_only {
+            wgpu_types::TextureAspect::StencilOnly
+        } else {
+            wgpu_types::TextureAspect::All
+        };
+        let mem_block = u64::from(format.block_copy_size(Some(aspect)).unwrap_or(4));
+        let row = layout
+            .bytes_per_row
+            .map_or_else(|| u64::from(width.div_ceil(bw)) * mem_block, u64::from);
+        let rows = layout
+            .rows_per_image
+            .map_or_else(|| u64::from(height.div_ceil(bh)), u64::from);
+        Self {
+            addr,
+            rowLength: row as u32,
+            imageHeight: (row * rows) as u32,
+        }
+    }
+}
+
 unsafe extern "C" {
     pub fn dkCmdBufAddMemory(obj: DkCmdBuf, mem: DkMemBlock, offset: u32, size: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufFinishList(obj: DkCmdBuf) -> DkCmdList;
-}
-unsafe extern "C" {
-    pub fn dkCmdBufClear(obj: DkCmdBuf);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBeginCaptureCmds(obj: DkCmdBuf, storage: *mut u32, max_words: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufEndCaptureCmds(obj: DkCmdBuf) -> u32;
-}
-unsafe extern "C" {
-    pub fn dkCmdBufReplayCmds(obj: DkCmdBuf, words: *const u32, num_words: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufCallList(obj: DkCmdBuf, list: DkCmdList);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufWaitFence(obj: DkCmdBuf, fence: *mut DkFence);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSignalFence(obj: DkCmdBuf, fence: *mut DkFence, flush: bool);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufWaitVariable(obj: DkCmdBuf, var: *const DkVariable, op: DkVarCompareOp, value: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSignalVariable(obj: DkCmdBuf, var: *const DkVariable, op: DkVarOp, value: u32, pos: DkPipelinePos);
-}
-unsafe extern "C" {
     pub fn dkCmdBufBarrier(obj: DkCmdBuf, mode: DkBarrier, invalidateFlags: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindShaders(obj: DkCmdBuf, stageMask: u32, shaders: *const *const DkShader, numShaders: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindUniformBuffers(
-        obj: DkCmdBuf,
-        stage: DkStage,
-        firstId: u32,
-        buffers: *const DkBufExtents,
-        numBuffers: u32,
-    );
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindStorageBuffers(
-        obj: DkCmdBuf,
-        stage: DkStage,
-        firstId: u32,
-        buffers: *const DkBufExtents,
-        numBuffers: u32,
-    );
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindTextures(
-        obj: DkCmdBuf,
-        stage: DkStage,
-        firstId: u32,
-        handles: *const DkResHandle,
-        numHandles: u32,
-    );
-}
-unsafe extern "C" {
+    pub fn dkCmdBufBindBlendStates(obj: DkCmdBuf, firstId: u32, states: *const DkBlendState, numStates: u32);
+    pub fn dkCmdBufBindColorState(obj: DkCmdBuf, state: *const DkColorState);
+    pub fn dkCmdBufBindColorWriteState(obj: DkCmdBuf, state: *const DkColorWriteState);
+    pub fn dkCmdBufBindDepthStencilState(obj: DkCmdBuf, state: *const DkDepthStencilState);
+    pub fn dkCmdBufBindIdxBuffer(obj: DkCmdBuf, format: DkIdxFormat, address: DkGpuAddr);
+    pub fn dkCmdBufBindImageDescriptorSet(obj: DkCmdBuf, setAddr: DkGpuAddr, numDescriptors: u32);
     pub fn dkCmdBufBindImages(
         obj: DkCmdBuf,
         stage: DkStage,
@@ -3261,129 +1804,42 @@ unsafe extern "C" {
         handles: *const DkResHandle,
         numHandles: u32,
     );
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindImageDescriptorSet(obj: DkCmdBuf, setAddr: DkGpuAddr, numDescriptors: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindSamplerDescriptorSet(obj: DkCmdBuf, setAddr: DkGpuAddr, numDescriptors: u32);
-}
-unsafe extern "C" {
+    pub fn dkCmdBufBindMultisampleState(obj: DkCmdBuf, state: *const DkMultisampleState);
+    pub fn dkCmdBufBindRasterizerState(obj: DkCmdBuf, state: *const DkRasterizerState);
     pub fn dkCmdBufBindRenderTargets(
         obj: DkCmdBuf,
         colorTargets: *const *const DkImageView,
         numColorTargets: u32,
         depthTarget: *const DkImageView,
     );
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindRasterizerState(obj: DkCmdBuf, state: *const DkRasterizerState);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindMultisampleState(obj: DkCmdBuf, state: *const DkMultisampleState);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindColorState(obj: DkCmdBuf, state: *const DkColorState);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindColorWriteState(obj: DkCmdBuf, state: *const DkColorWriteState);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindBlendStates(obj: DkCmdBuf, firstId: u32, states: *const DkBlendState, numStates: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindDepthStencilState(obj: DkCmdBuf, state: *const DkDepthStencilState);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindVtxAttribState(obj: DkCmdBuf, attribs: *const DkVtxAttribState, numAttribs: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindVtxBufferState(obj: DkCmdBuf, buffers: *const DkVtxBufferState, numBuffers: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindVtxBuffers(obj: DkCmdBuf, firstId: u32, buffers: *const DkBufExtents, numBuffers: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBindIdxBuffer(obj: DkCmdBuf, format: DkIdxFormat, address: DkGpuAddr);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetViewports(obj: DkCmdBuf, firstId: u32, viewports: *const DkViewport, numViewports: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetViewportSwizzles(
+    pub fn dkCmdBufBindSamplerDescriptorSet(obj: DkCmdBuf, setAddr: DkGpuAddr, numDescriptors: u32);
+    pub fn dkCmdBufBindShaders(obj: DkCmdBuf, stageMask: u32, shaders: *const *const DkShader, numShaders: u32);
+    pub fn dkCmdBufBindStorageBuffers(
         obj: DkCmdBuf,
+        stage: DkStage,
         firstId: u32,
-        swizzles: *const DkViewportSwizzle,
-        numSwizzles: u32,
+        buffers: *const DkBufExtents,
+        numBuffers: u32,
     );
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetSubpixelPrecisionBias(obj: DkCmdBuf, xbits: u32, ybits: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetScissors(obj: DkCmdBuf, firstId: u32, scissors: *const DkScissor, numScissors: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetDepthBias(obj: DkCmdBuf, constantFactor: f32, clamp: f32, slopeFactor: f32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetPointSize(obj: DkCmdBuf, size: f32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetLineWidth(obj: DkCmdBuf, width: f32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetLineStipple(obj: DkCmdBuf, enable: bool, factor: u32, pattern: u16);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetPolygonStipple(obj: DkCmdBuf, pattern: *const u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetConservativeRasterEnable(obj: DkCmdBuf, enable: bool);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetConservativeRasterDilate(obj: DkCmdBuf, dilate: f32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetSampleMask(obj: DkCmdBuf, mask: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetCoverageModulationTable(obj: DkCmdBuf, table: *const f32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetDepthBounds(obj: DkCmdBuf, enable: bool, near: f32, far: f32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetAlphaRef(obj: DkCmdBuf, ref_: f32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetBlendConst(obj: DkCmdBuf, red: f32, green: f32, blue: f32, alpha: f32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetStencil(obj: DkCmdBuf, face: DkFace, mask: u8, funcRef: u8, funcMask: u8);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetPrimitiveRestart(obj: DkCmdBuf, enable: bool, index: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetPatchSize(obj: DkCmdBuf, size: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetTessOuterLevels(obj: DkCmdBuf, level0: f32, level1: f32, level2: f32, level3: f32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetTessInnerLevels(obj: DkCmdBuf, level0: f32, level1: f32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufSetTileSize(obj: DkCmdBuf, width: u32, height: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufTiledCacheOp(obj: DkCmdBuf, op: DkTiledCacheOp);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufClearColor(obj: DkCmdBuf, targetId: u32, clearMask: u32, clearData: *const ::core::ffi::c_void);
-}
-unsafe extern "C" {
+    pub fn dkCmdBufBindTextures(
+        obj: DkCmdBuf,
+        stage: DkStage,
+        firstId: u32,
+        handles: *const DkResHandle,
+        numHandles: u32,
+    );
+    pub fn dkCmdBufBindUniformBuffers(
+        obj: DkCmdBuf,
+        stage: DkStage,
+        firstId: u32,
+        buffers: *const DkBufExtents,
+        numBuffers: u32,
+    );
+    pub fn dkCmdBufBindVtxAttribState(obj: DkCmdBuf, attribs: *const DkVtxAttribState, numAttribs: u32);
+    pub fn dkCmdBufBindVtxBufferState(obj: DkCmdBuf, buffers: *const DkVtxBufferState, numBuffers: u32);
+    pub fn dkCmdBufBindVtxBuffers(obj: DkCmdBuf, firstId: u32, buffers: *const DkBufExtents, numBuffers: u32);
+    pub fn dkCmdBufClear(obj: DkCmdBuf);
+    pub fn dkCmdBufClearColor(obj: DkCmdBuf, targetId: u32, clearMask: u32, clearData: *const c_void);
     pub fn dkCmdBufClearDepthStencil(
         obj: DkCmdBuf,
         clearDepth: bool,
@@ -3391,17 +1847,33 @@ unsafe extern "C" {
         stencilMask: u8,
         stencilValue: u8,
     );
-}
-unsafe extern "C" {
-    pub fn dkCmdBufDiscardColor(obj: DkCmdBuf, targetId: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufDiscardDepthStencil(obj: DkCmdBuf);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufResolveDepthValues(obj: DkCmdBuf);
-}
-unsafe extern "C" {
+    pub fn dkCmdBufCopyBuffer(obj: DkCmdBuf, srcAddr: DkGpuAddr, dstAddr: DkGpuAddr, size: u32);
+    pub fn dkCmdBufCopyBufferToImage(
+        obj: DkCmdBuf,
+        src: *const DkCopyBuf,
+        dstView: *const DkImageView,
+        dstRect: *const DkImageRect,
+        flags: u32,
+    );
+    pub fn dkCmdBufCopyImage(
+        obj: DkCmdBuf,
+        srcView: *const DkImageView,
+        srcRect: *const DkImageRect,
+        dstView: *const DkImageView,
+        dstRect: *const DkImageRect,
+        flags: u32,
+    );
+    pub fn dkCmdBufCopyImageToBuffer(
+        obj: DkCmdBuf,
+        srcView: *const DkImageView,
+        srcRect: *const DkImageRect,
+        dst: *const DkCopyBuf,
+        flags: u32,
+    );
+    pub fn dkCmdBufCreate(maker: *const DkCmdBufMaker) -> DkCmdBuf;
+    pub fn dkCmdBufDestroy(obj: DkCmdBuf);
+    pub fn dkCmdBufDispatchCompute(obj: DkCmdBuf, numGroupsX: u32, numGroupsY: u32, numGroupsZ: u32);
+    pub fn dkCmdBufDispatchComputeIndirect(obj: DkCmdBuf, indirect: DkGpuAddr);
     pub fn dkCmdBufDraw(
         obj: DkCmdBuf,
         prim: DkPrimitive,
@@ -3410,11 +1882,6 @@ unsafe extern "C" {
         firstVertex: u32,
         firstInstance: u32,
     );
-}
-unsafe extern "C" {
-    pub fn dkCmdBufDrawIndirect(obj: DkCmdBuf, prim: DkPrimitive, indirect: DkGpuAddr);
-}
-unsafe extern "C" {
     pub fn dkCmdBufDrawIndexed(
         obj: DkCmdBuf,
         prim: DkPrimitive,
@@ -3424,167 +1891,501 @@ unsafe extern "C" {
         vertexOffset: i32,
         firstInstance: u32,
     );
-}
-unsafe extern "C" {
     pub fn dkCmdBufDrawIndexedIndirect(obj: DkCmdBuf, prim: DkPrimitive, indirect: DkGpuAddr);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufDispatchCompute(obj: DkCmdBuf, numGroupsX: u32, numGroupsY: u32, numGroupsZ: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufDispatchComputeIndirect(obj: DkCmdBuf, indirect: DkGpuAddr);
-}
-unsafe extern "C" {
+    pub fn dkCmdBufDrawIndirect(obj: DkCmdBuf, prim: DkPrimitive, indirect: DkGpuAddr);
+    pub fn dkCmdBufFinishList(obj: DkCmdBuf) -> DkCmdList;
     pub fn dkCmdBufPushConstants(
         obj: DkCmdBuf,
         uboAddr: DkGpuAddr,
         uboSize: u32,
         offset: u32,
         size: u32,
-        data: *const ::core::ffi::c_void,
+        data: *const c_void,
     );
-}
-unsafe extern "C" {
-    pub fn dkCmdBufPushData(obj: DkCmdBuf, addr: DkGpuAddr, data: *const ::core::ffi::c_void, size: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufCopyBuffer(obj: DkCmdBuf, srcAddr: DkGpuAddr, dstAddr: DkGpuAddr, size: u32);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufCopyImage(
-        obj: DkCmdBuf,
-        srcView: *const DkImageView,
-        srcRect: *const DkImageRect,
-        dstView: *const DkImageView,
-        dstRect: *const DkImageRect,
-        flags: u32,
-    );
-}
-unsafe extern "C" {
-    pub fn dkCmdBufBlitImage(
-        obj: DkCmdBuf,
-        srcView: *const DkImageView,
-        srcRect: *const DkImageRect,
-        dstView: *const DkImageView,
-        dstRect: *const DkImageRect,
-        flags: u32,
-        factor: u32,
-    );
-}
-unsafe extern "C" {
     pub fn dkCmdBufResolveImage(obj: DkCmdBuf, srcView: *const DkImageView, dstView: *const DkImageView);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufCopyBufferToImage(
-        obj: DkCmdBuf,
-        src: *const DkCopyBuf,
-        dstView: *const DkImageView,
-        dstRect: *const DkImageRect,
-        flags: u32,
-    );
-}
-unsafe extern "C" {
-    pub fn dkCmdBufCopyImageToBuffer(
-        obj: DkCmdBuf,
-        srcView: *const DkImageView,
-        srcRect: *const DkImageRect,
-        dst: *const DkCopyBuf,
-        flags: u32,
-    );
-}
-unsafe extern "C" {
-    pub fn dkCmdBufReportCounter(obj: DkCmdBuf, type_: DkCounter, addr: DkGpuAddr);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufReportValue(obj: DkCmdBuf, value: u32, addr: DkGpuAddr);
-}
-unsafe extern "C" {
-    pub fn dkCmdBufResetCounter(obj: DkCmdBuf, type_: DkCounter);
-}
-unsafe extern "C" {
-    pub fn dkQueueCreate(maker: *const DkQueueMaker) -> DkQueue;
-}
-unsafe extern "C" {
-    pub fn dkQueueDestroy(obj: DkQueue);
-}
-unsafe extern "C" {
-    pub fn dkQueueIsInErrorState(obj: DkQueue) -> bool;
-}
-unsafe extern "C" {
-    pub fn dkQueueWaitFence(obj: DkQueue, fence: *mut DkFence);
-}
-unsafe extern "C" {
-    pub fn dkQueueSignalFence(obj: DkQueue, fence: *mut DkFence, flush: bool);
-}
-unsafe extern "C" {
-    pub fn dkQueueSubmitCommands(obj: DkQueue, cmds: DkCmdList);
-}
-unsafe extern "C" {
-    pub fn dkQueueFlush(obj: DkQueue);
-}
-unsafe extern "C" {
-    pub fn dkQueueWaitIdle(obj: DkQueue);
-}
-unsafe extern "C" {
-    pub fn dkQueueAcquireImage(obj: DkQueue, swapchain: DkSwapchain) -> ::core::ffi::c_int;
-}
-unsafe extern "C" {
-    pub fn dkQueuePresentImage(obj: DkQueue, swapchain: DkSwapchain, imageSlot: ::core::ffi::c_int);
-}
-unsafe extern "C" {
-    pub fn dkShaderInitialize(obj: *mut DkShader, maker: *const DkShaderMaker);
-}
-unsafe extern "C" {
-    pub fn dkShaderIsValid(obj: *const DkShader) -> bool;
-}
-unsafe extern "C" {
-    pub fn dkShaderGetStage(obj: *const DkShader) -> DkStage;
-}
-unsafe extern "C" {
-    pub fn dkImageLayoutInitialize(obj: *mut DkImageLayout, maker: *const DkImageLayoutMaker);
-}
-unsafe extern "C" {
-    pub fn dkImageLayoutGetSize(obj: *const DkImageLayout) -> u64;
-}
-unsafe extern "C" {
-    pub fn dkImageLayoutGetAlignment(obj: *const DkImageLayout) -> u32;
-}
-unsafe extern "C" {
-    pub fn dkImageInitialize(obj: *mut DkImage, layout: *const DkImageLayout, memBlock: DkMemBlock, offset: u32);
-}
-unsafe extern "C" {
-    pub fn dkImageGetGpuAddr(obj: *const DkImage) -> DkGpuAddr;
-}
-unsafe extern "C" {
+    pub fn dkCmdBufSetBlendConst(obj: DkCmdBuf, red: f32, green: f32, blue: f32, alpha: f32);
+    pub fn dkCmdBufSetDepthBias(obj: DkCmdBuf, constantFactor: f32, clamp: f32, slopeFactor: f32);
+    pub fn dkCmdBufSetPrimitiveRestart(obj: DkCmdBuf, enable: bool, index: u32);
+    pub fn dkCmdBufSetSampleMask(obj: DkCmdBuf, mask: u32);
+    pub fn dkCmdBufSetScissors(obj: DkCmdBuf, firstId: u32, scissors: *const DkScissor, numScissors: u32);
+    pub fn dkCmdBufSetStencil(obj: DkCmdBuf, face: DkFace, mask: u8, funcRef: u8, funcMask: u8);
+    pub fn dkCmdBufSetViewports(obj: DkCmdBuf, firstId: u32, viewports: *const DkViewport, numViewports: u32);
+    pub fn dkDeviceCreate(maker: *const DkDeviceMaker) -> DkDevice;
+    pub fn dkDeviceDestroy(obj: DkDevice);
+    pub fn dkFenceWait(obj: *mut DkFence, timeout_ns: i64) -> DkResult;
     pub fn dkImageDescriptorInitialize(
         obj: *mut DkImageDescriptor,
         view: *const DkImageView,
         usesLoadOrStore: bool,
         decayMS: bool,
     );
-}
-unsafe extern "C" {
+    pub fn dkImageInitialize(obj: *mut DkImage, layout: *const DkImageLayout, memBlock: DkMemBlock, offset: u32);
+    pub fn dkImageLayoutGetAlignment(obj: *const DkImageLayout) -> u32;
+    pub fn dkImageLayoutGetSize(obj: *const DkImageLayout) -> u64;
+    pub fn dkImageLayoutInitialize(obj: *mut DkImageLayout, maker: *const DkImageLayoutMaker);
+    pub fn dkMemBlockCreate(maker: *const DkMemBlockMaker) -> DkMemBlock;
+    pub fn dkMemBlockDestroy(obj: DkMemBlock);
+    pub fn dkMemBlockGetCpuAddr(obj: DkMemBlock) -> *mut c_void;
+    pub fn dkMemBlockGetGpuAddr(obj: DkMemBlock) -> DkGpuAddr;
+    pub fn dkQueueAcquireImage(obj: DkQueue, swapchain: DkSwapchain) -> ::core::ffi::c_int;
+    pub fn dkQueueCreate(maker: *const DkQueueMaker) -> DkQueue;
+    pub fn dkQueueDestroy(obj: DkQueue);
+    pub fn dkQueueFlush(obj: DkQueue);
+    pub fn dkQueuePresentImage(obj: DkQueue, swapchain: DkSwapchain, imageSlot: ::core::ffi::c_int);
+    pub fn dkQueueSignalFence(obj: DkQueue, fence: *mut DkFence, flush: bool);
+    pub fn dkQueueSubmitCommands(obj: DkQueue, cmds: DkCmdList);
+    pub fn dkQueueWaitIdle(obj: DkQueue);
     pub fn dkSamplerDescriptorInitialize(obj: *mut DkSamplerDescriptor, sampler: *const DkSampler);
-}
-unsafe extern "C" {
-    pub fn dkMultisampleStateSetLocations(
-        obj: *mut DkMultisampleState,
-        locations: *const DkSampleLocation,
-        numLocations: u32,
-    );
-}
-unsafe extern "C" {
+    pub fn dkShaderInitialize(obj: *mut DkShader, maker: *const DkShaderMaker);
     pub fn dkSwapchainCreate(maker: *const DkSwapchainMaker) -> DkSwapchain;
-}
-unsafe extern "C" {
     pub fn dkSwapchainDestroy(obj: DkSwapchain);
-}
-unsafe extern "C" {
-    pub fn dkSwapchainAcquireImage(obj: DkSwapchain, imageSlot: *mut ::core::ffi::c_int, fence: *mut DkFence);
-}
-unsafe extern "C" {
-    pub fn dkSwapchainSetCrop(obj: DkSwapchain, left: i32, top: i32, right: i32, bottom: i32);
-}
-unsafe extern "C" {
     pub fn dkSwapchainSetSwapInterval(obj: DkSwapchain, interval: u32);
 }
+
+const _: () = assert!(core::mem::size_of::<DkBlendState>() == 4);
+const _: () = assert!(core::mem::align_of::<DkBlendState>() == 4);
+const _: () = assert!(core::mem::size_of::<DkBufExtents>() == 16);
+const _: () = assert!(core::mem::align_of::<DkBufExtents>() == 8);
+const _: () = assert!(core::mem::offset_of!(DkBufExtents, addr) == 0);
+const _: () = assert!(core::mem::offset_of!(DkBufExtents, size) == 8);
+const _: () = assert!(core::mem::size_of::<DkCmdBufMaker>() == 24);
+const _: () = assert!(core::mem::align_of::<DkCmdBufMaker>() == 8);
+const _: () = assert!(core::mem::offset_of!(DkCmdBufMaker, device) == 0);
+const _: () = assert!(core::mem::offset_of!(DkCmdBufMaker, userData) == 8);
+const _: () = assert!(core::mem::offset_of!(DkCmdBufMaker, cbAddMem) == 16);
+const _: () = assert!(core::mem::size_of::<DkColorState>() == 4);
+const _: () = assert!(core::mem::align_of::<DkColorState>() == 4);
+const _: () = assert!(core::mem::size_of::<DkColorWriteState>() == 4);
+const _: () = assert!(core::mem::align_of::<DkColorWriteState>() == 4);
+const _: () = assert!(core::mem::offset_of!(DkColorWriteState, masks) == 0);
+const _: () = assert!(core::mem::size_of::<DkCopyBuf>() == 16);
+const _: () = assert!(core::mem::align_of::<DkCopyBuf>() == 8);
+const _: () = assert!(core::mem::offset_of!(DkCopyBuf, addr) == 0);
+const _: () = assert!(core::mem::offset_of!(DkCopyBuf, rowLength) == 8);
+const _: () = assert!(core::mem::offset_of!(DkCopyBuf, imageHeight) == 12);
+const _: () = assert!(core::mem::size_of::<DkDepthStencilState>() == 8);
+const _: () = assert!(core::mem::align_of::<DkDepthStencilState>() == 4);
+const _: () = assert!(core::mem::size_of::<DkDeviceMaker>() == 40);
+const _: () = assert!(core::mem::align_of::<DkDeviceMaker>() == 8);
+const _: () = assert!(core::mem::offset_of!(DkDeviceMaker, userData) == 0);
+const _: () = assert!(core::mem::offset_of!(DkDeviceMaker, cbDebug) == 8);
+const _: () = assert!(core::mem::offset_of!(DkDeviceMaker, cbAlloc) == 16);
+const _: () = assert!(core::mem::offset_of!(DkDeviceMaker, cbFree) == 24);
+const _: () = assert!(core::mem::offset_of!(DkDeviceMaker, flags) == 32);
+const _: () = assert!(core::mem::size_of::<DkFence>() == 64);
+const _: () = assert!(core::mem::align_of::<DkFence>() == 8);
+const _: () = assert!(core::mem::size_of::<DkImage>() == 128);
+const _: () = assert!(core::mem::align_of::<DkImage>() == 8);
+const _: () = assert!(core::mem::size_of::<DkImageDescriptor>() == 32);
+const _: () = assert!(core::mem::align_of::<DkImageDescriptor>() == 4);
+const _: () = assert!(core::mem::size_of::<DkImageLayout>() == 128);
+const _: () = assert!(core::mem::align_of::<DkImageLayout>() == 8);
+const _: () = assert!(core::mem::size_of::<DkImageLayoutMaker>() == 48);
+const _: () = assert!(core::mem::align_of::<DkImageLayoutMaker>() == 8);
+const _: () = assert!(core::mem::offset_of!(DkImageLayoutMaker, device) == 0);
+const _: () = assert!(core::mem::offset_of!(DkImageLayoutMaker, type_) == 8);
+const _: () = assert!(core::mem::offset_of!(DkImageLayoutMaker, flags) == 12);
+const _: () = assert!(core::mem::offset_of!(DkImageLayoutMaker, format) == 16);
+const _: () = assert!(core::mem::offset_of!(DkImageLayoutMaker, msMode) == 20);
+const _: () = assert!(core::mem::offset_of!(DkImageLayoutMaker, dimensions) == 24);
+const _: () = assert!(core::mem::offset_of!(DkImageLayoutMaker, mipLevels) == 36);
+const _: () = assert!(core::mem::offset_of!(DkImageLayoutMaker, stride) == 40);
+const _: () = assert!(core::mem::size_of::<DkImageRect>() == 24);
+const _: () = assert!(core::mem::align_of::<DkImageRect>() == 4);
+const _: () = assert!(core::mem::offset_of!(DkImageRect, x) == 0);
+const _: () = assert!(core::mem::offset_of!(DkImageRect, y) == 4);
+const _: () = assert!(core::mem::offset_of!(DkImageRect, z) == 8);
+const _: () = assert!(core::mem::offset_of!(DkImageRect, width) == 12);
+const _: () = assert!(core::mem::offset_of!(DkImageRect, height) == 16);
+const _: () = assert!(core::mem::offset_of!(DkImageRect, depth) == 20);
+const _: () = assert!(core::mem::size_of::<DkImageView>() == 48);
+const _: () = assert!(core::mem::align_of::<DkImageView>() == 8);
+const _: () = assert!(core::mem::offset_of!(DkImageView, pImage) == 0);
+const _: () = assert!(core::mem::offset_of!(DkImageView, type_) == 8);
+const _: () = assert!(core::mem::offset_of!(DkImageView, format) == 12);
+const _: () = assert!(core::mem::offset_of!(DkImageView, swizzle) == 16);
+const _: () = assert!(core::mem::offset_of!(DkImageView, dsSource) == 32);
+const _: () = assert!(core::mem::offset_of!(DkImageView, layerOffset) == 36);
+const _: () = assert!(core::mem::offset_of!(DkImageView, layerCount) == 38);
+const _: () = assert!(core::mem::offset_of!(DkImageView, mipLevelOffset) == 40);
+const _: () = assert!(core::mem::offset_of!(DkImageView, mipLevelCount) == 41);
+const _: () = assert!(core::mem::size_of::<DkMemBlockMaker>() == 24);
+const _: () = assert!(core::mem::align_of::<DkMemBlockMaker>() == 8);
+const _: () = assert!(core::mem::offset_of!(DkMemBlockMaker, device) == 0);
+const _: () = assert!(core::mem::offset_of!(DkMemBlockMaker, size) == 8);
+const _: () = assert!(core::mem::offset_of!(DkMemBlockMaker, flags) == 12);
+const _: () = assert!(core::mem::offset_of!(DkMemBlockMaker, storage) == 16);
+const _: () = assert!(core::mem::size_of::<DkMultisampleState>() == 20);
+const _: () = assert!(core::mem::align_of::<DkMultisampleState>() == 4);
+const _: () = assert!(core::mem::size_of::<DkQueueMaker>() == 32);
+const _: () = assert!(core::mem::align_of::<DkQueueMaker>() == 8);
+const _: () = assert!(core::mem::offset_of!(DkQueueMaker, device) == 0);
+const _: () = assert!(core::mem::offset_of!(DkQueueMaker, flags) == 8);
+const _: () = assert!(core::mem::offset_of!(DkQueueMaker, commandMemorySize) == 12);
+const _: () = assert!(core::mem::offset_of!(DkQueueMaker, flushThreshold) == 16);
+const _: () = assert!(core::mem::offset_of!(DkQueueMaker, perWarpScratchMemorySize) == 20);
+const _: () = assert!(core::mem::offset_of!(DkQueueMaker, maxConcurrentComputeJobs) == 24);
+const _: () = assert!(core::mem::size_of::<DkRasterizerState>() == 4);
+const _: () = assert!(core::mem::align_of::<DkRasterizerState>() == 4);
+const _: () = assert!(core::mem::size_of::<DkSampler>() == 72);
+const _: () = assert!(core::mem::align_of::<DkSampler>() == 4);
+const _: () = assert!(core::mem::offset_of!(DkSampler, minFilter) == 0);
+const _: () = assert!(core::mem::offset_of!(DkSampler, magFilter) == 4);
+const _: () = assert!(core::mem::offset_of!(DkSampler, mipFilter) == 8);
+const _: () = assert!(core::mem::offset_of!(DkSampler, wrapMode) == 12);
+const _: () = assert!(core::mem::offset_of!(DkSampler, lodClampMin) == 24);
+const _: () = assert!(core::mem::offset_of!(DkSampler, lodClampMax) == 28);
+const _: () = assert!(core::mem::offset_of!(DkSampler, lodBias) == 32);
+const _: () = assert!(core::mem::offset_of!(DkSampler, lodSnap) == 36);
+const _: () = assert!(core::mem::offset_of!(DkSampler, compareEnable) == 40);
+const _: () = assert!(core::mem::offset_of!(DkSampler, compareOp) == 44);
+const _: () = assert!(core::mem::offset_of!(DkSampler, borderColor) == 48);
+const _: () = assert!(core::mem::offset_of!(DkSampler, maxAnisotropy) == 64);
+const _: () = assert!(core::mem::offset_of!(DkSampler, reductionMode) == 68);
+const _: () = assert!(core::mem::size_of::<DkSamplerDescriptor>() == 32);
+const _: () = assert!(core::mem::align_of::<DkSamplerDescriptor>() == 4);
+const _: () = assert!(core::mem::size_of::<DkScissor>() == 16);
+const _: () = assert!(core::mem::align_of::<DkScissor>() == 4);
+const _: () = assert!(core::mem::offset_of!(DkScissor, x) == 0);
+const _: () = assert!(core::mem::offset_of!(DkScissor, y) == 4);
+const _: () = assert!(core::mem::offset_of!(DkScissor, width) == 8);
+const _: () = assert!(core::mem::offset_of!(DkScissor, height) == 12);
+const _: () = assert!(core::mem::size_of::<DkShader>() == 128);
+const _: () = assert!(core::mem::align_of::<DkShader>() == 8);
+const _: () = assert!(core::mem::size_of::<DkShaderMaker>() == 24);
+const _: () = assert!(core::mem::align_of::<DkShaderMaker>() == 8);
+const _: () = assert!(core::mem::offset_of!(DkShaderMaker, codeMem) == 0);
+const _: () = assert!(core::mem::offset_of!(DkShaderMaker, control) == 8);
+const _: () = assert!(core::mem::offset_of!(DkShaderMaker, codeOffset) == 16);
+const _: () = assert!(core::mem::offset_of!(DkShaderMaker, programId) == 20);
+const _: () = assert!(core::mem::size_of::<DkSwapchainMaker>() == 32);
+const _: () = assert!(core::mem::align_of::<DkSwapchainMaker>() == 8);
+const _: () = assert!(core::mem::offset_of!(DkSwapchainMaker, device) == 0);
+const _: () = assert!(core::mem::offset_of!(DkSwapchainMaker, nativeWindow) == 8);
+const _: () = assert!(core::mem::offset_of!(DkSwapchainMaker, pImages) == 16);
+const _: () = assert!(core::mem::offset_of!(DkSwapchainMaker, numImages) == 24);
+const _: () = assert!(core::mem::size_of::<DkViewport>() == 24);
+const _: () = assert!(core::mem::align_of::<DkViewport>() == 4);
+const _: () = assert!(core::mem::offset_of!(DkViewport, x) == 0);
+const _: () = assert!(core::mem::offset_of!(DkViewport, y) == 4);
+const _: () = assert!(core::mem::offset_of!(DkViewport, width) == 8);
+const _: () = assert!(core::mem::offset_of!(DkViewport, height) == 12);
+const _: () = assert!(core::mem::offset_of!(DkViewport, near) == 16);
+const _: () = assert!(core::mem::offset_of!(DkViewport, far) == 20);
+const _: () = assert!(core::mem::size_of::<DkVtxAttribState>() == 4);
+const _: () = assert!(core::mem::align_of::<DkVtxAttribState>() == 4);
+const _: () = assert!(core::mem::size_of::<DkVtxBufferState>() == 8);
+const _: () = assert!(core::mem::align_of::<DkVtxBufferState>() == 4);
+const _: () = assert!(core::mem::offset_of!(DkVtxBufferState, stride) == 0);
+const _: () = assert!(core::mem::offset_of!(DkVtxBufferState, divisor) == 4);
+const _: () =
+    assert!(core::mem::offset_of!(DkDepthStencilState, lo) == 0 && core::mem::offset_of!(DkDepthStencilState, hi) == 4);
+const _: () = assert!(DkResult::DkResult_Success as u32 == 0);
+const _: () = assert!(DkResult::DkResult_Fail as u32 == 1);
+const _: () = assert!(DkResult::DkResult_Timeout as u32 == 2);
+const _: () = assert!(DkResult::DkResult_OutOfMemory as u32 == 3);
+const _: () = assert!(DkResult::DkResult_NotImplemented as u32 == 4);
+const _: () = assert!(DkResult::DkResult_MisalignedSize as u32 == 5);
+const _: () = assert!(DkResult::DkResult_MisalignedData as u32 == 6);
+const _: () = assert!(DkResult::DkResult_BadInput as u32 == 7);
+const _: () = assert!(DkResult::DkResult_BadFlags as u32 == 8);
+const _: () = assert!(DkResult::DkResult_BadState as u32 == 9);
+const _: () = assert!(DkStage::DkStage_Vertex as u32 == 0);
+const _: () = assert!(DkStage::DkStage_TessCtrl as u32 == 1);
+const _: () = assert!(DkStage::DkStage_TessEval as u32 == 2);
+const _: () = assert!(DkStage::DkStage_Geometry as u32 == 3);
+const _: () = assert!(DkStage::DkStage_Fragment as u32 == 4);
+const _: () = assert!(DkStage::DkStage_Compute as u32 == 5);
+const _: () = assert!(DkBarrier::DkBarrier_None as u32 == 0);
+const _: () = assert!(DkBarrier::DkBarrier_Tiles as u32 == 1);
+const _: () = assert!(DkBarrier::DkBarrier_Fragments as u32 == 2);
+const _: () = assert!(DkBarrier::DkBarrier_Primitives as u32 == 3);
+const _: () = assert!(DkBarrier::DkBarrier_Full as u32 == 4);
+const _: () = assert!(DkImageType::DkImageType_None as u32 == 0);
+const _: () = assert!(DkImageType::DkImageType_1D as u32 == 1);
+const _: () = assert!(DkImageType::DkImageType_2D as u32 == 2);
+const _: () = assert!(DkImageType::DkImageType_3D as u32 == 3);
+const _: () = assert!(DkImageType::DkImageType_1DArray as u32 == 4);
+const _: () = assert!(DkImageType::DkImageType_2DArray as u32 == 5);
+const _: () = assert!(DkImageType::DkImageType_2DMS as u32 == 6);
+const _: () = assert!(DkImageType::DkImageType_2DMSArray as u32 == 7);
+const _: () = assert!(DkImageType::DkImageType_Rectangle as u32 == 8);
+const _: () = assert!(DkImageType::DkImageType_Cubemap as u32 == 9);
+const _: () = assert!(DkImageType::DkImageType_CubemapArray as u32 == 10);
+const _: () = assert!(DkImageType::DkImageType_Buffer as u32 == 11);
+const _: () = assert!(DkImageFormat::DkImageFormat_None as u32 == 0);
+const _: () = assert!(DkImageFormat::DkImageFormat_R8_Unorm as u32 == 1);
+const _: () = assert!(DkImageFormat::DkImageFormat_R8_Snorm as u32 == 2);
+const _: () = assert!(DkImageFormat::DkImageFormat_R8_Uint as u32 == 3);
+const _: () = assert!(DkImageFormat::DkImageFormat_R8_Sint as u32 == 4);
+const _: () = assert!(DkImageFormat::DkImageFormat_R16_Float as u32 == 5);
+const _: () = assert!(DkImageFormat::DkImageFormat_R16_Unorm as u32 == 6);
+const _: () = assert!(DkImageFormat::DkImageFormat_R16_Snorm as u32 == 7);
+const _: () = assert!(DkImageFormat::DkImageFormat_R16_Uint as u32 == 8);
+const _: () = assert!(DkImageFormat::DkImageFormat_R16_Sint as u32 == 9);
+const _: () = assert!(DkImageFormat::DkImageFormat_R32_Float as u32 == 10);
+const _: () = assert!(DkImageFormat::DkImageFormat_R32_Uint as u32 == 11);
+const _: () = assert!(DkImageFormat::DkImageFormat_R32_Sint as u32 == 12);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG8_Unorm as u32 == 13);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG8_Snorm as u32 == 14);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG8_Uint as u32 == 15);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG8_Sint as u32 == 16);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG16_Float as u32 == 17);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG16_Unorm as u32 == 18);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG16_Snorm as u32 == 19);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG16_Uint as u32 == 20);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG16_Sint as u32 == 21);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG32_Float as u32 == 22);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG32_Uint as u32 == 23);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG32_Sint as u32 == 24);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGB32_Float as u32 == 25);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGB32_Uint as u32 == 26);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGB32_Sint as u32 == 27);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA8_Unorm as u32 == 28);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA8_Snorm as u32 == 29);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA8_Uint as u32 == 30);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA8_Sint as u32 == 31);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA16_Float as u32 == 32);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA16_Unorm as u32 == 33);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA16_Snorm as u32 == 34);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA16_Uint as u32 == 35);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA16_Sint as u32 == 36);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA32_Float as u32 == 37);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA32_Uint as u32 == 38);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA32_Sint as u32 == 39);
+const _: () = assert!(DkImageFormat::DkImageFormat_S8 as u32 == 40);
+const _: () = assert!(DkImageFormat::DkImageFormat_Z16 as u32 == 41);
+const _: () = assert!(DkImageFormat::DkImageFormat_Z24X8 as u32 == 42);
+const _: () = assert!(DkImageFormat::DkImageFormat_ZF32 as u32 == 43);
+const _: () = assert!(DkImageFormat::DkImageFormat_Z24S8 as u32 == 44);
+const _: () = assert!(DkImageFormat::DkImageFormat_ZF32_X24S8 as u32 == 45);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBX8_Unorm_sRGB as u32 == 46);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA8_Unorm_sRGB as u32 == 47);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA4_Unorm as u32 == 48);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGB5_Unorm as u32 == 49);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGB5A1_Unorm as u32 == 50);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGB565_Unorm as u32 == 51);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGB10A2_Unorm as u32 == 52);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGB10A2_Uint as u32 == 53);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG11B10_Float as u32 == 54);
+const _: () = assert!(DkImageFormat::DkImageFormat_E5BGR9_Float as u32 == 55);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGB_BC1 as u32 == 56);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_BC1 as u32 == 57);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_BC2 as u32 == 58);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_BC3 as u32 == 59);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGB_BC1_sRGB as u32 == 60);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_BC1_sRGB as u32 == 61);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_BC2_sRGB as u32 == 62);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_BC3_sRGB as u32 == 63);
+const _: () = assert!(DkImageFormat::DkImageFormat_R_BC4_Unorm as u32 == 64);
+const _: () = assert!(DkImageFormat::DkImageFormat_R_BC4_Snorm as u32 == 65);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG_BC5_Unorm as u32 == 66);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG_BC5_Snorm as u32 == 67);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_BC7_Unorm as u32 == 68);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_BC7_Unorm_sRGB as u32 == 69);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_BC6H_SF16_Float as u32 == 70);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_BC6H_UF16_Float as u32 == 71);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBX8_Unorm as u32 == 72);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBX8_Snorm as u32 == 73);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBX8_Uint as u32 == 74);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBX8_Sint as u32 == 75);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBX16_Float as u32 == 76);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBX16_Unorm as u32 == 77);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBX16_Snorm as u32 == 78);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBX16_Uint as u32 == 79);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBX16_Sint as u32 == 80);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBX32_Float as u32 == 81);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBX32_Uint as u32 == 82);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBX32_Sint as u32 == 83);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_4x4 as u32 == 84);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_5x4 as u32 == 85);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_5x5 as u32 == 86);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_6x5 as u32 == 87);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_6x6 as u32 == 88);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_8x5 as u32 == 89);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_8x6 as u32 == 90);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_8x8 as u32 == 91);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_10x5 as u32 == 92);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_10x6 as u32 == 93);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_10x8 as u32 == 94);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_10x10 as u32 == 95);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_12x10 as u32 == 96);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_12x12 as u32 == 97);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_4x4_sRGB as u32 == 98);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_5x4_sRGB as u32 == 99);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_5x5_sRGB as u32 == 100);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_6x5_sRGB as u32 == 101);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_6x6_sRGB as u32 == 102);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_8x5_sRGB as u32 == 103);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_8x6_sRGB as u32 == 104);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_8x8_sRGB as u32 == 105);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_10x5_sRGB as u32 == 106);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_10x6_sRGB as u32 == 107);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_10x8_sRGB as u32 == 108);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_10x10_sRGB as u32 == 109);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_12x10_sRGB as u32 == 110);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ASTC_12x12_sRGB as u32 == 111);
+const _: () = assert!(DkImageFormat::DkImageFormat_BGR565_Unorm as u32 == 112);
+const _: () = assert!(DkImageFormat::DkImageFormat_BGR5_Unorm as u32 == 113);
+const _: () = assert!(DkImageFormat::DkImageFormat_BGR5A1_Unorm as u32 == 114);
+const _: () = assert!(DkImageFormat::DkImageFormat_A5BGR5_Unorm as u32 == 115);
+const _: () = assert!(DkImageFormat::DkImageFormat_BGRX8_Unorm as u32 == 116);
+const _: () = assert!(DkImageFormat::DkImageFormat_BGRA8_Unorm as u32 == 117);
+const _: () = assert!(DkImageFormat::DkImageFormat_BGRX8_Unorm_sRGB as u32 == 118);
+const _: () = assert!(DkImageFormat::DkImageFormat_BGRA8_Unorm_sRGB as u32 == 119);
+const _: () = assert!(DkImageFormat::DkImageFormat_R_ETC2_Unorm as u32 == 120);
+const _: () = assert!(DkImageFormat::DkImageFormat_R_ETC2_Snorm as u32 == 121);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG_ETC2_Unorm as u32 == 122);
+const _: () = assert!(DkImageFormat::DkImageFormat_RG_ETC2_Snorm as u32 == 123);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGB_ETC2 as u32 == 124);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGB_PTA_ETC2 as u32 == 125);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ETC2 as u32 == 126);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGB_ETC2_sRGB as u32 == 127);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGB_PTA_ETC2_sRGB as u32 == 128);
+const _: () = assert!(DkImageFormat::DkImageFormat_RGBA_ETC2_sRGB as u32 == 129);
+const _: () = assert!(DkImageFormat::DkImageFormat_Count as u32 == 130);
+const _: () = assert!(DkImageSwizzle::DkImageSwizzle_Zero as u32 == 0);
+const _: () = assert!(DkImageSwizzle::DkImageSwizzle_One as u32 == 1);
+const _: () = assert!(DkImageSwizzle::DkImageSwizzle_Red as u32 == 2);
+const _: () = assert!(DkImageSwizzle::DkImageSwizzle_Green as u32 == 3);
+const _: () = assert!(DkImageSwizzle::DkImageSwizzle_Blue as u32 == 4);
+const _: () = assert!(DkImageSwizzle::DkImageSwizzle_Alpha as u32 == 5);
+const _: () = assert!(DkMsMode::DkMsMode_1x as u32 == 0);
+const _: () = assert!(DkMsMode::DkMsMode_2x as u32 == 1);
+const _: () = assert!(DkMsMode::DkMsMode_4x as u32 == 2);
+const _: () = assert!(DkMsMode::DkMsMode_8x as u32 == 3);
+const _: () = assert!(DkDsSource::DkDsSource_Depth as u32 == 0);
+const _: () = assert!(DkDsSource::DkDsSource_Stencil as u32 == 1);
+const _: () = assert!(DkTileSize::DkTileSize_OneGob as u32 == 0);
+const _: () = assert!(DkTileSize::DkTileSize_TwoGobs as u32 == 1);
+const _: () = assert!(DkTileSize::DkTileSize_FourGobs as u32 == 2);
+const _: () = assert!(DkTileSize::DkTileSize_EightGobs as u32 == 3);
+const _: () = assert!(DkTileSize::DkTileSize_SixteenGobs as u32 == 4);
+const _: () = assert!(DkTileSize::DkTileSize_ThirtyTwoGobs as u32 == 5);
+const _: () = assert!(DkFilter::DkFilter_Nearest as u32 == 1);
+const _: () = assert!(DkFilter::DkFilter_Linear as u32 == 2);
+const _: () = assert!(DkMipFilter::DkMipFilter_None as u32 == 1);
+const _: () = assert!(DkMipFilter::DkMipFilter_Nearest as u32 == 2);
+const _: () = assert!(DkMipFilter::DkMipFilter_Linear as u32 == 3);
+const _: () = assert!(DkWrapMode::DkWrapMode_Repeat as u32 == 0);
+const _: () = assert!(DkWrapMode::DkWrapMode_MirroredRepeat as u32 == 1);
+const _: () = assert!(DkWrapMode::DkWrapMode_ClampToEdge as u32 == 2);
+const _: () = assert!(DkWrapMode::DkWrapMode_ClampToBorder as u32 == 3);
+const _: () = assert!(DkWrapMode::DkWrapMode_Clamp as u32 == 4);
+const _: () = assert!(DkWrapMode::DkWrapMode_MirrorClampToEdge as u32 == 5);
+const _: () = assert!(DkWrapMode::DkWrapMode_MirrorClampToBorder as u32 == 6);
+const _: () = assert!(DkWrapMode::DkWrapMode_MirrorClamp as u32 == 7);
+const _: () = assert!(DkCompareOp::DkCompareOp_Never as u32 == 1);
+const _: () = assert!(DkCompareOp::DkCompareOp_Less as u32 == 2);
+const _: () = assert!(DkCompareOp::DkCompareOp_Equal as u32 == 3);
+const _: () = assert!(DkCompareOp::DkCompareOp_Lequal as u32 == 4);
+const _: () = assert!(DkCompareOp::DkCompareOp_Greater as u32 == 5);
+const _: () = assert!(DkCompareOp::DkCompareOp_NotEqual as u32 == 6);
+const _: () = assert!(DkCompareOp::DkCompareOp_Gequal as u32 == 7);
+const _: () = assert!(DkCompareOp::DkCompareOp_Always as u32 == 8);
+const _: () = assert!(DkSamplerReduction::DkSamplerReduction_WeightedAverage as u32 == 0);
+const _: () = assert!(DkSamplerReduction::DkSamplerReduction_Min as u32 == 1);
+const _: () = assert!(DkSamplerReduction::DkSamplerReduction_Max as u32 == 2);
+const _: () = assert!(DkPolygonMode::DkPolygonMode_Point as u32 == 0);
+const _: () = assert!(DkPolygonMode::DkPolygonMode_Line as u32 == 1);
+const _: () = assert!(DkPolygonMode::DkPolygonMode_Fill as u32 == 2);
+const _: () = assert!(DkFace::DkFace_None as u32 == 0);
+const _: () = assert!(DkFace::DkFace_Front as u32 == 1);
+const _: () = assert!(DkFace::DkFace_Back as u32 == 2);
+const _: () = assert!(DkFace::DkFace_FrontAndBack as u32 == 3);
+const _: () = assert!(DkFrontFace::DkFrontFace_CW as u32 == 0);
+const _: () = assert!(DkFrontFace::DkFrontFace_CCW as u32 == 1);
+const _: () = assert!(DkProvokingVertex::DkProvokingVertex_First as u32 == 0);
+const _: () = assert!(DkProvokingVertex::DkProvokingVertex_Last as u32 == 1);
+const _: () = assert!(DkCoverageModulation::DkCoverageModulation_None as u32 == 0);
+const _: () = assert!(DkCoverageModulation::DkCoverageModulation_Rgb as u32 == 1);
+const _: () = assert!(DkCoverageModulation::DkCoverageModulation_Alpha as u32 == 2);
+const _: () = assert!(DkCoverageModulation::DkCoverageModulation_Rgba as u32 == 3);
+const _: () = assert!(DkLogicOp::DkLogicOp_Clear as u32 == 0);
+const _: () = assert!(DkLogicOp::DkLogicOp_And as u32 == 1);
+const _: () = assert!(DkLogicOp::DkLogicOp_AndReverse as u32 == 2);
+const _: () = assert!(DkLogicOp::DkLogicOp_Copy as u32 == 3);
+const _: () = assert!(DkLogicOp::DkLogicOp_AndInverted as u32 == 4);
+const _: () = assert!(DkLogicOp::DkLogicOp_NoOp as u32 == 5);
+const _: () = assert!(DkLogicOp::DkLogicOp_Xor as u32 == 6);
+const _: () = assert!(DkLogicOp::DkLogicOp_Or as u32 == 7);
+const _: () = assert!(DkLogicOp::DkLogicOp_Nor as u32 == 8);
+const _: () = assert!(DkLogicOp::DkLogicOp_Equivalent as u32 == 9);
+const _: () = assert!(DkLogicOp::DkLogicOp_Invert as u32 == 10);
+const _: () = assert!(DkLogicOp::DkLogicOp_OrReverse as u32 == 11);
+const _: () = assert!(DkLogicOp::DkLogicOp_CopyInverted as u32 == 12);
+const _: () = assert!(DkLogicOp::DkLogicOp_OrInverted as u32 == 13);
+const _: () = assert!(DkLogicOp::DkLogicOp_Nand as u32 == 14);
+const _: () = assert!(DkLogicOp::DkLogicOp_Set as u32 == 15);
+const _: () = assert!(DkBlendOp::DkBlendOp_Add as u32 == 1);
+const _: () = assert!(DkBlendOp::DkBlendOp_Sub as u32 == 2);
+const _: () = assert!(DkBlendOp::DkBlendOp_RevSub as u32 == 3);
+const _: () = assert!(DkBlendOp::DkBlendOp_Min as u32 == 4);
+const _: () = assert!(DkBlendOp::DkBlendOp_Max as u32 == 5);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_Zero as u32 == 1);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_One as u32 == 2);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_SrcColor as u32 == 3);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_InvSrcColor as u32 == 4);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_SrcAlpha as u32 == 5);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_InvSrcAlpha as u32 == 6);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_DstAlpha as u32 == 7);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_InvDstAlpha as u32 == 8);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_DstColor as u32 == 9);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_InvDstColor as u32 == 10);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_SrcAlphaSaturate as u32 == 11);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_Src1Color as u32 == 16);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_InvSrc1Color as u32 == 17);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_Src1Alpha as u32 == 18);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_InvSrc1Alpha as u32 == 19);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_ConstColor as u32 == 33);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_InvConstColor as u32 == 34);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_ConstAlpha as u32 == 35);
+const _: () = assert!(DkBlendFactor::DkBlendFactor_InvConstAlpha as u32 == 36);
+const _: () = assert!(DkStencilOp::DkStencilOp_Keep as u32 == 1);
+const _: () = assert!(DkStencilOp::DkStencilOp_Zero as u32 == 2);
+const _: () = assert!(DkStencilOp::DkStencilOp_Replace as u32 == 3);
+const _: () = assert!(DkStencilOp::DkStencilOp_Incr as u32 == 4);
+const _: () = assert!(DkStencilOp::DkStencilOp_Decr as u32 == 5);
+const _: () = assert!(DkStencilOp::DkStencilOp_Invert as u32 == 6);
+const _: () = assert!(DkStencilOp::DkStencilOp_IncrWrap as u32 == 7);
+const _: () = assert!(DkStencilOp::DkStencilOp_DecrWrap as u32 == 8);
+const _: () = assert!(DkVtxAttribSize::DkVtxAttribSize_1x32 as u32 == 18);
+const _: () = assert!(DkVtxAttribSize::DkVtxAttribSize_2x32 as u32 == 4);
+const _: () = assert!(DkVtxAttribSize::DkVtxAttribSize_3x32 as u32 == 2);
+const _: () = assert!(DkVtxAttribSize::DkVtxAttribSize_4x32 as u32 == 1);
+const _: () = assert!(DkVtxAttribSize::DkVtxAttribSize_1x16 as u32 == 27);
+const _: () = assert!(DkVtxAttribSize::DkVtxAttribSize_2x16 as u32 == 15);
+const _: () = assert!(DkVtxAttribSize::DkVtxAttribSize_3x16 as u32 == 5);
+const _: () = assert!(DkVtxAttribSize::DkVtxAttribSize_4x16 as u32 == 3);
+const _: () = assert!(DkVtxAttribSize::DkVtxAttribSize_1x8 as u32 == 29);
+const _: () = assert!(DkVtxAttribSize::DkVtxAttribSize_2x8 as u32 == 24);
+const _: () = assert!(DkVtxAttribSize::DkVtxAttribSize_3x8 as u32 == 19);
+const _: () = assert!(DkVtxAttribSize::DkVtxAttribSize_4x8 as u32 == 10);
+const _: () = assert!(DkVtxAttribSize::DkVtxAttribSize_10_10_10_2 as u32 == 48);
+const _: () = assert!(DkVtxAttribSize::DkVtxAttribSize_11_11_10 as u32 == 49);
+const _: () = assert!(DkVtxAttribType::DkVtxAttribType_None as u32 == 0);
+const _: () = assert!(DkVtxAttribType::DkVtxAttribType_Snorm as u32 == 1);
+const _: () = assert!(DkVtxAttribType::DkVtxAttribType_Unorm as u32 == 2);
+const _: () = assert!(DkVtxAttribType::DkVtxAttribType_Sint as u32 == 3);
+const _: () = assert!(DkVtxAttribType::DkVtxAttribType_Uint as u32 == 4);
+const _: () = assert!(DkVtxAttribType::DkVtxAttribType_Uscaled as u32 == 5);
+const _: () = assert!(DkVtxAttribType::DkVtxAttribType_Sscaled as u32 == 6);
+const _: () = assert!(DkVtxAttribType::DkVtxAttribType_Float as u32 == 7);
+const _: () = assert!(DkPrimitive::DkPrimitive_Points as u32 == 0);
+const _: () = assert!(DkPrimitive::DkPrimitive_Lines as u32 == 1);
+const _: () = assert!(DkPrimitive::DkPrimitive_LineLoop as u32 == 2);
+const _: () = assert!(DkPrimitive::DkPrimitive_LineStrip as u32 == 3);
+const _: () = assert!(DkPrimitive::DkPrimitive_Triangles as u32 == 4);
+const _: () = assert!(DkPrimitive::DkPrimitive_TriangleStrip as u32 == 5);
+const _: () = assert!(DkPrimitive::DkPrimitive_TriangleFan as u32 == 6);
+const _: () = assert!(DkPrimitive::DkPrimitive_Quads as u32 == 7);
+const _: () = assert!(DkPrimitive::DkPrimitive_QuadStrip as u32 == 8);
+const _: () = assert!(DkPrimitive::DkPrimitive_Polygon as u32 == 9);
+const _: () = assert!(DkPrimitive::DkPrimitive_LinesAdjacency as u32 == 10);
+const _: () = assert!(DkPrimitive::DkPrimitive_LineStripAdjacency as u32 == 11);
+const _: () = assert!(DkPrimitive::DkPrimitive_TrianglesAdjacency as u32 == 12);
+const _: () = assert!(DkPrimitive::DkPrimitive_TriangleStripAdjacency as u32 == 13);
+const _: () = assert!(DkPrimitive::DkPrimitive_Patches as u32 == 14);
+const _: () = assert!(DkIdxFormat::DkIdxFormat_Uint8 as u32 == 0);
+const _: () = assert!(DkIdxFormat::DkIdxFormat_Uint16 as u32 == 1);
+const _: () = assert!(DkIdxFormat::DkIdxFormat_Uint32 as u32 == 2);

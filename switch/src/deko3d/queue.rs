@@ -16,9 +16,9 @@ use crate::deko3d::ffi::dkQueuePresentImage;
 use crate::deko3d::ffi::dkQueueSignalFence;
 use crate::deko3d::ffi::dkQueueSubmitCommands;
 use crate::deko3d::ffi::dkQueueWaitIdle;
-use crate::deko3d::shared::FLUSH_ENTRIES;
+use crate::deko3d::ring::FLUSH_ENTRIES;
+use crate::deko3d::ring::RING_BUDGET;
 use crate::deko3d::shared::Pending;
-use crate::deko3d::shared::RING_BUDGET;
 use crate::deko3d::shared::Shared;
 use crate::deko3d::stats;
 use crate::deko3d::surface::Surface;
@@ -42,7 +42,7 @@ impl hal::Queue for Queue {
 
         for cb in command_buffers {
             for &(list, entries) in &cb.lists {
-                if q.in_flight + entries + FLUSH_ENTRIES > RING_BUDGET {
+                if q.exceeds_budget(entries, FLUSH_ENTRIES, RING_BUDGET) {
                     unsafe { dkQueueWaitIdle(queue) };
                     q.idle();
                     stats::RING_WAITS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);

@@ -35,6 +35,8 @@ use crate::deko3d::ffi::DkSwapchain;
 use crate::deko3d::ffi::DkSwapchainMaker;
 use crate::deko3d::ffi::dkCmdBufAddMemory;
 use crate::deko3d::ffi::dkCmdBufBindColorWriteState;
+use crate::deko3d::ffi::dkCmdBufBindRenderTargets;
+use crate::deko3d::ffi::dkCmdBufClearColor;
 use crate::deko3d::ffi::dkCmdBufCreate;
 use crate::deko3d::ffi::dkCmdBufDestroy;
 use crate::deko3d::ffi::dkCmdBufFinishList;
@@ -52,16 +54,9 @@ use crate::deko3d::ffi::dkQueueWaitIdle;
 use crate::deko3d::ffi::dkSwapchainCreate;
 use crate::deko3d::ffi::dkSwapchainDestroy;
 use crate::deko3d::ffi::dkSwapchainSetSwapInterval;
-use crate::deko3d::inline::dkCmdBufBindRenderTarget;
-use crate::deko3d::inline::dkCmdBufClearColorFloat;
-use crate::deko3d::inline::dkCmdBufMakerDefaults;
-use crate::deko3d::inline::dkColorWriteStateDefaults;
-use crate::deko3d::inline::dkImageLayoutMakerDefaults;
-use crate::deko3d::inline::dkImageViewDefaults;
-use crate::deko3d::inline::dkSwapchainMakerDefaults;
 use crate::deko3d::mem_block;
 use crate::deko3d::queue::Fence;
-use crate::deko3d::shared::FLUSH_ENTRIES;
+use crate::deko3d::ring::FLUSH_ENTRIES;
 use crate::deko3d::shared::Shared;
 use crate::deko3d::stats;
 use crate::deko3d::texture::Texture;
@@ -98,8 +93,7 @@ unsafe fn run_once(shared: &Shared, record: impl FnOnce(DkCmdBuf)) {
     }) else {
         return;
     };
-    let mut maker = unsafe { core::mem::zeroed::<DkCmdBufMaker>() };
-    unsafe { dkCmdBufMakerDefaults(&mut maker, shared.device) };
+    let maker = DkCmdBufMaker::defaults(shared.device);
     let cmd = unsafe { dkCmdBufCreate(&maker) };
     if !cmd.is_null() {
         unsafe {
@@ -120,8 +114,7 @@ unsafe fn fill_start(shared: &Shared, images: &[DkImage], extent: wgt::Extent3d)
     unsafe {
         run_once(shared, |cmd| {
             let (width, height) = (extent.width, extent.height);
-            let mut write_all = core::mem::zeroed::<DkColorWriteState>();
-            dkColorWriteStateDefaults(&mut write_all);
+            let write_all = DkColorWriteState::default();
             dkCmdBufBindColorWriteState(cmd, &write_all);
             dkCmdBufSetScissors(
                 cmd,
@@ -135,10 +128,11 @@ unsafe fn fill_start(shared: &Shared, images: &[DkImage], extent: wgt::Extent3d)
                 1,
             );
             for image in images {
-                let mut view = core::mem::zeroed::<DkImageView>();
-                dkImageViewDefaults(&mut view, image);
-                dkCmdBufBindRenderTarget(cmd, &view, ptr::null());
-                dkCmdBufClearColorFloat(cmd, 0, DkColorMask_RGBA, 0.0, 0.0, 0.0, 1.0);
+                let view = DkImageView::defaults(image);
+                let colors = [core::ptr::from_ref(&view)];
+                let clear = [0.0f32, 0.0, 0.0, 1.0];
+                dkCmdBufBindRenderTargets(cmd, colors.as_ptr(), 1, ptr::null());
+                dkCmdBufClearColor(cmd, 0, DkColorMask_RGBA, clear.as_ptr().cast());
             }
         })
     }
@@ -154,12 +148,11 @@ impl hal::Surface for Surface {
         let dk = device.shared.device;
         let format = conv::dk_format(config.format).ok_or(hal::SurfaceError::Other("format"))?;
 
-        let mut maker = unsafe { core::mem::zeroed::<DkImageLayoutMaker>() };
-        unsafe { dkImageLayoutMakerDefaults(&mut maker, dk) };
+        let mut maker = DkImageLayoutMaker::defaults(dk);
         maker.flags = DkImageFlags_UsageRender | DkImageFlags_UsagePresent | DkImageFlags_HwCompression;
         maker.format = format;
         maker.dimensions = [config.extent.width, config.extent.height, 1];
-        let mut layout = unsafe { core::mem::zeroed::<DkImageLayout>() };
+        let mut layout = DkImageLayout::default();
         unsafe { dkImageLayoutInitialize(&mut layout, &maker) };
         let alignment = unsafe { dkImageLayoutGetAlignment(&layout) } as u64;
         let size = align_up(unsafe { dkImageLayoutGetSize(&layout) }, alignment.max(1));
@@ -170,14 +163,13 @@ impl hal::Surface for Surface {
         let memory = unsafe { mem_block(dk, total, DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image) }
             .ok_or(hal::SurfaceError::Device(hal::DeviceError::OutOfMemory))?;
 
-        let mut images = vec![unsafe { core::mem::zeroed::<DkImage>() }; count as usize];
+        let mut images = vec![DkImage::default(); count as usize];
         for (i, image) in images.iter_mut().enumerate() {
             unsafe { dkImageInitialize(image, &layout, memory, (i as u64 * size) as u32) };
         }
         unsafe { fill_start(&device.shared, &images, config.extent) };
         let pointers: Vec<*const DkImage> = images.iter().map(ptr::from_ref).collect();
-        let mut sm = unsafe { core::mem::zeroed::<DkSwapchainMaker>() };
-        unsafe { dkSwapchainMakerDefaults(&mut sm, dk, self.window, pointers.as_ptr(), count) };
+        let sm = DkSwapchainMaker::defaults(dk, self.window, pointers.as_ptr(), count);
         let swapchain = unsafe { dkSwapchainCreate(&sm) };
         if swapchain.is_null() {
             unsafe { dkMemBlockDestroy(memory) };

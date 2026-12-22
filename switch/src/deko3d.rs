@@ -3,22 +3,14 @@
 mod adapter;
 mod buffer;
 mod command;
-mod conv;
+pub mod conv;
 mod device;
+pub mod dksh;
+pub mod ring;
+pub mod slots;
 
-#[allow(
-    dead_code,
-    non_camel_case_types,
-    non_snake_case,
-    non_upper_case_globals,
-    unsafe_op_in_unsafe_fn,
-    unused_qualifications,
-    clippy::all
-)]
 pub mod ffi;
 
-#[allow(non_snake_case, unsafe_op_in_unsafe_fn, unused_qualifications)]
-pub mod inline;
 mod pipeline;
 mod queue;
 mod shared;
@@ -69,24 +61,6 @@ use ffi::DkViewport;
 use ffi::DkVtxAttribSize;
 use ffi::DkVtxAttribType;
 use ffi::DkWrapMode;
-use inline::dkBlendStateDefaults;
-use inline::dkBlendStateSetFactors;
-use inline::dkBlendStateSetOps;
-use inline::dkCmdBufBindStorageBuffer;
-use inline::dkCmdBufBindVtxBuffer;
-use inline::dkCmdBufClearColorFloat;
-use inline::dkCmdBufClearColorSint;
-use inline::dkCmdBufClearColorUint;
-use inline::dkColorStateDefaults;
-use inline::dkColorStateSetBlendEnable;
-use inline::dkColorWriteStateDefaults;
-use inline::dkColorWriteStateSetMask;
-use inline::dkDepthStencilStateDefaults;
-use inline::dkImageViewDefaults;
-use inline::dkMemBlockMakerDefaults;
-use inline::dkMultisampleStateDefaults;
-use inline::dkRasterizerStateDefaults;
-use inline::dkSamplerDefaults;
 use parking_lot::Mutex;
 pub use pipeline::BindGroup;
 pub use pipeline::BindGroupLayout;
@@ -134,7 +108,7 @@ unsafe fn nwindowGetDefault() -> *mut c_void {
 
 const ZEROS_SIZE: u32 = 64 * 1024;
 const COMMAND_MEMORY_SIZE: u32 = 256 * 1024;
-const CODE_MEMORY_SIZE: u32 = 32 << 20;
+pub const CODE_MEMORY_SIZE: u32 = 32 << 20;
 const MAX_IMAGES: u32 = 8192;
 const MAX_SAMPLERS: u32 = 2048;
 const DRIVER_UBO_SIZE: u32 = 256;
@@ -144,8 +118,7 @@ pub(crate) fn align_up(value: u64, alignment: u64) -> u64 {
 }
 
 pub(crate) unsafe fn mem_block(device: DkDevice, size: u32, flags: u32) -> Option<DkMemBlock> {
-    let mut maker = unsafe { core::mem::zeroed::<DkMemBlockMaker>() };
-    unsafe { dkMemBlockMakerDefaults(&mut maker, device, size) };
+    let mut maker = DkMemBlockMaker::defaults(device, size);
     maker.flags = flags;
     stats::BLOCKS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
     let mem_block = unsafe { dkMemBlockCreate(&maker) };

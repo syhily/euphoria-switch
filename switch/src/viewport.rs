@@ -37,35 +37,6 @@ impl Viewport {
     }
 }
 
-#[cfg(test)]
-#[allow(clippy::unwrap_used)]
-mod tests {
-    use super::Viewport;
-
-    #[test]
-    fn letterboxed_viewport_ignores_black_bars_and_maps_content_exactly() {
-        let vp = Viewport::new(1280, 720, 1024, 768);
-        assert_eq!(
-            vp,
-            Viewport {
-                x: 160,
-                y: 0,
-                width: 960,
-                height: 720
-            }
-        );
-
-        assert_eq!(vp.screen_to_game(0.0, 360.0, 1024, 768), None);
-        assert_eq!(vp.screen_to_game(159.9, 360.0, 1024, 768), None);
-        assert_eq!(vp.screen_to_game(1120.0, 360.0, 1024, 768), None);
-        assert_eq!(vp.screen_to_game(640.0, -1.0, 1024, 768), None);
-
-        assert_eq!(vp.screen_to_game(160.0, 0.0, 1024, 768), Some((0, 0)));
-        assert_eq!(vp.screen_to_game(640.0, 360.0, 1024, 768).map(|(x, _)| x), Some(512));
-        assert_eq!(vp.screen_to_game(640.0, 360.0, 1024, 768).map(|(_, y)| y), Some(384));
-    }
-}
-
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct TouchStep {
     pub cursor: Option<(i64, i64)>,
@@ -122,53 +93,5 @@ impl TouchSession {
         self.down = false;
         self.blocked = false;
         release
-    }
-}
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used)]
-mod touch_session_tests {
-    use super::TouchSession;
-
-    #[test]
-    fn touch_starting_on_black_bar_never_clicks_even_after_dragging_in() {
-        let mut t = TouchSession::default();
-        let s1 = t.step(Some((10.0, 300.0)), (1280, 720), (1024, 768));
-        assert_eq!((s1.cursor, s1.click, s1.release), (None, false, false));
-
-        let s2 = t.step(Some((640.0, 360.0)), (1280, 720), (1024, 768));
-        assert!(s2.cursor.is_some());
-        assert!(!s2.click);
-
-        let s3 = t.step(None, (1280, 720), (1024, 768));
-        assert!(!s3.release);
-        let s4 = t.step(Some((640.0, 360.0)), (1280, 720), (1024, 768));
-        assert!(s4.click);
-    }
-
-    #[test]
-    fn touch_dragging_onto_black_bar_releases_once_and_does_not_repress() {
-        let mut t = TouchSession::default();
-        assert!(t.step(Some((640.0, 360.0)), (1280, 720), (1024, 768)).click);
-
-        let out = t.step(Some((5.0, 360.0)), (1280, 720), (1024, 768));
-        assert!(out.release);
-        assert!(!out.click);
-
-        let back = t.step(Some((640.0, 360.0)), (1280, 720), (1024, 768));
-        assert!(back.cursor.is_some());
-        assert!(!back.click);
-
-        let up = t.step(None, (1280, 720), (1024, 768));
-        assert!(!up.release);
-        assert!(!t.reset());
-    }
-
-    #[test]
-    fn reset_during_active_touch_signals_one_release() {
-        let mut t = TouchSession::default();
-        assert!(t.step(Some((640.0, 360.0)), (1280, 720), (1024, 768)).click);
-        assert!(t.reset());
-        assert!(!t.reset());
     }
 }

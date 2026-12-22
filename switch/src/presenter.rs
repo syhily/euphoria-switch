@@ -1,11 +1,11 @@
 mod init;
 use yu_engine::engine::Engine;
-use yu_host::viewport::PointerRectParams;
-use yu_host::viewport::pointer_rect;
 use yu_render::wgpu::GpuContext;
 use yu_render::wgpu::presenter::PresentOverlay;
 use yu_render::wgpu::presenter::WindowPresenter;
 
+use crate::cursor_overlay::CursorGeometry;
+use crate::cursor_overlay::overlay_viewport;
 use crate::gpu::ARROW_BASE_HEIGHT;
 use crate::gpu::ARROW_HOTSPOT_X;
 use crate::gpu::ARROW_HOTSPOT_Y;
@@ -33,6 +33,11 @@ pub struct GpuPresenter {
 impl GpuPresenter {
     pub fn requires_frame_pacing(&self) -> bool {
         self.window.config.present_mode != wgpu::PresentMode::Fifo
+    }
+
+    pub fn needs_resize(&self) -> bool {
+        let (width, height) = NxWindow::size();
+        self.window.config.width != width || self.window.config.height != height
     }
 
     pub fn present(
@@ -69,19 +74,13 @@ impl GpuPresenter {
                     (ARROW_HOTSPOT_X, ARROW_HOTSPOT_Y),
                 )
             };
-            let pointer_height = (out_h as f32 * base_height / 720.0).clamp(20.0, 34.0);
-            let (x, y, w, h) = pointer_rect(PointerRectParams {
-                output_w: out_w,
-                output_h: out_h,
-                game_w: width,
-                game_h: height,
-                cursor,
+            let geometry = CursorGeometry {
                 src_w,
                 src_h,
-                height: pointer_height,
+                base_height,
                 hotspot,
-            });
-            Some((x, y, w, h))
+            };
+            Some(overlay_viewport(geometry, (out_w, out_h), (width, height), cursor))
         } else {
             None
         };

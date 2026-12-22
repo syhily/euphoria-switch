@@ -11,16 +11,6 @@ use crate::deko3d::DkPolygonMode;
 use crate::deko3d::DkVtxAttribSize;
 use crate::deko3d::DkVtxAttribType;
 use crate::deko3d::Resource;
-use crate::deko3d::dkBlendStateDefaults;
-use crate::deko3d::dkBlendStateSetFactors;
-use crate::deko3d::dkBlendStateSetOps;
-use crate::deko3d::dkColorStateDefaults;
-use crate::deko3d::dkColorStateSetBlendEnable;
-use crate::deko3d::dkColorWriteStateDefaults;
-use crate::deko3d::dkColorWriteStateSetMask;
-use crate::deko3d::dkDepthStencilStateDefaults;
-use crate::deko3d::dkMultisampleStateDefaults;
-use crate::deko3d::dkRasterizerStateDefaults;
 use crate::deko3d::ffi::DkBlendState;
 use crate::deko3d::ffi::DkColorState;
 use crate::deko3d::ffi::DkColorWriteState;
@@ -96,8 +86,7 @@ impl Device {
             T::TriangleList => DkPrimitive::DkPrimitive_Triangles,
             T::TriangleStrip => DkPrimitive::DkPrimitive_TriangleStrip,
         };
-        let mut rasterizer = unsafe { core::mem::zeroed::<DkRasterizerState>() };
-        unsafe { dkRasterizerStateDefaults(&mut rasterizer) };
+        let mut rasterizer = DkRasterizerState::default();
         rasterizer.set_cullMode(match p.cull_mode {
             None => DkFace::DkFace_None,
             Some(wgt::Face::Front) => DkFace::DkFace_Front,
@@ -116,39 +105,31 @@ impl Device {
         rasterizer.set_polygonModeBack(mode);
         rasterizer.set_depthClampEnable(p.unclipped_depth as u32);
 
-        let mut multisample = unsafe { core::mem::zeroed::<DkMultisampleState>() };
-        unsafe { dkMultisampleStateDefaults(&mut multisample) };
+        let mut multisample = DkMultisampleState::default();
         multisample.set_mode(crate::deko3d::conv::ms_mode(desc.multisample.count));
         multisample.set_alphaToCoverageEnable(desc.multisample.alpha_to_coverage_enabled as u32);
 
-        let mut color = unsafe { core::mem::zeroed::<DkColorState>() };
-        unsafe { dkColorStateDefaults(&mut color) };
-        let mut color_write = unsafe { core::mem::zeroed::<DkColorWriteState>() };
-        unsafe { dkColorWriteStateDefaults(&mut color_write) };
+        let mut color = DkColorState::default();
+        let mut color_write = DkColorWriteState::default();
         let mut blends = Vec::with_capacity(desc.color_targets.len());
         for (i, t) in desc.color_targets.iter().enumerate() {
-            let mut m = unsafe { core::mem::zeroed::<DkBlendState>() };
-            unsafe { dkBlendStateDefaults(&mut m) };
+            let mut m = DkBlendState::default();
             let mascara = t.as_ref().map_or(0, |t| t.write_mask.bits());
-            unsafe { dkColorWriteStateSetMask(&mut color_write, i as u32, mascara) };
+            color_write.set_mask(i as u32, mascara);
             if let Some(b) = t.as_ref().and_then(|t| t.blend) {
-                unsafe {
-                    dkColorStateSetBlendEnable(&mut color, i as u32, true);
-                    dkBlendStateSetOps(&mut m, blend_op(b.color.operation), blend_op(b.alpha.operation));
-                    dkBlendStateSetFactors(
-                        &mut m,
-                        blend_factor(b.color.src_factor),
-                        blend_factor(b.color.dst_factor),
-                        blend_factor(b.alpha.src_factor),
-                        blend_factor(b.alpha.dst_factor),
-                    );
-                }
+                color.set_blend_enabled(i as u32, true);
+                m.set_ops(blend_op(b.color.operation), blend_op(b.alpha.operation));
+                m.set_factors(
+                    blend_factor(b.color.src_factor),
+                    blend_factor(b.color.dst_factor),
+                    blend_factor(b.alpha.src_factor),
+                    blend_factor(b.alpha.dst_factor),
+                );
             }
             blends.push(m);
         }
 
-        let mut depth = unsafe { core::mem::zeroed::<DkDepthStencilState>() };
-        unsafe { dkDepthStencilStateDefaults(&mut depth) };
+        let mut depth = DkDepthStencilState::default();
         let (mut depth_bias, mut stencil) = ((0.0, 0.0, 0.0), (0xff, 0xff));
         match &desc.depth_stencil {
             Some(ds) => {
@@ -194,7 +175,7 @@ impl Device {
             });
             for a in vb.attributes {
                 let (size, kind, bgra) = vertex_format(a.format);
-                let mut s = unsafe { core::mem::zeroed::<DkVtxAttribState>() };
+                let mut s = DkVtxAttribState::default();
                 s.set_bufferId(i as u32);
                 s.set_isFixed(0);
                 s.set_offset(a.offset as u32);
@@ -203,7 +184,7 @@ impl Device {
                 s.set_isBgra(bgra as u32);
                 let l = a.shader_location as usize;
                 if attribs.len() <= l {
-                    let mut fixed = unsafe { core::mem::zeroed::<DkVtxAttribState>() };
+                    let mut fixed = DkVtxAttribState::default();
                     fixed.set_isFixed(1);
                     fixed.set_size(DkVtxAttribSize::DkVtxAttribSize_1x32);
                     fixed.set_type(DkVtxAttribType::DkVtxAttribType_Float);
