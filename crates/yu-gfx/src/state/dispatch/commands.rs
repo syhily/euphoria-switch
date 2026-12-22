@@ -7,10 +7,6 @@ use crate::state::node::MenuEntry;
 use crate::state::query::int_arg;
 
 impl GfxState {
-    pub(crate) fn keyword_name(&self, table: &[Option<std::rc::Rc<str>>], slot: u8) -> Option<std::rc::Rc<str>> {
-        table.get(usize::from(slot)).cloned().flatten()
-    }
-
     pub(crate) fn dispatch_menu(&mut self, name: &str, args: &[ArgValue]) {
         match name {
             "MENU" => {

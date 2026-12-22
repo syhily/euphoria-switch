@@ -22,6 +22,7 @@ use crate::put;
 #[test]
 fn qa_rejects_empty_rows_and_checks_auxiliary_source_text() -> Result<()> {
     let (_tmp, p) = fixture();
+    let original = read(&p.scene(1, ""))?;
     put(p.scene(1, ""), &[json!({"key":"k1","translation":""})]);
     put(p.group("choices", ""), &[json!({"key":"c","translation":"选择"})]);
     put(p.group("choices", ".jp"), &[json!({"key":"c","text":"■"})]);
@@ -29,6 +30,14 @@ fn qa_rejects_empty_rows_and_checks_auxiliary_source_text() -> Result<()> {
     let dir = p.reports.join("qa");
     assert!(fs::read_to_string(dir.join("empty.tsv"))?.contains("k1"));
     assert!(fs::read_to_string(dir.join("group_block_count.tsv"))?.contains("\tc\t"));
+    put(p.scene(1, ""), &original);
+    assert_eq!(qa::run(&p, args(""))?, 0);
+    assert!(!dir.join("empty.tsv").exists());
+    assert!(dir.join("group_block_count.tsv").exists());
+    put(p.group("choices", ""), &[]);
+    assert_eq!(qa::run(&p, args(""))?, 0);
+    assert!(!dir.join("group_block_count.tsv").exists());
+    assert!(dir.join("all_issues.tsv").exists());
     Ok(())
 }
 

@@ -55,7 +55,7 @@ fn main() {
         prefetch_mb: 192,
         asset_cache_mb: 384,
         snapshot_defer: std::env::var_os("SNAPSHOT_DEFER").is_some(),
-        bilinear_scale: true,
+
         ..yu_render::core::RenderTuning::default()
     };
     let fonts = ["MiSans.ttf", "OPPOSans.ttf", "OPPOSerif.ttf"]

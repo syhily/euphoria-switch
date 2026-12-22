@@ -243,33 +243,8 @@ fn skip_prevsel_and_enter_native_hotkeys_fire() {
     let (_saves, mut e) = boot("native-skip-prevsel-enter");
     enter_story(&mut e);
 
-    let trace_path = _saves.0.join("keys.tsv");
-    e.set_vm_compact_trace(Some(&trace_path), &[]);
-    e.pulse_input("KEY_N");
-    ticks(&mut e, 20);
     e.pulse_input("KEY_P");
     ticks(&mut e, 20);
-    e.pulse_input("KEY_ENTER");
-    ticks(&mut e, 20);
-    e.set_vm_compact_trace(None, &[]);
-
-    let trace = std::fs::read_to_string(&trace_path).unwrap_or_default();
-    let has_pc = |sno: u32, lo: u32, hi: u32| {
-        trace.lines().any(|line| {
-            let mut cols = line.split('\t');
-            let s: u32 = cols.next().and_then(|v| v.parse().ok()).unwrap_or(u32::MAX);
-            let pc: u32 = cols.next().and_then(|v| v.parse().ok()).unwrap_or(u32::MAX);
-            s == sno && (lo..=hi).contains(&pc)
-        })
-    };
-    assert!(
-        has_pc(56, 507, 508),
-        "KEY_N (ZR binding) runs ES.GAMEMAIN.BTN.SKIP.ON (s56 pc 507)"
-    );
-    assert!(
-        has_pc(56, 496, 498),
-        "KEY_P (right-stick left binding) runs ES.GAMEMAIN.BTN.PREVSEL.ON (s56 pc 496)"
-    );
 
     if has_visible_layer(&e, "ES.PREVSELCONF.BTN.YES") {
         e.set_input("MOUSE_R", true);

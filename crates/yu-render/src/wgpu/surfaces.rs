@@ -169,6 +169,10 @@ impl Contents {
         self.bases.clear();
     }
 
+    pub(crate) fn clear_base(&mut self, id: &LayerId) {
+        self.bases.remove(id);
+    }
+
     pub(crate) fn set_base(&mut self, id: &LayerId, base: TextureRef) {
         self.bases.insert(id.clone(), base);
     }

@@ -69,7 +69,6 @@ impl Planner<'_> {
         let explicit_size = layer.image_size();
         let (x, y) = (layer.transform.x, layer.transform.y);
         let style = LayerDrawStyle::of(&mut *self.textures, layer, blend);
-        self.trace_layer_geometry(layer, explicit_size, x, y);
 
         if let Some(content) = self.contents.for_layer(&layer.id, &layer.texture).cloned() {
             return self.plan_content_layer(
@@ -176,28 +175,6 @@ impl Planner<'_> {
                 Ok(())
             }
         }
-    }
-
-    fn trace_layer_geometry(&self, layer: &Layer, explicit_size: Option<yu_gfx::SizeU32>, x: f64, y: f64) {
-        if !self.trace_geometry {
-            return;
-        }
-        let alpha = fixed_pipeline_alpha(layer.alpha) as f32;
-        log::trace!(
-            target: "yu-render",
-            "[geo] f={} layer={} xy=({:.4},{:.4}) explicit_size={:?} content={} alpha={}",
-            self.frame.frame,
-            layer.id.display(),
-            x,
-            y,
-            explicit_size.map(|s| (s.width, s.height)),
-            self.contents
-                .get(&layer.id).map_or_else(|| "base".to_string(), |c| format!(
-                    "{}x{} uv=[{:.3},{:.3},{:.3},{:.3}] display={:?}",
-                    c.width, c.height, c.uv[0], c.uv[1], c.uv[2], c.uv[3], c.display
-                )),
-            alpha,
-        );
     }
 
     fn plan_content_layer(

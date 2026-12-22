@@ -12,23 +12,19 @@ use yu_gfx::SizeU32;
 use yu_gfx::TextureRef;
 use yu_gfx::TextureSampler;
 use yu_gfx::Viewport;
-use yu_render::core::RenderReport;
 use yu_render::core::TextureStore;
 use yu_render::wgpu::DeviceOptions;
 use yu_save::SaveHost;
 use yu_sound::SoundState;
 use yu_vm::Vm;
 
-use crate::Failure;
 use crate::engine::EngineOptions;
-use crate::engine::trace::TraceSink;
 use crate::host_paths::HostPathOverrides;
 use crate::host_paths::PlatformHome as HostPlatformHome;
 use crate::project::Project;
 
 pub(super) struct BootBundle {
     pub(super) vm: Vm,
-    pub(super) trace: Option<TraceSink>,
     pub(super) state: Rc<RefCell<GfxState>>,
     pub(super) sound: Option<Arc<Mutex<SoundState>>>,
     pub(super) save_host: Option<SaveHost>,
@@ -98,40 +94,6 @@ pub(super) fn resolve_math3d_scale(opts: &EngineOptions, project: &Project) -> f
             scale
         }
         None => 1.0,
-    }
-}
-
-pub(super) fn compare_reports(soft: &RenderReport, wgpu: &RenderReport) -> Result<(), Failure> {
-    let fields = [
-        ("layers", soft.layers as i64, wgpu.layers as i64),
-        ("visible_layers", soft.visible_layers as i64, wgpu.visible_layers as i64),
-        ("passes", soft.passes as i64, wgpu.passes as i64),
-        (
-            "offscreen_passes",
-            soft.offscreen_passes as i64,
-            wgpu.offscreen_passes as i64,
-        ),
-        ("ops_total", soft.ops_total as i64, wgpu.ops_total as i64),
-        ("ops_drawn", soft.ops_drawn as i64, wgpu.ops_drawn as i64),
-        (
-            "skipped_ops_total",
-            soft.skipped_ops_total as i64,
-            wgpu.skipped_ops_total as i64,
-        ),
-    ];
-    let mut diffs = Vec::new();
-    for (name, left, right) in fields {
-        if left != right {
-            diffs.push(format!("{name}: soft={left} wgpu={right}"));
-        }
-    }
-    if diffs.is_empty() {
-        Ok(())
-    } else {
-        Err(Failure::runtime(format!(
-            "backend counts disagree (exit 2): {}",
-            diffs.join("; ")
-        )))
     }
 }
 

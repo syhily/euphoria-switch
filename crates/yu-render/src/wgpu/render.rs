@@ -49,7 +49,6 @@ impl WgpuRenderer {
         scale: Option<(Viewport, ScaleFilter)>,
         streaming: bool,
     ) -> StreamOutput {
-        let timing = self.tuning.render_timing;
         let started = std::time::Instant::now();
 
         self.textures.begin_frame_for(frame);
@@ -114,7 +113,6 @@ impl WgpuRenderer {
             screen_surface: self.screen_surface.borrow().as_ref(),
             text: &mut self.text,
             text_gpu: &mut self.text_gpu,
-            force_bilinear_scale: self.force_bilinear_scale,
             tuning: self.tuning,
             scratch: &mut self.plan_scratch,
         })?;
@@ -243,20 +241,6 @@ impl WgpuRenderer {
         phases.timing.tail_us = (total.as_micros() as u64).saturating_sub(
             phases.timing.plan_us + phases.timing.encode_us + phases.timing.submit_us + phases.timing.readback_us,
         );
-        if timing {
-            log::trace!(
-                target: "yu-render",
-                "[rt] host render_total={:.2}ms plan={:.2} encode={:.2} submit={:.2} readback={:.2} tail={:.2} uploads={} bytes={}",
-                total.as_secs_f64() * 1e3,
-                t_plan.as_secs_f64() * 1e3,
-                t_encode.as_secs_f64() * 1e3,
-                phases.timing.submit_us as f64 / 1000.0,
-                phases.timing.readback_us as f64 / 1000.0,
-                phases.timing.tail_us as f64 / 1000.0,
-                phases.transfer.uploads,
-                phases.transfer.upload_bytes,
-            );
-        }
         phases.transfer.readback_bytes = readback_bytes;
         self.last_phases = phases;
         let stats = GpuStats {

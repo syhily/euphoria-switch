@@ -1,7 +1,6 @@
 mod backend;
 mod renderer;
 mod report;
-mod trace;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -20,8 +19,6 @@ pub(super) use report::MovieAudioDelta;
 pub(super) use report::Probe;
 pub use report::RenderedFrame;
 pub use report::WaitingTask;
-pub use trace::FrameSelection;
-pub use trace::TraceConfig;
 use yu_gfx::GfxState;
 use yu_render::wgpu::GpuBackend;
 
@@ -56,7 +53,6 @@ pub struct EngineOptions {
     pub dx_mode: u32,
     pub os_sound: bool,
     pub media_readonly: bool,
-    pub reconcile: bool,
     pub save_root: Option<std::path::PathBuf>,
     pub math3d_position_scale: Option<f64>,
     pub gpu_context: Option<yu_render::wgpu::GpuContext>,
@@ -80,7 +76,6 @@ pub struct EngineOptions {
     pub movie_backend: yu_model::event::MovieBackend,
     pub movie_external_factory: Option<yu_model::event::MovieHostFactory>,
     pub compat: CompatMode,
-    pub trace: TraceConfig,
 }
 
 impl Default for EngineOptions {
@@ -100,7 +95,6 @@ impl Default for EngineOptions {
             dx_mode: 0,
             os_sound: true,
             media_readonly: false,
-            reconcile: false,
             save_root: None,
             math3d_position_scale: None,
             gpu_context: None,
@@ -120,7 +114,6 @@ impl Default for EngineOptions {
             movie_backend: yu_model::event::MovieBackend::Auto,
             movie_external_factory: None,
             compat: CompatMode::Auto,
-            trace: TraceConfig::default(),
         }
     }
 }

@@ -25,11 +25,12 @@ pub(crate) use normalize::spacing_needed;
 
 mod proof;
 pub mod qa;
+pub mod routes;
 pub mod scan;
 pub mod split;
 pub mod validate;
 
-pub const HELP: &str = "yu-translate validate    data integrity, name tags, punctuation registration, and ruby\nyu-translate rules       terminology rules and related translations\nyu-translate sync-names  sync v2 character name tags and recognition marks\nyu-translate layout      full paragraph layout and font checks\nyu-translate qa          quality report, duplicate translations, decision consistency\nyu-translate split       split text*.jsonl or check scenes\nyu-translate merge       export, compare, decide, apply, and progress\nyu-translate normalize   normalize punctuation and CJK/Latin spacing\nyu-translate scan        special expressions and multi-version divergence\nrun yu-translate <command> --help for options";
+pub const HELP: &str = "yu-translate validate    data integrity, name tags, punctuation registration, and ruby\nyu-translate rules       terminology rules and related translations\nyu-translate sync-names  sync v2 character name tags and recognition marks\nyu-translate layout      full paragraph layout and font checks\nyu-translate qa          quality report, duplicate translations, decision consistency\nyu-translate split       split text*.jsonl or check scenes\nyu-translate merge       export, compare, decide, apply, and progress\nyu-translate normalize   normalize punctuation and CJK/Latin spacing\nyu-translate scan        special expressions and multi-version divergence\nyu-translate routes      list character route chains (personality lines) and their scene scopes\nrun yu-translate <command> --help for options";
 
 pub struct Project {
     pub root: PathBuf,
@@ -176,16 +177,20 @@ fn option(args: &mut Vec<String>, name: &str) -> Result<Option<String>> {
     Ok(Some(args.remove(i)))
 }
 pub fn changes(files: Vec<(PathBuf, Vec<u8>)>) -> Result<()> {
+    replace(files.into_iter().map(|(p, b)| (p, Some(b))).collect())
+}
+
+pub fn replace(files: Vec<(PathBuf, Option<Vec<u8>>)>) -> Result<()> {
     let mut pending = Vec::new();
     for (path, bytes) in files {
         ensure!(!path.is_symlink(), "refusing to write symlink {}", path.display());
         let old = if path.exists() { Some(fs::read(&path)?) } else { None };
-        if old.as_ref() != Some(&bytes) {
+        if old != bytes {
             pending.push((path, old, bytes));
         }
     }
     for (i, (path, _, bytes)) in pending.iter().enumerate() {
-        if let Err(err) = write(path, Some(bytes)) {
+        if let Err(err) = write(path, bytes.as_deref()) {
             for (p, old, _) in pending[..i].iter().rev() {
                 write(p, old.as_deref())?;
             }
@@ -211,6 +216,7 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
             "split" => "check only by default; --apply writes scenes/",
             "normalize" => "check only by default",
             "scan" => "multiple SIDs are discrete scenes",
+            "routes" => "[--name NAME]",
             "merge" => {
                 "<subcommand>\n  dump SID [END]                        three-version comparison\n  export SID [END] | export --todo      export comparison text\n  scan SID [END]                        name/number/symbol check\n  proof negation|direction [SID [END]]  negation/causative/passive check\n  decide SID < decisions.tsv            replace decisions for scene\n  apply [SID [END]] [--check]           apply decisions; --check previews only\n  progress SID mt|hu|mix [note]         record review progress"
             }
@@ -242,6 +248,7 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
         "normalize" => normalize::run(&project, args),
         "merge" => merge::run(&project, args),
         "scan" => scan::run(&project, args),
+        "routes" => routes::run(&project, args),
         _ => bail!("unknown command {cmd}"),
     }
 }

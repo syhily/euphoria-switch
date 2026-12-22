@@ -1,12 +1,20 @@
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
-use naga::back::hlsl::{BindTarget, Options, PipelineOptions, SamplerHeapBindTargets, ShaderModel};
-use wgpu_types::{
-    BindingType, BufferBindingType, SamplerBindingType, ShaderStages, StorageTextureAccess, TextureSampleType,
-    TextureViewDimension,
-};
+use naga::back::hlsl::BindTarget;
+use naga::back::hlsl::Options;
+use naga::back::hlsl::PipelineOptions;
+use naga::back::hlsl::SamplerHeapBindTargets;
+use naga::back::hlsl::ShaderModel;
+use wgpu_types::BindingType;
+use wgpu_types::BufferBindingType;
+use wgpu_types::SamplerBindingType;
+use wgpu_types::ShaderStages;
+use wgpu_types::StorageTextureAccess;
+use wgpu_types::TextureSampleType;
+use wgpu_types::TextureViewDimension;
 
 type BgEntries = Vec<(u32, ShaderStages, BindingType)>;
 
@@ -81,8 +89,26 @@ fn bg_for(label: &str) -> BgEntries {
         "paint" => vec![uni(0, f)],
         "quad" | "present" => vec![tex_f(0, f), samp(1, f)],
         "lerp" | "merge" | "composite" => vec![tex(0, f), tex(1, f), uni(2, f)],
-        "transform" | "resample" => vec![tex(0, f), uni(1, f)],
+        "transform" => vec![tex(0, f), uni(1, f)],
+        "resample" => {
+            vec![
+                tex(0, f),
+                uni(1, f),
+                (
+                    2,
+                    f,
+                    BindingType::Buffer {
+                        ty: BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
+            ]
+        }
         "transition" => vec![tex(0, f), tex(1, f), tex(2, f), tex(3, f), uni(4, f)],
+        "transition_psc" | "transition_mask_normal" => {
+            vec![tex_f(0, f), samp(1, f), tex_f(2, f), samp(3, f), uni(4, f)]
+        }
         "scale_psb" | "scale_psa" => vec![tex_f(0, f), samp(1, f), uni(2, f)],
         "exact_compose" => vec![
             sto_tex(0, c, StorageTextureAccess::WriteOnly),
@@ -124,10 +150,14 @@ fn hlsl_options(label: &str) -> Options {
     for (binding, _vis, ty) in &entries {
         match ty {
             BindingType::Buffer {
-                ty: BufferBindingType::Uniform, ..
+                ty: BufferBindingType::Uniform,
+                ..
             } => {
                 binding_map.insert(
-                    naga::ResourceBinding { group: 0, binding: *binding },
+                    naga::ResourceBinding {
+                        group: 0,
+                        binding: *binding,
+                    },
                     BindTarget {
                         space: 0,
                         register: cbv,
@@ -138,10 +168,16 @@ fn hlsl_options(label: &str) -> Options {
                 );
                 cbv += 1;
             }
-            BindingType::Buffer { ty: BufferBindingType::Storage { read_only }, .. } => {
+            BindingType::Buffer {
+                ty: BufferBindingType::Storage { read_only },
+                ..
+            } => {
                 if *read_only {
                     binding_map.insert(
-                        naga::ResourceBinding { group: 0, binding: *binding },
+                        naga::ResourceBinding {
+                            group: 0,
+                            binding: *binding,
+                        },
                         BindTarget {
                             space: 0,
                             register: srv,
@@ -153,7 +189,10 @@ fn hlsl_options(label: &str) -> Options {
                     srv += 1;
                 } else {
                     binding_map.insert(
-                        naga::ResourceBinding { group: 0, binding: *binding },
+                        naga::ResourceBinding {
+                            group: 0,
+                            binding: *binding,
+                        },
                         BindTarget {
                             space: 0,
                             register: uav,
@@ -167,7 +206,10 @@ fn hlsl_options(label: &str) -> Options {
             }
             BindingType::Texture { .. } => {
                 binding_map.insert(
-                    naga::ResourceBinding { group: 0, binding: *binding },
+                    naga::ResourceBinding {
+                        group: 0,
+                        binding: *binding,
+                    },
                     BindTarget {
                         space: 0,
                         register: srv,
@@ -192,7 +234,10 @@ fn hlsl_options(label: &str) -> Options {
                     }
                 };
                 binding_map.insert(
-                    naga::ResourceBinding { group: 0, binding: *binding },
+                    naga::ResourceBinding {
+                        group: 0,
+                        binding: *binding,
+                    },
                     BindTarget {
                         space: 0,
                         register,
@@ -210,7 +255,10 @@ fn hlsl_options(label: &str) -> Options {
     for (binding, _, ty) in &entries {
         if matches!(ty, BindingType::Sampler(_)) {
             binding_map.insert(
-                naga::ResourceBinding { group: 0, binding: *binding },
+                naga::ResourceBinding {
+                    group: 0,
+                    binding: *binding,
+                },
                 BindTarget {
                     space: 255,
                     register: sampler_index,
@@ -223,13 +271,16 @@ fn hlsl_options(label: &str) -> Options {
         }
     }
     if sampler_index != 0 {
-        sampler_buffer_binding_map.insert(naga::back::hlsl::SamplerIndexBufferKey { group: 0 }, BindTarget {
-            space: 0,
-            register: srv,
-            binding_array_size: None,
-            dynamic_storage_buffer_offsets_index: None,
-            restrict_indexing: false,
-        });
+        sampler_buffer_binding_map.insert(
+            naga::back::hlsl::SamplerIndexBufferKey { group: 0 },
+            BindTarget {
+                space: 0,
+                register: srv,
+                binding_array_size: None,
+                dynamic_storage_buffer_offsets_index: None,
+                restrict_indexing: false,
+            },
+        );
     }
 
     Options {
@@ -288,16 +339,20 @@ struct ShaderSource {
 
 fn main() {
     let mut args = std::env::args_os().skip(1);
-    let shader_dir = PathBuf::from(args.next().expect("usage: dxil-pack <shader-dir> <out-dir> [present-wgsl]"));
+    let shader_dir = PathBuf::from(args.next().expect("usage: dxil-pack <shader-dir> <out-dir>"));
     let out_dir = PathBuf::from(args.next().expect("missing out-dir"));
-    let present_wgsl = args
-        .next()
-        .map(PathBuf::from)
-        .and_then(|p| fs::read_to_string(p).ok())
-        .unwrap_or_default();
     fs::create_dir_all(&out_dir).expect("create out-dir");
+    for entry in fs::read_dir(&out_dir).expect("list out-dir") {
+        let path = entry.expect("dir entry").path();
+        if path.extension().is_some_and(|ext| ext == "entries" || ext == "dxil") {
+            let _ = fs::remove_file(path);
+        }
+    }
 
-    let read_wgsl = |name: &str| fs::read_to_string(shader_dir.join(name)).unwrap_or_else(|e| panic!("read {name}: {e}"));
+    let read_wgsl = |name: &str| {
+        fs::read_to_string(shader_dir.join(name))
+            .unwrap_or_else(|e| panic!("read {name} from {}: {e}", shader_dir.display()))
+    };
     let exact_compose = format!(
         "{}\n{}\n{}\n",
         read_wgsl("exact_compose_head.wgsl"),
@@ -306,18 +361,50 @@ fn main() {
     );
 
     let sources = [
-        ShaderSource { label: "paint", wgsl: read_wgsl("paint.wgsl") },
-        ShaderSource { label: "lerp", wgsl: read_wgsl("lerp.wgsl") },
-        ShaderSource { label: "merge", wgsl: read_wgsl("merge.wgsl") },
-        ShaderSource { label: "composite", wgsl: read_wgsl("composite.wgsl") },
-        ShaderSource { label: "transform", wgsl: read_wgsl("transform.wgsl") },
-        ShaderSource { label: "resample", wgsl: read_wgsl("resample.wgsl") },
-        ShaderSource { label: "transition", wgsl: read_wgsl("transition.wgsl") },
-        ShaderSource { label: "scale_psb", wgsl: read_wgsl("scale_psb.wgsl") },
-        ShaderSource { label: "scale_psa", wgsl: read_wgsl("scale_psa.wgsl") },
-        ShaderSource { label: "exact_compose", wgsl: exact_compose },
-        ShaderSource { label: "present", wgsl: present_wgsl },
-        ShaderSource { label: "text_glyph", wgsl: read_wgsl("text_glyph.wgsl") },
+        ShaderSource {
+            label: "paint",
+            wgsl: read_wgsl("paint.wgsl"),
+        },
+        ShaderSource {
+            label: "lerp",
+            wgsl: read_wgsl("lerp.wgsl"),
+        },
+        ShaderSource {
+            label: "merge",
+            wgsl: read_wgsl("merge.wgsl"),
+        },
+        ShaderSource {
+            label: "composite",
+            wgsl: read_wgsl("composite.wgsl"),
+        },
+        ShaderSource {
+            label: "transform",
+            wgsl: read_wgsl("transform.wgsl"),
+        },
+        ShaderSource {
+            label: "resample",
+            wgsl: read_wgsl("resample.wgsl"),
+        },
+        ShaderSource {
+            label: "transition",
+            wgsl: read_wgsl("transition.wgsl"),
+        },
+        ShaderSource {
+            label: "scale_psb",
+            wgsl: read_wgsl("scale_psb.wgsl"),
+        },
+        ShaderSource {
+            label: "scale_psa",
+            wgsl: read_wgsl("scale_psa.wgsl"),
+        },
+        ShaderSource {
+            label: "exact_compose",
+            wgsl: exact_compose,
+        },
+        ShaderSource {
+            label: "present",
+            wgsl: read_wgsl("present.wgsl"),
+        },
     ];
 
     let hlsl_dir = out_dir.join("hlsl");
@@ -328,6 +415,9 @@ fn main() {
     let mut written = BTreeSet::new();
 
     for src in &sources {
+        if src.wgsl.trim().is_empty() {
+            panic!("empty WGSL source for {}", src.label);
+        }
         let key = fnv1a_hex(&src.wgsl);
         let entries = compile_module(&key, src, None, &hlsl_dir, &out_dir, &mut manifest, &mut written);
         fs::write(out_dir.join(format!("{key}.entries")), entries.join("\n") + "\n").expect("write entries");
@@ -335,7 +425,10 @@ fn main() {
 
     let quad_wgsl = read_wgsl("quad.wgsl");
     let quad_key = fnv1a_hex(&quad_wgsl);
-    let quad_src = ShaderSource { label: "quad", wgsl: quad_wgsl };
+    let quad_src = ShaderSource {
+        label: "quad",
+        wgsl: quad_wgsl,
+    };
     for src_mode in [0u32, 1, 2] {
         for opaque_tex in [false, true] {
             let constants = [
@@ -343,7 +436,15 @@ fn main() {
                 ("OPAQUE_TEX", if opaque_tex { 1.0 } else { 0.0 }),
             ];
             let stem = format!("{quad_key}_src{src_mode}_op{}", u8::from(opaque_tex));
-            let entries = compile_module(&stem, &quad_src, Some(&constants), &hlsl_dir, &out_dir, &mut manifest, &mut written);
+            let entries = compile_module(
+                &stem,
+                &quad_src,
+                Some(&constants),
+                &hlsl_dir,
+                &out_dir,
+                &mut manifest,
+                &mut written,
+            );
             fs::write(out_dir.join(format!("{stem}.entries")), entries.join("\n") + "\n").expect("write quad entries");
         }
     }
@@ -377,7 +478,8 @@ fn compile_module(
             continue;
         }
         let (m, _mi) = if let Some(consts) = constants {
-            let map: naga::back::PipelineConstants = consts.iter().map(|(name, value)| (name.to_string(), *value)).collect();
+            let map: naga::back::PipelineConstants =
+                consts.iter().map(|(name, value)| (name.to_string(), *value)).collect();
             let (cm, ci) = naga::back::pipeline_constants::process_overrides(
                 &module,
                 &info,
@@ -389,9 +491,10 @@ fn compile_module(
         } else {
             (module.clone(), info.clone())
         };
-        let mi_owned = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
-            .validate(&m)
-            .expect("validate processed module");
+        let mi_owned =
+            naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+                .validate(&m)
+                .expect("validate processed module");
 
         let options = hlsl_options(src.label);
         let pipeline_options = PipelineOptions {
@@ -427,7 +530,11 @@ fn compile_module(
                 naga::ShaderStage::Compute => "cs_6_0",
                 _ => continue,
             };
-            let rel = hlsl_path.strip_prefix(out_dir).unwrap().to_string_lossy().replace('\\', "/");
+            let rel = hlsl_path
+                .strip_prefix(out_dir)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
             manifest.push_str(&format!("{rel}\t{hlsl_entry}\t{profile}\t{file_id}\n"));
         }
         let wg = ep.workgroup_size;

@@ -42,6 +42,9 @@ impl Project {
         self.push_resources(mount)?;
 
         mount.push(Box::new(self.overlay.clone()));
+        if let Some(extra) = &self.extra_overlay {
+            mount.push(Box::new(SharedExtraOverlay(std::sync::Arc::clone(extra))));
+        }
         Ok(())
     }
 
@@ -130,5 +133,37 @@ impl Project {
             updates: self.packs.updates.len(),
             skipped: self.packs.skipped.len(),
         }
+    }
+}
+
+struct SharedExtraOverlay(std::sync::Arc<dyn super::ProjectOverlaySource>);
+
+impl DataSource for SharedExtraOverlay {
+    fn open(&self, path: &yu_vfs::LookupKey) -> Result<Vec<u8>, yu_diag::Diag> {
+        self.0.open(path)
+    }
+
+    fn open_prefix(&self, path: &yu_vfs::LookupKey, max: usize) -> Result<Vec<u8>, yu_diag::Diag> {
+        self.0.open_prefix(path, max)
+    }
+
+    fn open_range(&self, path: &yu_vfs::LookupKey, offset: u64, len: usize) -> Result<Vec<u8>, yu_diag::Diag> {
+        self.0.open_range(path, offset, len)
+    }
+
+    fn file_len(&self, path: &yu_vfs::LookupKey) -> Option<u64> {
+        self.0.file_len(path)
+    }
+
+    fn exists(&self, path: &yu_vfs::LookupKey) -> bool {
+        self.0.exists(path)
+    }
+
+    fn list(&self, path: &yu_vfs::LookupKey) -> Result<Vec<yu_vfs::Entry>, yu_diag::Diag> {
+        self.0.list(path)
+    }
+
+    fn source_name(&self) -> &str {
+        self.0.source_name()
     }
 }

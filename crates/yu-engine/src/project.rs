@@ -13,7 +13,7 @@ use yu_vfs::YpfSource;
 
 use crate::Failure;
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Project {
     pub(crate) root: PathBuf,
     pub(crate) aux_root: PathBuf,
@@ -33,6 +33,23 @@ pub struct Project {
     pub(crate) checksum_policy: ChecksumPolicy,
 
     pub(crate) overlay: yu_vfs::SharedMem,
+
+    pub(crate) extra_overlay: Option<std::sync::Arc<dyn ProjectOverlaySource>>,
+}
+
+pub trait ProjectOverlaySource: yu_vfs::DataSource + Send + Sync {
+    fn label(&self) -> &str;
+}
+
+impl std::fmt::Debug for Project {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Project")
+            .field("root", &self.root)
+            .field("data_root", &self.data_root)
+            .field("packs", &self.packs)
+            .field("patch_root", &self.patch_root)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Project {
@@ -85,6 +102,10 @@ impl Project {
 
     pub fn set_patch_root(&mut self, root: Option<PathBuf>) {
         self.patch_root = root;
+    }
+
+    pub fn set_extra_overlay_source(&mut self, source: Option<std::sync::Arc<dyn ProjectOverlaySource>>) {
+        self.extra_overlay = source;
     }
 
     pub fn set_aux_root(&mut self, root: std::path::PathBuf) {

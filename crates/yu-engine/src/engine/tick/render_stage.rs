@@ -6,19 +6,6 @@ use yu_render::soft::frame_has_drawable_output;
 
 use crate::Failure;
 use crate::engine::Engine;
-use crate::engine::trace::dump_frame_surface;
-use crate::engine::trace::write_frame_digest;
-
-#[derive(Clone, Debug)]
-pub(crate) struct TickTimingMarks {
-    pub t_after_movie: std::time::Duration,
-    pub t_after_preload: std::time::Duration,
-    pub tick_preload_ms: f64,
-    pub t_vm: std::time::Duration,
-    pub before_vm: std::time::Duration,
-    pub pump_ms: f64,
-    pub commands_pumped: u64,
-}
 
 type StageRenderOutput = crate::CliResult<(
     yu_gfx::CompositorFrame,
@@ -36,17 +23,7 @@ impl Engine {
         text_frame: Option<yu_model::text::TextFrame>,
         skip_frame: bool,
         tick_started: std::time::Instant,
-        params: TickTimingMarks,
     ) -> StageRenderOutput {
-        let TickTimingMarks {
-            t_after_movie,
-            t_after_preload,
-            tick_preload_ms,
-            t_vm,
-            before_vm,
-            pump_ms,
-            commands_pumped,
-        } = params;
         {
             let state = self
                 .state
@@ -62,7 +39,6 @@ impl Engine {
                 }
             }
         }
-        let t_after_text = tick_started.elapsed();
         let build_started = Instant::now();
         let frame = self
             .state
@@ -72,17 +48,6 @@ impl Engine {
             .frame();
         self.last_frame_build_ms = build_started.elapsed().as_secs_f64() * 1000.0;
         let tick_ms = tick_started.elapsed().as_secs_f64() * 1000.0;
-        if self.opts.tuning.tick_split && tick_ms >= 8.0 {
-            log::warn!(
-                target : "yu-kernel",
-                "[ticksplit] frame={} total={:.1}ms setup={:.1} pump={:.1} post={:.1} preload={:.1} movie={:.1} text={:.1} build={:.1} cmds={}",
-                self.frame, tick_ms, before_vm.as_secs_f64() * 1e3, pump_ms,
-                ((t_after_preload - t_vm).as_secs_f64() * 1e3 - tick_preload_ms)
-                .max(0.0), tick_preload_ms, (t_after_movie - t_after_preload)
-                .as_secs_f64() * 1e3, (t_after_text - t_after_movie).as_secs_f64() * 1e3,
-                self.last_frame_build_ms, commands_pumped
-            );
-        }
         let drawable = frame_has_drawable_output(&frame);
         let unchanged = self
             .last_frame
@@ -143,18 +108,6 @@ impl Engine {
             } else if !skip_frame {
                 state.borrow().discard_baked();
             }
-        }
-        if let Some(trace) = self.command_trace.clone()
-            && let Some(frame) = trace.take_pending_snapshot()
-            && let Some(state) = &self.state
-        {
-            let snapshot = state.borrow().trace_snapshot();
-            trace.write_snapshot(frame, &snapshot);
-        }
-        write_frame_digest(&mut self.frame_digest, self.frame, &surface);
-        self.write_vm_digest(self.frame);
-        if let Some(dir) = &self.frame_dump_dir {
-            dump_frame_surface(dir, &self.frame_dump_selection, self.frame, &surface);
         }
         self.last_screen = screen;
         let render_ms = render_started.elapsed().as_secs_f64() * 1000.0;

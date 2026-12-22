@@ -24,40 +24,6 @@ fn stable_line_for_command() {
 }
 
 #[test]
-fn stable_line_for_command_state() {
-    let ev = VmEvent::CommandState {
-        frame: 1,
-        script: 7,
-        pc: 9,
-        name: "GOSUB".to_string(),
-        task: "SYSTEM".to_string(),
-        wait_frames: 0,
-        deadline_ms: None,
-        priority: 100,
-        enabled: true,
-        active: true,
-        finished: false,
-        task_order: vec!["SYSTEM".to_string()],
-        if_depth: 0,
-        loop_depth: 0,
-        gosub_depth: 1,
-        now_ms: 0,
-        store_slots: 193,
-        store_generation: 193,
-        store_fingerprint: "ab".repeat(32),
-    };
-    assert_eq!(
-        event_line(&ev),
-        "{\"frame\":1,\"sub\":\"vm\",\"kind\":\"command_state\",\"script\":7,\"pc\":9,\
-             \"name\":\"GOSUB\",\"task\":\"SYSTEM\",\"wait_frames\":0,\"deadline_ms\":null,\
-             \"priority\":100,\"enabled\":true,\"active\":true,\"finished\":false,\
-             \"task_order\":[\"SYSTEM\"],\"if_depth\":0,\"loop_depth\":0,\"gosub_depth\":1,\
-             \"now_ms\":0,\"store_slots\":193,\"store_generation\":193,\
-             \"store_fingerprint\":\"abababababababababababababababababababababababababababababababab\"}"
-    );
-}
-
-#[test]
 fn jsonl_is_newline_terminated() {
     let s = to_jsonl(&[VmEvent::End {
         frame: 0,

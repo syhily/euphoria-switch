@@ -41,6 +41,8 @@ use crate::review::workflow::view::view;
 
 impl Review {
     pub fn build(opt: Options, last: Option<&Value>) -> Result<Self> {
+        let mut opt = opt;
+        crate::review::expand_route_paths(&mut opt)?;
         let root = &opt.root;
         progress::stage("reading HEAD and session");
         let head = git::head(root)?;
@@ -220,6 +222,18 @@ impl Review {
                 scenes.len()
             ),
         );
+        if !docs.routes_order.is_empty() {
+            let mut route_rows = Vec::new();
+            for (sid_key, scene) in &scenes {
+                if let Some(num) = sid_key.strip_prefix('s').and_then(|v| v.parse::<u32>().ok()) {
+                    let _ = num;
+                    for r in &scene.work {
+                        route_rows.push(serde_json::json!({"key": crate::review::key(r)}));
+                    }
+                }
+            }
+            docs.check_route_lines(&route_rows)?;
+        }
         let id = token()?;
         progress::stage("building translation example library");
         let corpus = if dirs.is_empty() {
@@ -244,6 +258,8 @@ impl Review {
             .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
             .map_or(Value::Null, |meta| meta["meta"]["text_pipeline"].clone());
         let mut public = json!({"schema":1,"full":full,"startFull":opt.full||total==0,"reviewId":id,"title":"Euphoria 译文审校","headCommit":head,"base":opt.base,"baseCommit":base,"generatedAt":now()?,"stages":stages,"terms":docs.catalog.terms(),"slots":slots,"addresses":address_forms,"textPipeline":pipeline,"engineLayout":true});
+        public["routeLines"] = docs.route_lines_json();
+        public["initialRoute"] = json!(opt.route);
         public["routes"] = json!(
             docs.scenes
                 .keys()

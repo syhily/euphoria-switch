@@ -92,10 +92,6 @@ pub struct Vm {
 
     pub(super) rng: crate::rng::Mt19937,
     pub(super) record_events: bool,
-    pub(super) record_command_state: bool,
-    pub(crate) compact_trace: Option<crate::vm::state::CompactTrace>,
-    pub(super) command_limit: Option<u64>,
-    pub(super) exact_command_stop: bool,
 
     pub(super) handler_of: Vec<crate::vm::handlers::HandlerKind>,
 
@@ -189,11 +185,4 @@ pub struct Vm {
 
     pub(super) movie_host: Option<Box<dyn yu_model::event::MovieHost>>,
     pub(super) prof: crate::vm::profiler::VmProfiler,
-}
-
-pub(crate) struct CompactTrace {
-    pub writer: Option<std::io::BufWriter<std::fs::File>>,
-    pub chain: [u8; 32],
-    pub count: u64,
-    pub excluded_slots: Vec<u16>,
 }

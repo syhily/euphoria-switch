@@ -40,6 +40,7 @@ pub const AUX: [&str; 2] = [
 ];
 const HELP: &str = "yu-translate review [OPTIONS] [PATH ...]
   --full           review full manuscript (including unchanged scenes)
+  --route NAME     review a route line by name (loads all scenes of that route; list with `yu-translate routes`)
   --base REV       comparison base, default HEAD
   --pr NUMBER      compare current manuscript with GitHub PR by key using local contracts
   --target MODE    sync (PR default: update main branch and PR), local (adopt locally only), source (push source branch only), feedback (GitHub review feedback)
@@ -65,6 +66,7 @@ pub struct Options {
     pub pr: Option<git::PullRequest>,
     pub target: Target,
     pub partial_contracts: Option<String>,
+    pub route: Option<String>,
 }
 impl Options {
     pub fn new(project: PathBuf) -> Self {
@@ -84,6 +86,7 @@ impl Options {
             target: Target::Local,
 
             partial_contracts: None,
+            route: None,
         }
     }
 }
@@ -131,6 +134,7 @@ fn start(args: impl Iterator<Item = String>) -> Result<()> {
             "--no-browser" => opt.browser = false,
             "--generate-only" => opt.offline = true,
             "--full" => opt.full = true,
+            "--route" => opt.route = Some(value()?),
             "-h" | "--help" => {
                 println!("{HELP}");
                 return Ok(());
@@ -143,6 +147,7 @@ fn start(args: impl Iterator<Item = String>) -> Result<()> {
             _ => opt.paths.push(arg),
         }
     }
+    expand_route_paths(&mut opt)?;
     if opt.paths.is_empty() {
         opt.paths.push(SCENES.into());
     }
@@ -178,4 +183,28 @@ fn token() -> Result<String> {
 }
 fn now() -> Result<String> {
     Ok(time::OffsetDateTime::now_utc().format(&time::format_description::well_known::Rfc3339)?)
+}
+
+pub(crate) fn expand_route_paths(opt: &mut Options) -> Result<()> {
+    let Some(route_name) = opt.route.clone() else {
+        return Ok(());
+    };
+    let docs = if opt.partial_contracts.is_some() {
+        documents::Index::load_partial(&opt.project, opt.partial_contracts.as_deref().unwrap_or_default())?
+    } else {
+        documents::Index::load(&opt.project)?
+    };
+    let sids: std::collections::BTreeSet<u32> = docs
+        .route_line(&route_name)
+        .with_context(|| format!("unknown route line {route_name:?}; list with `yu-translate routes`"))?
+        .nodes
+        .iter()
+        .map(|n| n.sid)
+        .collect();
+    opt.paths.retain(|p| AUX.contains(&p.as_str()));
+    for sid in sids {
+        opt.paths.push(format!("{SCENES}/s{sid}.jsonl"));
+    }
+    opt.full = true;
+    Ok(())
 }

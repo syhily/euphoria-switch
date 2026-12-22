@@ -23,8 +23,6 @@ use crate::engine::boot::StoreSampler;
 use crate::engine::boot::host_paths;
 use crate::engine::boot::read_save_path_type;
 use crate::engine::boot::resolve_math3d_scale;
-use crate::engine::trace::TraceHost;
-use crate::engine::trace::TraceSink;
 use crate::project::CODEC;
 use crate::project::Project;
 
@@ -139,15 +137,6 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     crate::host_ui::report_boot_progress("tables", "loading scripts and tables…");
     let mut vm =
         Vm::boot_with_aux(source, Some(aux), boot).map_err(|d| Failure::runtime(format!("boot failed: {d}")))?;
-    if let Some(capacity) = opts.trace.event_capacity {
-        vm = vm.with_event_capacity(capacity);
-    }
-    if let Some(limit) = opts.trace.command_limit {
-        vm.set_command_limit(Some(limit));
-    }
-    if opts.trace.command_trace_state_vm {
-        vm.set_command_state_recording(true);
-    }
     crate::host_ui::report_boot_progress("vm", "initializing the VM…");
     let identity = crate::identity::Identity::from_boot(
         project,
@@ -193,7 +182,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
             gfx.try_borrow().ok().and_then(|g| g.text_layer_surface(id))
         })));
     }
-    let mut gfx_host = GfxHost::with_trace_config(state.clone(), opts.trace.gfx.clone());
+    let mut gfx_host = GfxHost::new(state.clone());
     if let Ok(source) = project.open_source() {
         let mut sampler_store = TextureStore::new_with_tuning(source, CODEC, probe_order.clone(), opts.tuning);
         sampler_store.set_resident_assets(state.borrow().resident_assets());
@@ -226,17 +215,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     } else {
         None
     };
-    let trace = TraceSink::from_config(&opts.trace);
-    let gfx_host: Box<dyn yu_model::event::GraphicsHost> = match trace.clone() {
-        Some(sink) => Box::new(TraceHost {
-            inner: Box::new(gfx_host),
-            sink,
-            rows_name: None,
-            frame: 0,
-        }),
-        None => Box::new(gfx_host),
-    };
-    vm.set_graphics_host(gfx_host);
+    vm.set_graphics_host(Box::new(gfx_host));
     vm.set_movie_host(crate::movie::build_movie_host(opts));
     let (save_host, sound_state) = init_sound_and_save(opts, project, &save_root, &mut vm)?;
     log::info!(
@@ -245,7 +224,6 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     );
     Ok(BootBundle {
         vm,
-        trace,
         state,
         sound: sound_state,
         save_host,

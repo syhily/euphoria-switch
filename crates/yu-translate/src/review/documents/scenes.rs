@@ -93,6 +93,7 @@ impl Index {
                             | "场景|H 行|主要说话人|样例 key"
                             | "核对方式|事件|对应 key|取舍依据"
                             | "路线|场号范围"
+                            | "人物线|顺序|区间|衔接与审校说明"
                             | "阶段|场号范围|剧情|对读重点"
                             | "场景|类型|事件|审校要点"
                     ),
@@ -105,7 +106,9 @@ impl Index {
                 "scenes.md:{n} empty cell must be filled with —"
             );
             match (table.as_str(), cells.as_slice()) {
-                ("在 Review 里|看什么", [_, _]) | ("分段|场号|定位", [_, _, _]) => (),
+                ("在 Review 里|看什么", [_, _])
+                | ("分段|场号|定位", [_, _, _])
+                | ("人物线|顺序|区间|衔接与审校说明", [_, _, _, _]) => (),
                 ("路线|场号范围", [route, scope]) => {
                     let ids = numbers(scope);
                     ensure!(!ids.is_empty(), "scenes.md:{n} invalid route range");
@@ -202,6 +205,7 @@ impl Index {
         }
         self.check_voices(&keys)?;
         self.check_landings(rows)?;
+        self.check_route_lines(rows)?;
         for link in &self.links {
             for k in &link.keys {
                 ensure!(

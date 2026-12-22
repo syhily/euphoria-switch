@@ -8,11 +8,7 @@ MODE=${1:-default}
 
 case "$MODE" in
   default)
-    cargo fmt --all --check
-    cargo clippy --workspace --all-targets --locked -- -D warnings
-    for feat in "" "backend-soft" "backend-wgpu" "backend-soft,backend-wgpu"; do
-      cargo clippy -p yu-render --all-targets --locked --no-default-features --features "$feat" -- -D warnings
-    done
+    bash tools/rust-lints.sh all
     cargo test --workspace --tests --profile fast --locked --no-fail-fast
     ;;
   quick)

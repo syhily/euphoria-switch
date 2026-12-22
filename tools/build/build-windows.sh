@@ -122,39 +122,100 @@ if [ "$AOT" = "1" ]; then
 fi
 
 DXIL_DIR="$BUILD_ROOT/dxil"
-if [ "${EUPHORIA_WINDOWS_DXIL:-auto}" != "0" ] && command -v docker >/dev/null 2>&1; then
-    DXC_DIR="$BUILD_ROOT/dxc-linux"
-    if [ ! -x "$DXC_DIR/bin/dxc" ]; then
-        log "downloading Microsoft DirectXShaderCompiler (Linux dxc for offline DXIL build)"
-        mkdir -p "$BUILD_ROOT/dxc-download"
-        curl -fL --retry 2 -o "$BUILD_ROOT/dxc-download/dxc.tar.gz" \
-            "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/linux_dxc_2026_11_25.x86_x64.tar.gz" \
-            && rm -rf "$DXC_DIR" && mkdir -p "$DXC_DIR" \
-            && tar -xzf "$BUILD_ROOT/dxc-download/dxc.tar.gz" -C "$DXC_DIR" \
-            || log "warning: failed to download/extract dxc; DX12 will compile shaders at runtime"
+DXC_WIN_DIR="$BUILD_ROOT/dxc-win-v1.8.2502"
+mkdir -p "$DXC_WIN_DIR"
+if [ ! -f "$DXC_WIN_DIR/bin/x64/dxcompiler.dll" ] || [ ! -f "$DXC_WIN_DIR/bin/x64/dxil.dll" ]; then
+    log "downloading Microsoft DirectXShaderCompiler v1.8.2502 (dxcompiler.dll / dxil.dll for Windows x64)"
+    mkdir -p "$BUILD_ROOT/dxc-download"
+    if curl -fL --retry 2 -s -o "$BUILD_ROOT/dxc-download/dxc-1.8.2502-win.zip"         "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2502/dxc_2025_02_20.zip"; then
+        python3 - "$BUILD_ROOT/dxc-download/dxc-1.8.2502-win.zip" "$DXC_WIN_DIR" <<'PYEOF'
+import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+z.extractall(sys.argv[2])
+PYEOF
+    else
+        log "warning: failed to download dxcompiler.dll for bundling"
     fi
-    if [ -x "$DXC_DIR/bin/dxc" ]; then
+fi
+
+if [ "${EUPHORIA_WINDOWS_DXIL:-auto}" != "0" ] && command -v docker >/dev/null 2>&1; then
+    DXC_LINUX_DIR="$BUILD_ROOT/dxc-linux-v1.8.2502"
+    if [ ! -x "$DXC_LINUX_DIR/bin/dxc" ]; then
+        log "downloading Microsoft DirectXShaderCompiler v1.8.2502 (Linux dxc for offline DXIL build)"
+        mkdir -p "$BUILD_ROOT/dxc-download"
+        curl -fL --retry 2 -s -o "$BUILD_ROOT/dxc-download/dxc-1.8.2502-linux.tar.gz"             "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2502/linux_dxc_2025_02_20.x86_64.tar.gz"             && rm -rf "$DXC_LINUX_DIR" && mkdir -p "$DXC_LINUX_DIR"             && tar -xzf "$BUILD_ROOT/dxc-download/dxc-1.8.2502-linux.tar.gz" -C "$DXC_LINUX_DIR"             || log "warning: failed to download/extract Linux dxc; DX12 will compile shaders at runtime"
+    fi
+    if [ -x "$DXC_LINUX_DIR/bin/dxc" ]; then
         log "generating HLSL from WGSL for offline DXIL compilation"
-        (cd "$WIN_DIR/tools/dxil-pack" && \
-            CARGO_TARGET_DIR="$BUILD_ROOT/dxil-pack-target" cargo run --release --quiet -- \
-            "$ROOT/crates/yu-render/src/wgpu/shaders" "$DXIL_DIR" "$WIN_DIR/src/present.wgsl")
+        (cd "$WIN_DIR/tools/dxil-pack" &&             CARGO_TARGET_DIR="$BUILD_ROOT/dxil-pack-target" cargo run --release --quiet --             "$ROOT/crates/yu-render/src/wgpu/shaders" "$DXIL_DIR")
         rm -f "$DXIL_DIR"/*.dxil
-        log "compiling DXIL via dxc in Docker"
-        if docker run --rm --platform linux/amd64 -v "$DXIL_DIR:/work" -v "$DXC_DIR:/dxc:ro" yuris-re-wine:x11 bash -c '
+        log "compiling DXIL via pinned dxc v1.8.2502 in Docker"
+        if docker run --rm --platform linux/amd64 -v "$DXIL_DIR:/work" -v "$DXC_LINUX_DIR:/dxc:ro" yuris-re-wine:x11 bash -c '
 set -e
 cd /work
 while IFS=$(printf "\t") read -r rel entry prof id; do
   [ -n "$id" ] || continue
-  /dxc/bin/dxc -T "$prof" -E "$entry" -HV 2018 -no-warnings "/work/$rel" -Fo "/work/$id.dxil" >/dev/null 2>&1 || exit 1
+  /dxc/bin/dxc -T "$prof" -E "$entry" -HV 2018 -no-warnings -validator-version 1.8 "/work/$rel" -Fo "/work/$id.dxil" >/dev/null 2>&1 || exit 1
 done < build-list.txt
 '; then
             DXIL_COUNT=$(find "$DXIL_DIR" -maxdepth 1 -name '*.dxil' | wc -l | tr -d ' ')
             log "precompiled $DXIL_COUNT DXIL shader modules"
+            python3 - "$DXIL_DIR" "$ROOT/crates/yu-render/src/wgpu/shaders" <<'PYEOF'
+import os, sys
+
+dxil_dir, shader_dir = sys.argv[1], sys.argv[2]
+
+def fnv1a(b):
+    h = 0xcbf29ce484222325
+    for x in b:
+        h ^= x
+        h = (h * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+    return f"{h:016x}"
+
+missing = []
+for name in [
+    "paint.wgsl", "lerp.wgsl", "merge.wgsl", "composite.wgsl", "transform.wgsl",
+    "resample.wgsl", "transition.wgsl", "scale_psb.wgsl", "scale_psa.wgsl", "present.wgsl",
+]:
+    h = fnv1a(open(os.path.join(shader_dir, name), "rb").read())
+    if not os.path.isfile(os.path.join(dxil_dir, f"{h}.entries")):
+        missing.append(name)
+    for ep in ("vs_main", "fs_main"):
+        if not os.path.isfile(os.path.join(dxil_dir, f"{h}.{ep}.dxil")):
+            missing.append(f"{name}:{ep}")
+
+qh = fnv1a(open(os.path.join(shader_dir, "quad.wgsl"), "rb").read())
+for m in (0, 1, 2):
+    for op in (0, 1):
+        stem = f"{qh}_src{m}_op{op}"
+        if not os.path.isfile(os.path.join(dxil_dir, f"{stem}.entries")):
+            missing.append(stem)
+        for ep in ("vs_main", "fs_main"):
+            if not os.path.isfile(os.path.join(dxil_dir, f"{stem}.{ep}.dxil")):
+                missing.append(f"{stem}:{ep}")
+
+ex = (
+    open(os.path.join(shader_dir, "exact_compose_head.wgsl"), "rb").read() + b"\n"
+    + open(os.path.join(shader_dir, "exact_qword_kernels.wgsl"), "rb").read() + b"\n"
+    + open(os.path.join(shader_dir, "exact_compose_tail.wgsl"), "rb").read() + b"\n"
+)
+eh = fnv1a(ex)
+if not os.path.isfile(os.path.join(dxil_dir, f"{eh}.entries")) or not os.path.isfile(os.path.join(dxil_dir, f"{eh}.exact_compose_main.dxil")):
+    missing.append("exact_compose")
+
+if missing:
+    raise SystemExit(f"offline DXIL coverage incomplete: {missing}")
+print(f"offline DXIL manifest verified (quad 6 combos + 10 base shaders + exact_compose)")
+PYEOF
         else
-            log "warning: Docker dxc compilation unavailable; clearing partial DXIL and falling back to runtime WGSL"
             rm -f "$DXIL_DIR"/*.dxil "$DXIL_DIR"/*.entries
+            die "offline DXIL compilation via Docker dxc failed (Windows requires precompiled D3D12 shaders)"
         fi
+    else
+        die "Linux dxc not available for offline DXIL build (Windows requires precompiled D3D12 shaders)"
     fi
+else
+    die "Docker with EUPHORIA_WINDOWS_DXIL is required to build Windows precompiled D3D12 shaders"
 fi
 rm -rf "$DXIL_DIR/hlsl"
 
@@ -173,6 +234,12 @@ cp "$BIN" "$PKG_DIR/Euphoria HD.exe"
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$PKG_DIR/licenses/"
 cp -R "$ROOT/licenses/." "$PKG_DIR/licenses/"
 rm -f "$PKG_DIR/licenses/libnx-License.txt" "$PKG_DIR/licenses/nx-hbloader-License.txt" 2>/dev/null || true
+if [ -f "$DXC_WIN_DIR/LICENSE-MIT.txt" ]; then
+    cp "$DXC_WIN_DIR/LICENSE-MIT.txt" "$PKG_DIR/licenses/DirectXShaderCompiler-MIT-License.txt"
+fi
+if [ -f "$DXC_WIN_DIR/LICENSE-LLVM.txt" ]; then
+    cp "$DXC_WIN_DIR/LICENSE-LLVM.txt" "$PKG_DIR/licenses/DirectXShaderCompiler-LLVM-License.txt"
+fi
 
 (cd "$PKG_DIR" && python3 -c '
 import zipfile, os

@@ -1,23 +1,28 @@
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
+use std::sync::atomic::AtomicU32;
 use std::sync::atomic::Ordering;
 
+use windows_sys::Win32::Foundation::CloseHandle;
 use windows_sys::Win32::Media::Audio::*;
 use windows_sys::Win32::Media::MMSYSERR_NOERROR;
-
+use windows_sys::Win32::System::Threading::CreateEventW;
+use windows_sys::Win32::System::Threading::SetEvent;
+use windows_sys::Win32::System::Threading::WaitForSingleObject;
 use yu_engine::engine::AudioOut;
 use yu_sound::SoundState;
 
 const RATE: u32 = 48_000;
 const CHANNELS: usize = 2;
-const NUM_BUFFERS: usize = 12;
-const BUFFER_MS: usize = 20;
-const FRAMES_PER_BUFFER: usize = RATE as usize * BUFFER_MS / 1000;
+const NUM_BUFFERS: usize = 8;
+const BUFFER_MS: u32 = 20;
+const FRAMES_PER_BUFFER: usize = RATE as usize * BUFFER_MS as usize / 1000;
 const BYTES_PER_BUFFER: usize = FRAMES_PER_BUFFER * CHANNELS * 2;
+const TARGET_QUEUED_MS: u32 = 100;
+const WAKE_TIMEOUT_MS: u32 = 40;
 
 struct Slot {
-
     header: WAVEHDR,
     data: Vec<u8>,
     prepared: bool,
@@ -44,9 +49,71 @@ impl Slot {
             in_queue: false,
         }
     }
+
+    fn prepare(&mut self, handle: HWAVEOUT) -> bool {
+        if self.prepared {
+            return true;
+        }
+        // SAFETY: self.data and self.header outlive all waveOut calls for this slot.
+        unsafe {
+            self.header.lpData = self.data.as_mut_ptr();
+            self.header.dwBufferLength = BYTES_PER_BUFFER as u32;
+            if waveOutPrepareHeader(handle, &raw mut self.header, std::mem::size_of::<WAVEHDR>() as u32)
+                != MMSYSERR_NOERROR
+            {
+                return false;
+            }
+        }
+        self.prepared = true;
+        true
+    }
+
+    fn refresh_done(&mut self) {
+        // SAFETY: header lives in self and is never reallocated.
+        let flags = self.header.dwFlags;
+        if self.in_queue && (flags & WHDR_DONE) != 0 {
+            self.in_queue = false;
+        }
+    }
+
+    fn submit_rendered(&mut self, handle: HWAVEOUT, samples: &[f32]) -> bool {
+        if self.in_queue || !self.prepare(handle) {
+            return false;
+        }
+        for (chunk, &sample) in self.data.chunks_exact_mut(2).zip(samples.iter()) {
+            let v = (sample.clamp(-1.0, 1.0) * 32767.0).round() as i16;
+            let b = v.to_le_bytes();
+            chunk[0] = b[0];
+            chunk[1] = b[1];
+        }
+        // SAFETY: header is prepared and data buffer remains fixed at BYTES_PER_BUFFER.
+        if unsafe { waveOutWrite(handle, &raw mut self.header, std::mem::size_of::<WAVEHDR>() as u32) }
+            != MMSYSERR_NOERROR
+        {
+            return false;
+        }
+        self.in_queue = true;
+        true
+    }
+
+    fn unprepare(&mut self, handle: HWAVEOUT) {
+        if self.prepared && !self.in_queue {
+            // SAFETY: header was prepared with this handle and is no longer queued.
+            unsafe {
+                let _ = waveOutUnprepareHeader(handle, &raw mut self.header, std::mem::size_of::<WAVEHDR>() as u32);
+            }
+            self.prepared = false;
+        }
+    }
 }
 
+// SAFETY: Slot owns its WAVEHDR buffer and is only moved between threads; waveOut access is serialized by event-driven
+// ownership transfer.
 unsafe impl Send for Slot {}
+
+pub fn queued_latency_ms(active_buffers: usize) -> u32 {
+    (active_buffers as u32).saturating_mul(BUFFER_MS)
+}
 
 struct Shared {
     sound: Option<Arc<Mutex<SoundState>>>,
@@ -54,11 +121,15 @@ struct Shared {
 
 pub struct WinAudio {
     handle: HWAVEOUT,
+    event: windows_sys::Win32::Foundation::HANDLE,
     shared: Arc<Mutex<Shared>>,
+    latency_ms: Arc<AtomicU32>,
     stop: Arc<AtomicBool>,
     worker: Option<std::thread::JoinHandle<()>>,
 }
 
+// SAFETY: WinAudio moves the HWAVEOUT handle and worker ownership to the engine thread; waveOut calls on a handle are
+// not concurrent here.
 unsafe impl Send for WinAudio {}
 
 impl WinAudio {
@@ -73,130 +144,148 @@ impl WinAudio {
             wBitsPerSample: 16,
             cbSize: 0,
         };
-        unsafe {
-            let status = waveOutOpen(&mut handle, WAVE_MAPPER, &wfx, 0, 0, CALLBACK_NULL);
-            if status != MMSYSERR_NOERROR {
-                return Err(format!("waveOutOpen failed with MMRESULT {status}"));
+
+        // SAFETY: CreateEventW receives valid null security attributes and null name, returning a new manual-reset
+        // event handle checked for null.
+        let event = unsafe { CreateEventW(std::ptr::null(), 0, 0, std::ptr::null()) };
+        if event.is_null() {
+            return Err("CreateEventW for audio failed".to_string());
+        }
+
+        // SAFETY: handle and wfx point to valid stack storage with lifetime covering the waveOutOpen call and event is
+        // a live HANDLE.
+        let status = unsafe { waveOutOpen(&mut handle, WAVE_MAPPER, &wfx, event as usize, 0, CALLBACK_EVENT) };
+        if status != MMSYSERR_NOERROR {
+            // SAFETY: event was created successfully by CreateEventW above and is closed exactly once on this error
+            // path.
+            unsafe {
+                CloseHandle(event);
             }
+            return Err(format!("waveOutOpen failed with MMRESULT {status}"));
+        }
+        // SAFETY: handle was successfully opened by waveOutOpen above and is valid for waveOutPause.
+        unsafe {
+            let _ = waveOutPause(handle);
         }
 
         let shared = Arc::new(Mutex::new(Shared { sound: None }));
+        let latency_ms = Arc::new(AtomicU32::new(0));
         let stop = Arc::new(AtomicBool::new(false));
-        let mut slots: Vec<Slot> = (0..NUM_BUFFERS).map(|_| Slot::new()).collect();
-
-        let handle_addr = handle as usize;
         let shared_w = Arc::clone(&shared);
+        let latency_w = Arc::clone(&latency_ms);
         let stop_w = Arc::clone(&stop);
-        let slots_box = Box::new(std::mem::take(&mut slots));
+        let handle_addr = handle as usize;
+        let event_addr = event as usize;
 
         let worker = std::thread::Builder::new()
             .name("euphoria-waveout".to_string())
             .spawn(move || {
-                let mut slots = *slots_box;
                 let handle = handle_addr as HWAVEOUT;
-                let mut floats = vec![0f32; FRAMES_PER_BUFFER * CHANNELS];
-                let mut sound_ptr_id = 0usize;
+                let event = event_addr as windows_sys::Win32::Foundation::HANDLE;
+                let mut slots: Vec<Slot> = (0..NUM_BUFFERS).map(|_| Slot::new()).collect();
+                for slot in slots.iter_mut() {
+                    slot.prepare(handle);
+                }
+                let mut block_floats = vec![0f32; FRAMES_PER_BUFFER * CHANNELS];
+                let mut paused = true;
+                let mut last_sound_ptr: usize = 0;
+
                 while !stop_w.load(Ordering::Acquire) {
-                    for slot in &mut slots {
-                        if slot.in_queue {
-                            let flags = unsafe { (*(&raw const slot.header)).dwFlags };
-                            if (flags & WHDR_DONE) != 0 {
-                                if slot.prepared {
-                                    unsafe {
-                                        let _ = waveOutUnprepareHeader(
-                                            handle,
-                                            &raw mut slot.header,
-                                            std::mem::size_of::<WAVEHDR>() as u32,
-                                        );
-                                    }
-                                    slot.prepared = false;
-                                }
-                                slot.in_queue = false;
-                            }
+                    // SAFETY: event is the live audio worker HANDLE captured by this thread and remains open until
+                    // worker shutdown completes.
+                    unsafe {
+                        WaitForSingleObject(event, WAKE_TIMEOUT_MS);
+                    }
+                    for slot in slots.iter_mut() {
+                        slot.refresh_done();
+                    }
+                    let current = shared_w.lock().unwrap_or_else(|e| e.into_inner()).sound.clone();
+                    let cur_ptr = current.as_ref().map_or(0, |s| Arc::as_ptr(s) as usize);
+
+                    if cur_ptr != last_sound_ptr {
+                        // SAFETY: handle is the open waveOut device owned by this worker thread and is not accessed
+                        // concurrently.
+                        unsafe {
+                            let _ = waveOutPause(handle);
+                            let _ = waveOutReset(handle);
                         }
+                        for slot in slots.iter_mut() {
+                            slot.refresh_done();
+                            slot.in_queue = false;
+                        }
+                        paused = true;
+                        last_sound_ptr = cur_ptr;
+                        latency_w.store(0, Ordering::Relaxed);
                     }
 
-                    let sound = shared_w.lock().unwrap_or_else(|e| e.into_inner()).sound.clone();
-                    let Some(sound) = sound else {
-                        std::thread::sleep(std::time::Duration::from_millis(15));
+                    let Some(sound) = current else {
                         continue;
                     };
-                    let id = Arc::as_ptr(&sound) as usize;
-                    if id != sound_ptr_id {
-                        sound_ptr_id = id;
+
+                    let target_buffers = (TARGET_QUEUED_MS / BUFFER_MS) as usize;
+                    let need = {
+                        let active = slots.iter().filter(|s| s.in_queue).count();
+                        target_buffers
+                            .saturating_sub(active)
+                            .min(slots.iter().filter(|s| !s.in_queue).count())
+                    };
+                    if need > 0 {
+                        let mut st = yu_sound::SoundState::lock(&sound);
+                        for slot in slots.iter_mut().filter(|s| !s.in_queue).take(need) {
+                            st.render_and_advance(&mut block_floats, RATE, CHANNELS);
+                            slot.submit_rendered(handle, &block_floats);
+                        }
                     }
 
-                    let idle: Vec<usize> = slots
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, s)| !s.in_queue)
-                        .map(|(i, _)| i)
-                        .collect();
-                    if idle.is_empty() {
-                        std::thread::sleep(std::time::Duration::from_millis(3));
-                        continue;
-                    }
-
-                    for idx in idle {
-                        if stop_w.load(Ordering::Acquire) {
-                            break;
-                        }
-                        {
-                            let mut s = yu_sound::SoundState::lock(&sound);
-                            s.render_and_advance(&mut floats, RATE, CHANNELS);
-                        }
-                        let slot = &mut slots[idx];
-                        for (i, sample) in floats.iter().enumerate() {
-                            let v = (sample.clamp(-1.0, 1.0) * 32767.0) as i16;
-                            let b = v.to_le_bytes();
-                            slot.data[i * 2] = b[0];
-                            slot.data[i * 2 + 1] = b[1];
-                        }
+                    let active = slots.iter().filter(|s| s.in_queue).count();
+                    if paused && active >= target_buffers.saturating_sub(1).max(1) {
+                        // SAFETY: handle is the open waveOut device paused earlier in this loop and owned exclusively
+                        // by the worker thread.
                         unsafe {
-                            slot.header.lpData = slot.data.as_mut_ptr();
-                            slot.header.dwBufferLength = BYTES_PER_BUFFER as u32;
-                            slot.header.dwFlags = 0;
-                            let hdr_ptr = &raw mut slot.header;
-                            if waveOutPrepareHeader(handle, hdr_ptr, std::mem::size_of::<WAVEHDR>() as u32)
-                                != MMSYSERR_NOERROR
-                            {
-                                continue;
-                            }
-                            slot.prepared = true;
-                            if waveOutWrite(handle, hdr_ptr, std::mem::size_of::<WAVEHDR>() as u32)
-                                != MMSYSERR_NOERROR
-                            {
-                                let _ = waveOutUnprepareHeader(handle, hdr_ptr, std::mem::size_of::<WAVEHDR>() as u32);
-                                slot.prepared = false;
-                                continue;
-                            }
-                            slot.in_queue = true;
+                            let _ = waveOutRestart(handle);
                         }
+                        paused = false;
                     }
+                    latency_w.store(queued_latency_ms(active), Ordering::Relaxed);
                 }
 
+                // SAFETY: handle is the open waveOut device owned by the worker thread during shutdown drain.
                 unsafe {
                     let _ = waveOutReset(handle);
                 }
-                for slot in &mut slots {
-                    if slot.prepared {
-                        unsafe {
-                            let _ = waveOutUnprepareHeader(
-                                handle,
-                                &raw mut slot.header,
-                                std::mem::size_of::<WAVEHDR>() as u32,
-                            );
-                        }
-                        slot.prepared = false;
+                for _ in 0..50 {
+                    for slot in slots.iter_mut() {
+                        slot.refresh_done();
                     }
+                    if slots.iter().all(|s| !s.in_queue) {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(2));
+                }
+                // SAFETY: handle is the open waveOut device still valid until waveOutClose after buffer unprepare.
+                unsafe {
+                    let _ = waveOutReset(handle);
+                }
+                for slot in slots.iter_mut() {
                     slot.in_queue = false;
+                    slot.unprepare(handle);
                 }
             })
-            .map_err(|e| format!("spawn waveOut thread failed: {e}"))?;
+            .map_err(|e| {
+                // SAFETY: handle and event are valid live handles created by this thread and closed once when worker
+                // spawn fails.
+                unsafe {
+                    let _ = waveOutClose(handle);
+                    CloseHandle(event);
+                }
+                format!("spawn waveout thread failed: {e}")
+            })?;
 
         Ok(Self {
             handle,
+            event,
             shared,
+            latency_ms,
             stop,
             worker: Some(worker),
         })
@@ -211,26 +300,53 @@ impl AudioOut for WinAudio {
             s.set_async_decode(true);
         }
         self.shared.lock().unwrap_or_else(|e| e.into_inner()).sound = Some(state);
+        // SAFETY: self.event is a live event handle owned by WinAudio and SetEvent is safe to call with a valid HANDLE.
+        unsafe {
+            SetEvent(self.event);
+        }
     }
 
     fn detach(&mut self) {
         self.shared.lock().unwrap_or_else(|e| e.into_inner()).sound = None;
+        // SAFETY: self.event is a live event handle owned by WinAudio and SetEvent is safe to call with a valid HANDLE.
+        unsafe {
+            SetEvent(self.event);
+        }
     }
 
     fn latency_ms(&self) -> u32 {
-        40
+        self.latency_ms.load(Ordering::Relaxed)
     }
 }
 
 impl Drop for WinAudio {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
+        // SAFETY: self.event and self.handle are live waveOut handles owned by self and accessed on the owning thread.
+        unsafe {
+            SetEvent(self.event);
+            let _ = waveOutReset(self.handle);
+        }
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }
+        // SAFETY: Drop runs once on the owning thread with exclusive access to live self.handle and self.event handles.
         unsafe {
-            let _ = waveOutReset(self.handle);
             let _ = waveOutClose(self.handle);
+            CloseHandle(self.event);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn latency_tracks_queued_buffers() {
+        assert_eq!(queued_latency_ms(0), 0);
+        assert_eq!(queued_latency_ms(5), 100);
+        assert!(queued_latency_ms(4) <= TARGET_QUEUED_MS);
+        assert_eq!(FRAMES_PER_BUFFER * BUFFER_MS as usize, 960 * 20);
     }
 }

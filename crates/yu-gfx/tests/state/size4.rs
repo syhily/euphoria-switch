@@ -221,24 +221,3 @@ fn deferred_image_op_retries_after_target_creation() {
     state.on_event(&VmEvent::FrameStart { frame: 2 });
     assert!(state.image_log.iter().all(|entry| entry.seq != 10));
 }
-
-#[test]
-fn trace_snapshot_escapes_bytes_as_json() {
-    let mut state = state();
-    let id = LayerId::new(b":/W0/a\"b\\c\x94\x5c\x01");
-    let mask = LayerId::new(b"m\x81\x40");
-    state.create_image(
-        &id,
-        TextureRef::Asset(std::sync::Arc::from(&b"cg/\x93\x5c\x01.png"[..])),
-        None,
-    );
-    let node = state.nodes.get_mut(&id).unwrap();
-    std::rc::Rc::make_mut(&mut node.layer).mask = Some(mask);
-    let line = state.trace_snapshot();
-    assert!(
-        line.contains(":/W0/a\\\"b\\\\c\\u0094\\\\\\u0001\",\"image\","),
-        "{line}"
-    );
-    assert!(line.contains(",\"asset:cg/\\u0093\\\\\\u0001.png\","), "{line}");
-    assert!(line.ends_with("\"m\\u0081@\"]]}"), "{line}");
-}

@@ -36,6 +36,22 @@ function locate(key, annotate = false) {
   const ref = library.entries.get(key);
   if (!ref) return;
   remember();
+  if (chainContinuousActive() && currentRouteLine().nodes.some(n => n.sceneId === ref.scene.id)) {
+    openDesk("");
+    closeInspector();
+    const line = currentRouteLine();
+    const order = chainSceneOrder(line);
+    if (!chainNodeContainsKey(line, key)) { state.routeContinuous = false; $("route-cont-check").checked = false; applyFilters(); selectScene(ref.scene.id); selectKey(key, true); inspect(key, annotate ? 'note' : 'source'); return; }
+    updateChainActiveScene(ref.scene.id);
+    let node = entryNodes.get(key);
+    if (!node) { renderChainScene(); node = entryNodes.get(key); }
+    if (node) {
+      node.scrollIntoView({ block: 'center' });
+      selectKey(key, false);
+      inspect(key, annotate ? 'note' : 'source');
+    }
+    return;
+  }
   state.category = state.stage = state.constraintFilter = "all";
   if (!ref.scene.changeCount || state.finished[ref.scene.id]) {state.full=true;$('workspace-mode').value='full';}
   state.activeScene = ref.scene.id;

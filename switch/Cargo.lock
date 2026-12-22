@@ -1881,9 +1881,12 @@ version = "2.0.0"
 dependencies = [
  "log",
  "yu-engine",
+ "yu-format",
+ "yu-gfx",
  "yu-model",
  "yu-render",
  "yu-sound",
+ "yu-vfs",
 ]
 
 [[package]]

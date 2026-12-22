@@ -1,3 +1,6 @@
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering;
+
 use yu_diag::Boundary;
 use yu_diag::Diag;
 
@@ -25,6 +28,7 @@ pub struct GpuContext {
 
     pub dxil_dir: Option<std::path::PathBuf>,
 
+    pub(crate) precompiled_disabled: std::sync::Arc<AtomicBool>,
     pub(crate) precompiled_modules: std::sync::Arc<std::sync::Mutex<Vec<PrecompiledEntry>>>,
     pub error_file: Option<std::path::PathBuf>,
 }
@@ -37,6 +41,16 @@ impl GpuContext {
             None => {
                 let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
                 descriptor.backends = backends;
+                #[cfg(target_os = "windows")]
+                if backends.contains(wgpu::Backends::DX12) {
+                    if let Some(dxc_path) = options.dxc_compiler_path.as_ref() {
+                        descriptor.backend_options.dx12.shader_compiler = wgpu::Dx12Compiler::DynamicDxc {
+                            dxc_path: dxc_path.to_string_lossy().into_owned(),
+                        };
+                    } else {
+                        descriptor.backend_options.dx12.shader_compiler = wgpu::Dx12Compiler::Fxc;
+                    }
+                }
                 wgpu::Instance::new(descriptor)
             }
         };
@@ -95,6 +109,12 @@ impl GpuContext {
             log::error!(target: "yu-render", "[wgpu] uncaptured error: {error:?}");
             record_device_error(uncaptured_error_file.as_deref(), &format!("{error:?}"));
         }));
+        let lost_error_file = options.error_file.clone();
+        device.set_device_lost_callback(move |reason, message| {
+            let detail = format!("wgpu device lost ({reason:?}): {message}");
+            log::error!(target: "yu-render", "{detail}");
+            record_device_error(lost_error_file.as_deref(), &detail);
+        });
 
         Ok(Self {
             instance,
@@ -106,6 +126,7 @@ impl GpuContext {
             text_storage,
             metallib_dir: None,
             dxil_dir: None,
+            precompiled_disabled: std::sync::Arc::new(AtomicBool::new(false)),
             precompiled_modules: std::sync::Arc::new(std::sync::Mutex::new(Vec::new())),
             error_file: options.error_file.clone(),
         })
@@ -305,6 +326,9 @@ impl GpuContext {
             .find(|(k, _)| *k == "OPAQUE_TEX")
             .map(|(_, v)| *v as u32 != 0);
         let key_suffix = src_mode.map(|mode| (mode, opaque_tex.unwrap_or(false)));
+        if self.precompiled_disabled.load(Ordering::Relaxed) {
+            return module.clone();
+        }
         let guard = self.precompiled_modules.lock().unwrap_or_else(|e| e.into_inner());
         for entry in guard.iter() {
             if &entry.base == module && entry.entry_name == entry_point && entry.key_suffix == key_suffix {
@@ -314,12 +338,57 @@ impl GpuContext {
         module.clone()
     }
 
-    pub fn create_render_pipeline(&self, desc: &wgpu::RenderPipelineDescriptor<'_>) -> wgpu::RenderPipeline {
-        self.with_remap_render(desc, |d| self.device.create_render_pipeline(d))
+    pub fn create_render_pipeline(&self, orig: &wgpu::RenderPipelineDescriptor<'_>) -> wgpu::RenderPipeline {
+        self.with_remap_render(orig, |mapped| {
+            let precompiled = mapped.vertex.module != orig.vertex.module
+                || orig
+                    .fragment
+                    .as_ref()
+                    .zip(mapped.fragment.as_ref())
+                    .is_some_and(|(o, m)| m.module != o.module);
+            let result = with_expected_precompiled_panic(|| {
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    self.device.create_render_pipeline(mapped)
+                }))
+            });
+            match result {
+                Ok(pipeline) => pipeline,
+                Err(_payload) if precompiled => {
+                    self.precompiled_disabled.store(true, Ordering::Relaxed);
+                    log::error!(
+                        target: "yu-render",
+                        "precompiled shader pipeline failed; disabling precompiled shaders and retrying WGSL: {:?}",
+                        orig.label
+                    );
+                    self.device.create_render_pipeline(orig)
+                }
+                Err(payload) => std::panic::resume_unwind(payload),
+            }
+        })
     }
 
-    pub fn create_compute_pipeline(&self, desc: &wgpu::ComputePipelineDescriptor<'_>) -> wgpu::ComputePipeline {
-        self.with_remap_compute(desc, |d| self.device.create_compute_pipeline(d))
+    pub fn create_compute_pipeline(&self, orig: &wgpu::ComputePipelineDescriptor<'_>) -> wgpu::ComputePipeline {
+        self.with_remap_compute(orig, |mapped| {
+            let precompiled = mapped.module != orig.module;
+            let result = with_expected_precompiled_panic(|| {
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    self.device.create_compute_pipeline(mapped)
+                }))
+            });
+            match result {
+                Ok(pipeline) => pipeline,
+                Err(_payload) if precompiled => {
+                    self.precompiled_disabled.store(true, Ordering::Relaxed);
+                    log::error!(
+                        target: "yu-render",
+                        "precompiled compute pipeline failed; disabling precompiled shaders and retrying WGSL: {:?}",
+                        orig.label
+                    );
+                    self.device.create_compute_pipeline(orig)
+                }
+                Err(payload) => std::panic::resume_unwind(payload),
+            }
+        })
     }
 
     fn with_remap_render<R>(
@@ -385,4 +454,24 @@ impl GpuContext {
         };
         f(&new_desc)
     }
+}
+
+thread_local! {
+    static SUPPRESS_PRECOMPILED_PANIC_HOOK: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+fn with_expected_precompiled_panic<R>(f: impl FnOnce() -> R) -> R {
+    struct Reset;
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            SUPPRESS_PRECOMPILED_PANIC_HOOK.with(|c| c.set(c.get().saturating_sub(1)));
+        }
+    }
+    SUPPRESS_PRECOMPILED_PANIC_HOOK.with(|c| c.set(c.get().saturating_add(1)));
+    let _guard = Reset;
+    f()
+}
+
+pub fn suppress_precompiled_panic_hook_active() -> bool {
+    SUPPRESS_PRECOMPILED_PANIC_HOOK.with(|c| c.get()) > 0
 }

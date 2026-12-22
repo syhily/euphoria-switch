@@ -160,6 +160,38 @@ fn voice_profiles_follow_speakers_fragments_and_explicit_cases() -> Result<()> {
 }
 
 #[test]
+fn h_classification_follows_focus_type_not_lexical_count() -> Result<()> {
+    let f = Fixture::new()?;
+    let dir = f.root().join("docs/translate/contracts");
+    fs::write(
+        dir.join("scenes.md"),
+        "## 路线\n| 路线 | 场号范围 |\n| 支线 | 1–3 |\n## 分段索引\n### seg01\n| 场景 | H 行 | 主要说话人 | 样例 key |\n| --- | ---: | --- | --- |\n| s1 | 0 | 惠辅 | `word:s1:pc1` |\n| s2 | 5 | 惠辅 | `word:s2:pc1` |\n| s3 | 1 | 惠辅 | `word:s3:pc1` |\n## 关键场景\n| 场景 | 类型 | 事件 | 审校要点 |\n| s1 | H | 正戏 | pc1 |\n| s2–3 | 情感 | 余波 | pc1 |\n",
+    )?;
+    fs::write(
+        f.root().join("localization/translate/scenes/s1.jsonl"),
+        r#"{"key":"word:s1:pc1","script_id":1,"pc":1,"line":1,"source":"word","translation":"s1 台词"}"#,
+    )?;
+    fs::write(
+        f.root().join("localization/translate/scenes/s2.jsonl"),
+        r#"{"key":"word:s2:pc1","script_id":2,"pc":1,"line":1,"source":"word","translation":"s2 台词"}"#,
+    )?;
+    fs::write(
+        f.root().join("localization/translate/scenes/s3.jsonl"),
+        r#"{"key":"word:s3:pc1","script_id":3,"pc":1,"line":1,"source":"word","translation":"s3 台词"}"#,
+    )?;
+    let review = f.review()?;
+    let page = public(&review);
+    let scenes = page["scenes"].as_array().unwrap();
+    let by_id = |id: &str| scenes.iter().find(|s| s["id"] == id).unwrap();
+    assert_eq!(by_id("s1")["hReview"], true);
+    assert_eq!(by_id("s1")["emotional"], false);
+    assert_eq!(by_id("s2")["hReview"], false);
+    assert_eq!(by_id("s2")["emotional"], true);
+    assert_eq!(by_id("s3")["hReview"], false);
+    Ok(())
+}
+
+#[test]
 fn links_sources_and_preserves_scope_and_ambiguous_terms() -> Result<()> {
     let f = Fixture::new()?;
     let dir = f.root().join("docs/translate/contracts");
@@ -284,5 +316,42 @@ fn manuscript_numbers_follow_record_order_across_fragments() -> Result<()> {
     assert_eq!(entries[1]["globalLine"], 102);
     assert_eq!(entries[2]["globalLine"], 103);
     assert!(entries[3]["globalLine"].is_null());
+    Ok(())
+}
+
+#[test]
+fn route_lines_export_validate_and_filter() -> Result<()> {
+    let f = Fixture::new()?;
+    let dir = f.root().join("docs/translate/contracts");
+    fs::write(
+        dir.join("scenes.md"),
+        "## 分段索引\n### seg01\n| 场景 | H 行 | 主要说话人 | 样例 key |\n| --- | ---: | --- | --- |\n| s1 | 0 | 惠辅 | `word:s1:pc1` |\n\n## 人物线连读\n\n<!-- yu:table scenes.routes_order -->\n\n| 人物线 | 顺序 | 区间 | 衔接与审校说明 |\n| --- | ---: | --- | --- |\n| 测试线 | 1 | s1:pc1 | 只看第一句 |\n\n<!-- yu:end -->\n",
+    )?;
+    let r = f.review()?;
+    let p = public(&r);
+    assert_eq!(p["routeLines"][0]["name"], json!("测试线"));
+    assert_eq!(p["routeLines"][0]["nodes"].as_array().unwrap().len(), 1);
+    assert_eq!(p["routeLines"][0]["nodes"][0]["label"], json!("s1:pc1"));
+
+    let mut opt = f.opt.clone();
+    opt.route = Some("测试线".into());
+    let r2 = yu_translate::review::workflow::Review::build(opt.clone(), None)?;
+    assert_eq!(
+        r2.opt
+            .paths
+            .iter()
+            .filter(|p| p.starts_with("localization/translate/scenes/"))
+            .count(),
+        1
+    );
+
+    opt.route = Some("不存在的人物线".into());
+    assert!(yu_translate::review::workflow::Review::build(opt, None).is_err());
+
+    let bad = fs::read_to_string(dir.join("scenes.md"))?.replace("s1:pc1", "s1:pc999");
+    fs::write(dir.join("scenes.md"), bad)?;
+    let mut opt3 = f.opt;
+    opt3.route = Some("测试线".into());
+    assert!(yu_translate::review::workflow::Review::build(opt3, None).is_err());
     Ok(())
 }

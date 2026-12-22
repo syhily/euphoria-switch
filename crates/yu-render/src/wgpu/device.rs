@@ -1,6 +1,7 @@
 mod context;
 
 pub use context::GpuContext;
+pub use context::suppress_precompiled_panic_hook_active;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 
@@ -32,6 +33,8 @@ pub struct DeviceOptions {
     pub instance: Option<wgpu::Instance>,
 
     pub error_file: Option<std::path::PathBuf>,
+
+    pub dxc_compiler_path: Option<std::path::PathBuf>,
 }
 
 impl Default for DeviceOptions {
@@ -44,6 +47,7 @@ impl Default for DeviceOptions {
             limits: wgpu::Limits::default(),
             instance: None,
             error_file: None,
+            dxc_compiler_path: None,
         }
     }
 }

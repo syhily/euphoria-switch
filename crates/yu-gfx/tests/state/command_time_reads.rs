@@ -60,7 +60,7 @@ fn missing_asset_uses_engine_1x1_default_surface() {
     let surface = state.layer_surface(&id).expect("missing asset fallback surface");
     assert_eq!(surface.size(), SizeU32 { width: 1, height: 1 });
     assert_eq!(
-        state.trace_layer_size(&id, &state.nodes[&id].layer),
+        state.effective_layer_size(&id, &state.nodes[&id].layer),
         SizeU32 { width: 1, height: 1 }
     );
 }

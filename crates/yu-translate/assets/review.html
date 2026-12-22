@@ -91,6 +91,9 @@
           </div>
           <div class="selects"><label class="sr" for="stage-filter">剧情阶段</label><select id="stage-filter"><option value="all">全部阶段</option></select>
           <label class="sr" for="scene-jump">跳到场景</label><select id="scene-jump"></select></div>
+          <label class="sr" for="route-line-filter">人物线</label><select id="route-line-filter"><option value="">按单场审校（不限人物线）</option></select>
+          <label class="route-cont"><input type="checkbox" id="route-cont-check" checked> 跨场连续连读（按本线区间）</label>
+          <p id="route-line-summary" class="route-line-summary"></p>
           <p id="filter-summary"></p>
         </details>
         <div class="tablist" role="tablist" aria-orientation="vertical" aria-label="变更场景" id="scene-tabs">{{TABS}}</div>

@@ -14,7 +14,7 @@ const stages = [...new Set(review.scenes.map(scene => scene.stage))];
 const state = {
   provenance:{}, deferred:{}, ruleReview:{}, full:false, right:'adopted', locks:{}, finished:{}, riskChecks:{}, reviewId: review.reviewId, choices: {}, issueStates: {}, blockReviews: {}, flags: {}, drafts: {},
   applied: {}, past: [], future: [], category: "all", stage: "all", reviewMode: "compare",
-  constraintFilter: "all", activeBlock: null, diffOnly: false, query: "",
+  constraintFilter: "all", activeBlock: null, diffOnly: false, query: "", routeLine: "", routeContinuous: true,
   message: review.pr ? `chore(translate): review PR #${review.pr.number}` : "chore(translate): review translations"
 };
 Object.assign(state, { checks: {}, syncRevision: review.sessionRevision }, review.resume, review.notebook);
@@ -150,7 +150,7 @@ function activeIssue(entry, card) {
 
 function matchesConstraint(entry, index, scene) {
   const choice = choicesFor(scene.id)[entry.key];
-  if (state.activeBlock) {
+  if (state.activeBlock && !chainContinuousActive()) {
     const block = scene.blocks.find(item => item.id === state.activeBlock);
     if (!block || index < block.startIndex || index > block.endIndex) return false;
   }
@@ -191,8 +191,14 @@ function matchesSearch(scene, entry) {
 }
 
 function filteredScenes() {
-  return review.scenes.filter(scene => (state.constraintFilter!=='deferred' || scene.entries.some(e=>state.deferred[e.key])) && (!state.constraintFilter.startsWith('pr:') || scene.entries.some(e=>e.proposal?.status===state.constraintFilter.slice(3))) && (state.full || scene.changeCount && !state.finished[scene.id]) && matchesCategory(scene) && (state.stage === "all" || scene.stage === state.stage)
+  const line = currentRouteLine();
+  let list = review.scenes.filter(scene => (state.constraintFilter!=='deferred' || scene.entries.some(e=>state.deferred[e.key])) && (!state.constraintFilter.startsWith('pr:') || scene.entries.some(e=>e.proposal?.status===state.constraintFilter.slice(3))) && (state.full || line || scene.changeCount && !state.finished[scene.id]) && (line || matchesCategory(scene)) && (line || state.stage === "all" || scene.stage === state.stage)
     && (!state.query || scene.entries.some(entry => matchesSearch(scene, entry))));
+  if (line) {
+    const order = chainSceneOrder(line);
+    list = list.filter(scene => order.has(scene.id)).sort((a, b) => order.get(a.id) - order.get(b.id));
+  }
+  return list;
 }
 
 function choicesFor(sceneId) {
@@ -254,7 +260,12 @@ function updateProgress() {
   const sample = $('scene-sample');
   sample.replaceChildren(`${scene.segment} · ${scene.route} · ${scene.entries.length} 句，${scene.changeCount} 处变更`);
   if (scene.sampleKey && state.reviewMode !== 'cold') sample.append('　', sourceLink(scene.sampleKey), ` ${scene.sample}`);
-  $("zen-progress").textContent = `${scene.id} · ${count} / ${scene.changeCount}`;
+  if (chainContinuousActive()) {
+    const cm = chainBuildModel();
+    refreshChainHeader(cm);
+  } else {
+    $("zen-progress").textContent = `${scene.id} · ${count} / ${scene.changeCount}`;
+  }
   if (!$("pass-panel").hidden) renderPasses();
   if (!$("write-panel").hidden) preflight();
   const stats = scene.constraintSummary;
@@ -518,6 +529,13 @@ function visibleEntries(scene) {
 }
 
 function refreshEntries() {
+  if (chainContinuousActive()) {
+    refreshDesk();
+    drawHeadings();
+    renderChainScene();
+    updateProgress();
+    return;
+  }
   const scene = sceneById.get(state.activeScene);
   refreshDesk();
   if (panel.hidden || !scene) { updateProgress(); return; }
@@ -554,6 +572,21 @@ function refreshEntries() {
 
 function renderScene(scene) {
   $('override').checked=false;
+  document.body.dataset.reviewMode = state.reviewMode;
+  for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === state.reviewMode));
+  $("mode-description").textContent = review.constraints.modes.find(mode => mode.id === state.reviewMode).description;
+  const filter0=$('constraint-filter');
+  if (state.constraintFilter.startsWith('issue:') && !Array.from(filter0.options).some(o=>o.value===state.constraintFilter)) filter0.append(new Option(state.constraintFilter.slice(6),state.constraintFilter));
+  filter0.value = state.constraintFilter;
+  $("toggle-filters").textContent = state.constraintFilter === "all" ? "筛选与批量" : filter0.selectedOptions[0].textContent;
+  $("clear-block").hidden = !state.activeBlock;
+  $("diff-only").checked = state.diffOnly;
+  if (chainContinuousActive()) {
+    if (scene) renderSceneConstraints(scene);
+    updateRouteSummaryText();
+    refreshEntries();
+    return;
+  }
   $("scene-title").textContent = scene.id;
   $("scene-kicker").textContent = scene.stage;
   $("scene-meta").textContent = [scene.path, scene.speakers].filter(Boolean).join("　");
@@ -572,6 +605,11 @@ function renderScene(scene) {
 
 function buildJump(scenes) {
   jump.replaceChildren();
+  if (currentRouteLine()) {
+    for (const scene of scenes) jump.append(new Option(`${scene.id} · ${scene.stage}`, scene.id));
+    jump.disabled = scenes.length === 0;
+    return;
+  }
   const groups = new Map();
   for (const scene of scenes) {
     if (!groups.has(scene.stage)) {
@@ -593,7 +631,13 @@ function applyFilters(revealTab = true) {
     button.setAttribute("aria-pressed", String(button.dataset.category === state.category));
   }
   $("stage-filter").value = state.stage;
+  $("route-line-filter").value = state.routeLine || "";
+  $("route-cont-check").checked = state.routeContinuous !== false;
   const visibleScenes = filteredScenes();
+  for (const scene of visibleScenes) {
+    const tab = tabs.find(t => t.dataset.scene === scene.id);
+    if (tab) $("scene-tabs").append(tab);
+  }
   const visibleIds = new Set(visibleScenes.map(scene => scene.id));
   for (const tab of tabs) tab.hidden = !visibleIds.has(tab.dataset.scene);
   buildJump(visibleScenes);
@@ -606,10 +650,20 @@ function applyFilters(revealTab = true) {
     return;
   }
   const activeId = visibleIds.has(state.activeScene) ? state.activeScene : visibleScenes[0].id;
-  selectScene(activeId, false, revealTab);
+  if (chainContinuousActive()) {
+    updateChainActiveScene(activeId);
+    renderScene(sceneById.get(activeId));
+    updateProgress();
+  } else {
+    selectScene(activeId, false, revealTab);
+  }
+  updateRouteSummaryText();
 }
 
 function selectScene(sceneId, focusTab = false, revealTab = true) {
+  if (chainContinuousActive() && sceneById.get(sceneId) && currentRouteLine().nodes.some(n => n.sceneId === sceneId)) {
+    if (chainGoToScene(sceneId)) return;
+  }
   const scene = sceneById.get(sceneId);
   if (!scene) return;
   if (state.activeScene !== sceneId) {
@@ -671,6 +725,11 @@ narrow.addEventListener("change", () => showPanel("toggle-nav", !narrow.matches)
 
 function goToScene(id) {
   remember();
+  if (chainContinuousActive()) {
+    chainGoToScene(id);
+    if (narrow.matches) showPanel("toggle-nav", false);
+    return;
+  }
   selectScene(id);
   if (narrow.matches) showPanel("toggle-nav", false);
   $("scene-title").scrollIntoView({ block: "start" });
@@ -715,9 +774,10 @@ function clearFilters() {
   state.diffOnly = false;
   applyFilters();
 }
-$("reset-search").onclick = () => { state.category = state.stage = "all"; clearFilters(); };
+$("reset-search").onclick = () => { state.category = state.stage = "all"; state.routeLine = ""; if ($("route-line-filter")) $("route-line-filter").value = ""; clearFilters(); };
 $("clear-filter").onclick = clearFilters;
 for (const kind of ["old", "new", "clear"]) $("scene-" + kind).onclick = () => {
+  if (chainContinuousActive()) { chainBatchVisible(kind); return; }
   const scene = sceneById.get(state.activeScene);
   const visible=visibleEntries(scene);
   if (kind==='clear') {
@@ -851,6 +911,7 @@ bindRecovery();
 bindLayout();
 $('risk-inbox').addEventListener('toggle',riskInbox);
 initializeCorpus();
+bindRouteLines();
 bindNotebook();
 if (review.scenes.length) {
   applyFilters();

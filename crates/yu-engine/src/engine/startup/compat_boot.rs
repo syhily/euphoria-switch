@@ -7,9 +7,6 @@ use crate::engine::boot::boot;
 use crate::project::Project;
 
 pub(crate) fn boot_with_compat(project: &mut Project, opts: &mut EngineOptions) -> CliResult<(BootBundle, CompatMode)> {
-    if opts.trace.enabled() {
-        opts.record_events = true;
-    }
     if opts.translate.is_some() {
         opts.tuning.font_fallback = true;
     }

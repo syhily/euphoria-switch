@@ -141,6 +141,7 @@ impl Project {
 
             checksum_policy: ChecksumPolicy::Strict,
             overlay,
+            extra_overlay: None,
         })
     }
 }

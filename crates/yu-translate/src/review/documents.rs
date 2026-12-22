@@ -5,6 +5,7 @@ mod audit;
 mod guidance;
 pub mod inventory;
 mod revisions;
+pub mod routes;
 pub mod scenes;
 pub mod schema;
 mod voices;

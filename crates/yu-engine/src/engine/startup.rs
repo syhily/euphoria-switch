@@ -21,7 +21,6 @@ use crate::engine::boot::BootBundle;
 use crate::engine::clock::RealtimeClock;
 use crate::engine::options::connect_command_text;
 use crate::engine::startup::renderer_init::RendererInitAssets;
-use crate::engine::trace::frame_digest_writer;
 use crate::project::Project;
 
 impl Engine {
@@ -30,7 +29,6 @@ impl Engine {
         let (boot_bundle, resolved_compat) = boot_with_compat(&mut project, &mut opts)?;
         let BootBundle {
             mut vm,
-            trace,
             state,
             sound,
             save_host,
@@ -53,11 +51,6 @@ impl Engine {
         }
         if let Some(font) = patch_font.as_ref() {
             apply_patch_font(&mut opts, font)?;
-        }
-        if opts.tuning.vm_profile {
-            vm.set_command_profile(true);
-            vm.set_command_profile_sample(1);
-            log::warn!(target : "yu-kernel", "[boot] VM opcode profiling ON");
         }
         let boot_ms = boot_started.elapsed().as_secs_f64() * 1000.0;
         let renderer = init_renderer_and_fonts(
@@ -84,7 +77,6 @@ impl Engine {
             }
         }
         connect_command_text(&mut state.borrow_mut(), command_text.clone());
-        let trace_cfg = opts.trace.clone();
         Ok(Self {
             project,
             opts,
@@ -125,6 +117,7 @@ impl Engine {
             last_render_out: None,
             prefetch_scripts: Vec::new(),
             prefetch_scripts_scratch: Vec::new(),
+            last_prefetch_scan_frame: 0,
             viewport,
             frame: 0,
             timeline: InputTimeline::new(),
@@ -145,17 +138,6 @@ impl Engine {
             tick_history: VecDeque::with_capacity(120),
             render_history: VecDeque::with_capacity(120),
             events_drained: 0,
-            command_trace: trace,
-            frame_digest: frame_digest_writer(trace_cfg.frame_digest.as_deref()),
-            vm_digest: trace_cfg
-                .vm_digest
-                .as_ref()
-                .and_then(|path| std::fs::File::create(path).ok())
-                .map(std::io::BufWriter::new),
-            vm_dump_dir: trace_cfg.vm_dump_dir.clone(),
-            frame_dump_dir: trace_cfg.frame_dump_dir.clone(),
-            frame_dump_selection: trace_cfg.frame_dump_selection,
-            trace_dropped: 0,
             main_finished: false,
             restart_requested: false,
             exited: false,

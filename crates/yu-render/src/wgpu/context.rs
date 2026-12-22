@@ -111,17 +111,12 @@ impl WgpuRenderer {
             warm_requests: Default::default(),
             warm_uploads: Default::default(),
             last_phases: crate::core::RenderPhases::default(),
-            force_bilinear_scale: tuning.bilinear_scale,
             tuning,
         })
     }
 
     pub fn text_composer(&mut self) -> &mut crate::core::TextComposer {
         &mut self.text
-    }
-
-    pub fn set_render_timing(&mut self, enabled: bool) {
-        self.tuning.render_timing = enabled;
     }
 
     #[must_use]

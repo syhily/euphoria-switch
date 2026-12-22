@@ -9,7 +9,6 @@ use crate::vm::HandlerKind;
 use crate::vm::Vm;
 use crate::vm::plan::Plan;
 use crate::vm::plan::aot::Sink;
-use crate::vm::plan::aot::control_flow::is_loop;
 use crate::vm::plan::aot::emit;
 use crate::vm::plan::aot::emit_links;
 use crate::vm::plan::aot::if_control_ends;
@@ -32,16 +31,12 @@ impl Vm {
         let mut control_ends = std::collections::BTreeMap::new();
         let mut return_sites = std::collections::BTreeMap::new();
         let mut call_targets = std::collections::BTreeMap::new();
-        let mut total = 0;
-        let mut eligible = 0;
-        let mut missing = 0;
         for &id in &ids {
             let path = format!("ysbin/yst{id:05}.ybn");
             if !self
                 .src
                 .exists(&yu_vfs::LookupKey::new(path.as_bytes(), yu_format::Codec::Cp932)?)
             {
-                missing += 1;
                 continue;
             }
             self.tables.load_script(self.src.as_ref(), id)?;
@@ -92,7 +87,6 @@ impl Vm {
                 data.len()
             )
             .unwrap();
-            total += ops.len();
             let mut covered_until = 0;
             let mut resume_sites = std::collections::BTreeSet::new();
             for pc in 0..ops.len() {
@@ -109,7 +103,6 @@ impl Vm {
                     continue;
                 }
                 let end = pc + body.len();
-                eligible += end.saturating_sub(covered_until.max(pc));
                 covered_until = covered_until.max(end);
                 let cgact = cgact_op;
                 if hits >= 2000 || (cgact && hits >= 100) {
@@ -127,7 +120,6 @@ impl Vm {
             self.tables.scripts[id as usize] = None;
         }
         selected.sort_by_key(|(score, id, pc, _)| (std::cmp::Reverse(*score), *id, *pc));
-        let candidates = selected.len();
         let mut primary = Vec::new();
         let mut cgact = Vec::new();
         for row in selected {
@@ -149,13 +141,6 @@ impl Vm {
             ));
         }
         selected.sort_by_key(|(_, id, pc, _)| (*id, *pc));
-        eprintln!(
-            "yu-aot: scripts={} missing={missing} commands={total} native_ir={eligible} candidates={candidates} native_blocks={}",
-            ids.len(),
-            selected.len()
-        );
-        let loops = selected.iter().filter(|(_, _, _, body)| is_loop(body)).count();
-        eprintln!("yu-aot: native_loops={loops}");
         let mut code = String::new();
         code.push_str("static RUNTIME: &[Option<Runtime>] = &[\n");
         for kind in &self.handler_of {
@@ -178,7 +163,6 @@ impl Vm {
             emit(&mut code, *id, *pc, body);
         }
         let links = emit_links(&mut code, &selected, &control_ends, &return_sites, &call_targets);
-        eprintln!("yu-aot: linked_entries={}", links.len());
         code.push_str("fn entries(id:u32)-> &'static [Entry<'static>] {match id {\n");
         for id in selected
             .iter()
@@ -198,11 +182,6 @@ impl Vm {
         code.push_str("_=>&[]}}\n");
         writeln!(code, "const ABI: &str = {abi:?};").unwrap();
         writeln!(code, "fn archive_slot(id:u32) -> Option<(std::ops::Range<usize>, &'static str, &'static str)> {{ match id {{ {index} _ => None }} }}").unwrap();
-        eprintln!(
-            "yu-aot: archived_scripts={} IR_bytes={}",
-            ids.len() - missing,
-            data.len()
-        );
         Ok((code, data))
     }
 }

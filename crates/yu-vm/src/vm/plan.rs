@@ -5,6 +5,7 @@ pub mod compile;
 pub mod expr;
 pub mod run;
 pub mod script;
+mod window_plans;
 mod wire;
 
 pub use apply::Plan;

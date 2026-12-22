@@ -98,23 +98,25 @@ struct Prefetched {
 }
 
 pub struct PrefetchWorker {
-    jobs: Option<std::sync::mpsc::Sender<PrefetchJob>>,
+    jobs: Vec<std::sync::mpsc::Sender<PrefetchJob>>,
     done: std::sync::mpsc::Receiver<PrefetchDone>,
-    handle: Option<std::thread::JoinHandle<()>>,
+    handles: Vec<std::thread::JoinHandle<()>>,
+    next_worker: usize,
 
     pub pending: FxHashSet<Vec<u8>>,
 }
 
 impl Drop for PrefetchWorker {
     fn drop(&mut self) {
-        self.jobs.take();
-        if let Some(handle) = self.handle.take() {
+        self.jobs.clear();
+        for handle in self.handles.drain(..) {
             let _ = handle.join();
         }
     }
 }
 
-const PREFETCH_MAX_PENDING: usize = 32;
+const PREFETCH_MAX_PENDING: usize = 128;
+const PREFETCH_WORKER_THREADS: usize = 3;
 
 #[derive(Clone)]
 pub enum MovieSlot {

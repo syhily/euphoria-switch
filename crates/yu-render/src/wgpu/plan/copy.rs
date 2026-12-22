@@ -218,7 +218,6 @@ pub(super) fn compose_copy_pass(
             dst_width: width,
             dst_height: height,
             counted: false,
-            trace_geometry: false,
         };
         for op in ops {
             planner.plan_op(op, &mut planned)?;

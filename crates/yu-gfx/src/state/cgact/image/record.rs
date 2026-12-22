@@ -91,10 +91,10 @@ impl GfxState {
             }
         }
         if let (Some(t), Some(size)) = (target.as_ref(), scaled_size) {
-            if image_action.is_scale()
+            if let Some(scale_alpha) = scale_source_alpha.filter(|_| image_action.is_scale())
                 && let Some(node) = self.nodes.get_mut(t)
             {
-                Rc::make_mut(&mut node.layer).alpha_aware = scale_source_alpha;
+                Rc::make_mut(&mut node.layer).alpha_aware = scale_alpha;
             }
             self.set_scaled_size(t, size);
         }

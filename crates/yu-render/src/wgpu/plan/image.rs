@@ -72,10 +72,14 @@ pub(super) fn materialize(
     pipelines.ensure_resample_pipeline(ctx)?;
     let bind = pipelines.create_resample_bind_group(
         ctx,
-        &content.tex.view,
-        (x0, y0, x1, y1),
-        (content.width, content.height),
-        content.bilinear,
+        crate::wgpu::pipelines::ResampleBindGroupRequest {
+            view: &content.tex.view,
+            region: (x0, y0, x1, y1),
+            dst: (content.width, content.height),
+            bilinear: content.bilinear,
+            map_mode: 0,
+            map_table: &[],
+        },
     )?;
     writes.fullscreen(&target, bind, AuxPipeline::Resample);
     surfaces.stats_mut().materialized += 1;

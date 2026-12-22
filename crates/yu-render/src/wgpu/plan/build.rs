@@ -75,7 +75,6 @@ pub(crate) struct PlanInput<'a> {
     pub(crate) screen_surface: Option<&'a TexRef>,
     pub(crate) text: &'a mut TextComposer,
     pub(crate) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
-    pub(crate) force_bilinear_scale: bool,
     pub(crate) tuning: crate::core::RenderTuning,
     pub(crate) scratch: &'a mut PlanScratch,
 }
@@ -92,7 +91,6 @@ pub(crate) struct PassOpsInput<'a> {
     pub(crate) pipelines: &'a mut PipelineCache,
     pub(crate) targets: &'a mut TargetSet,
     pub(crate) textures: &'a mut TextureStore,
-    pub(crate) trace_geometry: &'a bool,
     pub(crate) vertices: &'a mut Vec<Vertex>,
     pub(crate) views: &'a mut rustc_hash::FxHashMap<u64, wgpu::TextureView>,
 }
@@ -114,7 +112,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         screen_surface,
         text,
         text_gpu,
-        force_bilinear_scale,
         tuning,
         scratch,
     } = input;
@@ -145,8 +142,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
     for id in text_uploads.retain(&live_ids) {
         gpu.remove(id, pipelines);
     }
-    let timing = tuning.render_timing;
-    let trace_geometry = tuning.render_trace_geometry;
     let mut acc = Accum::new(frame);
     let mut aux: Vec<wgpu::BindGroup> = Vec::new();
     let mut views: rustc_hash::FxHashMap<u64, wgpu::TextureView> = rustc_hash::FxHashMap::default();
@@ -192,6 +187,7 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         };
         plan_texture_pass_ops(
             &mut texture_ops::TexturePassEnv {
+                timing: false,
                 acc: &mut acc,
                 backbuffer,
                 backbuffer_gpu,
@@ -202,7 +198,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
                 copy_time: &mut copy_time,
                 ctx,
                 dead_writes: &dead_writes,
-                force_bilinear_scale,
                 force_materialize: &force_materialize,
                 frame,
                 gpu,
@@ -218,7 +213,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
                 targets,
                 text,
                 textures,
-                timing,
                 tuning,
             },
             &mut pass_writes,
@@ -246,7 +240,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         targets,
         text_gpu,
         text_jobs: &mut text_jobs,
-        tuning,
     });
     let mark_text_done = started.elapsed();
     plan_offscreen_pass_ops(PassOpsInput {
@@ -261,7 +254,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         pipelines,
         targets,
         textures,
-        trace_geometry: &trace_geometry,
         vertices: &mut vertices,
         views: &mut views,
     })?;
@@ -277,7 +269,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         pipelines,
         targets,
         textures,
-        trace_geometry: &trace_geometry,
         vertices: &mut vertices,
         views: &mut views,
     })?;
@@ -300,6 +291,7 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
     let total = started.elapsed();
     let stats = surfaces.stats();
     let phases = build_frame_phases(phases::FramePhasesInput {
+        timing: false,
         copy_ops,
         copy_time,
         image_ops,
@@ -307,19 +299,9 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         t_ops,
         t_text,
         text_cpu_info: &text_cpu_info,
-        timing,
         total,
         textures,
     });
-    if timing {
-        log::trace!(
-            target : "yu-render",
-            "[rt] frame={} plan={:.2}ms ops={:.2}ms text={:.2}ms layers={} passes={} ops={}/{} surfaces={} bytes={}MB",
-            frame.frame, total.as_secs_f64() * 1e3, t_ops.as_secs_f64() * 1e3, t_text
-            .as_secs_f64() * 1e3, frame.layers.len(), acc.passes, acc.ops_drawn, acc
-            .ops_total, stats.live_surfaces, stats.live_bytes / (1024 * 1024),
-        );
-    }
     Ok((
         FramePlan {
             passes,

@@ -19,8 +19,6 @@ use crate::wgpu::PipelineCache;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::Accum;
 use crate::wgpu::passes::SurfaceWrites;
-use crate::wgpu::plan::SLOW_OP_TRACE_US;
-use crate::wgpu::plan::SLOW_OP_WARN_US;
 use crate::wgpu::plan::TextUploads;
 use crate::wgpu::plan::base_token;
 use crate::wgpu::plan::image::resolve_source;
@@ -50,8 +48,6 @@ pub(crate) struct ImageApplyInput<'a, 'w> {
     pub(crate) merge_patches: &'a mut MergePatches,
     pub(crate) chain_index: &'a mut BTreeMap<LayerId, usize>,
     pub(crate) dead_writes: &'a BTreeSet<(LayerId, u64)>,
-    pub(crate) force_bilinear_scale: bool,
-    pub(crate) tuning: crate::core::RenderTuning,
 }
 
 pub(crate) fn apply_image(
@@ -78,8 +74,6 @@ pub(crate) fn apply_image(
         merge_patches,
         chain_index,
         dead_writes,
-        force_bilinear_scale,
-        tuning,
     } = input;
     let target = image.target.as_ref().unwrap_or(&image.source);
     if target != pass_target {
@@ -115,7 +109,6 @@ pub(crate) fn apply_image(
             sync(source3, None);
         }
     }
-    let resolve_started = std::time::Instant::now();
     let source = resolve_source(
         &mut crate::wgpu::plan::image::SourceContext {
             ctx,
@@ -201,7 +194,6 @@ pub(crate) fn apply_image(
         )?),
         None => None,
     };
-    let resolve_us = resolve_started.elapsed().as_micros() as u64;
 
     let source_hash = if &image.source == target { token } else { source.hash };
     let source2_hash = match &image.source2 {
@@ -240,9 +232,6 @@ pub(crate) fn apply_image(
         contents.remove(target);
         *chain_index.get_mut(target).expect("inserted above") = 0;
     }
-    let source_dims = (source.width, source.height, source.tex.id);
-    let cpu_before = surfaces.stats().cpu_fallbacks;
-    let op_started = std::time::Instant::now();
     super::pixel_op::apply_image_pixels(
         &mut super::pixel_op::PixelOpEnv {
             ctx,
@@ -263,24 +252,8 @@ pub(crate) fn apply_image(
         source,
         source2,
         source3,
-        force_bilinear_scale,
     )?;
-    let op_us = op_started.elapsed().as_micros() as u64;
 
-    if op_us >= SLOW_OP_WARN_US || resolve_us >= SLOW_OP_WARN_US || (op_us >= SLOW_OP_TRACE_US && tuning.tick_split) {
-        log::warn!(
-            target: "yu-kernel",
-            "[slowop] action={} target={} src={}x{} tex={} resolve={}us cpu_fb={} total={}us",
-            image.action.name(),
-            target.display(),
-            source_dims.0,
-            source_dims.1,
-            source_dims.2,
-            resolve_us,
-            surfaces.stats().cpu_fallbacks.saturating_sub(cpu_before),
-            op_us
-        );
-    }
     surfaces.push_applied(target, (image.seq, signature));
     *chain_index.get_mut(target).expect("inserted above") += 1;
     Ok(())

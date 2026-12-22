@@ -49,7 +49,6 @@ pub(super) struct TextLayerInput<'a> {
     pub(super) targets: &'a TargetSet,
     pub(super) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
     pub(super) text_jobs: &'a mut Vec<crate::wgpu::text_gpu::TextGpuJob>,
-    pub(super) tuning: crate::core::RenderTuning,
     pub(super) draws_by_target: &'a HashMap<&'a LayerId, Vec<&'a yu_gfx::TextDraw>>,
     pub(super) ctx: &'a GpuContext,
     pub(super) cpu_info: &'a mut CpuBaseInfo,
@@ -72,7 +71,6 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         targets,
         text_gpu,
         text_jobs,
-        tuning,
         draws_by_target,
         ctx,
         cpu_info,
@@ -160,7 +158,6 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         text,
         text_gpu,
         text_jobs,
-        tuning: &tuning,
     }) else {
         return;
     };

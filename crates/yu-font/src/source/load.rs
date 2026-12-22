@@ -36,9 +36,13 @@ impl FontSource {
         if db.is_empty() {
             return Err(Self::empty_source_error());
         }
-        Self::from_db(db, FaceOrigin::Embedded, false).ok_or_else(|| {
+        let mut source = Self::from_db(db, FaceOrigin::Embedded, false).ok_or_else(|| {
             Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("embedded fonts exposed no usable face")
-        })
+        })?;
+        if source.default_face_id.is_none() {
+            source.default_face_id = source.catalog.first().map(|entry| entry.face);
+        }
+        Ok(source)
     }
 
     pub fn load_with_extra_bytes(extra: &[Arc<Vec<u8>>]) -> Result<Self, Diag> {

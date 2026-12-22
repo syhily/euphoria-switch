@@ -1,22 +1,29 @@
-use yu_engine::engine::{Backend, Engine, EngineOptions, Lifecycle};
+use yu_engine::engine::Backend;
+use yu_engine::engine::Engine;
+use yu_engine::engine::EngineOptions;
+use yu_engine::engine::Lifecycle;
 use yu_engine::patch::PatchSelection;
 use yu_engine::project::Project;
-use yu_model::value::{Value, VarRef, VarSpace};
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 
 fn boot(name: &str) -> Engine {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let game = root.join("game");
     let mut proj = Project::discover(&game, None).unwrap();
     proj.clear_update_packs();
-    let mut opts = EngineOptions::default();
-    opts.backend = Backend::Soft;
-    opts.render = false;
-    opts.save_root = Some(root.join(format!("target/bt-save-{name}-{}", std::process::id())));
-    opts.script_key = Some(yu_engine::SCRIPT_KEY);
     let tj = root.join("target/windows-build/localization_translate.json");
     assert!(tj.is_file(), "missing packed translate.json at {}", tj.display());
-    opts.patch = PatchSelection::parse("tunnel").unwrap();
-    opts.translate = Some(tj);
+    let opts = EngineOptions {
+        backend: Backend::Soft,
+        render: false,
+        save_root: Some(root.join(format!("target/bt-save-{name}-{}", std::process::id()))),
+        script_key: Some(yu_engine::SCRIPT_KEY),
+        patch: PatchSelection::parse("tunnel").unwrap(),
+        translate: Some(tj),
+        ..EngineOptions::default()
+    };
     let mut e = Engine::new(proj, opts).unwrap();
     reach_story(&mut e);
     e
@@ -52,7 +59,7 @@ fn story_pos(e: &Engine) -> Option<(String, u32)> {
     e.task_positions()
         .into_iter()
         .find(|(t, _, _)| t == "es.ScenarioScript")
-        .map(|(_, s, pc)| (e.script_name(s).to_string(), pc))
+        .map(|(_, s, pc)| (e.script_name(s), pc))
 }
 
 fn decode_text(e: &Engine, bytes: &[u8]) -> String {
@@ -84,23 +91,45 @@ fn windows_story_shortcuts_and_alt_enter_match_original() {
 
     press(&mut e, "KEY_H");
     ticks(&mut e, 40);
-    let help_open = e.gfx_state().unwrap().layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG")).is_some()
-        || e.task_positions().iter().any(|(_, s, p)| *s == 18 && (465..501).contains(p));
+    let help_open = e
+        .gfx_state()
+        .unwrap()
+        .layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG"))
+        .is_some()
+        || e.task_positions()
+            .iter()
+            .any(|(_, s, p)| *s == 18 && (465..501).contains(p));
     assert!(help_open, "H opens help screen");
     press(&mut e, "KEY_H");
     ticks(&mut e, 30);
-    let help_open2 = e.gfx_state().unwrap().layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG")).is_some()
-        || e.task_positions().iter().any(|(_, s, p)| *s == 18 && (474..501).contains(p));
+    let help_open2 = e
+        .gfx_state()
+        .unwrap()
+        .layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG"))
+        .is_some()
+        || e.task_positions()
+            .iter()
+            .any(|(_, s, p)| *s == 18 && (474..501).contains(p));
     assert!(!help_open2, "H closes help screen");
 
     press(&mut e, "KEY_F12");
     ticks(&mut e, 30);
-    let help_open3 = e.gfx_state().unwrap().layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG")).is_some()
-        || e.task_positions().iter().any(|(_, s, p)| *s == 18 && (474..501).contains(p));
+    let help_open3 = e
+        .gfx_state()
+        .unwrap()
+        .layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG"))
+        .is_some()
+        || e.task_positions()
+            .iter()
+            .any(|(_, s, p)| *s == 18 && (474..501).contains(p));
     assert!(help_open3, "F12 opens help screen");
     press(&mut e, "KEY_BS");
     ticks(&mut e, 30);
-    let help_open4 = e.gfx_state().unwrap().layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG")).is_some();
+    let help_open4 = e
+        .gfx_state()
+        .unwrap()
+        .layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG"))
+        .is_some();
     assert!(!help_open4, "BS closes help screen");
 
     press(&mut e, "KEY_C");
@@ -127,8 +156,11 @@ fn windows_story_shortcuts_and_alt_enter_match_original() {
 fn windows_default_esc_tray_restore_and_quit_match_original() {
     let mut e = boot("esc0");
     let em = VarRef::new(VarSpace::At, 0x0474);
-    assert_eq!(e.read_variable(em, &[115, 17]).and_then(Result::ok), Some(Value::Int(0)));
-    let tunnel_len = e.text_tunnel().map(|t| t.len()).unwrap_or(0);
+    assert_eq!(
+        e.read_variable(em, &[115, 17]).and_then(Result::ok),
+        Some(Value::Int(0))
+    );
+    let tunnel_len = e.text_tunnel().map_or(0, |t| t.len());
     assert!(tunnel_len > 500, "tunnel table contains dynamic chars");
 
     press(&mut e, "KEY_ESC");
@@ -142,22 +174,33 @@ fn windows_default_esc_tray_restore_and_quit_match_original() {
 
     e.set_menu_code(1001);
     ticks(&mut e, 15);
-    assert!(!e.pending_dialogs().is_empty(), "code 1001 opens restore confirmation dialog");
+    assert!(
+        !e.pending_dialogs().is_empty(),
+        "code 1001 opens restore confirmation dialog"
+    );
     let d = e.pending_dialogs().first().cloned().unwrap();
     assert_eq!(decode_text(&e, &d.caption), "确认");
     assert_eq!(decode_text(&e, &d.text), "要恢复原来的大小吗？");
     e.answer_dialog(d.id, 1, None).unwrap();
     ticks(&mut e, 30);
     assert!(!e.tray_state().unwrap().enabled, "tray icon removed after menu restore");
-    assert!(!e.last_frame().unwrap().windows[0].minimized, "window restored after menu restore");
+    assert!(
+        !e.last_frame().unwrap().windows[0].minimized,
+        "window restored after menu restore"
+    );
 
     e.request_window_minimize();
     ticks(&mut e, 30);
     assert!(e.tray_state().unwrap().enabled);
-    let ok = e.call_task_at_label("es.IDSubTask", b"es.WindowMinimumTasktray2").unwrap();
+    let ok = e
+        .call_task_at_label("es.IDSubTask", b"es.WindowMinimumTasktray2")
+        .unwrap();
     assert!(ok);
     ticks(&mut e, 30);
-    assert!(!e.tray_state().unwrap().enabled, "direct tray action restores and removes tray icon");
+    assert!(
+        !e.tray_state().unwrap().enabled,
+        "direct tray action restores and removes tray icon"
+    );
     assert!(!e.last_frame().unwrap().windows[0].minimized);
 
     e.request_window_minimize();
@@ -190,12 +233,24 @@ fn windows_camouflage_escmode_and_window_close_dialog() {
     let _ = e.write_variable(em, &[115, 17], &Value::Int(1)).unwrap();
     press(&mut e, "KEY_ESC");
     ticks(&mut e, 30);
-    assert!(e.gfx_state().unwrap().layer(&yu_gfx::LayerId::new(b":/W0/CAMOUFLAGE")).is_some());
-    assert!(e.tray_state().map(|t| !t.enabled).unwrap_or(true));
+    assert!(
+        e.gfx_state()
+            .unwrap()
+            .layer(&yu_gfx::LayerId::new(b":/W0/CAMOUFLAGE"))
+            .is_some()
+    );
+    assert!(e.tray_state().is_none_or(|t| !t.enabled));
     press(&mut e, "KEY_ESC");
     ticks(&mut e, 30);
-    assert!(e.gfx_state().unwrap().layer(&yu_gfx::LayerId::new(b":/W0/CAMOUFLAGE")).is_none());
-    let cap_after = yu_format::Codec::Cp932.decode(&e.last_frame().unwrap().windows[0].caption, b"t").unwrap();
+    assert!(
+        e.gfx_state()
+            .unwrap()
+            .layer(&yu_gfx::LayerId::new(b":/W0/CAMOUFLAGE"))
+            .is_none()
+    );
+    let cap_after = yu_format::Codec::Cp932
+        .decode(&e.last_frame().unwrap().windows[0].caption, b"t")
+        .unwrap();
     assert_eq!(cap_after, "euphoria ＨＤリマスター");
     assert!(e.script_errors().is_empty(), "{:?}", e.script_errors());
 
@@ -213,7 +268,10 @@ fn windows_camouflage_escmode_and_window_close_dialog() {
 #[ignore = "requires local game data"]
 fn windows_save_timestamp_uses_local_clock() {
     let base = yu_engine::host_clock::local_now().expect("host local_now");
-    assert!(base.year >= 2020, "local_now year must be real wall clock, got {base:?}");
+    assert!(
+        base.year >= 2020,
+        "local_now year must be real wall clock, got {base:?}"
+    );
     let year = yu_vm::sysvar::time_field_local(base, 0, 0).unwrap();
     assert_eq!(year, Value::Int(base.year));
 }

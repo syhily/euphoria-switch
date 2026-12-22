@@ -106,3 +106,98 @@ pub fn advance_pointer_axis(current: i64, carry: f32, delta: f32, limit: i64) ->
         (integer, fraction)
     }
 }
+
+#[derive(Default)]
+pub struct HostInputBuffer {
+    pub quit: bool,
+    pub cursor: (i64, i64),
+    pub last_sent_cursor: Option<(i64, i64)>,
+    pub mouse_moved: bool,
+    pub key_states: std::collections::BTreeMap<String, bool>,
+    pub pulses: std::collections::VecDeque<String>,
+    dirty_keys: Vec<String>,
+}
+
+impl HostInputBuffer {
+    pub fn new(initial_cursor: (i64, i64)) -> Self {
+        Self {
+            cursor: initial_cursor,
+            ..Self::default()
+        }
+    }
+
+    pub fn set_cursor(&mut self, pos: (i64, i64)) {
+        if self.cursor != pos {
+            self.cursor = pos;
+            self.mouse_moved = true;
+        }
+    }
+
+    pub fn key_down(&self, name: &str) -> bool {
+        self.key_states.get(name).copied().unwrap_or(false)
+    }
+
+    pub fn update_key_state(&mut self, name: &str, down: bool) {
+        let prev = self.key_states.insert(name.to_string(), down);
+        if prev != Some(down) {
+            self.mark_dirty(name);
+        }
+    }
+
+    pub fn press_key_filtered(&mut self, name: &str, down: bool, repeat: bool) {
+        let prev = self.key_states.get(name).copied().unwrap_or(false);
+        if prev != down || (down && !repeat) {
+            self.key_states.insert(name.to_string(), down);
+            self.mark_dirty(name);
+        }
+    }
+
+    fn mark_dirty(&mut self, name: &str) {
+        if !self.dirty_keys.iter().any(|k| k == name) {
+            self.dirty_keys.push(name.to_string());
+        }
+    }
+
+    pub fn queue_scroll(&mut self, positive: bool, count: usize) {
+        let button = if positive { "MOUSE_U" } else { "MOUSE_D" };
+        for _ in 0..count {
+            self.pulses.push_back(button.to_string());
+        }
+    }
+
+    pub fn reset_held(&mut self, engine: &mut yu_engine::engine::Engine) {
+        self.release_all_held(engine);
+    }
+
+    pub fn release_all_held(&mut self, engine: &mut yu_engine::engine::Engine) {
+        self.dirty_keys.clear();
+        let names: Vec<String> = self.key_states.keys().cloned().collect();
+        for name in names {
+            engine.set_input(&name, false);
+            self.key_states.insert(name, false);
+        }
+        engine.set_input("MOUSE_L", false);
+        engine.set_input("MOUSE_R", false);
+        engine.set_input("MOUSE_M", false);
+        self.pulses.clear();
+        self.last_sent_cursor = None;
+    }
+
+    pub fn flush(&mut self, engine: &mut yu_engine::engine::Engine) {
+        if !self.dirty_keys.is_empty() {
+            let dirty = std::mem::take(&mut self.dirty_keys);
+            for name in dirty {
+                let down = self.key_states.get(&name).copied().unwrap_or(false);
+                engine.set_input(&name, down);
+            }
+        }
+        for pulse in self.pulses.drain(..) {
+            engine.pulse_input(&pulse);
+        }
+        if self.mouse_moved || self.last_sent_cursor != Some(self.cursor) {
+            engine.set_cursor(self.cursor.0, self.cursor.1);
+            self.last_sent_cursor = Some(self.cursor);
+            self.mouse_moved = false;
+        }
+    }
+}

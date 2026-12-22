@@ -27,9 +27,7 @@ pub fn application_support_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("EUPHORIA_MACOS_SUPPORT_DIR").filter(|value| !value.is_empty()) {
         return PathBuf::from(dir);
     }
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
+    let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
     home.join("Library").join("Application Support").join(SUPPORT_DIR_NAME)
 }
 
@@ -116,8 +114,7 @@ impl HostDirs {
         data_candidates.push(
             support_dir
                 .parent()
-                .map(|p| p.join("Euphoria").join("game"))
-                .unwrap_or_default(),
+                .map_or_else(PathBuf::new, |p| p.join("Euphoria").join("game")),
         );
         if let Ok(cwd) = std::env::current_dir() {
             data_candidates.push(cwd.join("game"));
@@ -193,9 +190,7 @@ impl HostDirs {
 }
 
 fn truthy_env(name: &str) -> bool {
-    std::env::var(name)
-        .ok()
-        .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"))
+    std::env::var(name).is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"))
 }
 
 #[cfg(test)]

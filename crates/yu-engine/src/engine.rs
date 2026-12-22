@@ -56,6 +56,7 @@ pub struct Engine {
     pub(crate) last_render_out: RenderOutputCache,
     pub(crate) prefetch_scripts: Vec<u32>,
     pub(crate) prefetch_scripts_scratch: Vec<u32>,
+    pub(crate) last_prefetch_scan_frame: u64,
     pub(crate) viewport: Viewport,
     pub frame: u64,
     pub(crate) timeline: InputTimeline,
@@ -82,19 +83,6 @@ pub struct Engine {
     pub(crate) tick_history: VecDeque<f64>,
     pub(crate) render_history: VecDeque<f64>,
     pub(crate) events_drained: u64,
-
-    pub(crate) command_trace: Option<TraceSink>,
-
-    pub(crate) frame_digest: Option<std::io::BufWriter<std::fs::File>>,
-
-    pub(crate) vm_digest: Option<std::io::BufWriter<std::fs::File>>,
-
-    pub(crate) vm_dump_dir: Option<std::path::PathBuf>,
-
-    pub(crate) frame_dump_dir: Option<std::path::PathBuf>,
-
-    pub(crate) frame_dump_selection: FrameSelection,
-    pub(crate) trace_dropped: u64,
 
     pub(crate) main_finished: bool,
 
@@ -126,7 +114,6 @@ impl Drop for Engine {
     }
 }
 
-mod graphics_host;
 mod options;
 pub use options::AudioOut;
 pub use options::Backend;
@@ -137,11 +124,9 @@ pub use options::FontChoice;
 use options::FrameDiagTotal;
 pub use options::FrameOpSummary;
 pub use options::FrameReport;
-pub use options::FrameSelection;
 pub use options::Lifecycle;
 pub use options::RenderedFrame;
 use options::Renderer;
-pub use options::TraceConfig;
 pub use options::WaitingTask;
 pub use options::connect_command_text;
 pub use options::text_paint;
@@ -152,10 +137,6 @@ pub use clock::RealtimeClock;
 mod font;
 mod sound;
 pub use font::apply_patch_font;
-
-mod trace;
-use trace::TraceSink;
-pub use trace::vm_store_text;
 
 mod boot;
 

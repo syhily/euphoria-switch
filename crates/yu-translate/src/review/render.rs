@@ -35,6 +35,7 @@ const JS: &str = bundle!(
     "js/voices.js",
     "js/revisions.js",
     "js/proposals.js",
+    "js/chains.js",
     "js/review.js"
 );
 fn escape(s: &str) -> String {
@@ -52,10 +53,13 @@ pub(super) fn html(data: &Value) -> Result<Vec<u8>> {
     for (i, s) in scenes.iter().enumerate() {
         let id = escape(s["id"].as_str().unwrap());
         let h = s["hLines"].as_u64().unwrap_or(0);
+        let h_review = s["hReview"].as_bool().unwrap_or(false);
         let count = s["changeCount"].as_u64().unwrap_or(0);
         total += count;
-        let badge = if h > 0 {
-            format!(r#"<span class="h-badge" title="H 文本 {h} 行">H {h}</span>"#)
+        let badge = if h_review && h > 0 {
+            format!(r#"<span class="h-badge" title="H 场景（命中 H 词法参考 {h} 行）">H {h}</span>"#)
+        } else if h_review {
+            r#"<span class="h-badge" title="H 场景">H</span>"#.to_string()
         } else {
             String::new()
         };

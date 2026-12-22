@@ -61,12 +61,7 @@ impl Vm {
             self.record_command(st, cmd, Vec::new());
         }
 
-        let script_id = st.script_id;
-        let result = self.invoke_handler(kind, st, task, cmd, domain_args);
-        if self.record_command_state {
-            self.emit_command_state(st, task, cmd, script_id);
-        }
-        result
+        self.invoke_handler(kind, st, task, cmd, domain_args)
     }
 
     #[inline(always)]

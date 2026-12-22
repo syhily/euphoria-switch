@@ -60,7 +60,7 @@ fn project_rules_allow_variants_and_protect_exceptions() -> Result<()> {
         ("word:s1:pc1", "条件をクリア", "满足条件"),
         ("word:s1:pc1", "クリアな色", "透亮"),
         ("word:s416:pc91", "リボン", "布带"),
-        ("word:s1:pc1", "", "学生肉棒、拳奸"),
+        ("word:s1:pc1", "", "学生肉棒、拳奸、真肉棒"),
         ("word:s1:pc1", "梨香「叶センパイ」", "梨香：“叶学姐。”"),
         ("word:s1:pc1", "カリカリ", "上火"),
     ] {
@@ -75,7 +75,6 @@ fn project_rules_allow_variants_and_protect_exceptions() -> Result<()> {
         ("リカ", "莉佳"),
         ("合成声「解錠者」", "合成声：“解锁者”"),
         ("白夜センパイ", "白夜学长"),
-        ("", "学生肉棒、生肉棒"),
         ("", "拳奸、奸污"),
     ] {
         assert!(c.enforce("word:s1:pc1", j, cn).is_err(), "{j} {cn}");

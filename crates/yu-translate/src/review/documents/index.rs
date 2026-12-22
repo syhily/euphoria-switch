@@ -35,6 +35,7 @@ pub struct Index {
     pub(crate) voices: voices::Voices,
     pub(crate) examples: BTreeMap<String, Vec<Value>>,
     pub(crate) routes: BTreeMap<u32, String>,
+    pub(crate) routes_order: Vec<crate::review::documents::routes::RouteLine>,
     pub(crate) scenes: BTreeMap<u32, SceneInfo>,
     pub(crate) links: Vec<scenes::SceneLink>,
     pub(crate) quotations: Vec<Quotation>,
@@ -133,6 +134,8 @@ impl Index {
                 }
                 if name == "scenes.md" {
                     index.parse_scenes(raw)?;
+                    index.parse_routes(raw)?;
+                    index.register_route_docs();
                 }
                 if matches!(name, "voices.md" | "voice-decisions.md") {
                     index.parse_voices(name, raw)?;
@@ -162,13 +165,13 @@ impl Index {
         let scenes = index
             .scenes
             .iter()
-            .map(|(&id, info)| {
+            .map(|(&id, _)| {
                 (
                     id,
                     (
                         index.route(id).to_owned(),
                         index.stage(id).to_owned(),
-                        info.h > 0 || index.has_guide(id, "key"),
+                        index.is_h_scene(id),
                     ),
                 )
             })

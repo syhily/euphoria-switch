@@ -27,7 +27,7 @@ impl Engine {
             .map_err(|e| Failure::runtime(format!("failed to create {}: {e}", out_dir.display())))?;
         let mut failures: Vec<String> = Vec::new();
         let count = {
-            let Renderer::Wgpu { renderer, .. } = &mut self.renderer else {
+            let Renderer::Wgpu(renderer) = &mut self.renderer else {
                 return Err(Failure::runtime("layer export supports the wgpu backend only"));
             };
             renderer

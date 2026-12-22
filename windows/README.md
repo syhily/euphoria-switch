@@ -25,8 +25,9 @@ Optional environment variables:
 
 - `EUPHORIA_WINDOWS_AOT=0|1|auto` — script AOT compilation (default `auto`)
 - `EUPHORIA_WINDOWS_DIST=<dir>` — output directory (default `dist/windows`)
-- `EUPHORIA_WINDOWS_DXIL=0` — skip offline DX12 shader (DXIL) precompilation (default `auto`, precompiled via `dxc` in
-  Docker when available)
+Windows rendering uses Direct3D 12 only, with shaders precompiled offline to DXIL and embedded in the executable.
+`dxcompiler.dll` / `dxil.dll` are staged next to the executable data directory solely for fallback shader compilation.
+Offline DXIL compilation is required to build; Docker and `dxc` must be available.
 
 ## Bundled Resources
 
@@ -44,16 +45,18 @@ explicitly:
 & ".\Euphoria HD.exe" --data D:\path\to\game
 ```
 
-The original `euphoriaHD.exe` / `乐园.exe` executables are not needed. Saves and logs are written to `%APPDATA%\Euphoria\`
-(`save\`, `euphoria.log`, `boot.txt`, `error.txt`).
+The original `euphoriaHD.exe` / `乐园.exe` executables are not needed. Saves are written to `<game>/save` like the
+original Windows release (falling back to `%APPDATA%\Euphoria\save` if the game directory is read-only). Logs and crash
+reports are written to `%APPDATA%\Euphoria\` (`euphoria.log`, `boot.txt`, `error.txt`, `crash.txt`).
 
 ### CLI Options
 
 ```text
 --data <dir>      Game data directory (containing pac/*.ypf)
---save <dir>      Save directory (default: %APPDATA%\Euphoria\save)
+--save <dir>      Save directory (default: <game>/save, or %APPDATA%\Euphoria\save if read-only)
 --true-names      Show true character names in backlog
 --no-audio        Disable audio output
+--soft            Use CPU software rendering (GDI output, no GPU)
 --self-test <n>   Run n deterministic frames and exit
 --screenshot <p>  Save a PNG screenshot of the GPU screen target
 --help            Show help dialog
@@ -66,14 +69,14 @@ title is `Euphoria HD` (script camouflage titles appear only while the camouflag
 
 - `Esc` — emergency evasion. By default (`ESCMODE = 0`), minimizes the window and hides it to the system tray. If
   `ESCMODE` is set to 1–3 in game settings, toggles the camouflage screen.
-- Tray menu — double-click (left) or right-click the tray icon to open the script menu: restore window size
-  (`CODE = 1001`, with in-game confirmation) or close (`CODE = 1003`, with in-game confirmation). Left-click alone
-  activates the window per the original tray callback.
+- Tray icon — uses the application icon. Single left-click restores the game window directly. Right-click opens the
+  script tray menu (left-click a menu item to activate): restore window size (`CODE = 1001`, with in-game confirmation)
+  or close (`CODE = 1003`, with in-game confirmation).
 - Title-bar minimize — enters the tray through `_WINDOW_EXEC_MIN` (same path as `Esc` in `ESCMODE = 0`).
 - Title-bar close / `Alt+F4` — sets `_WINDOW_EXEC_CLOSE` and opens the game's exit confirmation dialog.
 - `Alt + Enter` — toggle windowed / fullscreen (handled by the script).
 - Window resizing — dragging any border or corner keeps the current aspect ratio (original `WM_SIZING` behavior).
-- System menu → initialize window size — sends the original command code `0x7531` so the script resets the window size.
+- System menu → initialize window size — resets the window back to the current game viewport aspect and centers it.
 - `Enter` / `Space` / left click — advance text; right click / `Delete` — close message window; `Backspace` — backlog;
   hold `Ctrl` — skip; `A` auto, `S` quick-save, `L` quick-load, `Shift+S`/`Shift+L` save/load screens, `C` config
   (right-click to close), `H`/`F12` shortcut help, `T` title, `V` repeat voice, `W` virtual auto, `N` skip mode, `E`

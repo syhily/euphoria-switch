@@ -55,9 +55,6 @@ impl Vm {
         let mut early = None;
         let exit = loop {
             let (script, pc) = (st.script_id, st.pc);
-            if self.command_limit.is_some_and(|limit| self.command_hits.total >= limit) {
-                break "limit";
-            }
             let Some(Some(table)) = self.compiled.get(script as usize) else {
                 break "missing_script";
             };

@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
@@ -20,16 +21,22 @@ fn main() {
     }
 
     let prebuilt = root.join("target/macos-build/localization_translate.json");
-    let fallback_prebuilt = root.join("target/windows-build/localization_translate.json");
     let translate_src = out_dir.join("localization_translate.json");
     if prebuilt.is_file() {
         fs::copy(&prebuilt, &translate_src).expect("copy prebuilt localization_translate.json");
-    } else if fallback_prebuilt.is_file() {
-        fs::copy(&fallback_prebuilt, &translate_src).expect("copy fallback localization_translate.json");
     } else {
         let status = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
             .current_dir(&root)
-            .args(["run", "-q", "-p", "yu-translate", "--bin", "pack-translation", "--"])
+            .args([
+                "run",
+                "--locked",
+                "-q",
+                "-p",
+                "yu-translate",
+                "--bin",
+                "pack-translation",
+                "--",
+            ])
             .arg("--input")
             .arg(root.join("localization/translate"))
             .arg("--output")
@@ -38,8 +45,10 @@ fn main() {
             .expect("run pack-translation");
         assert!(status.success(), "pack-translation failed: {status}");
     }
-    println!("cargo:rerun-if-changed={}", prebuilt.display());
-    println!("cargo:rerun-if-changed={}", root.join("localization/translate").display());
+    println!(
+        "cargo:rerun-if-changed={}",
+        root.join("localization/translate").display()
+    );
 
     let mut codegen = String::new();
     for (sym, rel) in [
@@ -65,7 +74,10 @@ fn main() {
     let sjis_src = root.join("localization/sjis_ext.bin");
     println!("cargo:rerun-if-changed={}", sjis_src.display());
     let sjis_z = compress_to(&out_dir, "SJIS_EXT_Z", &sjis_src);
-    codegen.push_str(&format!("pub static SJIS_EXT_Z: &[u8] = include_bytes!(\"{}\");\n", sjis_z.display()));
+    codegen.push_str(&format!(
+        "pub static SJIS_EXT_Z: &[u8] = include_bytes!(\"{}\");\n",
+        sjis_z.display()
+    ));
     codegen.push_str(&format!(
         "pub static TRANSLATE_JSON_Z: &[u8] = include_bytes!(\"{}\");\n",
         translate_z.display()

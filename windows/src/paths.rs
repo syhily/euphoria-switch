@@ -1,5 +1,6 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, Default)]
 pub struct LaunchOptions {
@@ -49,7 +50,9 @@ pub fn is_game_data_dir(dir: &Path) -> bool {
     {
         return true;
     }
-    ["ysbin", "cg", "cgsys", "bn"].iter().any(|name| dir.join(name).is_dir())
+    ["ysbin", "cg", "cgsys", "bn"]
+        .iter()
+        .any(|name| dir.join(name).is_dir())
 }
 
 fn ancestor_game_dirs(start: &Path) -> Vec<PathBuf> {
@@ -105,9 +108,14 @@ impl HostDirs {
             ));
         }
 
+        let save_dir = options
+            .save_dir
+            .clone()
+            .unwrap_or_else(|| default_save_dir(&data_root, &support_dir));
+
         Ok(Self {
             patch_dir: support_dir.join("patch"),
-            save_dir: options.save_dir.clone().unwrap_or_else(|| support_dir.join("save")),
+            save_dir,
             support_dir,
             data_root,
             true_names: options.true_names || truthy_env("EUPHORIA_TRUE_NAMES"),
@@ -116,7 +124,27 @@ impl HostDirs {
 }
 
 fn truthy_env(name: &str) -> bool {
-    std::env::var(name)
-        .ok()
-        .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"))
+    std::env::var(name).is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"))
+}
+
+fn is_dir_writable(dir: &std::path::Path) -> bool {
+    if fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let probe = dir.join(format!(".write-probe-{}", std::process::id()));
+    match fs::File::create(&probe) {
+        Ok(_) => {
+            let _ = fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+fn default_save_dir(data_root: &std::path::Path, support_dir: &std::path::Path) -> PathBuf {
+    let local_save = data_root.join("save");
+    if is_dir_writable(&local_save) {
+        return local_save;
+    }
+    support_dir.join("save")
 }

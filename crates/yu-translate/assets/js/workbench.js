@@ -260,6 +260,10 @@ function selectKey(key, scroll = false) {
   const previous = entryNodes.get(selectedKey);
   if (previous) previous.classList.remove('current');
   selectedKey = state.cursor = key;
+  if (chainContinuousActive()) {
+    const owner = library.entries.get(key)?.scene;
+    if (owner && owner.id !== state.activeScene) updateChainActiveScene(owner.id);
+  }
   node.classList.add('current');
   for (const label of node.querySelectorAll('.line-number')) {
     label.classList.toggle('active-line',label.dataset.keys.split(' ').includes(key));
@@ -301,7 +305,7 @@ function keys(event) {
   }
   if (k === 'n') { pending(event.shiftKey ? -1 : 1); return; }
   const all = [...entryNodes.keys()].filter(k=>readingTargets.has(k));
-  const scene = sceneById.get(state.activeScene);
+  const ownerOf = key => library.entries.get(key)?.scene || sceneById.get(state.activeScene);
   if (k === 'j' || k === 'k') {
     const at = all.indexOf(selectedKey);
     const next = all[at === -1 ? 0 : at + (k === 'j' ? 1 : -1)];
@@ -313,9 +317,10 @@ function keys(event) {
     }
     return;
   }
-  const key = all.indexOf(selectedKey) >= 0 ? selectedKey : all.find(id => library.entries.get(id).entry.changed && !choicesFor(scene.id)[id]) || all[0];
+  const key = all.indexOf(selectedKey) >= 0 ? selectedKey : all.find(id => library.entries.get(id).entry.changed && !choicesFor(ownerOf(id).id)[id]) || all[0];
   if (!key) return;
   selectKey(key);
+  const scene = ownerOf(key);
   if (k==='d') {deferEntry(key);return;}
   if (k === 'f') change(`${key} · 标记`, [patch('flags',key,state.flags[key] ? null : true)]);
   else if (k === 'o' || k === 'p') {

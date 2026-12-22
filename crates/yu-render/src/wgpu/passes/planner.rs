@@ -49,8 +49,6 @@ pub(crate) struct Planner<'a> {
     pub(crate) dst_height: u32,
 
     pub(crate) counted: bool,
-
-    pub(crate) trace_geometry: bool,
 }
 
 impl Planner<'_> {

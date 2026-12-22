@@ -8,10 +8,15 @@ struct Params {
     dst_h: u32,
     bilinear: u32,
     profile: u32,
+    map_mode: u32,
+    _pad0: u32,
+    _pad1: u32,
+    _pad2: u32,
 };
 
 @group(0) @binding(0) var t_src: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> u: Params;
+@group(0) @binding(2) var<storage, read> map_table: array<vec4<i32>>;
 
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
@@ -36,6 +41,34 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let p = vec2<i32>(floor(frag.xy));
     let dw = max(1, i32(u.dst_w));
     let dh = max(1, i32(u.dst_h));
+    if (u.map_mode == 1u) {
+        let m = map_table[u32(p.y * dw + p.x)];
+        return texel(vec2<i32>(m.x, m.y)) / 255.0;
+    }
+    if (u.map_mode == 2u) {
+        let m = map_table[u32(p.y * dw + p.x)];
+        let ix = m.x;
+        let iy = m.y;
+        let f = u32(m.z);
+        let g = u32(m.w);
+        let a = vec4<u32>(texel(vec2<i32>(ix, iy)));
+        let b = vec4<u32>(texel(vec2<i32>(ix + 1, iy)));
+        let c = vec4<u32>(texel(vec2<i32>(ix, iy + 1)));
+        let d = vec4<u32>(texel(vec2<i32>(ix + 1, iy + 1)));
+        var out = vec4<u32>();
+        for (var channel = 0u; channel < 4u; channel = channel + 1u) {
+            let top = a[channel] * (256u - f) + b[channel] * f;
+            let bottom = c[channel] * (256u - f) + d[channel] * f;
+            if (u.profile == 1u) {
+                let h0 = top / 256u;
+                let h1 = bottom / 256u;
+                out[channel] = (h0 * (256u - g) + h1 * g) / 256u;
+            } else {
+                out[channel] = top * (256u - g) / 65536u + bottom * g / 65536u;
+            }
+        }
+        return vec4<f32>(out) / 255.0;
+    }
     if (u.bilinear == 0u) {
         let sx = u.x0 + p.x * u.cw / dw;
         let sy = u.y0 + p.y * u.ch / dh;

@@ -1,5 +1,3 @@
-use std::rc::Rc;
-
 mod prepare;
 mod record;
 mod rotation;
@@ -95,11 +93,11 @@ impl GfxState {
                 width: w.round() as u32,
                 height: h.round() as u32,
             });
-        let scale_source_alpha = image_action.is_scale()
-            && self
-                .nodes
-                .get(source)
-                .is_some_and(|node| self.layer_pixel_alpha(&node.layer));
+        let scale_source_alpha = if image_action.is_scale() && target.as_ref() != Some(source) {
+            Some(alpha_aware)
+        } else {
+            None
+        };
         let source_flag7e = self
             .nodes
             .get(source)
@@ -175,11 +173,8 @@ impl GfxState {
                     && (1..=8192).contains(&size.width)
                     && (1..=8192).contains(&size.height)
                     && size.width * size.height <= 128 * 1024 * 1024 / 4
-                    && self.update_surface(dest, None, edit)
+                    && self.update_surface(dest, scale_source_alpha, edit)
                 {
-                    if let Some(node) = self.nodes.get_mut(dest) {
-                        Rc::make_mut(&mut node.layer).alpha_aware = scale_source_alpha;
-                    }
                     self.set_scaled_size(dest, size);
                     return;
                 }

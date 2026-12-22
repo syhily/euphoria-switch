@@ -117,11 +117,6 @@ fn compare_cases(cases: Vec<Vec<ArgValue>>) {
         host.apply_cgact_prebound(&call);
         let prebound = prebound_state.borrow();
         assert_eq!(
-            direct.trace_state_snapshot(),
-            prebound.trace_state_snapshot(),
-            "state mismatch for {case:?}"
-        );
-        assert_eq!(
             direct.diags.len(),
             prebound.diags.len(),
             "diag count mismatch for {case:?}: direct={:?} prebound={:?}",

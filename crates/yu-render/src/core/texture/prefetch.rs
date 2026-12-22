@@ -13,6 +13,7 @@ use yu_vfs::DataSource;
 use crate::core::texture::CacheKey;
 use crate::core::texture::Cached;
 use crate::core::texture::PREFETCH_MAX_PENDING;
+use crate::core::texture::PREFETCH_WORKER_THREADS;
 use crate::core::texture::PrefetchDone;
 use crate::core::texture::PrefetchJob;
 use crate::core::texture::PrefetchOutcome;
@@ -29,36 +30,51 @@ impl TextureStore {
         source: std::sync::Arc<dyn DataSource>,
         tuning: RenderTuning,
     ) -> std::io::Result<PrefetchWorker> {
-        let (job_tx, job_rx) = std::sync::mpsc::channel::<PrefetchJob>();
+        let threads = if cfg!(target_os = "horizon") {
+            1
+        } else {
+            PREFETCH_WORKER_THREADS
+        };
         let (done_tx, done_rx) = std::sync::mpsc::channel::<PrefetchDone>();
-        let handle = std::thread::Builder::new()
-            .name("yu-asset-prefetch".to_string())
-            .spawn(move || {
-                while let Ok(job) = job_rx.recv() {
-                    let outcome = match source.open(&job.lookup) {
-                        Ok(bytes) => {
-                            let result = std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
-                                .unwrap_or_else(|_| Err("prefetch decode thread panicked".to_string()));
-                            PrefetchOutcome::Decoded(result, source_has_alpha_channel(&bytes))
+        let mut jobs_tx = Vec::new();
+        let mut handles = Vec::new();
+        for index in 0..threads {
+            let (job_tx, job_rx) = std::sync::mpsc::channel::<PrefetchJob>();
+            let source = std::sync::Arc::clone(&source);
+            let done_tx = done_tx.clone();
+            let handle = std::thread::Builder::new()
+                .name(format!("yu-asset-prefetch-{index}"))
+                .spawn(move || {
+                    while let Ok(job) = job_rx.recv() {
+                        let outcome = match source.open(&job.lookup) {
+                            Ok(bytes) => {
+                                let result = std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
+                                    .unwrap_or_else(|_| Err("prefetch decode thread panicked".to_string()));
+                                PrefetchOutcome::Decoded(result, source_has_alpha_channel(&bytes))
+                            }
+                            Err(_) => PrefetchOutcome::ReadFailed,
+                        };
+                        if done_tx
+                            .send(PrefetchDone {
+                                key: job.key,
+                                resolved: job.resolved,
+                                outcome,
+                            })
+                            .is_err()
+                        {
+                            break;
                         }
-                        Err(_) => PrefetchOutcome::ReadFailed,
-                    };
-                    if done_tx
-                        .send(PrefetchDone {
-                            key: job.key,
-                            resolved: job.resolved,
-                            outcome,
-                        })
-                        .is_err()
-                    {
-                        break;
                     }
-                }
-            })?;
+                })?;
+            jobs_tx.push(job_tx);
+            handles.push(handle);
+        }
+        drop(done_tx);
         Ok(PrefetchWorker {
-            jobs: Some(job_tx),
+            jobs: jobs_tx,
             done: done_rx,
-            handle: Some(handle),
+            handles,
+            next_worker: 0,
             pending: FxHashSet::default(),
         })
     }
@@ -149,14 +165,18 @@ impl TextureStore {
             let Some(worker) = self.prefetch.as_mut() else {
                 break;
             };
-            let sent = worker.jobs.as_ref().is_some_and(|jobs| {
-                jobs.send(PrefetchJob {
+            if worker.jobs.is_empty() {
+                break;
+            }
+            let idx = worker.next_worker % worker.jobs.len();
+            worker.next_worker = worker.next_worker.wrapping_add(1);
+            let sent = worker.jobs[idx]
+                .send(PrefetchJob {
                     key: key.clone(),
                     resolved,
                     lookup,
                 })
-                .is_ok()
-            });
+                .is_ok();
             if sent {
                 worker.pending.insert(key.clone());
                 self.frame_load_attempts.insert(std::rc::Rc::from(key.as_slice()));

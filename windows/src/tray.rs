@@ -1,9 +1,16 @@
 use std::collections::HashMap;
 
-use windows_sys::Win32::Foundation::{HWND, POINT};
-use windows_sys::Win32::UI::Shell::{
-    NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION, NOTIFYICONDATAW, Shell_NotifyIconW,
-};
+use windows_sys::Win32::Foundation::HWND;
+use windows_sys::Win32::Foundation::POINT;
+use windows_sys::Win32::UI::Shell::NIF_ICON;
+use windows_sys::Win32::UI::Shell::NIF_MESSAGE;
+use windows_sys::Win32::UI::Shell::NIF_TIP;
+use windows_sys::Win32::UI::Shell::NIM_ADD;
+use windows_sys::Win32::UI::Shell::NIM_DELETE;
+use windows_sys::Win32::UI::Shell::NIM_MODIFY;
+use windows_sys::Win32::UI::Shell::NIM_SETVERSION;
+use windows_sys::Win32::UI::Shell::NOTIFYICONDATAW;
+use windows_sys::Win32::UI::Shell::Shell_NotifyIconW;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 pub const TRAY_CALLBACK_MSG: u32 = 0x040a;
@@ -23,6 +30,8 @@ pub struct WinTray {
     hwnd: HWND,
     installed: bool,
     icon: HICON,
+    default_icon: HICON,
+    last_activate: Option<std::time::Instant>,
     tip: Vec<u16>,
 }
 
@@ -32,6 +41,8 @@ impl WinTray {
             hwnd,
             installed: false,
             icon: std::ptr::null_mut(),
+            default_icon: std::ptr::null_mut(),
+            last_activate: None,
             tip: wide("Euphoria HD"),
         }
     }
@@ -53,6 +64,8 @@ impl WinTray {
         self.tip = tip;
         if let Some(h) = icon_hicon {
             if !self.icon.is_null() {
+                // SAFETY: self.icon is an owned non-shared HICON created by WinTray and destroyed once when replacing
+                // it.
                 unsafe {
                     let _ = DestroyIcon(self.icon);
                 }
@@ -60,12 +73,17 @@ impl WinTray {
             self.icon = h;
         }
 
-        let icon_handle = if self.icon.is_null() {
-            unsafe { LoadIconW(std::ptr::null_mut(), IDI_APPLICATION) }
-        } else {
+        let icon_handle = if !self.icon.is_null() {
             self.icon
+        } else if !self.default_icon.is_null() {
+            self.default_icon
+        } else {
+            // SAFETY: LoadIconW with null instance and IDI_APPLICATION returns a shared system icon that must not be
+            // destroyed.
+            unsafe { LoadIconW(std::ptr::null_mut(), IDI_APPLICATION) }
         };
 
+        // SAFETY: self.hwnd is a valid window handle and nid is a stack NOTIFYICONDATAW with cbSize and uID populated.
         unsafe {
             if enabled && !self.installed {
                 let mut nid = self.nid(icon_handle);
@@ -83,8 +101,26 @@ impl WinTray {
         }
     }
 
+    pub fn set_default_icon(&mut self, icon: HICON) {
+        if self.default_icon != icon {
+            self.default_icon = icon;
+        }
+    }
+
+    pub fn try_mark_activate(&mut self) -> bool {
+        if let Some(last) = self.last_activate
+            && last.elapsed() < std::time::Duration::from_millis(300)
+        {
+            return false;
+        }
+        self.last_activate = Some(std::time::Instant::now());
+        true
+    }
+
     pub fn remove_icon(&mut self) {
         if self.installed {
+            // SAFETY: nid is initialized with cbSize, hWnd, and uID matching the installed notification icon for
+            // NIM_DELETE.
             unsafe {
                 let nid = self.nid(std::ptr::null_mut());
                 let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
@@ -94,6 +130,8 @@ impl WinTray {
     }
 
     fn nid(&self, icon: HICON) -> NOTIFYICONDATAW {
+        // SAFETY: NOTIFYICONDATAW is a plain-old-data Win32 struct for which all-zero initialization is valid before
+        // setting required fields.
         let mut nid: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
         nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
         nid.hWnd = self.hwnd;
@@ -108,14 +146,8 @@ impl WinTray {
     }
 
     pub fn handle_callback(&self, lparam: usize) -> Option<TrayEventKind> {
-        let msg = (lparam & 0xFFFF) as u32;
-        match msg {
-            WM_LBUTTONDOWN => Some(TrayEventKind::LeftDown),
-            WM_LBUTTONDBLCLK => Some(TrayEventKind::DoubleClick),
-            WM_RBUTTONUP => Some(TrayEventKind::ContextMenu),
-            WM_CONTEXTMENU => Some(TrayEventKind::ContextMenu),
-            _ => None,
-        }
+        let msg = (lparam & 0xffff) as u32;
+        callback_kind_for_message(msg)
     }
 
     pub fn show_menu(
@@ -123,6 +155,8 @@ impl WinTray {
         items: &[yu_gfx::MenuItemInfo],
         children_of: &dyn Fn(&[u8]) -> Vec<yu_gfx::MenuItemInfo>,
     ) -> Option<MenuPopupResult> {
+        // SAFETY: self.hwnd is a valid owner window and popup menu handles are destroyed after TrackPopupMenu returns
+        // synchronously.
         unsafe {
             let mut lookup: HashMap<usize, Option<i64>> = HashMap::new();
             let mut submenus: Vec<HMENU> = Vec::new();
@@ -136,7 +170,7 @@ impl WinTray {
             SetForegroundWindow(self.hwnd);
             let cmd = TrackPopupMenu(
                 menu,
-                TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
+                TPM_RETURNCMD | TPM_LEFTBUTTON | TPM_NONOTIFY,
                 pt.x,
                 pt.y,
                 0,
@@ -167,6 +201,8 @@ unsafe fn build_popup(
     submenus: &mut Vec<HMENU>,
     is_root: bool,
 ) -> HMENU {
+    // SAFETY: CreatePopupMenu creates a menu owned by the caller, and string buffers in item.name live for each
+    // AppendMenuW call.
     unsafe {
         let menu = CreatePopupMenu();
         if menu.is_null() {
@@ -202,7 +238,7 @@ unsafe fn build_popup(
 
 fn allocate_command_id(item: &yu_gfx::MenuItemInfo, _is_root: bool, lookup: &mut HashMap<usize, Option<i64>>) -> usize {
     let base = if item.code > 0 {
-        item.code as usize & 0xFFFF
+        item.code as usize & 0xffff
     } else {
         let mut h: u32 = 0x811c_9dc5;
         for &b in &item.id {
@@ -212,14 +248,16 @@ fn allocate_command_id(item: &yu_gfx::MenuItemInfo, _is_root: bool, lookup: &mut
         (h as usize & 0x7fff).max(1)
     };
     let mut id = base.max(1);
-    while lookup.contains_key(&id) && lookup.get(&id).copied().flatten() != (if item.code != 0 { Some(item.code) } else { None }) {
+    while lookup.contains_key(&id)
+        && lookup.get(&id).copied().flatten() != (if item.code != 0 { Some(item.code) } else { None })
+    {
         id = (id & 0xffff).wrapping_add(1).max(1) | 0x10000;
     }
     lookup.insert(id, if item.code != 0 { Some(item.code) } else { None });
     id
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrayEventKind {
     LeftDown,
     LeftUp,
@@ -257,4 +295,60 @@ fn cp932_to_string(bytes: &[u8]) -> String {
     yu_format::Codec::Cp932
         .decode(bytes, b"tray-menu")
         .unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned())
+}
+
+impl Drop for WinTray {
+    fn drop(&mut self) {
+        self.remove_icon();
+        // SAFETY: icon and default_icon are owned HICON handles created by this process and not referenced elsewhere.
+        unsafe {
+            if !self.icon.is_null() {
+                let _ = DestroyIcon(self.icon);
+                self.icon = std::ptr::null_mut();
+            }
+            if !self.default_icon.is_null() {
+                let _ = DestroyIcon(self.default_icon);
+                self.default_icon = std::ptr::null_mut();
+            }
+        }
+    }
+}
+
+fn callback_kind_for_message(msg: u32) -> Option<TrayEventKind> {
+    match msg {
+        WM_LBUTTONUP | 0x0400 | 0x0401 => Some(TrayEventKind::LeftUp),
+        WM_LBUTTONDBLCLK => Some(TrayEventKind::DoubleClick),
+        WM_RBUTTONUP | WM_CONTEXTMENU => Some(TrayEventKind::ContextMenu),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tray_callbacks_cover_mouse_v4_and_keyboard() {
+        assert_eq!(callback_kind_for_message(WM_LBUTTONUP), Some(TrayEventKind::LeftUp));
+        assert_eq!(callback_kind_for_message(0x0400), Some(TrayEventKind::LeftUp));
+        assert_eq!(callback_kind_for_message(0x0401), Some(TrayEventKind::LeftUp));
+        assert_eq!(
+            callback_kind_for_message(WM_LBUTTONDBLCLK),
+            Some(TrayEventKind::DoubleClick)
+        );
+        assert_eq!(
+            callback_kind_for_message(WM_RBUTTONUP),
+            Some(TrayEventKind::ContextMenu)
+        );
+        assert_eq!(
+            callback_kind_for_message(WM_CONTEXTMENU),
+            Some(TrayEventKind::ContextMenu)
+        );
+        assert_eq!(callback_kind_for_message(WM_MOUSEMOVE), None);
+    }
+
+    #[test]
+    fn tray_event_kind_is_copy_comparable() {
+        assert_eq!(TrayEventKind::LeftUp, TrayEventKind::LeftUp);
+    }
 }

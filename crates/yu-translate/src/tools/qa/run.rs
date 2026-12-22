@@ -9,7 +9,6 @@ use anyhow::ensure;
 use crate::review::field;
 use crate::review::key;
 use crate::tools::Project;
-use crate::tools::changes;
 use crate::tools::flag;
 use crate::tools::merge;
 use crate::tools::option;
@@ -129,7 +128,17 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     ] {
         files.push((out.join(name), data.into_bytes()));
     }
-    changes(files)?;
+    let keep: std::collections::BTreeSet<PathBuf> = files.iter().map(|(p, _)| p.clone()).collect();
+    let mut batch: Vec<(PathBuf, Option<Vec<u8>>)> = files.into_iter().map(|(p, b)| (p, Some(b))).collect();
+    if out.is_dir() {
+        for entry in std::fs::read_dir(&out)? {
+            let path = entry?.path();
+            if path.extension().is_some_and(|ext| ext == "tsv") && !keep.contains(&path) {
+                batch.push((path, None));
+            }
+        }
+    }
+    crate::tools::replace(batch)?;
     println!("{summary}-> {}/summary.md", out.display());
     Ok(i32::from(strict && (!counts.is_empty() || !warnings.is_empty())))
 }

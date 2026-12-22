@@ -20,7 +20,6 @@ pub(crate) fn plan_screen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Diag> 
         pipelines,
         targets,
         textures,
-        trace_geometry,
         vertices,
         views,
     } = input;
@@ -58,7 +57,6 @@ pub(crate) fn plan_screen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Diag> 
                 dst_width: width,
                 dst_height: height,
                 counted: true,
-                trace_geometry: *trace_geometry,
             };
             for op in &pass.ops {
                 planner.plan_op(op, &mut planned)?;

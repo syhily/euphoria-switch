@@ -28,6 +28,7 @@ yu-translate review --full
 | --- | --- |
 | 判断一句话怎么改 | [精校流程与中文风格](translation-style.md) · [中文词表](contracts/glossary.md) · [角色档案](contracts/voices.md) |
 | 联审选项、查上下文、审核 PR | [Review 操作](yu-translate.md#在-review-里审校) · [术语和关联译文](yu-translate.md#术语和关联译文) |
+| 按人物线从头连读到尾审校 | [按人物线连读](yu-translate.md#按人物线连读) · [人物线区间表](contracts/scenes.md#人物线连读) |
 | 暂缓、盲审、局部融合 | [连续走读与逐句取舍](yu-translate.md#连续走读与逐句取舍) |
 | 查游戏换行、导出审校记录 | [排版与交付](yu-translate.md#排版与交付) |
 | 检查译稿、排查问题 | [日常审校命令](yu-translate.md#日常审校) · [看报告](yu-translate.md#看报告) · [恢复会话](yu-translate.md#恢复会话) |

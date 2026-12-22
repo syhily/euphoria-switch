@@ -13,7 +13,9 @@ fn main() {
                 std::process::exit(2);
             }
         }
-        Some("layout" | "validate" | "rules" | "sync-names" | "qa" | "split" | "merge" | "normalize" | "scan") => {
+        Some(
+            "layout" | "validate" | "rules" | "sync-names" | "qa" | "split" | "merge" | "normalize" | "scan" | "routes",
+        ) => {
             let command = args.next().unwrap();
             match yu_translate::tools::run(&command, args) {
                 Ok(0) => {}

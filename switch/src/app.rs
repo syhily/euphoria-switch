@@ -7,7 +7,6 @@ use yu_host::cursor::PointerVisibility;
 use yu_host::enable_emergency_escape;
 
 use crate::SWITCH_DATA_ROOT;
-use crate::SWITCH_DIAG_DIR;
 use crate::SWITCH_LEGACY_SAVE_ROOT;
 use crate::SWITCH_ROMFS_DATA_ROOT;
 use crate::SWITCH_SAVE_ROOT;
@@ -43,16 +42,11 @@ fn migrate_legacy_saves(save: &yu_horizon::SystemSave) {
     }
 }
 
-fn boot_stage(stage: &str) {
-    let _ = std::fs::write(format!("{SWITCH_DIAG_DIR}/boot.txt"), format!("{stage}\n"));
-}
-
 fn create_switch_engine(
     data_root: &Path,
     save_root: &Path,
     patch_root: Option<&Path>,
-    context: yu_render::wgpu::GpuContext,
-    true_names: bool,
+    context: &yu_render::wgpu::GpuContext,
 ) -> Result<Engine, String> {
     let config = yu_host::EngineFactoryConfig {
         font_bytes: host_fonts(),
@@ -63,8 +57,8 @@ fn create_switch_engine(
         data_root,
         save_root,
         patch_root,
-        Some(context),
-        true_names,
+        Some(context.clone()),
+        false,
         yu_engine::host_clock::local_now(),
         &config,
     )
@@ -72,25 +66,15 @@ fn create_switch_engine(
 
 pub fn run() -> Result<(), String> {
     yu_horizon::install_exception_handler();
-    let _ = std::fs::create_dir_all(SWITCH_DIAG_DIR);
-    boot_stage("01 enter run");
 
     let (system_save, save_root): (Option<yu_horizon::SystemSave>, &str) = match yu_horizon::SystemSave::mount() {
-        Ok(save) => {
-            boot_stage("02 system save mounted");
-            (Some(save), SWITCH_SAVE_ROOT)
-        }
-        Err(result) => {
-            boot_stage(&format!("02 system save failed 0x{result:08x}, using sdmc save"));
-            (None, SWITCH_LEGACY_SAVE_ROOT)
-        }
+        Ok(save) => (Some(save), SWITCH_SAVE_ROOT),
+        Err(_) => (None, SWITCH_LEGACY_SAVE_ROOT),
     };
     if let Some(save) = &system_save {
         migrate_legacy_saves(save);
     }
-    boot_stage("03 legacy saves migrated");
     let romfs = yu_horizon::RomFs::mount();
-    boot_stage(&format!("04 romfs mounted={}", romfs.is_some()));
     let mounted = romfs.is_some();
     let (data_root, patch_root) = if mounted && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
         (SWITCH_ROMFS_DATA_ROOT, None)
@@ -100,48 +84,22 @@ pub fn run() -> Result<(), String> {
     let mut display = match Display::new(1024, 768) {
         Ok(display) => display,
         Err(error) => {
-            boot_stage(&format!("05 display failed: {error}"));
             return Err(error);
         }
     };
-    boot_stage("05 display created");
     let context = match gpu::context() {
         Ok(context) => context,
         Err(error) => {
-            boot_stage(&format!("06 gpu context failed: {error}"));
             return Err(error);
         }
     };
-    boot_stage("06 gpu context created");
     let mut presenter = GpuPresenter::new(&context)?;
-    boot_stage("07 presenter created");
 
-    let true_names = std::fs::read_to_string(format!("{SWITCH_DIAG_DIR}/true_names.txt"))
-        .is_ok_and(|text| matches!(text.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"));
-    boot_stage("08 engine creating");
-    let engine_result = create_switch_engine(
-        Path::new(data_root),
-        Path::new(save_root),
-        patch_root,
-        context,
-        true_names,
-    );
+    let engine_result = create_switch_engine(Path::new(data_root), Path::new(save_root), patch_root, &context);
     let mut engine = engine_result?;
-    boot_stage("09 engine created");
-    if true_names {
-        log::info!(target: "euphoria_switch", "true_names: on (replay shows true names)");
-    }
-
-    if let Ok(text) = std::fs::read_to_string(format!("{SWITCH_DIAG_DIR}/pump_cap.txt"))
-        && let Ok(cap) = text.trim().parse::<usize>()
-        && cap > 0
-    {
-        engine.set_pump_cap(Some(cap));
-    }
 
     let audio = Audio::new(&display.sdl().audio()?)?;
     engine.attach_audio(Box::new(audio));
-    boot_stage("10 audio ready, entering main loop");
     let frame_interval = Duration::from_secs_f64(1.0 / 60.0);
     let mut next_frame = Instant::now();
     let started = Instant::now();
@@ -160,7 +118,7 @@ pub fn run() -> Result<(), String> {
         );
         if frame.report.rendered {
             let hand = yu_host::cursor::pointer_hand(engine.input_settings(), engine.last_frame(), cursor);
-            presenter.present(&engine, cursor, hand, visible)?;
+            presenter.present(&context, &engine, cursor, hand, visible)?;
         }
         if presenter.requires_frame_pacing() {
             next_frame += frame_interval;

@@ -33,8 +33,8 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
       - name: Check formatting and use-block spacing
         run: |
-          cargo fmt --all --check
-          find crates -name '*.rs' -print0 | xargs -0 awk -f tools/check_use_blank.awk
+          bash tools/rust-lints.sh fmt
+          bash tools/rust-lints.sh use-blank
       - name: Clippy workspace (all targets)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Clippy yu-render feature matrix
@@ -126,7 +126,31 @@ jobs:
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
       - name: Clippy on Windows host target
-        run: cargo clippy --workspace --all-targets --locked --config 'target.x86_64-pc-windows-msvc.freetype.rustc-link-lib=["freetype"]' -- -D warnings
+        run: |
+          cargo clippy --workspace --all-targets --locked --config 'target.x86_64-pc-windows-msvc.freetype.rustc-link-lib=["freetype"]' -- -D warnings
+          bash tools/rust-lints.sh clippy-windows
+
+  macos-check:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install freetype and Rust toolchain
+        run: |
+          brew install freetype
+          rustup toolchain install nightly-2026-11-25 --profile minimal --component clippy,rustfmt
+          rustup default nightly-2026-11-25
+      - name: Cache cargo
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-${{ hashFiles('macos/Cargo.lock') }}
+      - name: Clippy on macOS host target
+        run: |
+          export PKG_CONFIG_PATH="$(brew --prefix freetype)/lib/pkgconfig"
+          bash tools/rust-lints.sh clippy-macos
 
   supply-chain:
     runs-on: ubuntu-latest

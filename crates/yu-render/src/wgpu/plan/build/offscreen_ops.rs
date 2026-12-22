@@ -22,7 +22,6 @@ pub(crate) fn plan_offscreen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Dia
         pipelines,
         targets,
         textures,
-        trace_geometry,
         vertices,
         views,
     } = input;
@@ -63,7 +62,6 @@ pub(crate) fn plan_offscreen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Dia
                 dst_width: width,
                 dst_height: height,
                 counted: true,
-                trace_geometry: *trace_geometry,
             };
             for op in &pass.ops {
                 planner.plan_op(op, &mut planned)?;

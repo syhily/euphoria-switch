@@ -74,9 +74,6 @@ pub fn create_engine_configured(
 ) -> Result<Engine, String> {
     std::fs::create_dir_all(save_root)
         .map_err(|error| format!("failed to create the save directory {}: {error}", save_root.display()))?;
-    if std::env::var_os("EUPHORIA_FIXED_HOST_PATHS").is_some() {
-        std::fs::create_dir_all("/tmp/euphoria-vm-oracle/save").map_err(|error| error.to_string())?;
-    }
     let mut project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
     if let Some(patch_root) = patch_root {
         project.set_patch_root(Some(patch_root.to_path_buf()));
@@ -102,7 +99,6 @@ pub fn create_engine_configured(
         prefetch_mb: config.prefetch_mb.unwrap_or(192),
         asset_cache_mb: config.asset_cache_mb.unwrap_or(384),
         snapshot_defer: true,
-        bilinear_scale: true,
         ..yu_render::core::RenderTuning::default()
     };
     let font_bytes = config.font_bytes.clone();
@@ -111,17 +107,7 @@ pub fn create_engine_configured(
     } else {
         FontChoice::HostFont(0)
     };
-    let fixed_paths = std::env::var_os("EUPHORIA_FIXED_HOST_PATHS").is_some();
-    let save_root = if fixed_paths {
-        Path::new("/tmp/euphoria-vm-oracle/save")
-    } else {
-        save_root
-    };
-    let sys_root = if fixed_paths {
-        Path::new("/tmp/euphoria-vm-oracle/system")
-    } else {
-        data_root
-    };
+    let sys_root = data_root;
     let app_root = save_root;
     let options = EngineOptions {
         backend: if gpu_context.is_some() {
@@ -140,11 +126,7 @@ pub fn create_engine_configured(
             system_path: Some(sys_root.to_path_buf()),
             appdata_path: Some(app_root.to_path_buf()),
             personal_path: Some(sys_root.to_path_buf()),
-            project_path: if fixed_paths {
-                Some(b"/tmp/euphoria-vm-oracle/project/".to_vec())
-            } else {
-                None
-            },
+            project_path: None,
         },
         math3d_position_scale: Some(1.28),
         movie_backend: yu_model::event::MovieBackend::Builtin,
@@ -157,11 +139,16 @@ pub fn create_engine_configured(
         ..EngineOptions::default()
     };
     let mut engine = Engine::new(project, options).map_err(|error| error.to_string())?;
+    prewarm_engine_assets(&mut engine)?;
+    Ok(engine)
+}
+
+pub fn prewarm_engine_assets(engine: &mut Engine) -> Result<(), String> {
     let mut sound_prewarm: Vec<Vec<u8>> = (1..=6).map(|index| format!("SE/SYS{index:03}").into_bytes()).collect();
     sound_prewarm.extend([b"bgm/op".to_vec(), b"voice/NEM_M01_0980".to_vec()]);
     engine.prewarm_sound(sound_prewarm)?;
     if let Some(renderer) = engine.wgpu_renderer_mut() {
-        let mut keys: Vec<_> = [
+        let mut keys: Vec<Vec<u8>> = [
             "back_system",
             "btn_tab_system_bt3",
             "btn_tab_text_bt3",
@@ -177,7 +164,11 @@ pub fn create_engine_configured(
         .map(|name| format!("cgsys/config/{name}").into_bytes())
         .collect();
         keys.extend([0, 1, 2, 3, 4, 5, 6, 7, 99].map(|i| format!("cgsys/config/voice/btn_s{i:02}_bt4").into_bytes()));
-        keys.extend([b"cgsys/wide_left".to_vec(), b"cgsys/wide_right".to_vec()]);
+        keys.extend([
+            b"cgsys/wide_left".to_vec(),
+            b"cgsys/wide_right".to_vec(),
+            b"cgsys/trayicon".to_vec(),
+        ]);
         keys.extend([b"cgsys/title/back_43".to_vec(), b"cgsys/title/back_53".to_vec()]);
         keys.extend(
             ["tab_sound", "tab_voice", "cfginit", "title", "back"]
@@ -214,5 +205,5 @@ pub fn create_engine_configured(
         );
         renderer.queue_warm_uploads(keys);
     }
-    Ok(engine)
+    Ok(())
 }

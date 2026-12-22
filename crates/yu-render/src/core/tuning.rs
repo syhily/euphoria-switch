@@ -10,8 +10,6 @@ pub struct RenderTuning {
 
     pub asset_name_fallback: bool,
 
-    pub bilinear_scale: bool,
-
     pub snapshot_defer: bool,
 
     pub text_base_cache: bool,
@@ -25,20 +23,6 @@ pub struct RenderTuning {
     pub warm_upload_budget_us: u64,
 
     pub warm_upload_max_bytes: usize,
-
-    pub tick_split: bool,
-
-    pub text_gpu_debug: bool,
-
-    pub render_timing: bool,
-
-    pub render_trace_geometry: bool,
-
-    pub p8_timing: bool,
-
-    pub font_trace: bool,
-
-    pub vm_profile: bool,
 }
 
 impl Default for RenderTuning {
@@ -49,7 +33,6 @@ impl Default for RenderTuning {
             prefetch_window: 2048,
             asset_cache_mb: 512,
             asset_name_fallback: true,
-            bilinear_scale: false,
             snapshot_defer: false,
             text_base_cache: true,
             text_gpu: true,
@@ -57,13 +40,6 @@ impl Default for RenderTuning {
             pipeline_prewarm: true,
             warm_upload_budget_us: 2_000,
             warm_upload_max_bytes: usize::MAX,
-            tick_split: false,
-            text_gpu_debug: false,
-            render_timing: false,
-            render_trace_geometry: false,
-            p8_timing: false,
-            font_trace: false,
-            vm_profile: false,
         }
     }
 }

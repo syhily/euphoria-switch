@@ -23,14 +23,6 @@ pub struct CgActCall<'a> {
 pub trait GraphicsHost {
     fn apply_event(&mut self, ev: &VmEvent);
 
-    fn take_command_rows(&mut self) -> Option<String> {
-        None
-    }
-
-    fn take_command_state(&mut self) -> Option<String> {
-        None
-    }
-
     fn apply_numbered_cg(&mut self, batch: NumberedCg<'_>) {
         let mut id = batch.prefix.to_vec();
         for (i, name) in batch.names.iter().enumerate() {

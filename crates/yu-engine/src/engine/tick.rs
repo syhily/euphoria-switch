@@ -15,15 +15,12 @@ use crate::engine::Renderer;
 use crate::engine::SOUND_DIAG_CAP;
 use crate::engine::boot::push_history;
 use crate::engine::expire_input_pulses;
-use crate::engine::tick::render_stage::TickTimingMarks;
 use crate::engine::write_input_timeline;
 
 struct PumpOutcome {
     graphics_host: Option<Arc<crate::graphics_profile::GraphicsProfile>>,
     pump_profile: Option<Arc<crate::graphics_profile::PumpSample>>,
     commands_pumped: u64,
-    t_vm: Duration,
-    before_vm: Duration,
     pump_ms: f64,
     main_finished: bool,
     program_exit: Option<ProgramExit>,
@@ -60,32 +57,18 @@ impl Engine {
         self.frame = self.frame.saturating_add(1);
         let events = self.vm.as_mut().expect("vm checked above").take_events();
         self.events_drained += events.len() as u64;
-        self.record_command_trace(&events);
 
         let skip_frame = self.vm.as_mut().expect("vm checked above").take_skip();
         let text_frame = self.collect_text_frame();
         self.sync_tick_input();
-        let (tick_preload_ms, t_after_preload) = self.run_tick_preloads(tick_started);
+        let (tick_preload_ms, _) = self.run_tick_preloads(tick_started);
 
         self.sync_movie_overlay(u64::from(now_ms));
         self.sync_movie_audio();
         self.sync_subtitles(u64::from(now_ms));
-        let t_after_movie = tick_started.elapsed();
 
-        let (frame, tick_ms, surface, report, rendered_now, render_ms, drawable) = self.apply_text_and_render_frame(
-            text_frame,
-            skip_frame,
-            tick_started,
-            TickTimingMarks {
-                t_after_movie,
-                t_after_preload,
-                tick_preload_ms,
-                t_vm: pump.t_vm,
-                before_vm: pump.before_vm,
-                pump_ms: pump.pump_ms,
-                commands_pumped: pump.commands_pumped,
-            },
-        )?;
+        let (frame, tick_ms, surface, report, rendered_now, render_ms, drawable) =
+            self.apply_text_and_render_frame(text_frame, skip_frame, tick_started)?;
         self.observe_capture(&frame, &surface);
 
         let out = FrameReport {
@@ -130,21 +113,24 @@ impl Engine {
     }
 
     fn prefetch_active_scripts(&mut self, periodic: bool) {
-        if !self.renderer.prefetch_enabled() {
+        if !self.renderer.prefetch_enabled() || !periodic {
             return;
         }
         let mut declarations = None;
         if let Some(vm) = self.vm.as_mut() {
             vm.active_script_ids(&mut self.prefetch_scripts_scratch);
-            if (periodic && (self.frame % 60 == 0 || self.prefetch_scripts_scratch != self.prefetch_scripts))
-                || (!periodic && self.prefetch_scripts_scratch != self.prefetch_scripts)
+            if self.prefetch_scripts_scratch != self.prefetch_scripts
+                || self.last_prefetch_scan_frame == 0
+                || self.frame.saturating_sub(self.last_prefetch_scan_frame) >= 4
             {
                 std::mem::swap(&mut self.prefetch_scripts, &mut self.prefetch_scripts_scratch);
+                self.last_prefetch_scan_frame = self.frame;
                 declarations = Some(vm.prefetch_declarations(self.opts.tuning.prefetch_window));
             }
         }
         if let Some(keys) = declarations.filter(|keys| !keys.is_empty()) {
             self.renderer.prefetch_assets(&keys);
+            self.renderer.extend_warm_uploads(&keys);
         }
     }
 
@@ -172,7 +158,6 @@ impl Engine {
         }
         let composer = self.renderer.text_composer();
         std::mem::swap(composer, &mut self.command_text.borrow_mut());
-        let before_vm = tick_started.elapsed();
         let chain = self
             .vm
             .as_mut()
@@ -180,7 +165,7 @@ impl Engine {
             .tick_at(now_ms, &self.timeline);
         let t_vm = tick_started.elapsed();
         std::mem::swap(composer, &mut self.command_text.borrow_mut());
-        let pump_ms = t_vm.saturating_sub(before_vm).as_secs_f64() * 1000.0;
+        let pump_ms = t_vm.as_secs_f64() * 1000.0;
         let graphics_host = self
             .graphics_profile
             .as_ref()
@@ -197,8 +182,6 @@ impl Engine {
             graphics_host,
             pump_profile,
             commands_pumped: chain.commands_pumped,
-            t_vm,
-            before_vm,
             pump_ms,
             main_finished: chain.main_finished,
             program_exit: chain.program_exit,
@@ -218,48 +201,6 @@ impl Engine {
             }
         }
         sound_stats
-    }
-
-    fn record_command_trace(&mut self, events: &[yu_model::event::VmEvent]) {
-        let Some(trace) = self.command_trace.clone() else {
-            return;
-        };
-        for event in events {
-            if let yu_model::event::VmEvent::Command { script, pc, .. } = event {
-                trace.record_coverage(*script, *pc);
-            }
-        }
-        let dropped = self.vm.as_ref().map_or(0, |vm| vm.events_dropped());
-        let vm_lines = self.opts.trace.command_trace_vm;
-        if trace.open() {
-            let rest: Vec<yu_model::event::VmEvent> = events
-                .iter()
-                .filter(|e| {
-                    !matches!(
-                        e,
-                        yu_model::event::VmEvent::DomainCall {
-                            domain: yu_model::event::Domain::Graphics
-                                | yu_model::event::Domain::Window
-                                | yu_model::event::Domain::Movie,
-                            ..
-                        } | yu_model::event::VmEvent::FrameEnd { .. }
-                    ) && (vm_lines
-                        || !matches!(
-                            e,
-                            yu_model::event::VmEvent::Command { .. } | yu_model::event::VmEvent::Jump { .. }
-                        ))
-                })
-                .cloned()
-                .collect();
-            trace.write(yu_model::json::to_jsonl(&rest).trim_end_matches('\n'));
-            if dropped != self.trace_dropped {
-                trace.write(&format!(
-                    "{{\"kind\":\"events_dropped\",\"frame\":{},\"dropped\":{}}}",
-                    self.frame, dropped
-                ));
-                self.trace_dropped = dropped;
-            }
-        }
     }
 
     fn collect_text_frame(&mut self) -> Option<yu_model::text::TextFrame> {
@@ -322,7 +263,7 @@ impl Engine {
             self.last_preload_ms = 0.0;
             self.last_preload_assets = 0;
             self.last_preload_errors = 0;
-        } else if self.renderer.prefetch_enabled() && self.command_trace.is_none() {
+        } else if self.renderer.prefetch_enabled() {
             let started = Instant::now();
             self.renderer.prefetch_assets(&preloads);
             self.last_preload_ms = started.elapsed().as_secs_f64() * 1000.0;
@@ -339,7 +280,7 @@ impl Engine {
     }
 
     fn observe_capture(&mut self, frame: &yu_gfx::CompositorFrame, surface: &Arc<yu_render::core::Surface>) {
-        if let Renderer::Wgpu { renderer, .. } = &self.renderer {
+        if let Renderer::Wgpu(renderer) = &self.renderer {
             renderer.refresh_snapshot_registry();
         }
         if let Some(bridge) = &self.capture_bridge {
@@ -349,7 +290,7 @@ impl Engine {
             let fresh = bridge.0.borrow_mut().observe(frame);
             if !fresh.is_empty() {
                 match &mut self.renderer {
-                    Renderer::Wgpu { renderer, .. } => {
+                    Renderer::Wgpu(renderer) => {
                         for id in fresh {
                             if let Some(surface) = renderer.read_snapshot(id) {
                                 bridge

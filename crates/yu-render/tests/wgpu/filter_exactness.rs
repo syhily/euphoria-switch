@@ -333,3 +333,234 @@ fn clone_store(f1: &[u8], f2: &[u8], p1: &[u8], p2: &[u8]) -> TextureStore {
     store.resolve(f2).unwrap();
     store
 }
+
+struct ScaleCase {
+    label: &'static str,
+    action: ImageAction,
+    size: (f64, f64),
+    region: (f64, f64, f64, f64),
+    fixed: bool,
+}
+
+#[test]
+fn wgpu_size_scale_chain_matches_soft() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
+    let (sw, sh) = (320u32, 256u32);
+    let rgba: Vec<u8> = (0..usize::try_from(sw * sh).unwrap_or(0))
+        .flat_map(|i| {
+            let x = i % sw as usize;
+            let y = i / sw as usize;
+            [
+                ((x * 37 + y * 11) % 251) as u8,
+                ((x * 17 + y * 43) % 255) as u8,
+                ((x * 59 + y * 23) % 255) as u8,
+                if (x + y) % 5 == 0 { 0u8 } else { 255u8 },
+            ]
+        })
+        .collect();
+    let png = encode_png(sw, sh, &rgba);
+    let key: Arc<[u8]> = Arc::from(&b"scale_chain_src.png"[..]);
+    let ctx = yu_render::wgpu::test_gpu_context().unwrap();
+
+    let cases = [
+        ScaleCase {
+            label: "size_region",
+            action: ImageAction::SizeNearest,
+            size: (200.0, 180.0),
+            region: (12.0, 30.0, 211.0, 209.0),
+            fixed: false,
+        },
+        ScaleCase {
+            label: "size_full_nonint",
+            action: ImageAction::SizeNearest,
+            size: (275.4, 212.3),
+            region: (0.0, 0.0, 319.0, 255.0),
+            fixed: false,
+        },
+        ScaleCase {
+            label: "size2_fixed",
+            action: ImageAction::SizeBilinear,
+            size: (190.5, 180.0),
+            region: (-0.87, 30.1, 189.13, 210.5),
+            fixed: true,
+        },
+        ScaleCase {
+            label: "size2_region",
+            action: ImageAction::SizeBilinear,
+            size: (210.0, 200.0),
+            region: (5.0, 20.0, 205.0, 180.0),
+            fixed: false,
+        },
+    ];
+    for case in cases {
+        let (sx, sy) = case.size;
+        let (x, y, x2, y2) = case.region;
+        let mut st = empty_state(sx.round() as u32, sy.round() as u32);
+        let src = yu_gfx::layer::LayerId::new(b":/W0/BUF");
+        let dst = yu_gfx::layer::LayerId::new(b":/W0/SPL");
+        st.create_image(
+            &src,
+            TextureRef::Asset(key.clone()),
+            Some(SizeU32 { width: sw, height: sh }),
+        );
+        st.create_image(
+            &dst,
+            TextureRef::SolidBlack1x1,
+            Some(SizeU32 {
+                width: sx.round() as u32,
+                height: sy.round() as u32,
+            }),
+        );
+        st.cgact_image(ImageOpInput {
+            name: "SIZE",
+            action: case.action,
+            source: src,
+            target: Some(dst.clone()),
+            set: None,
+            set2: None,
+            set_str: None,
+            sx: Some(sx),
+            sy: Some(sy),
+            x: Some(x),
+            y: Some(y),
+            x2: Some(x2),
+            y2: Some(y2),
+            region_from_fixed: case.fixed,
+        });
+        if let Some(node) = st.nodes.get_mut(&dst) {
+            let l = std::rc::Rc::make_mut(&mut node.layer);
+            l.z = 1;
+            l.alpha = 96;
+            l.alpha_aware = true;
+        }
+        let frame = st.frame();
+        let mut soft_r = SoftRenderer::new(make_store(&png).0);
+        let mut wgpu_r = yu_render::wgpu::WgpuRenderer::new_with_context(make_store(&png).0, ctx.clone()).unwrap();
+        let s = soft_r.render_frame(&frame).surface;
+        let g = wgpu_r.render_frame(&frame).unwrap().surface;
+        let diff = s
+            .rgba
+            .chunks_exact(4)
+            .zip(g.rgba.chunks_exact(4))
+            .filter(|(a, b)| a[..3] != b[..3])
+            .count();
+        assert_eq!(diff, 0, "case {} soft vs wgpu diff_px={diff}", case.label);
+    }
+}
+
+#[test]
+fn wgpu_persistent_layer_alpha_changes_match_soft() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
+    let (w, h) = (128u32, 128u32);
+    let rgba: Vec<u8> = (0..usize::try_from(w * h).unwrap_or(0))
+        .flat_map(|i| {
+            let x = i % w as usize;
+            let y = i / w as usize;
+            [
+                ((x * 31 + y * 7) & 255) as u8,
+                ((x * 11 + y * 23) & 255) as u8,
+                ((x * 53 + y * 3) & 255) as u8,
+                if (x + y) % 7 == 0 { 0 } else { 255 },
+            ]
+        })
+        .collect();
+    let png = encode_png(w, h, &rgba);
+    let key: Arc<[u8]> = Arc::from(&b"persist_src.png"[..]);
+    let ctx = yu_render::wgpu::test_gpu_context().unwrap();
+
+    for cross_target in [false, true] {
+        let mut st = empty_state(1024, 768);
+        let target = if cross_target {
+            yu_gfx::layer::LayerId::new(b":/W0/DST")
+        } else {
+            yu_gfx::layer::LayerId::new(b":/W0/A")
+        };
+        if cross_target {
+            let src = yu_gfx::layer::LayerId::new(b":/W0/BUF");
+            st.create_image(
+                &src,
+                TextureRef::Asset(key.clone()),
+                Some(SizeU32 { width: w, height: h }),
+            );
+            st.create_image(
+                &target,
+                TextureRef::SolidBlack1x1,
+                Some(SizeU32 {
+                    width: 1025,
+                    height: 769,
+                }),
+            );
+            st.cgact_image(ImageOpInput {
+                name: "SIZE",
+                action: ImageAction::SizeNearest,
+                source: src,
+                target: Some(target.clone()),
+                set: None,
+                set2: None,
+                set_str: None,
+                sx: Some(1024.36),
+                sy: Some(764.52),
+                x: Some(0.0),
+                y: Some(0.0),
+                x2: Some(1023.36),
+                y2: Some(763.52),
+                region_from_fixed: false,
+            });
+        } else {
+            st.create_image(
+                &target,
+                TextureRef::Asset(key.clone()),
+                Some(SizeU32 { width: w, height: h }),
+            );
+            st.cgact_image(ImageOpInput {
+                name: "SIZE",
+                action: ImageAction::SizeNearest,
+                source: target.clone(),
+                target: Some(target.clone()),
+                set: None,
+                set2: None,
+                set_str: None,
+                sx: Some(129.36),
+                sy: Some(100.52),
+                x: Some(0.0),
+                y: Some(0.0),
+                x2: Some(127.0),
+                y2: Some(127.0),
+                region_from_fixed: false,
+            });
+        }
+
+        let mut soft_r = SoftRenderer::new(make_store(&png).0);
+        let mut wgpu_r = yu_render::wgpu::WgpuRenderer::new_with_context(make_store(&png).0, ctx.clone()).unwrap();
+        for alpha in [16i16, 32, 64, 128, 256] {
+            let mut frame = st.frame();
+            for pass in &mut frame.passes {
+                for op in &mut pass.ops {
+                    if let yu_gfx::Op::Layer(l) = op
+                        && l.id == target
+                    {
+                        std::rc::Rc::make_mut(l).alpha = alpha;
+                    }
+                }
+            }
+            for l in &mut frame.layers {
+                if l.id == target {
+                    std::rc::Rc::make_mut(l).alpha = alpha;
+                }
+            }
+            let s = soft_r.render_frame(&frame).surface;
+            let g = wgpu_r.render_frame(&frame).unwrap().surface;
+            let diff = s
+                .rgba
+                .chunks_exact(4)
+                .zip(g.rgba.chunks_exact(4))
+                .filter(|(a, b)| a[..3] != b[..3])
+                .count();
+            assert_eq!(diff, 0, "cross_target={cross_target} alpha={alpha} diff={diff}");
+        }
+    }
+}

@@ -186,4 +186,8 @@ impl GfxState {
             .flat_map(|snap| snap.snapshot_textures.iter().copied())
             .collect()
     }
+
+    pub fn snapshot_meta_len(&self) -> (usize, usize) {
+        (self.snapshot_sizes.len(), self.snapshot_files.len())
+    }
 }

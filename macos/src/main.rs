@@ -81,8 +81,9 @@ fn parse_args() -> Result<RunOptions, String> {
                 options.screenshot = Some(PathBuf::from(args.next().ok_or("--screenshot requires a file path")?));
             }
             "--visual-audit" => {
-                options.visual_audit =
-                    Some(PathBuf::from(args.next().ok_or("--visual-audit requires an output directory")?));
+                options.visual_audit = Some(PathBuf::from(
+                    args.next().ok_or("--visual-audit requires an output directory")?,
+                ));
             }
             "--help" | "-h" => {
                 println!(

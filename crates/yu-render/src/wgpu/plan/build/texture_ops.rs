@@ -43,7 +43,6 @@ pub(crate) struct TexturePassEnv<'a> {
     pub(crate) copy_time: &'a mut Duration,
     pub(crate) ctx: &'a GpuContext,
     pub(crate) dead_writes: &'a BTreeSet<(LayerId, u64)>,
-    pub(crate) force_bilinear_scale: bool,
     pub(crate) force_materialize: &'a BTreeSet<LayerId>,
     pub(crate) frame: &'a CompositorFrame,
     pub(crate) gpu: &'a mut TextureCache,
@@ -75,7 +74,6 @@ pub(crate) fn plan_texture_pass_ops(env: &mut TexturePassEnv<'_>, writes: &mut S
         copy_time,
         ctx,
         dead_writes,
-        force_bilinear_scale,
         force_materialize,
         frame,
         gpu,
@@ -123,8 +121,6 @@ pub(crate) fn plan_texture_pass_ops(env: &mut TexturePassEnv<'_>, writes: &mut S
                             merge_patches,
                             chain_index,
                             dead_writes,
-                            force_bilinear_scale: *force_bilinear_scale,
-                            tuning: *tuning,
                         },
                         pass_target,
                         force_materialize.contains(pass_target),
@@ -141,6 +137,7 @@ pub(crate) fn plan_texture_pass_ops(env: &mut TexturePassEnv<'_>, writes: &mut S
                     let copy_start = (*timing).then(std::time::Instant::now);
                     let result = apply_copy(
                         CopyInput {
+                            tuning: *tuning,
                             ctx,
                             frame,
                             layers: layer_index,
@@ -159,7 +156,6 @@ pub(crate) fn plan_texture_pass_ops(env: &mut TexturePassEnv<'_>, writes: &mut S
                             acc,
                             reads,
                             dedup: snapshot_dedup,
-                            tuning: *tuning,
                         },
                         pass_target,
                         copy,

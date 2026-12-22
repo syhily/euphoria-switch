@@ -1,4 +1,5 @@
 use yu_render::wgpu::GpuContext;
+use yu_render::wgpu::presenter::WindowPresenter;
 
 use super::GpuPresenter;
 use crate::gpu::ARROW_PIXELS;
@@ -20,51 +21,19 @@ impl GpuPresenter {
             .instance
             .create_surface(NxWindow)
             .map_err(|error| format!("create Switch surface failed: {error}"))?;
-        let capabilities = surface.get_capabilities(&ctx.adapter);
-        let format = capabilities
-            .formats
-            .iter()
-            .copied()
-            .find(|format| {
-                matches!(
-                    format,
-                    wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm
-                )
-            })
-            .or_else(|| capabilities.formats.first().copied())
-            .ok_or_else(|| "Switch surface has no supported formats".to_string())?;
-        let present_mode = if capabilities.present_modes.contains(&wgpu::PresentMode::Fifo) {
-            wgpu::PresentMode::Fifo
-        } else if capabilities.present_modes.contains(&wgpu::PresentMode::AutoVsync) {
-            wgpu::PresentMode::AutoVsync
-        } else {
-            capabilities
-                .present_modes
-                .first()
-                .copied()
-                .unwrap_or(wgpu::PresentMode::Fifo)
-        };
         let (width, height) = NxWindow::size();
-        let config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            format,
-            width,
-            height,
-            present_mode,
-            color_space: wgpu::SurfaceColorSpace::Auto,
-            desired_maximum_frame_latency: 1,
-            alpha_mode: capabilities
-                .alpha_modes
-                .iter()
-                .copied()
-                .find(|mode| *mode == wgpu::CompositeAlphaMode::Opaque)
-                .or_else(|| capabilities.alpha_modes.first().copied())
-                .unwrap_or(wgpu::CompositeAlphaMode::Opaque),
-            view_formats: vec![],
-        };
-        surface.configure(&ctx.device, &config);
+        let mut window = WindowPresenter::new(ctx, surface, (width, height), "Switch present", 1)?;
+        let capabilities = window.surface.get_capabilities(&ctx.adapter);
+        if !capabilities.present_modes.contains(&wgpu::PresentMode::Fifo)
+            && capabilities.present_modes.contains(&wgpu::PresentMode::AutoVsync)
+        {
+            window.config.present_mode = wgpu::PresentMode::AutoVsync;
+            window.surface.configure(&ctx.device, &window.config);
+        }
+
+        let format = window.config.format;
         let layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("Switch present layout"),
+            label: Some("Switch pointer present layout"),
             entries: &[
                 wgpu::BindGroupLayoutEntry {
                     binding: 0,
@@ -85,22 +54,14 @@ impl GpuPresenter {
             ],
         });
         let pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("Switch present pipeline layout"),
+            label: Some("Switch pointer pipeline layout"),
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
         let shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Switch present shader"),
+            label: Some("Switch pointer present shader"),
             source: wgpu::ShaderSource::Wgsl(SHADER.into()),
         });
-        let screen_pipeline = present_pipeline(
-            &ctx.device,
-            &pipeline_layout,
-            &shader,
-            format,
-            wgpu::BlendState::REPLACE,
-            "Switch screen pipeline",
-        );
         let pointer_pipeline = present_pipeline(
             &ctx.device,
             &pipeline_layout,
@@ -137,17 +98,9 @@ impl GpuPresenter {
             HAND_ROW_BYTES,
         );
         Ok(Self {
-            surface,
+            window,
             device: ctx.device.clone(),
-            queue: ctx.queue.clone(),
-            config,
-            screen_pipeline,
             pointer_pipeline,
-            layout,
-            sampler,
-            screen_view: None,
-            screen_bind: None,
-            bound_screen: None,
             _arrow: arrow,
             _arrow_view: arrow_view,
             arrow_bind,

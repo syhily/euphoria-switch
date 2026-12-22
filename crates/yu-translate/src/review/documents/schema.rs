@@ -27,6 +27,7 @@ const TABLES: &[(&str, &str, &str)] = &[
     ("h-scene-review", "nemu kanae rinne rika natsuki", "阶段|连读时的判断"),
     ("h-scene-review", "school", "场景|说话人与转折"),
     ("scenes", "routes", "路线|场号范围"),
+    ("scenes", "routes_order", "人物线|顺序|区间|衔接与审校说明"),
     ("scenes", "stages", "阶段|场号范围|剧情|对读重点"),
     ("scenes", "links", "核对方式|事件|对应 key|取舍依据"),
     ("scenes", "segments", "分段|场号|定位"),

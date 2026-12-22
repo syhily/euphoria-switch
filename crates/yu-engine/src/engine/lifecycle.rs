@@ -37,18 +37,6 @@ impl Engine {
         self.vm.as_mut().map(|vm| vm.write_variable(var, indices, value))
     }
 
-    pub fn set_vm_compact_trace(&mut self, path: Option<&std::path::Path>, excluded_slots: &[u16]) {
-        if let Some(vm) = self.vm.as_mut() {
-            vm.set_compact_command_trace(path, excluded_slots.to_vec());
-        }
-    }
-
-    pub fn vm_compact_trace_summary(&self) -> (u64, String) {
-        self.vm
-            .as_ref()
-            .map_or((0, String::new()), |vm| vm.compact_command_trace_summary())
-    }
-
     pub fn vm_task_debug_json(&self) -> Option<String> {
         let vm = self.vm.as_ref()?;
         let mut out = String::from("[");
@@ -157,6 +145,12 @@ impl Engine {
 
     pub fn background_exec_enabled(&self) -> bool {
         self.vm.as_ref().is_some_and(|vm| vm.background_exec_enabled())
+    }
+
+    pub fn take_mouse_warp(&mut self) -> (Option<i64>, Option<i64>) {
+        self.state
+            .as_ref()
+            .map_or((None, None), |s| s.borrow_mut().take_mouse_warp())
     }
 
     pub fn mouse_cursor_command(&self) -> (i64, Vec<u8>, (u32, u32)) {
@@ -309,7 +303,7 @@ impl Engine {
         self.capture_bridge = capture_bridge;
         if let Some(bridge) = self.capture_bridge.as_mut() {
             match &self.renderer {
-                Renderer::Wgpu { renderer, .. } => {
+                Renderer::Wgpu(renderer) => {
                     bridge.set_source(renderer.snapshot_source());
                     bridge.set_eager(false);
                 }

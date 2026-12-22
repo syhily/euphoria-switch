@@ -173,3 +173,5 @@ pub struct PipelineCache {
     pub total_pipelines_created: u64,
     pub total_bind_groups_created: u64,
 }
+
+pub use scale::ResampleBindGroupRequest;

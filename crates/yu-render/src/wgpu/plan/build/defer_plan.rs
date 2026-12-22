@@ -109,6 +109,7 @@ pub(crate) fn prepare_deferred_targets(input: DeferredTargetsInput<'_>) -> Resul
             if dest_uses_snapshot {
                 surfaces.set_content(&snapshot.dest, content.clone());
                 contents.insert(snapshot.dest.clone(), content);
+                contents.set_base(&snapshot.dest, TextureRef::Snapshot(id));
             }
         }
     }

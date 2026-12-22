@@ -37,10 +37,10 @@ pub(crate) fn init_renderer_and_fonts(
         display,
     } = params;
     let renderer_started = Instant::now();
-    let mut store = TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order.clone(), opts.tuning);
+    let mut store = TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order, opts.tuning);
     store.set_resident_assets(state.borrow().resident_assets());
     let mut renderer = match opts.backend {
-        Backend::Soft => Renderer::Soft(SoftRenderer::new_with_tuning(store, opts.tuning)),
+        Backend::Soft => Renderer::Soft(Box::new(SoftRenderer::new_with_tuning(store, opts.tuning))),
         Backend::Wgpu => {
             let wgpu = match &opts.gpu_context {
                 Some(context) => WgpuRenderer::new_with_context_and_tuning(store, context.clone(), opts.tuning),
@@ -54,35 +54,12 @@ pub(crate) fn init_renderer_and_fonts(
                     "wgpu init failed: {d}; try --wgpu-backend/--wgpu-adapter, or switch to --backend soft"
                 ))
             })?;
-            let check = if opts.reconcile {
-                let mut store =
-                    TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order, opts.tuning);
-                store.set_resident_assets(state.borrow().resident_assets());
-                Some(SoftRenderer::new_with_tuning(store, opts.tuning))
-            } else {
-                None
-            };
-            Renderer::Wgpu {
-                renderer: Box::new(wgpu),
-                check,
-            }
+            Renderer::Wgpu(Box::new(wgpu))
         }
     };
-    if let Some(path) = &opts.trace.preload_file
-        && let Ok(raw) = std::fs::read(path)
-    {
-        let keys: Vec<Vec<u8>> = raw
-            .split(|b| *b == 0)
-            .filter(|path| !path.is_empty())
-            .map(<[u8]>::to_vec)
-            .collect();
-        if !keys.is_empty() {
-            let _ = renderer.preload_assets(&keys);
-        }
-    }
     if let Some(bridge) = capture_bridge.as_mut() {
         match &renderer {
-            Renderer::Wgpu { renderer, .. } => {
+            Renderer::Wgpu(renderer) => {
                 bridge.set_source(renderer.snapshot_source());
                 bridge.set_eager(false);
             }
@@ -157,17 +134,6 @@ pub(crate) fn init_renderer_and_fonts(
     if opts.host_fonts_only {
         let families = renderer.font_families();
         let default_name = renderer.host_default_cp932().or_else(|| families.first().cloned());
-        let engine_families = families.clone();
-        let mut state = state.borrow_mut();
-        state.set_font_families(families);
-        state.set_font_selection_meta(default_name, engine_families);
-    } else if let Ok(override_list) = std::env::var("EUPHORIA_FONT_FAMILIES") {
-        let families: Vec<Vec<u8>> = override_list
-            .split(';')
-            .filter(|s| !s.is_empty())
-            .filter_map(|s| yu_format::Codec::Cp932.encode(s, b"fontinfo-env").ok())
-            .collect();
-        let default_name = families.first().cloned();
         let engine_families = families.clone();
         let mut state = state.borrow_mut();
         state.set_font_families(families);

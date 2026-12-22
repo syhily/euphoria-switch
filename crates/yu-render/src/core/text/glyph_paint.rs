@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::time::Instant;
 
 use yu_font::DrawMode;
 use yu_font::StylePolicy;
@@ -60,21 +59,13 @@ impl TextComposer {
         let mut pen_x = draw.x as i32;
         let baseline = draw.y as i32 + ascent;
 
-        let timing = self.tuning.p8_timing;
         let renderer = self.renderer.as_mut().expect("ensured above");
-        let mut dbg_glyph_ns: u128 = 0;
-        let mut dbg_draw_ns: u128 = 0;
         for ch in chars {
-            let tg = timing.then(Instant::now);
             let rendered = renderer.render_glyph(*ch, &font_style, StylePolicy::Reference);
-            if let Some(tg) = tg {
-                dbg_glyph_ns += tg.elapsed().as_nanos();
-            }
             match rendered {
                 Ok(image) => {
                     let gx = pen_x + image.left;
                     let gy = baseline + image.top;
-                    let td = timing.then(Instant::now);
                     for &(dx, dy) in &offsets[..passes] {
                         image.draw_onto(dst, w, h, gx + dx, gy + dy, blended);
                         touch_rect(
@@ -87,9 +78,7 @@ impl TextComposer {
                             h,
                         );
                     }
-                    if let Some(td) = td {
-                        dbg_draw_ns += td.elapsed().as_nanos();
-                    }
+
                     let step = ((image.advance as f32) / 256.0).round() as i32;
                     pen_x += step.max(0);
                     stats.glyphs += 1;
@@ -99,16 +88,6 @@ impl TextComposer {
                     stats.note(&format!("text.glyph_missing: {}", diag.code));
                 }
             }
-        }
-        if timing && dbg_glyph_ns + dbg_draw_ns > 500_000 {
-            log::trace!(
-                target: "yu-render",
-                "[p8] draw chars={} glyph={}us onto={}us passes={}",
-                chars.len(),
-                dbg_glyph_ns / 1000,
-                dbg_draw_ns / 1000,
-                passes
-            );
         }
         stats.draws += 1;
     }

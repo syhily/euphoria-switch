@@ -189,8 +189,10 @@ unsafe extern "C" fn render_callback(
     if in_ref_con.is_null() || io_data.is_null() {
         return -50;
     }
-    let state = unsafe { &*(in_ref_con as *const CallbackState) };
+    // SAFETY: AudioUnit passes back the live `CallbackState` pointer registered at render-callback setup.
+    let state = unsafe { &*in_ref_con.cast::<CallbackState>() };
     state.last_render_frames.store(in_number_frames, Ordering::Relaxed);
+    // SAFETY: CoreAudio provides a valid mutable `AudioBufferList` for `in_number_frames` during the render callback.
     let list = unsafe { &mut *io_data };
     let buffer_count = list.m_number_buffers as usize;
     if buffer_count == 0 {
@@ -202,7 +204,11 @@ unsafe extern "C" fn render_callback(
 
     // Layout for explicitly configured interleaved float32 48kHz stereo: 1 buffer, 2 channels, 4-byte float samples.
     let non_interleaved = buffers.len() > 1;
-    let channels = if non_interleaved { buffers.len() } else { (buffers[0].m_number_channels as usize).max(1) };
+    let channels = if non_interleaved {
+        buffers.len()
+    } else {
+        (buffers[0].m_number_channels as usize).max(1)
+    };
 
     if let Ok(mut ring) = state.ring.lock() {
         let mut underruns = 0u64;
@@ -213,11 +219,15 @@ unsafe extern "C" fn render_callback(
                     if non_interleaved {
                         for buf in buffers.iter_mut().take(channels) {
                             // SAFETY: non-interleaved float buffer of `frames` elements.
-                            unsafe { *buf.m_data.cast::<f32>().add(i) = 0.0; }
+                            unsafe {
+                                *buf.m_data.cast::<f32>().add(i) = 0.0;
+                            }
                         }
                     } else if let Some(buf) = buffers.first_mut() {
                         // SAFETY: interleaved float buffer of `frames * channels` elements.
-                        unsafe { std::ptr::write_bytes(buf.m_data.cast::<f32>().add(i * channels), 0u8, channels); }
+                        unsafe {
+                            std::ptr::write_bytes(buf.m_data.cast::<f32>().add(i * channels), 0u8, channels);
+                        }
                     }
                 }
                 state.underrun_frames.fetch_add(underruns, Ordering::Relaxed);
@@ -234,7 +244,8 @@ unsafe extern "C" fn render_callback(
             if non_interleaved {
                 for (ch, buf) in buffers.iter_mut().take(channels).enumerate() {
                     let value = if ch == 0 { frame[0] } else { frame[1] };
-                    // SAFETY: interleaved fallback for unexpected non-interleaved layouts (ASBD configured interleaved).
+                    // SAFETY: interleaved fallback for unexpected non-interleaved layouts (ASBD configured
+                    // interleaved).
                     unsafe {
                         *buf.m_data.cast::<f32>().add(i) = value;
                     }
@@ -266,7 +277,7 @@ unsafe extern "C" fn render_callback(
 pub struct MacAudio {
     unit: AudioUnit,
     callback: Box<CallbackState>,
-    state: Arc<Mutex<Option<Arc<Mutex<SoundState>>>>> ,
+    state: Arc<Mutex<Option<Arc<Mutex<SoundState>>>>>,
     stop: Arc<AtomicBool>,
     worker: Option<std::thread::JoinHandle<()>>,
     latency_ms: Arc<AtomicU32>,
@@ -313,7 +324,7 @@ impl MacAudio {
                     PROPERTY_STREAM_FORMAT,
                     SCOPE_INPUT,
                     0,
-                    &mut asbd as *mut _ as *mut _,
+                    std::ptr::from_mut(&mut asbd).cast::<c_void>(),
                     std::mem::size_of::<AudioStreamBasicDescription>() as u32,
                 ),
                 "AudioUnitSetProperty(StreamFormat 48k float32 interleaved)",
@@ -327,12 +338,17 @@ impl MacAudio {
                     PROPERTY_STREAM_FORMAT,
                     SCOPE_INPUT,
                     0,
-                    &mut verify as *mut _ as *mut _,
+                    std::ptr::from_mut(&mut verify).cast::<c_void>(),
                     &mut vsize,
                 ),
                 "AudioUnitGetProperty(StreamFormat)",
             )?;
-            log::info!("AudioUnit input stream format: rate={} flags=0x{:x} channels={}", verify.m_sample_rate, verify.m_format_flags, verify.m_channels_per_frame);
+            log::info!(
+                "AudioUnit input stream format: rate={} flags=0x{:x} channels={}",
+                verify.m_sample_rate,
+                verify.m_format_flags,
+                verify.m_channels_per_frame
+            );
 
             let mut callback = Box::new(CallbackState {
                 ring: Mutex::new(StereoRing::new(MAX_FRAMES)),
@@ -346,7 +362,7 @@ impl MacAudio {
 
             let cb = AURenderCallbackStruct {
                 input_proc: Some(render_callback),
-                input_proc_ref_con: (&mut *callback) as *mut CallbackState as *mut c_void,
+                input_proc_ref_con: std::ptr::from_mut(&mut *callback).cast::<c_void>(),
             };
             check_status(
                 AudioUnitSetProperty(
@@ -354,7 +370,7 @@ impl MacAudio {
                     PROPERTY_SET_RENDER_CALLBACK,
                     SCOPE_INPUT,
                     0,
-                    &cb as *const AURenderCallbackStruct as *const c_void,
+                    std::ptr::from_ref(&cb).cast::<c_void>(),
                     std::mem::size_of::<AURenderCallbackStruct>() as u32,
                 ),
                 "AudioUnitSetProperty(SetRenderCallback)",
@@ -363,7 +379,7 @@ impl MacAudio {
             check_status(AudioUnitInitialize(unit), "AudioUnitInitialize")?;
             check_status(AudioOutputUnitStart(unit), "AudioOutputUnitStart")?;
 
-            let cb_state_ptr = (&*callback) as *const CallbackState as usize;
+            let cb_state_ptr = std::ptr::from_ref(&*callback) as usize;
             let state_clone = state.clone();
             let stop_clone = stop.clone();
             let latency_clone = latency_ms.clone();

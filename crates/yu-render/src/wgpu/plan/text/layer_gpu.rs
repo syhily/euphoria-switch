@@ -31,7 +31,6 @@ pub(super) struct GpuTextLayerInput<'a> {
     pub(super) text: &'a mut TextComposer,
     pub(super) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
     pub(super) text_jobs: &'a mut Vec<crate::wgpu::text_gpu::TextGpuJob>,
-    pub(super) tuning: &'a crate::core::RenderTuning,
 }
 
 pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
@@ -52,7 +51,6 @@ pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
         text,
         text_gpu,
         text_jobs,
-        tuning,
     } = input;
     if let Some(gpu_text) = text_gpu.as_mut()
         && !has_image_glyph
@@ -72,16 +70,7 @@ pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
                     gpu_glyphs = gpu_glyphs.saturating_add((items.len() / passes) as u32);
                     placements.append(&mut items);
                 }
-                Err(reason) => {
-                    if tuning.text_gpu_debug {
-                        log::warn!(
-                            target : "yu-render",
-                            "[text-gpu] collect failed layer={} err={reason} \
-                                 bytes={} set={:?} bno={:?} font_no={:?}",
-                            id.display(), String::from_utf8_lossy(& draw.bytes), draw
-                            .set, draw.bno, draw.style.font_no
-                        );
-                    }
+                Err(_reason) => {
                     collected = false;
                     break;
                 }
@@ -132,38 +121,7 @@ pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
                     contents.insert(id.clone(), content);
                     return None;
                 }
-                Err(reason) => {
-                    if tuning.text_gpu_debug {
-                        log::warn!(
-                            target : "yu-render",
-                            "[text-gpu] fallback layer={} reason={reason} \
-                                 draws={} glyphs={} raw={}x{}",
-                            id.display(), draws.len(), gpu_glyphs, raw.width, raw.height
-                        );
-                    }
-                }
-            }
-        } else {
-            if tuning.text_gpu_debug {
-                let why = if *has_image_glyph {
-                    "image_glyph"
-                } else if layout.is_some() {
-                    "layout"
-                } else if !raw.is_identity() {
-                    "raw_not_identity"
-                } else if draws.is_empty() {
-                    "no_draws"
-                } else if !collected {
-                    "collect_failed"
-                } else {
-                    "no_placements"
-                };
-                log::warn!(
-                    target : "yu-render",
-                    "[text-gpu] skip layer={} reason={why} \
-                         draws={} glyphs={} raw={}x{}",
-                    id.display(), draws.len(), gpu_glyphs, raw.width, raw.height
-                );
+                Err(_reason) => {}
             }
         }
     }

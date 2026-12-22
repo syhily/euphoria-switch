@@ -19,7 +19,7 @@ use yu_diag::Diag;
 use crate::core::report::code_diag;
 
 mod copy;
-mod text;
+pub(crate) mod text;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
@@ -47,10 +47,6 @@ pub(crate) struct ResolveRefRequest<'p> {
     pub fill: Option<[u8; 4]>,
     pub blank: [u8; 4],
 }
-
-const SLOW_OP_WARN_US: u64 = 20_000;
-
-const SLOW_OP_TRACE_US: u64 = 5_000;
 
 #[derive(Default)]
 pub(super) struct PlanReads {

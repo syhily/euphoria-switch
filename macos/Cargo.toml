@@ -64,13 +64,35 @@ objc2-quartz-core = { version = "0.3", features = ["CAMetalLayer"] }
 [build-dependencies]
 flate2 = "1"
 
-[lints.rust]
-unsafe_op_in_unsafe_fn = "deny"
-
-[lints.clippy]
-undocumented_unsafe_blocks = "deny"
+[lints]
+workspace = true
 
 [profile.release]
 opt-level = 3
 lto = "thin"
 codegen-units = 16
+
+[workspace.lints.rust]
+unreachable_pub = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(yu_aot)", "cfg(webgl)"] }
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+approx_constant = "allow"
+excessive_precision = "allow"
+chunks_exact_to_as_chunks = "allow"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+manual_is_variant_and = "deny"
+no_effect_underscore_binding = "deny"
+checked_conversions = "deny"
+undocumented_unsafe_blocks = "deny"
+too_many_arguments = "deny"
+assigning_clones = "deny"
+redundant_clone = "deny"
+map_unwrap_or = "deny"
+ref_as_ptr = "deny"
+or_fun_call = "deny"
+unnecessary_semicolon = "deny"

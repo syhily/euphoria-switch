@@ -141,7 +141,7 @@ pub(super) fn asset_identity_base(
     )))
 }
 
-pub(super) fn content_cpu(
+pub(crate) fn content_cpu(
     ctx: &GpuContext,
     layers: &HashMap<&LayerId, &Layer>,
     textures: &mut TextureStore,
@@ -305,7 +305,6 @@ pub(crate) struct TextPassInput<'a> {
     pub(crate) targets: &'a TargetSet,
     pub(crate) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
     pub(crate) text_jobs: &'a mut Vec<crate::wgpu::text_gpu::TextGpuJob>,
-    pub(crate) tuning: crate::core::RenderTuning,
 }
 
 pub(crate) fn apply_text(input: TextPassInput<'_>) -> CpuBaseInfo {
@@ -325,7 +324,6 @@ pub(crate) fn apply_text(input: TextPassInput<'_>) -> CpuBaseInfo {
         targets,
         text_gpu,
         text_jobs,
-        tuning,
     } = input;
     let mut cpu_info = CpuBaseInfo::default();
     let mut ids: BTreeSet<LayerId> = frame.text_draws.iter().map(|d| d.target.clone()).collect();
@@ -356,7 +354,6 @@ pub(crate) fn apply_text(input: TextPassInput<'_>) -> CpuBaseInfo {
             targets,
             text_gpu: &mut *text_gpu,
             text_jobs: &mut *text_jobs,
-            tuning,
             draws_by_target: &draws_by_target,
             ctx,
             cpu_info: &mut cpu_info,

@@ -12,7 +12,7 @@ use crate::engine::options::FrameDiagTotal;
 impl Engine {
     pub fn render_phases(&self) -> Option<RenderPhases> {
         match &self.renderer {
-            Renderer::Wgpu { renderer, .. } => Some(renderer.render_phases()),
+            Renderer::Wgpu(renderer) => Some(renderer.render_phases()),
             Renderer::Soft(_) => None,
         }
     }
@@ -20,14 +20,14 @@ impl Engine {
     pub fn textures_cached(&self) -> usize {
         match &self.renderer {
             Renderer::Soft(r) => r.textures().cache_len(),
-            Renderer::Wgpu { renderer, .. } => renderer.textures().cache_len(),
+            Renderer::Wgpu(renderer) => renderer.textures().cache_len(),
         }
     }
 
     pub fn textures_decoded(&self) -> usize {
         match &self.renderer {
             Renderer::Soft(r) => r.textures().decoded_count() as usize,
-            Renderer::Wgpu { renderer, .. } => renderer.textures().decoded_count() as usize,
+            Renderer::Wgpu(renderer) => renderer.textures().decoded_count() as usize,
         }
     }
 
@@ -37,7 +37,7 @@ impl Engine {
                 let store = r.textures();
                 (store.resident_bytes(), store.evicted_count())
             }
-            Renderer::Wgpu { renderer, .. } => {
+            Renderer::Wgpu(renderer) => {
                 let store = renderer.textures();
                 (store.resident_bytes(), store.evicted_count())
             }

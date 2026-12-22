@@ -91,8 +91,8 @@ pub(super) fn view(
     let blocks:Vec<Value>=entries.chunks(25).enumerate().map(|(i,chunk)|json!({"id":format!("block-{}",i+1),"number":i+1,"startIndex":25*i,"endIndex":25*i+chunk.len()-1,"startKey":chunk[0]["key"],"endKey":chunk.last().unwrap()["key"],"changedCount":chunk.iter().filter(|e|e["changed"]==true).count()})).collect();
     let mut view = json!({
         "id":sid,"path":scene.path,"segment":meta.segment,"stage":docs.stage(num),"route":docs.route(num),
-        "hLines":scene.h,"hReview":scene.h>0 || docs.has_guide(num,"key"),
-        "emotional":docs.emotional(num) && scene.h==0 && !docs.has_guide(num,"key"),
+        "hLines":scene.h,"hReview":docs.is_h_scene(num),
+        "emotional":docs.emotional(num) && !docs.is_h_scene(num),
         "speakers":&meta.speakers,"sample":sample,"sampleKey":meta.sample_key,"changeCount":count,"constraintSummary":summary,
         "guides":docs.guides(num),"decisionGuides":docs.references(sid),"voiceGuides":docs.voices(&meta.speakers, sid, &spoken),"blocks":blocks
     });

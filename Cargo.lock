@@ -2039,6 +2039,7 @@ dependencies = [
  "yu-render",
  "yu-sound",
  "yu-test-support",
+ "yu-vfs",
 ]
 
 [[package]]

@@ -183,3 +183,21 @@ button:enabled:hover { color: var(--accent); background: var(--hover); }
 @media (max-width:23rem) {
   .history button:first-child,.history button:nth-child(2) { display:none; }
 }
+
+.route-cont { display:flex; align-items:center; gap:.35rem; margin-block:.35rem; font-size:.82rem; }
+.route-line-summary { font-size:.78rem; color:var(--muted); line-height:1.45; margin-block:.2rem; }
+.route-chapter { margin-block: .2rem 1.6rem; }
+.route-chapter-head {
+  position: sticky; top: var(--manuscript-head, 0px); z-index: 3;
+  display: flex; align-items: center; flex-wrap: wrap; gap: .6rem;
+  background: var(--panel); border-block-start: 2px solid var(--accent, #7a5cff);
+  border-bottom: 1px solid var(--line); padding: .55rem .8rem; font-size: .86rem;
+}
+.route-chapter-title { font-size: .94rem; }
+.route-chapter-stage { color: var(--muted); font-size: .8rem; }
+.route-chapter-tools { margin-inline-start: auto; display: flex; gap: .35rem; }
+.route-chapter-tools button { font-size: .76rem; padding: .2rem .5rem; }
+.route-chapter-note {
+  margin: 0; padding: .4rem .8rem .5rem; font-size: .82rem; color: var(--muted);
+  background: var(--panel); border-bottom: 1px solid var(--line); line-height: 1.55;
+}

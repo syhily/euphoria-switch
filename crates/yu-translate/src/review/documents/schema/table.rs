@@ -62,6 +62,12 @@ pub(super) fn table(
                 errors.push(format!("{at} [TR106] extra header or separator row inside table"));
             }
             for (col, value) in columns.iter().zip(&values) {
+                if *col == "顺序"
+                    && header == crate::review::documents::routes::ROUTE_TABLE
+                    && (value.parse::<u32>().ok().is_none_or(|n| n < 1))
+                {
+                    errors.push(format!("{at} invalid route order {value}; expected positive integer"));
+                }
                 if *col == "级别" && !matches!(*value, "固定" | "参考" | "复核" | "禁用") {
                     errors.push(format!(
                         "{at} [TR107] unknown level {value}; expected 固定, 参考, 复核, or 禁用"

@@ -48,7 +48,6 @@ impl TextComposer {
     #[must_use]
     pub fn with_source_and_tuning(source: FontSource, tuning: RenderTuning) -> Self {
         let mut renderer = FontRenderer::new(source, CacheLimits::default());
-        renderer.set_trace(tuning.font_trace);
         renderer.set_fallback(tuning.font_fallback);
         Self {
             renderer: Some(renderer),

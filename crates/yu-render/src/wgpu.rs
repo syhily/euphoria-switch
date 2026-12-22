@@ -7,6 +7,7 @@ pub mod layout_entries;
 pub mod passes;
 pub mod pipelines;
 pub(crate) mod plan;
+pub mod presenter;
 pub mod readback;
 mod render;
 pub mod shader_specs;
@@ -200,8 +201,6 @@ pub struct WgpuRenderer {
     pub warm_uploads: std::collections::VecDeque<Vec<u8>>,
 
     last_phases: crate::core::RenderPhases,
-
-    force_bilinear_scale: bool,
 
     pub tuning: crate::core::RenderTuning,
 }

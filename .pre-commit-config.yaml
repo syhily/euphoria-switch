@@ -22,18 +22,19 @@ repos:
         files: ^docs/translate/contracts/.*\.md$
       - id: rustfmt
         name: rustfmt
-        entry: cargo fmt --all --check
+        entry: bash tools/rust-lints.sh fmt
         language: system
         pass_filenames: false
         files: \.rs$
       - id: rust-use-blank-line
         name: rust use blank line
-        entry: awk -f tools/check_use_blank.awk
-        language: system
-        files: ^crates/.*\.rs$
-      - id: clippy
-        name: clippy
-        entry: cargo clippy --workspace --all-targets --locked --quiet -- -D warnings
+        entry: bash tools/rust-lints.sh use-blank
         language: system
         pass_filenames: false
-        files: (\.rs$|^Cargo\.toml$|^clippy\.toml$|^rust-toolchain\.toml$)
+        files: \.rs$
+      - id: clippy
+        name: clippy
+        entry: bash tools/rust-lints.sh clippy-local
+        language: system
+        pass_filenames: false
+        files: (\.rs$|^Cargo\.toml$|^clippy\.toml$|^rust-toolchain\.toml$|^(crates|macos|windows)/.*Cargo\.toml$|^tools/rust-lints\.sh$)

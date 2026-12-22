@@ -34,7 +34,6 @@ pub(crate) fn screen_snapshot_content(
         bases,
         writes,
         text,
-        tuning,
         ..
     } = input;
     let mut snap_frame = CompositorFrame::new(frame.frame, frame.viewport);
@@ -99,7 +98,6 @@ pub(crate) fn screen_snapshot_content(
             targets,
             text_gpu: &mut no_gpu,
             text_jobs: &mut jobs,
-            tuning: *tuning,
         });
 
         for id in uploads.clear() {

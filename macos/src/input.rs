@@ -222,30 +222,6 @@ pub fn is_modifier_keycode(keycode: u16) -> bool {
     )
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ViewportRect {
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
-}
-
-pub fn fit_viewport(out_w: f64, out_h: f64, game_w: f64, game_h: f64) -> ViewportRect {
-    let out_w = out_w.max(1.0);
-    let out_h = out_h.max(1.0);
-    let game_w = game_w.max(1.0);
-    let game_h = game_h.max(1.0);
-    let scale = (out_w / game_w).min(out_h / game_h);
-    let width = game_w * scale;
-    let height = game_h * scale;
-    ViewportRect {
-        x: (out_w - width) * 0.5,
-        y: (out_h - height) * 0.5,
-        width,
-        height,
-    }
-}
-
 pub fn window_point_to_game(
     x_points: f64,
     y_from_top_points: f64,
@@ -254,23 +230,18 @@ pub fn window_point_to_game(
     game_w: u32,
     game_h: u32,
 ) -> Option<(i64, i64)> {
-    if view_w_points <= 0.0 || view_h_points <= 0.0 || game_w == 0 || game_h == 0 {
-        return None;
-    }
-    let nx = x_points / view_w_points;
-    let ny = y_from_top_points / view_h_points;
-    if !(0.0..=1.0).contains(&nx) || !(0.0..=1.0).contains(&ny) {
-        return None;
-    }
-    let gx = (nx * f64::from(game_w.saturating_sub(1))).round() as i64;
-    let gy = (ny * f64::from(game_h.saturating_sub(1))).round() as i64;
-    Some((gx, gy))
+    yu_host::viewport::window_point_to_game(
+        x_points,
+        y_from_top_points,
+        view_w_points,
+        view_h_points,
+        game_w,
+        game_h,
+    )
 }
 
 pub fn game_point_to_window(gx: i64, gy: i64, view_w: f64, view_h: f64, game_w: u32, game_h: u32) -> (f64, f64) {
-    let fx = if game_w > 1 { gx as f64 / f64::from(game_w - 1) } else { 0.0 }.clamp(0.0, 1.0);
-    let fy = if game_h > 1 { gy as f64 / f64::from(game_h - 1) } else { 0.0 }.clamp(0.0, 1.0);
-    (view_w * fx, view_h * fy)
+    yu_host::viewport::game_point_to_window(gx, gy, view_w, view_h, game_w, game_h)
 }
 
 #[cfg(test)]
@@ -308,8 +279,14 @@ mod tests {
         ] {
             assert!(yu_model::input::button_code(key).is_some(), "missing VK code for {key}");
         }
-        assert_eq!(button_name_for_keycode(vk::KEYPAD_CLEAR).as_deref(), Some("KEY_NUMLOCK"));
-        assert_eq!(button_name_for_keycode(vk::ANSI_GRAVE).as_deref(), Some("KEY_CIRCUMFLEX"));
+        assert_eq!(
+            button_name_for_keycode(vk::KEYPAD_CLEAR).as_deref(),
+            Some("KEY_NUMLOCK")
+        );
+        assert_eq!(
+            button_name_for_keycode(vk::ANSI_GRAVE).as_deref(),
+            Some("KEY_CIRCUMFLEX")
+        );
         assert_eq!(button_name_for_keycode(0xffff), None);
         for keycode in [
             vk::ANSI_A,
@@ -334,7 +311,7 @@ mod tests {
     }
 
     #[test]
-    fn window_point_maps_into_stretched_game_viewport() {
+    fn window_point_maps_into_aspect_fitted_game_viewport() {
         let view_w = 1280.0;
         let view_h = 720.0;
         let (cx, cy) = window_point_to_game(640.0, 360.0, view_w, view_h, 1024, 768).unwrap();

@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::time::Instant;
 
+use yu_host::config_visible;
 use yu_host::create_engine;
 
 fn stats(label: &str, times: &[f64]) {
@@ -19,19 +20,6 @@ fn stats(label: &str, times: &[f64]) {
         p(0.9),
         p(1.0)
     );
-}
-
-fn config_visible(engine: &yu_engine::engine::Engine) -> bool {
-    engine.last_frame().is_some_and(|frame| {
-        frame.layers.iter().any(|layer| {
-            layer.visible
-                && layer
-                    .id
-                    .as_bytes()
-                    .windows(b"ES.CONFIG.".len())
-                    .any(|part| part == b"ES.CONFIG.")
-        })
-    })
 }
 
 fn run(engine: &mut yu_engine::engine::Engine, frames: usize, label: &str, click_every: usize) -> Vec<f64> {

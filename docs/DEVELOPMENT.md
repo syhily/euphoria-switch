@@ -25,8 +25,9 @@ tools/run-tests.sh         # default mode (fmt, clippy incl. yu-render feature m
 ```
 
 `tools/run-tests.sh` modes (`tools/run-tests.sh [default|quick|gpu|aot]`):
-`default` runs fmt, clippy, the `yu-render` `--no-default-features --features` matrix, and
-`cargo test --workspace --tests --profile fast --locked --no-fail-fast`; `quick` runs workspace tests with
+`default` runs `bash tools/rust-lints.sh all` (root workspace plus host-native `macos/` or `windows/`
+clippy and feature matrix) and `cargo test --workspace --tests --profile fast --locked --no-fail-fast`;
+`quick` runs workspace tests with
 `YU_MATRIX_TIER=quick`; `gpu` runs `yu-render --test wgpu` and `yu-engine --test capture gpu_`;
 `aot` builds a synthetic AOT game via `aot-fixture` into `target/aot-fixture-game`, generates native code
 into `target/yu-native.rs`, and runs clippy (`yu-vm`, `yu-model`, `yu-engine`) and `yu-vm` tests with
@@ -81,12 +82,26 @@ tests sharing a scenario save directory must not run concurrently (`--test-threa
 
 ### Pre-commit hooks
 
+All Rust packages in the repository (`crates/*` plus the `macos/`, `windows/`, and `switch/` desktop/console
+crates and their shader packing tools) share one formatting and clippy policy:
+
+- `rustfmt.toml` at the repository root formats every workspace via `tools/rust-lints.sh fmt`.
+- `tools/check_use_blank.awk` applies to all `.rs` files under `crates/`, `macos/`, `windows/`, and `switch/`
+  via `tools/rust-lints.sh use-blank` (imports live at module top, followed by a blank line).
+- Root `[workspace.lints]` is mirrored into `macos/Cargo.toml`, `windows/Cargo.toml`, and
+  `switch/Cargo.toml` (`[lints] workspace = true` in each). These three packages keep their own Cargo
+  workspaces and lockfiles because CI host runners cannot link all three target SDKs into one workspace
+  build, but clippy always runs from the repository root so it uses the root `clippy.toml`.
+- `bash tools/rust-lints.sh all` runs formatting checks, use-block checks, root clippy + `yu-render`
+  feature matrix, and the host platform's desktop crate clippy. Cross clippy runs on native CI jobs:
+  `macos-check` (`clippy-macos`), `windows-check` (`clippy-windows`), and `switch-cross-check` in devkit.
+
 Install pre-commit once (`brew install pre-commit` or `pipx install pre-commit`), then enable it once
-per clone with `pre-commit install`. Hooks in `.pre-commit-config.yaml` run `cargo fmt --all --check`,
-`cargo clippy --workspace --all-targets --locked --quiet -- -D warnings`, `tools/check_use_blank.awk`,
-`markdownlint-cli2` on all Markdown files (rules are configured in `.markdownlint-cli2.yaml`), reverse-doc
-consistency checks when reverse docs change, and translation-contract checks when
-`docs/translate/contracts/*.md` files are staged. Hooks only see staged content.
+per clone with `pre-commit install`. Hooks in `.pre-commit-config.yaml` run `tools/rust-lints.sh` (fmt,
+use-block spacing, and clippy for the root workspace plus the host desktop crate), `markdownlint-cli2` on
+all Markdown files (rules are configured in `.markdownlint-cli2.yaml`), reverse-doc consistency checks when
+reverse docs change, and translation-contract checks when `docs/translate/contracts/*.md` files are staged.
+Hooks only see staged content.
 
 ## Code and test layout
 

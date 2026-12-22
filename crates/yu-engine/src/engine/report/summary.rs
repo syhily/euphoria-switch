@@ -9,50 +9,8 @@ use yu_render::core::RenderReport;
 use crate::engine::Engine;
 use crate::engine::FrameOpSummary;
 use crate::engine::Renderer;
-use crate::engine::vm_store_text;
 
 impl Engine {
-    pub(crate) fn write_vm_digest(&mut self, frame: u64) {
-        if self.vm_digest.is_none() && self.vm_dump_dir.is_none() {
-            return;
-        }
-        let dump_selected = self.vm_dump_dir.is_some() && self.frame_dump_selection.contains(frame);
-        if self.vm_digest.is_none() && !dump_selected {
-            return;
-        }
-        let Some(vm) = self.vm.as_ref() else {
-            return;
-        };
-        let store = vm.store();
-        let slots = store.len();
-        let text = vm_store_text(store);
-        let tasks = self.task_positions();
-        let mut tasks_json = String::from("[");
-        for (index, (name, script, pc)) in tasks.iter().enumerate() {
-            if index > 0 {
-                tasks_json.push(',');
-            }
-            tasks_json.push('[');
-            yu_model::json::esc_str(&mut tasks_json, name);
-            tasks_json.push_str(&format!(",{script},{pc}]"));
-        }
-        tasks_json.push(']');
-        if let Some(file) = self.vm_digest.as_mut() {
-            use std::io::Write;
-
-            let digest = yu_model::sysvar_abi::sha256_hex(text.as_bytes());
-            let _ = writeln!(
-                file,
-                "{{\"frame\":{frame},\"slots\":{slots},\"digest\":\"{digest}\",\"tasks\":{tasks_json}}}"
-            );
-            let _ = file.flush();
-        }
-        if dump_selected && let Some(dir) = &self.vm_dump_dir {
-            let _ = std::fs::create_dir_all(dir);
-            let _ = std::fs::write(dir.join(format!("vm_{frame:06}.tsv")), &text);
-        }
-    }
-
     pub fn last_frame(&self) -> Option<&CompositorFrame> {
         self.last_frame.as_ref()
     }
@@ -63,14 +21,14 @@ impl Engine {
 
     pub fn gpu_resource_counts(&self) -> Option<(usize, usize, usize)> {
         match &self.renderer {
-            Renderer::Wgpu { renderer, .. } => Some(renderer.resource_counts()),
+            Renderer::Wgpu(renderer) => Some(renderer.resource_counts()),
             Renderer::Soft(_) => None,
         }
     }
 
     pub fn target_bytes(&self) -> Option<usize> {
         match &self.renderer {
-            Renderer::Wgpu { renderer, .. } => Some(renderer.target_bytes()),
+            Renderer::Wgpu(renderer) => Some(renderer.target_bytes()),
             Renderer::Soft(_) => None,
         }
     }

@@ -270,5 +270,5 @@ pub(crate) struct ImageOpLogMeta {
     pub executable: bool,
     pub flag_effect: Option<bool>,
     pub scaled_size: Option<SizeU32>,
-    pub scale_source_alpha: bool,
+    pub scale_source_alpha: Option<bool>,
 }

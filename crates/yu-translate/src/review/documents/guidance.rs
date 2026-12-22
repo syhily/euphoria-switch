@@ -110,6 +110,9 @@ impl Index {
     pub fn route(&self, sid: u32) -> &str {
         self.routes.get(&sid).map_or("其他", String::as_str)
     }
+    pub fn is_h_scene(&self, sid: u32) -> bool {
+        self.has_guide(sid, "key")
+    }
     pub fn has_guide(&self, sid: u32, kind: &str) -> bool {
         self.guides
             .get(&sid)
@@ -119,5 +122,47 @@ impl Index {
     }
     pub fn emotional(&self, sid: u32) -> bool {
         self.has_guide(sid, "emotion")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::coordinates;
+
+    #[test]
+    fn backticks_do_not_suppress_coordinates() {
+        let refs = coordinates("接 `s446:pc150` 与 `pc155`", None);
+        assert!(refs[&446].contains(&150) && refs[&446].contains(&155));
+    }
+
+    #[test]
+    fn bare_s_mid_sentence_steals_current_cur_but_not_next_sentence() {
+        let refs = coordinates("通 s472 时 pc155 两项。下句 pc87 仍回主场。", Some(446));
+        assert!(refs[&472].contains(&155));
+        assert!(refs[&446].contains(&87));
+        assert!(!refs.get(&472).is_some_and(|pcs| pcs.contains(&87)));
+    }
+
+    #[test]
+    fn sentence_initial_s_sets_persistent_owner_across_sentences() {
+        let refs = coordinates("s349:pc16 莳羽走开。pc62 惠辅答", Some(350));
+        assert!(refs[&349].contains(&62));
+        assert!(!refs.get(&350).is_some_and(|pcs| pcs.contains(&62)));
+    }
+
+    #[test]
+    fn bare_owner_update_requires_clean_prefix() {
+        let refs = coordinates("梨香从恳求到失控（pc63–65 接独占感）", None);
+        assert!(refs.is_empty());
+        let refs2 = coordinates("s447、448 之后 pc5，区间 s403–419 后 pc7", Some(10));
+        assert_eq!(refs2.get(&448).map(|s| s.contains(&5)), Some(true));
+        assert!(!refs2.contains_key(&419) || refs2[&419].is_empty());
+    }
+
+    #[test]
+    fn scene_list_owner_is_first_or_last_depending_on_context() {
+        let refs = coordinates("s403–419 区间后 pc7", None);
+        assert_eq!(refs.len(), 17);
+        assert!(refs.values().all(|s| s.is_empty()));
     }
 }

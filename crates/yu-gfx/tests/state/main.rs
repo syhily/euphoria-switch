@@ -30,6 +30,5 @@ mod size4;
 mod snapshot_index;
 mod subtitle_overlay;
 mod support;
-mod trace_snapshot;
 mod unsized_set;
 mod window;

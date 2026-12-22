@@ -32,10 +32,11 @@ yu-model = { path = "../crates/yu-model" }
 yu-format = { path = "../crates/yu-format" }
 yu-gfx = { path = "../crates/yu-gfx" }
 yu-vfs = { path = "../crates/yu-vfs" }
+yu-diag = { path = "../crates/yu-diag" }
 yu-vm = { path = "../crates/yu-vm" }
 yu-save = { path = "../crates/yu-save" }
 log = "0.4"
-wgpu = { version = "31", default-features = false, features = ["std", "dx12", "vulkan", "gles", "wgsl"] }
+wgpu = { version = "31", default-features = false, features = ["std", "dx12", "wgsl"] }
 pollster = "0.4"
 raw-window-handle = "0.6"
 flate2 = "1"
@@ -43,8 +44,11 @@ windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_Media",
+    "Win32_Security",
     "Win32_Media_Audio",
     "Win32_Media_Multimedia",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Kernel",
     "Win32_System_LibraryLoader",
     "Win32_System_SystemServices",
     "Win32_System_Threading",
@@ -55,15 +59,36 @@ windows-sys = { version = "0.59", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
-[lints.rust]
-unsafe_op_in_unsafe_fn = "deny"
-unexpected_cfgs = { level = "deny", check-cfg = ["cfg(yu_aot)"] }
-
-[lints.clippy]
-undocumented_unsafe_blocks = "deny"
+[lints]
+workspace = true
 
 [profile.release]
 opt-level = 3
 lto = "thin"
 codegen-units = 16
 strip = true
+
+[workspace.lints.rust]
+unreachable_pub = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(yu_aot)", "cfg(webgl)"] }
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+approx_constant = "allow"
+excessive_precision = "allow"
+chunks_exact_to_as_chunks = "allow"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+manual_is_variant_and = "deny"
+no_effect_underscore_binding = "deny"
+checked_conversions = "deny"
+undocumented_unsafe_blocks = "deny"
+too_many_arguments = "deny"
+assigning_clones = "deny"
+redundant_clone = "deny"
+map_unwrap_or = "deny"
+ref_as_ptr = "deny"
+or_fun_call = "deny"
+unnecessary_semicolon = "deny"

@@ -31,13 +31,13 @@ impl Engine {
     }
     pub fn wgpu_renderer(&self) -> Option<&WgpuRenderer> {
         match &self.renderer {
-            Renderer::Wgpu { renderer, .. } => Some(renderer),
+            Renderer::Wgpu(renderer) => Some(renderer),
             Renderer::Soft(_) => None,
         }
     }
     pub fn wgpu_renderer_mut(&mut self) -> Option<&mut WgpuRenderer> {
         match &mut self.renderer {
-            Renderer::Wgpu { renderer, .. } => Some(renderer),
+            Renderer::Wgpu(renderer) => Some(renderer),
             Renderer::Soft(_) => None,
         }
     }
