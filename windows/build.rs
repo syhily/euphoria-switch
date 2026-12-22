@@ -177,7 +177,6 @@ fn main() {
 
     fs::write(out_dir.join("embedded_assets.rs"), codegen).expect("write embedded_assets.rs");
     build_av_link_stubs();
-    build_native_helpers();
 }
 
 fn rust_string_literal(path: impl AsRef<Path>) -> String {
@@ -220,18 +219,6 @@ fn compress_bytes_to(out_dir: &Path, name: &str, data: &[u8]) -> PathBuf {
     let compressed = enc.finish().unwrap();
     fs::write(&dst, &compressed).unwrap();
     dst
-}
-
-fn build_native_helpers() {
-    println!("cargo:rerun-if-changed=src/native/seh_guard.c");
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-        let mut build = cc::Build::new();
-        build.file("src/native/seh_guard.c");
-        if !build.get_compiler().is_like_msvc() {
-            build.flag_if_supported("-fms-extensions");
-        }
-        build.compile("yu_seh_guard");
-    }
 }
 
 fn build_av_link_stubs() {
