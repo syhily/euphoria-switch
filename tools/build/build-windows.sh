@@ -113,6 +113,7 @@ p = sys.argv[1]
 s = open(p).read()
 s = s.replace("  enable_language(RC)\n", "")
 s = s.replace("src/base/ftver.rc)", "src/base/ftdebug.c)")
+s = s.replace("cmake_minimum_required(VERSION 3.0...3.5)", "cmake_minimum_required(VERSION 3.10...3.10)")
 open(p, "w").write(s)
 ' "$FT_SRC_DIR/CMakeLists.txt"
     cmake -S "$FT_SRC_DIR" -B "$FT_CMAKE_DIR" \
