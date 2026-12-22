@@ -225,6 +225,7 @@ pub fn cursor_from_rgba(width: u32, height: u32, rgba: &[u8], hotspot_x: u32, ho
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::CursorChoice;
     use super::cursor_choice;

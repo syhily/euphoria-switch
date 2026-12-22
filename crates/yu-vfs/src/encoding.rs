@@ -159,14 +159,12 @@ pub fn detect(bytes: &[u8], preferred: Option<TextEncoding>) -> Decision {
         {
             chosen = idx;
         }
-    } else if scores[top].encoding != TextEncoding::Cp932 {
-        let cp = TextEncoding::CANDIDATES
-            .iter()
-            .position(|e| *e == TextEncoding::Cp932)
-            .unwrap();
-        if scores[cp].invalid == 0 && scores[top].points - scores[cp].points <= 100 {
-            chosen = cp;
-        }
+    } else if scores[top].encoding != TextEncoding::Cp932
+        && let Some(cp) = TextEncoding::CANDIDATES.iter().position(|e| *e == TextEncoding::Cp932)
+        && scores[cp].invalid == 0
+        && scores[top].points - scores[cp].points <= 100
+    {
+        chosen = cp;
     }
 
     Decision {

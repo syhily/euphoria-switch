@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_sound::mixer::volume_gain;
 use yu_sound::movie::MovieAudio;
 

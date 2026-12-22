@@ -53,7 +53,7 @@ pub(super) fn print_hotspots(results: &[ScenarioResult]) {
         .flat_map(|result| result.steps.iter().map(move |step| (result, step)))
         .filter(|(_, step)| step.frames > 0 && !step.warm)
         .collect();
-    steps.sort_by(|a, b| b.1.p99_ms.partial_cmp(&a.1.p99_ms).unwrap());
+    steps.sort_by(|a, b| b.1.p99_ms.partial_cmp(&a.1.p99_ms).unwrap_or(std::cmp::Ordering::Equal));
     println!("\n== hot spots: steps by p99 (non-warm) ==");
     println!(
         "{:<24} {:>9} {:>9} {:>12} {:>9} {:>7}",
@@ -75,7 +75,12 @@ pub(super) fn print_hotspots(results: &[ScenarioResult]) {
         .iter()
         .flat_map(|result| result.slow_frames.iter().map(move |frame| (result, frame)))
         .collect();
-    frames.sort_by(|a, b| b.1.report.ms.partial_cmp(&a.1.report.ms).unwrap());
+    frames.sort_by(|a, b| {
+        b.1.report
+            .ms
+            .partial_cmp(&a.1.report.ms)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     println!("\n== hot spots: slowest frames (non-warm) ==");
     for (result, frame) in frames.iter().take(12) {
         println!(
@@ -125,7 +130,7 @@ pub(super) fn print_summary(results: &[ScenarioResult]) {
             .steps
             .iter()
             .filter(|step| step.frames > 0 && !step.warm)
-            .max_by(|a, b| a.p99_ms.partial_cmp(&b.p99_ms).unwrap());
+            .max_by(|a, b| a.p99_ms.partial_cmp(&b.p99_ms).unwrap_or(std::cmp::Ordering::Equal));
         let layers = result.audits.last().map_or(0, |audit| audit.layers);
         println!(
             "{:<16} {:>8} {:>10} {:>9.2}ms {:>8}",

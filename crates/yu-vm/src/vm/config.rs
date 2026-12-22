@@ -115,3 +115,11 @@ impl std::fmt::Display for VmError {
         }
     }
 }
+
+impl std::error::Error for VmError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            VmError::Fatal(d) | VmError::Diag(d) => Some(d),
+        }
+    }
+}

@@ -92,8 +92,8 @@ impl Index {
                         k,
                         format!(
                             "{}：{prev} {before} → {after} · {}",
-                            doc["title"].as_str().unwrap(),
-                            a["doc"].as_str().unwrap()
+                            doc["title"].as_str().unwrap_or(""),
+                            a["doc"].as_str().unwrap_or("")
                         ),
                     )
                 })

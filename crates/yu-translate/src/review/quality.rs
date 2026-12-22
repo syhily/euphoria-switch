@@ -23,7 +23,7 @@ fn outside_gbk(text: &str) -> bool {
 }
 
 static KANJI: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("[陰亀濃絶輪涙恥頬髪挿蕩潤絞艶痙攣壺糸顎辺転広宮腸髄圧売剤単実対強後撫軽遠選開閉飲騎続縛縮緩練総編縦結緒発検験変関悪悩痺砕競収処毎揺華覚遅鎖餌抜拠張険隠顔縄臨慣涼渇濁無為犠猶蕭頓拝]").unwrap()
+    Regex::new("[陰亀濃絶輪涙恥頬髪挿蕩潤絞艶痙攣壺糸顎辺転広宮腸髄圧売剤単実対強後撫軽遠選開閉飲騎続縛縮緩練総編縦結緒発検験変関悪悩痺砕競収処毎揺華覚遅鎖餌抜拠張険隠顔縄臨慣涼渇濁無為犠猶蕭頓拝]").expect("static regex pattern is valid")
 });
 
 fn wrong_length(text: &str, c: char) -> bool {

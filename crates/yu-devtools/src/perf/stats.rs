@@ -148,18 +148,18 @@ impl StepStats {
 
     pub fn finish(&self, glyph0: GlyphSnap, glyph1: GlyphSnap, varact0: VaractSnap, varact1: VaractSnap) -> StepResult {
         let mut sorted = self.times.clone();
-        sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         let n = sorted.len().max(1) as f64;
         let mean = self.times.iter().sum::<f64>() / n;
         let mut wall = self.wall.clone();
-        wall.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        wall.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
 
         let drift = if self.times.len() >= 180 {
             let third = self.times.len() / 3;
             let mut head = self.times[..third].to_vec();
             let mut tail = self.times[self.times.len() - third..].to_vec();
-            head.sort_by(|a, b| a.partial_cmp(b).unwrap());
-            tail.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            head.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            tail.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
             let h = Self::pct(&head, 0.5);
             let t = Self::pct(&tail, 0.5);
             if h > 0.01 { t / h } else { 1.0 }

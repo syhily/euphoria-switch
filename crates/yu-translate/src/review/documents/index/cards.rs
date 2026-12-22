@@ -75,7 +75,9 @@ impl Index {
         };
         let mut cards = vec![];
         for rule in a.keys().chain(b.keys()).copied().collect::<BTreeSet<_>>() {
-            let spec = b.get(rule).or_else(|| a.get(rule)).unwrap();
+            let Some(spec) = b.get(rule).or_else(|| a.get(rule)) else {
+                continue;
+            };
             let status = match (a.contains_key(rule), b.contains_key(rule)) {
                 (true, true) => "both",
                 (true, false) => "fixed",
@@ -97,7 +99,9 @@ impl Index {
             findings(after)
         };
         for id in prior.keys().chain(next.keys()).collect::<BTreeSet<_>>() {
-            let f = next.get(id).or_else(|| prior.get(id)).unwrap();
+            let Some(f) = next.get(id).or_else(|| prior.get(id)) else {
+                continue;
+            };
             let old = prior.get(id).is_some_and(|v| v.violation);
             let new = next.get(id).is_some_and(|v| v.violation);
             let blocking = f.level.blocking() && (old || new);

@@ -87,7 +87,7 @@ impl Project {
             };
             if let Ok(data) = source.open(&key) {
                 let version = if data.len() >= 8 && &data[..4] == b"YSTB" {
-                    u32::from_le_bytes(data[4..8].try_into().unwrap())
+                    u32::from_le_bytes([data[4], data[5], data[6], data[7]])
                 } else {
                     0
                 };
@@ -101,7 +101,7 @@ impl Project {
             .filter(|data| data.len() >= 12 && &data[..4] == b"YSCM");
         let command_count = ysc_bytes
             .as_ref()
-            .map(|data| u32::from_le_bytes(data[8..12].try_into().unwrap()) as usize);
+            .map(|data| u32::from_le_bytes([data[8], data[9], data[10], data[11]]) as usize);
         Ok((samples, command_count))
     }
 

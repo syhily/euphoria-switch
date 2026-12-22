@@ -13,7 +13,7 @@ static COORD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r"s([0-9]+(?:[–~-]s?[0-9]+)?(?:、[0-9]+(?:[–~-][0-9]+)?)*)|pc([0-9]+(?:[–~-](?:pc)?[0-9]+)?(?:、(?:pc)?[0-9]+(?:[–~-](?:pc)?[0-9]+)?)*)",
     )
-    .unwrap()
+    .expect("static regex pattern is valid")
 });
 
 pub(super) fn coordinates(line: &str, mut owner: Option<u32>) -> BTreeMap<u32, BTreeSet<u32>> {
@@ -22,7 +22,10 @@ pub(super) fn coordinates(line: &str, mut owner: Option<u32>) -> BTreeMap<u32, B
     for sentence in plain.split(['。', '；']) {
         let mut current = owner;
         for cap in COORD.captures_iter(sentence) {
-            let start = cap.get(0).unwrap().start();
+            let Some(first) = cap.get(0) else {
+                continue;
+            };
+            let start = first.start();
             let prefix = &sentence[..start];
             if prefix.as_bytes().last().is_some_and(u8::is_ascii_alphanumeric) {
                 continue;
@@ -126,6 +129,7 @@ impl Index {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::coordinates;
 

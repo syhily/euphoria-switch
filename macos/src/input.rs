@@ -277,6 +277,7 @@ pub(crate) fn apply_raw_event(
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::button_name_for_keycode;
     use super::game_point_to_window;

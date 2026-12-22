@@ -142,8 +142,11 @@ pub fn slots(root: &Path, scenes: impl Iterator<Item = u32>) -> Result<Value> {
                 continue;
             }
             let Some(w) = g.windows.first() else { continue };
-            let size = u32::from_le_bytes(w.bytes[4..8].try_into().unwrap()) as usize;
-            let off = u32::from_le_bytes(w.bytes[8..12].try_into().unwrap()) as usize;
+            if w.bytes.len() < 12 {
+                continue;
+            }
+            let size = u32::from_le_bytes([w.bytes[4], w.bytes[5], w.bytes[6], w.bytes[7]]) as usize;
+            let off = u32::from_le_bytes([w.bytes[8], w.bytes[9], w.bytes[10], w.bytes[11]]) as usize;
             if (11..=16).contains(&size)
                 && segs
                     .args_data

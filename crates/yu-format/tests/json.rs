@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_format::json::parse;
 use yu_format::json::to_compact;
 use yu_format::json::to_pretty;

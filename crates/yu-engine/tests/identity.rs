@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_engine::identity::Identity;
 use yu_engine::identity::KERNEL_NAME;
 

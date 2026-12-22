@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_font::image::GlyphBitmap;
 use yu_font::image::GlyphImage;
 

@@ -43,7 +43,7 @@ pub fn canonical(value: &Value, ascii: bool) -> String {
                 if ascii {
                     for c in raw.encode_utf16() {
                         if c >= 127 {
-                            write!(s, "\\u{c:04x}").unwrap();
+                            let _ = write!(s, "\\u{c:04x}");
                         } else {
                             s.push(c as u8 as char);
                         }
@@ -187,13 +187,13 @@ pub fn write(path: &Path, data: Option<&[u8]>) -> Result<()> {
 }
 fn save(path: &Path, data: &Value, always: bool) -> Result<()> {
     if path.exists() {
-        let folder = path.parent().unwrap().join("backups");
+        let folder = path.parent().unwrap_or_else(|| Path::new(".")).join("backups");
         fs::create_dir_all(&folder)?;
-        let prefix = format!("{}-", path.file_stem().unwrap().to_string_lossy());
+        let prefix = format!("{}-", path.file_stem().unwrap_or_default().to_string_lossy());
         let mut files: Vec<_> = fs::read_dir(&folder)?
             .filter_map(|f| f.ok())
             .map(|f| f.path())
-            .filter(|f| f.file_name().unwrap().to_string_lossy().starts_with(&prefix))
+            .filter(|f| f.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&prefix)))
             .collect();
         files.sort();
         if always

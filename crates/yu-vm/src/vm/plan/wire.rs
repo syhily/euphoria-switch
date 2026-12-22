@@ -4,6 +4,14 @@ use yu_model::value::VarSpace;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WireError;
 
+impl core::fmt::Display for WireError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("wire format error")
+    }
+}
+
+impl std::error::Error for WireError {}
+
 pub(super) trait Wire: Sized {
     fn put(&self, out: &mut Vec<u8>) -> Result<(), WireError>;
     fn get(input: &mut &[u8]) -> Option<Self>;

@@ -115,7 +115,7 @@ fn rules(root: &Path) -> Result<Vec<Rule>> {
                 .chars()
                 .map(|c| {
                     if matches!(c, 'ぁ'..='ゖ') {
-                        char::from_u32(c as u32 + 0x60).unwrap()
+                        char::from_u32(c as u32 + 0x60).unwrap_or(c)
                     } else {
                         c
                     }
@@ -141,8 +141,9 @@ fn rules(root: &Path) -> Result<Vec<Rule>> {
     Ok(rules)
 }
 fn similarity(j: &str, m: &str, h: &str) -> Option<f64> {
-    static MT: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[^：:]{1,6}[:：]").unwrap());
-    static HU: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[^「]{1,6}「").unwrap());
+    static MT: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new("^[^：:]{1,6}[:：]").expect("static regex pattern is valid"));
+    static HU: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[^「]{1,6}「").expect("static regex pattern is valid"));
     if h.is_empty()
         || h == j
         || j.chars().count() < 30

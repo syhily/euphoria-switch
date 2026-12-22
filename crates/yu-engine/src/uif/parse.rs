@@ -87,17 +87,19 @@ pub(crate) fn parse_pairs(rule: &Value, context: &str) -> Result<Vec<(String, St
     Ok(matches.into_iter().zip(replacements).take(count).collect())
 }
 
-pub fn parse_bson(raw: &[u8]) -> Result<Value, String> {
+pub fn parse_bson(raw: &[u8]) -> Result<Value, yu_diag::Diag> {
     let mut bytes = raw.to_vec();
     for byte in &mut bytes {
         *byte ^= 0xff;
     }
     let (value, used) = bson_document(&bytes, 0)?;
     if used != bytes.len() {
-        return Err(format!(
-            "{} extra bytes after the BSON",
-            bytes.len().saturating_sub(used)
-        ));
+        return Err(
+            yu_diag::Diag::recoverable(yu_format::code::COUNT, yu_diag::Boundary::Format).with_detail(format!(
+                "{} extra bytes after the BSON",
+                bytes.len().saturating_sub(used)
+            )),
+        );
     }
     Ok(value)
 }

@@ -134,16 +134,19 @@ pub(super) fn tunnel_from_mapping(mapping: &str) -> Result<TunnelTable, Failure>
     TunnelTable::from_bytes(&bytes).map_err(|d| Failure::runtime(format!("invalid UIF tunnel_mapping: {d}")))
 }
 
-pub(super) fn read_exact<const N: usize>(bytes: &[u8], at: usize, end: usize) -> Result<[u8; N], String> {
+pub(super) fn read_exact<const N: usize>(bytes: &[u8], at: usize, end: usize) -> Result<[u8; N], yu_diag::Diag> {
     if at + N > end || at + N > bytes.len() {
-        return Err("BSON read out of bounds".to_string());
+        return Err(
+            yu_diag::Diag::recoverable(yu_format::code::TRUNCATED, yu_diag::Boundary::Format)
+                .with_detail("BSON read out of bounds"),
+        );
     }
     let mut out = [0u8; N];
     out.copy_from_slice(&bytes[at..at + N]);
     Ok(out)
 }
 
-pub(super) fn read_i32(bytes: &[u8], at: usize, end: usize) -> Result<i32, String> {
+pub(super) fn read_i32(bytes: &[u8], at: usize, end: usize) -> Result<i32, yu_diag::Diag> {
     let raw = read_exact::<4>(bytes, at, end)?;
     Ok(i32::from_le_bytes(raw))
 }

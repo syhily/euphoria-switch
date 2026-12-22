@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_devtools::perf::Level;
 use yu_devtools::perf::ScenarioResult;
 use yu_devtools::perf::StepStats;

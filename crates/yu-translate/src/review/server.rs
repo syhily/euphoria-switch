@@ -22,7 +22,9 @@ fn respond(req: Request, code: u16, mime: &str, body: &[u8]) {
         ("Referrer-Policy", "no-referrer"),
         ("X-Frame-Options", "DENY"),
     ] {
-        res.add_header(Header::from_bytes(k, v).unwrap());
+        if let Ok(header) = Header::from_bytes(k, v) {
+            res.add_header(header);
+        }
     }
     let _ = req.respond(res);
 }

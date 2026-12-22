@@ -20,7 +20,7 @@ pub(super) fn table(
         errors.push(format!("{file}:{first} empty table"));
         return;
     };
-    let last = (begin..end).rfind(|&i| !lines[i].trim().is_empty()).unwrap();
+    let last = (begin..end).rfind(|&i| !lines[i].trim().is_empty()).unwrap_or(begin);
     if !starts.contains(&begin) || last < begin + 2 {
         errors.push(format!(
             "{file}:{} [TR101] requires a GitHub-recognizable header, separator row, and data row",
@@ -96,7 +96,8 @@ pub(super) fn table(
                     && (file.ends_with("scenes.md") && *col != "阶段" || file.ends_with("h-scene-review.md"))
                 {
                     static SCOPE: LazyLock<Regex> = LazyLock::new(|| {
-                        Regex::new(r"^s?[0-9]+(?:[–-]s?[0-9]+)?(?:(?:、| → )s?[0-9]+(?:[–-]s?[0-9]+)?)*$").unwrap()
+                        Regex::new(r"^s?[0-9]+(?:[–-]s?[0-9]+)?(?:(?:、| → )s?[0-9]+(?:[–-]s?[0-9]+)?)*$")
+                            .expect("static regex pattern is valid")
                     });
                     if !SCOPE.is_match(value)
                         || value

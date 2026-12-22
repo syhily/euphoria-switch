@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_font::code;
 use yu_font::face::FaceOrigin;
 use yu_font::source::FontSource;

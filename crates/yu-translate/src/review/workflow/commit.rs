@@ -38,7 +38,7 @@ impl Review {
             ensure!(
                 branch == pr.info["baseRefName"].as_str().context("missing PR base branch")?,
                 "switch to {} before committing to main; currently on {branch}",
-                pr.info["baseRefName"].as_str().unwrap()
+                pr.info["baseRefName"].as_str().context("missing PR base branch")?
             );
         }
         let msg = p["message"].as_str().unwrap_or_default().trim();
@@ -91,7 +91,7 @@ impl Review {
         let mut source_commit: Option<String> = None;
         let mut source_url: Option<String> = None;
         if let Some(staged) = pr_staged {
-            let pr = self.opt.pr.as_mut().unwrap();
+            let pr = self.opt.pr.as_mut().context("PR metadata is required to push")?;
             let pr_parent = pr.info["headRefOid"].as_str().context("missing PR HEAD")?.to_owned();
             let id = staged.write(&self.opt.root, &pr_parent, msg)?;
             let refspec = format!("{id}:refs/heads/{}", pr.branch);

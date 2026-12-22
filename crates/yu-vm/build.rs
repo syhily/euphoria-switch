@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 fn main() {
     println!("cargo:rustc-check-cfg=cfg(yu_aot)");
     println!("cargo:rerun-if-env-changed=YU_AOT_RS");

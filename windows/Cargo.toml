@@ -18,6 +18,9 @@ path = "src/lib.rs"
 name = "Euphoria_HD"
 path = "src/main.rs"
 
+[dev-dependencies]
+freetype-sys = { version = "0.23", features = ["bundled"] }
+
 [build-dependencies]
 flate2 = "1"
 cc = "1"
@@ -91,4 +94,5 @@ redundant_clone = "deny"
 map_unwrap_or = "deny"
 ref_as_ptr = "deny"
 or_fun_call = "deny"
+unwrap_used = "deny"
 unnecessary_semicolon = "deny"

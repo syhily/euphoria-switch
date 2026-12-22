@@ -138,11 +138,13 @@ pub(super) fn fix_note_quotes(p: &Project, raw: &str) -> Result<i32> {
 }
 
 pub(super) fn note_issues(line: &RouteLine, map: &SceneTranslations) -> Vec<String> {
-    static AUTO: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"[；;]?(?:本节点区间（首句 .*|本段内容：从 `word:.*)$").unwrap());
-    static JUMP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(后接|岔去|岔入|岔到)\s*`?s(\d+)").unwrap());
+    static AUTO: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"[；;]?(?:本节点区间（首句 .*|本段内容：从 `word:.*)$").expect("static regex pattern is valid")
+    });
+    static JUMP: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(后接|岔去|岔入|岔到)\s*`?s(\d+)").expect("static regex pattern is valid"));
     static SELF_ROUTE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^(合欢|叶|凛音|梨香|菜月)(?:满 5 )?线").unwrap());
+        LazyLock::new(|| Regex::new(r"^(合欢|叶|凛音|梨香|菜月)(?:满 5 )?线").expect("static regex pattern is valid"));
 
     let mut hints = Vec::new();
     let own_short = ["合欢", "叶", "凛音", "梨香", "菜月"]
@@ -218,8 +220,10 @@ fn suffix_matches(note: &str, canonical: &str, map: &SceneTranslations) -> bool 
     if note.contains(canonical) {
         return true;
     }
-    static PAIR: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"本节点区间（首句 (`[^`]+`)「([^」]*)」，末句 (`[^`]+`)「([^」]*)」）").unwrap());
+    static PAIR: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"本节点区间（首句 (`[^`]+`)「([^」]*)」，末句 (`[^`]+`)「([^」]*)」）")
+            .expect("static regex pattern is valid")
+    });
     let lookup = |k: &str| -> Option<&str> {
         let rest = k.trim_matches('`').strip_prefix("word:s")?;
         let (sid, pc) = rest.split_once(":pc")?;

@@ -117,10 +117,10 @@ impl Catalog {
             }
             ("", [s, t, ..]) if file == "glossary.md" && c.len() <= 3 => {
                 let sources: Vec<_> = s.split('／').collect();
-                let targets: Vec<_> = t.split('。').next().unwrap().split('／').collect();
+                let targets: Vec<_> = t.split('。').next().unwrap_or("").split('／').collect();
                 for (i, source) in sources.iter().enumerate() {
                     let target = if sources.len() == targets.len() { targets[i] } else { t };
-                    let src = source.split('（').next().unwrap();
+                    let src = source.split('（').next().unwrap_or("");
                     let mode = if section.starts_with("H ") && c.get(2) == Some(&"译文") {
                         "禁用"
                     } else {

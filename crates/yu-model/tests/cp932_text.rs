@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_model::cp932_text::char_count;
 use yu_model::cp932_text::slice_chars;
 use yu_model::cp932_text::spans;

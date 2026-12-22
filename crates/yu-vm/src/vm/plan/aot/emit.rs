@@ -14,11 +14,10 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
         emit_fragmented_loop(out, id, pc, body);
         return;
     }
-    writeln!(
+    let _ = writeln!(
         out,
         "fn block_{id}_{pc}(vm:&mut Vm,st:&mut ExecState)->Option<()> {{let _=&*vm;let _=&*st;"
-    )
-    .unwrap();
+    );
     let loop_body = is_loop(body);
     let mut values = BlockValues::default();
     let mut window = 0..0;
@@ -46,11 +45,10 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                         let len = row_run(&body[i..]);
                         if len > 1 {
                             window = i..i + len;
-                            writeln!(
+                            let _ = writeln!(
                                 out,
                                 "let row{i}=vm.store.int_row_window::<{len}>(at({v}),r{a},r{b} as usize);"
-                            )
-                            .unwrap();
+                            );
                         }
                     }
                     if ids.len() == 3 && window.contains(&i) {
@@ -126,11 +124,11 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 Reg::Binary(op, a, b) => format!("int_binary({op},r{a},r{b})"),
                 Reg::Negate(a) => format!("r{a}.wrapping_neg()"),
             };
-            writeln!(out, "let r{r}:i64={rhs};let _=r{r};").unwrap();
+            let _ = writeln!(out, "let r{r}:i64={rhs};let _=r{r};");
             values.live.insert(reg, r);
         }
         let val = ids.get(stmt.result).copied().unwrap_or_default();
-        match &stmt.sink {
+        let _ = match &stmt.sink {
             Sink::Declare(v) => writeln!(out, "vm.store.reset_scalar_int(at({v}),r{val});"),
             Sink::Assign(v, op) => writeln!(
                 out,
@@ -138,22 +136,39 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
             ),
             Sink::Shift(v, string, push) => {
                 let space = if *string { "Dollar" } else { "At" };
-                writeln!(out, "vm.store.shift_1d(VarRef::new(VarSpace::{space},{v}),r{val}.max(0) as usize,{push}).ok()?;")
+                writeln!(
+                    out,
+                    "vm.store.shift_1d(VarRef::new(VarSpace::{space},{v}),r{val}.max(0) as usize,{push}).ok()?;"
+                )
             }
             Sink::Array(v, op, indices) => {
                 let args: Vec<String> = indices.iter().map(|&i| format!("r{}", ids[i])).collect();
                 match args.as_slice() {
-                    [a] => writeln!(out, "if !vm.store.write_array_1d_int_op(at({v}),{a},{op},r{val}) {{return None;}}"),
+                    [a] => writeln!(
+                        out,
+                        "if !vm.store.write_array_1d_int_op(at({v}),{a},{op},r{val}) {{return None;}}"
+                    ),
                     [a, b] => {
-                        writeln!(out, "if !vm.store.write_array_2d_int_op(at({v}),{a},{b},{op},r{val}) {{return None;}}")
+                        writeln!(
+                            out,
+                            "if !vm.store.write_array_2d_int_op(at({v}),{a},{b},{op},r{val}) {{return None;}}"
+                        )
                     }
                     _ => {
                         let args = args.join(",");
-                        writeln!(out, "if !vm.store.write_array_int_op(at({v}),&[{args}],{op},r{val}) {{return None;}}")
+                        writeln!(
+                            out,
+                            "if !vm.store.write_array_int_op(at({v}),&[{args}],{op},r{val}) {{return None;}}"
+                        )
                     }
                 }
             }
-            Sink::StrArray { var, parts_start, parts_len, indices } => {
+            Sink::StrArray {
+                var,
+                parts_start,
+                parts_len,
+                indices,
+            } => {
                 let args: Vec<String> = indices.iter().map(|&i| format!("r{}", ids[i])).collect();
                 writeln!(
                     out,
@@ -161,25 +176,48 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                     args.join(",")
                 )
             }
-            Sink::StrParts { var, start, len, declare } => writeln!(
-                out,
-                "str_parts(vm,st,{id},{var},{start},{len},{declare})?;"
-            ),
-            Sink::Cg { id_start, id_len, idno_start, idno_len, args_start, args_len, file_slot } => writeln!(
+            Sink::StrParts {
+                var,
+                start,
+                len,
+                declare,
+            } => writeln!(out, "str_parts(vm,st,{id},{var},{start},{len},{declare})?;"),
+            Sink::Cg {
+                id_start,
+                id_len,
+                idno_start,
+                idno_len,
+                args_start,
+                args_len,
+                file_slot,
+            } => writeln!(
                 out,
                 "cg(vm,st,{id},{here},CompiledCgSpans{{id_start:{id_start},id_len:{id_len},idno_start:{idno_start},idno_len:{idno_len},args_start:{args_start},args_len:{args_len},file_slot:{file_slot}}})?;"
             ),
-                        Sink::DeclareFloat(var, pool_idx) => {
-                writeln!(out, "vm.store.reset_scalar_float(at({var}),f64::from_bits(vm.compiled[{id}].as_ref()?.ints[{pool_idx}] as u64));")
+            Sink::DeclareFloat(var, pool_idx) => {
+                writeln!(
+                    out,
+                    "vm.store.reset_scalar_float(at({var}),f64::from_bits(vm.compiled[{id}].as_ref()?.ints[{pool_idx}] as u64));"
+                )
             }
             Sink::StrLit { var, span, declare } => {
-                writeln!(out, "{{let b=vm.compiled[{id}].as_ref()?.str_bytes({span});let v=VarRef::new(VarSpace::Dollar,{var});if {declare} {{vm.store.reset_scalar_str(v,b);}}else if !vm.store.write_scalar_str(v,b) {{return None;}}}}")
+                writeln!(
+                    out,
+                    "{{let b=vm.compiled[{id}].as_ref()?.str_bytes({span});let v=VarRef::new(VarSpace::Dollar,{var});if {declare} {{vm.store.reset_scalar_str(v,b);}}else if !vm.store.write_scalar_str(v,b) {{return None;}}}}"
+                )
             }
             Sink::StrVar { dst, src, declare } => {
-                let func = if *declare { "reset_scalar_str_from" } else { "copy_scalar_str" };
-                writeln!(out, "if !vm.store.{func}(VarRef::new(VarSpace::Dollar,{dst}),VarRef::new(VarSpace::Dollar,{src})) {{return None;}}")
+                let func = if *declare {
+                    "reset_scalar_str_from"
+                } else {
+                    "copy_scalar_str"
+                };
+                writeln!(
+                    out,
+                    "if !vm.store.{func}(VarRef::new(VarSpace::Dollar,{dst}),VarRef::new(VarSpace::Dollar,{src})) {{return None;}}"
+                )
             }
-Sink::Noop => Ok(()),
+            Sink::Noop => Ok(()),
             Sink::ElseAlways => writeln!(out, "st.if_stack.last()?;"),
             Sink::CgAct(index) => writeln!(out, "cgact(vm,st,{id},{here},{index})?;"),
             Sink::VarInfo(index) => writeln!(out, "varinfo(vm,st,{id},{here},{index})?;"),
@@ -202,8 +240,19 @@ Sink::Noop => Ok(()),
             Sink::EndIf => writeln!(out, "st.if_stack.pop()?;st.base_a=st.if_stack.len() as u8;"),
             Sink::Blend => writeln!(out, "st.pc=st.if_stack.last()?.end_pc;"),
             Sink::Loop(end) => writeln!(out, "start_loop(st,{here},{end},r{val})?;"),
-            Sink::MoveRows {base,indices,arrays,start,count,hits,end} => writeln!(out,
-                "move_rows(vm,st,r{val},{base},{indices:?},&{arrays:?}.map(at),MoveRowsChunk{{start:{start},count:{count},hits:{hits:?}}})?;st.pc={};", end+1),
+            Sink::MoveRows {
+                base,
+                indices,
+                arrays,
+                start,
+                count,
+                hits,
+                end,
+            } => writeln!(
+                out,
+                "move_rows(vm,st,r{val},{base},{indices:?},&{arrays:?}.map(at),MoveRowsChunk{{start:{start},count:{count},hits:{hits:?}}})?;st.pc={};",
+                end + 1
+            ),
             Sink::ClearRows { ids, cols, hits } => writeln!(
                 out,
                 "reset_rows(vm,st,{ids:?},r{val},{cols},{hits:?})?;st.pc={};",
@@ -217,13 +266,16 @@ Sink::Noop => Ok(()),
                 constant,
                 hits,
             } => {
-                writeln!(out, "start_loop(st,{here},{end},r{val})?;").unwrap();
+                let _ = writeln!(out, "start_loop(st,{here},{end},r{val})?;");
                 if let Some((var, opcode)) = counter {
-                    writeln!(out, "scan_counted_prefix(vm,st,{array},{op},{constant:?},{hits:?},({var},{opcode}));")
+                    writeln!(
+                        out,
+                        "scan_counted_prefix(vm,st,{array},{op},{constant:?},{hits:?},({var},{opcode}));"
+                    )
                 } else {
                     writeln!(out, "scan_prefix(vm,st,{array},{op},{constant:?},{hits:?});")
                 }
-            },
+            }
             Sink::EndLoop => writeln!(out, "next_loop(st,{})?;", here + 1),
             Sink::LoopFill {
                 var,
@@ -244,7 +296,16 @@ Sink::Noop => Ok(()),
                     "loop_fill_native(vm,st,{id},{here},{var},{strings},{lc_offset},{value_int}i64,{value_span},{let_opcode},{loopend_opcode},r{val},{row_expr})?;"
                 )
             }
-            Sink::TransferRow { src, dst, src_row, dst_row, strings, count, assign, end } => {
+            Sink::TransferRow {
+                src,
+                dst,
+                src_row,
+                dst_row,
+                strings,
+                count,
+                assign,
+                end,
+            } => {
                 writeln!(
                     out,
                     "transfer_row_native(vm,st,{here},{src},{dst},{src_row},{dst_row},{strings},{count},{assign},{end})?;"
@@ -253,27 +314,26 @@ Sink::Noop => Ok(()),
             Sink::Barrier => unreachable!(),
             Sink::Call(index) => writeln!(out, "call(vm,st,{id},{here},{index})?;"),
             Sink::Return(start, len) => writeln!(out, "ret(vm,st,{id},{start},{len})?;"),
-        }
-        .unwrap();
+        };
         if stmt.sink.advances_pc_implicitly() {
-            writeln!(out, "st.pc={};", here + 1).unwrap();
+            let _ = writeln!(out, "st.pc={};", here + 1);
         }
         if i > 0 {
-            writeln!(out, "hit(vm,{});", stmt.opcode).unwrap();
+            let _ = writeln!(out, "hit(vm,{});", stmt.opcode);
         }
         values.commit(&stmt.sink, &ids, stmt.result);
         match stmt.sink {
             Sink::Loop(end) if loop_body => {
-                writeln!(out, "if r{val}<0 {{return Some(());}} loop {{ if st.pc != {end} {{").unwrap();
+                let _ = writeln!(out, "if r{val}<0 {{return Some(());}} loop {{ if st.pc != {end} {{");
             }
             Sink::Branch(..) if loop_body => {
-                writeln!(out, "if st.pc=={} {{", here + 1).unwrap();
+                let _ = writeln!(out, "if st.pc=={} {{", here + 1);
             }
             Sink::EndIf if loop_body => {
                 out.push_str("}\n");
             }
             Sink::EndLoop if loop_body => {
-                writeln!(out, "if st.pc != {} {{break;}} }}", pc + 1).unwrap();
+                let _ = writeln!(out, "if st.pc != {} {{break;}} }}", pc + 1);
             }
             _ => {}
         }

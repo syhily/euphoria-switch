@@ -27,7 +27,9 @@ impl Mm {
         Self(v)
     }
     pub(super) fn from_slice8(b: &[u8]) -> Self {
-        Self(u64::from_le_bytes(b[..8].try_into().unwrap()))
+        let mut bytes = [0u8; 8];
+        bytes.copy_from_slice(&b[..8]);
+        Self(u64::from_le_bytes(bytes))
     }
     pub(super) fn as_u64(&self) -> u64 {
         self.0

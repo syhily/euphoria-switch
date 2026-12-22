@@ -142,7 +142,9 @@ impl Review {
                 if item.after != item.before {
                     storage::write(&item.path, item.after.as_deref())?;
                 }
-                self.scenes.get_mut(&item.id).unwrap().digest = item.after.as_deref().map(hash);
+                if let Some(scene) = self.scenes.get_mut(&item.id) {
+                    scene.digest = item.after.as_deref().map(hash);
+                }
                 written += 1;
             }
             if save {
@@ -156,7 +158,9 @@ impl Review {
                 if item.after != item.before {
                     storage::write(&item.path, item.before.as_deref())?;
                 }
-                self.scenes.get_mut(&item.id).unwrap().digest = item.before.as_deref().map(hash);
+                if let Some(scene) = self.scenes.get_mut(&item.id) {
+                    scene.digest = item.before.as_deref().map(hash);
+                }
             }
             return Err(error);
         }

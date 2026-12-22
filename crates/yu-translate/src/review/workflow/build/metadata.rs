@@ -32,9 +32,13 @@ pub(crate) fn populate_review_metadata(input: ReviewMetadataInput<'_>) {
     } = input;
     public["constraints"] = docs.metadata();
     let mut related = BTreeMap::<&str, BTreeSet<&str>>::new();
-    for row in corpus.as_array().unwrap().iter().filter(|r| !r[2].is_null()) {
-        for group in docs.catalog.groups(row[1].as_str().unwrap()) {
-            related.entry(group).or_default().insert(row[0].as_str().unwrap());
+    if let Some(rows) = corpus.as_array() {
+        for row in rows.iter().filter(|r| !r[2].is_null()) {
+            if let (Some(doc), Some(text)) = (row[1].as_str(), row[0].as_str()) {
+                for group in docs.catalog.groups(doc) {
+                    related.entry(group).or_default().insert(text);
+                }
+            }
         }
     }
     for scene in scenes.values() {
@@ -64,8 +68,8 @@ pub(crate) fn populate_review_metadata(input: ReviewMetadataInput<'_>) {
     public["related"] = json!(related);
     let current = corpus
         .as_array()
-        .unwrap()
-        .iter()
+        .into_iter()
+        .flatten()
         .enumerate()
         .filter_map(|(i, r)| Some((r[0].as_str()?, (i, r[2].as_str()?))))
         .collect();
@@ -81,7 +85,7 @@ pub(crate) fn populate_review_metadata(input: ReviewMetadataInput<'_>) {
             .filter_map(|s| s.offers.as_ref())
             .flat_map(|offers| offers.values())
         {
-            *counts.entry(offer.detail["status"].as_str().unwrap()).or_default() += 1;
+            *counts.entry(offer.detail["status"].as_str().unwrap_or("")).or_default() += 1;
         }
         println!("PR #{} · {} · {counts:?}", pr.info["number"], opt.target.name());
         public["pr"]["counts"] = json!(counts);

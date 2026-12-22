@@ -325,6 +325,7 @@ fn multi_input(code: u8, pressed: bool, b_backspace: bool) -> ButtonOutcome {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::ButtonAction;
     use super::CODE_AUTO;

@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_engine::math3d_scale::detect_in_exe;
 
 fn synthetic(refs: usize, with_constant: bool) -> Vec<u8> {

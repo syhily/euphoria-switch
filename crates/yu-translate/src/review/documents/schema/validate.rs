@@ -24,7 +24,7 @@ pub fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
         .map(|c| c[0])
         .collect();
     for (file, raw) in sources {
-        let name = file.rsplit('/').next().unwrap();
+        let name = file.rsplit('/').next().unwrap_or("");
         let mut expected = declarations(name, &speakers);
         let marked = !expected.is_empty();
         let lines: Vec<_> = raw.lines().collect();

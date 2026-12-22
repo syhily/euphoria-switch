@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 mod qa;
 mod support;
 mod sync;

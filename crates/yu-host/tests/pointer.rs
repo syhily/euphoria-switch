@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_host::pointer::CursorInput;
 use yu_host::pointer::CursorState;
 use yu_host::pointer::cursor_frame;

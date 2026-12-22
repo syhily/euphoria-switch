@@ -76,12 +76,11 @@ pub(crate) fn unused_term_variants(docs: &crate::review::documents::Index, c: &C
         for (i, variant) in variants.iter().enumerate() {
             if hits[i] == 0 {
                 count += 1;
-                writeln!(
+                let _ = writeln!(
                     out,
                     "{jp_term}\t{level}\t{variant}\t{sample_count}\tglossary.md:L{}\t{first_key}",
                     idx + 1
-                )
-                .unwrap();
+                );
             }
         }
     }

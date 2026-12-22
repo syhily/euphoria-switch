@@ -73,7 +73,40 @@ impl Value {
     }
 }
 
-pub fn parse(text: &str) -> Result<Value, String> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JsonError {
+    pub message: String,
+}
+
+impl JsonError {
+    pub fn new(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+        }
+    }
+}
+
+impl std::fmt::Display for JsonError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for JsonError {}
+
+impl From<String> for JsonError {
+    fn from(message: String) -> Self {
+        Self::new(message)
+    }
+}
+
+impl From<&str> for JsonError {
+    fn from(message: &str) -> Self {
+        Self::new(message)
+    }
+}
+
+pub fn parse(text: &str) -> Result<Value, JsonError> {
     let mut parser = Parser {
         bytes: text.as_bytes(),
         at: 0,
@@ -82,7 +115,10 @@ pub fn parse(text: &str) -> Result<Value, String> {
     let value = parser.value()?;
     parser.skip_ws();
     if parser.at != parser.bytes.len() {
-        return Err(format!("json: {} trailing bytes", parser.bytes.len() - parser.at));
+        return Err(JsonError::new(format!(
+            "json: {} trailing bytes",
+            parser.bytes.len() - parser.at
+        )));
     }
     Ok(value)
 }

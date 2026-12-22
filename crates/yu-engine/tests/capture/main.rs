@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 mod blend_pixels;
 mod cgact_filters;
 mod cgact_rotation;

@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_sound::decode::Codec;
 use yu_sound::error::code;
 use yu_sound::meta::ogg_is_opus;

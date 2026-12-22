@@ -19,15 +19,25 @@ A comment stays only if it is about an external system and is still accurate:
 - OS, hardware, and spec constraints: file system, GPU, Linux/macOS/Windows
   differences, RFCs, W3C specs.
 
-Also keep:
+Also keep (identical across JavaScript, TypeScript, Python, and Rust):
 
 - Machine-read directives: `eslint-disable*`, `@ts-expect-error`,
   `@ts-ignore`, `/// <reference>`, `'use client'`, `istanbul ignore`,
   `prettier-ignore`, `biome-ignore`, `@vitest-environment`, shebangs, license
   headers. Still check that each suppression is needed; remove dead ones.
-- JSDoc on public exported APIs (it surfaces in editor tooltips).
-- `@deprecated` tags (see the `deprecate-api` skill).
+  Rust `#[allow(...)]` / `#[expect(...)]` attributes are code, not comments;
+  `#[expect(...)]` carries a `reason = "..."` string, not a comment.
+- Safety and invariant justification comments immediately required by a compiler or linter:
+  `// SAFETY:` on `unsafe` blocks / `unsafe impl` in Rust
+  (`clippy::undocumented_unsafe_blocks` is `deny` in every workspace). Write only the external
+  invariant (libnx/libc/wgpu/OS/ABI/memory-layout guarantees), never a description of our own logic.
+  Exception strings inside `expect("specific invariant")` are code, not comments, and should be
+  specific enough to diagnose a violated invariant.
 - Comments in docs, MDX, and code snippets that are shown to users.
+
+Never write `///` or `//!` doc comments, JSDoc blocks, or Python docstrings describing our own APIs.
+Public API contracts live in `docs/RUST-API.md` (for Rust) or the relevant doc under `docs/`; keep that
+document updated instead.
 
 ### Delete
 
@@ -101,7 +111,7 @@ The contracts below apply to every Rust edit:
   - Write `unsafe extern "C" { ... }` for external blocks and `#[unsafe(no_mangle)]`,
     `#[unsafe(export_name = "...")]`, `#[unsafe(link_section = "...")]` for unsafe attributes.
   - Keep explicit `unsafe { ... }` blocks inside `unsafe fn` (`unsafe_op_in_unsafe_fn = "deny"`), with
-    `// SAFETY:` comments justifying external safety invariants.
+    `// SAFETY:` comments stating the external safety invariant (`clippy::undocumented_unsafe_blocks`).
   - Do not use `gen` as an identifier (reserved keyword). Access `static mut` through
     `core::ptr::addr_of!` / `addr_of_mut!` instead of references (`static_mut_refs` is a hard error).
   - Prefer let-chains (`if let PAT = expr && cond { ... }`) over nested `if` inside `if let` when the inner
@@ -118,6 +128,15 @@ The contracts below apply to every Rust edit:
     business code above). Prefer an in-file unit test over widening private items to `pub` for tests.
   - `cargo test --tests` runs both `src/` unit tests and `tests/` integration tests (it skips only
     doctests), so `#[cfg(test)] mod tests` in `src/` runs in the normal suite.
+- **Errors and unwrap policy**: `clippy::unwrap_used = "deny"` is set in every workspace's
+  `[workspace.lints.clippy]`. Production `src/` code never calls `.unwrap()` — handle `Result`/`Option`
+  explicitly (`?`, `let ... else`, `unwrap_or*`) or, only for provable invariants and static regex
+  literals, call `.expect("specific invariant")`. Tests, `src/bin/` roots, `build.rs`, `mod tests` in
+  `src/`, and `yu-test-support` carry explicit `#[allow(clippy::unwrap_used)]` scopes. Never handle
+  malformed file data, untrusted JSON/BSON, or I/O failures with `expect` or `panic!`.
+  Domain, container, and codec parsers return `Result<_, Diag>` (`yu_diag::Diag`) or typed errors
+  implementing `Display` + `std::error::Error` (e.g. `JsonError`), never `Result<_, String>`.
+  Document public API behavior, error codes, and invariants in `docs/RUST-API.md`, never in comments.
 - **Checks before finishing**: run `bash tools/rust-lints.sh all` and
   `cargo test --workspace --tests --locked --no-fail-fast` to exit status 0 (when piping test output,
   preserve `cargo test`'s exit code).

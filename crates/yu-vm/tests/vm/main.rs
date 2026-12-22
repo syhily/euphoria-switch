@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 mod aot_lower;
 mod aot_rows;
 mod aot_scan;

@@ -291,6 +291,7 @@ version = "2.0.0"
 dependencies = [
  "cc",
  "flate2",
+ "freetype-sys",
  "log",
  "pollster",
  "raw-window-handle",

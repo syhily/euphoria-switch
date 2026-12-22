@@ -142,7 +142,7 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             ensure!(
                 !left.trim().is_empty()
                     && !right.trim().is_empty()
-                    && (src.rsplit_once(sep).unwrap().0 != val(row, "name") || left == name),
+                    && (src.rsplit_once(sep).map_or(src, |(l, _)| l) != val(row, "name") || left == name),
                 "{k} two-part name tag does not match name plate"
             );
         }
@@ -156,7 +156,9 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             }
             if window == 1 {
                 for m in sources {
-                    let mark = m.as_str().unwrap();
+                    let Some(mark) = m.as_str() else {
+                        continue;
+                    };
                     let out = val(&profile["mark_map"], mark);
                     let prior = old.get(site.as_str()).copied().unwrap_or(target);
                     ensure!(

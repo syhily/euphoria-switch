@@ -68,7 +68,7 @@ pub(super) fn view(
         line = this_line;
         let cards = docs.cards(scene, k, old, new, true);
         for card in &cards {
-            let label = card["status"].as_str().unwrap();
+            let label = card["status"].as_str().unwrap_or("");
             summary[label] = json!(summary[label].as_u64().unwrap_or(0) + 1);
         }
         let status = ["introduced", "both", "fixed", "review", "reference"]
@@ -88,7 +88,7 @@ pub(super) fn view(
         entry["constraints"] = Value::Array(cards);
         entries.push(entry);
     }
-    let blocks:Vec<Value>=entries.chunks(25).enumerate().map(|(i,chunk)|json!({"id":format!("block-{}",i+1),"number":i+1,"startIndex":25*i,"endIndex":25*i+chunk.len()-1,"startKey":chunk[0]["key"],"endKey":chunk.last().unwrap()["key"],"changedCount":chunk.iter().filter(|e|e["changed"]==true).count()})).collect();
+    let blocks:Vec<Value>=entries.chunks(25).enumerate().map(|(i,chunk)|json!({"id":format!("block-{}",i+1),"number":i+1,"startIndex":25*i,"endIndex":25*i+chunk.len()-1,"startKey":chunk[0]["key"],"endKey":chunk.last().map(|e| &e["key"]).cloned().unwrap_or(Value::Null),"changedCount":chunk.iter().filter(|e|e["changed"]==true).count()})).collect();
     let mut view = json!({
         "id":sid,"path":scene.path,"segment":meta.segment,"stage":docs.stage(num),"route":docs.route(num),
         "hLines":scene.h,"hReview":docs.is_h_scene(num),

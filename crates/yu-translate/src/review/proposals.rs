@@ -102,7 +102,7 @@ pub fn compare(
             "原文变化"
         } else if ["script_id", "pc", "line", "source", "unit"]
             .iter()
-            .any(|&col| b.unwrap()[col] != local[col] || a.unwrap()[col] != local[col])
+            .any(|&col| b.is_some_and(|v| v[col] != local[col]) || a.is_some_and(|v| v[col] != local[col]))
         {
             "结构变化"
         } else if new == current {

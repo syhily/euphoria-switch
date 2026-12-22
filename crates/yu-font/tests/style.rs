@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_font::color::Rgb;
 use yu_font::face::FaceId;
 use yu_font::style::AaMode;

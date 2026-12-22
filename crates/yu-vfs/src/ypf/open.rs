@@ -79,10 +79,11 @@ impl YpfSource {
                 .with_detail(format!("expected YPF\\0, found {:02x?}", &head[..4])));
         }
 
-        let version = u32::from_le_bytes(head[4..8].try_into().unwrap());
-        let entry_count = u32::from_le_bytes(head[8..12].try_into().unwrap());
-        let dir_or_index = u32::from_le_bytes(head[12..16].try_into().unwrap());
-        let reserved: [u8; 16] = head[0x10..0x20].try_into().unwrap();
+        let version = u32::from_le_bytes([head[4], head[5], head[6], head[7]]);
+        let entry_count = u32::from_le_bytes([head[8], head[9], head[10], head[11]]);
+        let dir_or_index = u32::from_le_bytes([head[12], head[13], head[14], head[15]]);
+        let mut reserved = [0u8; 16];
+        reserved.copy_from_slice(&head[0x10..0x20]);
 
         if entry_count == 0 {
             return Ok(Self {

@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_sound::MemoryLoader;
 use yu_sound::state::Layer;
 use yu_sound::state::LoadOutcome;

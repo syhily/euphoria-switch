@@ -100,7 +100,7 @@ impl Rule {
                     level == Level::Hard,
                     (level == Level::Reference && scope == Scope::All).then_some(expected)
                 ))
-                .unwrap()
+                .expect("term identity fields serialize to JSON")
             )[..24]
         );
         Self {

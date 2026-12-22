@@ -60,6 +60,7 @@ impl PumpTracker {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::CHANNELS;
     use super::PumpTracker;

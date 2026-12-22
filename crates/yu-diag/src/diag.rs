@@ -227,3 +227,5 @@ impl fmt::Display for Diag {
         Ok(())
     }
 }
+
+impl std::error::Error for Diag {}

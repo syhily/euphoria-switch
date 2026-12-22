@@ -101,7 +101,9 @@ pub fn export_translation(root: &Path, rev: Option<&str>, dest: &Path) -> Result
             .remove(&src)
             .with_context(|| format!("missing exported blob for {src}"))?;
         let file = dest.join(out_rel);
-        std::fs::create_dir_all(file.parent().unwrap())?;
+        if let Some(parent) = file.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
         std::fs::write(file, data)?;
     }
     Ok(())

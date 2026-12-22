@@ -14,8 +14,9 @@ use crate::review::hash;
 
 impl Index {
     pub(crate) fn parse(&mut self, file: &str, raw: &str) {
-        static EXAMPLE: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"word:s([0-9]+):pc([0-9]+(?:[–~-](?:pc)?[0-9]+)?)").unwrap());
+        static EXAMPLE: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(r"word:s([0-9]+):pc([0-9]+(?:[–~-](?:pc)?[0-9]+)?)").expect("static regex pattern is valid")
+        });
         let mut owner = None;
         let path = source_path(file);
         self.revisions.insert(path.clone(), hash(raw.as_bytes()));
@@ -32,7 +33,11 @@ impl Index {
                 }
                 title = t;
                 let scope = guidance::coordinates(t, None);
-                owner = (scope.len() == 1).then(|| *scope.keys().next().unwrap());
+                owner = if scope.len() == 1 {
+                    scope.keys().next().copied()
+                } else {
+                    None
+                };
                 let section_id = format!("{file}:{n}");
 
                 let content = lines[n..]

@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_font::face::FaceOrigin;
 use yu_font::raster::RasterParams;
 use yu_font::raster::Rasterizer;

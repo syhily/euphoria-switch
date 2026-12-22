@@ -312,8 +312,8 @@ impl GfxState {
         let sy = fields.sy.or_else(|| fields.fsy.map(|v| v / 100.0));
 
         match selected {
-            Some("COPY" | "COPY2" | "TEXCOPY") => {
-                let kind = match selected.unwrap() {
+            Some(cmd @ ("COPY" | "COPY2" | "TEXCOPY")) => {
+                let kind = match cmd {
                     "COPY" => CopyKind::Copy,
                     "COPY2" => CopyKind::Copy2,
                     _ => CopyKind::TexCopy,

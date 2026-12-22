@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_host::input::PointerMotion;
 use yu_host::input::adopt_engine_cursor;
 use yu_host::input::advance_pointer_axis;

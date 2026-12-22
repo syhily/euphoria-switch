@@ -91,7 +91,9 @@ impl Store {
             p["revision"] == book["revision"],
             "Collation record updated; export annotations and reload"
         );
-        book.as_object_mut().unwrap().remove("revision");
+        if let Some(obj) = book.as_object_mut() {
+            obj.remove("revision");
+        }
         for k in ["notes", "approved", "accepted"] {
             if let Some(data) = p.get(k) {
                 ensure!(data.is_object(), "invalid collation record format");

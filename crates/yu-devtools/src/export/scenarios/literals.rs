@@ -168,7 +168,7 @@ pub(crate) fn text_literal_ok(text: &str, invalid: usize) -> bool {
         return false;
     }
 
-    if text.len() == 1 && text.is_ascii() && !text.chars().next().unwrap().is_ascii_alphanumeric() {
+    if text.len() == 1 && text.is_ascii() && text.chars().next().is_some_and(|c| !c.is_ascii_alphanumeric()) {
         return false;
     }
     if text

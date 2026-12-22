@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_diag::code;
 use yu_format::Codec;
 use yu_vfs::DataSource;

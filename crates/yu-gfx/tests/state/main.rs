@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 mod alpha_zero_leaf;
 mod cgact_filter_bake;
 mod cgact_prebound_parity;

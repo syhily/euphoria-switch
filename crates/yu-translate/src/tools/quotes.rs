@@ -51,7 +51,8 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         files.extend(entries);
     }
 
-    let tag_re = Regex::new(r"<!--\s*yu:q\s+([^>]+?)\s*-->(.*?)<!--\s*/yu:q\s*-->").unwrap();
+    let tag_re =
+        Regex::new(r"<!--\s*yu:q\s+([^>]+?)\s*-->(.*?)<!--\s*/yu:q\s*-->").expect("static regex pattern is valid");
     let mut pending: Vec<(PathBuf, Vec<u8>)> = Vec::new();
     let mut total = 0usize;
     let mut mismatched = 0usize;
@@ -64,7 +65,9 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         let mut dirty = false;
         let code_spans = fenced_code_ranges(&raw);
         for cap in tag_re.captures_iter(&raw) {
-            let whole = cap.get(0).unwrap();
+            let Some(whole) = cap.get(0) else {
+                continue;
+            };
             if code_spans
                 .iter()
                 .any(|(start, end)| *start <= whole.start() && whole.end() <= *end)

@@ -353,6 +353,7 @@ impl Drop for WinAudio {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::BUFFER_MS;
     use super::FRAMES_PER_BUFFER;

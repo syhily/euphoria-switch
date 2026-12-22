@@ -153,7 +153,7 @@ impl Scene {
                 if seen.insert(k) {
                     order.insert(anchor, k);
                 } else {
-                    anchor = order.iter().position(|s| *s == k).unwrap();
+                    anchor = order.iter().position(|s| *s == k).unwrap_or(anchor);
                 }
             }
         }

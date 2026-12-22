@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_gfx::layer::LayerId;
 use yu_gfx::path::PATH_INTERN_LIMIT;
 use yu_gfx::path::PathInterner;

@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_model::value::Value;
 use yu_vm::sysvar::civil_from_days;
 use yu_vm::sysvar::days_from_civil;

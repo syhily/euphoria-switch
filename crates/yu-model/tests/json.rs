@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use yu_model::event::ArgValue;
 use yu_model::event::VmEvent;
 use yu_model::json::event_line;

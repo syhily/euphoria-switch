@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used)]
 #![cfg(feature = "backend-soft")]
 mod blend_normal;
 mod blend_pixel;

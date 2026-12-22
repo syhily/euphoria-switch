@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use naga::ShaderStage;
 use naga::back::PipelineConstants;
 use yu_shader::pipeline::StageBuildOptions;

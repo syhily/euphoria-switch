@@ -11,9 +11,9 @@ use crate::tools::changes;
 use crate::tools::flag;
 use crate::tools::read;
 
-static DASH: LazyLock<Regex> = LazyLock::new(|| Regex::new("[‐‒–—―─]+").unwrap());
-static ELL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"…+|\.{2,}|···+").unwrap());
-static QUESTION: LazyLock<Regex> = LazyLock::new(|| Regex::new("(！+)(？+)").unwrap());
+static DASH: LazyLock<Regex> = LazyLock::new(|| Regex::new("[‐‒–—―─]+").expect("static regex pattern is valid"));
+static ELL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"…+|\.{2,}|···+").expect("static regex pattern is valid"));
+static QUESTION: LazyLock<Regex> = LazyLock::new(|| Regex::new("(！+)(？+)").expect("static regex pattern is valid"));
 fn cjk(c: char) -> bool {
     matches!(c,'\u{3400}'..='\u{4dbf}'|'一'..='鿿'|'\u{f900}'..='\u{faff}')
 }
@@ -55,7 +55,7 @@ fn punctuation(s: &str) -> String {
         .chars()
         .map(|c| {
             if matches!(c,'Ａ'..='Ｚ'|'ａ'..='ｚ'|'０'..='９') || "％＆＠＃＊＋－＝＼＄".contains(c) {
-                char::from_u32(c as u32 - 0xfee0).unwrap()
+                char::from_u32(c as u32 - 0xfee0).unwrap_or(c)
             } else {
                 c
             }

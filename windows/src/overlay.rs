@@ -120,6 +120,7 @@ fn missing_err(path: &LookupKey) -> yu_diag::Diag {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use yu_vfs::DataSource;
 

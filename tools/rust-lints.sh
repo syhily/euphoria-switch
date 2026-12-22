@@ -95,9 +95,7 @@ EOF
 }
 
 clippy_windows() {
-  cargo clippy --manifest-path windows/Cargo.toml --all-targets --locked \
-    --config 'target.x86_64-pc-windows-msvc.freetype.rustc-link-lib=["freetype"]' \
-    "$@" -- -D warnings
+  cargo clippy --manifest-path windows/Cargo.toml --all-targets --locked "$@" -- -D warnings
 }
 
 mode=${1:-all}
