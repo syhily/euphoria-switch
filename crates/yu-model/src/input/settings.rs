@@ -3,27 +3,16 @@ use crate::input::PAD_BASE;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InputSettings {
     pub keyboard: bool,
-
     pub mouse: bool,
-
     pub pad: bool,
-
     pub mouse_mode: u8,
-
     pub mouse_time_ms: i64,
-
     pub move_reactive: bool,
-
     pub click_reactive: bool,
-
     pub wheel_reactive: bool,
-
     pub cursor: i64,
-
     pub cursor_hotspot: (i64, i64),
-
     pub cursor_id: Vec<u8>,
-
     pub cursor_warp: Option<(Option<i64>, Option<i64>)>,
 }
 
@@ -33,7 +22,6 @@ impl Default for InputSettings {
             keyboard: true,
             mouse: true,
             pad: true,
-
             mouse_mode: 1,
             mouse_time_ms: 2500,
             move_reactive: true,

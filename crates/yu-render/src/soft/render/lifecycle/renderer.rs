@@ -27,15 +27,10 @@ use crate::soft::texture::TextureStore;
 pub struct SoftRenderer {
     pub(crate) textures: TextureStore,
     pub(crate) snapshots: Snapshots,
-
     pub(crate) last_screen: Option<Arc<Surface>>,
-
     pub(crate) image_cache: BTreeMap<ImageCacheKey, Rc<Texture>>,
-
     pub(crate) text: TextComposer,
-
     pub(crate) diffusion_seed: u32,
-
     pub(crate) override_hash_memo: std::collections::HashMap<usize, (std::rc::Weak<Texture>, u64)>,
 }
 

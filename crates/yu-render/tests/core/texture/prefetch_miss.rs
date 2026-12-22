@@ -1,7 +1,10 @@
 use rustc_hash::FxHashSet;
 use yu_format::Codec;
 use yu_gfx::ImageFormat;
-use yu_render::core::texture::*;
+use yu_render::core::texture::TextureStore;
+use yu_render::core::texture::has_extension;
+use yu_render::core::texture::known_extension_format;
+use yu_render::core::texture::last_component;
 
 use crate::texture::fixtures::png_2x1;
 use crate::texture::fixtures::png_solid;

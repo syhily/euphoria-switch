@@ -51,7 +51,6 @@ pub(super) fn op_predict_drawable(op: &Op, offscreens: &BTreeMap<&LayerId, bool>
     match op {
         Op::Layer(layer) => layer_predict_drawable(layer, offscreens),
         Op::Group(group) => group.layer.visible && offscreens.get(&group.offscreen).copied().unwrap_or(false),
-
         Op::Transition(transition) => {
             transition.layer.visible
                 && matches!(

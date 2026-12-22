@@ -1,17 +1,13 @@
 use std::sync::Arc;
 
-use super::LayerId;
+use crate::layer::LayerId;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextureRef {
     Asset(Arc<[u8]>),
-
     SolidBlack1x1,
-
     Offscreen(LayerId),
-
     Snapshot(CopyId),
-
     Movie { asset: Arc<[u8]>, frame: u32 },
 
     None,
@@ -26,19 +22,12 @@ pub enum ImageFormat {
     Bmp,
     Jpg,
     Gif,
-
     Psb,
-
     Webp,
-
     Ydg,
-
     Jxl,
-
     Qoi,
-
     Avif,
-
     Other(u8),
 }
 

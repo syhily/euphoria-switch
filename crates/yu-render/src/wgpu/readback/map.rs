@@ -4,10 +4,10 @@ use std::sync::mpsc;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 
-use super::ReadbackCache;
 use crate::core::Surface;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
+use crate::wgpu::readback::ReadbackCache;
 
 pub(crate) struct CopyRegionRect {
     pub origin_x: u32,

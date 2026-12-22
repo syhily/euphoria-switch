@@ -10,14 +10,12 @@ pub struct Replacement<'a> {
 pub struct Rewrite {
     pub payload: Option<Vec<u8>>,
     pub applied: usize,
-
     pub missing: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RewriteError {
     Malformed,
-
     TooLong,
 }
 

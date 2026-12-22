@@ -103,7 +103,6 @@ impl Stream {
     pub fn covers(&self, frame: u64) -> bool {
         match &self.kind {
             Kind::Pcm(_) => frame < self.total_frames,
-
             Kind::Ogg { .. } | Kind::Opus { .. } => frame >= self.window_start && frame < self.window_end(),
         }
     }

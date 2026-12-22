@@ -17,11 +17,11 @@ use crate::wgpu::plan::text::apply_text;
 use crate::wgpu::surfaces::TexRef;
 
 pub(crate) fn screen_snapshot_content(
-    input: &mut super::CopyInput<'_, '_>,
+    input: &mut crate::wgpu::plan::copy::CopyInput<'_, '_>,
     snapshot: &ScreenSnapshot,
     copy_id: yu_gfx::CopyId,
 ) -> Result<Rc<TexRef>, Diag> {
-    let super::CopyInput {
+    let crate::wgpu::plan::copy::CopyInput {
         ctx,
         frame,
         layers,

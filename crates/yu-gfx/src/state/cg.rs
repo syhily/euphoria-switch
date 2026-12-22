@@ -68,7 +68,6 @@ pub enum SurfaceEdit<'a> {
     Mask(&'a crate::FrozenSurface),
     Merge(&'a crate::FrozenSurface, crate::surface::merge::Blend),
     Scale(&'a LayerId, SizeU32, bool, Option<[i32; 4]>),
-
     ScaleHundredths(&'a LayerId, SizeU32, [i64; 4]),
     Size4(&'a LayerId, SizeU32, Option<[i32; 4]>, bool),
     Rotation(&'a LayerId, i64, bool),
@@ -146,7 +145,6 @@ pub fn paint_flag(action: &ImageAction, set: Option<&EngineValue>, whole_layer: 
     match action {
         ImageAction::RectPaint3 => Some((alpha >> 24) as u8 != 0xff || !whole_layer),
         ImageAction::RectPaint2 => Some(alpha as u8 != 0xff || !whole_layer),
-
         ImageAction::Other("transition" | "transition2") => Some(true),
         _ if action.is_resize() => Some(true),
         _ => None,

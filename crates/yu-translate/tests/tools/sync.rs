@@ -8,7 +8,9 @@ use yu_translate::tools::read;
 use yu_translate::tools::routes;
 use yu_translate::tools::save;
 
-use crate::support::*;
+use crate::support::args;
+use crate::support::fixture;
+use crate::support::put;
 
 fn full_scenes_md(extra_table: &str) -> String {
     format!(

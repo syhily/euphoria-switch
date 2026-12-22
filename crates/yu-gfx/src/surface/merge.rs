@@ -75,7 +75,7 @@ pub fn alpha_span(row: &[u8], width: usize) -> (usize, usize) {
 
 pub fn apply_merge_at_layers(
     lower: &mut crate::surface::Texture,
-    upper: &impl super::RgbaView,
+    upper: &impl crate::surface::RgbaView,
     merge2: bool,
     dx: i64,
     dy: i64,

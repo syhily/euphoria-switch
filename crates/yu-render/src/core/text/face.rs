@@ -5,7 +5,6 @@ use yu_font::cp932;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FaceFallback {
     None,
-
     Name(Vec<u8>),
 }
 
@@ -30,9 +29,7 @@ pub(super) fn font_source_summary(source: &FontSource, elapsed_ms: u128) -> Stri
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum FaceKey {
     Name(Vec<u8>),
-
     No(i64),
-
     Default,
 }
 

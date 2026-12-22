@@ -16,16 +16,13 @@ const MAX_FRAMES: usize = RATE as usize * 500 / 1000;
 const HIGH_WATER_FRAMES: usize = RATE as usize * 240 / 1000;
 const PREROLL_FRAMES: usize = RATE as usize * 120 / 1000;
 const CHUNK_FRAMES: usize = 1024;
-
 const AUDIO_UNIT_TYPE_OUTPUT: u32 = fourcc(b"auou");
 const AUDIO_UNIT_SUBTYPE_DEFAULT_OUTPUT: u32 = fourcc(b"def ");
 const AUDIO_UNIT_MANUFACTURER_APPLE: u32 = fourcc(b"appl");
 const AUDIO_FORMAT_LINEAR_PCM: u32 = fourcc(b"lpcm");
-
 const SCOPE_INPUT: u32 = 1;
 const PROPERTY_STREAM_FORMAT: u32 = 8;
 const PROPERTY_SET_RENDER_CALLBACK: u32 = 23;
-
 const FOURCC_FMT_FLAG_IS_FLOAT: u32 = 1 << 0;
 const FOURCC_FMT_FLAG_IS_PACKED: u32 = 1 << 3;
 

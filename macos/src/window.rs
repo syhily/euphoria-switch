@@ -33,13 +33,14 @@ use objc2_foundation::NSSize;
 use objc2_foundation::NSString;
 use objc2_foundation::ns_string;
 use objc2_quartz_core::CAMetalLayer;
+pub use yu_host::dialog::DialogAnswer;
 
+pub use crate::menu::TrayMenuTarget;
 use crate::paths;
-
-pub const WINDOW_TITLE: &str = "Euphoria HD";
-
 pub(crate) use crate::window_delegate::push_event;
 pub use crate::window_delegate::take_filtered_events;
+
+pub const WINDOW_TITLE: &str = "Euphoria HD";
 
 pub struct WindowPoint {
     pub x: f64,
@@ -75,10 +76,6 @@ pub enum RawInputEvent {
     ReopenRequested,
     TrayMenuCommand(i64),
 }
-
-pub use yu_host::dialog::DialogAnswer;
-
-pub use crate::menu::TrayMenuTarget;
 
 pub struct MacWindow {
     pub(crate) mtm: MainThreadMarker,

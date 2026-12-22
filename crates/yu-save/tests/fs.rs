@@ -55,3 +55,46 @@ fn read_prefix_reads_only_the_head() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn migrate_missing_save_files_ignores_config_only_and_never_overwrites() {
+    let base = temp_root("migrate-missing-saves");
+    let _ = std::fs::remove_dir_all(&base);
+    let save_dir = base.join("save");
+    let legacy_dir = base.join("legacy");
+    std::fs::create_dir_all(&save_dir).unwrap();
+    std::fs::create_dir_all(&legacy_dir).unwrap();
+
+    std::fs::write(save_dir.join("config.sd"), b"new-config").unwrap();
+    std::fs::write(legacy_dir.join("config.sd"), b"old-config").unwrap();
+    std::fs::write(legacy_dir.join("save00001.sd"), b"save-1").unwrap();
+    std::fs::write(legacy_dir.join("SAVE00002.SD"), b"save-2").unwrap();
+    std::fs::write(legacy_dir.join("notes.txt"), b"notes").unwrap();
+    std::fs::create_dir_all(legacy_dir.join("dir.sd")).unwrap();
+    std::fs::write(save_dir.join("save00003.sd"), b"existing-save-3").unwrap();
+    std::fs::write(legacy_dir.join("save00003.sd"), b"old-save-3").unwrap();
+
+    let copied = yu_save::migrate_missing_save_files(&save_dir, &legacy_dir).unwrap();
+    assert_eq!(copied, 2);
+
+    assert_eq!(std::fs::read(save_dir.join("config.sd")).unwrap(), b"new-config");
+    assert_eq!(std::fs::read(save_dir.join("save00001.sd")).unwrap(), b"save-1");
+    assert_eq!(std::fs::read(save_dir.join("SAVE00002.SD")).unwrap(), b"save-2");
+    assert_eq!(
+        std::fs::read(save_dir.join("save00003.sd")).unwrap(),
+        b"existing-save-3"
+    );
+    assert!(!save_dir.join("notes.txt").exists());
+    assert!(!save_dir.join("dir.sd").exists());
+    assert!(
+        std::fs::read_dir(&save_dir)
+            .unwrap()
+            .all(|e| !e.unwrap().file_name().to_string_lossy().ends_with(".tmp"))
+    );
+
+    assert_eq!(yu_save::migrate_missing_save_files(&save_dir, &legacy_dir).unwrap(), 0);
+    let absent = base.join("no-legacy");
+    assert_eq!(yu_save::migrate_missing_save_files(&save_dir, &absent).unwrap(), 0);
+
+    let _ = std::fs::remove_dir_all(&base);
+}

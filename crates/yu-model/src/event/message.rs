@@ -17,9 +17,7 @@ pub enum VmEvent {
         frame: u64,
         script: u32,
         pc: u32,
-
         name: String,
-
         args: Vec<ArgValue>,
     },
 
@@ -38,7 +36,6 @@ pub enum VmEvent {
         script: u32,
         pc: u32,
         enabled: bool,
-
         main: bool,
     },
 
@@ -56,9 +53,7 @@ pub enum VmEvent {
 
     Text {
         frame: u64,
-
         id: Vec<u8>,
-
         bytes: Vec<u8>,
     },
 

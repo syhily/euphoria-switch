@@ -17,7 +17,6 @@ use crate::value::Value;
 pub struct Evaluator<'a, A: VarAccess + ?Sized = dyn VarAccess> {
     pub(crate) access: &'a mut A,
     pub(crate) codec: yu_format::Codec,
-
     pub(crate) int_flavor: bool,
 }
 

@@ -1,9 +1,27 @@
-use super::MmxRowState;
-use super::blend_scalar_t_byte;
-use super::engine_table_t;
-use super::lerp_byte;
-use super::mmx::*;
-use super::table_t;
+use crate::surface::engine_row::MmxRowState;
+use crate::surface::engine_row::blend_scalar_t_byte;
+use crate::surface::engine_row::engine_table_t;
+use crate::surface::engine_row::lerp_byte;
+use crate::surface::engine_row::mmx::Mm;
+use crate::surface::engine_row::mmx::packuswb;
+use crate::surface::engine_row::mmx::paddusb;
+use crate::surface::engine_row::mmx::paddusw;
+use crate::surface::engine_row::mmx::paddw;
+use crate::surface::engine_row::mmx::pavgb;
+use crate::surface::engine_row::mmx::pmulhuw;
+use crate::surface::engine_row::mmx::pmulhw;
+use crate::surface::engine_row::mmx::pmullw;
+use crate::surface::engine_row::mmx::pshufw;
+use crate::surface::engine_row::mmx::psllq;
+use crate::surface::engine_row::mmx::psrlw;
+use crate::surface::engine_row::mmx::psubusb;
+use crate::surface::engine_row::mmx::psubusw;
+use crate::surface::engine_row::mmx::psubw;
+use crate::surface::engine_row::mmx::punpckldq;
+use crate::surface::engine_row::mmx::pxor;
+use crate::surface::engine_row::mmx::u32_le;
+use crate::surface::engine_row::mmx::unpacklbw;
+use crate::surface::engine_row::table_t;
 use crate::surface::kernels::KernelBuild;
 
 pub(super) fn k_normal_op_a_lt256(dst: &mut [u8], src: &[u8], a: i32, ptr_off: usize) {

@@ -1,6 +1,6 @@
-use super::RgbaView;
-use super::Texture;
 use crate::SizeU32;
+use crate::surface::RgbaView;
+use crate::surface::Texture;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ScaleProfile {

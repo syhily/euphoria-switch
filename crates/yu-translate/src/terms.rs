@@ -1,8 +1,7 @@
 mod catalog;
+mod markdown;
 
 pub use catalog::Catalog;
-
-mod markdown;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Level {

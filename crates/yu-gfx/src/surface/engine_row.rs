@@ -74,7 +74,6 @@ fn rgba_to_bgra_buf(src: &[u8], out: &mut Vec<u8>) {
     swap_rb_in_place(out);
 }
 
-#[doc(hidden)]
 pub fn bgra_swap_rb_in_place(buf: &mut [u8]) {
     swap_rb_in_place(buf);
 }

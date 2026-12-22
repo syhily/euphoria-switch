@@ -29,19 +29,12 @@ use crate::project::Project;
 pub enum PatchKind {
     #[default]
     Auto,
-
     Original,
-
     Gbk,
-
     Big5,
-
     Cp949,
-
     Cp1252,
-
     Tunnel,
-
     Utf8,
 }
 
@@ -80,32 +73,21 @@ impl PatchKind {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PatchProfile {
     pub kind: PatchKind,
-
     pub execution: Codec,
-
     pub text_default: Codec,
-
     pub name: Codec,
-
     pub tunnel: Option<TunnelTable>,
-
     pub font: Option<PatchFont>,
-
     pub uif: Option<crate::uif::UifProfile>,
-
     pub source: PatchSource,
-
     pub evidence: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PatchSource {
     Cli,
-
     Manifest,
-
     Heuristic,
-
     Default,
 }
 
@@ -140,11 +122,8 @@ impl Default for PatchProfile {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PatchFont {
     pub path: PathBuf,
-
     pub declared_name: Option<String>,
-
     pub source: String,
-
     pub force: bool,
 }
 

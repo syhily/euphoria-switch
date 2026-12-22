@@ -54,11 +54,8 @@ type FtFace = freetype::Face<SharedBytes>;
 pub struct Rasterizer {
     library: Result<Library, freetype::Error>,
     faces: HashMap<FaceId, FtFace>,
-
     style_memo: HashMap<(FaceId, bool, i16), ResolvedFace>,
-
     missing_memo: HashMap<(FaceId, char), Diag>,
-
     trace: bool,
 }
 

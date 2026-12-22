@@ -24,9 +24,7 @@ pub struct FontRenderer {
     pub(super) source: FontSource,
     pub(super) rasterizer: Rasterizer,
     pub(super) cache: GlyphCache,
-
     pub(super) fallback: bool,
-
     pub(super) fallback_memo: std::collections::HashMap<(FaceId, char), Option<FaceId>>,
 }
 
@@ -98,7 +96,6 @@ impl FontRenderer {
         };
         match self.rasterizer.rasterize(&self.source, style.face, ch, params) {
             Ok(base) => Ok(base),
-
             Err(diag) if self.fallback && diag.code == code::font::GLYPH_MISSING => {
                 let Some(face) = self.fallback_face(style.face, ch) else {
                     return Err(diag);

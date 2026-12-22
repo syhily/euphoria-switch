@@ -18,7 +18,6 @@ use crate::deko3d::ffi::DK_MEMBLOCK_ALIGNMENT;
 use crate::deko3d::ffi::DkCmdBufMaker;
 use crate::deko3d::ffi::DkColorMask_RGBA;
 use crate::deko3d::ffi::DkColorWriteState;
-use crate::deko3d::ffi::DkFence;
 use crate::deko3d::ffi::DkImage;
 use crate::deko3d::ffi::DkImageFlags_HwCompression;
 use crate::deko3d::ffi::DkImageFlags_UsagePresent;
@@ -46,6 +45,8 @@ use crate::deko3d::ffi::dkImageLayoutGetSize;
 use crate::deko3d::ffi::dkImageLayoutInitialize;
 use crate::deko3d::ffi::dkMemBlockDestroy;
 use crate::deko3d::ffi::dkQueueAcquireImage;
+use crate::deko3d::ffi::dkQueueFlush;
+use crate::deko3d::ffi::dkQueuePresentImage;
 use crate::deko3d::ffi::dkQueueSubmitCommands;
 use crate::deko3d::ffi::dkQueueWaitIdle;
 use crate::deko3d::ffi::dkSwapchainCreate;
@@ -76,6 +77,7 @@ impl Surface {
                 dkMemBlockDestroy(c.memory);
             }
         }
+        *self.acquired_slot.lock() = None;
     }
 }
 
@@ -194,7 +196,6 @@ impl hal::Surface for Surface {
             images,
             queue: device.shared.queue,
             format: config.format,
-            last_frame: None,
         });
         Ok(())
     }
@@ -206,10 +207,14 @@ impl hal::Surface for Surface {
     unsafe fn acquire_texture(
         &self,
         timeout: Option<Duration>,
-        fence: &Fence,
+        _fence: &Fence,
     ) -> Result<hal::AcquiredSurfaceTexture<Api>, hal::SurfaceError> {
         let guard = self.swapchain.lock();
         let c = guard.as_ref().ok_or(hal::SurfaceError::Outdated)?;
+        let mut acquired_slot = self.acquired_slot.lock();
+        if acquired_slot.is_some() {
+            return Err(hal::SurfaceError::Other("surface texture already acquired"));
+        }
         let slot = {
             let mut q = c._shared.lock_queue();
             q.add(FLUSH_ENTRIES);
@@ -218,9 +223,13 @@ impl hal::Surface for Surface {
             stats::ACQUIRE_TICKS.fetch_add(stats::ticks() - started, core::sync::atomic::Ordering::Relaxed);
             slot
         };
-        if slot < 0 {
-            return Err(hal::SurfaceError::Lost);
+        if slot < 0 || slot as usize >= c.images.len() {
+            return Err(match timeout {
+                Some(t) if t.is_zero() => hal::SurfaceError::Timeout,
+                _ => hal::SurfaceError::Outdated,
+            });
         }
+        *acquired_slot = Some(slot);
         Ok(hal::AcquiredSurfaceTexture {
             texture: Texture {
                 image: Box::new(c.images[slot as usize]),
@@ -236,7 +245,25 @@ impl hal::Surface for Surface {
         })
     }
 
-    unsafe fn discard_texture(&self, texture: Texture) {}
+    unsafe fn discard_texture(&self, texture: Texture) {
+        let Some(slot) = texture.slot else {
+            return;
+        };
+        let guard = self.swapchain.lock();
+        let Some(c) = guard.as_ref() else {
+            return;
+        };
+        let mut acquired_slot = self.acquired_slot.lock();
+        if acquired_slot.as_ref() == Some(&slot) {
+            let mut q = c._shared.lock_queue();
+            q.add(FLUSH_ENTRIES);
+            unsafe {
+                dkQueuePresentImage(c.queue, c.dk, slot);
+                dkQueueFlush(c.queue);
+            }
+            *acquired_slot = None;
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -247,13 +274,13 @@ pub(crate) struct Swapchain {
     pub(crate) images: Vec<DkImage>,
     pub(crate) queue: DkQueue,
     pub(crate) format: wgt::TextureFormat,
-    pub(crate) last_frame: Option<Box<DkFence>>,
 }
 
 #[derive(Debug)]
 pub struct Surface {
     pub(crate) window: *mut c_void,
     pub(crate) swapchain: Mutex<Option<Swapchain>>,
+    pub(crate) acquired_slot: Mutex<Option<i32>>,
 }
 
 unsafe impl Send for Surface {}

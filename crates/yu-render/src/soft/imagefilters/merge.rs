@@ -1,3 +1,5 @@
+pub use yu_gfx::surface::merge::apply_merge_at_layers;
+
 use crate::core::Texture;
 
 pub fn apply_bitwise(lower: &mut Texture, upper: &Texture, xor: bool) {
@@ -54,8 +56,6 @@ pub fn apply_sepia(texture: &mut Texture) {
         px[2] = trunc_div_2p20(base + C_B).clamp(0, 255) as u8;
     }
 }
-
-pub use yu_gfx::surface::merge::apply_merge_at_layers;
 
 pub fn apply_merge(lower: &mut Texture, upper: &Texture, merge2: bool) {
     apply_merge_at(lower, upper, merge2, 0, 0);

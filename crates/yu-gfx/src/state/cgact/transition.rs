@@ -168,7 +168,6 @@ impl GfxState {
             y2: None,
             region_from_fixed: false,
             alpha_aware: false,
-
             source_alpha: 256,
             target_alpha: 256,
             resize_base: None,

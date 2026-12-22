@@ -18,7 +18,6 @@ pub fn normalize_scenario_path(path: &str) -> String {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ScenarioKey {
     pub file: String,
-
     pub line: u32,
 }
 
@@ -36,9 +35,7 @@ impl ScenarioKey {
 pub struct ScenarioUnit {
     pub seq: u32,
     pub kind: UnitKind,
-
     pub name: Vec<u8>,
-
     pub bytes: Vec<u8>,
 }
 
@@ -72,12 +69,9 @@ pub struct TranslationStats {
 pub struct TranslationTable {
     words: FxHashMap<(u32, u32), Vec<u8>>,
     scenarios: FxHashMap<ScenarioKey, Vec<ScenarioUnit>>,
-
     scenario_files: FxHashSet<String>,
     calls: FxHashMap<(u32, u32), Vec<CallArg>>,
-
     literals: FxHashMap<(u32, u32, u16), Vec<LiteralSegment>>,
-
     literal_sites: FxHashSet<(u32, u32)>,
     stats: TranslationStats,
 }

@@ -15,7 +15,6 @@ use yu_model::tables::wrap_table;
 pub struct TableSet {
     pub boot: BootTables,
     pub scripts: Vec<Option<Box<ScriptFile>>>,
-
     pub script_paths: BTreeMap<u32, Vec<u8>>,
     pub key: [u8; 4],
 }

@@ -1,10 +1,10 @@
-use super::paint::Blit;
-use super::paint::dilate;
-use super::paint::paint_gradient;
-use super::paint::paint_solid;
 use crate::GlyphBitmap;
 use crate::TextStyle;
 use crate::image::GlyphImage;
+use crate::render::paint::Blit;
+use crate::render::paint::dilate;
+use crate::render::paint::paint_gradient;
+use crate::render::paint::paint_solid;
 use crate::render::rotate_image;
 
 #[must_use]

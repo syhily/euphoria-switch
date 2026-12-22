@@ -10,11 +10,8 @@ use crate::color::Rgb;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Support {
     Confirmed,
-
     Likely,
-
     Unverified,
-
     Unimplemented,
 }
 
@@ -97,9 +94,7 @@ pub const CAPABILITIES: &[Capability] = &[
 pub enum AaMode {
     #[default]
     Grayscale,
-
     None,
-
     ClearType,
 }
 
@@ -107,7 +102,6 @@ pub enum AaMode {
 pub enum DrawMode {
     #[default]
     Replace,
-
     Blend,
 }
 
@@ -115,7 +109,6 @@ pub enum DrawMode {
 pub enum Rotation {
     #[default]
     None,
-
     Octant(u8),
 }
 
@@ -141,7 +134,6 @@ impl Rotation {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Gradation {
     None,
-
     Direction { octant: u8 },
 }
 
@@ -174,7 +166,6 @@ impl Gradation {
 pub enum GradationScope {
     #[default]
     PerGlyph,
-
     WholeRun,
 }
 
@@ -182,9 +173,7 @@ pub enum GradationScope {
 pub enum Italic {
     #[default]
     None,
-
     Face,
-
     Synthetic {
         degrees: f32,
     },
@@ -241,12 +230,9 @@ impl Outline {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Shadow {
     pub dx: i16,
-
     pub dy: i16,
     pub color: Rgb,
-
     pub blur: u8,
-
     pub include_outline: bool,
 }
 
@@ -267,7 +253,6 @@ impl Shadow {
 pub enum Kerning {
     #[default]
     None,
-
     Font,
 }
 
@@ -275,7 +260,6 @@ pub enum Kerning {
 pub enum StylePolicy {
     #[default]
     Strict,
-
     Reference,
 }
 

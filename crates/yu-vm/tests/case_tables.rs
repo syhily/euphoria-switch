@@ -1,4 +1,6 @@
-use yu_vm::case_tables::*;
+use yu_vm::case_tables::CaseTables;
+use yu_vm::case_tables::hantozen;
+use yu_vm::case_tables::zentohan;
 
 #[test]
 fn tables_have_official_sizes() {

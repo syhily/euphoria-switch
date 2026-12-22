@@ -141,9 +141,7 @@ fn whirlpool_maxr(width: i64, height: i64) -> i64 {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RasterAxis {
     Horizontal,
-
     Vertical,
-
     Both,
 }
 

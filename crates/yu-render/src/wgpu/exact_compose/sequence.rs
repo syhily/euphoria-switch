@@ -1,9 +1,9 @@
-use super::BindGroupKey;
-use super::EXACT_UNIFORM_STRIDE;
-use super::ExactComposer;
-use super::ExactDrawCall;
-use super::ExactGpuParams;
 use crate::wgpu::device::GpuContext;
+use crate::wgpu::exact_compose::BindGroupKey;
+use crate::wgpu::exact_compose::EXACT_UNIFORM_STRIDE;
+use crate::wgpu::exact_compose::ExactComposer;
+use crate::wgpu::exact_compose::ExactDrawCall;
+use crate::wgpu::exact_compose::ExactGpuParams;
 
 pub(crate) struct ExactSequenceSurface<'a> {
     pub tex: &'a wgpu::Texture,

@@ -1,5 +1,16 @@
 use crate::core::SOLID_EMPTY;
-pub use crate::core::text::*;
+pub use crate::core::text::ComposeCacheEntry;
+pub use crate::core::text::ComposedLayer;
+pub use crate::core::text::FaceFallback;
+pub use crate::core::text::FaceKey;
+pub use crate::core::text::GlyphPlacement;
+pub use crate::core::text::LayerComposeInput;
+pub use crate::core::text::TextComposer;
+pub use crate::core::text::TextPaintStats;
+pub use crate::core::text::TextRect;
+pub use crate::core::text::content_hash_rgba;
+pub use crate::core::text::text_base_key;
+pub use crate::core::text::texture_content_hash;
 use crate::soft::texture::Texture;
 
 pub fn layer_base(
@@ -13,7 +24,6 @@ pub fn layer_base(
             .cloned()
             .map_err(|d| d.code.to_string()),
         yu_gfx::TextureRef::Asset(key) => textures.resolve(key).cloned().map_err(|d| d.code.to_string()),
-
         yu_gfx::TextureRef::SolidBlack1x1 => {
             let px = layer.fill.unwrap_or(SOLID_EMPTY);
             match layer.image_size() {

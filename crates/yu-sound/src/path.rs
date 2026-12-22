@@ -3,7 +3,6 @@ pub const SOUND_ROOT: &[u8] = b"S0";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NormalizedId {
     pub key: Vec<u8>,
-
     pub trailing_slash: bool,
 }
 

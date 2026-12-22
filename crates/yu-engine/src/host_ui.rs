@@ -4,9 +4,7 @@ use std::sync::OnceLock;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BootProgress {
     pub active: bool,
-
     pub stage: String,
-
     pub detail: String,
 }
 

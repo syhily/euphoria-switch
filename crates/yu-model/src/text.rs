@@ -1,31 +1,12 @@
 mod draw;
+pub mod flag;
 mod layout;
 mod state;
 
 pub use state::RevealInput;
 pub use state::TextState;
 
-pub mod flag {
-
-    pub const HALF: u8 = b'1';
-
-    pub const FULL: u8 = b'2';
-
-    pub const RETURN: u8 = b'R';
-
-    pub const PAGE: u8 = b'P';
-
-    pub const CLICK_RETURN: u8 = b'r';
-
-    pub const CLICK_PAGE: u8 = b'p';
-
-    pub const CLICK: u8 = b'C';
-
-    pub const END: u8 = b'E';
-}
-
 pub const KINSOKU_LINE_END: [[u8; 2]; 3] = [[0x81, 0x75], [0x81, 0x77], [0x81, 0x69]];
-
 pub const KINSOKU_LINE_START: [[u8; 2]; 23] = [
     [0x82, 0x9f],
     [0x82, 0xa1],
@@ -53,25 +34,17 @@ pub const KINSOKU_LINE_START: [[u8; 2]; 23] = [
 ];
 
 pub const KINSOKU_PAIR_HEAD: [u8; 2] = [0x81, 0x49];
-
 pub const KINSOKU_PAIR_TAIL: [u8; 2] = [0x81, 0x48];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TextCell {
     pub width: i16,
-
     pub height: i16,
-
     pub delay: i16,
-
     pub fg: u32,
-
     pub bg: u32,
-
     pub antialias: u8,
-
     pub gradation: u8,
-
     pub bold: u8,
 }
 
@@ -128,21 +101,14 @@ impl Default for TextGlyphStyle {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextGlyphDraw {
     pub codec: yu_format::Codec,
-
     pub bytes: smallvec::SmallVec<[u8; 2]>,
-
     pub full: bool,
-
     pub x: i64,
     pub y: i64,
-
     pub width: i16,
     pub height: i16,
-
     pub style: TextGlyphStyle,
-
     pub draw_mode: u8,
-
     pub bno: u8,
 }
 
@@ -160,10 +126,8 @@ pub struct TextFrame {
     pub cursor_x: i64,
     pub cursor_y: i64,
     pub click: bool,
-
     pub bytes: Vec<u8>,
     pub flags: Vec<u8>,
-
     pub font: TextFontState,
     pub first_step: usize,
     pub total_steps: usize,
@@ -177,7 +141,6 @@ pub struct TextSnapshot {
     pub flags: Vec<u8>,
     pub cells: Vec<TextCell>,
     pub font: TextFontState,
-
     pub codec: yu_format::Codec,
     pub output_mode: u8,
     pub wait_ms: i64,
@@ -188,11 +151,8 @@ pub struct TextSnapshot {
     pub clear_pending: bool,
     pub clear_seq: u64,
     pub page_clear_seq: u64,
-
     pub reveal_flags: usize,
-
     pub reveal_bytes: usize,
-
     pub skip_mode: bool,
     pub cursor_x: i64,
     pub cursor_y: i64,

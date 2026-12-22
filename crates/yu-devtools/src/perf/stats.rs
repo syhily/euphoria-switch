@@ -2,9 +2,9 @@ use yu_engine::engine::Engine;
 use yu_engine::engine::FrameReport;
 use yu_render::core::RenderPhases;
 
-use super::result::StepResult;
-use super::sample::RenderSample;
-use super::sample::TickSample;
+use crate::perf::result::StepResult;
+use crate::perf::sample::RenderSample;
+use crate::perf::sample::TickSample;
 
 pub struct StepStats {
     pub peak_tick: Option<TickSample>,

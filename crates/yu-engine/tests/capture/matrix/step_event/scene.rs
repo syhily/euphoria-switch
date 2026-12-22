@@ -7,7 +7,20 @@ use crate::arg;
 use crate::call;
 use crate::matrix::NAMES;
 use crate::matrix::Step;
-use crate::matrix::Step::*;
+use crate::matrix::Step::Child;
+use crate::matrix::Step::DropGroup;
+use crate::matrix::Step::GroupBitmap;
+use crate::matrix::Step::GroupCopy;
+use crate::matrix::Step::GroupText;
+use crate::matrix::Step::GroupTransition;
+use crate::matrix::Step::PageClear;
+use crate::matrix::Step::ScreenCopy;
+use crate::matrix::Step::ScreenCopyRegion;
+use crate::matrix::Step::ScreenTile;
+use crate::matrix::Step::Text;
+use crate::matrix::Step::Tint;
+use crate::matrix::Step::Transition;
+use crate::matrix::Step::TransitionMask;
 
 pub(super) fn scene_event(
     table: &ParamTable,

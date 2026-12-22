@@ -1,22 +1,22 @@
-mod run;
-pub use run::run;
-
 mod rules;
+mod run;
 mod variants;
+
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::fmt::Write;
 
 pub(super) use rules::rules;
+pub use run::run;
 use serde_json::Value;
 pub(super) use variants::unused_term_variants;
 
-use super::validate::Issue;
 use crate::review::key;
 use crate::tools::Corpus;
 use crate::tools::cut;
 use crate::tools::get;
 use crate::tools::val;
+use crate::tools::validate::Issue;
 
 fn check(
     docs: &crate::review::documents::Index,

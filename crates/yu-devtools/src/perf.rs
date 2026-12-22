@@ -1,6 +1,3 @@
-use std::collections::BTreeMap;
-use std::fmt::Write as _;
-
 mod action;
 mod baseline;
 mod checks;
@@ -14,6 +11,9 @@ mod sample;
 mod scenario;
 mod stats;
 mod timed_action;
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
 
 use baseline::compare_baseline;
 use baseline::load_baseline;

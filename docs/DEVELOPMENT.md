@@ -33,9 +33,9 @@ clippy and feature matrix) and `cargo test --workspace --tests --profile fast --
 into `target/yu-native.rs`, and runs clippy (`yu-vm`, `yu-model`, `yu-engine`) and `yu-vm` tests with
 `YU_AOT_RS` set.
 
-`--tests` skips doctests. Tests are integration tests under `crates/<crate>/tests/`, never `src/` unit
-tests (`#[test]` and `mod tests` are kept out of `src/`), so run package tests without `--lib` unless you
-specifically intend to filter to the library target.
+`--tests` skips doctests but includes both library unit tests (`#[cfg(test)]` modules in `src/`) and
+integration tests (`crates/<crate>/tests/`). Run package tests without `--lib` unless you specifically
+intend to filter to the library target.
 
 Optional sample-dependent tests in `yu-engine` (`tests/movie/plm.rs`, in the `movie` test target) and
 `yu-format` (`tests/movie/ymv.rs`, in the `movie` test target) read `YURIS_SAMPLE_SDK0495` /
@@ -86,28 +86,46 @@ All Rust packages in the repository (`crates/*` plus the `macos/`, `windows/`, a
 crates and their shader packing tools) share one formatting and clippy policy:
 
 - `rustfmt.toml` at the repository root formats every workspace via `tools/rust-lints.sh fmt`.
-- `tools/check_use_blank.awk` applies to all `.rs` files under `crates/`, `macos/`, `windows/`, and `switch/`
-  via `tools/rust-lints.sh use-blank` (imports live at module top, followed by a blank line).
+- `tools/euphoria_rust_style_check.py` (Python 3.9+ standard library only) runs via
+  `bash tools/rust-lints.sh style` (also in `all`, CI, and pre-commit) and checks four rules:
+  - No `*` in any `use` or `pub use` statement (all `.rs` files).
+  - A blank line after each `use` block (all `src`/`tests`/tool source files under `crates/`, `macos/`,
+    `windows/`, `switch/`, including local `use` inside functions unless immediately closed by `}`).
+  - File-level `mod` (`mod foo;`, not inline `mod` or `#[cfg(test)]` mods) and `use`/`pub use` grouped in
+    header order (`mod` then `use`, above `fn`/type/`impl`/`const` items) within non-barrier segments; `macro_rules!`,
+    bare macro invocations, `#[macro_use]` mods, `#[cfg(test)]` mods, inline `mod` blocks, and standalone
+    blank-separated comment blocks act as barriers that are never crossed. Fix scattered items manually
+    on a clean branch with `python3 tools/euphoria_rust_style_check.py --fix-header-order`, then run
+    `bash tools/rust-lints.sh fmt` to apply rustfmt import grouping.
+  - `super` path hygiene on all `.rs` files: no `super::` paths outside `#[cfg(test)] mod` blocks or `tests/`,
+    and no `super::super::` anywhere (`pub(super)` and Objective-C `super(...)` calls are exempt).
 - Root `[workspace.lints]` is mirrored into `macos/Cargo.toml`, `windows/Cargo.toml`, and
   `switch/Cargo.toml` (`[lints] workspace = true` in each). These three packages keep their own Cargo
   workspaces and lockfiles because CI host runners cannot link all three target SDKs into one workspace
   build, but clippy always runs from the repository root so it uses the root `clippy.toml`.
-- `bash tools/rust-lints.sh all` runs formatting checks, use-block checks, root clippy + `yu-render`
-  feature matrix, and the host platform's desktop crate clippy. Cross clippy runs on native CI jobs:
-  `macos-check` (`clippy-macos`), `windows-check` (`clippy-windows`), and `switch-cross-check` in devkit.
+- `bash tools/rust-lints.sh all` runs formatting checks, Rust style checks, root clippy +
+  `yu-render` feature matrix, and the host platform's desktop crate clippy. Cross clippy runs on native
+  CI jobs: `macos-check` (`clippy-macos`), `windows-check` (`clippy-windows`), and `switch-cross-check`
+  in devkit.
 
 Install pre-commit once (`brew install pre-commit` or `pipx install pre-commit`), then enable it once
-per clone with `pre-commit install`. Hooks in `.pre-commit-config.yaml` run `tools/rust-lints.sh` (fmt,
-use-block spacing, and clippy for the root workspace plus the host desktop crate), `markdownlint-cli2` on
-all Markdown files (rules are configured in `.markdownlint-cli2.yaml`), reverse-doc consistency checks when
-reverse docs change, and translation-contract checks when `docs/translate/contracts/*.md` files are staged.
-Hooks only see staged content.
+per clone with `pre-commit install`. Hooks in `.pre-commit-config.yaml` run `tools/rust-lints.sh`
+(rustfmt and clippy for the root workspace plus the host desktop crate),
+`euphoria_rust_style_check.py` on staged `.rs` files, `markdownlint-cli2` on all Markdown files (rules
+are configured in `.markdownlint-cli2.yaml`), reverse-doc consistency checks when reverse docs change,
+and translation-contract checks when `docs/translate/contracts/*.md` files are staged. Hooks only see
+staged content.
 
 ## Code and test layout
 
-Tests live in `crates/<crate>/tests/` (and `switch/tests/` for the Switch package), never under `src/`.
-Cargo integration-test targets are either a flat top-level `tests/<name>.rs` file or a directory entry
-`tests/<name>/main.rs` producing one test crate named `<name>` (Cargo also honors explicit `[[test]]` paths):
+Integration tests exercising public APIs live in `crates/<crate>/tests/` (and `switch/tests/` for the
+Switch package). Unit tests for private or `pub(crate)` internals may live in a `#[cfg(test)] mod tests`
+block at the bottom of the source file that owns them; inside `#[cfg(test)] mod` you may use
+`use super::name;` (or `super::name`) to reach private items without widening them to `pub` (and never
+use `#[doc(hidden)] pub` hooks just to expose them to integration tests). Cargo integration-test
+targets are either a flat top-level
+`tests/<name>.rs` file or a directory entry `tests/<name>/main.rs` producing one test crate named `<name>`
+(Cargo also honors explicit `[[test]]` paths):
 
 - A flat test target is `tests/<name>.rs`, e.g. `crates/yu-gfx/tests/path.rs` or
   `crates/yu-devtools/tests/save_roundtrip.rs`. Child modules declared with `mod child;` in
@@ -137,22 +155,40 @@ Cargo integration-test targets are either a flat top-level `tests/<name>.rs` fil
 moving a test never breaks paths. Crates that use it list it as a `dev-dependency` (including `yu-vm`,
 whose `aot-fixture` binary is built by Cargo with dev-dependencies available).
 
-Modules use `foo.rs` alongside a `foo/` directory for children (not `foo/mod.rs`). Large modules are
-split by responsibility (`cg/apply.rs`, `frame/order.rs`, `handlers/control/loops.rs`), not by type name
-(generic file names repeated everywhere) or `_group` suffix. Since `3a600fbf`, cross-crate callers import
-types from the crate that defines them (`yu_model`, `yu_format`, `yu_diag`) rather than through
-re-exports on `yu-vm` or `yu-engine`; within a crate, module files still re-export child items where that
-keeps call sites short (`pub use state::TextState` in `yu-model/src/text.rs`). Child modules avoid
-`use super::*` (zero occurrences remain under `crates/*/src/`, including `mod tests` — the former unit test
-in `yu-model/src/value/store.rs` now lives in `crates/yu-model/tests/value/fingerprint.rs`; prefer
-explicit or `super::name` imports). Per-format
-siblings sit under namespace modules (`crates/yu-format/src/script.rs`, `image.rs`, `movie.rs`,
-`save.rs`). Soft `src`/`tests` size guidelines (~450/~500 lines) exist but generated files such as
-`switch/src/deko3d/ffi.rs` exceed them.
+All packages target Rust 2024 (`edition = "2024"`) with `resolver = "3"` (Cargo's 2024 default, declared
+explicitly on each standalone workspace). Modules use `foo.rs` alongside a `foo/` directory for children,
+never `foo/mod.rs`. Large modules are split by responsibility (`cg/apply.rs`, `frame/order.rs`,
+`handlers/control/loops.rs`), not by type name (generic file names repeated everywhere) or `_group`
+suffix. Namespace-only groupings (such as diagnostic error-code tables) live in a child file declared
+with `pub mod code;` (e.g. `crates/yu-gfx/src/error.rs` + `error/code.rs`) rather than a multi-dozen-line
+inline `mod` block. Per-format siblings sit under namespace modules (`crates/yu-format/src/script.rs`,
+`image.rs`, `movie.rs`, `save.rs`). Soft `src`/`tests` size guidelines (~450/~500 lines) exist but
+generated files such as `switch/src/deko3d/ffi.rs` exceed them.
 
-Keep `#[test]` code and `mod tests` out of `src/`. Normal and target dependencies between workspace
-`yu-*` crates form an acyclic layering (dev-dependencies are exempt; target-specific Horizon dependencies
-are included below):
+File-level `mod` declarations (`mod foo;`, excluding inline `mod` blocks and `#[cfg(test)]` mods) sit at
+the top of the file, immediately followed by contiguous `use` and `pub use` imports above `fn`/type/`impl`/
+`const` items, then a blank line after the `use` block. Because `macro_rules!` uses textual scope, keep
+`pub use macro_name;` and dependent `mod` declarations below the macro definition rather than moving them
+above it (`euphoria_rust_style_check.py --fix-header-order` respects these barriers and leaves macro/inline
+regions in place). Child modules never use glob imports (`use ...::*`, `pub use ...::*`, or `::*` inside
+`use` trees — write explicit item names, including `use Enum::Variant` instead of `use Enum::*`, and
+explicit module paths instead of `pub use crate::core::text::*`). Avoid redundant `::{self}` imports.
+Separate struct fields, enum variants, and adjacent `const` items by a single newline unless they form
+genuinely distinct groups (convention only; not checked by the style script).
+
+Non-test code never uses `super::` paths (`use super::...` or bare `super::...`): write `crate::...` paths
+everywhere in `src/` outside `#[cfg(test)] mod` blocks, in `build.rs`, and in `src/bin/`. Child modules
+can reach private items of ancestor modules through `crate::...` without widening visibility to `pub`.
+`super` paths are permitted only inside `#[cfg(test)] mod` blocks in `src/` (to test private functions
+in the same file) and inside child modules under `tests/` (to share parent-module test helpers via
+`use super::helper;`). `super::super::` is forbidden even in tests; `pub(super)` visibility qualifiers
+and Objective-C `super(...)` calls are unrelated and allowed. Since `3a600fbf`, cross-crate callers
+import types from the crate that defines them (`yu_model`, `yu_format`, `yu_diag`) rather than through
+re-exports on `yu-vm` or `yu-engine`; within a crate, module files still re-export child items where
+that keeps call sites short (`pub use state::TextState` in `yu-model/src/text.rs`).
+
+Normal and target dependencies between workspace `yu-*` crates form an acyclic layering (dev-dependencies
+are exempt; target-specific Horizon dependencies are included below):
 
 | Layer | Crate and direct `yu-*` normal dependencies (target- or feature-gated ones noted; dev-dependencies omitted here except where noted) |
 | --- | --- |
@@ -169,8 +205,9 @@ The `shader-dksh` binary in `yu-render` (`shader-compiler` feature) compiles pip
 libuam and is run by `switch/uam/docker-build.sh` into `switch/shaders/`. The Switch platform package
 `euphoria-switch` lives in its own single-member workspace under `switch/` rather than `crates/`; its
 deko3d `wgpu-hal` backend is the in-package module `switch/src/deko3d.rs` (`switch/src/deko3d/`), not a
-separate crate. Its dependencies on `yu-engine`, `yu-host`, `yu-model`, `yu-render`, `yu-save`, `yu-shader`, and `yu-sound`
-mirror the shared crates above; libnx OS bindings live in `switch/src/horizon.rs` (`switch/src/horizon/`) behind `cfg(target_os = "horizon")`.
+separate crate. Its dependencies on `yu-engine`, `yu-host`, `yu-model`, `yu-render`, `yu-save`, `yu-shader`,
+and `yu-sound` mirror the shared crates above; libnx OS bindings live in `switch/src/horizon.rs`
+(`switch/src/horizon/`) behind `cfg(target_os = "horizon")`.
 The NSP build runs `shader-dksh-check` (`backend-wgpu` feature) to verify that committed set ([UAM.md](UAM.md));
 `switch/` links `yu-shader` (for GLSL generation) and loads the precompiled `.dksh` files.
 

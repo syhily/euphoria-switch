@@ -5,7 +5,21 @@ mod sources;
 use std::collections::BTreeMap;
 
 use crate::matrix::Step;
-use crate::matrix::Step::*;
+use crate::matrix::Step::Alpha;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::CellDraw;
+use crate::matrix::Step::ColdCellCopy;
+use crate::matrix::Step::ColdFullCopy;
+use crate::matrix::Step::Copy;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::End;
+use crate::matrix::Step::GroupCopy;
+use crate::matrix::Step::Picture;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::ScreenCopy;
+use crate::matrix::Step::ScreenCopyRegion;
+use crate::matrix::Step::ScreenTile;
+use crate::matrix::Step::Swap;
 use crate::matrix::campaign::OpName;
 
 #[derive(Default)]

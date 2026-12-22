@@ -19,6 +19,7 @@ pub(crate) use param_groups::ParamGroupCache;
 pub(crate) use param_groups::ParamKind;
 pub(crate) use param_groups::create_group;
 pub(crate) use param_groups::create_uniform_buffer;
+pub use scale::ResampleBindGroupRequest;
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;
 
@@ -91,7 +92,6 @@ const PAINT_SHADER: &str = crate::wgpu::shaders::PAINT;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum ScaleVariant {
     PsB,
-
     PsA,
 }
 
@@ -126,46 +126,36 @@ pub struct PipelineCache {
     pipelines: BTreeMap<(BlendMode, bool), wgpu::RenderPipeline>,
     bind_groups: BoundedGroupCache<(u64, FilterKind)>,
     param_groups: ParamGroupCache,
-
     scale_layout: wgpu::BindGroupLayout,
     scale_pipeline_layout: wgpu::PipelineLayout,
     scale_shaders: [wgpu::ShaderModule; 2],
     scale_pipelines: [Option<wgpu::RenderPipeline>; 2],
-
     scale_groups: BoundedGroupCache<(u64, ScaleVariant, [u32; 4])>,
-
     paint_layout: wgpu::BindGroupLayout,
     paint_pipeline_layout: wgpu::PipelineLayout,
     paint_shader: wgpu::ShaderModule,
     paint_pipelines: [Option<wgpu::RenderPipeline>; 2],
-
     lerp_shader: wgpu::ShaderModule,
     lerp_layout: wgpu::BindGroupLayout,
     lerp_pipeline_layout: wgpu::PipelineLayout,
     lerp_pipeline: Option<wgpu::RenderPipeline>,
-
     layer_merge_shader: wgpu::ShaderModule,
     layer_merge_layout: wgpu::BindGroupLayout,
     layer_merge_pipeline_layout: wgpu::PipelineLayout,
     layer_merge_pipeline: Option<wgpu::RenderPipeline>,
-
     paint_groups: BoundedGroupCache<(bool, [u32; 4])>,
-
     composite_shader: wgpu::ShaderModule,
     composite_layout: wgpu::BindGroupLayout,
     composite_pipeline_layout: wgpu::PipelineLayout,
     composite_pipeline: Option<wgpu::RenderPipeline>,
-
     transform_shader: wgpu::ShaderModule,
     transform_layout: wgpu::BindGroupLayout,
     transform_pipeline_layout: wgpu::PipelineLayout,
     transform_pipeline: Option<wgpu::RenderPipeline>,
-
     resample_shader: wgpu::ShaderModule,
     resample_layout: wgpu::BindGroupLayout,
     resample_pipeline_layout: wgpu::PipelineLayout,
     resample_pipeline: Option<wgpu::RenderPipeline>,
-
     anchor_transition_shader: wgpu::ShaderModule,
     anchor_transition_layout: wgpu::BindGroupLayout,
     anchor_transition_pipeline_layout: wgpu::PipelineLayout,
@@ -173,5 +163,3 @@ pub struct PipelineCache {
     pub total_pipelines_created: u64,
     pub total_bind_groups_created: u64,
 }
-
-pub use scale::ResampleBindGroupRequest;

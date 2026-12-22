@@ -4,20 +4,14 @@ use crate::layer::LayerId;
 pub struct Affine {
     pub bx: f64,
     pub by: f64,
-
     pub cx: f64,
     pub cy: f64,
-
     pub rx: f64,
     pub ry: f64,
     pub rz: f64,
-
     pub sd: i32,
-
     pub md: i32,
-
     pub qu: i8,
-
     pub flags: i16,
 }
 
@@ -56,22 +50,16 @@ impl Default for Affine {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Transform {
     pub x: f64,
-
     pub y: f64,
-
     pub affine: Affine,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Transition {
     pub t: i16,
-
     pub ta: i16,
-
     pub tid: Option<LayerId>,
-
     pub tid_raw: Option<Vec<u8>>,
-
     pub tid_no: Option<i64>,
 }
 

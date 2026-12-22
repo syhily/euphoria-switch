@@ -5,7 +5,8 @@ use yu_format::Codec;
 use yu_gfx::LayerId;
 use yu_gfx::TextDraw;
 use yu_gfx::TextLayoutFrame;
-use yu_render::core::text::*;
+use yu_render::core::text::LayerComposeInput;
+use yu_render::core::text::TextComposer;
 use yu_render::core::texture::Texture;
 
 use crate::text::fixtures::misans_composer;
@@ -196,7 +197,6 @@ fn draws_incremental_reports_dirty_rect_covering_changes() {
         x,
         y: 0,
         style: TextStyle::default(),
-
         set: 1,
         bno: None,
         image: None,

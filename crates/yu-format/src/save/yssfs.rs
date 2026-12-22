@@ -1,5 +1,4 @@
 pub const LEN: usize = 0x80;
-
 pub const SAVE_PATH_TYPE_OFFSET: usize = 0x54;
 
 #[must_use]

@@ -32,7 +32,6 @@ pub(crate) struct SurfaceWrites<'a> {
     pub(crate) passes: &'a mut Vec<PlannedPass>,
     pub(crate) vertices: &'a mut Vec<Vertex>,
     pub(crate) aux: &'a mut Vec<wgpu::BindGroup>,
-
     pub(crate) views: &'a mut rustc_hash::FxHashMap<u64, wgpu::TextureView>,
     pub(crate) textures: &'a mut rustc_hash::FxHashMap<u64, wgpu::Texture>,
     pub(crate) keepalive: &'a mut rustc_hash::FxHashMap<u64, std::rc::Rc<TexRef>>,

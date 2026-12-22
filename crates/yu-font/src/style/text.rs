@@ -20,9 +20,7 @@ use crate::style::unverified;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TextStyle {
     pub face: FaceId,
-
     pub sx: u16,
-
     pub sy: u16,
     pub bold: bool,
     pub italic: Italic,

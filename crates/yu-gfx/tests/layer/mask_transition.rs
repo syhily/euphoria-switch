@@ -1,4 +1,6 @@
-use yu_gfx::layer::*;
+use yu_gfx::layer::BlendMode;
+use yu_gfx::layer::mask_transition_alpha;
+use yu_gfx::layer::mask_transition_normal;
 use yu_gfx::surface::composite::blend_channel_shader;
 use yu_gfx::surface::composite::mul255;
 use yu_test_support::evidence;

@@ -1,4 +1,4 @@
-use yu_render::wgpu::device::*;
+use yu_render::wgpu::device::GpuBackend;
 
 #[test]
 fn gpu_backend_accepts_both_legacy_value_sets() {

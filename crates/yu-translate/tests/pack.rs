@@ -1,7 +1,10 @@
 use std::fs;
 
 use yu_format::json;
-use yu_translate::*;
+use yu_translate::Counts;
+use yu_translate::GROUPS;
+use yu_translate::SCHEMA_V2;
+use yu_translate::pack;
 
 fn fixture(tag: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("yu-translate-{}-{tag}", std::process::id()));

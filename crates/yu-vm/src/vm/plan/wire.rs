@@ -106,13 +106,13 @@ impl Wire for VarRef {
 
 macro_rules! record {
     ($ty:ident {$($field:ident),+}) => {
-        impl super::wire::Wire for $ty {
-            fn put(&self, out: &mut Vec<u8>) -> Result<(), super::wire::WireError> {
-                $(super::wire::Wire::put(&self.$field, out)?;)+
+        impl crate::vm::plan::wire::Wire for $ty {
+            fn put(&self, out: &mut Vec<u8>) -> Result<(), crate::vm::plan::wire::WireError> {
+                $(crate::vm::plan::wire::Wire::put(&self.$field, out)?;)+
                 Ok(())
             }
             fn get(input: &mut &[u8]) -> Option<Self> {
-                Some(Self { $($field: super::wire::Wire::get(input)?),+ })
+                Some(Self { $($field: crate::vm::plan::wire::Wire::get(input)?),+ })
             }
         }
     };
@@ -120,8 +120,8 @@ macro_rules! record {
 
 macro_rules! variants {
     ($ty:ident { $($tag:literal => $name:ident $(($($arg:ident),+))? $({$($field:ident),+})?),+ $(,)? }) => {
-        impl super::wire::Wire for $ty {
-            fn put(&self, out: &mut Vec<u8>) -> Result<(), super::wire::WireError> {
+        impl crate::vm::plan::wire::Wire for $ty {
+            fn put(&self, out: &mut Vec<u8>) -> Result<(), crate::vm::plan::wire::WireError> {
                 match self {
                     $(Self::$name $(($($arg),+))? $({$($field),+})? => {
                         out.push($tag);
@@ -133,13 +133,13 @@ macro_rules! variants {
             }
             fn get(input: &mut &[u8]) -> Option<Self> {
                 Some(match u8::get(input)? {
-                    $($tag => Self::$name $(($(variants!(@read $arg input)),+))? $({$($field: super::wire::Wire::get(input)?),+})?,)+
+                    $($tag => Self::$name $(($(variants!(@read $arg input)),+))? $({$($field: crate::vm::plan::wire::Wire::get(input)?),+})?,)+
                     _ => return None,
                 })
             }
         }
     };
-    (@read $arg:ident $input:ident) => {super::wire::Wire::get($input)?};
+    (@read $arg:ident $input:ident) => {crate::vm::plan::wire::Wire::get($input)?};
 }
 
 pub(super) use record;

@@ -6,7 +6,7 @@ use yu_format::text::TextCodec;
 use yu_format::text::TextRule;
 use yu_format::text::TextTransform;
 use yu_format::text::TunnelTable;
-use yu_format::text::*;
+use yu_format::text::idx_to_code_point;
 
 fn utf16le(chars: &[char]) -> Vec<u8> {
     let mut out = Vec::new();

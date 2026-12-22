@@ -1,5 +1,5 @@
-use super::MmxRowState;
-use super::table_t;
+use crate::surface::engine_row::MmxRowState;
+use crate::surface::engine_row::table_t;
 
 pub fn mask_transition_lut(t: i32, ta: i32, layer_a: i32) -> [i32; 256] {
     let mut lut = [0i32; 256];

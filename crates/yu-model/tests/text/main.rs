@@ -3,4 +3,4 @@ mod out_fold;
 mod support;
 mod wrap;
 
-pub(crate) use support::*;
+pub(crate) use support::with_window;

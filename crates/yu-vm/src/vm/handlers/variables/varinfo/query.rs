@@ -73,7 +73,7 @@ impl Vm {
         let shape = (shape_ty, shape_dims.as_slice());
 
         let query = varinfo_names.get(usize::from(slot)).map(String::as_str);
-        let ctx = super::compute::VarInfoQueryContext {
+        let ctx = crate::vm::handlers::variables::varinfo::compute::VarInfoQueryContext {
             shape,
             varinfo_names,
             flags: &flags,

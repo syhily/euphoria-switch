@@ -25,11 +25,8 @@ pub(super) fn image_format(out: &mut String, f: ImageFormat) {
             ImageFormat::Jpg => 3,
             ImageFormat::Gif => 4,
             ImageFormat::Psb => 5,
-
             ImageFormat::Webp => 6,
-
             ImageFormat::Ydg => 7,
-
             ImageFormat::Jxl => 8,
             ImageFormat::Qoi => 9,
             ImageFormat::Avif => 10,

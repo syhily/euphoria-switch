@@ -31,10 +31,10 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
-      - name: Check formatting and use-block spacing
+      - name: Check formatting and Rust style rules
         run: |
           bash tools/rust-lints.sh fmt
-          bash tools/rust-lints.sh use-blank
+          bash tools/rust-lints.sh style
       - name: Clippy workspace (all targets)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Clippy yu-render feature matrix

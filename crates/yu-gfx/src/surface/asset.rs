@@ -5,9 +5,9 @@ use std::rc::Weak;
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 
-use super::PixelStorage;
-use super::Texture;
 use crate::SizeU32;
+use crate::surface::PixelStorage;
+use crate::surface::Texture;
 
 type SharedPixels = Rc<RefCell<FxHashMap<Rc<[u8]>, Weak<Texture>>>>;
 
@@ -40,7 +40,7 @@ impl FrozenAsset {
             }
     }
 
-    pub fn unmaterialized_composite_plan(&self) -> Option<super::composite::GpuCompositePlan> {
+    pub fn unmaterialized_composite_plan(&self) -> Option<crate::surface::composite::GpuCompositePlan> {
         match &self.storage {
             PixelStorage::Composite(op) if op.depth() > 0 => op.gpu_plan(),
             _ => None,

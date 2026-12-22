@@ -25,6 +25,8 @@ struct Start {
     argument: *mut c_void,
 }
 
+// External constraint: libnx _EntryWrap stores ELF TLS only in TPIDRRO_EL0+0x1f8, whereas Rust local-exec
+// thread_local! reads TPIDR_EL0; copy the per-thread TLS base so pthread workers never share main-thread TLS.
 fn set_thread_pointer() {
     // SAFETY: __aarch64_read_tp reads the current thread pointer in the caller thread context.
     let pointer = unsafe { __aarch64_read_tp() };

@@ -192,13 +192,11 @@ impl Vm {
             executed: 0,
             command_hits,
             unfused: false,
-
             fused_commands: None,
             aot_stats: AotStats::default(),
             native_profile: None,
             #[cfg(yu_aot)]
             archive_compatible: Default::default(),
-
             prof: crate::vm::profiler::VmProfiler {
                 commands: false,
                 ns: vec![0u64; handler_len],

@@ -1,4 +1,5 @@
-use super::touch::TouchScreen;
+use crate::horizon::focus::FocusMonitor;
+use crate::horizon::touch::TouchScreen;
 
 const HID_NPAD_STYLE_SET_STANDARD: u32 = 0x1f;
 const PAD_ANY_SINGLE_PLAYER_MASK: u64 = (1u64 << 0) | (1u64 << 32);
@@ -133,11 +134,13 @@ pub struct InputSnapshot {
     pub axes: Vec<(u8, f32)>,
     pub touch: Option<(f32, f32)>,
     pub quit: bool,
+    pub suspended: bool,
 }
 
 pub struct InputDevices {
     touch: TouchScreen,
     pad: PadInput,
+    focus: FocusMonitor,
 }
 
 impl InputDevices {
@@ -145,6 +148,7 @@ impl InputDevices {
         Self {
             touch: TouchScreen::new(),
             pad: PadInput::new(),
+            focus: FocusMonitor::new(),
         }
     }
 
@@ -153,12 +157,24 @@ impl InputDevices {
             // SAFETY: polls libnx applet message loop once per frame; safe on the main thread.
             appletMainLoop()
         };
+        let focused = self.focus.is_focused();
+        if !focused {
+            self.pad.pad.buttons_old = 0;
+            return InputSnapshot {
+                buttons: Vec::new(),
+                axes: Vec::new(),
+                touch: None,
+                quit,
+                suspended: true,
+            };
+        }
         let frame = self.pad.update();
         InputSnapshot {
             buttons: frame.buttons,
             axes: frame.axes,
             touch: self.touch.poll(),
             quit,
+            suspended: false,
         }
     }
 }
@@ -171,7 +187,9 @@ impl Default for InputDevices {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::horizon::pad::HidAnalogStickState;
+    use crate::horizon::pad::axis_events;
+    use crate::horizon::pad::button_transitions;
 
     #[test]
     fn l3_r3_zl_zr_emit_slots_7_8_15_16() {

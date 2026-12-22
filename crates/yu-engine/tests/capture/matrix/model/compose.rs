@@ -1,7 +1,7 @@
 use crate::matrix::Model;
 use crate::matrix::affine;
 use crate::matrix::blend;
-use crate::matrix::fixtures::*;
+use crate::matrix::fixtures::PanelChild;
 
 impl Model {
     pub(super) fn compose_screen(&self) -> Option<Vec<u8>> {

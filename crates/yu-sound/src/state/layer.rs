@@ -12,11 +12,8 @@ use crate::stream::Stream;
 #[derive(Debug)]
 pub struct Layer {
     pub(crate) container: bool,
-
     pub(crate) file_arg: Vec<u8>,
-
     pub(crate) resolved: Vec<u8>,
-
     pub(crate) meta: Option<SoundMeta>,
     pub(crate) enabled: bool,
     pub(crate) state: PlayState,
@@ -28,18 +25,13 @@ pub struct Layer {
     pub(crate) end_ms: i64,
     pub(crate) pan: i64,
     pub(crate) pitch: i64,
-
     pub(crate) volume_current: i64,
-
     pub(crate) volume_target: i64,
-
     pub stream: RefCell<Option<Box<Stream>>>,
     pub(crate) position_ms: i64,
-
     pub(crate) playhead_ms: f64,
     pub(crate) total_ms: i64,
     pub(crate) fade: Fade,
-
     pub(crate) delay_ms: f64,
 }
 

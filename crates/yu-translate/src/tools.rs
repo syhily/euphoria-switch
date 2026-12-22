@@ -1,26 +1,9 @@
-use anyhow::Context;
-use anyhow::Result;
-use anyhow::bail;
-
-use crate::cli;
-
-mod project;
-pub use project::Corpus;
-pub use project::Project;
-pub(crate) use project::Versions;
-pub use project::changes;
-pub use project::dice;
-pub use project::read;
-pub use project::replace;
-pub use project::save;
-
 pub mod gate;
 mod layout;
 pub mod merge;
 pub mod names;
 pub mod normalize;
-pub(crate) use normalize::spacing_needed;
-
+mod project;
 mod proof;
 pub mod qa;
 pub mod quotes;
@@ -29,10 +12,24 @@ pub mod scan;
 pub mod split;
 pub mod validate;
 
+use anyhow::Context;
+use anyhow::Result;
+use anyhow::bail;
+pub(crate) use normalize::spacing_needed;
+pub use project::Corpus;
+pub use project::Project;
+pub(crate) use project::Versions;
+pub use project::changes;
 pub(crate) use project::cut;
+pub use project::dice;
 pub(crate) use project::get;
 pub(crate) use project::ids;
+pub use project::read;
+pub use project::replace;
+pub use project::save;
 pub(crate) use project::val;
+
+use crate::cli;
 
 pub(crate) fn flag(args: &mut Vec<String>, name: &str) -> bool {
     cli::take_flag(args, name)

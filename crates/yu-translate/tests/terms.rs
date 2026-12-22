@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 use anyhow::Result;
-use yu_translate::terms::*;
+use yu_translate::terms::Catalog;
 
 const HEADER: &str = "## 测试\n| 日文 | 译法 | 级别 | 说明 |\n| --- | --- | --- | --- |\n";
 #[test]

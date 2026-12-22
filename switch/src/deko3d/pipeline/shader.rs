@@ -50,7 +50,7 @@ impl Device {
             .shared
             .code
             .lock()
-            .load(&dksh)
+            .load(&stage.key, &dksh)
             .ok_or_else(|| hal::PipelineError::Linkage(wgt_stage(naga_stage), "code memory full".into()))?;
 
         let word = |at: usize| {

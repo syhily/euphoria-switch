@@ -20,54 +20,33 @@ pub struct TextureStore {
     pub(super) probe_order: Vec<ImageFormat>,
     pub(super) cache: FxHashMap<CacheKey, Entry>,
     pub(super) resident_assets: yu_gfx::ResidentAssets,
-
     pub(super) issues: FxHashMap<(Vec<u8>, std::borrow::Cow<'static, str>), std::rc::Rc<AssetIssue>>,
     pub(super) solid: Texture,
     pub(super) decoded: u64,
-
     pub(super) decode_us: u64,
     pub(super) decode_bytes: u64,
-
     pub(super) budget_bytes: usize,
-
     pub(super) resident_bytes: usize,
-
     pub(super) clock: u64,
-
     pub(super) failed_entries: usize,
     pub(super) frame_load_attempts: FxHashSet<CacheKey>,
-
     pub(super) trim_bounds: TrimBounds,
-
     pub(super) fresh: FxHashSet<CacheKey>,
-
     pub(super) evicted: u64,
-
     pub(super) evicted_keys: Vec<Vec<u8>>,
-
     pub(super) budget_warned: bool,
-
     pub(super) name_fallback: bool,
-
     pub(super) name_fallback_hits: u64,
-
     pub(super) movie_keeper: FxHashMap<Vec<u8>, u32>,
-
     pub(super) movies: FxHashMap<Vec<u8>, MovieSlot>,
-
     pub prefetch: Option<PrefetchWorker>,
-
     pub(super) tuning: RenderTuning,
-
     pub(super) prefetch_pool: FxHashMap<Vec<u8>, Prefetched>,
     pub(super) prefetch_bytes: usize,
     pub(super) prefetch_budget_bytes: usize,
     pub(super) prefetch_clock: u64,
-
     pub(super) prefetch_hits: u64,
-
     pub(super) prefetch_dropped: u64,
-
     pub(super) prefetch_errors: u64,
 }
 

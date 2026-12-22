@@ -135,7 +135,6 @@ impl Vm {
             }
 
             HandlerKind::Noop => Ok(StepOutcome::Continue),
-
             HandlerKind::ScriptError => {
                 if !self.script_error_reported() {
                     self.mark_script_error_reported();

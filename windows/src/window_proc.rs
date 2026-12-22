@@ -1,13 +1,65 @@
 use std::cell::RefCell;
 
-use windows_sys::Win32::Foundation::*;
-use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::Foundation::HWND;
+use windows_sys::Win32::Foundation::LPARAM;
+use windows_sys::Win32::Foundation::LRESULT;
+use windows_sys::Win32::Foundation::POINT;
+use windows_sys::Win32::Foundation::WPARAM;
+use windows_sys::Win32::Graphics::Gdi::PAINTSTRUCT;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetCapture;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::TME_LEAVE;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::TRACKMOUSEEVENT;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::TrackMouseEvent;
-use windows_sys::Win32::UI::WindowsAndMessaging::*;
+use windows_sys::Win32::UI::WindowsAndMessaging::HCURSOR;
+use windows_sys::Win32::UI::WindowsAndMessaging::HTCLIENT;
+use windows_sys::Win32::UI::WindowsAndMessaging::IDC_ARROW;
+use windows_sys::Win32::UI::WindowsAndMessaging::MA_ACTIVATE;
+use windows_sys::Win32::UI::WindowsAndMessaging::MINMAXINFO;
+use windows_sys::Win32::UI::WindowsAndMessaging::SC_CLOSE;
+use windows_sys::Win32::UI::WindowsAndMessaging::SC_MAXIMIZE;
+use windows_sys::Win32::UI::WindowsAndMessaging::SC_MINIMIZE;
+use windows_sys::Win32::UI::WindowsAndMessaging::SC_RESTORE;
+use windows_sys::Win32::UI::WindowsAndMessaging::SIZE_MAXIMIZED;
+use windows_sys::Win32::UI::WindowsAndMessaging::SIZE_MINIMIZED;
+use windows_sys::Win32::UI::WindowsAndMessaging::SIZE_RESTORED;
+use windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOACTIVATE;
+use windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOZORDER;
+use windows_sys::Win32::UI::WindowsAndMessaging::WA_INACTIVE;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_ACTIVATE;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_ACTIVATEAPP;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_CHAR;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_CLOSE;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_COMMAND;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_DESTROY;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_DISPLAYCHANGE;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_DPICHANGED;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_ERASEBKGND;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_EXITSIZEMOVE;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_GETMINMAXINFO;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_HOTKEY;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_KEYDOWN;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_KEYUP;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_KILLFOCUS;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_LBUTTONDOWN;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_MBUTTONDOWN;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_MBUTTONUP;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_MOUSEACTIVATE;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_MOUSEWHEEL;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_PAINT;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_RBUTTONDOWN;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_RBUTTONUP;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_SETCURSOR;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_SETFOCUS;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_SHOWWINDOW;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_SIZE;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_SIZING;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_SYSCOMMAND;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_SYSKEYDOWN;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_SYSKEYUP;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_XBUTTONDOWN;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_XBUTTONUP;
+use windows_sys::Win32::UI::WindowsAndMessaging::WMSZ_BOTTOMRIGHT;
 
 use crate::tray::TrayEventKind;
 
@@ -533,7 +585,25 @@ pub fn aspect_clamped_client_size(cw: i32, ch: i32, logical: (i32, i32), edge: u
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_CANCELMODE;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_LBUTTONDBLCLK;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_LBUTTONUP;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_MBUTTONDBLCLK;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_MOUSEMOVE;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_RBUTTONDBLCLK;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WMSZ_BOTTOM;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WMSZ_BOTTOMLEFT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WMSZ_LEFT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WMSZ_RIGHT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WMSZ_TOP;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WMSZ_TOPLEFT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WMSZ_TOPRIGHT;
+
+    use super::aspect_clamped_client_size;
+    use super::fit_logical_client_size;
+    use super::logical_from_physical;
+    use super::mouse_button_for_message;
+    use super::physical_from_logical;
 
     #[test]
     fn dpi_logical_physical_roundtrip() {

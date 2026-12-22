@@ -46,109 +46,66 @@ pub struct GfxState {
     pub(super) asset_loader: Option<AssetLoader>,
     pub params: ParamTable,
     pub config: GfxConfig,
-
     pub(super) text_codec: Codec,
-
     pub nodes: FxHashMap<LayerId, Node>,
     pub(super) roots: rustc_hash::FxHashSet<LayerId>,
     pub(super) frame_order: std::cell::RefCell<Option<Vec<LayerId>>>,
     pub(super) tree_scratch: std::cell::RefCell<crate::state::frame::tree::FrameTreeScratch>,
     pub(super) seq: u64,
     pub(super) copy_seq: u64,
-
     pub(super) texture_seq: u64,
-
     pub frame_start_seq: u64,
     pub(super) frame: u64,
-
     pub style: TextStyle,
-
     pub(super) style_slots: [TextStyle; 8],
-
     pub(super) style_slot: usize,
-
     pub(super) text_pending: Option<TextPending>,
-
     pub(super) current_text: LayerId,
-
     pub(super) text_surface: TextSurface,
-
     pub(super) text_layout_cache: std::cell::RefCell<Option<(u64, TextLayoutFrame)>>,
-
     pub(super) text_revision_seq: u64,
-
     pub text_draws: BTreeMap<LayerId, LayerTexts>,
-
     pub(super) text_draws_rev: u64,
-
     pub(super) text_draws_cache: std::cell::RefCell<Option<(u64, std::sync::Arc<[crate::text::TextDraw]>)>>,
-
     pub(super) glyph_chains: BTreeMap<LayerId, GlyphChain>,
     pub resident_assets: crate::ResidentAssets,
     pub frozen_pixels: BTreeMap<CopyId, FrozenVersion>,
     pub copy_log: Vec<CopyOp>,
     pub image_log: Vec<ImageOp>,
-
     pub pending_removed: rustc_hash::FxHashSet<LayerId>,
-
     pub snapshot_reads: rustc_hash::FxHashMap<CopyId, smallvec::SmallVec<[(u64, u32); 2]>>,
     pub image_target_counts: rustc_hash::FxHashMap<LayerId, u32>,
     pub image_source_counts: rustc_hash::FxHashMap<LayerId, u32>,
     pub(crate) image_source2_3_counts: rustc_hash::FxHashMap<LayerId, u32>,
     pub copy_dest_counts: rustc_hash::FxHashMap<LayerId, u32>,
-
     pub(super) layer_tail: rustc_hash::FxHashMap<LayerId, LayerTail>,
-
     pub(super) chain_diag_budget: u8,
-
     pub(super) copy_log_dropped: u64,
-
     pub diags: BTreeMap<std::rc::Rc<(String, String, String)>, error::FrameDiag>,
-
     pub(super) last_diag_key: Option<std::rc::Rc<(String, String, String)>>,
-
     pub(super) script_labels: rustc_hash::FxHashMap<u32, std::rc::Rc<str>>,
-
     pub(super) cur_call: Option<(u32, u32)>,
-
     pub(super) cur_call_cmd: String,
-
     pub cg_names: Vec<Option<std::rc::Rc<str>>>,
-
     pub(super) cgact_names: Vec<Option<std::rc::Rc<str>>>,
     pub(super) cgact_slot_plan: Vec<Option<crate::state::cgact::CgActSlot>>,
     pub cgend_names: Vec<Option<std::rc::Rc<str>>>,
-
     pub(super) path_interner: crate::path::PathInterner,
-
     pub(super) menu_names: Vec<Option<std::rc::Rc<str>>>,
-
     pub(super) menu: BTreeMap<Vec<u8>, MenuEntry>,
     pub(super) menu_popup_requests: Vec<(Option<Vec<u8>>, i64)>,
-
     pub(super) tray: crate::frame::TrayState,
-
     pub windows: BTreeMap<u8, WindowState>,
-
     pub(super) asset_sizes: FxHashMap<Vec<u8>, SizeU32>,
-
     pub(super) movie_metas: FxHashMap<Vec<u8>, MovieInfo>,
     pub(super) ymv_info: Option<MovieInfo>,
-
     pub(super) movie_overlay: Option<MovieOverlay>,
-
     pub(super) subtitle_overlay: Option<SubtitleOverlay>,
-
     pub(super) font_families: Vec<Vec<u8>>,
-
     pub(super) font_default_name: Option<Vec<u8>>,
-
     pub(super) font_engine_families: Vec<Vec<u8>>,
-
     pub screen_snapshots: BTreeMap<CopyId, Rc<crate::frame::ScreenSnapshot>>,
-
     pub(super) snapshot_layers_rev: u64,
-
     pub(super) snapshot_layers_cache:
         std::cell::RefCell<Option<(u64, std::rc::Rc<std::collections::HashSet<LayerId>>)>>,
 
@@ -160,12 +117,9 @@ pub struct GfxState {
     pub(super) screen_contract_cache: std::cell::RefCell<Option<(u64, u64)>>,
     pub(super) screen_contract_key_builds: std::cell::Cell<u64>,
     pub(super) screen_contract_key_cache_hits: std::cell::Cell<u64>,
-
     pub(super) last_screen_capture: Option<(u64, Rc<crate::frame::ScreenSnapshot>)>,
-
     pub(super) windows_rev: u64,
     pub(super) script_windows_rev: u64,
-
     pub(super) window_active: bool,
     pub(super) background_exec: bool,
     pub(super) mouse_cursor_kind: i64,
@@ -175,34 +129,20 @@ pub struct GfxState {
     pub(super) custom_cursor_dirty: bool,
     pub(super) mouse_warp_req: (Option<i64>, Option<i64>),
     pub(super) windows_cache: std::cell::RefCell<Option<(u64, Vec<WindowState>)>>,
-
     pub(super) diags_rev: u64,
     pub(super) diags_cache: std::cell::RefCell<Option<(u64, Vec<error::FrameDiag>)>>,
-
     pub baked_images: std::cell::RefCell<BTreeMap<LayerId, (TextureRef, i16, u64)>>,
-
     pub(super) image_results: BTreeMap<LayerId, ImageResult>,
-
     pub(super) pending_baked: std::cell::RefCell<BTreeMap<LayerId, (TextureRef, i16, u64)>>,
-
     pub baked_copies: std::cell::RefCell<BTreeSet<CopyId>>,
-
     pub(super) pending_copies: std::cell::RefCell<BTreeMap<CopyId, LayerId>>,
-
     pub(super) snapshot_sizes: BTreeMap<CopyId, SizeU32>,
-
     pub(super) snapshot_origins: BTreeMap<CopyId, (i64, i64)>,
-
     pub(super) snapshot_files: BTreeMap<CopyId, std::sync::Arc<[u8]>>,
-
     pub(super) snapshot_sources: BTreeMap<CopyId, CopyId>,
-
     pub snapshot_regions: BTreeMap<CopyId, CopyRegion>,
-
     pub(super) pointer: (i64, i64),
-
     pub preload_pending: BTreeSet<Vec<u8>>,
-
     pub(super) preloaded: BTreeSet<Vec<u8>>,
 }
 

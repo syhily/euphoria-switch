@@ -125,7 +125,6 @@ pub struct DecodedScript {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Group {
     pub command: Cow<'static, str>,
-
     pub windows: Vec<Window>,
 }
 
@@ -142,6 +141,5 @@ pub struct LabelTable {
 #[derive(Clone, Debug, PartialEq)]
 pub struct LabelRef {
     pub name: String,
-
     pub group: u32,
 }

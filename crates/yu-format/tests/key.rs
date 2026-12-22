@@ -1,4 +1,7 @@
-use yu_format::key::*;
+use yu_format::key::DEFAULT_KEY_BYTES;
+use yu_format::key::DEFAULT_KEY_U32;
+use yu_format::key::crc32;
+use yu_format::key::xor_segment;
 
 #[test]
 fn default_key_is_crc32_of_yu_ris() {

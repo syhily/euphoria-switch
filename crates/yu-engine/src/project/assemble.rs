@@ -126,7 +126,6 @@ impl Project {
 
         Ok(Self {
             root: root.to_path_buf(),
-
             aux_root: if root.is_dir() {
                 root.to_path_buf()
             } else {
@@ -138,7 +137,6 @@ impl Project {
             resources,
             patch_root: None,
             source_order: SourceOrder::default(),
-
             checksum_policy: ChecksumPolicy::Strict,
             overlay,
             extra_overlay: None,

@@ -1,4 +1,4 @@
-use super::Texture;
+use crate::surface::Texture;
 
 pub const PI: f64 = 3.1415926535;
 

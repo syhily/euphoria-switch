@@ -20,10 +20,8 @@ use crate::text::TextStyle;
 #[derive(Clone, Debug, Default)]
 pub struct LayerTexts {
     pub draws: std::collections::VecDeque<TextDraw>,
-
     pub(super) seen: rustc_hash::FxHashMap<u64, Vec<TextDrawKey>>,
     pub(super) dropped: u64,
-
     pub(super) revision: u64,
 }
 
@@ -59,23 +57,18 @@ impl LayerTexts {
 #[derive(Clone, Debug)]
 pub struct GlyphChain {
     pub(super) asset: Vec<u8>,
-
     pub(super) cell: Option<(u32, u32, u32, u32)>,
     pub(super) width: u32,
     pub(super) height: u32,
     pub(super) tint: Option<u32>,
-
     pub(super) copy_id: Option<CopyId>,
-
     pub(super) meido_seq: Option<u64>,
-
     pub(super) merged: bool,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct TextPending {
     pub(super) bytes: Vec<u8>,
-
     pub(super) flags: Option<Vec<u8>>,
     pub(super) style: TextStyle,
     pub(super) frame: u64,
@@ -85,10 +78,8 @@ pub struct TextPending {
 pub struct TextSurface {
     pub(super) layer: Option<LayerId>,
     pub(super) page_seq: u64,
-
     pub(super) applied: usize,
     pub(super) glyphs: Vec<TextGlyph>,
-
     pub(super) rev: u64,
 }
 

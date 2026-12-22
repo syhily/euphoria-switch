@@ -1,4 +1,4 @@
-use super::Codec;
+use crate::codec::Codec;
 
 pub const TIE_THRESHOLD: f64 = 1.0;
 

@@ -6,6 +6,8 @@ pub(crate) use transition2::transition2_into_images;
 pub use transition2::transition2_pixel;
 pub use transition2::transition2_weight_table;
 use yu_gfx::ImageAction;
+pub use yu_gfx::surface::glyph::apply_meido;
+pub use yu_gfx::surface::merge::alpha_span;
 
 use crate::soft::texture::Texture;
 
@@ -120,8 +122,6 @@ pub fn apply_trim(texture: &mut Texture, mask: i64) {
     texture.rgba = out;
 }
 
-pub use yu_gfx::surface::glyph::apply_meido;
-
 fn row_span_rgba(row: &[u8], width: usize) -> (usize, usize) {
     let mut first = usize::MAX;
     let mut last = 0usize;
@@ -135,8 +135,6 @@ fn row_span_rgba(row: &[u8], width: usize) -> (usize, usize) {
     }
     (first, last)
 }
-
-pub use yu_gfx::surface::merge::alpha_span;
 
 #[inline]
 pub fn transition_pixel(from: [u8; 4], to: [u8; 4], weight: u32, scalar_tail: bool) -> [u8; 4] {

@@ -1,4 +1,7 @@
-use yu_format::image::ycg::*;
+use yu_format::image::ycg::HEADER_BYTES;
+use yu_format::image::ycg::MAGIC;
+use yu_format::image::ycg::MAX_DIMENSION;
+use yu_format::image::ycg::decode;
 
 fn header(width: u32, height: u32, method: u32) -> Vec<u8> {
     let mut out = vec![0u8; HEADER_BYTES];

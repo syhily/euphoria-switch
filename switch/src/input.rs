@@ -326,7 +326,22 @@ fn multi_input(code: u8, pressed: bool, b_backspace: bool) -> ButtonOutcome {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::ButtonAction;
+    use super::CODE_AUTO;
+    use super::CODE_BACKLOG;
+    use super::CODE_ENTER;
+    use super::CODE_PREV_SELECT;
+    use super::CODE_QUICK_LOAD;
+    use super::CODE_QUICK_SAVE;
+    use super::CODE_SKIP;
+    use super::HostAction;
+    use super::UiFlags;
+    use super::button_actions;
+    use super::button_names;
+    use super::host_action;
+    use super::pad_button_code;
+    use super::pulse_button_name;
+    use super::right_stick_x_direction;
 
     #[test]
     fn new_pad_slots_map_to_expected_codes() {

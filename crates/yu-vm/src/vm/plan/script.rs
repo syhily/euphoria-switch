@@ -1,6 +1,3 @@
-#[cfg(yu_aot)]
-use crate::vm::plan::aot;
-
 mod call;
 mod loop_fill;
 mod lower;
@@ -28,6 +25,8 @@ use crate::vm::plan::Op;
 use crate::vm::plan::Plan;
 use crate::vm::plan::StrPart;
 use crate::vm::plan::VarInfoPlan;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot;
 use crate::vm::plan::archive;
 use crate::vm::plan::compile::CgActPlan;
 use crate::vm::plan::compile::LoopFillPlan;
@@ -223,7 +222,11 @@ impl RowCopy {
 }
 
 pub fn row_copy_plan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<RowCopy> {
-    use ExprOp::*;
+    use ExprOp::Bin;
+    use ExprOp::ConstI32;
+    use ExprOp::LoadArr2;
+    use ExprOp::LoadLc;
+    use ExprOp::LoadVar;
 
     let Plan::Loop {
         limit: ExprRef::Const(count @ 1..),

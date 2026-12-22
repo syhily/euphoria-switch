@@ -7,9 +7,9 @@ use anyhow::ensure;
 use serde_json::Value;
 use serde_json::json;
 
-use super::core::bytes;
-use super::core::text;
 use crate::review::Options;
+use crate::review::git::core::bytes;
+use crate::review::git::core::text;
 use crate::review::progress;
 use crate::review::proposals;
 

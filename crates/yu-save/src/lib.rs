@@ -12,6 +12,7 @@ pub use fs::FsEntry;
 pub use fs::NativeSaveFs;
 pub use fs::SaveFs;
 pub use fs::SaveFsHandle;
+pub use fs::migrate_missing_save_files;
 #[cfg(target_os = "horizon")]
 pub use horizon::SystemSave;
 pub use host::SaveHost;

@@ -4,17 +4,13 @@ use yu_model::value::Value;
 pub struct GosubFrame {
     pub return_script: u32,
     pub return_pc: u32,
-
     pub base_a: u8,
-
     pub args: [Option<Value>; 16],
     pub arg_flags: [bool; 16],
     pub(crate) arg_mask: u16,
-
     pub ret: [Option<Value>; 16],
     pub ret_flags: [bool; 16],
     pub(crate) ret_mask: u16,
-
     pub if_depth: usize,
     pub loop_depth: usize,
 }

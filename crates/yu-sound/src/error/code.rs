@@ -1,0 +1,17 @@
+pub const COMMAND_UNIMPLEMENTED: &str = "snd.command.unimplemented";
+pub const COMMAND_UNKNOWN: &str = "snd.command.unknown";
+pub const ARG_TYPE: &str = "snd.arg.type";
+pub const ARG_RANGE: &str = "snd.arg.range";
+pub const ARG_MISSING: &str = "snd.arg.missing";
+pub const LAYER_MISSING: &str = "snd.layer.missing";
+pub const LAYER_INVALID_ID: &str = "snd.layer.invalid_id";
+pub const FILE_MISSING: &str = "snd.file.missing";
+pub const FILE_READ: &str = "snd.file.read";
+pub const DECODE_FAILED: &str = "snd.decode.failed";
+pub const STREAM_UNDERRUN: &str = "snd.stream.underrun";
+pub const CODEC_UNSUPPORTED: &str = "snd.codec.unsupported";
+pub const QUERY_UNSUPPORTED: &str = "snd.query.unsupported";
+pub const QUERY_MULTI: &str = "snd.query.multi";
+pub const DEVICE_ABSENT: &str = "snd.device.absent";
+pub const INTERNAL: &str = "snd.internal";
+pub const LOG_TRUNCATED: &str = "snd.log.truncated";

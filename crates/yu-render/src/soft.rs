@@ -5,13 +5,6 @@ pub mod imageop;
 pub mod render;
 pub mod text;
 
-pub mod png {
-    pub use crate::core::png::*;
-}
-pub mod texture {
-    pub use crate::core::texture::*;
-}
-
 pub use imagefilters::apply_akarusa;
 pub use imagefilters::apply_bitwise;
 pub use imagefilters::apply_blur;
@@ -54,5 +47,7 @@ pub use crate::core::SizeSource;
 pub use crate::core::SkippedOp;
 pub use crate::core::Surface;
 pub use crate::core::blit;
+pub use crate::core::png;
 pub use crate::core::scale_region;
 pub use crate::core::scale_region_display;
+pub use crate::core::texture;

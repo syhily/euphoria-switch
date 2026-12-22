@@ -1,7 +1,6 @@
 mod base_cache;
 mod catalog;
 mod compose_cache;
-
 mod composer;
 mod config;
 mod decode;
@@ -21,6 +20,7 @@ pub use face::FaceKey;
 pub use hash::content_hash_rgba;
 pub use hash::text_base_key;
 pub use hash::texture_content_hash;
+use layout_cache::LayoutStats;
 use yu_gfx::TextDrawKey;
 
 use crate::core::texture::Texture;
@@ -70,13 +70,9 @@ fn touch_rect(dirty: &mut Option<TextRect>, x: i32, y: i32, w: i32, h: i32, sw: 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TextPaintStats {
     pub draws: usize,
-
     pub glyphs: usize,
-
     pub missing: usize,
-
     pub diags: Vec<String>,
-
     pub dirty: Option<TextRect>,
 }
 
@@ -102,17 +98,11 @@ pub struct ComposeCacheEntry {
     revision: u64,
     base_key: u64,
     texture: Rc<Texture>,
-
     kind: CachedKind,
-
     hash: u64,
-
     last_use: u64,
-
     bytes: u64,
 }
-
-use layout_cache::LayoutStats;
 
 enum CachedKind {
     Draws {
@@ -128,9 +118,7 @@ enum CachedKind {
 }
 
 const COMPOSE_CACHE_BUDGET_BYTES: u64 = 256 * 1024 * 1024;
-
 const COMPOSE_CACHE_MAX_ENTRIES: usize = 8192;
-
 const DECODE_CACHE_MAX_ENTRIES: usize = 4096;
 
 pub(crate) struct DecodedDisplay {
@@ -149,11 +137,8 @@ pub struct GlyphPlacement {
 #[derive(Clone)]
 pub struct ComposedLayer {
     pub texture: Rc<Texture>,
-
     pub hash: u64,
-
     pub dirty: Option<TextRect>,
-
     pub prev_hash: Option<u64>,
 }
 

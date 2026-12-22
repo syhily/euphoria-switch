@@ -29,13 +29,16 @@ pub(crate) struct ThreadExceptionDump {
 const _: () = assert!(core::mem::size_of::<ThreadExceptionDump>() == 832);
 const _: () = assert!(core::mem::offset_of!(ThreadExceptionDump, far) == 816);
 
+#[link(name = "nx")]
+unsafe extern "C" {
+    fn svcExitProcess() -> !;
+}
+
 unsafe extern "C" {
     fn mkdir(path: *const c_char, mode: u32) -> c_int;
     fn open(path: *const c_char, flags: c_int, ...) -> c_int;
     fn write(fd: c_int, buf: *const c_void, len: usize) -> isize;
     fn close(fd: c_int) -> c_int;
-    fn signal(sig: c_int, handler: usize) -> usize;
-    fn _exit(status: c_int) -> !;
 }
 
 const O_WRONLY_CREAT_TRUNC: c_int = libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC;
@@ -70,16 +73,9 @@ impl Buffer {
     fn push_hex(&mut self, value: u64) {
         const DIGITS: &[u8; 16] = b"0123456789abcdef";
         self.push_str("0x");
-        let mut started = false;
         for shift in (0..16).rev() {
             let nibble = ((value >> (shift * 4)) & 0xf) as usize;
-            if nibble != 0 || shift == 0 {
-                self.push_bytes(&[DIGITS[nibble]]);
-                started = true;
-            }
-        }
-        if !started {
-            self.push_bytes(b"0");
+            self.push_bytes(&[DIGITS[nibble]]);
         }
     }
 
@@ -120,13 +116,6 @@ pub(crate) static mut __nx_exception_stack: ExceptionStackBytes = ExceptionStack
 pub(crate) static __nx_exception_stack_size: usize = 0x8000;
 
 pub fn install_exception_handler() {
-    unsafe {
-        // SAFETY: sigaction-compatible signal registration for synchronous fatal signals (SIGABRT=6,
-        // SIGSEGV=11, SIGBUS=7, SIGILL=4, SIGFPE=8); handler is a valid extern "C" fn pointer.
-        for &sig in &[4, 7, 8, 11] {
-            signal(sig, __libc_signal_abort as *const () as usize);
-        }
-    }
     core::hint::black_box(__libnx_exception_handler as *const core::ffi::c_void);
     core::hint::black_box(diagAbortWithResult as *const core::ffi::c_void);
     core::hint::black_box(abort as *const core::ffi::c_void);
@@ -135,11 +124,18 @@ pub fn install_exception_handler() {
     core::hint::black_box(core::ptr::addr_of!(__nx_exception_stack));
 }
 
+pub fn immediate_exit() -> ! {
+    unsafe {
+        // SAFETY: svcExitProcess terminates the calling process immediately via Horizon SVC 0x7, avoiding
+        // libnx's _appletExitProcess infinite sleep loop when system teardown is already wedged.
+        svcExitProcess()
+    }
+}
+
 fn write_and_exit(buf: &Buffer, append: bool) -> ! {
     unsafe {
         // SAFETY: string literals are NUL-terminated, fd is checked before writing, and the static
-        // buffer lives for the whole process. Exit through libnx's __libnx_exit so the OS applet layer
-        // sees a normal process exit rather than an abnormal process termination.
+        // buffer lives for the whole process.
         mkdir(c"sdmc:/switch".as_ptr(), 0o777);
         mkdir(c"sdmc:/switch/euphoria".as_ptr(), 0o777);
         let flags = if append {
@@ -152,26 +148,8 @@ fn write_and_exit(buf: &Buffer, append: bool) -> ! {
             write(fd, buf.bytes.as_ptr().cast(), buf.len);
             close(fd);
         }
-        _exit(0);
+        immediate_exit()
     }
-}
-
-fn exit_cleanly() -> ! {
-    unsafe {
-        // SAFETY: _exit routes through libnx __libnx_exit and applet SelfExit (normal process exit).
-        _exit(0)
-    }
-}
-
-extern "C" fn __libc_signal_abort(_sig: c_int) -> ! {
-    if HANDLER_ENTERED.swap(true, Ordering::SeqCst) {
-        exit_cleanly();
-    }
-    // SAFETY: process terminates inside write_and_exit, so the static buffer has exclusive lifetime.
-    let buf = unsafe { &mut *BUFFER.0.get() };
-    *buf = Buffer::new();
-    buf.push_str("fatal signal caught\n");
-    write_and_exit(buf, false);
 }
 
 #[unsafe(no_mangle)]
@@ -223,7 +201,7 @@ pub(crate) unsafe extern "C" fn __wrap_svcBreak(reason: u32, addr: usize, size: 
 #[unsafe(no_mangle)]
 pub(super) unsafe extern "C" fn __libnx_exception_handler(dump: *const ThreadExceptionDump) {
     if HANDLER_ENTERED.swap(true, Ordering::SeqCst) {
-        exit_cleanly();
+        immediate_exit();
     }
     // SAFETY: process terminates inside write_and_exit, so the static buffer has exclusive lifetime
     // and is not allocated on the small CPU exception stack.

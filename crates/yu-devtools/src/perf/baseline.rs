@@ -2,8 +2,8 @@ use std::path::Path;
 
 use yu_format::json::Value as Json;
 
-use super::result::Level;
-use super::result::ScenarioResult;
+use crate::perf::result::Level;
+use crate::perf::result::ScenarioResult;
 
 pub(super) fn load_baseline(path: &Path) -> Json {
     let text = std::fs::read_to_string(path)

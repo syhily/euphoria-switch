@@ -3,13 +3,9 @@ use crate::value::Value;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum VarSpace {
     At,
-
     Dollar,
-
     LegacyNum,
-
     LegacyStr,
-
     Other(u8),
 }
 

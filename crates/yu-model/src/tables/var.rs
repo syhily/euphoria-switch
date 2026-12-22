@@ -5,20 +5,15 @@ pub enum VarInit {
     Int(i64),
     Float(f64),
     Str(Vec<u8>),
-
     None,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct VarRecord {
     pub kind: u8,
-
     pub group: u8,
-
     pub script_id: u16,
-
     pub var_id: u16,
-
     pub value_type: u8,
     pub dims: Vec<u32>,
     pub init: VarInit,

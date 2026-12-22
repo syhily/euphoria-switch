@@ -14,35 +14,46 @@ use crate::wgpu::pipelines::src_mode;
 
 impl PipelineCache {
     pub fn prewarm(&mut self, ctx: &GpuContext) {
-        let mut failures = 0u32;
+        let mut failures: Vec<String> = Vec::new();
         macro_rules! warm {
-            ($call:expr) => {
-                if $call.is_err() {
-                    failures += 1;
+            ($name:expr, $call:expr) => {
+                if let Err(error) = $call {
+                    failures.push(format!("{}: {error}", $name));
                 }
             };
         }
-        warm!(self.ensure_lerp_pipeline(ctx));
-        warm!(self.ensure_resample_pipeline(ctx));
-        warm!(self.ensure_layer_merge_pipeline(ctx));
-        warm!(self.ensure_composite_pipeline(ctx));
-        warm!(self.ensure_anchor_transition_pipeline(ctx));
-        warm!(self.ensure_transform_pipeline(ctx));
-        warm!(self.ensure_scale_pipeline(ctx, ScaleFilter::Sharp));
-        warm!(self.ensure_scale_pipeline(ctx, ScaleFilter::Bicubic));
-        warm!(self.ensure_paint_pipeline(ctx, false));
-        warm!(self.ensure_paint_pipeline(ctx, true));
+        warm!("lerp", self.ensure_lerp_pipeline(ctx));
+        warm!("resample", self.ensure_resample_pipeline(ctx));
+        warm!("layer merge", self.ensure_layer_merge_pipeline(ctx));
+        warm!("composite", self.ensure_composite_pipeline(ctx));
+        warm!("anchor transition", self.ensure_anchor_transition_pipeline(ctx));
+        warm!("transform", self.ensure_transform_pipeline(ctx));
+        warm!("scale sharp", self.ensure_scale_pipeline(ctx, ScaleFilter::Sharp));
+        warm!("scale bicubic", self.ensure_scale_pipeline(ctx, ScaleFilter::Bicubic));
+        warm!("paint rgba", self.ensure_paint_pipeline(ctx, false));
+        warm!("paint alpha", self.ensure_paint_pipeline(ctx, true));
         for mode in yu_gfx::BlendMode::ALL {
             if src_mode(mode).is_some() && blend_state(mode).is_some() {
-                warm!(self.ensure_pipeline_inner(ctx, mode, false));
-                warm!(self.ensure_pipeline_inner(ctx, mode, true));
+                warm!(format!("blend {mode:?}"), self.ensure_pipeline_inner(ctx, mode, false));
+                warm!(
+                    format!("blend {mode:?} opaque"),
+                    self.ensure_pipeline_inner(ctx, mode, true)
+                );
             }
         }
-        if failures > 0 {
-            log::debug!(
-                target : "yu-render",
-                "[pipeline] prewarm has {failures} failures (retried on first use with the usual diagnostics)"
+        if !failures.is_empty() {
+            let detail = format!(
+                "pipeline prewarm failed for {} pipeline(s):\n{}",
+                failures.len(),
+                failures.join("\n")
             );
+            log::error!(target: "yu-render", "[pipeline] {detail}");
+            if let Some(error_file) = &ctx.error_file {
+                if let Some(parent) = error_file.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                let _ = std::fs::write(error_file, &detail);
+            }
         }
     }
     pub fn new(ctx: &GpuContext) -> Result<Self, Diag> {

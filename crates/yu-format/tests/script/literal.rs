@@ -1,5 +1,7 @@
 use yu_format::Codec;
-use yu_format::script::literal::*;
+use yu_format::script::literal::Replacement;
+use yu_format::script::literal::rewrite_payload;
+use yu_format::script::literal::segments;
 
 fn m_record(content: &[u8]) -> Vec<u8> {
     let mut out = vec![0x4d];

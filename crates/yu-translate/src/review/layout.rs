@@ -1,8 +1,12 @@
+mod preview;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use anyhow::Context;
 use anyhow::Result;
+pub use preview::audit;
+pub use preview::preview;
 use serde_json::Value;
 use serde_json::json;
 use yu_format::Codec;
@@ -34,11 +38,6 @@ fn metadata_separator(root: &Path) -> String {
         })
         .unwrap_or_default()
 }
-
-mod preview;
-
-pub use preview::audit;
-pub use preview::preview;
 
 pub fn split_address(value: &str, separator: &str) -> Vec<String> {
     if !separator.is_empty() && value.contains(separator) {

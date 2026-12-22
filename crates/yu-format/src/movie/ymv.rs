@@ -6,9 +6,7 @@ use crate::container::truncated;
 use crate::container::u32_at;
 
 pub const MAGIC: [u8; 4] = *b"YSMV";
-
 pub const HEADER_BYTES: usize = 0x20;
-
 pub const XOR_BASE: u8 = 0x10;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -24,7 +22,6 @@ pub struct YmvInfo {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct YmvFrame<'a> {
     pub color: &'a [u8],
-
     pub alpha: Option<&'a [u8]>,
 }
 

@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 use std::fmt::Write;
 use std::fs;
+use std::io;
 use std::io::Read;
-use std::io::{self};
 
 use anyhow::Context;
 use anyhow::Result;

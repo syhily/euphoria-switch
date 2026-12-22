@@ -6,9 +6,7 @@ pub struct GlyphBitmap {
     pub height: u32,
     pub bearing_x: i32,
     pub bearing_y: i32,
-
     pub advance: i32,
-
     pub coverage: Vec<u8>,
 }
 
@@ -52,13 +50,9 @@ impl GlyphBitmap {
 pub struct GlyphImage {
     pub width: u32,
     pub height: u32,
-
     pub left: i32,
-
     pub top: i32,
-
     pub advance: i32,
-
     pub rgba: Vec<u8>,
 }
 
@@ -137,11 +131,9 @@ impl GlyphImage {
 pub struct GlyphRun {
     pub width: u32,
     pub height: u32,
-
     pub baseline_x: i32,
     pub baseline_y: i32,
     pub rgba: Vec<u8>,
-
     pub advance: i32,
 }
 

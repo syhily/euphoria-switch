@@ -8,17 +8,11 @@ use crate::diag;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Label {
     pub name_bytes: Vec<u8>,
-
     pub name: String,
-
     pub hash: u32,
-
     pub pc: u32,
-
     pub script_id: u16,
-
     pub base_a: u8,
-
     pub base_b: u8,
 }
 

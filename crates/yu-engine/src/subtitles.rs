@@ -12,7 +12,6 @@ pub use rasterizer::SubtitleRasterizer;
 pub struct SubtitleLine {
     pub start_ms: u64,
     pub end_ms: u64,
-
     pub text: String,
 }
 
@@ -163,7 +162,6 @@ pub fn normalize_stem(raw: &[u8]) -> Option<String> {
 pub struct SubtitleBitmap {
     pub width: u32,
     pub height: u32,
-
     pub rgba: Vec<u8>,
 }
 

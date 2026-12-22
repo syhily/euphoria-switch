@@ -7,12 +7,12 @@ use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::code;
 
-use super::payload::decompress_payload;
 use crate::DataSource;
 use crate::Entry;
 use crate::LookupKey;
 use crate::missing;
 use crate::ypf::candidate::io_error;
+use crate::ypf::payload::decompress_payload;
 use crate::ypf::source::YpfSource;
 use crate::ypf::zlib_prefix;
 

@@ -1,6 +1,7 @@
 use yu_gfx::SizeU32;
 use yu_gfx::surface::Texture;
-use yu_gfx::surface::scale::*;
+use yu_gfx::surface::scale::ScaleProfile;
+use yu_gfx::surface::scale::size4;
 
 #[test]
 fn size4_uses_ratio_and_pavgb() {

@@ -8,19 +8,14 @@ use icon::load_icon;
 use crate::project::Project;
 
 pub const KERNEL_NAME: &str = "yuris-kernel";
-
 pub const KERNEL_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Identity {
     pub project_name: String,
-
     pub game_title: Option<String>,
-
     pub engine_version: u32,
-
     pub kernel_version: &'static str,
-
     pub icon: Option<IconImage>,
 }
 

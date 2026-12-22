@@ -17,28 +17,13 @@ use crate::host_fonts;
 use crate::presenter::GpuPresenter;
 
 fn migrate_legacy_saves(save: &yu_save::SystemSave) {
-    let system_has_saves = std::fs::read_dir(SWITCH_SAVE_ROOT).is_ok_and(|entries| {
-        entries
-            .flatten()
-            .any(|entry| entry.path().extension().is_some_and(|ext| ext == "sd"))
-    });
-    if system_has_saves {
-        return;
-    }
-    let Ok(entries) = std::fs::read_dir(SWITCH_LEGACY_SAVE_ROOT) else {
-        return;
-    };
-    let mut copied = false;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if !entry.file_type().is_ok_and(|kind| kind.is_file()) || path.extension().is_none_or(|ext| ext != "sd") {
-            continue;
+    match yu_save::migrate_missing_save_files(Path::new(SWITCH_SAVE_ROOT), Path::new(SWITCH_LEGACY_SAVE_ROOT)) {
+        Ok(copied) => {
+            if copied > 0 {
+                let _ = save.commit();
+            }
         }
-        let destination = Path::new(SWITCH_SAVE_ROOT).join(entry.file_name());
-        copied |= std::fs::copy(path, destination).is_ok();
-    }
-    if copied {
-        let _ = save.commit();
+        Err(error) => log::warn!("legacy save migration failed: {error}"),
     }
 }
 
@@ -69,35 +54,27 @@ pub fn run() -> Result<(), String> {
 
     let (system_save, save_root): (Option<yu_save::SystemSave>, &str) = match yu_save::SystemSave::mount() {
         Ok(save) => (Some(save), SWITCH_SAVE_ROOT),
-        Err(_) => (None, SWITCH_LEGACY_SAVE_ROOT),
+        Err(error) => {
+            log::warn!("system SaveData mount failed (0x{error:08x}); using SD card save directory");
+            (None, SWITCH_LEGACY_SAVE_ROOT)
+        }
     };
     if let Some(save) = &system_save {
         migrate_legacy_saves(save);
     }
     let romfs = crate::horizon::RomFs::mount();
     let mounted = romfs.is_some();
+    let sd_root = Path::new(SWITCH_DATA_ROOT);
     let (data_root, patch_root) = if mounted && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
-        (SWITCH_ROMFS_DATA_ROOT, None)
+        (SWITCH_ROMFS_DATA_ROOT, sd_root.is_dir().then_some(sd_root))
     } else {
         (SWITCH_DATA_ROOT, mounted.then_some(Path::new(SWITCH_ROMFS_DATA_ROOT)))
     };
-    let mut display = match Display::new(1024, 768) {
-        Ok(display) => display,
-        Err(error) => {
-            return Err(error);
-        }
-    };
-    let context = match gpu::context() {
-        Ok(context) => context,
-        Err(error) => {
-            return Err(error);
-        }
-    };
+    let mut display = Display::new(1024, 768)?;
+    let context = gpu::context()?;
     let mut presenter = GpuPresenter::new(&context)?;
 
-    let engine_result = create_switch_engine(Path::new(data_root), Path::new(save_root), patch_root, &context);
-    let mut engine = engine_result?;
-
+    let mut engine = create_switch_engine(Path::new(data_root), Path::new(save_root), patch_root, &context)?;
     let audio = Audio::new(&display.sdl().audio()?)?;
     engine.attach_audio(Box::new(audio));
     let frame_interval = Duration::from_secs_f64(1.0 / 60.0);
@@ -107,6 +84,21 @@ pub fn run() -> Result<(), String> {
     while !display.quit_requested() && !engine.lifecycle().is_terminal() {
         enable_emergency_escape(&mut engine);
         display.poll_events(&mut engine);
+        if engine.lifecycle().is_terminal() || display.quit_requested() {
+            break;
+        }
+        if display.suspended() {
+            if !engine.is_suspended() {
+                engine.set_host_suspended(true);
+            }
+            std::thread::sleep(Duration::from_millis(50));
+            continue;
+        }
+        if engine.is_suspended() {
+            engine.set_host_suspended(false);
+            next_frame = Instant::now();
+        }
+
         let frame = engine.tick_realtime().map_err(|error| error.to_string())?;
         display.follow_engine_cursor(engine.cursor());
         let cursor = display.cursor_position();

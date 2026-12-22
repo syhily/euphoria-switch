@@ -30,7 +30,6 @@ use crate::value::VarRef;
 pub struct RawInstr {
     pub offset: usize,
     pub op: u8,
-
     pub payload: Vec<u8>,
 }
 
@@ -45,7 +44,6 @@ pub enum ParamTy {
     Int,
     Float,
     Str,
-
     Raw,
 }
 
@@ -70,7 +68,6 @@ impl ParamTy {
 #[derive(Clone, Debug, PartialEq)]
 pub struct LValue {
     pub var: VarRef,
-
     pub indices: smallvec::SmallVec<[i64; 4]>,
 }
 
@@ -78,7 +75,6 @@ pub struct LValue {
 pub enum IndexExpr {
     Const(i64),
     Var(VarRef),
-
     VarOpConst { var: VarRef, op: u8, value: i64 },
 }
 

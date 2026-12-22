@@ -1,4 +1,5 @@
-use yu_font::image::*;
+use yu_font::image::GlyphBitmap;
+use yu_font::image::GlyphImage;
 
 #[test]
 fn hash_is_stable_across_calls() {

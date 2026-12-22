@@ -1,5 +1,10 @@
 use yu_format::Codec;
-use yu_format::script::scenario::*;
+use yu_format::script::scenario::LineState;
+use yu_format::script::scenario::Replacement;
+use yu_format::script::scenario::RewriteError;
+use yu_format::script::scenario::UnitKind;
+use yu_format::script::scenario::rewrite_line;
+use yu_format::script::scenario::scan_units;
 
 #[test]
 fn scans_dialogue_macro_and_comment() {

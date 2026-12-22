@@ -42,34 +42,41 @@ pub(super) fn apply_copy_op(
     let source = match &copy.source {
         CopySource::Screen(_) => {
             if let Some(snapshot) = frame.screen_snapshots.get(&copy.id) {
-                super::SharedSourceImage::Surface(Arc::new(compose_screen_snapshot(
+                crate::soft::render::SharedSourceImage::Surface(Arc::new(compose_screen_snapshot(
                     textures, snapshots, frame, snapshot, st,
                 )?))
             } else if let Some(surface) = last_screen {
-                super::SharedSourceImage::Surface(Arc::new(surface.clone()))
+                crate::soft::render::SharedSourceImage::Surface(Arc::new(surface.clone()))
             } else {
-                super::SharedSourceImage::Surface(Arc::new(Surface::new(
+                crate::soft::render::SharedSourceImage::Surface(Arc::new(Surface::new(
                     frame.viewport.width,
                     frame.viewport.height,
                     frame.clear.rgba,
                 )))
             }
         }
-        CopySource::Group(id) => {
-            super::SharedSourceImage::Surface(Arc::new(compose_group(textures, snapshots, frame, id, st)?))
-        }
+        CopySource::Group(id) => crate::soft::render::SharedSourceImage::Surface(Arc::new(compose_group(
+            textures, snapshots, frame, id, st,
+        )?)),
         CopySource::Layer(_) if copy.has_frozen_empty_source() => {
-            super::SharedSourceImage::Surface(Arc::new(Surface::new(1, 1, SOLID_EMPTY)))
+            crate::soft::render::SharedSourceImage::Surface(Arc::new(Surface::new(1, 1, SOLID_EMPTY)))
         }
         CopySource::Layer(id) if copy.texts.is_empty() => {
-            match super::text::layer_image_shared(textures, snapshots, frame, id, st, copy.source_texture.as_ref()) {
+            match crate::soft::render::text::layer_image_shared(
+                textures,
+                snapshots,
+                frame,
+                id,
+                st,
+                copy.source_texture.as_ref(),
+            ) {
                 Ok(image) => image,
                 Err(reason)
                     if copy.blank_if_source_missing
                         && matches!(copy.source_texture, Some(TextureRef::Asset(_)))
                         && reason == crate::core::texture::code::MISSING =>
                 {
-                    super::SharedSourceImage::Surface(Arc::new(Surface::new(1, 1, SOLID_EMPTY)))
+                    crate::soft::render::SharedSourceImage::Surface(Arc::new(Surface::new(1, 1, SOLID_EMPTY)))
                 }
                 Err(reason) => return Err(reason),
             }
@@ -77,7 +84,7 @@ pub(super) fn apply_copy_op(
         CopySource::Layer(id) => {
             let mut surface = layer_surface(textures, snapshots, frame, id, st, copy.source_texture.as_ref())?;
             compose_copy_texts(textures, &mut surface, copy, st);
-            super::SharedSourceImage::Surface(Arc::new(surface))
+            crate::soft::render::SharedSourceImage::Surface(Arc::new(surface))
         }
     };
 

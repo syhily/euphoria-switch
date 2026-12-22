@@ -6,9 +6,9 @@ use anyhow::ensure;
 use serde_json::Value;
 use serde_json::json;
 
-use super::RouteLine;
-use super::parse_chains;
 use crate::review::documents::Index;
+use crate::review::documents::routes::RouteLine;
+use crate::review::documents::routes::parse_chains;
 use crate::review::documents::source_path;
 
 impl Index {
@@ -93,12 +93,15 @@ impl Index {
     pub(crate) fn register_route_docs(&mut self) {
         for line in &self.routes_order {
             for node in &line.nodes {
-                let doc_id = format!("route:{}", super::key_num_hash(&line.name, node.order));
+                let doc_id = format!(
+                    "route:{}",
+                    crate::review::documents::routes::key_num_hash(&line.name, node.order)
+                );
                 let title = format!("人物线 · {} · 第 {} 段", line.name, node.order);
                 self.docs.insert(
                     doc_id,
                     json!({
-                        "id": format!("route:{}", super::key_num_hash(&line.name, node.order)),
+                        "id": format!("route:{}", crate::review::documents::routes::key_num_hash(&line.name, node.order)),
                         "title": title,
                         "path": source_path("scenes.md"),
                         "line": node.line,
@@ -113,7 +116,6 @@ impl Index {
 
 #[cfg(test)]
 mod tests {
-
     #[test]
     fn parses_single_scene_scopes_and_ranges() {
         assert_eq!(

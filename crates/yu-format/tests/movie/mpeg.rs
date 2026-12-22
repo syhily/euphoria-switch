@@ -1,4 +1,5 @@
-use yu_format::movie::mpeg::*;
+use yu_format::movie::mpeg::MovieCodec;
+use yu_format::movie::mpeg::probe_codec;
 
 #[test]
 fn mpeg1_pack_header() {

@@ -1,4 +1,5 @@
-use yu_gfx::layer::*;
+use yu_gfx::layer::BlendMode;
+use yu_gfx::layer::TextureFactorRule;
 use yu_test_support::evidence;
 use yu_test_support::repo_str;
 

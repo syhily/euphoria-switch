@@ -1,6 +1,7 @@
 use yu_sound::decode::Codec;
 use yu_sound::error::code;
-use yu_sound::meta::*;
+use yu_sound::meta::ogg_is_opus;
+use yu_sound::meta::probe;
 
 fn wav(frames: u32, rate: u32, channels: u16) -> Vec<u8> {
     let block = channels * 2;

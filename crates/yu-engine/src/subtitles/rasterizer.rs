@@ -14,7 +14,6 @@ use crate::subtitles::blit_glyph;
 pub struct SubtitleRasterizer {
     pub(super) renderer: FontRenderer,
     pub(super) sy: u16,
-
     pub(super) line_gap: u16,
     pub(super) style: TextStyle,
 }

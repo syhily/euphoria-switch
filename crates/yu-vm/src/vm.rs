@@ -1,7 +1,49 @@
+mod access;
+mod boot;
+mod config;
+mod decode;
+mod events;
+mod font_literals;
+pub mod frames;
+pub mod handlers;
+mod hosts;
+pub mod plan;
+mod profile;
+mod profiler;
 mod state;
-pub use state::Vm;
-
+mod step;
+mod table_set;
 mod task_executor;
+mod tasks;
+mod vars;
+
+pub use config::BootConfig;
+pub use config::HostLocalTime;
+pub use config::HostPaths;
+pub use config::MoviePlayerState;
+pub use config::VmError;
+pub use decode::take_skip_flag;
+pub use frames::AotStats;
+pub use frames::Cmd;
+pub use frames::CmdWindow;
+pub use frames::CommandHits;
+pub use frames::ExecState;
+pub use frames::GosubFrame;
+pub use frames::HostClock;
+pub use frames::IfFrame;
+pub use frames::LabelTarget;
+pub use frames::LoopFrame;
+pub use frames::NativeProfile;
+pub use frames::VaractPlan;
+pub(crate) use frames::canonical_loop_limit;
+pub use frames::loop_continues;
+pub use handlers::HandlerKind;
+pub use profile::CommandProfile;
+pub use profile::VaractOpStats;
+pub use state::Vm;
+pub use table_set::TableSet;
+use yu_model::event::VmEvent;
+
 impl Vm {
     pub fn input_settings(&self) -> &yu_model::input::InputSettings {
         self.input.settings()
@@ -76,55 +118,7 @@ impl Vm {
     }
 }
 
-mod config;
-pub use config::BootConfig;
-pub use config::HostLocalTime;
-pub use config::HostPaths;
-pub use config::MoviePlayerState;
-pub use config::VmError;
-
-pub mod frames;
-mod table_set;
-pub use frames::AotStats;
-pub use frames::Cmd;
-pub use frames::CmdWindow;
-pub use frames::CommandHits;
-pub use frames::ExecState;
-pub use frames::GosubFrame;
-pub use frames::HostClock;
-pub use frames::IfFrame;
-pub use frames::LabelTarget;
-pub use frames::LoopFrame;
-pub use frames::NativeProfile;
-pub use frames::VaractPlan;
-pub(crate) use frames::canonical_loop_limit;
-pub use frames::loop_continues;
-pub use profile::CommandProfile;
-pub use profile::VaractOpStats;
-pub use table_set::TableSet;
-
-mod decode;
-pub use decode::take_skip_flag;
-
-mod access;
-mod boot;
-mod events;
-mod font_literals;
-mod hosts;
-mod profile;
-mod profiler;
-mod step;
-mod tasks;
-mod vars;
-
-use yu_model::event::VmEvent;
-
-pub mod handlers;
-pub mod plan;
-pub use handlers::HandlerKind;
-
 pub const DEFAULT_EVENT_CAPACITY: usize = 1 << 20;
-
 const DECODE_CACHE_CAP: usize = 32_768;
 
 pub type NativeSite = (u32, u32);

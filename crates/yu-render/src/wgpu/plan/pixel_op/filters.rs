@@ -4,12 +4,12 @@ use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
-use super::PixelOpEnv;
 use crate::wgpu::passes::AuxPipeline;
 use crate::wgpu::plan::image::SourceContext;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::image::materialize;
 use crate::wgpu::plan::image::resolve_target_base;
+use crate::wgpu::plan::pixel_op::PixelOpEnv;
 use crate::wgpu::surfaces::Content;
 
 pub(crate) fn apply_filters_op(
@@ -94,7 +94,6 @@ pub(crate) fn apply_filters_op(
         ImageAction::Other("sepia") => Some(7),
         ImageAction::Other("mosaic") => Some(8),
         ImageAction::Rotation | ImageAction::Other("rotation2") => Some(9),
-
         ImageAction::Other("raster") => Some(16),
         ImageAction::Other("raster2") => Some(17),
         ImageAction::Other("raster3") => Some(18),

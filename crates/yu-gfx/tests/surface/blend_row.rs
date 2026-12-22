@@ -1,4 +1,7 @@
-use yu_gfx::surface::kernels::*;
+use yu_gfx::surface::kernels::KernelBuild;
+use yu_gfx::surface::kernels::KernelPath;
+use yu_gfx::surface::kernels::RowKernel;
+use yu_gfx::surface::kernels::blend;
 use yu_test_support::evidence;
 use yu_test_support::repo_str;
 

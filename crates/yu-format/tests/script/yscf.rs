@@ -1,4 +1,4 @@
-use yu_format::script::yscf::*;
+use yu_format::script::yscf::Yscf;
 
 fn base(len: usize) -> Vec<u8> {
     let mut buf = vec![0u8; len];

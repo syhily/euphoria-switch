@@ -4,7 +4,6 @@ use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
-use super::PixelOpEnv;
 use crate::core::report::code_diag;
 use crate::wgpu::passes::PaintCmd;
 use crate::wgpu::passes::PlannedPass;
@@ -17,6 +16,7 @@ use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::image::materialize;
 use crate::wgpu::plan::image::push_blit;
 use crate::wgpu::plan::image::resolve_target_base;
+use crate::wgpu::plan::pixel_op::PixelOpEnv;
 
 pub(crate) fn apply_rect_paint_ops(
     env: &mut PixelOpEnv<'_, '_>,

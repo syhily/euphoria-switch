@@ -27,4 +27,8 @@ mod screen_scale;
 mod solid_canvas;
 mod support;
 
-pub(crate) use support::*;
+pub(crate) use support::FakeSource;
+pub(crate) use support::ScreenSource;
+pub(crate) use support::arg;
+pub(crate) use support::call;
+pub(crate) use support::screen_copy_table;

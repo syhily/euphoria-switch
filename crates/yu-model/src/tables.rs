@@ -39,15 +39,10 @@ pub fn wrap_table(what: &str, cause: yu_diag::Diag) -> yu_diag::Diag {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScriptEntry {
     pub index: u32,
-
     pub path: Vec<u8>,
-
     pub file_time: u64,
-
     pub var_count: u32,
-
     pub label_count: u32,
-
     pub text_count: u32,
 }
 
@@ -128,9 +123,7 @@ pub struct BootTables {
     pub labels: LabelTable,
     pub vars: VarImage,
     pub scripts: ScriptList,
-
     pub config: yu_format::script::yscf::Yscf,
-
     pub sysvars: crate::sysvar_abi::SysVarTable,
 }
 

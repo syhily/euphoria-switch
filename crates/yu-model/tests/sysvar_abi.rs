@@ -1,4 +1,6 @@
-use yu_model::sysvar_abi::*;
+use yu_model::sysvar_abi::ABI_VERSION;
+use yu_model::sysvar_abi::SysVarTable;
+use yu_model::sysvar_abi::sha256_hex;
 use yu_model::tables::VarImage;
 
 #[test]

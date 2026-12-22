@@ -1,4 +1,4 @@
-use yu_sound::mixer::*;
+use yu_sound::mixer::pan_hundredths_db;
 use yu_test_support::evidence;
 use yu_test_support::evidence::get;
 

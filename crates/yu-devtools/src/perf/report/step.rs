@@ -1,8 +1,8 @@
 use yu_format::json::Value as Json;
 
-use super::json_num;
-use super::json_obj;
-use super::json_str;
+use crate::perf::report::json_num;
+use crate::perf::report::json_obj;
+use crate::perf::report::json_str;
 use crate::perf::result::StepResult;
 use crate::perf::sample::RenderSample;
 

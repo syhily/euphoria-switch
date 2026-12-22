@@ -1,31 +1,27 @@
 mod build;
-pub(in crate::wgpu) use build::PlanInput;
-pub(crate) use build::PlanScratch;
-pub(in crate::wgpu) use build::plan;
-pub(in crate::wgpu) use build::plan_reads;
-
-mod merge;
-mod prepare_frozen;
-
-pub(crate) use prepare_frozen::FrozenPrepareCaches;
-pub(in crate::wgpu) use prepare_frozen::prepare_frozen;
-
+mod copy;
 mod image;
+mod merge;
 mod pixel_op;
 mod pixels;
-use image::texref_token;
-use yu_diag::Diag;
+mod prepare_frozen;
 
-use crate::core::report::code_diag;
-
-mod copy;
 pub(crate) mod text;
+
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+pub(in crate::wgpu) use build::PlanInput;
+pub(crate) use build::PlanScratch;
+pub(in crate::wgpu) use build::plan;
+pub(in crate::wgpu) use build::plan_reads;
+use image::texref_token;
+pub(crate) use prepare_frozen::FrozenPrepareCaches;
+pub(in crate::wgpu) use prepare_frozen::prepare_frozen;
 use text::base_token_of;
+use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 use yu_gfx::ImageOp;
@@ -35,6 +31,7 @@ use yu_gfx::TextureRef;
 use yu_gfx::error::code;
 
 use crate::core::TextureStore;
+use crate::core::report::code_diag;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::surfaces::Content;
 use crate::wgpu::surfaces::TexRef;

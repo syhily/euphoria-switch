@@ -1,4 +1,6 @@
-use yu_diag::*;
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_diag::code;
 
 fn sample() -> Diag {
     Diag::fatal(code::vfs::YPF_BAD_INDEX, Boundary::Data)

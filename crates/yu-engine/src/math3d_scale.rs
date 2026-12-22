@@ -2,9 +2,7 @@ use std::path::Path;
 use std::path::PathBuf;
 
 const SCALE: f64 = 1.28;
-
 const REFS: usize = 6;
-
 const MAX_EXE_BYTES: u64 = 64 * 1024 * 1024;
 
 pub fn detect(project_root: &Path) -> Option<(f64, PathBuf)> {

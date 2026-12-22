@@ -42,6 +42,5 @@ pub struct YpfParseStats {
 pub enum ChecksumPolicy {
     #[default]
     Strict,
-
     Loose,
 }

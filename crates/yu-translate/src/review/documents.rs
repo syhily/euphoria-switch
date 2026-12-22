@@ -1,16 +1,16 @@
-mod index;
-pub use index::Index;
-
 mod audit;
 mod guidance;
+mod index;
 pub mod inventory;
 mod revisions;
 pub mod routes;
 pub mod scenes;
 pub mod schema;
 mod voices;
+
 use std::sync::LazyLock;
 
+pub use index::Index;
 use regex::Regex;
 pub(super) use scenes::SceneInfo;
 use serde_json::Value;

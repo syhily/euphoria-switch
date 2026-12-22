@@ -1,7 +1,6 @@
 use yu_render::wgpu::GpuContext;
 use yu_render::wgpu::presenter::WindowPresenter;
 
-use super::GpuPresenter;
 use crate::gpu::ARROW_PIXELS;
 use crate::gpu::ARROW_ROW_BYTES;
 use crate::gpu::ARROW_SRC_H;
@@ -14,6 +13,7 @@ use crate::gpu::NxWindow;
 use crate::gpu::SHADER;
 use crate::gpu::pointer_texture;
 use crate::gpu::present_pipeline;
+use crate::presenter::GpuPresenter;
 
 impl GpuPresenter {
     pub fn new(ctx: &GpuContext) -> Result<Self, String> {

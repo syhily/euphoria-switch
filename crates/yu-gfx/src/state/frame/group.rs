@@ -69,9 +69,7 @@ impl GfxState {
             ta: t.ta,
             tid: t.tid.clone(),
             from_layer: Some(id.clone()),
-
             to_layer: Some(tid.clone()),
-
             mask_transform: MaskTransform::default(),
             layer: l,
         }))

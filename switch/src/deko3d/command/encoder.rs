@@ -10,7 +10,6 @@ use crate::deko3d::DeviceResult;
 use crate::deko3d::DkColorMask_RGBA;
 use crate::deko3d::DkColorWriteState;
 use crate::deko3d::DkDepthStencilState;
-use crate::deko3d::DkDsSource;
 use crate::deko3d::DkFace;
 use crate::deko3d::DkImageRect;
 use crate::deko3d::DkScissor;
@@ -21,6 +20,7 @@ use crate::deko3d::DkViewport;
 use crate::deko3d::Resource;
 use crate::deko3d::Texture;
 use crate::deko3d::TextureView;
+use crate::deko3d::align_up;
 use crate::deko3d::command::CommandBuffer;
 use crate::deko3d::command::CommandEncoder;
 use crate::deko3d::command::DrawState;
@@ -28,40 +28,11 @@ use crate::deko3d::command::buffer_needs_barrier;
 use crate::deko3d::command::copy::copy_buffer_texture;
 use crate::deko3d::command::copy::subresource_view;
 use crate::deko3d::command::texture_needs_barrier;
-use crate::deko3d::dkCmdBufBindBlendStates;
-use crate::deko3d::dkCmdBufBindColorState;
-use crate::deko3d::dkCmdBufBindColorWriteState;
-use crate::deko3d::dkCmdBufBindDepthStencilState;
-use crate::deko3d::dkCmdBufBindIdxBuffer;
-use crate::deko3d::dkCmdBufBindMultisampleState;
-use crate::deko3d::dkCmdBufBindRasterizerState;
-use crate::deko3d::dkCmdBufBindRenderTargets;
-use crate::deko3d::dkCmdBufBindShaders;
 use crate::deko3d::dkCmdBufBindStorageBuffer;
-use crate::deko3d::dkCmdBufBindVtxAttribState;
 use crate::deko3d::dkCmdBufBindVtxBuffer;
-use crate::deko3d::dkCmdBufBindVtxBufferState;
-use crate::deko3d::dkCmdBufClear;
 use crate::deko3d::dkCmdBufClearColorFloat;
 use crate::deko3d::dkCmdBufClearColorSint;
 use crate::deko3d::dkCmdBufClearColorUint;
-use crate::deko3d::dkCmdBufClearDepthStencil;
-use crate::deko3d::dkCmdBufCopyBuffer;
-use crate::deko3d::dkCmdBufCopyImage;
-use crate::deko3d::dkCmdBufDispatchCompute;
-use crate::deko3d::dkCmdBufDispatchComputeIndirect;
-use crate::deko3d::dkCmdBufDraw;
-use crate::deko3d::dkCmdBufDrawIndexed;
-use crate::deko3d::dkCmdBufDrawIndexedIndirect;
-use crate::deko3d::dkCmdBufDrawIndirect;
-use crate::deko3d::dkCmdBufResolveImage;
-use crate::deko3d::dkCmdBufSetBlendConst;
-use crate::deko3d::dkCmdBufSetDepthBias;
-use crate::deko3d::dkCmdBufSetPrimitiveRestart;
-use crate::deko3d::dkCmdBufSetSampleMask;
-use crate::deko3d::dkCmdBufSetScissors;
-use crate::deko3d::dkCmdBufSetStencil;
-use crate::deko3d::dkCmdBufSetViewports;
 use crate::deko3d::dkColorWriteStateDefaults;
 use crate::deko3d::dkDepthStencilStateDefaults;
 use crate::deko3d::ffi::DkBarrier;
@@ -71,8 +42,37 @@ use crate::deko3d::ffi::DkInvalidateFlags_Image;
 use crate::deko3d::ffi::DkStage;
 use crate::deko3d::ffi::dkCmdBufAddMemory;
 use crate::deko3d::ffi::dkCmdBufBarrier;
+use crate::deko3d::ffi::dkCmdBufBindBlendStates;
+use crate::deko3d::ffi::dkCmdBufBindColorState;
+use crate::deko3d::ffi::dkCmdBufBindColorWriteState;
+use crate::deko3d::ffi::dkCmdBufBindDepthStencilState;
+use crate::deko3d::ffi::dkCmdBufBindIdxBuffer;
+use crate::deko3d::ffi::dkCmdBufBindMultisampleState;
+use crate::deko3d::ffi::dkCmdBufBindRasterizerState;
+use crate::deko3d::ffi::dkCmdBufBindRenderTargets;
+use crate::deko3d::ffi::dkCmdBufBindShaders;
+use crate::deko3d::ffi::dkCmdBufBindVtxAttribState;
+use crate::deko3d::ffi::dkCmdBufBindVtxBufferState;
+use crate::deko3d::ffi::dkCmdBufClear;
+use crate::deko3d::ffi::dkCmdBufClearDepthStencil;
+use crate::deko3d::ffi::dkCmdBufCopyBuffer;
+use crate::deko3d::ffi::dkCmdBufCopyImage;
+use crate::deko3d::ffi::dkCmdBufDispatchCompute;
+use crate::deko3d::ffi::dkCmdBufDispatchComputeIndirect;
+use crate::deko3d::ffi::dkCmdBufDraw;
+use crate::deko3d::ffi::dkCmdBufDrawIndexed;
+use crate::deko3d::ffi::dkCmdBufDrawIndexedIndirect;
+use crate::deko3d::ffi::dkCmdBufDrawIndirect;
 use crate::deko3d::ffi::dkCmdBufFinishList;
 use crate::deko3d::ffi::dkCmdBufPushConstants;
+use crate::deko3d::ffi::dkCmdBufResolveImage;
+use crate::deko3d::ffi::dkCmdBufSetBlendConst;
+use crate::deko3d::ffi::dkCmdBufSetDepthBias;
+use crate::deko3d::ffi::dkCmdBufSetPrimitiveRestart;
+use crate::deko3d::ffi::dkCmdBufSetSampleMask;
+use crate::deko3d::ffi::dkCmdBufSetScissors;
+use crate::deko3d::ffi::dkCmdBufSetStencil;
+use crate::deko3d::ffi::dkCmdBufSetViewports;
 use crate::deko3d::ffi::dkMemBlockDestroy;
 use crate::deko3d::inline::dkCmdBufBindUniformBuffer;
 use crate::deko3d::pipeline::BindGroup;
@@ -83,6 +83,64 @@ use crate::deko3d::pipeline::PUSH_CONSTANT_OFFSET;
 use crate::deko3d::pipeline::PUSH_CONSTANT_SIZE;
 use crate::deko3d::pipeline::PipelineLayout;
 use crate::deko3d::pipeline::RenderPipeline;
+
+impl CommandEncoder {
+    fn dummy_target_view(&mut self, width: u32, height: u32) -> DeviceResult<DkImageView> {
+        if let Some(dummy) = self.dummy_rt.as_ref()
+            && dummy.width >= width
+            && dummy.height >= height
+        {
+            return Ok(dummy.view);
+        }
+        use crate::deko3d::ffi::DK_MEMBLOCK_ALIGNMENT;
+        use crate::deko3d::ffi::DkImage;
+        use crate::deko3d::ffi::DkImageFlags_UsageRender;
+        use crate::deko3d::ffi::DkImageFormat;
+        use crate::deko3d::ffi::DkImageLayout;
+        use crate::deko3d::ffi::DkImageLayoutMaker;
+        use crate::deko3d::ffi::DkMemBlockFlags_GpuCached;
+        use crate::deko3d::ffi::DkMemBlockFlags_Image;
+        use crate::deko3d::ffi::dkImageInitialize;
+        use crate::deko3d::ffi::dkImageLayoutGetAlignment;
+        use crate::deko3d::ffi::dkImageLayoutGetSize;
+        use crate::deko3d::ffi::dkImageLayoutInitialize;
+
+        let device = self.memory.device;
+        use crate::deko3d::inline::dkImageLayoutMakerDefaults;
+        use crate::deko3d::inline::dkImageViewDefaults;
+        use crate::deko3d::mem_block;
+
+        unsafe {
+            if let Some(old) = self.dummy_rt.take() {
+                dkMemBlockDestroy(old.memory);
+            }
+
+            let mut maker = core::mem::zeroed::<DkImageLayoutMaker>();
+            dkImageLayoutMakerDefaults(&mut maker, device);
+            maker.format = DkImageFormat::DkImageFormat_RGBA8_Unorm;
+            maker.flags = DkImageFlags_UsageRender;
+            maker.dimensions = [width.max(64), height.max(64), 1];
+            let mut layout = core::mem::zeroed::<DkImageLayout>();
+            dkImageLayoutInitialize(&mut layout, &maker);
+            let alignment = (dkImageLayoutGetAlignment(&layout) as u64).max(DK_MEMBLOCK_ALIGNMENT as u64);
+            let size = u32::try_from(align_up(dkImageLayoutGetSize(&layout), alignment))
+                .map_err(|_| hal::DeviceError::OutOfMemory)?;
+            let memory = mem_block(device, size, DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image)
+                .ok_or(hal::DeviceError::OutOfMemory)?;
+            let mut image = core::mem::zeroed::<DkImage>();
+            dkImageInitialize(&mut image, &layout, memory, 0);
+            let mut view = core::mem::zeroed::<DkImageView>();
+            dkImageViewDefaults(&mut view, &image);
+            self.dummy_rt = Some(crate::deko3d::command::DummyTarget {
+                memory,
+                view,
+                width: width.max(64),
+                height: height.max(64),
+            });
+            Ok(view)
+        }
+    }
+}
 
 // External constraint: wgpu-hal trait signatures include parameters that deko3d does not consume.
 #[allow(unused_variables)]
@@ -250,6 +308,11 @@ impl hal::CommandEncoder for CommandEncoder {
         &mut self,
         desc: &hal::RenderPassDescriptor<Resource, TextureView>,
     ) -> DeviceResult<()> {
+        let dummy = if desc.color_attachments.iter().any(Option::is_none) {
+            Some(self.dummy_target_view(desc.extent.width, desc.extent.height)?)
+        } else {
+            None
+        };
         let c = self.cmd();
         let views: Vec<Option<DkImageView>> = desc
             .color_attachments
@@ -266,14 +329,13 @@ impl hal::CommandEncoder for CommandEncoder {
             })
             .collect();
 
-        let filler = views
-            .iter()
-            .flatten()
-            .next()
-            .map_or(core::ptr::null(), core::ptr::from_ref);
         let colors: Vec<*const DkImageView> = views
             .iter()
-            .map(|v| v.as_ref().map_or(filler, core::ptr::from_ref))
+            .map(|v| match (v.as_ref(), dummy.as_ref()) {
+                (Some(view), _) => core::ptr::from_ref(view),
+                (None, Some(fallback)) => core::ptr::from_ref(fallback),
+                (None, None) => core::ptr::null(),
+            })
             .collect();
         self.state.resolves = desc
             .color_attachments
@@ -281,11 +343,7 @@ impl hal::CommandEncoder for CommandEncoder {
             .flatten()
             .filter_map(|a| Some((a.target.view.view, a.resolve_target.as_ref()?.view.view)))
             .collect();
-        let depth = desc.depth_stencil_attachment.as_ref().map(|d| {
-            let mut v = d.target.view.view;
-            v.dsSource = DkDsSource::DkDsSource_Depth;
-            v
-        });
+        let depth = desc.depth_stencil_attachment.as_ref().map(|d| d.target.view.view);
         unsafe {
             dkCmdBufBindRenderTargets(
                 c,
@@ -354,6 +412,7 @@ impl hal::CommandEncoder for CommandEncoder {
                     let mut ds = core::mem::zeroed::<DkDepthStencilState>();
                     dkDepthStencilStateDefaults(&mut ds);
                     ds.set_depthWriteEnable(clear_depth as u32);
+                    ds.set_stencilTestEnable(clear_stencil as u32);
                     dkCmdBufBindDepthStencilState(c, &ds);
                     let (z, s) = d.clear_value;
                     dkCmdBufClearDepthStencil(c, clear_depth, z, if clear_stencil { 0xff } else { 0 }, s as u8);

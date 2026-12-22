@@ -22,7 +22,6 @@ impl Layer {
             start_ms: 0,
             restart_ms: 0,
             end_ms: 0,
-
             pan: 256,
             pitch: 256,
             volume_current: 256,

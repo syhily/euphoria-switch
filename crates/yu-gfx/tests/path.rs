@@ -1,5 +1,13 @@
 use yu_gfx::layer::LayerId;
-use yu_gfx::path::*;
+use yu_gfx::path::PATH_INTERN_LIMIT;
+use yu_gfx::path::PathInterner;
+use yu_gfx::path::depth;
+use yu_gfx::path::is_root;
+use yu_gfx::path::leaf;
+use yu_gfx::path::normalize;
+use yu_gfx::path::normalize_into;
+use yu_gfx::path::parent;
+use yu_gfx::path::space_error;
 use yu_test_support::evidence;
 use yu_test_support::repo_str;
 

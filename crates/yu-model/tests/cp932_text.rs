@@ -1,4 +1,6 @@
-use yu_model::cp932_text::*;
+use yu_model::cp932_text::char_count;
+use yu_model::cp932_text::slice_chars;
+use yu_model::cp932_text::spans;
 
 #[test]
 fn cp932_lead_bytes_are_two_byte_chars() {

@@ -1,23 +1,23 @@
 mod defer_force;
 mod defer_plan;
-use defer_force::sync_layers_and_force_materialize;
-use defer_plan::prepare_deferred_targets;
-
 mod offscreen_ops;
 mod phases;
+mod reads;
 mod screen_ops;
 mod texture_ops;
-pub(crate) use offscreen_ops::plan_offscreen_pass_ops;
-use phases::build_frame_phases;
-use screen_ops::plan_screen_pass_ops;
-use texture_ops::plan_texture_pass_ops;
 
-mod reads;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use defer_force::sync_layers_and_force_materialize;
+use defer_plan::prepare_deferred_targets;
+pub(crate) use offscreen_ops::plan_offscreen_pass_ops;
+use phases::build_frame_phases;
+pub(crate) use reads::plan_reads;
+use screen_ops::plan_screen_pass_ops;
+use texture_ops::plan_texture_pass_ops;
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
@@ -315,4 +315,3 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         phases,
     ))
 }
-pub(crate) use reads::plan_reads;

@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use yu_gfx::BlendMode;
-use yu_gfx::surface::kernels::*;
+use yu_gfx::surface::kernels::KernelBuild;
+use yu_gfx::surface::kernels::RowKernel;
 use yu_test_support::repo_str;
 
 type CellsByRow = BTreeMap<(i32, i32, i32), BTreeMap<i32, Vec<Vec<i32>>>>;

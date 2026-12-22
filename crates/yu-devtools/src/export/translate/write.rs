@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 pub(crate) use json_file::TranslateJsonRows;
+pub(crate) use json_file::write_translate_json;
 use yu_engine::Failure;
 use yu_engine::project::Project;
 use yu_format::json;
@@ -97,4 +98,3 @@ pub(crate) fn write_manifest(
     std::fs::write(out.join("manifest.json"), text)
         .map_err(|e| Failure::runtime(format!("failed to write manifest.json: {e}")))
 }
-pub(crate) use json_file::write_translate_json;

@@ -21,7 +21,6 @@ struct GpuDraw {
     y: i32,
     w: u32,
     h: u32,
-
     ax: u32,
     ay: u32,
     blend: u32,
@@ -61,7 +60,6 @@ pub(crate) struct TextGpuRenderer {
 }
 
 pub(super) const TEXT_GPU_BUDGET_BYTES: usize = 128 * 1024 * 1024;
-
 pub(super) const TEXT_GPU_MAX_ENTRIES: usize = 32;
 
 impl TextGpuRenderer {

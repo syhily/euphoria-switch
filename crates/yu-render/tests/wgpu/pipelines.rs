@@ -1,6 +1,8 @@
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;
-use yu_render::wgpu::pipelines::*;
+use yu_render::wgpu::pipelines::FilterKind;
+use yu_render::wgpu::pipelines::blend_state;
+use yu_render::wgpu::pipelines::src_mode;
 use yu_test_support::evidence;
 
 #[test]

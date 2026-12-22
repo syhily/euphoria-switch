@@ -1,4 +1,5 @@
-use yu_font::cp932::*;
+use yu_font::cp932::decode;
+use yu_font::cp932::decode_char;
 
 #[test]
 fn decodes_full_and_half_width() {

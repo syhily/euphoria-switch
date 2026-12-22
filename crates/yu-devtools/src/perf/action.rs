@@ -2,13 +2,13 @@ use std::time::Instant;
 
 use yu_engine::engine::Engine;
 
-use super::exec::take_audit;
-use super::options::Options;
-use super::plan::Action;
-use super::plan::StepDef;
-use super::result::ScenarioResult;
-use super::stats::StepStats;
+use crate::perf::exec::take_audit;
+use crate::perf::options::Options;
+use crate::perf::plan::Action;
+use crate::perf::plan::StepDef;
+use crate::perf::result::ScenarioResult;
 use crate::perf::result::SlowObservation;
+use crate::perf::stats::StepStats;
 
 pub(super) fn tick_sample(engine: &mut Engine, stats: &mut StepStats, result: &mut ScenarioResult) {
     let wall = Instant::now();
@@ -111,7 +111,7 @@ pub(super) fn run_action(engine: &mut Engine, def: &StepDef, result: &mut Scenar
             );
             result.audits.push(audit);
         }
-        action => super::timed_action::run_timed_action(engine, def, result, opts, action),
+        action => crate::perf::timed_action::run_timed_action(engine, def, result, opts, action),
     }
 }
 

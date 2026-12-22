@@ -11,8 +11,8 @@ use yu_gfx::op::ImageOp;
 use yu_gfx::op::Op;
 use yu_gfx::op::OpStatus;
 use yu_gfx::pass::PassTarget;
+use yu_gfx::state::GfxState;
 use yu_gfx::state::config::GfxConfig;
-use yu_gfx::state::*;
 use yu_gfx::table::ParamTable;
 use yu_model::tables::YscmTable;
 

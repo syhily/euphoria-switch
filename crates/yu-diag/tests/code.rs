@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use yu_diag::code::*;
+use yu_diag::code::ALL_CODES;
 
 #[test]
 fn codes_are_unique() {

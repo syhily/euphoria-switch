@@ -10,6 +10,7 @@ use yu_gfx::error::code;
 use crate::core::RenderReport;
 use crate::core::Surface;
 use crate::core::text::LayerComposeInput;
+pub(super) use crate::core::text::text_images_for_draws;
 use crate::soft::render::Snapshots;
 use crate::soft::render::copy::compose_group;
 use crate::soft::render::lifecycle::RenderState;
@@ -92,7 +93,7 @@ pub(super) fn layer_image_shared(
     id: &LayerId,
     st: &mut RenderState,
     fallback: Option<&TextureRef>,
-) -> Result<super::SharedSourceImage, String> {
+) -> Result<crate::soft::render::SharedSourceImage, String> {
     let layer = frame.layers.iter().find(|layer| &layer.id == id);
     let replaced = matches!(
         (layer, fallback),
@@ -109,7 +110,7 @@ pub(super) fn layer_image_shared(
             None => true,
         };
         if provenance_ok {
-            return Ok(super::SharedSourceImage::Texture(Rc::clone(texture)));
+            return Ok(crate::soft::render::SharedSourceImage::Texture(Rc::clone(texture)));
         }
     }
     let texture = match (layer, fallback) {
@@ -121,25 +122,27 @@ pub(super) fn layer_image_shared(
     match texture {
         TextureRef::Asset(key) => textures
             .resolve_shared(key)
-            .map(super::SharedSourceImage::Texture)
+            .map(crate::soft::render::SharedSourceImage::Texture)
             .map_err(|diag| diag.code.to_string()),
         TextureRef::Movie { asset, frame } => textures
             .resolve_movie_shared(asset, *frame)
-            .map(super::SharedSourceImage::Texture)
+            .map(crate::soft::render::SharedSourceImage::Texture)
             .map_err(|diag| diag.code.to_string()),
-        TextureRef::SolidBlack1x1 => Ok(super::SharedSourceImage::Texture(Rc::new(solid_fill_texture(
-            layer.map(|l| l.as_ref()),
-        )))),
+        TextureRef::SolidBlack1x1 => Ok(crate::soft::render::SharedSourceImage::Texture(Rc::new(
+            solid_fill_texture(layer.map(|l| l.as_ref())),
+        ))),
         TextureRef::Snapshot(copy_id) => snapshots
             .get(copy_id)
-            .map(|surface| super::SharedSourceImage::Surface(std::sync::Arc::clone(surface.resolve())))
+            .map(|surface| crate::soft::render::SharedSourceImage::Surface(std::sync::Arc::clone(surface.resolve())))
             .ok_or_else(|| code::COPY_SNAPSHOT_MISSING.to_string()),
         TextureRef::Offscreen(group) => {
             if let Some(surface) = st.offscreens.get(group) {
-                return Ok(super::SharedSourceImage::Surface(std::sync::Arc::clone(surface)));
+                return Ok(crate::soft::render::SharedSourceImage::Surface(std::sync::Arc::clone(
+                    surface,
+                )));
             }
             compose_group(textures, snapshots, frame, group, st)
-                .map(|surface| super::SharedSourceImage::Surface(std::sync::Arc::new(surface)))
+                .map(|surface| crate::soft::render::SharedSourceImage::Surface(std::sync::Arc::new(surface)))
         }
         TextureRef::None => Err("gfx.copy.source.texture_none".to_string()),
     }
@@ -277,8 +280,6 @@ pub(super) fn apply_layer_text(
         st.text_override_ids.insert(layer.id.clone());
     }
 }
-
-pub(super) use crate::core::text::text_images_for_draws;
 
 pub(super) fn merge_text_stats(report: &mut RenderReport, stats: TextPaintStats) {
     report.text_draws += stats.draws;

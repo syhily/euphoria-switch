@@ -66,7 +66,6 @@ pub struct SaveState {
 }
 
 pub const MAX_DIAGS: usize = 8192;
-
 pub const MAX_SAVE_DNO: u32 = 1024;
 
 fn has_absolute_root(path: &Path) -> bool {

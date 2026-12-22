@@ -1,4 +1,6 @@
-use yu_vm::vm::*;
+use yu_vm::vm::ExecState;
+use yu_vm::vm::HostClock;
+use yu_vm::vm::take_skip_flag;
 
 #[test]
 fn exec_state_starts_with_one_frame() {

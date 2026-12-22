@@ -1,4 +1,6 @@
-use yu_format::save::yssfs::*;
+use yu_format::save::yssfs::LEN;
+use yu_format::save::yssfs::SAVE_PATH_TYPE_OFFSET;
+use yu_format::save::yssfs::save_path_type;
 
 fn file_with(value: u32) -> Vec<u8> {
     let mut bytes = vec![0u8; LEN];

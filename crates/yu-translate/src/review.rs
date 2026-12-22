@@ -3,15 +3,10 @@ mod contract;
 mod corpus;
 pub mod documents;
 pub mod git;
-pub(crate) use git::export_translation;
-pub(crate) use git::text as git_text;
-
 pub mod layout;
 pub mod model;
 mod progress;
 pub mod proposals;
-use proposals::Target;
-
 pub mod quality;
 mod render;
 pub mod server;
@@ -24,23 +19,26 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
+pub(crate) use git::export_translation;
+pub(crate) use git::text as git_text;
 pub use model::Rows;
 pub use model::field;
 pub use model::key;
 pub use model::parse_rows;
+use proposals::Target;
 pub(crate) use quality::issues;
 use sha2::Digest;
 use sha2::Sha256;
 pub use storage::serialize;
 pub use storage::write;
 
+use crate::cli::REVIEW_HELP;
+
 pub const SCENES: &str = "localization/translate/scenes";
 pub const AUX: [&str; 2] = [
     "localization/translate/choices/choices.jsonl",
     "localization/translate/literals/literals.jsonl",
 ];
-use crate::cli::REVIEW_HELP;
-
 #[derive(Clone)]
 pub struct Options {
     project: PathBuf,
@@ -74,9 +72,7 @@ impl Options {
             offline: false,
             browser: true,
             pr: None,
-
             target: Target::Local,
-
             partial_contracts: None,
             route: None,
         }

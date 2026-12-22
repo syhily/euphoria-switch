@@ -65,9 +65,7 @@ pub(super) fn decode_opus(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
         samples,
         channels: channels as u16,
         bits: 16,
-
         sample_rate: 48_000,
-
         codec: Codec::Ogg,
     })
 }

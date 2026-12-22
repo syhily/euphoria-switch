@@ -1,3 +1,28 @@
+use crate::matrix::Change::Paint;
+use crate::matrix::Step;
+use crate::matrix::Step::Alpha;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::Child;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::DropGroup;
+use crate::matrix::Step::End;
+use crate::matrix::Step::FreezePicture;
+use crate::matrix::Step::GroupAlpha;
+use crate::matrix::Step::GroupCopy;
+use crate::matrix::Step::Mode;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::NestedImage;
+use crate::matrix::Step::Picture;
+use crate::matrix::Step::PlaceGroup;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::ScreenCopy;
+use crate::matrix::Step::ScreenTile;
+use crate::matrix::Step::Tint;
+use crate::matrix::legal_steps::legal;
+use crate::matrix::rng::Rng;
+use crate::matrix::rng::consume_source;
+use crate::matrix::runner::Runner;
+
 pub(super) fn exact_row(
     mode: i64,
     alpha: i64,
@@ -51,31 +76,6 @@ impl ExactMaskStream {
         self.0.blend_row(dst, src, mask);
     }
 }
-
-use crate::matrix::Change::Paint;
-use crate::matrix::Step;
-use crate::matrix::Step::Alpha;
-use crate::matrix::Step::Canvas;
-use crate::matrix::Step::Child;
-use crate::matrix::Step::Create;
-use crate::matrix::Step::DropGroup;
-use crate::matrix::Step::End;
-use crate::matrix::Step::FreezePicture;
-use crate::matrix::Step::GroupAlpha;
-use crate::matrix::Step::GroupCopy;
-use crate::matrix::Step::Mode;
-use crate::matrix::Step::Modify;
-use crate::matrix::Step::NestedImage;
-use crate::matrix::Step::Picture;
-use crate::matrix::Step::PlaceGroup;
-use crate::matrix::Step::Render;
-use crate::matrix::Step::ScreenCopy;
-use crate::matrix::Step::ScreenTile;
-use crate::matrix::Step::Tint;
-use crate::matrix::legal_steps::legal;
-use crate::matrix::rng::Rng;
-use crate::matrix::rng::consume_source;
-use crate::matrix::runner::Runner;
 
 const MODES: [i64; 7] = [1, 2, 3, 5, 6, 7, 9];
 

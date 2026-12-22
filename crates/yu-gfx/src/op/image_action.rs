@@ -13,11 +13,8 @@ pub enum ImageAction {
     Trim,
     Merge,
     Merge2,
-
     Reverse,
-
     Horizontal,
-
     Vertical,
     Other(&'static str),
 }

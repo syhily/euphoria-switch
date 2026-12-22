@@ -1,4 +1,5 @@
 mod output;
+mod pump;
 
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -16,6 +17,7 @@ pub struct AudioInner {
     pub slot: Slot,
     pub latency_ms: Arc<AtomicU32>,
     pub running: Arc<AtomicBool>,
+    pub suspended: Arc<AtomicBool>,
     pub mixer: Mutex<Option<JoinHandle<()>>>,
 }
 

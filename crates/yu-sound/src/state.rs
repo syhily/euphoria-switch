@@ -1,26 +1,24 @@
-mod layer;
-pub use layer::FileType;
-pub use layer::Layer;
-pub use layer::QueryField;
-
-mod prewarm;
-pub use load_file::LoadOutcome;
-pub use loading::SoundCommand;
-pub use prewarm::PrewarmedStream;
-pub use query::SoundMeta;
-pub use query::SoundSnapshot;
-
 mod advance;
 mod diagnostics;
+mod layer;
 mod load_file;
 mod loading;
 mod movie_audio;
 mod prefetch;
+mod prewarm;
 mod query;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+pub use layer::FileType;
+pub use layer::Layer;
+pub use layer::QueryField;
+pub use load_file::LoadOutcome;
+pub use loading::SoundCommand;
+pub use prewarm::PrewarmedStream;
+pub use query::SoundMeta;
+pub use query::SoundSnapshot;
 use yu_diag::Diag;
 
 use crate::decode::Pcm;
@@ -32,38 +30,24 @@ use crate::stream::StreamCounters;
 pub struct SoundState {
     pub(super) layers: BTreeMap<Vec<u8>, Layer>,
     pub(super) loader: Box<dyn SoundLoader>,
-
     pub(super) prewarmed_streams: BTreeMap<Vec<u8>, Stream>,
     pub(super) prewarm_hits: u64,
-
     pub(super) pcm_cache: BTreeMap<Vec<u8>, std::sync::Arc<Pcm>>,
     pub(super) pcm_cache_bytes: usize,
-
     pub(super) resolve_cache: BTreeMap<Vec<u8>, Option<Vec<u8>>>,
-
     pub(super) resolve_cache_hits: u64,
-
     pub(super) clock_ms: i64,
-
     pub(super) external_clock: bool,
     pub(super) async_decode: bool,
     pub(super) diags: Vec<Diag>,
     pub(super) frame: u64,
-
     pub(super) stream_counters: Arc<StreamCounters>,
-
     pub(crate) clipped_samples: std::sync::atomic::AtomicU64,
-
     pub(crate) rt_silence_samples: std::sync::atomic::AtomicU64,
-
     pub(crate) rt_miss_samples: std::sync::atomic::AtomicU64,
-
     pub(crate) movie: std::cell::RefCell<crate::movie::MovieAudio>,
-
     pub(super) full_decodes: u64,
-
     pub(super) tick_decode_us: u64,
-
     pub(super) probe_opus: bool,
 }
 
@@ -118,6 +102,13 @@ impl SoundState {
     }
     pub(crate) fn layers_iter(&self) -> impl Iterator<Item = (&Vec<u8>, &Layer)> {
         self.layers.iter()
+    }
+
+    #[must_use]
+    pub fn has_active_audio(&self) -> bool {
+        self.layers.values().any(|layer| {
+            (!layer.container || layer.stream.borrow().is_some()) && layer.state.audible() && !layer.paused
+        }) || self.movie.borrow().is_playing()
     }
 }
 
@@ -185,29 +176,19 @@ pub const QUERY_FIELDS_IN_ORDER: [QueryField; 22] = [
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DecodeStats {
     pub full_decodes: u64,
-
     pub decode_us: u64,
-
     pub tick_decode_us: u64,
-
     pub decoded_frames: u64,
-
     pub seeks: u64,
     pub seek_us: u64,
-
     pub slow_seeks: u64,
-
     pub underruns: u64,
-
     pub decode_errors: u64,
 }
 
 const DIAG_CAP: usize = 4096;
-
 const PCM_CACHE_CAP: usize = 96 * 1024 * 1024;
-
 const RESOLVE_CACHE_CAP: usize = 4096;
-
 const PREWARMED_STREAM_CAP: usize = 8;
 
 fn reset_for_load(layer: &mut Layer) {

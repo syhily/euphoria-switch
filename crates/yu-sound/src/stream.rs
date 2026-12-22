@@ -1,3 +1,25 @@
+mod buffer;
+mod seek;
+mod window;
+
+use std::io::Cursor;
+use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
+
+use opus_pure::OggOpusReader;
+use opus_pure::OggPacket;
+use opus_pure::OpusDecoder;
+use opus_pure::OpusHead;
+use opus_pure::Trim;
+use yu_diag::Diag;
+
+use crate::decode::Codec;
+use crate::decode::Pcm;
+use crate::error;
+use crate::error::code;
+use crate::meta::AudioMeta;
+
 #[derive(Default)]
 pub(crate) struct StreamCountersSnapshot {
     pub(crate) decode_us: u64,
@@ -9,10 +31,6 @@ pub(crate) struct StreamCountersSnapshot {
     pub(crate) decode_errors: u64,
 }
 
-mod buffer;
-mod seek;
-mod window;
-
 pub struct Stream {
     pub(crate) name: Vec<u8>,
     pub(crate) channels: u16,
@@ -22,17 +40,13 @@ pub struct Stream {
     pub(crate) total_frames: u64,
     pub(crate) total_ms: i64,
     pub(crate) kind: Kind,
-
     pub(crate) window: Vec<i16>,
-
     pub(crate) window_read: usize,
     pub(crate) window_start: u64,
     pub(crate) eof: bool,
     pub(crate) pending_seek: Option<u64>,
     pub(crate) error: Option<Diag>,
-
     pub(crate) underrun_note: Option<String>,
-
     pub(crate) underrun_reported: bool,
     pub(crate) counters: Arc<StreamCounters>,
 }
@@ -162,24 +176,6 @@ impl Stream {
     }
 }
 
-use std::io::Cursor;
-use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::Ordering;
-
-use opus_pure::OggOpusReader;
-use opus_pure::OggPacket;
-use opus_pure::OpusDecoder;
-use opus_pure::OpusHead;
-use opus_pure::Trim;
-use yu_diag::Diag;
-
-use crate::decode::Codec;
-use crate::decode::Pcm;
-use crate::error::code;
-use crate::error::{self};
-use crate::meta::AudioMeta;
-
 pub const LEAD_MS: i64 = 1500;
 
 #[derive(Default)]
@@ -246,9 +242,7 @@ pub enum Kind {
         head: OpusHead,
         decoder: Box<OpusDecoder>,
         trim: Trim,
-
         packet: OggPacket,
-
         block: Vec<i16>,
     },
 

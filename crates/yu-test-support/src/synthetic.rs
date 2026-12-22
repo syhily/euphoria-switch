@@ -1,13 +1,12 @@
-pub const VERSION: u32 = 474;
-pub const SCRIPT_KEY: [u8; 4] = yu_format::key::SCRIPT_KEY;
 use std::path::Path;
 
 use yu_format::script::ystb::Segments;
 
+pub const VERSION: u32 = 474;
+pub const SCRIPT_KEY: [u8; 4] = yu_format::key::SCRIPT_KEY;
 const ENTRY_LABEL: &[u8] = b"SYSTEM_START";
 const SUB_LABEL: &[u8] = b"SUB";
 const SCRIPT_NAME: &[u8] = b"yst00000.ybn";
-
 const GOSUB: u8 = 0;
 const RETURN: u8 = 1;
 const IF: u8 = 3;

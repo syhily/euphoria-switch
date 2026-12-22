@@ -178,7 +178,6 @@ impl TextureStore {
     pub fn resolve_ref(&mut self, texture: &TextureRef) -> Result<&Texture, Diag> {
         match texture {
             TextureRef::Asset(key) => self.resolve(key),
-
             TextureRef::Movie { asset, frame } => self.resolve_movie(asset, *frame),
             TextureRef::SolidBlack1x1 => Ok(&self.solid),
             TextureRef::Offscreen(id) => Err(unimplemented(

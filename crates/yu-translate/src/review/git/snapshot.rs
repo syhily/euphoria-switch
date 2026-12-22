@@ -6,11 +6,11 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::ensure;
 
-use super::core::blobs;
-use super::core::bytes;
 use crate::review::Options;
 use crate::review::SCENES;
 use crate::review::documents;
+use crate::review::git::core::blobs;
+use crate::review::git::core::bytes;
 use crate::review::proposals;
 
 pub fn paths(opt: &Options, base: &str) -> Result<Vec<String>> {

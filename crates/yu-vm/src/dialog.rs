@@ -75,31 +75,18 @@ impl DialogIcon {
 #[derive(Clone, Debug, PartialEq)]
 pub struct DialogRequest {
     pub id: u64,
-
     pub task: String,
-
     pub caption: Vec<u8>,
-
     pub text: Vec<u8>,
-
     pub buttons: DialogButtons,
-
     pub default_button: u8,
-
     pub icon: DialogIcon,
-
     pub input: bool,
-
     pub input_limit: u32,
-
     pub default_input: Vec<u8>,
-
     pub let_target: Option<LValue>,
-
     pub letstr_target: Option<LValue>,
-
     pub ignored_params: Vec<String>,
-
     pub codec: yu_format::Codec,
 }
 

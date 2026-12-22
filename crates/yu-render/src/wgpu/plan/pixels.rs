@@ -232,8 +232,8 @@ pub(crate) fn apply_image(
         contents.remove(target);
         *chain_index.get_mut(target).expect("inserted above") = 0;
     }
-    super::pixel_op::apply_image_pixels(
-        &mut super::pixel_op::PixelOpEnv {
+    crate::wgpu::plan::pixel_op::apply_image_pixels(
+        &mut crate::wgpu::plan::pixel_op::PixelOpEnv {
             ctx,
             frame,
             layers,

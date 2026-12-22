@@ -29,9 +29,7 @@ use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
 
 const BOM: &[u8] = &[0xef, 0xbb, 0xbf];
-
 const AUTO_SAMPLE_BYTES: usize = 64 * 1024;
-
 const AUTO_SAMPLE_SCRIPTS: usize = 4;
 
 fn read_required(source: &dyn DataSource, path: &str, _origin: &[u8]) -> Result<Vec<u8>, Failure> {

@@ -1,4 +1,5 @@
-use yu_render::soft::imageop::*;
+use yu_render::soft::imageop::apply_horizontal;
+use yu_render::soft::imageop::apply_vertical;
 use yu_render::soft::texture::Texture;
 
 fn tex2x2() -> Texture {

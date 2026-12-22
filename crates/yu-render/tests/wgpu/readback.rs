@@ -1,5 +1,6 @@
 use yu_render::core::Surface;
-use yu_render::wgpu::readback::*;
+use yu_render::wgpu::readback::ReadbackCache;
+use yu_render::wgpu::readback::trim_bounds_with;
 
 #[test]
 fn row_layout_pads_to_256() {

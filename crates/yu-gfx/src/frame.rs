@@ -48,36 +48,22 @@ impl ColorSpace {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowState {
     pub number: u8,
-
     pub layer_set: Option<LayerId>,
-
     pub visible: bool,
-
     pub alpha: i16,
     pub x: i64,
     pub y: i64,
-
     pub size: Option<SizeU32>,
-
     pub z: i64,
-
     pub outer_size: Option<SizeU32>,
-
     pub display_no: i64,
-
     pub fullscreen: i64,
-
     pub fullscreen_button: i64,
-
     pub minimized: bool,
     pub minimize: i64,
-
     pub close_mode: i64,
-
     pub max_mode: i64,
-
     pub min_mode: i64,
-
     pub maximized: bool,
     pub resize_enabled: i64,
     pub menu_id: Vec<u8>,
@@ -213,21 +199,13 @@ fn snapshots_same(
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScreenSnapshot {
     pub layers: Vec<Rc<Layer>>,
-
     pub passes: Vec<Pass>,
-
     pub text_draws: std::sync::Arc<[TextDraw]>,
-
     pub text_revisions: BTreeMap<LayerId, u64>,
-
     pub text_layout: Option<TextLayoutFrame>,
-
     pub snapshot_textures: std::collections::BTreeSet<crate::layer::CopyId>,
-
     pub layer_ids: std::collections::BTreeSet<LayerId>,
-
     pub contract_key: u64,
-
     pub frame: u64,
 }
 

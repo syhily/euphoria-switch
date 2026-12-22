@@ -1,4 +1,6 @@
-use yu_format::json::*;
+use yu_format::json::parse;
+use yu_format::json::to_compact;
+use yu_format::json::to_pretty;
 
 #[test]
 fn parses_objects_arrays_and_escapes() {

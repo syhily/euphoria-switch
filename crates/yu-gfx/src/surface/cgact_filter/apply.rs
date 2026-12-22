@@ -1,12 +1,12 @@
-use super::CgactBlurKind;
-use super::CgactFilterOp;
-use super::CgactFilterOutput;
-use super::kernels::box_blur_rgba;
-use super::kernels::clamp_byte;
-use super::kernels::meido_channel;
-use super::kernels::mosaic_axis_blocks;
-use super::kernels::saido_bgr;
-use super::kernels::sepia_rgb;
+use crate::surface::cgact_filter::CgactBlurKind;
+use crate::surface::cgact_filter::CgactFilterOp;
+use crate::surface::cgact_filter::CgactFilterOutput;
+use crate::surface::cgact_filter::kernels::box_blur_rgba;
+use crate::surface::cgact_filter::kernels::clamp_byte;
+use crate::surface::cgact_filter::kernels::meido_channel;
+use crate::surface::cgact_filter::kernels::mosaic_axis_blocks;
+use crate::surface::cgact_filter::kernels::saido_bgr;
+use crate::surface::cgact_filter::kernels::sepia_rgb;
 
 struct FilterBounds {
     x0: i64,

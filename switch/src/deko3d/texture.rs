@@ -11,16 +11,12 @@ use crate::deko3d::shared::Shared;
 #[derive(Debug)]
 pub struct Texture {
     pub(crate) image: Box<DkImage>,
-
     pub(crate) mem_block: Option<DkMemBlock>,
     pub(crate) _shared: Option<Arc<Shared>>,
     pub(crate) format: wgt::TextureFormat,
     pub(crate) samples: u32,
-
     pub(crate) is_3d: bool,
-
     pub(crate) layers: u32,
-
     pub(crate) slot: Option<i32>,
 }
 
@@ -36,7 +32,6 @@ unsafe impl Sync for Texture {}
 #[derive(Debug)]
 pub struct TextureView {
     pub(crate) view: DkImageView,
-
     pub(crate) descriptor: Option<u32>,
     pub(crate) format: wgt::TextureFormat,
 }

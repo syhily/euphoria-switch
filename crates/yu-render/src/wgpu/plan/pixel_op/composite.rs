@@ -4,7 +4,6 @@ use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
-use super::PixelOpEnv;
 use crate::core::report::code_diag;
 use crate::wgpu::passes::AuxPipeline;
 use crate::wgpu::pipelines::CompositeBindParams;
@@ -16,6 +15,7 @@ use crate::wgpu::plan::image::materialize;
 use crate::wgpu::plan::image::merge_patch_rect;
 use crate::wgpu::plan::image::push_blit;
 use crate::wgpu::plan::image::resolve_target_base;
+use crate::wgpu::plan::pixel_op::PixelOpEnv;
 use crate::wgpu::surfaces::Content;
 
 pub(crate) fn apply_composite_op(

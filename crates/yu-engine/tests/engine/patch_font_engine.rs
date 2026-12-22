@@ -1,4 +1,7 @@
-use yu_engine::engine::*;
+use yu_engine::engine::CompatMode;
+use yu_engine::engine::EngineOptions;
+use yu_engine::engine::FontChoice;
+use yu_engine::engine::apply_patch_font;
 use yu_vfs::ChecksumPolicy;
 
 #[test]

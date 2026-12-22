@@ -13,23 +13,14 @@ pub struct MovieAudioStats {
 
 pub struct MovieAudio {
     ring: Vec<i16>,
-
     read: usize,
-
     len: usize,
-
     rate: u32,
-
     out_rate: u32,
-
     channels: u16,
-
     volume: i64,
-
     playing: bool,
-
     phase: f64,
-
     end_pts: Option<f64>,
     stats: MovieAudioStats,
 }
@@ -74,6 +65,11 @@ impl MovieAudio {
 
     pub fn set_playing(&mut self, playing: bool) {
         self.playing = playing;
+    }
+
+    #[must_use]
+    pub fn is_playing(&self) -> bool {
+        self.playing
     }
 
     pub fn push(&mut self, sample_rate: u32, channels: u16, samples: &[i16]) {

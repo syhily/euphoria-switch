@@ -1,15 +1,15 @@
 use yu_diag::Diag;
 use yu_gfx::BlendMode;
 
-use super::CommandPassEncodeCtx;
-use super::encode_command_pass;
-use super::exact_batch_item;
-use super::resolve_dst_texture;
-use super::resolve_view_in;
 use crate::wgpu::WgpuRenderer;
 use crate::wgpu::device;
 use crate::wgpu::passes;
 use crate::wgpu::passes::PlannedTarget;
+use crate::wgpu::render::encode::CommandPassEncodeCtx;
+use crate::wgpu::render::encode::encode_command_pass;
+use crate::wgpu::render::encode::exact_batch_item;
+use crate::wgpu::render::encode::resolve_dst_texture;
+use crate::wgpu::render::encode::resolve_view_in;
 
 impl WgpuRenderer {
     pub(crate) fn encode_planned_pass(

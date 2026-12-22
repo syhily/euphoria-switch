@@ -14,6 +14,8 @@ pub trait AudioOut {
     fn latency_ms(&self) -> u32 {
         0
     }
+
+    fn set_suspended(&mut self, _suspended: bool) {}
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,9 +53,7 @@ impl Backend {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lifecycle {
     Running,
-
     Finished,
-
     Exited { restart: bool },
 }
 
@@ -82,9 +82,7 @@ impl Lifecycle {
 pub enum FontChoice {
     #[default]
     Script,
-
     Family(String),
-
     HostFont(usize),
 }
 
@@ -92,9 +90,7 @@ pub enum FontChoice {
 pub enum CompatMode {
     #[default]
     Auto,
-
     Strict,
-
     Loose,
 }
 

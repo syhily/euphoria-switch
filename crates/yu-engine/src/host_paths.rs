@@ -4,18 +4,14 @@ use std::path::PathBuf;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HostPathOverrides {
     pub system_path: Option<PathBuf>,
-
     pub appdata_path: Option<PathBuf>,
-
     pub personal_path: Option<PathBuf>,
-
     pub project_path: Option<Vec<u8>>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PlatformHome {
     pub home: Option<PathBuf>,
-
     pub documents: Option<PathBuf>,
 }
 

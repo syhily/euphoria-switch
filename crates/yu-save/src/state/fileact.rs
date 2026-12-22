@@ -1,7 +1,6 @@
-use yu_model::event::Domain;
-
 mod delete;
 
+use yu_model::event::Domain;
 use yu_model::event::VmEvent;
 use yu_model::tables::YscmTable;
 use yu_model::value::Value;

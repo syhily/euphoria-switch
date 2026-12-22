@@ -1,4 +1,5 @@
-use yu_model::expr::*;
+use yu_model::expr::Evaluator;
+use yu_model::expr::VarAccess;
 use yu_model::value::Value;
 use yu_model::value::VarRef;
 

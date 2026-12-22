@@ -6,21 +6,15 @@ use std::path::PathBuf;
 use yu_format::key::crc32;
 
 const MAX_SAMPLE_BYTES: u64 = 4 * 1024 * 1024;
-
 const MAX_SAMPLES: usize = 4;
-
 const MAX_WINDOW_SIZE: u32 = 4096;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum KeySource {
     Explicit,
-
     RxYurisHeader,
-
     EditorVote,
-
     Default,
-
     ExeScan { path: PathBuf, text: String },
 
     V2Probe { label: &'static str },
@@ -82,7 +76,6 @@ impl ScriptKey {
 
 pub struct Sample {
     pub data: Vec<u8>,
-
     pub version: u32,
 }
 

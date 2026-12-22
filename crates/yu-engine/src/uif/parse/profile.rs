@@ -4,7 +4,6 @@ use yu_format::json::Value;
 use yu_format::text::TextRule;
 use yu_format::text::TextTransform;
 
-use super::font_manager::parse_font_manager;
 use crate::Failure;
 use crate::uif::ApiMask;
 use crate::uif::UIF_KEYS;
@@ -14,6 +13,7 @@ use crate::uif::api_mask::char_map_lenient;
 use crate::uif::api_mask::enabled;
 use crate::uif::api_mask::mask_applies;
 use crate::uif::api_mask::tunnel_from_mapping;
+use crate::uif::parse::font_manager::parse_font_manager;
 use crate::uif::parse::parse_api_mask;
 use crate::uif::parse::parse_custom_api_sets;
 use crate::uif::parse::parse_pairs;

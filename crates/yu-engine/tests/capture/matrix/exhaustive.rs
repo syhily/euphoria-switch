@@ -99,7 +99,9 @@ struct State {
 
 impl State {
     pub(super) fn bind(mut self, op: Name, a: usize, b: usize) -> Option<(Self, Step)> {
-        use Slot::*;
+        use Slot::Blank;
+        use Slot::Free;
+        use Slot::Ready;
 
         let slot = self.slots[a];
         let step = match op {

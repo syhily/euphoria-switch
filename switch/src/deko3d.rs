@@ -1,7 +1,110 @@
 #![allow(clippy::undocumented_unsafe_blocks)]
 
+mod adapter;
+mod buffer;
+mod command;
+mod conv;
+mod device;
+
+#[allow(
+    dead_code,
+    non_camel_case_types,
+    non_snake_case,
+    non_upper_case_globals,
+    unsafe_op_in_unsafe_fn,
+    unused_qualifications,
+    clippy::all
+)]
+pub mod ffi;
+
+#[allow(non_snake_case, unsafe_op_in_unsafe_fn, unused_qualifications)]
+pub mod inline;
+mod pipeline;
+mod queue;
+mod shared;
+mod stats;
+mod surface;
+mod texture;
+
+use core::ffi::c_void;
+use std::string::String;
+use std::vec::Vec;
+
+pub(crate) use adapter::Adapter;
+use adapter::FEATURES;
+use adapter::adapter_info;
+use adapter::capabilities;
+pub use buffer::Buffer;
+pub use command::CommandBuffer;
+pub use command::CommandEncoder;
+pub use device::Device;
+use ffi::DK_UNIFORM_BUF_MAX_SIZE;
+use ffi::DkBlendFactor;
+use ffi::DkBlendOp;
+use ffi::DkCmdBuf;
+use ffi::DkColorMask_RGBA;
+use ffi::DkColorWriteState;
+use ffi::DkCompareOp;
+use ffi::DkCopyBuf;
+use ffi::DkDepthStencilState;
+use ffi::DkDevice;
+use ffi::DkDsSource;
+use ffi::DkFace;
+use ffi::DkFilter;
+use ffi::DkFrontFace;
+use ffi::DkImageRect;
+use ffi::DkMemBlock;
+use ffi::DkMemBlockMaker;
+use ffi::DkMipFilter;
+use ffi::DkPolygonFlag_All;
+use ffi::DkPolygonMode;
+use ffi::DkResult;
+use ffi::DkSampler;
+use ffi::DkScissor;
+use ffi::DkShader;
+use ffi::DkStageFlag_Compute;
+use ffi::DkStageFlag_GraphicsMask;
+use ffi::DkStencilOp;
+use ffi::DkViewport;
+use ffi::DkVtxAttribSize;
+use ffi::DkVtxAttribType;
+use ffi::DkWrapMode;
+use inline::dkBlendStateDefaults;
+use inline::dkBlendStateSetFactors;
+use inline::dkBlendStateSetOps;
+use inline::dkCmdBufBindStorageBuffer;
+use inline::dkCmdBufBindVtxBuffer;
+use inline::dkCmdBufClearColorFloat;
+use inline::dkCmdBufClearColorSint;
+use inline::dkCmdBufClearColorUint;
+use inline::dkColorStateDefaults;
+use inline::dkColorStateSetBlendEnable;
+use inline::dkColorWriteStateDefaults;
+use inline::dkColorWriteStateSetMask;
+use inline::dkDepthStencilStateDefaults;
+use inline::dkImageViewDefaults;
+use inline::dkMemBlockMakerDefaults;
+use inline::dkMultisampleStateDefaults;
+use inline::dkRasterizerStateDefaults;
+use inline::dkSamplerDefaults;
+use parking_lot::Mutex;
+pub use pipeline::BindGroup;
+pub use pipeline::BindGroupLayout;
+pub use pipeline::ComputePipeline;
+pub use pipeline::PipelineLayout;
+pub use pipeline::RenderPipeline;
+pub use pipeline::Sampler;
+pub use pipeline::ShaderModule;
+pub use queue::Fence;
+pub use queue::Queue;
+pub(crate) use shared::Shared;
+pub use surface::Surface;
+pub use texture::Texture;
+pub use texture::TextureView;
 use wgpu_hal as hal;
 use wgpu_types as wgt;
+
+use crate::deko3d::ffi::dkMemBlockCreate;
 
 macro_rules! impl_dyn_resource {
     ($($type:ty),*) => {
@@ -17,59 +120,6 @@ macro_rules! impl_dyn_resource {
         )*
     };
 }
-use core::ffi::c_void;
-use std::string::String;
-use std::vec::Vec;
-
-use parking_lot::Mutex;
-
-mod adapter;
-mod buffer;
-mod command;
-mod conv;
-mod device;
-#[allow(
-    dead_code,
-    non_camel_case_types,
-    non_snake_case,
-    non_upper_case_globals,
-    unsafe_op_in_unsafe_fn,
-    unused_qualifications,
-    clippy::all
-)]
-pub mod ffi;
-#[allow(non_snake_case, unsafe_op_in_unsafe_fn, unused_qualifications)]
-pub mod inline;
-mod pipeline;
-mod queue;
-mod shared;
-mod stats;
-mod surface;
-mod texture;
-pub(crate) use adapter::Adapter;
-use adapter::FEATURES;
-use adapter::adapter_info;
-use adapter::capabilities;
-pub use buffer::Buffer;
-pub use command::CommandBuffer;
-pub use command::CommandEncoder;
-pub use device::Device;
-use ffi::*;
-use inline::*;
-pub use pipeline::BindGroup;
-pub use pipeline::BindGroupLayout;
-pub use pipeline::ComputePipeline;
-pub use pipeline::PipelineLayout;
-pub use pipeline::RenderPipeline;
-pub use pipeline::Sampler;
-pub use pipeline::ShaderModule;
-pub use queue::Fence;
-pub use queue::Queue;
-pub(crate) use shared::Shared;
-pub use surface::Surface;
-pub use texture::Texture;
-pub use texture::TextureView;
-
 #[cfg(target_os = "horizon")]
 #[link(name = "nx")]
 unsafe extern "C" {
@@ -83,14 +133,10 @@ unsafe fn nwindowGetDefault() -> *mut c_void {
 }
 
 const ZEROS_SIZE: u32 = 64 * 1024;
-
 const COMMAND_MEMORY_SIZE: u32 = 256 * 1024;
-
 const CODE_MEMORY_SIZE: u32 = 32 << 20;
-
 const MAX_IMAGES: u32 = 8192;
 const MAX_SAMPLERS: u32 = 2048;
-
 const DRIVER_UBO_SIZE: u32 = 256;
 
 pub(crate) fn align_up(value: u64, alignment: u64) -> u64 {
@@ -236,6 +282,7 @@ impl hal::Instance for Instance {
         Ok(Surface {
             window,
             swapchain: Mutex::new(None),
+            acquired_slot: Mutex::new(None),
         })
     }
     unsafe fn enumerate_adapters(&self, _surface_hint: Option<&Surface>) -> Vec<hal::ExposedAdapter<Api>> {

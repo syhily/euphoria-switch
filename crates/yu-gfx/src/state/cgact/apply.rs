@@ -1,8 +1,6 @@
 use yu_model::event::ArgValue;
 use yu_model::value::Value;
 
-use super::super::cg::image_action;
-use super::super::cg::selected_cgact_action;
 use crate::error;
 use crate::layer::EngineValue;
 use crate::layer::LayerId;
@@ -10,6 +8,8 @@ use crate::op::CopyKind;
 use crate::op::ImageAction;
 use crate::path;
 use crate::state::GfxState;
+use crate::state::cg::image_action;
+use crate::state::cg::selected_cgact_action;
 use crate::state::cgact::copy::CopyOffsetPair;
 use crate::state::cgact::transition::CgactTransitionBlend;
 use crate::state::query::active_params;

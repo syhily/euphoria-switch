@@ -1,4 +1,6 @@
-use yu_engine::engine::*;
+use yu_engine::engine::Backend;
+use yu_engine::engine::Engine;
+use yu_engine::engine::EngineOptions;
 use yu_engine::project::Project;
 use yu_test_support::evidence;
 

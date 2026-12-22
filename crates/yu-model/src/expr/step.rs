@@ -1,10 +1,5 @@
 use yu_diag::Boundary;
 
-use super::instr::malformed;
-use super::stack::binary_int;
-use super::stack::int_of;
-use super::stack::pop_val;
-use super::stack::underflow;
 use crate::code;
 use crate::diag;
 use crate::expr::RawInstr;
@@ -12,9 +7,14 @@ use crate::expr::Slot;
 use crate::expr::VarAccess;
 use crate::expr::decode::decode_string_literal_with;
 use crate::expr::evaluator::Evaluator;
+use crate::expr::instr::malformed;
 use crate::expr::instr::read_i64;
 use crate::expr::instr::var_of;
 use crate::expr::stack::binary;
+use crate::expr::stack::binary_int;
+use crate::expr::stack::int_of;
+use crate::expr::stack::pop_val;
+use crate::expr::stack::underflow;
 use crate::value::Value;
 
 impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {

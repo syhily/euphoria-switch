@@ -10,7 +10,6 @@ pub struct FrameReport {
     pub executed: u32,
     pub passes: u32,
     pub layers: u32,
-
     pub active_layers: u32,
     pub visible: u32,
     pub tick_ms: f64,
@@ -22,23 +21,14 @@ pub struct FrameReport {
     pub rendered: bool,
     pub ms: f64,
     pub drawable: bool,
-
     pub clock_ms: u32,
-
     pub lag_ms: u32,
-
     pub commands: u32,
-
     pub sound_decode_ms: f64,
-
     pub sound_stream_ms: f64,
-
     pub sound_decodes: u32,
-
     pub sound_stream_frames: u32,
-
     pub sound_underruns: u32,
-
     pub sound_seeks: u32,
     pub sound_slow_seeks: u32,
 }
@@ -68,25 +58,16 @@ pub struct FrameOpSummary {
     pub mask_ops: usize,
     pub copy_ops: usize,
     pub image_ops: usize,
-
     pub image_actions: Vec<(String, usize)>,
-
     pub image_log_len: usize,
     pub copy_log_len: usize,
     pub layer_nodes: usize,
-
     pub top_targets: Vec<(String, usize)>,
-
     pub screen_layers: Vec<String>,
-
     pub image_chain: Vec<String>,
-
     pub image_log_all: Vec<String>,
-
     pub copy_chain: Vec<String>,
-
     pub sprite_layers: Vec<String>,
-
     pub transition_chain: Vec<String>,
 }
 
@@ -105,13 +86,9 @@ pub struct WaitingTask {
 #[derive(Clone, Debug, Default)]
 pub struct DiagReport {
     pub frame: u64,
-
     pub waiting_tasks: Vec<WaitingTask>,
-
     pub unimplemented_cmds: Vec<(String, u64)>,
-
     pub script_errors: Vec<String>,
-
     pub diags: Vec<yu_diag::Diag>,
     pub sound_layers: usize,
     pub save_slots: usize,
@@ -120,7 +97,6 @@ pub struct DiagReport {
     pub load_calls: u64,
     pub saveend_calls: u64,
     pub fileact_calls: u64,
-
     pub sound_diags_dropped: u64,
 }
 
@@ -133,17 +109,11 @@ pub(crate) struct FrameDiagTotal {
 
 pub(in crate::engine) struct Probe {
     pub(in crate::engine) playing: bool,
-
     pub(in crate::engine) volume: i64,
-
     pub(in crate::engine) file: Option<Vec<u8>>,
-
     pub(in crate::engine) backend: &'static str,
-
     pub(in crate::engine) info: Option<yu_model::event::MovieAudioInfo>,
-
     pub(in crate::engine) samples: usize,
-
     pub(in crate::engine) written: Option<f64>,
 }
 

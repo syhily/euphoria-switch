@@ -1,4 +1,4 @@
-use yu_sound::path::*;
+use yu_sound::path::normalize;
 
 fn key(id: &[u8]) -> Vec<u8> {
     normalize(id).expect("id accepted").key

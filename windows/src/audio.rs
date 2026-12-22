@@ -5,7 +5,13 @@ use std::sync::atomic::AtomicU32;
 use std::sync::atomic::Ordering;
 
 use windows_sys::Win32::Foundation::CloseHandle;
-use windows_sys::Win32::Media::Audio::*;
+use windows_sys::Win32::Media::Audio::CALLBACK_EVENT;
+use windows_sys::Win32::Media::Audio::HWAVEOUT;
+use windows_sys::Win32::Media::Audio::WAVE_FORMAT_PCM;
+use windows_sys::Win32::Media::Audio::WAVE_MAPPER;
+use windows_sys::Win32::Media::Audio::WAVEFORMATEX;
+use windows_sys::Win32::Media::Audio::WAVEHDR;
+use windows_sys::Win32::Media::Audio::WHDR_DONE;
 use windows_sys::Win32::Media::MMSYSERR_NOERROR;
 use windows_sys::Win32::System::Threading::CreateEventW;
 use windows_sys::Win32::System::Threading::SetEvent;
@@ -340,7 +346,10 @@ impl Drop for WinAudio {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::BUFFER_MS;
+    use super::FRAMES_PER_BUFFER;
+    use super::TARGET_QUEUED_MS;
+    use super::queued_latency_ms;
 
     #[test]
     fn latency_tracks_queued_buffers() {

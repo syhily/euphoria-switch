@@ -10,8 +10,8 @@ use yu_diag::Diag;
 #[cfg(windows)]
 use crate::decode::Codec;
 use crate::decode::Pcm;
+use crate::error;
 use crate::error::code;
-use crate::error::{self};
 
 #[cfg(windows)]
 #[repr(C)]

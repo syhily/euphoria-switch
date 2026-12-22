@@ -1,7 +1,9 @@
 use std::path::Path;
 use std::path::PathBuf;
 
-use yu_engine::host_paths::*;
+use yu_engine::host_paths::HostPathOverrides;
+use yu_engine::host_paths::PlatformHome;
+use yu_engine::host_paths::resolve_host_paths;
 
 #[test]
 fn save_path_is_normalized_with_trailing_slash() {

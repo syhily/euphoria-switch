@@ -1,6 +1,10 @@
 use yu_gfx::SizeU32;
 use yu_gfx::surface::Texture;
-use yu_gfx::surface::scale::*;
+use yu_gfx::surface::scale::ScaleProfile;
+use yu_gfx::surface::scale::bilinear;
+use yu_gfx::surface::scale::bilinear_hundredths;
+use yu_gfx::surface::scale::bilinear_pixel;
+use yu_gfx::surface::scale::size4;
 use yu_test_support::evidence;
 use yu_test_support::repo_str;
 

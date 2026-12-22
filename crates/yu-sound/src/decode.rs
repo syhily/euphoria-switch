@@ -1,6 +1,3 @@
-use crate::meta::display;
-use crate::meta::wav_chunk;
-
 mod ogg;
 mod opus;
 mod wav;
@@ -9,8 +6,10 @@ use ogg::decode_ogg;
 use wav::decode_wav;
 use yu_diag::Diag;
 
+use crate::error;
 use crate::error::code;
-use crate::error::{self};
+use crate::meta::display;
+use crate::meta::wav_chunk;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Codec {

@@ -42,7 +42,15 @@ pub enum DirectExpr {
 
 impl DirectExpr {
     pub fn lower(code: &[ExprOp]) -> Option<Self> {
-        use ExprOp::*;
+        use ExprOp::Bin;
+        use ExprOp::ConstI32;
+        use ExprOp::LoadArr1;
+        use ExprOp::LoadArr2;
+        use ExprOp::LoadLc;
+        use ExprOp::LoadPint;
+        use ExprOp::LoadRint;
+        use ExprOp::LoadVar;
+        use ExprOp::Neg;
 
         match *code {
             [ConstI32(n @ 1..=16), op @ (LoadPint | LoadRint)] => Some(Self::Arg {

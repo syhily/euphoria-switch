@@ -6,7 +6,8 @@ use yu_gfx::TextDraw;
 use yu_gfx::TextImage;
 use yu_gfx::TextLayoutFrame;
 use yu_gfx::TextStyle;
-use yu_render::core::text::*;
+use yu_render::core::text::LayerComposeInput;
+use yu_render::core::text::TextComposer;
 use yu_render::core::texture::Texture;
 
 fn image_draw(x: i64, y: i64, tint: Option<u32>) -> TextDraw {

@@ -1,4 +1,6 @@
-use yu_host::pointer::*;
+use yu_host::pointer::CursorInput;
+use yu_host::pointer::CursorState;
+use yu_host::pointer::cursor_frame;
 use yu_model::input::InputSettings;
 use yu_test_support::evidence;
 use yu_test_support::evidence::get;

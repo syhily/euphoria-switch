@@ -32,7 +32,6 @@ pub struct SoundSnapshot {
     pub loop_setting: i64,
     pub loop_count: i64,
     pub volume: i64,
-
     pub effective_volume: i64,
     pub pan: i64,
     pub pitch: i64,

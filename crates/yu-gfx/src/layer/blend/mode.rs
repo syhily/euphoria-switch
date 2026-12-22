@@ -140,9 +140,7 @@ impl BlendMode {
         match self {
             Self::Normal => BlendConfidence::Likely,
             Self::Add | Self::Subtract => BlendConfidence::Confirmed,
-
             Self::Multiply | Self::Screen | Self::Lighten | Self::Darken | Self::Exclusion => BlendConfidence::Likely,
-
             Self::Divide
             | Self::Difference
             | Self::Overlay

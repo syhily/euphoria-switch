@@ -1,7 +1,18 @@
 use crate::matrix::Model;
 use crate::matrix::Step;
-use crate::matrix::Step::*;
-use crate::matrix::fixtures::*;
+use crate::matrix::Step::BitmapAtlas;
+use crate::matrix::Step::BitmapDraw;
+use crate::matrix::Step::BitmapEnd;
+use crate::matrix::Step::BitmapTint;
+use crate::matrix::Step::CellDraw;
+use crate::matrix::Step::CellTint;
+use crate::matrix::Step::ColdBitmapAtlas;
+use crate::matrix::Step::ColdCellCopy;
+use crate::matrix::Step::ColdFullCopy;
+use crate::matrix::fixtures::bitmap_fixture;
+use crate::matrix::fixtures::clamp_region;
+use crate::matrix::fixtures::decoded_bitmap_fixture;
+use crate::matrix::fixtures::reference_tint;
 
 impl Model {
     pub(super) fn execute_atlas_bitmap(&mut self, step: Step) -> Option<()> {

@@ -7,7 +7,15 @@ use crate::arg;
 use crate::call;
 use crate::matrix::NAMES;
 use crate::matrix::Step;
-use crate::matrix::Step::*;
+use crate::matrix::Step::AffinePicture;
+use crate::matrix::Step::Alpha;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::End;
+use crate::matrix::Step::GroupAlpha;
+use crate::matrix::Step::Mask;
+use crate::matrix::Step::Mode;
+use crate::matrix::Step::Show;
 
 pub(super) fn layer_event(
     table: &ParamTable,

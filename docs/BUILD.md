@@ -81,14 +81,14 @@ build and run on a host target (`cargo test --manifest-path switch/Cargo.toml --
    --bin euphoria-switch --release $BUILD_STD` (unsetting `YU_AOT_RS` afterwards). Output ELF:
    `target/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf`.
 5. **Package**:
-   - Before any build step, `build-switch.sh` computes the Switch NPDM `Version` bitfield
-     `(major << 26) | (minor << 20) | patch << 16` from `APP_VERSION` and writes it (as a hex string)
-     into `switch/application.json` `"version"` on the host so Docker sees the updated file.
+   - Inside the container, `build-switch.sh` computes the Switch NPDM `Version` bitfield
+     `(major << 26) | (minor << 20) | patch << 16` from `APP_VERSION` and writes a staged copy to
+     `target/nsp/application.json` without modifying `switch/application.json` in the repository.
    - `nacptool` writes `dist/switch/euphoria-switch.nacp` (title `euphoria HD`, author `CLOCKUP`,
      version `APP_VERSION` such as `2.0.0`, title ID `05E0F0A100000000`).
    - `elf2nso` and `npdmtool` populate `exefs/`; `localization/icon.jpg` becomes the control icon.
    - RomFS staging: `switch/shaders/` (`manifest.tsv` and `*.dksh`) → `shaders/`,
-     `LICENSE`/`NOTICE`/`licenses/` → `licenses/`, `localization/fonts/*.ttf` → `fonts/`,
+     `LICENSE`/`NOTICE`/`licenses/` → `licenses/`,
      `localization/assets/` → `game/resources/`, `localization/subtitles/` → `game/subtitles/`,
      `localization/sjis_ext.bin` → `game/sjis_ext.bin`, and packed `localization/translate/` →
      `game/translate.json` (via `pack-translation`).
@@ -149,5 +149,5 @@ Platform-specific pieces inside shared crates use Rust target cfg gating (the sa
   `tools/build/env-switch.sh`. The Switch host creates no SDL window (switch-sdl2 binds every SDL
   window to an EGL surface on `nwindowGetDefault()`, conflicting with the deko3d presentation surface).
   SDL is used for audio only; gamepad input (`switch/src/horizon/pad.rs`) and touch input
-  (`switch/src/horizon/touch.rs`) use libnx directly. Fonts are embedded via `include_bytes!`
-  on Horizon so startup does not read ~79 MiB of TTFs from RomFS into heap memory.
+  (`switch/src/horizon/touch.rs`) use libnx directly. Fonts are embedded via `include_bytes!` on Horizon
+  (and are not duplicated into `romfs/fonts/`) so startup does not read ~79 MiB of TTFs from RomFS into heap memory.

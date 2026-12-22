@@ -1,3 +1,6 @@
+pub use yu_gfx::ViewportRect;
+pub use yu_gfx::fit_viewport_rect;
+
 use crate::wgpu::GpuContext;
 
 const PRESENT_WGSL: &str = include_str!("shaders/present.wgsl");
@@ -369,6 +372,3 @@ pub struct PresentOverlay<'a> {
     pub bind_group: &'a wgpu::BindGroup,
     pub viewport: Option<(f32, f32, f32, f32)>,
 }
-
-pub use yu_gfx::ViewportRect;
-pub use yu_gfx::fit_viewport_rect;

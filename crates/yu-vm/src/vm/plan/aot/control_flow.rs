@@ -225,10 +225,10 @@ pub fn if_control_ends(ops: &[Op]) -> std::collections::BTreeMap<usize, usize> {
 }
 
 pub fn native_block(ops: &[Op], builder: &ScriptBuilder, rows: &[RowCopy], pc: usize) -> Vec<Statement> {
-    if let Some(stmt) = ops
-        .get(pc)
-        .and_then(|&op| super::rows::lower_loop_fill(op, builder).or_else(|| super::rows::lower_transfer_row(op)))
-    {
+    if let Some(stmt) = ops.get(pc).and_then(|&op| {
+        crate::vm::plan::aot::rows::lower_loop_fill(op, builder)
+            .or_else(|| crate::vm::plan::aot::rows::lower_transfer_row(op))
+    }) {
         return vec![stmt];
     }
     if let Some(head) = descending_rows(ops, &builder.exprs, rows, pc) {

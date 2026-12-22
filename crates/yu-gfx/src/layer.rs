@@ -23,51 +23,34 @@ pub use engine_value::EngineValue;
 pub use texture::CopyId;
 pub use texture::ImageFormat;
 pub use texture::TextureRef;
+pub use yu_model::event::MovieInfo;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer {
     pub id: LayerId,
-
     pub seq: u64,
-
     pub z: i64,
-
     pub alpha: i16,
     pub pending_alpha: i16,
     pub pending_alpha_dirty: bool,
-
     pub blend: BlendMode,
-
     pub visible: bool,
     pub pending_visible: bool,
     pub pending_visible_dirty: bool,
     pub kind: LayerKind,
     pub texture: TextureRef,
-
     pub display_rect: Option<CopyId>,
-
     pub fill: Option<[u8; 4]>,
-
     pub transform: Transform,
-
     pub mask: Option<LayerId>,
-
     pub transition: Option<Transition>,
-
     pub clip: Option<RectI>,
-
     pub tex: i64,
-
     pub alpha_aware: bool,
-
     pub movie: Option<MovieState>,
-
     pub status: LayerStatus,
-
     pub texture_status: LayerStatus,
-
     pub param_status: LayerStatus,
-
     pub extra: BTreeMap<std::rc::Rc<str>, EngineValue>,
 }
 
@@ -237,28 +220,22 @@ pub struct RectI {
     pub height: i64,
 }
 
-pub use yu_model::event::MovieInfo;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MovieOverlay {
     pub asset: Vec<u8>,
-
     pub rect: RectI,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubtitleOverlay {
     pub asset: Vec<u8>,
-
     pub rect: RectI,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MovieState {
     pub asset: Vec<u8>,
-
     pub info: MovieInfo,
-
     pub frame: u32,
 }
 

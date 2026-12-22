@@ -5,8 +5,8 @@ use yu_gfx::layer::LayerId;
 use yu_gfx::layer::SizeU32;
 use yu_gfx::layer::TextureRef;
 use yu_gfx::path;
+use yu_gfx::state::GfxState;
 use yu_gfx::state::frame::ProbeCache;
-use yu_gfx::state::*;
 
 use crate::support::add;
 use crate::support::screen_layer_ids;

@@ -224,7 +224,7 @@ impl VariableStore {
         self.write_clock = self.write_clock.wrapping_add(1);
         let seq = self.write_clock;
         let index = usize::from(r.id);
-        let slot = if index >= super::store::DENSE_CAP {
+        let slot = if index >= crate::value::store::DENSE_CAP {
             self.overflow.get_mut(&(r.space, r.id))
         } else {
             self.dense[dense_index(r.space)].get_mut(index).and_then(Option::as_mut)

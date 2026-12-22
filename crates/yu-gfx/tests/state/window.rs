@@ -1,6 +1,6 @@
 use yu_gfx::frame::Viewport;
+use yu_gfx::state::GfxState;
 use yu_gfx::state::config::GfxConfig;
-use yu_gfx::state::*;
 use yu_gfx::table::ParamTable;
 use yu_model::event::ArgValue;
 use yu_model::tables::YscmTable;

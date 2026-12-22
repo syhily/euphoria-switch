@@ -6,11 +6,8 @@ use crate::vm::frames::LoopFrame;
 pub struct ExecState {
     pub script_id: u32,
     pub pc: u32,
-
     pub base_a: u8,
-
     pub text_line: i64,
-
     pub next_voice: i64,
     #[allow(clippy::vec_box)]
     pub frames: Vec<Box<GosubFrame>>,

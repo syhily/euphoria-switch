@@ -22,12 +22,9 @@ pub(crate) const ARROW_SRC_W: u32 = yu_host::ARROW_SRC_W;
 pub(crate) const ARROW_SRC_H: u32 = yu_host::ARROW_SRC_H;
 pub(crate) const HAND_SRC_W: u32 = yu_host::HAND_SRC_W;
 pub(crate) const HAND_SRC_H: u32 = yu_host::HAND_SRC_H;
-
 pub(crate) const ARROW_ROW_BYTES: u32 = ARROW_SRC_W * 4;
 pub(crate) const HAND_ROW_BYTES: u32 = HAND_SRC_W * 4;
-
 pub(crate) const SHADER: &str = include_str!("../../crates/yu-render/src/wgpu/shaders/present.wgsl");
-
 const ARROW_PIXELS_RAW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/arrow.rgba"));
 const HAND_PIXELS_RAW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/hand.rgba"));
 pub(crate) const ARROW_PIXELS: &[u8] = ARROW_PIXELS_RAW;

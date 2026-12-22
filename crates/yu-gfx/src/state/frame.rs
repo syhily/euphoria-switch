@@ -59,11 +59,8 @@ pub enum FastCg {
 #[derive(Default)]
 pub struct ProbeCache<'a> {
     pub(super) root_order: Option<Rc<[LayerId]>>,
-
     pub(super) visible: rustc_hash::FxHashMap<&'a LayerId, bool>,
-
     pub(super) mask_base: rustc_hash::FxHashMap<&'a LayerId, Option<TextureRef>>,
-
     pub(super) mask_transform: rustc_hash::FxHashMap<&'a LayerId, MaskTransform>,
 }
 

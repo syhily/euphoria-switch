@@ -4,8 +4,8 @@ use yu_engine::engine::Engine;
 use yu_engine::engine::FrameOpSummary;
 use yu_engine::engine::FrameReport;
 
-use super::sample::RenderSample;
-use super::sample::TickSample;
+use crate::perf::sample::RenderSample;
+use crate::perf::sample::TickSample;
 
 pub struct SlowObservation<'p> {
     pub step: &'static str,
@@ -96,7 +96,6 @@ pub struct VmProfile {
     pub step: &'static str,
     pub total_ns: u64,
     pub rows: Vec<(String, u64, u64)>,
-
     pub sites: Vec<(String, u32, u32, u64)>,
 }
 
@@ -126,9 +125,7 @@ pub struct ScenarioResult {
     pub name: &'static str,
     pub steps: Vec<StepResult>,
     pub audits: Vec<Audit>,
-
     pub slow_frames: Vec<SlowFrame>,
-
     pub warm_frames: Vec<SlowFrame>,
     pub profiles: Vec<VmProfile>,
     pub native_profiles: Vec<(&'static str, yu_vm::vm::NativeProfile)>,
@@ -138,7 +135,6 @@ pub struct ScenarioResult {
     pub diags: BTreeMap<String, DiagAgg>,
     pub findings: Vec<Finding>,
     pub labels_missing: Vec<String>,
-
     pub times: Vec<(bool, f64)>,
     pub wall_s: f64,
 }

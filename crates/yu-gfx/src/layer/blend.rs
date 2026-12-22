@@ -6,13 +6,9 @@ pub use mode::BlendMode;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BlendConfidence {
     Confirmed,
-
     Likely,
-
     Unverified,
-
     Unimplemented,
-
     Unsupported,
 }
 
@@ -142,9 +138,7 @@ impl StageState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextureFactorRule {
     LayerAlphaBlack,
-
     Unset,
-
     OpaqueWhite,
 }
 

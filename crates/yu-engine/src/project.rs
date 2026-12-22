@@ -17,23 +17,14 @@ use crate::Failure;
 pub struct Project {
     pub(crate) root: PathBuf,
     pub(crate) aux_root: PathBuf,
-
     pub(crate) data_root: PathBuf,
-
     pub(crate) packs: PackSet,
-
     pub(crate) loose: Option<PathBuf>,
-
     pub(crate) resources: Option<PathBuf>,
-
     pub(crate) patch_root: Option<PathBuf>,
-
     pub(crate) source_order: SourceOrder,
-
     pub(crate) checksum_policy: ChecksumPolicy,
-
     pub(crate) overlay: yu_vfs::SharedMem,
-
     pub(crate) extra_overlay: Option<std::sync::Arc<dyn ProjectOverlaySource>>,
 }
 
@@ -104,6 +95,10 @@ impl Project {
         self.patch_root = root;
     }
 
+    pub fn set_loose_dir(&mut self, dir: Option<PathBuf>) {
+        self.loose = dir;
+    }
+
     pub fn set_extra_overlay_source(&mut self, source: Option<std::sync::Arc<dyn ProjectOverlaySource>>) {
         self.extra_overlay = source;
     }
@@ -122,9 +117,7 @@ impl Project {
 }
 
 pub const CODEC: Codec = Codec::Cp932;
-
 const YPF_MAGIC: [u8; 4] = *b"YPF\0";
-
 const CONTENT_MARKERS: &[&str] = &[
     "ysbin",
     "cg",
@@ -141,9 +134,7 @@ const CONTENT_MARKERS: &[&str] = &[
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PackSet {
     pub base: Vec<PathBuf>,
-
     pub updates: Vec<PathBuf>,
-
     pub skipped: Vec<PathBuf>,
 }
 
@@ -157,7 +148,6 @@ impl PackSet {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DataEntry {
     Packed(PackSet),
-
     Loose(PathBuf),
 }
 
@@ -187,7 +177,6 @@ impl DataEntry {
 pub enum SourceOrder {
     #[default]
     LooseFirst,
-
     PackFirst,
 }
 
@@ -206,11 +195,8 @@ pub struct DatasetInfo {
     pub kind: &'static str,
     pub path: PathBuf,
     pub bytes: u64,
-
     pub packs: usize,
-
     pub updates: usize,
-
     pub skipped: usize,
 }
 

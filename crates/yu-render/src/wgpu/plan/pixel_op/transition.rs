@@ -4,7 +4,6 @@ use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
-use super::PixelOpEnv;
 use crate::core::report::code_diag;
 use crate::wgpu::passes::AuxPipeline;
 use crate::wgpu::pipelines::AnchorTransitionParams;
@@ -12,6 +11,7 @@ use crate::wgpu::plan::image::SourceContext;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::image::materialize;
 use crate::wgpu::plan::image::resolve_target_base;
+use crate::wgpu::plan::pixel_op::PixelOpEnv;
 use crate::wgpu::surfaces::Content;
 
 pub(crate) fn apply_transition_ops(

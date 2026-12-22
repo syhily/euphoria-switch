@@ -1,6 +1,6 @@
 use yu_gfx::TextImage;
 use yu_gfx::surface::Texture;
-use yu_gfx::surface::glyph::*;
+use yu_gfx::surface::glyph::ImageGlyph;
 use yu_test_support::evidence;
 
 #[test]

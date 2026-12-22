@@ -28,15 +28,9 @@ pub use profile::YpfProfile;
 pub use source::YpfSource;
 
 pub const YPF_MAGIC: [u8; 4] = *b"YPF\0";
-
 pub const HEADER_LEN: usize = 0x20;
-
 pub const INDEX_START: usize = 0x20;
-
 pub const ENTRY_META_LEN: usize = 18;
-
 pub const MAX_ENTRY_COUNT: usize = 99_999;
-
 pub const MAX_INDEX_BYTES: usize = 256 * 1024 * 1024;
-
 pub(crate) const MAX_INFLATE_BYTES: usize = 64 * 1024 * 1024;

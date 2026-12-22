@@ -19,23 +19,15 @@ use crate::soft::texture::Texture;
 
 pub(crate) struct RenderState<'a> {
     pub(crate) offscreens: BTreeMap<LayerId, std::sync::Arc<Surface>>,
-
     pub(crate) diffusion_seed: &'a mut u32,
-
     pub(crate) texture_overrides: BTreeMap<LayerId, Rc<Texture>>,
-
     pub(crate) override_bases: BTreeMap<LayerId, TextureRef>,
-
     pub(crate) text_override_ids: BTreeSet<LayerId>,
-
     pub(crate) text_composed: BTreeSet<LayerId>,
     pub(crate) skipped: BTreeMap<(&'static str, String, String, String), u32>,
-
     pub(crate) failed_targets: BTreeSet<Vec<u8>>,
     pub(crate) report: RenderReport,
-
     pub(crate) text: &'a mut TextComposer,
-
     pub(crate) override_hash_memo: &'a mut std::collections::HashMap<usize, (std::rc::Weak<Texture>, u64)>,
 }
 

@@ -1,7 +1,8 @@
 use yu_gfx::layer::EngineValue;
 use yu_gfx::layer::SizeU32;
 use yu_gfx::op::ImageAction;
-use yu_gfx::state::*;
+use yu_gfx::state::paint_flag;
+use yu_gfx::state::region_covers_whole;
 use yu_test_support::evidence;
 use yu_test_support::evidence::children;
 use yu_test_support::evidence::get;

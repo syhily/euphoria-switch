@@ -1,7 +1,34 @@
 use std::mem::size_of;
 
-use euphoria_switch::deko3d::ffi::*;
-use euphoria_switch::deko3d::inline::*;
+use euphoria_switch::deko3d::ffi::DkBlendFactor;
+use euphoria_switch::deko3d::ffi::DkBlendOp;
+use euphoria_switch::deko3d::ffi::DkBlendState;
+use euphoria_switch::deko3d::ffi::DkColorState;
+use euphoria_switch::deko3d::ffi::DkColorWriteState;
+use euphoria_switch::deko3d::ffi::DkCompareOp;
+use euphoria_switch::deko3d::ffi::DkCoverageModulation;
+use euphoria_switch::deko3d::ffi::DkDepthStencilState;
+use euphoria_switch::deko3d::ffi::DkFace;
+use euphoria_switch::deko3d::ffi::DkFrontFace;
+use euphoria_switch::deko3d::ffi::DkLogicOp;
+use euphoria_switch::deko3d::ffi::DkMsMode;
+use euphoria_switch::deko3d::ffi::DkMultisampleState;
+use euphoria_switch::deko3d::ffi::DkPolygonMode;
+use euphoria_switch::deko3d::ffi::DkProvokingVertex;
+use euphoria_switch::deko3d::ffi::DkRasterizerState;
+use euphoria_switch::deko3d::ffi::DkStencilOp;
+use euphoria_switch::deko3d::inline::dkBlendStateDefaults;
+use euphoria_switch::deko3d::inline::dkBlendStateSetFactors;
+use euphoria_switch::deko3d::inline::dkBlendStateSetOps;
+use euphoria_switch::deko3d::inline::dkColorStateDefaults;
+use euphoria_switch::deko3d::inline::dkColorStateSetBlendEnable;
+use euphoria_switch::deko3d::inline::dkColorWriteStateDefaults;
+use euphoria_switch::deko3d::inline::dkColorWriteStateSetMask;
+use euphoria_switch::deko3d::inline::dkDepthStencilStateDefaults;
+use euphoria_switch::deko3d::inline::dkMultisampleStateDefaults;
+use euphoria_switch::deko3d::inline::dkNsToTimestamp;
+use euphoria_switch::deko3d::inline::dkRasterizerStateDefaults;
+use euphoria_switch::deko3d::inline::dkTimestampToNs;
 
 fn resulting_words<T>(fill: u8, apply: impl FnOnce(*mut T)) -> Vec<u32> {
     let mut bytes = vec![fill; size_of::<T>()];

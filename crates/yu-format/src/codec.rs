@@ -66,11 +66,8 @@ impl Codec {
     pub const fn is_lead(self, byte: u8) -> bool {
         match self {
             Codec::Cp932 => matches!(byte, 0x81..=0x9F | 0xE0..=0xFC),
-
             Codec::Gbk | Codec::Big5 | Codec::Cp949 => matches!(byte, 0x81..=0xfe),
-
             Codec::Cp1252 => false,
-
             Codec::Utf8 => matches!(byte, 0xc2..=0xf4),
         }
     }
@@ -82,7 +79,6 @@ impl Codec {
             Codec::Gbk => matches!(byte, 0x40..=0x7E | 0x80..=0xFE),
             Codec::Big5 => matches!(byte, 0x40..=0x7E | 0xA1..=0xFE),
             Codec::Cp949 => matches!(byte, 0x41..=0x5A | 0x61..=0x7A | 0x81..=0xFE),
-
             Codec::Cp1252 => false,
             Codec::Utf8 => matches!(byte, 0x80..=0xbf),
         }

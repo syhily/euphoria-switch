@@ -1,5 +1,6 @@
 use yu_test_support::evidence;
-use yu_vm::dialog::*;
+use yu_vm::dialog::DialogButtons;
+use yu_vm::dialog::DialogIcon;
 
 fn hex(text: &str) -> u32 {
     u32::from_str_radix(text.trim().trim_matches('"').trim_start_matches("0x"), 16).unwrap()

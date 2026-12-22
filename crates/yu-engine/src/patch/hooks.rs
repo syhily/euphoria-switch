@@ -9,7 +9,6 @@ use crate::project::Project;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HookFont {
     pub name: Option<String>,
-
     pub file: Option<String>,
 }
 

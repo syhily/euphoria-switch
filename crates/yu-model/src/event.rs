@@ -24,9 +24,7 @@ pub struct ArgValue {
     pub slot: u8,
     pub value: Value,
     pub reference: Option<VarRef>,
-
     pub offset: bool,
-
     pub compound: u8,
 }
 
@@ -55,9 +53,7 @@ impl ArgValue {
 #[derive(Clone, Debug, PartialEq)]
 pub struct DomainArg<'a> {
     pub name: std::borrow::Cow<'a, str>,
-
     pub slot: u8,
-
     pub value: &'a Value,
 }
 
@@ -140,9 +136,7 @@ pub trait SoundHost {
 #[derive(Clone, Debug, PartialEq)]
 pub struct VarSnapshot {
     pub ty: ElemType,
-
     pub dims: Vec<u32>,
-
     pub data: Vec<Value>,
 }
 
@@ -153,7 +147,6 @@ pub trait RegistryHost {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RegistryValue {
     String(Vec<u8>),
-
     Dword(u32),
 }
 
@@ -189,7 +182,6 @@ pub trait SaveHost {
 pub struct CapturedImage {
     pub width: u32,
     pub height: u32,
-
     pub rgba: Vec<u8>,
 }
 

@@ -1,4 +1,4 @@
-use yu_render::core::surface::*;
+use yu_render::core::surface::alloc_filled_rgba;
 
 #[test]
 fn filled_surface_matches_pixel_wise_construction() {

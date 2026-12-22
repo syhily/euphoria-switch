@@ -8,7 +8,6 @@ use yu_format::json::{self as json};
 
 pub const SCHEMA_V1: &str = "yuris-translate-1";
 pub const SCHEMA_V2: &str = "yuris-translate-2";
-
 pub const GROUPS: [&str; 3] = ["characters", "choices", "literals"];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

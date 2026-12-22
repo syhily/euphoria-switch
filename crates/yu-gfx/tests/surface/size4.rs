@@ -1,8 +1,11 @@
 use std::rc::Rc;
 
 use yu_gfx::SizeU32;
+use yu_gfx::surface::FrozenAsset;
+use yu_gfx::surface::FrozenSurface;
+use yu_gfx::surface::Texture;
+use yu_gfx::surface::scale;
 use yu_gfx::surface::scale::ScaleProfile;
-use yu_gfx::surface::*;
 
 #[test]
 fn size4_identity_copies_the_source_pixels() {

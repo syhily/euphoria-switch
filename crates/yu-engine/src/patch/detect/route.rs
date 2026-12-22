@@ -1,10 +1,10 @@
 use yu_format::Codec;
 
-use super::detect_utf8_by_script_literals;
 use crate::Failure;
 use crate::patch::PatchKind;
 use crate::patch::PatchProfile;
 use crate::patch::PatchSource;
+use crate::patch::detect::detect_utf8_by_script_literals;
 use crate::patch::hooks::attach_patch_font;
 use crate::patch::literals::attach_uif;
 use crate::patch::manifest::has_yuris_tools_signature;

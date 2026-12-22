@@ -22,7 +22,6 @@ use crate::stream::Stream;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoadOutcome {
     NotFound,
-
     Loaded,
 }
 

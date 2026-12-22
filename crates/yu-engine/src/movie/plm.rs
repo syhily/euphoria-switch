@@ -6,35 +6,20 @@ use yu_model::event::MovieGeometry;
 
 pub struct PlmMovieHost {
     pub(super) plm: Option<Plm>,
-
     pub(super) media: Option<(u32, u32)>,
-
     pub(super) frame_interval: f64,
-
     pub(super) playing: bool,
-
     pub(super) start_ms: Option<u64>,
-
     pub ended: bool,
-
     pub(super) volume: i64,
-
     pub(super) geometry: MovieGeometry,
-
     pub(super) rgba: Vec<u8>,
-
     pub(super) size: (u32, u32),
-
     pub(super) frame_time: Option<f64>,
-
     pub(super) has_audio: bool,
-
     pub(super) audio_rate: u32,
-
     pub(super) audio_time: f64,
-
     pub(super) audio_out: Vec<i16>,
-
     pub(super) audio_packets: u64,
 }
 

@@ -1,4 +1,20 @@
-use crate::deko3d::ffi::*;
+use crate::deko3d::ffi::DkBlendFactor;
+use crate::deko3d::ffi::DkBlendOp;
+use crate::deko3d::ffi::DkBlendState;
+use crate::deko3d::ffi::DkColorState;
+use crate::deko3d::ffi::DkColorWriteState;
+use crate::deko3d::ffi::DkCompareOp;
+use crate::deko3d::ffi::DkCoverageModulation;
+use crate::deko3d::ffi::DkDepthStencilState;
+use crate::deko3d::ffi::DkFace;
+use crate::deko3d::ffi::DkFrontFace;
+use crate::deko3d::ffi::DkLogicOp;
+use crate::deko3d::ffi::DkMsMode;
+use crate::deko3d::ffi::DkMultisampleState;
+use crate::deko3d::ffi::DkPolygonMode;
+use crate::deko3d::ffi::DkProvokingVertex;
+use crate::deko3d::ffi::DkRasterizerState;
+use crate::deko3d::ffi::DkStencilOp;
 
 /// # Safety
 /// `state` must be a non-null pointer to a valid, writable `DkRasterizerState`.

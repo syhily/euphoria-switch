@@ -1,10 +1,4 @@
 #[cfg(yu_aot)]
-use super::ABI;
-#[cfg(yu_aot)]
-use super::archive_slot;
-#[cfg(yu_aot)]
-use super::entries;
-#[cfg(yu_aot)]
 use crate::vm::ExecState;
 #[cfg(yu_aot)]
 use crate::vm::Vm;
@@ -17,9 +11,15 @@ use crate::vm::plan::RowCopy;
 #[cfg(yu_aot)]
 use crate::vm::plan::ScriptBuilder;
 #[cfg(yu_aot)]
+use crate::vm::plan::aot::ABI;
+#[cfg(yu_aot)]
 use crate::vm::plan::aot::Link;
 #[cfg(yu_aot)]
 use crate::vm::plan::aot::Native;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::archive_slot;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::entries;
 #[cfg(yu_aot)]
 use crate::vm::plan::aot::is_fragmented_loop;
 #[cfg(yu_aot)]

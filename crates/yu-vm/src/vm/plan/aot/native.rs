@@ -1,5 +1,3 @@
-#[cfg(yu_aot)]
-use super::RUNTIME;
 use crate::vm::ExecState;
 use crate::vm::HandlerKind;
 use crate::vm::Vm;
@@ -10,6 +8,8 @@ use crate::vm::plan::aot::Chain;
 use crate::vm::plan::aot::Dispatch;
 #[cfg(yu_aot)]
 use crate::vm::plan::aot::Flow;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::RUNTIME;
 #[cfg(yu_aot)]
 use crate::vm::plan::aot::Runtime;
 

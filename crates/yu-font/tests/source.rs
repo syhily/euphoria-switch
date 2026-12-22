@@ -1,7 +1,8 @@
 use yu_font::code;
 use yu_font::face::FaceOrigin;
 use yu_font::source::FontSource;
-use yu_font::source::*;
+use yu_font::source::normalize_name;
+use yu_font::source::parse_kern_format0;
 
 #[test]
 fn engine_font_name_folds_fullwidth_ascii() {

@@ -6,6 +6,7 @@ use yu_gfx::GfxState;
 use yu_gfx::LayerId;
 use yu_gfx::SizeU32;
 use yu_gfx::Viewport;
+use yu_gfx::table::ParamTable;
 use yu_model::value::Value;
 use yu_render::core::texture::decode_asset;
 use yu_render::soft::SoftRenderer;
@@ -96,8 +97,6 @@ fn store_for(png: &[u8]) -> TextureStore {
     source.insert(b"stand.png", png.to_vec()).unwrap();
     TextureStore::new(Box::new(source), Codec::Cp932, Vec::new())
 }
-
-use yu_gfx::table::ParamTable;
 
 #[test]
 fn first_render_without_preload_uses_png_alpha_channel_immediately() {

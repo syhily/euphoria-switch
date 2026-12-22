@@ -11,7 +11,19 @@ use windows_sys::Win32::UI::Shell::NIM_DELETE;
 use windows_sys::Win32::UI::Shell::NIM_MODIFY;
 use windows_sys::Win32::UI::Shell::NOTIFYICONDATAW;
 use windows_sys::Win32::UI::Shell::Shell_NotifyIconW;
-use windows_sys::Win32::UI::WindowsAndMessaging::*;
+use windows_sys::Win32::UI::WindowsAndMessaging::HICON;
+use windows_sys::Win32::UI::WindowsAndMessaging::HMENU;
+use windows_sys::Win32::UI::WindowsAndMessaging::IDI_APPLICATION;
+use windows_sys::Win32::UI::WindowsAndMessaging::MF_CHECKED;
+use windows_sys::Win32::UI::WindowsAndMessaging::MF_GRAYED;
+use windows_sys::Win32::UI::WindowsAndMessaging::MF_POPUP;
+use windows_sys::Win32::UI::WindowsAndMessaging::MF_SEPARATOR;
+use windows_sys::Win32::UI::WindowsAndMessaging::MF_STRING;
+use windows_sys::Win32::UI::WindowsAndMessaging::TPM_LEFTBUTTON;
+use windows_sys::Win32::UI::WindowsAndMessaging::TPM_NONOTIFY;
+use windows_sys::Win32::UI::WindowsAndMessaging::TPM_RETURNCMD;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_MOUSEMOVE;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_RBUTTONDOWN;
 
 pub const TRAY_CALLBACK_MSG: u32 = 0x040a;
 pub const TRAY_ICON_UID: u32 = 0x007b;
@@ -418,7 +430,14 @@ pub fn callback_kind_for_message(msg: u32) -> Option<TrayEventKind> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_CONTEXTMENU;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_LBUTTONDBLCLK;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_LBUTTONDOWN;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_LBUTTONUP;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_RBUTTONUP;
+
+    use super::TrayEventKind;
+    use super::callback_kind_for_message;
 
     #[test]
     fn tray_callbacks_cover_mouse_v4_and_keyboard() {

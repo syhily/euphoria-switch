@@ -1,12 +1,3 @@
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct PrefetchStats {
-    pub hits: u64,
-    pub dropped: u64,
-    pub errors: u64,
-    pub bytes: usize,
-    pub pending: usize,
-}
-
 use rustc_hash::FxHashSet;
 use yu_vfs::DataSource;
 
@@ -24,6 +15,15 @@ use crate::core::texture::code;
 use crate::core::texture::decode_asset;
 use crate::core::texture::source_has_alpha_channel;
 use crate::core::tuning::RenderTuning;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PrefetchStats {
+    pub hits: u64,
+    pub dropped: u64,
+    pub errors: u64,
+    pub bytes: usize,
+    pub pending: usize,
+}
 
 impl TextureStore {
     pub(crate) fn spawn_prefetch_worker(

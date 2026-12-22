@@ -1,3 +1,4 @@
+pub(crate) use crate::core::text::text_images_for_draws;
 use crate::wgpu::plan::fnv_bytes;
 use crate::wgpu::plan::fnv_mix;
 
@@ -68,5 +69,3 @@ pub(crate) fn text_signature(
     }
     hash
 }
-
-pub(crate) use crate::core::text::text_images_for_draws;

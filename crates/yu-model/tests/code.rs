@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use yu_model::code::*;
+use yu_model::code::ALL_CODES;
 
 #[test]
 fn codes_are_unique_and_namespaced() {

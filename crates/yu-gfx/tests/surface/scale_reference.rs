@@ -1,6 +1,9 @@
 use yu_gfx::SizeU32;
 use yu_gfx::surface::Texture;
-use yu_gfx::surface::scale::*;
+use yu_gfx::surface::scale::ScaleProfile;
+use yu_gfx::surface::scale::axis;
+use yu_gfx::surface::scale::bilinear_pixel;
+use yu_gfx::surface::scale::texel;
 
 pub(super) fn reference_nearest(src: &Texture, size: SizeU32, region: [i64; 4]) -> Vec<u8> {
     let [left, top, right, bottom] = region;

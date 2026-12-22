@@ -1,27 +1,16 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RenderTuning {
     pub prefetch: bool,
-
     pub prefetch_mb: usize,
-
     pub prefetch_window: usize,
-
     pub asset_cache_mb: usize,
-
     pub asset_name_fallback: bool,
-
     pub snapshot_defer: bool,
-
     pub text_base_cache: bool,
-
     pub text_gpu: bool,
-
     pub font_fallback: bool,
-
     pub pipeline_prewarm: bool,
-
     pub warm_upload_budget_us: u64,
-
     pub warm_upload_max_bytes: usize,
 }
 

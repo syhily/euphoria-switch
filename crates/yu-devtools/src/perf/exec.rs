@@ -5,15 +5,15 @@ use std::time::Instant;
 use yu_engine::engine::Engine;
 use yu_host::create_engine_at;
 
-use super::action::run_action;
-use super::checks::audits::evaluate_audits;
-use super::options::Options;
-use super::plan::Scenario;
-use super::result::Audit;
-use super::result::DiagAgg;
-use super::result::Level;
-use super::result::ScenarioResult;
-use super::result::display_label;
+use crate::perf::action::run_action;
+use crate::perf::checks::audits::evaluate_audits;
+use crate::perf::options::Options;
+use crate::perf::plan::Scenario;
+use crate::perf::result::Audit;
+use crate::perf::result::DiagAgg;
+use crate::perf::result::Level;
+use crate::perf::result::ScenarioResult;
+use crate::perf::result::display_label;
 
 pub(super) fn host_call(engine: &mut Engine, label: &[u8], result: &mut ScenarioResult) {
     let title = engine.script_running("scenario_start.txt");

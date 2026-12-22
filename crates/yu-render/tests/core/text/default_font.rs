@@ -1,4 +1,5 @@
-use yu_render::core::text::*;
+use yu_render::core::text::FaceKey;
+use yu_render::core::text::TextComposer;
 use yu_test_support::repo_bytes;
 
 use crate::text::fixtures::misans_composer;

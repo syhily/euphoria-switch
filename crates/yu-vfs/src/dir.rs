@@ -19,14 +19,12 @@ use crate::missing;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DirSkip {
     pub path: String,
-
     pub reason: &'static str,
 }
 
 pub struct DirSource {
     root: PathBuf,
     codec: Codec,
-
     files: HashMap<LookupKey, PathBuf>,
     tree: DirTree,
     skipped: Vec<DirSkip>,

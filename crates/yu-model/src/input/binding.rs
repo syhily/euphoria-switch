@@ -7,13 +7,9 @@ use crate::input::is_mouse_button;
 #[derive(Clone, Debug, Default)]
 pub struct InputBinding {
     pub(super) key_ids: BTreeMap<ButtonName, u16>,
-
     pub(super) count_ids: BTreeMap<ButtonName, u16>,
-
     pub(super) code_ids: rustc_hash::FxHashMap<u16, u16>,
-
     pub(super) key_code_by_id: Vec<Option<u16>>,
-
     pub(super) count_code_by_id: Vec<Option<u16>>,
 }
 

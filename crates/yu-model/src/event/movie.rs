@@ -6,13 +6,9 @@ use yu_diag::Diag;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MovieInfo {
     pub frames: u32,
-
     pub width: u32,
-
     pub height: u32,
-
     pub fps: u32,
-
     pub has_alpha: bool,
 }
 
@@ -29,11 +25,8 @@ pub struct NumberedCg<'a> {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MovieGeometry {
     pub x: f64,
-
     pub y: f64,
-
     pub sx: f64,
-
     pub sy: f64,
 }
 
@@ -47,7 +40,6 @@ pub struct MovieFrame<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MovieAudioInfo {
     pub sample_rate: u32,
-
     pub channels: u16,
 }
 

@@ -35,8 +35,6 @@ fn texel(src: &[u8], w: i64, h: i64, x: i64, y: i64) -> [u8; 4] {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BlurChannels {
     Rgb,
-
     Rgba,
-
     AlphaMask,
 }

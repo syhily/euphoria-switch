@@ -15,8 +15,11 @@ Nintendo's controller-pairing applet). Hardware polling is encapsulated in
 - `switch/src/horizon/touch.rs`: `hidInitializeTouchScreen` and `hidGetTouchScreenStates` (first active
   touch point).
 - `InputDevices::poll()` calls `appletMainLoop()` first each frame; when it returns `false` (e.g. HOME-menu
-  quit), `snapshot.quit` is `true`, `Display` emits `YuEvent::quit()` (kind `0`), sets `quit`, and the
-  main loop exits cleanly.
+  quit), `snapshot.quit` is `true`, `Display` sets `quit`, and the main loop exits cleanly.
+- A libnx `appletHook` (`switch/src/horizon/focus.rs`) tracks focus state (`OnFocusState` / `OnResume`).
+  While unfocused (`snapshot.suspended == true`), `Display` releases held pointer/scroll/touch state and
+  `app::run` suspends the engine (`set_host_suspended(true)`: releases held inputs, pauses SDL audio, stops
+  ticking and presenting) until focus returns, where the clock is reset and audio resumes.
 
 ## Input mapping chain
 
@@ -177,14 +180,14 @@ These use the game's own keyboard/button hotkeys (verified in `es_gamemain.yst` 
 returns `Some((x, y))` from `touches[0]` when the returned sample count is nonzero and `state.count > 0`,
 else `None`; `InputDevices::poll()` exposes it as `InputSnapshot.touch`. In `Display::poll_events`:
 
-- `map_coordinate` normalizes `x` and `y` against `self.viewport`, computed by `Viewport::new(width, height)`
-  (`switch/src/viewport.rs`) as `fit_viewport(1280, 720, game_width, game_height)`. `run` (`switch/src/app.rs`)
-  constructs `Display::new(1024, 768)`, so the letterbox viewport is `(x=160, y=0, width=960,
-  height=720)`, identical to the legacy C `{160, 0, 960, 720}` rectangle.
-- On finger down (`touch_down == false` → `true`): emits `YuEvent::cursor(nx, ny)` (kind `2`, moves cursor to
-  `nx * (width-1)`, `ny * (height-1)` in game coordinates) and `YuEvent::button(13, true)` (`button_names(13)`
-  = `["MOUSE_L"]`). Finger movement only updates the cursor; finger up emits `button(13, false)`.
-- Multi-touch tracks only the first reported finger (`touches[0]`); lifting that finger releases `MOUSE_L`.
+- Touch coordinates are mapped with `Viewport::screen_to_game` (`switch/src/viewport.rs`) against the
+  current `NxWindow::size()` letterbox rectangle (e.g. `(x=160, y=0, width=960, height=720)` on a 1280×720
+  screen for a 1024×768 game viewport) and the engine's current `engine.viewport()` size. Touches inside
+  the letterbox black bars return `None` and are ignored (they never clamp to the edge or click); a finger
+  starting in a black bar or dragging out into one releases `MOUSE_L` until lifted, preventing stuck clicks.
+- On finger down inside the content (`touch_down == false` → `true`): emits `YuEvent::cursor(gx, gy)` (kind `2`,
+  in game coordinates) and `YuEvent::button(13, true)` (`button_names(13)` = `["MOUSE_L"]`). Finger movement
+  updates the cursor; finger up or dragging onto black bars emits `button(13, false)`.
 
 ## Pointer artwork and hand cursor
 

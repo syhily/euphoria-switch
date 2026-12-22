@@ -97,7 +97,6 @@ impl WgpuRenderer {
             surfaces: LayerSurfaces::new(),
             text_uploads: plan::TextUploads::default(),
             source_text_uploads: plan::TextUploads::default(),
-
             backbuffer: None,
             backbuffer_gpu: None,
             screen_surface: Rc::new(RefCell::new(None)),

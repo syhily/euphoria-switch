@@ -168,13 +168,13 @@ impl YpfSource {
             tree.insert_file(&info.normalized, info.uncompressed_size as u64)?;
         }
 
-        let mut lookup_ci: HashMap<super::source::CiBytes, Option<usize>> = HashMap::new();
+        let mut lookup_ci: HashMap<crate::ypf::source::CiBytes, Option<usize>> = HashMap::new();
         for (idx, info) in entries.iter().enumerate() {
             let raw_key = info.normalized.as_bytes().to_ascii_lowercase();
-            match lookup_ci.get_mut(super::source::CiSlice::of(&raw_key)) {
+            match lookup_ci.get_mut(crate::ypf::source::CiSlice::of(&raw_key)) {
                 Some(slot) => *slot = None,
                 None => {
-                    lookup_ci.insert(super::source::CiBytes(raw_key), Some(idx));
+                    lookup_ci.insert(crate::ypf::source::CiBytes(raw_key), Some(idx));
                 }
             }
         }

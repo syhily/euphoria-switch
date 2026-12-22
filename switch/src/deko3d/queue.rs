@@ -82,18 +82,14 @@ impl hal::Queue for Queue {
         let mut guard = surface.swapchain.lock();
         let c = guard.as_mut().ok_or(hal::SurfaceError::Outdated)?;
         let slot = texture.slot.ok_or(hal::SurfaceError::Other("not a surface texture"))?;
-        let mut q = c._shared.lock_queue();
-        q.add(FLUSH_ENTRIES);
-        unsafe { dkQueuePresentImage(c.queue, c.dk, slot) };
-        q.add(FLUSH_ENTRIES);
-        let mut done = Box::new(unsafe { core::mem::zeroed::<DkFence>() });
-        unsafe { dkQueueSignalFence(c.queue, &mut *done, true) };
-        let before = c.last_frame.replace(done);
-        drop(q);
-        if let Some(mut before) = before {
-            let started = stats::ticks();
-            unsafe { dkFenceWait(&mut *before, -1) };
-            stats::FRAME_WAIT_TICKS.fetch_add(stats::ticks() - started, core::sync::atomic::Ordering::Relaxed);
+        {
+            let mut q = c._shared.lock_queue();
+            q.add(FLUSH_ENTRIES);
+            unsafe { dkQueuePresentImage(c.queue, c.dk, slot) };
+        }
+        let mut acquired_slot = surface.acquired_slot.lock();
+        if acquired_slot.as_ref() == Some(&slot) {
+            *acquired_slot = None;
         }
         stats::present();
         Ok(())

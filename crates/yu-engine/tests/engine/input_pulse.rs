@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
-use yu_engine::engine::*;
+use yu_engine::engine::expire_input_pulses;
+use yu_engine::engine::write_input_timeline;
 use yu_model::input::InputTimeline;
 
 #[test]

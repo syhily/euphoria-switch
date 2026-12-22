@@ -67,17 +67,14 @@ impl GlyphKeyCache {
 
 const ATLAS_PAGE: u32 = 1024;
 const ATLAS_BUDGET_BYTES: usize = 32 * 1024 * 1024;
-
 const ATLAS_IDLE_FRAMES: u64 = 120;
 
 pub(super) struct AtlasPage {
     texture: wgpu::Texture,
     pub(super) view: wgpu::TextureView,
-
     x: u32,
     y: u32,
     row_h: u32,
-
     generation: u64,
 }
 

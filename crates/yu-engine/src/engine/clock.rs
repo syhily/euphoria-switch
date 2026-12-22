@@ -8,15 +8,10 @@ use crate::engine::RenderedFrame;
 
 pub struct RealtimeClock {
     pub(super) last_tick: Instant,
-
     pub(super) elapsed_us: u64,
-
     pub last_ms: u32,
-
     pub cap_ms: Option<u32>,
-
     pub dropped_total_ms: u64,
-
     pub dropped_frames: u64,
 }
 

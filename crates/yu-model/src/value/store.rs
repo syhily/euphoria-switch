@@ -9,16 +9,11 @@ use crate::value::var_slot::VarSlot;
 #[derive(Debug)]
 pub struct VariableStore {
     pub(super) dense: [Vec<Option<VarSlot>>; 2],
-
     pub(super) overflow: rustc_hash::FxHashMap<(VarSpace, u16), VarSlot>,
-
     pub(super) generation: u64,
-
     pub(super) fp_cache: Option<Box<FingerprintCache>>,
-
     pub(super) write_clock: u64,
-
-    pub(super) str_search_cache: RefCell<Box<[super::search::StrSearchBucket]>>,
+    pub(super) str_search_cache: RefCell<Box<[crate::value::search::StrSearchBucket]>>,
 }
 
 impl Default for VariableStore {
@@ -30,7 +25,8 @@ impl Default for VariableStore {
             fp_cache: None,
             write_clock: 0,
             str_search_cache: RefCell::new(
-                vec![super::search::StrSearchBucket::default(); super::search::STR_SEARCH_CACHE_CAP].into_boxed_slice(),
+                vec![crate::value::search::StrSearchBucket::default(); crate::value::search::STR_SEARCH_CACHE_CAP]
+                    .into_boxed_slice(),
             ),
         }
     }
@@ -226,7 +222,8 @@ impl Clone for VariableStore {
             fp_cache: None,
             write_clock: self.write_clock,
             str_search_cache: RefCell::new(
-                vec![super::search::StrSearchBucket::default(); super::search::STR_SEARCH_CACHE_CAP].into_boxed_slice(),
+                vec![crate::value::search::StrSearchBucket::default(); crate::value::search::STR_SEARCH_CACHE_CAP]
+                    .into_boxed_slice(),
             ),
         }
     }

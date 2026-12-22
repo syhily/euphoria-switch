@@ -21,9 +21,7 @@ pub trait LayerCapture {
 
 pub struct GfxHost {
     state: Rc<RefCell<GfxState>>,
-
     sampler: Option<Box<dyn TextureSampler>>,
-
     capture: Option<Box<dyn LayerCapture>>,
 }
 

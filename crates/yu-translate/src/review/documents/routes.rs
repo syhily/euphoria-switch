@@ -1,11 +1,11 @@
+mod index;
+
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use anyhow::Result;
 use anyhow::ensure;
 use regex::Regex;
-
-mod index;
 
 pub const ROUTE_TABLE: &str = "人物线|顺序|区间|衔接与审校说明";
 pub const FULL_SCENE_RANGE: (u32, u32) = (0, u32::MAX);

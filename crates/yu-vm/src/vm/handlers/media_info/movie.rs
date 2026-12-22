@@ -47,11 +47,8 @@ impl Vm {
 
         let geometry = yu_model::event::MovieGeometry {
             x: self.movie_float_arg(params, &args, "X").unwrap_or(0.0),
-
             y: self.movie_float_arg(params, &args, "Y").unwrap_or(0.0),
-
             sx: self.movie_float_arg(params, &args, "SX").unwrap_or(0.0),
-
             sy: self.movie_float_arg(params, &args, "SY").unwrap_or(0.0),
         };
         self.movie.geometry = geometry;

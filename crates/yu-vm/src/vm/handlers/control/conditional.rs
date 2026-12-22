@@ -28,7 +28,6 @@ impl Vm {
             entry_pc: cmd.pc,
             end_pc,
             base_a: st.base_a,
-
             loop_depth: st.loops.len(),
         });
 

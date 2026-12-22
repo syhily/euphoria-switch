@@ -1,8 +1,9 @@
 use std::path::Path;
 
 use anyhow::Result;
-use yu_translate::review::documents::schema::*;
-use yu_translate::review::documents::*;
+use yu_translate::review::documents::Index;
+use yu_translate::review::documents::schema::validate;
+use yu_translate::review::documents::source_path;
 
 #[test]
 fn strict_documents_reject_silent_row_loss_and_invalid_references() -> Result<()> {

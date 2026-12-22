@@ -164,8 +164,11 @@ pub(super) fn js_modules_json() -> Value {
 
 #[cfg(test)]
 mod tests {
-
-    use super::*;
+    use super::asset;
+    use super::css_source;
+    use super::inline_css;
+    use super::js_all;
+    use super::js_source;
 
     #[test]
     fn modules_and_assets_resolve() {

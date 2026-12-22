@@ -33,7 +33,6 @@ pub struct Entry {
 #[derive(Default)]
 pub struct DirTree {
     children: BTreeMap<LookupKey, BTreeMap<Vec<u8>, Entry>>,
-
     child_order: BTreeMap<LookupKey, Vec<Vec<u8>>>,
     dirs: BTreeSet<LookupKey>,
     files: BTreeSet<LookupKey>,

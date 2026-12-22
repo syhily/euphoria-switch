@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use yu_font::code::*;
+use yu_font::code::ALL_CODES;
 
 #[test]
 fn codes_are_unique_and_namespaced() {

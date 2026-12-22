@@ -7,7 +7,6 @@ use crate::identity::decode::decode_dib_icon;
 pub struct IconImage {
     pub width: u32,
     pub height: u32,
-
     pub rgba: Vec<u8>,
 }
 
@@ -48,7 +47,6 @@ fn has_exe_extension(path: &Path) -> bool {
 
 struct Pe<'a> {
     data: &'a [u8],
-
     sections: Vec<(u32, u32, u32, u32)>,
     resource_rva: u32,
 }

@@ -1,27 +1,3 @@
-#[cfg(yu_aot)]
-use yu_model::event::Domain;
-#[cfg(yu_aot)]
-use yu_model::value::Value;
-#[cfg(yu_aot)]
-use yu_model::value::VarRef;
-#[cfg(yu_aot)]
-use yu_model::value::VarSpace;
-
-#[cfg(yu_aot)]
-use crate::task::StepOutcome;
-#[cfg(yu_aot)]
-use crate::vm::Cmd;
-#[cfg(yu_aot)]
-use crate::vm::ExecState;
-#[cfg(yu_aot)]
-use crate::vm::HandlerKind;
-#[cfg(yu_aot)]
-use crate::vm::Vm;
-#[cfg(yu_aot)]
-use crate::vm::VmError;
-#[cfg(yu_aot)]
-use crate::vm::plan::int_binary;
-
 mod block_values;
 mod chain;
 mod control_flow;
@@ -30,6 +6,7 @@ mod emit_links;
 mod fragmented;
 mod generate;
 mod lower;
+
 #[cfg(yu_aot)]
 mod native;
 mod rows;
@@ -105,9 +82,31 @@ use runtime::str_parts;
 pub use runtime::transfer_row_native;
 #[cfg(yu_aot)]
 use runtime::varinfo;
+#[cfg(yu_aot)]
+use yu_model::event::Domain;
+#[cfg(yu_aot)]
+use yu_model::value::Value;
+#[cfg(yu_aot)]
+use yu_model::value::VarRef;
+#[cfg(yu_aot)]
+use yu_model::value::VarSpace;
 
 #[cfg(yu_aot)]
+use crate::task::StepOutcome;
+#[cfg(yu_aot)]
+use crate::vm::Cmd;
+#[cfg(yu_aot)]
+use crate::vm::ExecState;
+#[cfg(yu_aot)]
+use crate::vm::HandlerKind;
+#[cfg(yu_aot)]
+use crate::vm::Vm;
+#[cfg(yu_aot)]
+use crate::vm::VmError;
+#[cfg(yu_aot)]
 use crate::vm::plan::apply::CompiledCgSpans;
+#[cfg(yu_aot)]
+use crate::vm::plan::int_binary;
 
 #[cfg(yu_aot)]
 include!(env!("YU_AOT_PATH"));

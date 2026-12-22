@@ -1,78 +1,9 @@
+pub mod code;
+
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::Loc;
 use yu_diag::Severity;
-
-pub mod code {
-
-    pub const COMMAND_UNIMPLEMENTED: &str = "gfx.command.unimplemented";
-
-    pub const COMMAND_UNKNOWN: &str = "gfx.command.unknown";
-
-    pub const ARG_MISSING: &str = "gfx.arg.missing";
-
-    pub const ARG_TYPE: &str = "gfx.arg.type";
-
-    pub const LAYER_MISSING: &str = "gfx.layer.missing";
-
-    pub const LAYER_INVALID_ID: &str = "gfx.layer.invalid_id";
-
-    pub const LAYER_ALREADY_ABSENT: &str = "gfx.layer.already_absent";
-
-    pub const LAYER_KIND: &str = "gfx.layer.kind";
-
-    pub const TEXTURE_MISSING: &str = "gfx.texture.missing";
-
-    pub const BLEND_UNSUPPORTED: &str = "gfx.blend.unsupported";
-
-    pub const BLEND_UNVERIFIED: &str = "gfx.blend.unverified";
-
-    pub const MASK_UNSUPPORTED: &str = "gfx.mask.unsupported";
-
-    pub const IMAGE_RID_UNSUPPORTED: &str = "gfx.image.rid.unsupported";
-
-    pub const IMAGE_Z_MISSING: &str = "gfx.image.z_missing";
-
-    pub const PERF: &str = "gfx.perf";
-
-    pub const AFFINE_EFFECT_UNVERIFIED: &str = "gfx.affine.effect-unverified";
-
-    pub const COPY_UNSUPPORTED: &str = "gfx.copy.unsupported";
-
-    pub const IMAGEOP_UNSUPPORTED: &str = "gfx.imageop.unsupported";
-
-    pub const TEXT_UNSUPPORTED: &str = "gfx.text.unsupported";
-
-    pub const TEXT_EMPTY: &str = "gfx.text.empty";
-
-    pub const TEXT_IMAGE_GLYPH: &str = "gfx.text.image_glyph";
-
-    pub const PARAM_NONVISUAL: &str = "gfx.param.nonvisual";
-
-    pub const IMAGE_SIZE_UNSUPPORTED: &str = "gfx.image.size.unsupported";
-
-    pub const WINDOW_UNSUPPORTED: &str = "gfx.window.unsupported";
-
-    pub const LOG_TRUNCATED: &str = "gfx.log.truncated";
-
-    pub const INFO_MULTI: &str = "gfx.info.multi";
-
-    pub const INFO_MISSING: &str = "gfx.info.missing";
-
-    pub const INFO_UNSUPPORTED: &str = "gfx.info.unsupported";
-
-    pub const INFO_ASSET_SIZE: &str = "gfx.info.asset_size";
-
-    pub const INTERNAL: &str = "gfx.internal";
-
-    pub const TABLE_MISSING: &str = "gfx.table.missing";
-
-    pub const CONFIG_PROBE_ORDER_MISSING: &str = "gfx.config.probe_order_missing";
-
-    pub const COPY_SOURCE_GONE: &str = "gfx.copy.source.gone";
-
-    pub const COPY_SNAPSHOT_MISSING: &str = "gfx.copy.source.snapshot_missing";
-}
 
 pub fn fatal(code: &'static str, detail: impl Into<String>) -> Diag {
     Diag::new(code, Severity::Fatal, Boundary::Domain).with_detail(detail)
@@ -118,11 +49,8 @@ pub struct FrameDiag {
     pub severity: &'static str,
     pub command: String,
     pub detail: String,
-
     pub count: u32,
-
     pub at: Vec<DiagAt>,
-
     pub at_more: u64,
 }
 

@@ -8,13 +8,9 @@ pub struct ScriptFile {
     pub version: u32,
     pub groups: Vec<GroupRec>,
     pub windows: Vec<WindowRec>,
-
     pub(super) first_window: Vec<usize>,
-
     pub(super) pool: Vec<u8>,
-
     pub(super) part4: Vec<u8>,
-
     pub(super) window_offsets: Vec<u32>,
 }
 

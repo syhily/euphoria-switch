@@ -1,3 +1,4 @@
+pub mod code;
 mod context;
 
 pub use context::GpuContext;
@@ -5,35 +6,15 @@ pub use context::suppress_precompiled_panic_hook_active;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 
-pub mod code {
-
-    pub const ADAPTER_UNAVAILABLE: &str = "platform.gpu.adapter_unavailable";
-
-    pub const DEVICE: &str = "platform.gpu.device";
-
-    pub const LIMIT: &str = "platform.gpu.limit";
-
-    pub const TARGET: &str = "platform.gpu.target";
-
-    pub const READBACK: &str = "platform.gpu.readback";
-}
-
 #[derive(Clone, Debug)]
 pub struct DeviceOptions {
     pub backends: Option<wgpu::Backends>,
-
     pub power_preference: wgpu::PowerPreference,
-
     pub adapter_name: Option<String>,
-
     pub force_fallback_adapter: bool,
-
     pub limits: wgpu::Limits,
-
     pub instance: Option<wgpu::Instance>,
-
     pub error_file: Option<std::path::PathBuf>,
-
     pub dxc_compiler_path: Option<std::path::PathBuf>,
 }
 
@@ -81,13 +62,10 @@ impl AdapterSummary {
 pub enum GpuBackend {
     #[default]
     Auto,
-
     Primary,
     Dx12,
     Vulkan,
-
     Gl,
-
     All,
 }
 

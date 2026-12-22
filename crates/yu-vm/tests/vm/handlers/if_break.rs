@@ -2,7 +2,9 @@ use yu_test_support::evidence;
 use yu_vm::vm::ExecState;
 use yu_vm::vm::IfFrame;
 use yu_vm::vm::LoopFrame;
-use yu_vm::vm::handlers::control::*;
+use yu_vm::vm::handlers::control::WaitOutcome;
+use yu_vm::vm::handlers::control::apply_if_break;
+use yu_vm::vm::handlers::control::wait_outcome;
 
 fn frame(entry_pc: u32, end_pc: u32, loop_depth: usize) -> IfFrame {
     IfFrame {

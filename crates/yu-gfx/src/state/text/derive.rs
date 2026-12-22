@@ -28,7 +28,6 @@ impl GfxState {
         Some(GlyphChain {
             asset: key.to_vec(),
             cell: None,
-
             width: 0,
             height: 0,
             tint,

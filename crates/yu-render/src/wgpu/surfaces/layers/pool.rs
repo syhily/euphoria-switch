@@ -5,7 +5,6 @@ use std::sync::atomic::Ordering;
 use yu_diag::Diag;
 use yu_gfx::LayerId;
 
-use super::LayerSurfaces;
 use crate::core::report::code_diag;
 use crate::core::report::detail_diag;
 use crate::wgpu::device::GpuContext;
@@ -17,6 +16,7 @@ use crate::wgpu::surfaces::POOL_MAX_TEXTURE_BYTES;
 use crate::wgpu::surfaces::POOL_PER_SIZE;
 use crate::wgpu::surfaces::SurfaceStats;
 use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::surfaces::layers::LayerSurfaces;
 
 impl LayerSurfaces {
     pub fn acquire(

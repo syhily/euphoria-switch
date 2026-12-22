@@ -9,10 +9,10 @@ use yu_host::input::PointerMotion;
 use yu_host::input::adopt_engine_cursor;
 use yu_host::input::advance_pointer_axis;
 use yu_host::input::apply_axis_event;
-use yu_host::input::map_coordinate;
 use yu_host::input::wheel_button;
 use yu_host::input::wheel_direction;
 
+use crate::gpu::NxWindow;
 use crate::horizon::InputDevices;
 use crate::input::ButtonAction;
 use crate::input::CODE_ENTER;
@@ -22,12 +22,11 @@ use crate::input::YuEvent;
 use crate::input::button_actions;
 use crate::input::pad_button_code;
 use crate::input::right_stick_x_direction;
-use crate::viewport::Viewport;
+use crate::viewport::TouchSession;
 
 pub struct Display {
     sdl: Sdl,
     input: InputDevices,
-    viewport: Viewport,
     width: u32,
     height: u32,
     quit: bool,
@@ -44,22 +43,22 @@ pub struct Display {
     stick_x_direction: i8,
     pointer_updated: Instant,
     cancel_pending: bool,
-    touch_down: bool,
+    touch: TouchSession,
+    suspended: bool,
     b_as_backspace: bool,
 }
 
 impl Display {
-    pub fn new(width: u32, height: u32) -> Result<Self, String> {
+    pub fn new(initial_width: u32, initial_height: u32) -> Result<Self, String> {
         let sdl = sdl2::init()?;
         let input = InputDevices::new();
         Ok(Self {
             sdl,
             input,
-            viewport: Viewport::new(width, height),
-            width,
-            height,
+            width: initial_width,
+            height: initial_height,
             quit: false,
-            cursor: ((width / 2) as i64, (height / 2) as i64),
+            cursor: ((initial_width / 2) as i64, (initial_height / 2) as i64),
             sent_cursor: None,
             pointer_subpixel: (0.0, 0.0),
             pointer_stick: (0.0, 0.0),
@@ -72,7 +71,8 @@ impl Display {
             stick_x_direction: 0,
             pointer_updated: Instant::now(),
             cancel_pending: false,
-            touch_down: false,
+            touch: TouchSession::default(),
+            suspended: false,
             b_as_backspace: false,
         })
     }
@@ -89,6 +89,10 @@ impl Display {
         self.quit
     }
 
+    pub fn suspended(&self) -> bool {
+        self.suspended
+    }
+
     pub fn follow_engine_cursor(&mut self, engine_cursor: (i64, i64)) {
         adopt_engine_cursor(
             &mut self.cursor,
@@ -99,37 +103,32 @@ impl Display {
     }
 
     pub fn poll_events(&mut self, engine: &mut Engine) {
+        let vp = engine.viewport();
+        self.width = vp.width.max(1);
+        self.height = vp.height.max(1);
+
         if self.cancel_pending && !config_visible(engine) {
             self.cancel_pending = false;
         }
         let snapshot = self.input.poll();
-        let mut events = Vec::with_capacity(snapshot.buttons.len() + snapshot.axes.len() + 4);
         if snapshot.quit {
-            events.push(YuEvent::quit());
+            self.quit = true;
         }
+        if snapshot.suspended {
+            self.suspended = true;
+            self.release_pointer_controls(engine);
+            return;
+        }
+        self.suspended = false;
+
+        let mut events = Vec::with_capacity(snapshot.buttons.len() + snapshot.axes.len() + 4);
         for (button_index, pressed) in snapshot.buttons {
             events.push(YuEvent::pad_button(button_index, pressed));
         }
         for (axis, value) in snapshot.axes {
             events.push(YuEvent::axis(axis, value));
         }
-        match snapshot.touch {
-            Some((tx, ty)) => {
-                let nx = map_coordinate(tx, self.viewport.x, self.viewport.width);
-                let ny = map_coordinate(ty, self.viewport.y, self.viewport.height);
-                events.push(YuEvent::cursor(nx, ny));
-                if !self.touch_down {
-                    events.push(YuEvent::button(13, true));
-                    self.touch_down = true;
-                }
-            }
-            None => {
-                if self.touch_down {
-                    events.push(YuEvent::button(13, false));
-                    self.touch_down = false;
-                }
-            }
-        }
+        self.push_touch_events(snapshot.touch, &mut events);
         for event in &events {
             self.dispatch(event, engine);
         }
@@ -138,14 +137,45 @@ impl Display {
         self.update_stick_x(engine);
     }
 
+    fn push_touch_events(&mut self, touch: Option<(f32, f32)>, events: &mut Vec<YuEvent>) {
+        let step = self.touch.step(touch, NxWindow::size(), (self.width, self.height));
+        if let Some((gx, gy)) = step.cursor {
+            events.push(YuEvent::cursor(gx as f32, gy as f32));
+        }
+        if step.click {
+            events.push(YuEvent::button(13, true));
+        }
+        if step.release {
+            events.push(YuEvent::button(13, false));
+        }
+    }
+
+    fn release_pointer_controls(&mut self, engine: &mut Engine) {
+        self.pointer_stick = (0.0, 0.0);
+        self.scroll_y = 0.0;
+        self.scroll_direction = 0;
+        self.stick_x = 0.0;
+        self.stick_x_direction = 0;
+        self.motion = PointerMotion::default();
+        self.pointer_subpixel = (0.0, 0.0);
+        self.cancel_pending = false;
+        self.b_as_backspace = false;
+        if self.touch.reset() {
+            engine.set_input("MOUSE_L", false);
+        }
+        if let Some(button) = self.scroll_release.take() {
+            engine.set_input(button, false);
+        }
+    }
+
     fn dispatch(&mut self, event: &YuEvent, engine: &mut Engine) {
         match event.kind {
             0 => self.quit = true,
             1 => self.handle_button(event.code, event.value, engine),
             2 => {
                 self.cursor = (
-                    (event.x * (self.width - 1) as f32) as i64,
-                    (event.y * (self.height - 1) as f32) as i64,
+                    (event.x.round() as i64).clamp(0, self.width as i64 - 1),
+                    (event.y.round() as i64).clamp(0, self.height as i64 - 1),
                 );
                 self.motion = PointerMotion::default();
                 self.pointer_subpixel = (0.0, 0.0);

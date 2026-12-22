@@ -1,4 +1,5 @@
-use yu_format::script::ysvr::*;
+use yu_format::script::ysvr::Init;
+use yu_format::script::ysvr::VarDecls;
 
 #[test]
 fn ysvr_474_layout_parses_without_flag_and_rejects_non_474_version() {

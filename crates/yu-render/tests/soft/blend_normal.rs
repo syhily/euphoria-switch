@@ -3,7 +3,11 @@ use yu_gfx::FilterMode;
 use yu_gfx::surface::composite::blend_pixel;
 use yu_gfx::surface::kernels::RowKernel;
 use yu_render::core::Surface;
-use yu_render::soft::render::*;
+use yu_render::soft::render::DirectNormalDraw;
+use yu_render::soft::render::DrawImageStyle;
+use yu_render::soft::render::ImageRef;
+use yu_render::soft::render::draw_direct_normal;
+use yu_render::soft::render::draw_image;
 use yu_test_support::evidence;
 use yu_test_support::repo_str;
 

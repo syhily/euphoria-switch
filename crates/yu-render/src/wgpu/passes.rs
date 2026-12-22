@@ -31,33 +31,24 @@ use crate::wgpu::textures::Vertex;
 pub enum PlannedTarget {
     Screen,
     Offscreen(LayerId),
-
     Surface(u64),
-
     Commands,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) enum DrawKind {
     Quad,
-
     GroupQuad,
-
     Aux { bind_index: u32, pipeline: AuxPipeline },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AuxPipeline {
     LayerMerge,
-
     Composite,
-
     Lerp,
-
     Transition,
-
     Transform,
-
     Resample,
 }
 
@@ -98,11 +89,8 @@ pub(crate) struct Draw {
 #[derive(Clone, Debug)]
 pub(crate) struct PaintCmd {
     pub target_id: u64,
-
     pub alpha_only: bool,
-
     pub color: [u32; 4],
-
     pub first_vertex: u32,
 }
 
@@ -112,17 +100,11 @@ pub(crate) struct PlannedPass {
     pub clear: wgpu::Color,
     pub first_vertex: u32,
     pub draws: Vec<Draw>,
-
     pub batch_exact: Vec<crate::wgpu::exact_compose::ExactBatchItem>,
-
     pub blits: Vec<BlitCmd>,
-
     pub paints: Vec<PaintCmd>,
-
     pub clear_targets: Vec<u64>,
-
     pub clear_colors: Vec<(u64, [f32; 4])>,
-
     pub load: bool,
 }
 
@@ -141,13 +123,9 @@ pub(crate) struct BlitCmd {
 pub(crate) struct FramePlan {
     pub passes: Vec<PlannedPass>,
     pub vertices: Vec<Vertex>,
-
     pub aux_bind_groups: Vec<wgpu::BindGroup>,
-
     pub views: rustc_hash::FxHashMap<u64, wgpu::TextureView>,
-
     pub textures: rustc_hash::FxHashMap<u64, wgpu::Texture>,
-
     pub text_jobs: Vec<crate::wgpu::text_gpu::TextGpuJob>,
 }
 

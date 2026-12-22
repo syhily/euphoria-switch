@@ -48,7 +48,7 @@ pub(crate) fn apply_transition_op(
 
             let size = match st.texture_overrides.get(target) {
                 Some(texture) => Some((texture.width, texture.height)),
-                None => super::base_texture::base_texture_dims(
+                None => crate::soft::render::image_op::base_texture::base_texture_dims(
                     textures,
                     snapshots,
                     frame,

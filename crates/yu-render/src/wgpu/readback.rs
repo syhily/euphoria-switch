@@ -21,11 +21,8 @@ use crate::wgpu::device::code;
 pub struct ReadbackCache {
     buffer: Option<wgpu::Buffer>,
     size: u64,
-
     layout: Option<(u32, u32, u64)>,
-
     receiver: Option<mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>>,
-
     last: Option<Arc<Surface>>,
 }
 

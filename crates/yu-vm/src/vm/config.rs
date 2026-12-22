@@ -6,53 +6,29 @@ pub use yu_model::clock::HostLocalTime;
 #[derive(Clone, Debug)]
 pub struct BootConfig {
     pub entry_label: String,
-
     pub fps: u32,
-
     pub start_ms: u32,
-
     pub local_time: Option<HostLocalTime>,
-
     pub frame_ms: u32,
-
     pub script_key: [u8; 4],
-
     pub debug_mode: bool,
-
     pub argv: Vec<Vec<u8>>,
-
     pub screen_color: u32,
-
     pub paths: HostPaths,
-
     pub save_root: Option<std::path::PathBuf>,
-
     pub system_root: Option<std::path::PathBuf>,
-
     pub media_readonly: bool,
-
     pub os_sound: bool,
-
     pub dx_mode: u32,
-
     pub window_init_pos: i64,
-
     pub save_path_type: i64,
-
     pub disk_free_bytes: Option<u64>,
-
     pub rng_seed: u32,
-
     pub math3d_position_scale: f64,
-
     pub yscf_lenient: bool,
-
     pub record_events: bool,
-
     pub codecs: CodecConfig,
-
     pub display: DisplayConfig,
-
     pub translation: Option<crate::translation::TranslationTable>,
 }
 
@@ -88,7 +64,6 @@ impl Default for BootConfig {
             disk_free_bytes: None,
             rng_seed: 5489,
             math3d_position_scale: 1.0,
-
             yscf_lenient: false,
             record_events: true,
             codecs: CodecConfig::default(),
@@ -107,11 +82,8 @@ pub enum VmError {
 #[derive(Clone, Debug, PartialEq)]
 pub struct MoviePlayerState {
     pub file: Option<Vec<u8>>,
-
     pub playing: bool,
-
     pub geometry: yu_model::event::MovieGeometry,
-
     pub volume: i64,
 }
 

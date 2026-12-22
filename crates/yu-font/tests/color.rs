@@ -1,4 +1,5 @@
-use yu_font::color::*;
+use yu_font::color::Rgb;
+use yu_font::color::Rgba;
 
 #[test]
 fn script_rgb_order_matches_manual() {

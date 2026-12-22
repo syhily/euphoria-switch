@@ -2,8 +2,8 @@ use yu_engine::engine::FrameReport;
 use yu_format::json::Value as Json;
 use yu_render::core::RenderPhases;
 
-use super::report::json_num;
-use super::report::json_obj;
+use crate::perf::report::json_num;
+use crate::perf::report::json_obj;
 
 #[derive(Clone, Copy)]
 pub struct RenderSample {

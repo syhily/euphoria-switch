@@ -1,7 +1,8 @@
 use yu_sound::MemoryLoader;
 use yu_sound::state::Layer;
+use yu_sound::state::LoadOutcome;
+use yu_sound::state::QUERY_FIELDS_IN_ORDER;
 use yu_sound::state::SoundState;
-use yu_sound::state::*;
 
 #[test]
 fn query_field_order_is_an_inverse_mapping() {
@@ -79,4 +80,65 @@ fn sound_state_lock_recovers_after_poisoning() {
     assert!(mutex.is_poisoned());
     let recovered = SoundState::lock(&mutex);
     assert!(recovered.external_clock());
+}
+
+fn tone_wav(frames: u32, rate: u32) -> Vec<u8> {
+    let data = frames * 4;
+    let mut out = Vec::with_capacity(44 + data as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&rate.to_le_bytes());
+    out.extend_from_slice(&(rate * 4).to_le_bytes());
+    out.extend_from_slice(&4u16.to_le_bytes());
+    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data.to_le_bytes());
+    out.resize(44 + data as usize, 0);
+    out
+}
+
+fn play_cmd(id: &[u8], file: Option<&[u8]>, play: i64) -> yu_sound::SoundCommand {
+    yu_sound::SoundCommand {
+        id: id.to_vec(),
+        file: file.map(<[u8]>::to_vec),
+        file_present: file.is_some(),
+        play: Some(play),
+        ..yu_sound::SoundCommand::default()
+    }
+}
+
+#[test]
+fn has_active_audio_tracks_play_pause_stop_and_movie() {
+    let mut loader = MemoryLoader::new();
+    loader.insert(b"voice/a.wav".to_vec(), tone_wav(4800, 48_000));
+    let mut state = SoundState::new(Box::new(loader));
+    assert!(!state.has_active_audio());
+
+    state.apply_sound(&play_cmd(b"a", Some(b"voice/a.wav"), 0));
+    assert!(!state.has_active_audio(), "loaded-only layer must not be active");
+
+    state.apply_sound(&play_cmd(b"a", None, 1));
+    assert!(state.has_active_audio(), "PLAY=1 must be active");
+
+    let mut pause = play_cmd(b"a", None, 1);
+    pause.play = None;
+    pause.pause = Some(1);
+    state.apply_sound(&pause);
+    assert!(!state.has_active_audio(), "paused layer must not be active");
+
+    pause.pause = Some(0);
+    state.apply_sound(&pause);
+    assert!(state.has_active_audio(), "resumed layer must be active again");
+
+    state.apply_sound(&play_cmd(b"a", None, 0));
+    assert!(!state.has_active_audio(), "PLAY=0 must return to idle");
+
+    state.movie_audio_set_playing(true);
+    assert!(state.has_active_audio(), "playing movie audio must be active");
+    state.movie_audio_clear();
+    assert!(!state.has_active_audio(), "clearing movie audio must stop activity");
 }

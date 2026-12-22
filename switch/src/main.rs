@@ -5,17 +5,11 @@ fn main() {
     std::panic::set_hook(Box::new(|info| {
         let _ = std::fs::create_dir_all(euphoria_switch::SWITCH_DIAG_DIR);
         let _ = std::fs::write(euphoria_switch::SWITCH_ERROR_FILE, info.to_string());
-        unsafe {
-            // SAFETY: _exit routes through libnx __libnx_exit and applet SelfExit (normal process exit).
-            libc::_exit(0)
-        };
+        euphoria_switch::horizon::immediate_exit();
     }));
     if let Err(error) = euphoria_switch::app::run() {
         euphoria_switch::report_error(&error);
-        unsafe {
-            // SAFETY: _exit routes through libnx __libnx_exit and applet SelfExit (normal process exit).
-            libc::_exit(0)
-        };
+        euphoria_switch::horizon::immediate_exit();
     }
 }
 

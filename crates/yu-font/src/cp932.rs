@@ -1,7 +1,6 @@
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DecodedText {
     pub chars: Vec<char>,
-
     pub invalid: usize,
 }
 

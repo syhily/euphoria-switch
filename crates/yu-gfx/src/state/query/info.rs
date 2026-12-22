@@ -238,9 +238,7 @@ impl GfxState {
         }
         match &layer.texture {
             TextureRef::SolidBlack1x1 => Ok(1),
-
             TextureRef::None => Ok(0),
-
             TextureRef::Asset(key) => match self.asset_sizes.get(key.as_ref()) {
                 Some(size) if size.width == 0 && size.height == 0 => Ok(1),
                 Some(size) => Ok(i64::from(if width { size.width } else { size.height })),

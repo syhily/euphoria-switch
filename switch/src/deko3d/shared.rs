@@ -36,10 +36,14 @@ use crate::deko3d::inline::dkShaderMakerDefaults;
 pub(crate) struct CodeMemory {
     pub(crate) mem_block: DkMemBlock,
     pub(crate) used: u32,
+    pub(crate) loaded: std::collections::HashMap<String, std::sync::Arc<DkShader>>,
 }
 
 impl CodeMemory {
-    pub(crate) fn load(&mut self, dksh: &[u8]) -> Option<Box<DkShader>> {
+    pub(crate) fn load(&mut self, key: &str, dksh: &[u8]) -> Option<std::sync::Arc<DkShader>> {
+        if let Some(cached) = self.loaded.get(key) {
+            return Some(std::sync::Arc::clone(cached));
+        }
         let word = |i: usize| -> Option<u32> { Some(u32::from_le_bytes(dksh.get(i * 4..i * 4 + 4)?.try_into().ok()?)) };
         let [magic, _, control, code, _, programs] = [word(0)?, word(1)?, word(2)?, word(3)?, word(4)?, word(5)?];
         if magic != 0x4853_4b44 || programs != 1 || control as usize + code as usize > dksh.len() {
@@ -48,20 +52,26 @@ impl CodeMemory {
         }
         let offset = align_up(self.used as u64, DK_SHADER_CODE_ALIGNMENT as u64) as u32;
         if offset as u64 + code as u64 > (CODE_MEMORY_SIZE - DK_SHADER_CODE_UNUSABLE_SIZE) as u64 {
-            log::error!("deko3d: shader code memory full");
+            log::error!(
+                "deko3d: shader code memory full ({} bytes needed, {} used)",
+                code,
+                self.used
+            );
             return None;
         }
         unsafe {
             let dst = dkMemBlockGetCpuAddr(self.mem_block).cast::<u8>().add(offset as usize);
             ptr::copy_nonoverlapping(dksh.as_ptr().add(control as usize), dst, code as usize);
         }
-        self.used = offset + code;
         let mut maker = unsafe { core::mem::zeroed::<DkShaderMaker>() };
         unsafe { dkShaderMakerDefaults(&mut maker, self.mem_block, offset) };
         maker.control = dksh.as_ptr().cast();
         maker.programId = 0;
-        let mut shader = Box::new(unsafe { core::mem::zeroed::<DkShader>() });
-        unsafe { dkShaderInitialize(&mut *shader, &maker) };
+        let mut shader = unsafe { core::mem::zeroed::<DkShader>() };
+        unsafe { dkShaderInitialize(&mut shader, &maker) };
+        let shader = std::sync::Arc::new(shader);
+        self.used = offset + code;
+        self.loaded.insert(key.to_string(), std::sync::Arc::clone(&shader));
         Some(shader)
     }
 }
@@ -101,13 +111,12 @@ impl Descriptors {
 pub(crate) struct Shared {
     pub(crate) device: DkDevice,
     pub(crate) queue: DkQueue,
-
     pub(crate) queue_lock: Mutex<QueueState>,
     pub(crate) zeros: DkMemBlock,
     pub(crate) code: Mutex<CodeMemory>,
     pub(crate) descriptors: Mutex<Descriptors>,
     pub(crate) ubo: DkMemBlock,
-
+    pub(crate) placeholder_mem: DkMemBlock,
     pub(crate) buffers: Mutex<buffer::Pool>,
 }
 
@@ -138,6 +147,7 @@ impl Drop for Shared {
             dkMemBlockDestroy(d.images);
             dkMemBlockDestroy(d.samplers);
             dkMemBlockDestroy(self.ubo);
+            dkMemBlockDestroy(self.placeholder_mem);
             dkDeviceDestroy(self.device);
         }
         log::warn!("deko3d: device destroyed");
@@ -147,7 +157,6 @@ impl Drop for Shared {
 #[derive(Debug, Default)]
 pub(crate) struct QueueState {
     pub(crate) in_flight: u32,
-
     pub(crate) unfenced: u32,
     pub(crate) fenced: std::collections::VecDeque<(Box<DkFence>, u32)>,
 }

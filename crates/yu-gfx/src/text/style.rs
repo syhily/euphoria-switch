@@ -4,29 +4,17 @@ use crate::text::TextStroke;
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TextStyle {
     pub name: Option<Vec<u8>>,
-
     pub font_no: Option<i64>,
-
     pub color: u32,
-
     pub color2: Option<u32>,
-
     pub size_x: i64,
-
     pub size_y: i64,
-
     pub bold: bool,
-
     pub antialias: bool,
-
     pub draw_mode: i64,
-
     pub gradation: i64,
-
     pub rotation: i64,
-
     pub line_spacing: Option<i64>,
-
     pub stroke: Option<TextStroke>,
 }
 

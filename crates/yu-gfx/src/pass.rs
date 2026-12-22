@@ -26,15 +26,12 @@ impl Clear {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClearSource {
     EngineDefaultBlack,
-
     Explicit,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PassTarget {
     Screen,
-
     Offscreen(LayerId),
-
     Texture(LayerId),
 }
 
@@ -52,7 +49,6 @@ impl PassTarget {
 pub struct Pass {
     pub target: PassTarget,
     pub ops: Vec<Op>,
-
     pub clear: Option<Clear>,
 }
 

@@ -1,3 +1,6 @@
+mod copy;
+mod encoder;
+
 use core::ffi::c_void;
 use std::boxed::Box;
 use std::vec::Vec;
@@ -64,15 +67,12 @@ struct DrawState {
     primitive: Option<DkPrimitive>,
     strip: bool,
     first_instance: bool,
-
     first_instance_written: Option<u32>,
     stencil: (u8, u8),
     stencil_ref: u8,
     index_format: Option<DkIdxFormat>,
     compute: bool,
-
     resolves: Vec<(DkImageView, DkImageView)>,
-
     bound_textures: [[Option<DkResHandle>; DK_NUM_TEXTURE_BINDINGS as usize]; STAGES],
     bound_images: [[Option<DkResHandle>; DK_NUM_IMAGE_BINDINGS as usize]; STAGES],
 }
@@ -104,19 +104,25 @@ unsafe extern "C" fn add_memory(user: *mut c_void, cmdbuf: DkCmdBuf, min_size: u
 }
 
 #[derive(Debug)]
+pub(crate) struct DummyTarget {
+    pub(crate) memory: DkMemBlock,
+    pub(crate) view: DkImageView,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+}
+
+#[derive(Debug)]
 pub struct CommandEncoder {
     cmdbuf: DkCmdBuf,
-
     memory: Box<CommandMemory>,
     addrs: DeviceAddrs,
     empty: bool,
-
     lists: Vec<(DkCmdList, u32)>,
     commands: u32,
     entries: u32,
-
     barrier_pending: bool,
     state: DrawState,
+    pub(crate) dummy_rt: Option<DummyTarget>,
 }
 
 unsafe impl Send for CommandEncoder {}
@@ -128,7 +134,6 @@ pub struct CommandBuffer {
 }
 
 const LIST_ENTRIES: u32 = 4;
-
 const LIST_COMMANDS: u32 = 256;
 
 impl CommandEncoder {
@@ -155,6 +160,7 @@ impl CommandEncoder {
             entries: 0,
             barrier_pending: false,
             state: DrawState::default(),
+            dummy_rt: None,
         })
     }
 
@@ -293,9 +299,9 @@ impl Drop for CommandEncoder {
             for (b, _) in self.memory.blocks.drain(..) {
                 dkMemBlockDestroy(b);
             }
+            if let Some(dummy) = self.dummy_rt.take() {
+                dkMemBlockDestroy(dummy.memory);
+            }
         }
     }
 }
-
-mod copy;
-mod encoder;

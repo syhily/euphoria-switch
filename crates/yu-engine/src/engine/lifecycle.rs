@@ -4,13 +4,13 @@ use std::time::Instant;
 use yu_model::input::InputTimeline;
 use yu_vm::Vm;
 
-use super::boot::BootBundle;
 use crate::CliResult;
 use crate::engine::Engine;
 use crate::engine::FrameReport;
 use crate::engine::Lifecycle;
 use crate::engine::RealtimeClock;
 use crate::engine::Renderer;
+use crate::engine::boot::BootBundle;
 use crate::engine::boot::boot;
 use crate::engine::connect_command_text;
 
@@ -71,15 +71,35 @@ impl Engine {
     }
 
     pub fn resume(&mut self) {
-        if !self.suspended {
+        self.set_host_suspended(false);
+    }
+
+    #[must_use]
+    pub fn is_suspended(&self) -> bool {
+        self.suspended
+    }
+
+    pub fn set_host_suspended(&mut self, suspended: bool) {
+        if self.suspended == suspended {
             return;
         }
-        self.suspended = false;
-        self.clock.reset(Instant::now());
-        if let Some(sound) = self.sound.clone()
-            && let Some(audio) = self.audio.as_mut()
-        {
-            audio.attach(sound);
+        self.suspended = suspended;
+        self.release_all_inputs();
+        if suspended {
+            self.pulses.clear();
+            if let Some(audio) = self.audio.as_mut() {
+                audio.set_suspended(true);
+            }
+        } else {
+            self.clock.reset(Instant::now());
+            if let Some(audio) = self.audio.as_mut() {
+                audio.set_suspended(false);
+            }
+            if let Some(sound) = self.sound.clone()
+                && let Some(audio) = self.audio.as_mut()
+            {
+                audio.attach(sound);
+            }
         }
     }
 

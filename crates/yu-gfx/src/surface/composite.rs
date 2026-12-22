@@ -1,5 +1,3 @@
-use crate::surface::FrozenAsset;
-
 mod blend;
 mod execute;
 
@@ -15,16 +13,17 @@ pub use blend::blend_pixel_shader;
 pub use blend::layer_alpha;
 pub use blend::mul255;
 
-use super::PixelStorage;
-use super::Texture;
 use crate::BlendMode;
 use crate::FilterMode;
 use crate::FrozenFill;
 use crate::Layer;
 use crate::SizeU32;
 use crate::TextureFilter;
+use crate::surface::FrozenAsset;
 use crate::surface::Paint;
 use crate::surface::PaintPatch;
+use crate::surface::PixelStorage;
+use crate::surface::Texture;
 use crate::surface::frozen::FrozenSurface;
 
 const MAX_PENDING_DEPTH: u8 = 16;

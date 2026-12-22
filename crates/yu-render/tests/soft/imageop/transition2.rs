@@ -1,5 +1,6 @@
 use yu_render::soft::imageop::Transition2Params;
-use yu_render::soft::imageop::*;
+use yu_render::soft::imageop::transition2_into;
+use yu_render::soft::imageop::transition2_weight_table;
 use yu_render::soft::texture::Texture;
 use yu_test_support::evidence;
 

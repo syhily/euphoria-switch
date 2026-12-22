@@ -17,7 +17,6 @@ pub fn trim_bounds(
 }
 
 const TRIM_BAND: u32 = 64;
-
 const TRIM_BAND_MAX: u32 = 512;
 
 pub fn trim_bounds_with<F>(

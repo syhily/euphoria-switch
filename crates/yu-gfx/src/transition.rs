@@ -7,34 +7,22 @@ use crate::layer::TextureRef;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MaskTransform {
     pub reverse: bool,
-
     pub flip_h: bool,
-
     pub flip_v: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TransitionDraw {
     pub layer: Rc<Layer>,
-
     pub from: TextureRef,
-
     pub to: Option<TextureRef>,
-
     pub to_base: Option<TextureRef>,
-
     pub fade: f64,
-
     pub t: i16,
-
     pub ta: i16,
-
     pub tid: Option<LayerId>,
-
     pub from_layer: Option<LayerId>,
-
     pub to_layer: Option<LayerId>,
-
     pub mask_transform: MaskTransform,
 }
 

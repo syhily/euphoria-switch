@@ -10,4 +10,10 @@ mod qa_and_encoding;
 mod signatures;
 mod support;
 
-pub(crate) use support::*;
+pub(crate) use support::FILE;
+pub(crate) use support::Fixture;
+pub(crate) use support::load_index;
+pub(crate) use support::pick;
+pub(crate) use support::public;
+pub(crate) use support::request;
+pub(crate) use support::rows;

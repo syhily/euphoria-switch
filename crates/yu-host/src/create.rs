@@ -76,15 +76,23 @@ pub fn create_engine_configured(
     let mut project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
     if let Some(patch_root) = patch_root {
         project.set_patch_root(Some(patch_root.to_path_buf()));
+        if patch_root.join("ysbin").is_dir() {
+            project.set_loose_dir(Some(patch_root.to_path_buf()));
+            project.set_source_order(yu_engine::project::SourceOrder::LooseFirst);
+        }
     }
-    let localized_scripts = data_root.join("ysbin").is_dir();
+    let localized_scripts =
+        data_root.join("ysbin").is_dir() || patch_root.is_some_and(|root| root.join("ysbin").is_dir());
+    let patch_translation = patch_root
+        .map(|root| root.join("translate.json"))
+        .filter(|path| path.is_file());
     let local_translation = data_root.join("translate.json");
-    let translation = if local_translation.is_file() {
+    let translation = if let Some(path) = patch_translation {
+        Some(path)
+    } else if local_translation.is_file() {
         Some(local_translation)
     } else {
-        patch_root
-            .map(|root| root.join("translate.json"))
-            .filter(|path| path.is_file())
+        None
     };
     let patch = yu_engine::patch::PatchSelection::parse(if localized_scripts {
         "gbk"

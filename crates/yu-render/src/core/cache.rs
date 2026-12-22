@@ -5,7 +5,6 @@ pub enum ImageSource {
     Asset(Arc<[u8]>),
     Solid,
     Snapshot(u64),
-
     Movie { asset: Arc<[u8]>, frame: u32 },
 }
 
@@ -14,9 +13,7 @@ pub enum ImageOpSig {
     Size { bilinear: bool, width: u32, height: u32 },
 
     Reverse,
-
     Horizontal,
-
     Vertical,
 }
 

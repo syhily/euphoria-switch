@@ -1,5 +1,5 @@
 use yu_sound::mixer::volume_gain;
-use yu_sound::movie::*;
+use yu_sound::movie::MovieAudio;
 
 #[test]
 fn same_rate_passthrough_and_volume_curve() {

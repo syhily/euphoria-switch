@@ -1,8 +1,21 @@
-use crate::matrix::Change::*;
+use crate::matrix::Change::H;
+use crate::matrix::Change::Invert;
+use crate::matrix::Change::Paint;
+use crate::matrix::Change::V;
 use crate::matrix::Model;
 use crate::matrix::Step;
-use crate::matrix::Step::*;
-use crate::matrix::fixtures::*;
+use crate::matrix::Step::Alpha;
+use crate::matrix::Step::Copy;
+use crate::matrix::Step::Mask;
+use crate::matrix::Step::Merge;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::Priority;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::Rotate;
+use crate::matrix::Step::Scale;
+use crate::matrix::Step::Show;
+use crate::matrix::Step::Swap;
+use crate::matrix::fixtures::clamp_region;
 
 impl Model {
     pub(super) fn execute_blend_and_transform(&mut self, step: Step) -> Option<()> {

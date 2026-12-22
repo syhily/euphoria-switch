@@ -2,89 +2,64 @@ mod style;
 
 pub use style::TextStyle;
 use yu_format::Codec;
+pub use yu_model::text::TextGlyphStyle;
 
 use crate::layer::LayerId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TextStroke {
     pub color: u32,
-
     pub width: i64,
 }
-
-pub use yu_model::text::TextGlyphStyle;
 
 const DEFAULT_FONT_SIZE: i64 = 20;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextFontRequest {
     Name(Vec<u8>),
-
     No(i64),
-
     Default,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GlyphAtlasRef {
     pub key: Vec<u8>,
-
     pub version: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextRun {
     pub id: LayerId,
-
     pub bytes: Vec<u8>,
-
     pub flags: Option<Vec<u8>>,
-
     pub style: TextStyle,
-
     pub origin: Option<(i64, i64)>,
-
     pub atlas: Option<GlyphAtlasRef>,
-
     pub frame: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextGlyph {
     pub bytes: smallvec::SmallVec<[u8; 4]>,
-
     pub codec: yu_format::Codec,
-
     pub full: bool,
-
     pub x: i64,
-
     pub y: i64,
-
     pub width: i16,
     pub height: i16,
-
     pub style: TextGlyphStyle,
-
     pub draw_mode: u8,
-
     pub bno: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextLayoutFrame {
     pub target: Option<LayerId>,
-
     pub origin: (i64, i64),
-
     pub style: TextStyle,
-
     pub glyphs: Vec<TextGlyph>,
-
     pub line_height: i64,
-
     pub chars: usize,
-
     pub flags_source: TextFlagsSource,
 }
 
@@ -96,33 +71,22 @@ pub enum TextFlagsSource {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextDraw {
     pub target: LayerId,
-
     pub bytes: Vec<u8>,
-
     pub codec: yu_format::Codec,
-
     pub x: i64,
-
     pub y: i64,
-
     pub style: TextStyle,
-
     pub set: i64,
-
     pub bno: Option<i64>,
-
     pub image: Option<TextImage>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TextImage {
     pub asset: Vec<u8>,
-
     pub cell: Option<(u32, u32, u32, u32)>,
-
     pub width: u32,
     pub height: u32,
-
     pub tint: Option<u32>,
 }
 

@@ -31,7 +31,6 @@ use crate::wgpu::textures::Vertex;
 pub(crate) struct Planner<'a> {
     pub(crate) ctx: &'a GpuContext,
     pub(crate) frame: &'a CompositorFrame,
-
     pub(crate) layers: &'a HashMap<&'a LayerId, &'a Layer>,
     pub(crate) textures: &'a mut TextureStore,
     pub(crate) gpu: &'a mut TextureCache,
@@ -39,15 +38,11 @@ pub(crate) struct Planner<'a> {
     pub(crate) targets: &'a mut TargetSet,
     pub(crate) vertices: &'a mut Vec<Vertex>,
     pub(crate) acc: &'a mut Accum,
-
     pub(crate) contents: &'a Contents,
-
     pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
-
     pub(crate) views: &'a rustc_hash::FxHashMap<u64, wgpu::TextureView>,
     pub(crate) dst_width: u32,
     pub(crate) dst_height: u32,
-
     pub(crate) counted: bool,
 }
 

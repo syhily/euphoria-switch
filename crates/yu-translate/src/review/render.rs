@@ -5,8 +5,8 @@ use anyhow::Result;
 use anyhow::bail;
 use serde_json::Value;
 
-use super::bundle::inline_css;
-use super::bundle::js_modules_json;
+use crate::review::bundle::inline_css;
+use crate::review::bundle::js_modules_json;
 
 const TEMPLATE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/review.html"));
 
@@ -156,7 +156,7 @@ impl std::io::Write for ScriptSafe {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::inline_page;
 
     #[test]
     fn offline_html_inlines_style_and_native_module_map() {

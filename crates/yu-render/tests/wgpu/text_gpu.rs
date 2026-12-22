@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use yu_render::wgpu::text_gpu::*;
+use yu_render::wgpu::text_gpu::GlyphKeyCache;
 
 fn glyph(rgba: [u8; 4]) -> Arc<yu_font::GlyphImage> {
     Arc::new(yu_font::GlyphImage {

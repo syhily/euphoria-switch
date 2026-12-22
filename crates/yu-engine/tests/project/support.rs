@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::path::PathBuf;
 
-use yu_engine::project::*;
+use yu_engine::project::CODEC;
 use yu_vfs::DataSource;
 use yu_vfs::LookupKey;
 use yu_vfs::ypf::adler32;

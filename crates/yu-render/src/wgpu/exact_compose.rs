@@ -1,17 +1,16 @@
+mod sequence;
+
 use std::collections::BTreeMap;
 
+pub(crate) use sequence::ExactBatchItem;
+pub(crate) use sequence::ExactSequenceSurface;
+pub(crate) use sequence::exact_gpu_params;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
 use crate::wgpu::shaders::exact_compose_wgsl;
-
-mod sequence;
-
-pub(crate) use sequence::ExactBatchItem;
-pub(crate) use sequence::ExactSequenceSurface;
-pub(crate) use sequence::exact_gpu_params;
 
 const EXACT_UNIFORM_STRIDE: u64 = 256;
 const EXACT_UNIFORM_CAPACITY: u64 = 256 * 1024;

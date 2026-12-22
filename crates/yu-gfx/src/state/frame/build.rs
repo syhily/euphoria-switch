@@ -84,7 +84,7 @@ impl GfxState {
     fn build_screen_passes<'a>(&'a self, parts: &mut FrameParts<'a>, passes: &mut Vec<Pass>) {
         let mut scratch = std::mem::take(&mut *self.tree_scratch.borrow_mut());
         {
-            let tree = super::tree::FrameTree::build(self, &mut scratch);
+            let tree = crate::state::frame::tree::FrameTree::build(self, &mut scratch);
             self.emit_screen_passes_with_tree(&tree, passes, &mut parts.probe, parts.subtitle_layer.clone());
         }
         *self.tree_scratch.borrow_mut() = scratch;
@@ -92,7 +92,7 @@ impl GfxState {
 
     fn emit_screen_passes_with_tree<'a>(
         &'a self,
-        tree: &super::tree::FrameTree<'a, '_>,
+        tree: &crate::state::frame::tree::FrameTree<'a, '_>,
         passes: &mut Vec<Pass>,
         probe: &mut ProbeCache<'a>,
         subtitle_layer: Option<Rc<crate::layer::Layer>>,

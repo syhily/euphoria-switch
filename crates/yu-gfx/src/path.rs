@@ -5,7 +5,6 @@ pub const DEFAULT_BASE: &[u8] = b"W0";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParsedPath {
     pub path: LayerId,
-
     pub is_dir: bool,
 }
 

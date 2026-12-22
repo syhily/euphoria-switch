@@ -5,11 +5,11 @@ use crate::deko3d::DkCopyBuf;
 use crate::deko3d::DkDsSource;
 use crate::deko3d::DkImageRect;
 use crate::deko3d::Texture;
-use crate::deko3d::dkCmdBufCopyBufferToImage;
-use crate::deko3d::dkCmdBufCopyImageToBuffer;
 use crate::deko3d::dkImageViewDefaults;
 use crate::deko3d::ffi::DkCmdBuf;
 use crate::deko3d::ffi::DkImageView;
+use crate::deko3d::ffi::dkCmdBufCopyBufferToImage;
+use crate::deko3d::ffi::dkCmdBufCopyImageToBuffer;
 
 pub(super) fn subresource_view(tex: &Texture, base: &hal::TextureCopyBase, is_3d: bool) -> DkImageView {
     let mut view = unsafe { core::mem::zeroed::<DkImageView>() };

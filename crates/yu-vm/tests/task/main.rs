@@ -6,4 +6,6 @@ mod scheduler_vectors;
 mod support;
 mod wine_trace;
 
-pub(crate) use support::*;
+pub(crate) use support::MockExec;
+pub(crate) use support::seed;
+pub(crate) use support::seed_z;

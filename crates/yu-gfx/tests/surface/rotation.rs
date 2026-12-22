@@ -1,5 +1,8 @@
 use yu_gfx::surface::Texture;
-use yu_gfx::surface::rotation::*;
+use yu_gfx::surface::rotation::PI;
+use yu_gfx::surface::rotation::apply;
+use yu_gfx::surface::rotation::corner;
+use yu_gfx::surface::rotation::rotated;
 use yu_test_support::evidence;
 use yu_test_support::repo_str;
 

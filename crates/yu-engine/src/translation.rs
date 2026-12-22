@@ -88,7 +88,6 @@ struct Pending {
     origin: String,
     target: PendingTarget,
     text: String,
-
     codec: Option<Codec>,
 }
 

@@ -1,7 +1,7 @@
-use std::rc::Rc;
-
 mod prune;
 mod tree;
+
+use std::rc::Rc;
 
 use yu_model::value::Value;
 
@@ -23,9 +23,7 @@ pub const MAX_OP_LOG: usize = 16_384;
 pub struct Node {
     pub layer: Rc<Layer>,
     pub parent: Option<LayerId>,
-
     pub(super) children: rustc_hash::FxHashSet<LayerId>,
-
     pub(super) order: std::cell::RefCell<Option<std::rc::Rc<[LayerId]>>>,
     pub(super) composite: crate::surface::composite::PendingCache,
 }
@@ -70,7 +68,6 @@ pub struct FrozenVersion {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct LayerTail {
     pub(super) last_non_meido_seq: u64,
-
     pub(super) last_meido: Option<(u64, Option<u32>)>,
 }
 
@@ -87,14 +84,9 @@ pub fn decrement_layer_count(counts: &mut rustc_hash::FxHashMap<LayerId, u32>, i
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MenuEntry {
     pub(super) name: Option<Vec<u8>>,
-
     pub(super) enabled: Option<i64>,
-
     pub(super) alpha: Option<i64>,
-
     pub(super) z: Option<i64>,
-
     pub(super) check: Option<i64>,
-
     pub(super) code: Option<i64>,
 }

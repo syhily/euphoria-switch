@@ -12,11 +12,8 @@ pub use value::YssdValueType;
 pub use writer::YssdWriter;
 
 pub const MAGIC: [u8; 4] = *b"YSSD";
-
 pub const VERSION: u32 = 0x138;
-
 pub const DEFAULT_OFFSET_TABLE_LEN: u32 = 0x400;
-
 pub const DEFAULT_TABLE_END: usize = 0x10 + DEFAULT_OFFSET_TABLE_LEN as usize * 4;
 
 pub fn zlib_compress_level1(raw: &[u8]) -> Vec<u8> {

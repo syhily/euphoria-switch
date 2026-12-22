@@ -10,7 +10,7 @@ use tiny_http::Request;
 use tiny_http::Response;
 use tiny_http::Server;
 
-use super::workflow::Review;
+use crate::review::workflow::Review;
 
 const MAX: usize = 10 * 1024 * 1024;
 fn respond(req: Request, code: u16, mime: &str, body: &[u8]) {
@@ -51,7 +51,7 @@ pub fn handle(mut req: Request, review: &mut Review) {
             }
             "/api/status" => return json_response(req, 200, json!({"reviewId":review.id})),
             _ if path.starts_with("/assets/") => {
-                if let Some((mime, body)) = super::bundle::asset(&path[8..]) {
+                if let Some((mime, body)) = crate::review::bundle::asset(&path[8..]) {
                     return respond(req, 200, mime, body.as_bytes());
                 }
             }

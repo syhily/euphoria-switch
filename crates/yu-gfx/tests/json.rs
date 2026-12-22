@@ -1,6 +1,9 @@
 use yu_gfx::frame::CompositorFrame;
 use yu_gfx::frame::Viewport;
-use yu_gfx::json::*;
+use yu_gfx::json::blend_table_json;
+use yu_gfx::json::fmt_f64;
+use yu_gfx::json::to_display_json;
+use yu_gfx::json::to_json;
 use yu_gfx::layer::Layer;
 use yu_gfx::layer::LayerId;
 use yu_gfx::layer::TextureRef;

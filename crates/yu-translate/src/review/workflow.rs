@@ -4,6 +4,8 @@ mod preview;
 mod view;
 
 use std::collections::BTreeMap;
+use std::path::Component;
+use std::path::Path;
 use std::path::PathBuf;
 
 use anyhow::Result;
@@ -13,6 +15,7 @@ use crate::review::Options;
 use crate::review::documents;
 use crate::review::git;
 use crate::review::model::Scene;
+use crate::review::storage::Store;
 
 pub struct Review {
     pub opt: Options,
@@ -24,11 +27,6 @@ pub struct Review {
     pub docs: documents::Index,
     pub store: Store,
 }
-
-use std::path::Component;
-use std::path::Path;
-
-use super::storage::Store;
 
 fn safe_path(root: &Path, path: &str) -> Result<PathBuf> {
     let mut p = root.to_owned();

@@ -2,6 +2,7 @@ mod route;
 use std::path::Path;
 use std::path::PathBuf;
 
+pub use route::detect;
 use yu_vfs::LookupKey;
 
 use crate::Failure;
@@ -186,4 +187,3 @@ pub fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Failure> {
         force: true,
     }))
 }
-pub use route::detect;

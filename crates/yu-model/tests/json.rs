@@ -1,6 +1,7 @@
 use yu_model::event::ArgValue;
 use yu_model::event::VmEvent;
-use yu_model::json::*;
+use yu_model::json::event_line;
+use yu_model::json::to_jsonl;
 use yu_model::value::Value;
 
 #[test]

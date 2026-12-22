@@ -1,6 +1,39 @@
 use core::ffi::c_void;
 
-use crate::deko3d::ffi::*;
+use crate::deko3d::ffi::DK_DEFAULT_MAX_COMPUTE_CONCURRENT_JOBS;
+use crate::deko3d::ffi::DK_PER_WARP_SCRATCH_MEM_ALIGNMENT;
+use crate::deko3d::ffi::DK_QUEUE_MIN_CMDMEM_SIZE;
+use crate::deko3d::ffi::DkCmdBufMaker;
+use crate::deko3d::ffi::DkCompareOp;
+use crate::deko3d::ffi::DkDevice;
+use crate::deko3d::ffi::DkDeviceFlags_DepthZeroToOne;
+use crate::deko3d::ffi::DkDeviceFlags_OriginUpperLeft;
+use crate::deko3d::ffi::DkDeviceMaker;
+use crate::deko3d::ffi::DkDsSource;
+use crate::deko3d::ffi::DkFilter;
+use crate::deko3d::ffi::DkImage;
+use crate::deko3d::ffi::DkImageFormat;
+use crate::deko3d::ffi::DkImageLayoutMaker;
+use crate::deko3d::ffi::DkImageSwizzle;
+use crate::deko3d::ffi::DkImageType;
+use crate::deko3d::ffi::DkImageView;
+use crate::deko3d::ffi::DkMemBlock;
+use crate::deko3d::ffi::DkMemBlockFlags_CpuUncached;
+use crate::deko3d::ffi::DkMemBlockFlags_GpuCached;
+use crate::deko3d::ffi::DkMemBlockMaker;
+use crate::deko3d::ffi::DkMipFilter;
+use crate::deko3d::ffi::DkMsMode;
+use crate::deko3d::ffi::DkQueueFlags_Compute;
+use crate::deko3d::ffi::DkQueueFlags_EnableZcull;
+use crate::deko3d::ffi::DkQueueFlags_Graphics;
+use crate::deko3d::ffi::DkQueueFlags_MediumPrio;
+use crate::deko3d::ffi::DkQueueMaker;
+use crate::deko3d::ffi::DkSampler;
+use crate::deko3d::ffi::DkSampler__bindgen_ty_1;
+use crate::deko3d::ffi::DkSamplerReduction;
+use crate::deko3d::ffi::DkShaderMaker;
+use crate::deko3d::ffi::DkSwapchainMaker;
+use crate::deko3d::ffi::DkWrapMode;
 
 /// # Safety
 /// `maker` must be a non-null pointer to a valid, writable `DkDeviceMaker`.

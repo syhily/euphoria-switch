@@ -10,7 +10,6 @@ use crate::error;
 #[derive(Clone, Debug)]
 pub struct ParamTable {
     inner: YscmTable,
-
     names: Vec<Vec<Option<Rc<str>>>>,
 }
 
@@ -104,6 +103,5 @@ pub struct ResolvedArg<'a> {
     pub name: Option<&'a str>,
     pub slot: u8,
     pub value: &'a yu_model::value::Value,
-
     pub offset: bool,
 }

@@ -4,7 +4,6 @@ use yu_format::json::Value;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextCodecChoice {
     Auto,
-
     Fixed(yu_format::Codec),
 }
 
@@ -29,7 +28,6 @@ impl TextCodecChoice {
 pub enum ExportFormat {
     #[default]
     Csv,
-
     TranslateJson,
 }
 
@@ -161,17 +159,11 @@ impl TextProfile {
 #[derive(Clone, Debug)]
 pub struct ExportOptions {
     pub text_codec: TextCodecChoice,
-
     pub script_key: Option<[u8; 4]>,
-
     pub include_literals: bool,
-
     pub format: ExportFormat,
-
     pub runtime_characters: bool,
-
     pub runtime_ticks: u32,
-
     pub text_profile: Option<TextProfile>,
 }
 
@@ -194,7 +186,6 @@ pub struct ExportReport {
     pub text_codec: yu_format::Codec,
     pub text_codec_source: String,
     pub text_codec_scores: Option<(f64, f64)>,
-
     pub text_tunnel: bool,
     pub script_key_hex: String,
     pub script_key_source: String,
@@ -206,9 +197,7 @@ pub struct ExportReport {
     pub scenario_units: u64,
     pub character_variants: u32,
     pub characters: u64,
-
     pub choices: u64,
-
     pub runtime_character_slots: u32,
     pub runtime_character_values: u64,
     pub skipped: Vec<String>,

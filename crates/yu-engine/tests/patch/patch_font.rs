@@ -1,6 +1,9 @@
 use std::path::PathBuf;
 
-use yu_engine::patch::*;
+use yu_engine::patch::detect_patch_font_in;
+use yu_engine::patch::lead_table;
+use yu_engine::patch::parse_hook_font;
+use yu_engine::patch::static_codec_in_bytes;
 use yu_format::Codec;
 
 fn temp_root(tag: &str) -> PathBuf {

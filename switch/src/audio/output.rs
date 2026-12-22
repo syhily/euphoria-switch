@@ -13,15 +13,14 @@ use sdl2::audio::AudioSpecDesired;
 use yu_engine::engine::AudioOut;
 use yu_sound::SoundState;
 
-use super::AudioInner;
-use super::Slot;
-
-const RATE: u32 = 48_000;
-const CHANNELS: usize = 2;
-const DEVICE_FRAMES: usize = 1024;
-const TARGET_SAMPLES: usize = RATE as usize * CHANNELS * 300 / 1000;
-const BURST_SAMPLES: usize = RATE as usize * CHANNELS * 60 / 1000;
-const MAX_SAMPLES: usize = RATE as usize * CHANNELS * 900 / 1000;
+use crate::audio::AudioInner;
+use crate::audio::Slot;
+use crate::audio::pump::CHANNELS;
+use crate::audio::pump::DEVICE_FRAMES;
+use crate::audio::pump::PumpTracker;
+use crate::audio::pump::RATE;
+use crate::audio::pump::TARGET_FRAMES;
+use crate::audio::pump::device_latency_ms;
 
 struct Queue(AudioQueue<i16>);
 
@@ -33,6 +32,7 @@ struct Mixer {
     queue: Queue,
     slot: Slot,
     running: Arc<AtomicBool>,
+    suspended: Arc<AtomicBool>,
     latency_ms: Arc<AtomicU32>,
 }
 
@@ -62,11 +62,13 @@ impl Audio {
         queue.resume();
         let slot = Slot::default();
         let running = Arc::new(AtomicBool::new(true));
+        let suspended = Arc::new(AtomicBool::new(false));
         let latency_ms = Arc::new(AtomicU32::new(0));
         let mixer = spawn_mixer(Mixer {
             queue: Queue(queue),
             slot: slot.clone(),
             running: running.clone(),
+            suspended: suspended.clone(),
             latency_ms: latency_ms.clone(),
         })?;
         Ok(Self {
@@ -74,6 +76,7 @@ impl Audio {
                 slot,
                 latency_ms,
                 running,
+                suspended,
                 mixer: Mutex::new(Some(mixer)),
             }),
         })
@@ -97,6 +100,10 @@ impl AudioOut for Audio {
     fn latency_ms(&self) -> u32 {
         self.inner.latency_ms.load(Ordering::Acquire)
     }
+
+    fn set_suspended(&mut self, suspended: bool) {
+        self.inner.suspended.store(suspended, Ordering::Release);
+    }
 }
 
 fn spawn_mixer(mixer: Mixer) -> Result<JoinHandle<()>, String> {
@@ -107,45 +114,58 @@ fn spawn_mixer(mixer: Mixer) -> Result<JoinHandle<()>, String> {
                 queue,
                 slot,
                 running,
+                suspended,
                 latency_ms,
             } = mixer;
-            let mut scratch = [0.0f32; BURST_SAMPLES];
-            let mut samples = [0i16; BURST_SAMPLES];
-            let mut last_state_id = 0usize;
+            let mut scratch = [0.0f32; TARGET_FRAMES * CHANNELS];
+            let mut samples = [0i16; TARGET_FRAMES * CHANNELS];
+            let mut tracker = PumpTracker::default();
+            let mut paused = false;
             while running.load(Ordering::Acquire) {
-                let level = queue.0.size() as usize / (CHANNELS * size_of::<i16>());
-                let queued_frames = level / CHANNELS + DEVICE_FRAMES * 2;
-                latency_ms.store((queued_frames * 1000 / RATE as usize) as u32, Ordering::Release);
-                if level > TARGET_SAMPLES - BURST_SAMPLES {
-                    std::thread::sleep(Duration::from_millis(5));
+                if suspended.load(Ordering::Acquire) {
+                    if !paused {
+                        queue.0.pause();
+                        paused = true;
+                        latency_ms.store(0, Ordering::Release);
+                    }
+                    std::thread::sleep(Duration::from_millis(10));
                     continue;
                 }
-                let free = MAX_SAMPLES.saturating_sub(level);
-                let want = (TARGET_SAMPLES - level).min(free).min(BURST_SAMPLES);
-                let frames = want / CHANNELS;
-                if frames == 0 {
-                    std::thread::sleep(Duration::from_millis(5));
-                    continue;
+                if paused {
+                    queue.0.clear();
+                    tracker.reset();
+                    queue.0.resume();
+                    paused = false;
                 }
                 let state = slot.lock().unwrap_or_else(|error| error.into_inner()).clone();
                 let Some(state) = state else {
+                    queue.0.clear();
+                    latency_ms.store(0, Ordering::Release);
+                    tracker.reset();
                     std::thread::sleep(Duration::from_millis(5));
                     continue;
                 };
-                let state_id = Arc::as_ptr(&state) as usize;
-                if state_id != last_state_id {
-                    last_state_id = state_id;
+                let mut guard = yu_sound::SoundState::lock(&state);
+                let action = tracker.plan(
+                    Arc::as_ptr(&state) as usize,
+                    guard.has_active_audio(),
+                    queue.0.size() as usize,
+                );
+                if action.clear {
                     queue.0.clear();
                 }
-                let len = frames * CHANNELS;
-                yu_sound::SoundState::lock(&state).render_and_advance(&mut scratch[..len], RATE, CHANNELS);
-                for (output, sample) in samples[..len].iter_mut().zip(&scratch[..len]) {
-                    *output = (sample.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16;
+                if action.render_frames > 0 {
+                    let count = action.render_frames * CHANNELS;
+                    guard.render_and_advance(&mut scratch[..count], RATE, CHANNELS);
+                    for (output, sample) in samples[..count].iter_mut().zip(&scratch[..count]) {
+                        *output = (sample.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16;
+                    }
+                    if let Err(error) = queue.0.queue_audio(&samples[..count]) {
+                        log::warn!("queueing {count} audio samples failed: {error}");
+                    }
                 }
-                if let Err(error) = queue.0.queue_audio(&samples[..len]) {
-                    log::warn!("queueing {len} audio samples failed: {error}");
-                }
-                std::thread::sleep(Duration::from_millis(1));
+                latency_ms.store(device_latency_ms(queue.0.size() as usize), Ordering::Release);
+                std::thread::sleep(Duration::from_millis(2));
             }
         })
         .map_err(|error| format!("failed to start the audio mixing thread: {error}"))

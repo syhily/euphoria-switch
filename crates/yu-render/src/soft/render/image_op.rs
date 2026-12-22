@@ -45,12 +45,8 @@ impl<'a> ImageRef<'a> {
 #[derive(Clone, Copy)]
 pub struct TransitionMask<'a> {
     pub image: ImageRef<'a>,
-
     pub t: i16,
-
     pub ta: i16,
-
     pub layer_a: i16,
-
     pub transform: yu_gfx::MaskTransform,
 }

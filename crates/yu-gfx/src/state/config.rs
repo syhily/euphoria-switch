@@ -11,21 +11,13 @@ pub struct GfxConfig {
     pub viewport: Viewport,
     pub clear: Clear,
     pub filter: TextureFilter,
-
     pub image_probe_order: Vec<ImageFormat>,
-
     pub dx_mode: u32,
-
     pub main_layer_set: LayerId,
-
     pub display: DisplayConfig,
-
     pub button_number_info: bool,
-
     pub scale_profile: crate::ScaleProfile,
-
     pub compact_image_log: bool,
-
     pub window_title: Vec<u8>,
 }
 
@@ -35,7 +27,6 @@ impl GfxConfig {
             viewport,
             clear: Clear::default_black(),
             filter: TextureFilter::unknown(),
-
             image_probe_order: Vec::new(),
             dx_mode: 0,
             main_layer_set: LayerId::new(b":/W0"),

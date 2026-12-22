@@ -1,7 +1,13 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use yu_engine::translation::*;
+use yu_engine::translation::LoadedTranslation;
+use yu_engine::translation::TranslationReport;
+use yu_engine::translation::allocate_tunnel;
+use yu_engine::translation::collect_pairs;
+use yu_engine::translation::encode_text;
+use yu_engine::translation::load;
+use yu_engine::translation::valid_tunnel_pair;
 use yu_format::Codec;
 use yu_format::text::TunnelTable;
 

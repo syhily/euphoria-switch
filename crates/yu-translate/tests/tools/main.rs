@@ -2,7 +2,9 @@ mod qa;
 mod support;
 mod sync;
 
-pub(crate) use support::*;
+pub(crate) use support::args;
+pub(crate) use support::fixture;
+pub(crate) use support::put;
 
 #[test]
 fn cli_exit_codes_distinguish_success_violations_and_errors() {

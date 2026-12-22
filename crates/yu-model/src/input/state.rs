@@ -33,17 +33,12 @@ pub struct InputState {
     pub(crate) counters: BTreeMap<u16, Counter>,
     pub(crate) counts: BTreeMap<u16, i64>,
     pub(crate) settings: InputSettings,
-
     pub(crate) prev: Rc<InputFrame>,
     pub(crate) current: Rc<InputFrame>,
-
     pub(crate) empty_frame: Rc<InputFrame>,
-
     pub(crate) button_codes: FxHashMap<String, Option<u16>>,
-
     pub(crate) keylast: i64,
     pub(crate) mouselast: i64,
-
     pub(crate) code_overrides: rustc_hash::FxHashMap<u16, i64>,
 }
 

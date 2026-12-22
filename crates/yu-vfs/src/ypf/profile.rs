@@ -18,8 +18,8 @@ impl HashAlg {
 
     pub(super) fn hash(self, data: &[u8]) -> u32 {
         match self {
-            HashAlg::Crc32 => super::crc32(data),
-            HashAlg::Adler32 => super::adler32(data),
+            HashAlg::Crc32 => crate::ypf::crc32(data),
+            HashAlg::Adler32 => crate::ypf::adler32(data),
         }
     }
 }

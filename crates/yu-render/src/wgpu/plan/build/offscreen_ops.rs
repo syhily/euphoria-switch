@@ -2,12 +2,12 @@ use yu_diag::Diag;
 use yu_gfx::Clear;
 use yu_gfx::PassTarget;
 
-use super::PassOpsInput;
 use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::PlannedTarget;
 use crate::wgpu::passes::Planner;
 use crate::wgpu::passes::clear_color;
 use crate::wgpu::passes::group_surface_size;
+use crate::wgpu::plan::build::PassOpsInput;
 
 pub(crate) fn plan_offscreen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Diag> {
     let PassOpsInput {

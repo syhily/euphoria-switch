@@ -47,9 +47,7 @@ pub struct MovieHostSelector {
     builtin: Box<dyn MovieHost>,
     external: Option<Box<dyn MovieHost>>,
     active: Option<Active>,
-
     pending_geometry: Option<MovieGeometry>,
-
     pending_volume: Option<i64>,
 }
 

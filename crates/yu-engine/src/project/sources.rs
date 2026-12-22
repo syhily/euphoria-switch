@@ -136,7 +136,7 @@ impl Project {
     }
 }
 
-struct SharedExtraOverlay(std::sync::Arc<dyn super::ProjectOverlaySource>);
+struct SharedExtraOverlay(std::sync::Arc<dyn crate::project::ProjectOverlaySource>);
 
 impl DataSource for SharedExtraOverlay {
     fn open(&self, path: &yu_vfs::LookupKey) -> Result<Vec<u8>, yu_diag::Diag> {

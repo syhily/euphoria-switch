@@ -1,6 +1,7 @@
 use yu_diag::code;
 use yu_format::Codec;
-use yu_vfs::*;
+use yu_vfs::DirTree;
+use yu_vfs::LookupKey;
 
 #[test]
 fn dir_tree_lists_children_in_insertion_order() {

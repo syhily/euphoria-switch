@@ -4,11 +4,18 @@ pub mod char_ops;
 mod dispatch;
 pub(crate) mod windows;
 
+pub mod control;
+pub mod file_io;
+pub mod media_info;
+pub mod system;
+mod text;
+pub mod variables;
+
 pub use build_handler_table::build_handler_table;
+pub(crate) use variables::varinfo::build_varact_plan;
 use yu_model::event::Domain;
 
 pub const NEST_LIMIT: usize = 64;
-
 pub const GOSUB_MAX_CALLS: usize = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,55 +45,34 @@ pub enum HandlerKind {
     Taskend,
     Taskinfo,
     Systeminfo,
-
     Fileinfo,
-
     Math3d,
-
     Cginfo,
     Fontinfo,
     Windowinfo,
     Menuinfo,
-
     Movie,
-
     Movieend,
-
     Movieinfo,
-
     Ymvinfo,
-
     Ymv,
     Text,
     TextOut,
     Word,
     ReturnCode,
     Labelinfo,
-
     Textinfo,
-
     Dialog,
-
     Clipact,
-
     Clipinfo,
-
     ErrorTable,
-
     Reginfo,
-
     NoopEval,
-
     Csv,
-
     Csvinfo,
-
     Domain(Domain),
-
     Noop,
-
     ScriptError,
-
     Unknown,
 }
 
@@ -107,7 +93,6 @@ pub(crate) const DEFAULT_SLOT_COMMANDS: &[&str] = &[
 ];
 
 pub(crate) const NOOP_COMMANDS: &[&str] = &["DEBUGLIST", "LABEL", "PREP", "RETURNBREAK", "S_FLT", "S_INT", "S_STR"];
-
 pub(crate) const CHECK_NOOP_COMMANDS: &[&str] = &[
     "CDDA",
     "ERRORINFO",
@@ -120,15 +105,6 @@ pub(crate) const CHECK_NOOP_COMMANDS: &[&str] = &[
 ];
 
 const IMAGE_HEADER_PROBE: usize = 4096;
-
-pub mod control;
-pub mod file_io;
-pub mod media_info;
-pub mod system;
-mod text;
-pub mod variables;
-
-pub(crate) use variables::varinfo::build_varact_plan;
 
 pub(crate) fn cp932_lossy(bytes: &[u8]) -> String {
     use std::fmt::Write as _;

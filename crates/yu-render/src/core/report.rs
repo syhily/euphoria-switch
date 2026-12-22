@@ -5,13 +5,9 @@ use crate::core::texture::AssetIssue;
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SkippedOp {
     pub kind: &'static str,
-
     pub reason: String,
-
     pub detail: String,
-
     pub target: String,
-
     pub count: u32,
 }
 
@@ -134,40 +130,26 @@ pub struct RenderReport {
     pub frame: u64,
     pub viewport_width: u32,
     pub viewport_height: u32,
-
     pub layers: usize,
-
     pub active_layers: usize,
     pub visible_layers: usize,
-
     pub passes: usize,
-
     pub offscreen_passes: usize,
     pub ops_total: usize,
-
     pub ops_drawn: usize,
     pub skipped_ops_total: u32,
     pub skipped: Vec<SkippedOp>,
-
     pub failed_targets: Vec<Vec<u8>>,
-
     pub missing_assets: Vec<AssetIssue>,
-
     pub skipped_text: usize,
-
     pub text_draws: usize,
-
     pub text_glyphs: usize,
-
     pub text_missing: usize,
-
     pub text_diags: Vec<String>,
-
     pub diags: Vec<Diag>,
     pub filter_mag: &'static str,
     pub filter_min: &'static str,
     pub filter_mip: &'static str,
-
     pub filter_source: &'static str,
     pub color_space: &'static str,
 }

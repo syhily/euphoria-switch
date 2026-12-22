@@ -1,6 +1,3 @@
-use yu_engine::project::scenario_walk::find_scenario_dirs;
-use yu_engine::project::scenario_walk::walk_files;
-
 mod extract;
 mod lines;
 mod literals;
@@ -24,6 +21,8 @@ pub(super) use literals::window_payload;
 use yu_engine::Failure;
 use yu_engine::project::CODEC;
 use yu_engine::project::Project;
+use yu_engine::project::scenario_walk::find_scenario_dirs;
+use yu_engine::project::scenario_walk::walk_files;
 use yu_vfs::DataSource;
 use yu_vfs::LookupKey;
 

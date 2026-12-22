@@ -49,6 +49,83 @@ extracted variable, or type over keeping the comment. Only reshape code when it
 is a trivial, local change; otherwise delete the comment and mention the
 surprise in the report.
 
+## Rust 2024 contracts
+
+All Rust packages target Rust 2024 (`edition = "2024"` or `edition.workspace = true`, with
+`style_edition = "2024"` in `rustfmt.toml`). Every workspace root declares `resolver = "3"` explicitly
+(`Cargo.toml`, `macos/`, `windows/`, `switch/`, and the shader packing tools under `macos/tools/` and
+`windows/tools/`).
+
+Read `docs/DEVELOPMENT.md` ("Checks" and "Code and test layout") before adding or moving Rust modules
+or test files, changing `yu-*` dependencies, or running AOT, GPU, or game-data smoke tests. It is the
+authoritative reference for module layout, dependency layering, test target layout, and check commands.
+The contracts below apply to every Rust edit:
+
+- **Module files**: use `foo.rs` alongside a `foo/` directory for child modules; `foo/mod.rs` is disallowed.
+  Split large modules by responsibility (`cg/apply.rs`, `frame/order.rs`), not by generic names or `_group`
+  suffixes. Move multi-line inline module blocks into child files (`pub mod code;` in `error.rs` with
+  `error/code.rs`; `mod win_main;` in `main.rs` with `win_main.rs`) instead of keeping large constant
+  tables, keycode maps, or entry-point logic inline in `mod` blocks.
+- **Header order**: keep file-based `mod` declarations (`mod foo;`, not inline `mod foo { ... }` and not
+  `#[cfg(test)]` mods) together at the top of the file, immediately followed by contiguous `use` and
+  `pub use` imports above `fn`/`type`/`impl`/`const`/`struct`/`enum` items, then a blank line after `use`.
+  Exception: `macro_rules!` and its `pub use macro_name;` (and dependent `mod` items) stay below the macro
+  definition because macros use textual scope; never move `mod` or `use` above a macro they depend on.
+  `tools/euphoria_rust_style_check.py` enforces this within macro-free / barrier-free segments (it treats
+  `macro_rules!`, bare macro calls, `#[macro_use]` mods, `#[cfg(test)]` mods, inline `mod` blocks, and
+  blank-separated standalone comments as barriers it never reorders across). Fix scattered items manually
+  on a clean branch with `python3 tools/euphoria_rust_style_check.py --fix-header-order`, then run
+  `bash tools/rust-lints.sh fmt` (`cargo fmt`) to normalize import ordering and grouping.
+- **No glob imports**: never write `*` inside any `use` or `pub use` statement — no `use foo::*;`,
+  `pub use foo::*;`, `use super::*;`, `use Enum::*;`, or `use foo::{bar::*};`, in `src/`, `tests/`, or
+  `mod tests` alike. Always list explicit names (`use crate::state::GfxState;`, `use Enum::Variant;`,
+  `pub use self::sub::Item;`) or qualify paths inline. Enforced by `bash tools/rust-lints.sh style`
+  (also runs in `all`, CI, and pre-commit).
+- **No `super::` paths outside tests**: non-test code (all of `src/` outside `#[cfg(test)] mod` blocks,
+  plus `build.rs` and `src/bin/`) never uses `use super::` or `super::` path segments. Write `crate::...`
+  paths instead (`use crate::state::cg::image_action;`); private items remain visible to descendant
+  modules through `crate::...`, so never widen visibility to `pub` for imports. `super::super::` is
+  disallowed everywhere, including tests. `super` paths are allowed only in two test contexts:
+  inside `#[cfg(test)] mod` blocks in `src/` (`use super::name;` to test private items in the file)
+  and in child modules under `tests/` (`use super::helper;` for parent test fixtures/helpers).
+  Visibility qualifiers (`pub(super)`) and Objective-C calls (`#[unsafe(super(NSObject))]`,
+  `msg_send![super(this), ...]`) are not module paths and stay fine. Enforced by
+  `bash tools/rust-lints.sh style` (also runs in `all`, CI, and pre-commit).
+- **Imports and paths**: use explicit item imports from `crate::` (`use crate::layer::LayerId;`).
+  Write `use crate::error;` instead of `use crate::error::{self};`. Re-export modules with
+  `pub use crate::core::png;` instead of wrapper modules that glob-reexport their items.
+  Cross-crate callers import types from the crate that defines them (`yu_model`, `yu_format`, `yu_diag`)
+  rather than re-exports through `yu_vm` or `yu_engine`. Respect the acyclic `yu-*` layer table in
+  `docs/DEVELOPMENT.md`.
+- **Rust 2024 syntax and safety**:
+  - Write `unsafe extern "C" { ... }` for external blocks and `#[unsafe(no_mangle)]`,
+    `#[unsafe(export_name = "...")]`, `#[unsafe(link_section = "...")]` for unsafe attributes.
+  - Keep explicit `unsafe { ... }` blocks inside `unsafe fn` (`unsafe_op_in_unsafe_fn = "deny"`), with
+    `// SAFETY:` comments justifying external safety invariants.
+  - Do not use `gen` as an identifier (reserved keyword). Access `static mut` through
+    `core::ptr::addr_of!` / `addr_of_mut!` instead of references (`static_mut_refs` is a hard error).
+  - Prefer let-chains (`if let PAT = expr && cond { ... }`) over nested `if` inside `if let` when the inner
+    `if` has no `else` branch. Never write an empty `if` branch (`if cond {} else { body }` -> `if !cond { body }`).
+- **Compact declarations**: separate struct fields, enum variants, and adjacent `const` items by a single
+  newline. Reserve blank lines for separating genuinely distinct groups, not every field or constant.
+  (Style convention only; `rustfmt` does not remove field/variant blank lines and the style script does not
+  check this rule.)
+- **Visibility and tests**:
+  - Put integration tests for public APIs in `tests/`: either flat `tests/<name>.rs` or grouped
+    `tests/<name>/main.rs` with child modules in sibling files.
+  - Put unit tests for private or `pub(crate)` internals in a `#[cfg(test)] mod tests` block at the bottom
+    of the owning source file, using explicit `use super::name;` imports (allowed here, disallowed in
+    business code above). Prefer an in-file unit test over widening private items to `pub` for tests.
+  - `cargo test --tests` runs both `src/` unit tests and `tests/` integration tests (it skips only
+    doctests), so `#[cfg(test)] mod tests` in `src/` runs in the normal suite.
+- **Checks before finishing**: run `bash tools/rust-lints.sh all` and
+  `cargo test --workspace --tests --locked --no-fail-fast` to exit status 0 (when piping test output,
+  preserve `cargo test`'s exit code).
+  `macos/`, `windows/`, and `switch/` are separate Cargo workspaces; run their `cargo fmt` and `cargo clippy`
+  explicitly (see `tools/rust-lints.sh`). Horizon-only code behind `#[cfg(target_os = "horizon")]`
+  (`switch/src/horizon/`, parts of `switch/src/deko3d/`) is not compiled by host builds; state plainly
+  when it was only reviewed statically and not cross-checked in devkitPro.
+
 ## Agent Access Policy
 
 ### Anthropic Models Are Not Permitted

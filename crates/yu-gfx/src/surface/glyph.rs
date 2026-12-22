@@ -1,6 +1,6 @@
-use super::Texture;
 use crate::SizeU32;
 use crate::TextImage;
+use crate::surface::Texture;
 use crate::surface::frozen::FrozenSurface;
 
 pub struct ImageGlyph<'a> {
@@ -120,7 +120,7 @@ impl FrozenSurface {
                 let start = row as usize * stride + x as usize * 4;
                 rgba.extend_from_slice(&asset.pixels().rgba[start..start + width as usize * 4]);
             }
-            asset.storage = super::PixelStorage::Ready(std::rc::Rc::new(Texture { width, height, rgba }));
+            asset.storage = crate::surface::PixelStorage::Ready(std::rc::Rc::new(Texture { width, height, rgba }));
             asset.origin = (0, 0);
         }
         apply_meido(asset.storage.make_mut(), gain);

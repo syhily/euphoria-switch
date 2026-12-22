@@ -1,10 +1,10 @@
-use crate::vm::CmdWindow;
-use crate::vm::VaractPlan;
-
 mod compute;
 mod math;
 mod query;
 mod varact;
+
+use crate::vm::CmdWindow;
+use crate::vm::VaractPlan;
 
 pub(crate) fn build_varact_plan(names: &[String], windows: &[CmdWindow]) -> VaractPlan {
     let slot_of = |want: &str| names.iter().position(|n| n == want).map(|i| i as u8);

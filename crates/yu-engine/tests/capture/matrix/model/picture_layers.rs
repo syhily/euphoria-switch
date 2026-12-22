@@ -1,8 +1,29 @@
 use crate::matrix::Model;
 use crate::matrix::Step;
-use crate::matrix::Step::*;
+use crate::matrix::Step::AffinePicture;
+use crate::matrix::Step::CellTint;
+use crate::matrix::Step::Copy;
+use crate::matrix::Step::DropNested;
+use crate::matrix::Step::FreezePicture;
+use crate::matrix::Step::GroupAlpha;
+use crate::matrix::Step::GroupTransition;
+use crate::matrix::Step::Mode;
+use crate::matrix::Step::NestedImage;
+use crate::matrix::Step::Picture;
+use crate::matrix::Step::PlaceGroup;
+use crate::matrix::Step::ScreenCopy;
+use crate::matrix::Step::ScreenCopyRegion;
+use crate::matrix::Step::ScreenTile;
+use crate::matrix::Step::Show;
+use crate::matrix::Step::ShowPicture;
+use crate::matrix::Step::TintPicture;
+use crate::matrix::Step::Transition;
+use crate::matrix::Step::TransitionMask;
 use crate::matrix::blend;
-use crate::matrix::fixtures::*;
+use crate::matrix::fixtures::PanelChild;
+use crate::matrix::fixtures::bitmap_fixture;
+use crate::matrix::fixtures::clamp_region;
+use crate::matrix::fixtures::reference_tint;
 
 impl Model {
     pub(super) fn execute_picture_layers(&mut self, step: Step) -> Option<()> {

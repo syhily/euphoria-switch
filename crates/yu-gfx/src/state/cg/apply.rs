@@ -163,7 +163,7 @@ impl GfxState {
             );
             return;
         }
-        self.apply_cg_image(super::image::CgImageRequest {
+        self.apply_cg_image(crate::state::cg::image::CgImageRequest {
             path: &parsed.path,
             existing,
             file,

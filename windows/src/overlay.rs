@@ -121,7 +121,8 @@ fn missing_err(path: &LookupKey) -> yu_diag::Diag {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::EmbeddedOverlay;
+    use super::LookupKey;
 
     #[test]
     fn overlay_serves_files_lazily_and_caches_with_bounded_size() {

@@ -55,7 +55,6 @@ pub(super) fn probe_opus(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
         codec: Codec::Ogg,
         channels,
         bits: 16,
-
         sample_rate: 48_000,
         total_frames: page.total_frames.map(|granule| granule.saturating_sub(pre_skip)),
     })

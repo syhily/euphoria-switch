@@ -107,9 +107,9 @@ case "$mode" in
       cargo fmt --manifest-path "$manifest" --all --check
     done
     ;;
-  use-blank)
-    files=$(find crates macos/src macos/tools windows/src windows/tests windows/tools switch/src -name '*.rs' -type f)
-    awk -f tools/check_use_blank.awk $files
+  style)
+    shift
+    python3 tools/euphoria_rust_style_check.py "$@"
     ;;
   clippy-root)
     shift
@@ -139,7 +139,7 @@ case "$mode" in
     ;;
   all)
     "$0" fmt
-    "$0" use-blank
+    "$0" style
     "$0" clippy-root
     if [[ "$HOST_OS" == "Darwin" ]]; then
       clippy_macos
@@ -148,7 +148,7 @@ case "$mode" in
     fi
     ;;
   *)
-    printf 'usage: %s [fmt|use-blank|clippy-root|clippy-local|clippy-macos|clippy-macos-cross|clippy-windows|all]\n' "$0" >&2
+    printf 'usage: %s [fmt|style|clippy-root|clippy-local|clippy-macos|clippy-macos-cross|clippy-windows|all]\n' "$0" >&2
     exit 2
     ;;
 esac

@@ -1,4 +1,8 @@
-use yu_model::expr::*;
+use yu_model::expr::decode;
+use yu_model::expr::decode_self_delimited;
+use yu_model::expr::decode_string_literal_with;
+use yu_model::expr::scan_literal_term;
+use yu_model::expr::window_literal_unclosed;
 
 #[test]
 fn stale_window_length_from_0412_repack_is_completed() {

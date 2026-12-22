@@ -1,9 +1,8 @@
-use fixtures::PanelChild;
-use step::send_step;
-
 mod affine;
 mod blend;
 mod campaign;
+mod campaigns;
+mod canvas;
 mod cases_composite;
 mod cases_copy;
 mod cases_deferred;
@@ -12,13 +11,16 @@ mod cases_nested;
 mod cases_reads;
 mod cases_screen;
 mod cold_sheet;
+mod combos;
 mod exhaustive;
+mod explore;
 mod fixtures;
 mod generate_steps;
 mod legal_steps;
 mod merge;
 mod mix_source;
 mod model;
+mod multiply;
 mod region;
 mod rng;
 mod run_stream;
@@ -32,6 +34,11 @@ mod step_event;
 mod text;
 mod transition;
 mod vm_text;
+mod vm_variable_text;
+
+use fixtures::PanelChild;
+use step::send_step;
+
 const SIZES: [(usize, usize); 3] = [(3, 3), (4, 4), (7, 5)];
 const NAMES: [&[u8]; 4] = [b"A", b"B", b"C", b"D"];
 type Rect = [i64; 4];
@@ -137,9 +144,3 @@ struct Model {
     pending_bitmap: Option<u32>,
     tinted: bool,
 }
-mod campaigns;
-mod canvas;
-mod combos;
-mod explore;
-mod multiply;
-mod vm_variable_text;

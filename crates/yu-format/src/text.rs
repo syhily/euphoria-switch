@@ -79,7 +79,6 @@ impl CodecConfig {
 pub struct DisplayConfig {
     pub default: Codec,
     pub tunnel: Option<TunnelTable>,
-
     pub transform: Option<Arc<TextTransform>>,
 }
 
@@ -147,11 +146,8 @@ impl CharMap {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextRule {
     ReplaceChars(CharMap),
-
     ReplaceFull(Vec<(String, String)>),
-
     ReplaceSubstring(Vec<(String, String)>),
-
     Overwrite(String),
 }
 

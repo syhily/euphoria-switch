@@ -45,7 +45,7 @@ rusty_png = "0.3"
 workspace = true
 
 [workspace]
-resolver = "2"
+resolver = "3"
 members = ["."]
 
 [workspace.package]

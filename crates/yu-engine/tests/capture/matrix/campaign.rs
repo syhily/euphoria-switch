@@ -4,6 +4,7 @@ use std::path::Path;
 
 use super::runner::Runner;
 use super::seeds::check_seed;
+pub(super) use super::stats::Stats;
 
 const FIXED_END: u64 = 10_000;
 
@@ -40,8 +41,6 @@ pub(super) fn reserve(root: &Path, count: u64) -> std::io::Result<Range<u64>> {
 }
 
 pub(super) type OpName = &'static str;
-
-pub(super) use super::stats::Stats;
 
 pub(super) fn run(tier: &str) {
     use std::io::Write;

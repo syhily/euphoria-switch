@@ -16,17 +16,11 @@ use crate::uif::strip_json_comments;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UifProfile {
     pub render: TextTransform,
-
     pub ui: TextTransform,
-
     pub font: Option<PatchFont>,
-
     pub window_title: Option<String>,
-
     pub tunnel: Option<TunnelTable>,
-
     pub conversion_codepage: u32,
-
     pub evidence: Vec<String>,
 }
 

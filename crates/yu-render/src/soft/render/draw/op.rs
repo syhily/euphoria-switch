@@ -1,13 +1,13 @@
 use yu_gfx::CompositorFrame;
 use yu_gfx::Op;
 
-use super::layer::draw_layer;
 use crate::core::Surface;
 use crate::soft::render::ImageRef;
 use crate::soft::render::Snapshots;
 use crate::soft::render::TransitionMask;
 use crate::soft::render::draw::draw_image;
 use crate::soft::render::draw::image::DrawImageStyle;
+use crate::soft::render::draw::layer::draw_layer;
 use crate::soft::render::lifecycle::RenderState;
 use crate::soft::render::lifecycle::pick_filter;
 use crate::soft::render::resolve_source_with_override;

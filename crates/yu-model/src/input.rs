@@ -47,9 +47,7 @@ pub fn button_code(base: &str) -> Option<u16> {
 }
 
 pub const PAD_BASE: i64 = 384;
-
 pub const PAD_STRIDE: i64 = 36;
-
 pub const PAD_BUTTON_OFFSET: i64 = 4;
 
 pub fn pad_dir_code(dir: i64, pad: i64) -> i64 {
@@ -65,7 +63,6 @@ pub struct InputFrame {
     pub pressed: BTreeSet<ButtonName>,
     pub pulses: BTreeSet<ButtonName>,
     pub repressed: BTreeSet<ButtonName>,
-
     pub cursor: (i64, i64),
 }
 
@@ -145,7 +142,6 @@ impl InputTimeline {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counter {
     pub value: i64,
-
     pub down: bool,
 }
 

@@ -21,17 +21,11 @@ use crate::wgpu::textures::create_target;
 pub struct TargetSet {
     pub(super) screen: Option<RenderTarget>,
     pub(super) offscreen: BTreeMap<LayerId, RenderTarget>,
-
     pub(super) snapshots: BTreeMap<CopyId, std::rc::Rc<TexRef>>,
-
     pub(super) snapshot_rev: u64,
-
     pub(super) snapshot_contents: BTreeMap<CopyId, Content>,
-
     pub(super) snapshot_surfaces: BTreeMap<CopyId, LayerSurfaces>,
-
     pub(super) deferred: BTreeMap<CopyId, DeferredSnapshot>,
-
     pub(super) defer_enabled: bool,
     pub(super) scale: Option<RenderTarget>,
 }
@@ -46,7 +40,6 @@ impl TargetSet {
             snapshot_contents: BTreeMap::new(),
             snapshot_surfaces: BTreeMap::new(),
             deferred: BTreeMap::new(),
-
             defer_enabled: false,
             scale: None,
         }

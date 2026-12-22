@@ -5,8 +5,24 @@ use yu_model::value::VarSpace;
 use yu_test_support::repo_str;
 use yu_vm::vm::ExecState;
 use yu_vm::vm::IfFrame;
-use yu_vm::vm::plan::ExprOp::*;
-use yu_vm::vm::plan::*;
+use yu_vm::vm::plan::DirectExpr;
+use yu_vm::vm::plan::ExprOp::Bin;
+use yu_vm::vm::plan::ExprOp::ConstI32;
+use yu_vm::vm::plan::ExprOp::LoadArr1;
+use yu_vm::vm::plan::ExprOp::LoadArr2;
+use yu_vm::vm::plan::ExprOp::LoadLc;
+use yu_vm::vm::plan::ExprOp::LoadPint;
+use yu_vm::vm::plan::ExprOp::LoadSys;
+use yu_vm::vm::plan::ExprOp::LoadVar;
+use yu_vm::vm::plan::ExprRef;
+use yu_vm::vm::plan::Op;
+use yu_vm::vm::plan::Plan;
+use yu_vm::vm::plan::enter_loop;
+use yu_vm::vm::plan::fuse_if_end_ops;
+use yu_vm::vm::plan::int_binary;
+use yu_vm::vm::plan::push_i64_decimal;
+use yu_vm::vm::plan::row_copy_plan;
+use yu_vm::vm::plan::skip_fused_if_end;
 
 #[test]
 fn push_i64_decimal_matches_std() {

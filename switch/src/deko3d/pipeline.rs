@@ -1,9 +1,15 @@
+mod build;
+mod convert;
+mod resources;
+mod shader;
+
 use std::boxed::Box;
 use std::sync::Arc;
 use std::vec::Vec;
 
 use wgpu_hal as hal;
 use wgpu_types as wgt;
+pub(crate) use yu_shader::pipeline::StageSampling as Sampling;
 
 use crate::deko3d::ffi::DK_NUM_TEXTURE_BINDINGS;
 use crate::deko3d::ffi::DkBlendState;
@@ -19,16 +25,9 @@ use crate::deko3d::ffi::DkVtxAttribState;
 use crate::deko3d::ffi::DkVtxBufferState;
 
 pub(crate) const FIRST_INSTANCE_SLOT: u32 = yu_shader::FIRST_INSTANCE_SLOT;
-
 pub(crate) const PUSH_CONSTANT_SLOT: u32 = yu_shader::PUSH_CONSTANT_SLOT;
-
 pub(crate) const PUSH_CONSTANT_OFFSET: u64 = 256;
 pub(crate) const PUSH_CONSTANT_SIZE: u32 = 256;
-
-mod build;
-mod convert;
-mod resources;
-mod shader;
 
 #[derive(Debug)]
 pub struct ShaderModule {
@@ -79,12 +78,9 @@ pub struct Sampler {
 
 #[derive(Debug)]
 pub(crate) struct CompiledStage {
-    pub(crate) shader: Box<DkShader>,
-
+    pub(crate) shader: std::sync::Arc<DkShader>,
     pub(crate) cost: (u32, u32, u32),
 }
-
-pub(crate) use yu_shader::pipeline::StageSampling as Sampling;
 
 const LAST_UNIT: u8 = DK_NUM_TEXTURE_BINDINGS as u8 - 1;
 

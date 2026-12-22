@@ -4,11 +4,8 @@ use yu_diag::Diag;
 use crate::code;
 
 pub const MAGIC: [u8; 12] = *b"YDG\0YU-RIS\0\0";
-
 pub const FRAME_TABLE: usize = 0x34;
-
 pub const MAX_FRAMES: usize = 16;
-
 pub const MAX_DIM: u16 = 0x2000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,14 +30,12 @@ impl YdgCodec {
 pub struct YdgFrame<'a> {
     pub codec: YdgCodec,
     pub height: u16,
-
     pub bytes: &'a [u8],
 }
 
 #[derive(Clone, Debug)]
 pub struct Ydg<'a> {
     pub width: u16,
-
     pub height: u16,
     pub frames: Vec<YdgFrame<'a>>,
 }

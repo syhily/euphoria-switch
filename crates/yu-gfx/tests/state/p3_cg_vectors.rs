@@ -4,7 +4,7 @@ use yu_gfx::error;
 use yu_gfx::layer::EngineValue;
 use yu_gfx::layer::SizeU32;
 use yu_gfx::layer::TextureRef;
-use yu_gfx::state::*;
+use yu_gfx::state::GfxState;
 use yu_model::event::ArgValue;
 use yu_model::value::Value;
 use yu_test_support::evidence;

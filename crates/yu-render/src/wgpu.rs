@@ -58,40 +58,25 @@ pub struct TextureInventory {
 #[derive(Clone, Debug)]
 pub struct GpuStats {
     pub adapter: AdapterSummary,
-
     pub draw_calls: u64,
-
     pub texture_uploads: u64,
-
     pub upload_bytes: u64,
-
     pub total_texture_uploads: u64,
-
     pub total_upload_bytes: u64,
-
     pub pipelines_created: u64,
-
     pub bind_groups_created: u64,
-
     pub pipelines: usize,
-
     pub bind_groups: usize,
-
     pub cached_textures: usize,
-
     pub offscreen_targets: usize,
-
     pub layer_composites: usize,
-
     pub vertex_bytes: u64,
-
     pub readback_bytes: u64,
 }
 
 #[derive(Clone, Debug)]
 pub struct WgpuRenderOutput {
     pub surface: Arc<Surface>,
-
     pub report: RenderReport,
     pub stats: GpuStats,
 }
@@ -108,7 +93,6 @@ pub struct StreamingFrameOutput {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScaleFilter {
     Sharp,
-
     Bicubic,
 }
 
@@ -121,7 +105,6 @@ struct WgpuSnapshotSource {
     ctx: GpuContext,
     readback: readback::ReadbackCache,
     registry: Rc<RefCell<BTreeMap<CopyId, Rc<surfaces::TexRef>>>>,
-
     screen_surface: Rc<RefCell<Option<surfaces::TexRef>>>,
 }
 
@@ -164,44 +147,27 @@ pub struct WgpuRenderer {
     pub targets: TargetSet,
     vertex_buffer: Option<VertexBufferSlot>,
     readback: ReadbackCache,
-
     scale_readback: ReadbackCache,
-
     snapshot_readback: ReadbackCache,
-
     frame_copy_bytes: u64,
     frame_copy_count: u64,
     total_draw_calls: u64,
-
     surfaces: LayerSurfaces,
-
     text_uploads: plan::TextUploads,
     source_text_uploads: plan::TextUploads,
-
     backbuffer: Option<Arc<Surface>>,
-
     backbuffer_gpu: Option<(u64, u64)>,
-
     screen_surface: Rc<RefCell<Option<surfaces::TexRef>>>,
-
     text: crate::core::TextComposer,
-
     text_gpu: Option<text_gpu::TextGpuRenderer>,
-
     snapshot_registry: Rc<RefCell<BTreeMap<CopyId, Rc<surfaces::TexRef>>>>,
-
     snapshot_registry_rev: std::cell::Cell<u64>,
-
     live_tex_scratch: std::collections::BTreeSet<u64>,
-
     plan_scratch: plan::PlanScratch,
-
     last_surface_released: u64,
     pub warm_requests: std::vec::IntoIter<Vec<u8>>,
     pub warm_uploads: std::collections::VecDeque<Vec<u8>>,
-
     last_phases: crate::core::RenderPhases,
-
     pub tuning: crate::core::RenderTuning,
 }
 

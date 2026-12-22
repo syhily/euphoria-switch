@@ -13,7 +13,31 @@ use windows_sys::Win32::System::SystemServices::SS_LEFT;
 use windows_sys::Win32::UI::Controls::EM_SETLIMITTEXT;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
-use windows_sys::Win32::UI::WindowsAndMessaging::*;
+use windows_sys::Win32::UI::WindowsAndMessaging::BS_DEFPUSHBUTTON;
+use windows_sys::Win32::UI::WindowsAndMessaging::BS_PUSHBUTTON;
+use windows_sys::Win32::UI::WindowsAndMessaging::CS_HREDRAW;
+use windows_sys::Win32::UI::WindowsAndMessaging::CS_VREDRAW;
+use windows_sys::Win32::UI::WindowsAndMessaging::ES_AUTOHSCROLL;
+use windows_sys::Win32::UI::WindowsAndMessaging::HMENU;
+use windows_sys::Win32::UI::WindowsAndMessaging::HWND_TOP;
+use windows_sys::Win32::UI::WindowsAndMessaging::IDC_ARROW;
+use windows_sys::Win32::UI::WindowsAndMessaging::IDCANCEL;
+use windows_sys::Win32::UI::WindowsAndMessaging::IDI_APPLICATION;
+use windows_sys::Win32::UI::WindowsAndMessaging::MB_OK;
+use windows_sys::Win32::UI::WindowsAndMessaging::MSG;
+use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOW;
+use windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOSIZE;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_CLOSE;
+use windows_sys::Win32::UI::WindowsAndMessaging::WM_COMMAND;
+use windows_sys::Win32::UI::WindowsAndMessaging::WNDCLASSW;
+use windows_sys::Win32::UI::WindowsAndMessaging::WS_CAPTION;
+use windows_sys::Win32::UI::WindowsAndMessaging::WS_CHILD;
+use windows_sys::Win32::UI::WindowsAndMessaging::WS_EX_CLIENTEDGE;
+use windows_sys::Win32::UI::WindowsAndMessaging::WS_EX_DLGMODALFRAME;
+use windows_sys::Win32::UI::WindowsAndMessaging::WS_POPUP;
+use windows_sys::Win32::UI::WindowsAndMessaging::WS_SYSMENU;
+use windows_sys::Win32::UI::WindowsAndMessaging::WS_TABSTOP;
+use windows_sys::Win32::UI::WindowsAndMessaging::WS_VISIBLE;
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()

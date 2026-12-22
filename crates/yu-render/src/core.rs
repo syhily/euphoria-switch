@@ -27,15 +27,6 @@ pub use scale::scale_region_with_profile;
 pub use surface::Surface;
 pub use surface::blit;
 pub use surface::blit_rgba;
-pub use tuning::RenderTuning;
-
-pub trait SnapshotSource {
-    fn read(&mut self, id: yu_gfx::CopyId) -> Option<Surface>;
-
-    fn read_screen(&mut self) -> Option<Surface> {
-        None
-    }
-}
 pub use text::ComposedLayer;
 pub use text::GlyphPlacement;
 pub use text::TextComposer;
@@ -48,3 +39,12 @@ pub use texture::SOLID_BLACK_PX;
 pub use texture::SOLID_EMPTY;
 pub use texture::Texture;
 pub use texture::TextureStore;
+pub use tuning::RenderTuning;
+
+pub trait SnapshotSource {
+    fn read(&mut self, id: yu_gfx::CopyId) -> Option<Surface>;
+
+    fn read_screen(&mut self) -> Option<Surface> {
+        None
+    }
+}

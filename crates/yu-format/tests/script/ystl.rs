@@ -1,4 +1,4 @@
-use yu_format::script::ystl::*;
+use yu_format::script::ystl::ScriptList;
 
 fn header(count: u32) -> Vec<u8> {
     let mut buf = Vec::new();

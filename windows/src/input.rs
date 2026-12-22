@@ -207,7 +207,7 @@ pub fn button_name_for_vk(vk: u16) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::button_name_for_vk;
 
     #[test]
     fn vk_mapping_matches_original_windows_keys() {

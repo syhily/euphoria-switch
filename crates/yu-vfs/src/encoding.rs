@@ -44,19 +44,12 @@ impl TextEncoding {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Score {
     pub encoding: TextEncoding,
-
     pub points: i64,
-
     pub double_bytes: usize,
-
     pub fullwidth_kana: usize,
-
     pub halfwidth_kana: usize,
-
     pub cjk: usize,
-
     pub invalid: usize,
-
     pub controls: usize,
 }
 
@@ -78,13 +71,9 @@ impl Score {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Decision {
     pub encoding: TextEncoding,
-
     pub only_candidate: bool,
-
     pub decisive: bool,
-
     pub bom: bool,
-
     pub scores: [Score; 4],
 }
 

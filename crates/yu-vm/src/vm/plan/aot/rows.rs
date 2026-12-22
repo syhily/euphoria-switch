@@ -237,7 +237,20 @@ pub(super) fn reset_rows(
 }
 
 fn shift_reg_operand_indices(reg: Reg, base: usize) -> Reg {
-    use crate::vm::plan::aot::Reg::*;
+    use crate::vm::plan::aot::Reg::Binary;
+    use crate::vm::plan::aot::Reg::Cell;
+    use crate::vm::plan::aot::Reg::Index;
+    use crate::vm::plan::aot::Reg::Input;
+    use crate::vm::plan::aot::Reg::NdIndex;
+    use crate::vm::plan::aot::Reg::Negate;
+    use crate::vm::plan::aot::Reg::StrArgEq;
+    use crate::vm::plan::aot::Reg::StrArr2Lit;
+    use crate::vm::plan::aot::Reg::StrArr2Var;
+    use crate::vm::plan::aot::Reg::StrArrArr;
+    use crate::vm::plan::aot::Reg::StrArrEq;
+    use crate::vm::plan::aot::Reg::StrArrLit;
+    use crate::vm::plan::aot::Reg::StrSysVar;
+    use crate::vm::plan::aot::Reg::SysArr;
 
     match reg {
         Index(v, a) => Index(v, a + base),

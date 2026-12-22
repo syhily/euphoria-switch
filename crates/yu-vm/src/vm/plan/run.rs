@@ -35,7 +35,7 @@ pub fn fuse_if_end_ops(ops: &mut [Op]) {
 #[inline]
 pub fn skip_fused_if_end(
     st: &mut ExecState,
-    command_hits: &mut super::super::CommandHits,
+    command_hits: &mut crate::vm::CommandHits,
     extra: &mut Option<usize>,
     end_pc: u32,
     fused_end_opcode: u8,

@@ -16,9 +16,7 @@ pub struct TaskView {
     pub seq: u64,
     pub script_id: u32,
     pub pc: u32,
-
     pub enabled: bool,
-
     pub active: bool,
     pub priority: i64,
     pub finished: bool,
@@ -28,13 +26,9 @@ pub struct TaskView {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepOutcome {
     Continue,
-
     Yield,
-
     TextYield,
-
     Finish,
-
     ExitProgram { restart: bool },
 }
 
@@ -46,30 +40,20 @@ pub struct ProgramExit {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Effect {
     RequestExtraFrame,
-
     SpawnTask(TaskSeed),
-
     SetEnabled(TaskId, bool),
-
     SetActive(TaskId, bool),
-
     FinishTask(TaskId),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TaskSeed {
     pub id: TaskId,
-
     pub script_id: u32,
-
     pub pc: u32,
-
     pub enabled: bool,
-
     pub active: bool,
-
     pub priority: i64,
-
     pub main: bool,
 }
 
@@ -80,9 +64,7 @@ impl TaskSeed {
             script_id,
             pc,
             enabled: true,
-
             active: true,
-
             priority: 100,
             main: true,
         }
@@ -97,25 +79,15 @@ pub struct TaskNode {
     pub main: bool,
     pub script_id: u32,
     pub pc: u32,
-
     pub wait_frames: u32,
-
     pub deadline_ms: Option<u32>,
-
     pub enabled: bool,
-
     pub active: bool,
-
     pub priority: i64,
-
     pub finished: bool,
-
     pub text_rest: bool,
-
     pub last_frame: u64,
-
     pub seq: u64,
-
     pub steps: u64,
 }
 
@@ -167,10 +139,8 @@ pub struct ChainReport {
     pub logical_frames: u32,
     pub tasks_stepped: u64,
     pub commands_pumped: u64,
-
     pub errors: Vec<String>,
     pub main_finished: bool,
-
     pub program_exit: Option<ProgramExit>,
 }
 
@@ -249,9 +219,7 @@ struct PumpCtx {
     extra: bool,
     pending: Vec<TaskNode>,
     next_seq: u64,
-
     program_exit: Option<ProgramExit>,
-
     view_dirty: bool,
 }
 

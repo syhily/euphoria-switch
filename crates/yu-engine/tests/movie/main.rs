@@ -4,7 +4,8 @@ use std::rc::Rc;
 
 use yu_diag::Boundary;
 use yu_diag::Diag;
-use yu_engine::movie::*;
+use yu_engine::movie::MovieHostSelector;
+use yu_engine::movie::UnavailableMovieHost;
 use yu_model::event::MovieBackend;
 use yu_model::event::MovieGeometry;
 use yu_model::event::MovieHost;
@@ -14,7 +15,6 @@ struct FakeHost {
     label: &'static str,
     open_ok: bool,
     playing: bool,
-
     events: Rc<RefCell<Vec<String>>>,
 }
 

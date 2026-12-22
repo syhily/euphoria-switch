@@ -1,11 +1,10 @@
 mod pad;
 mod read;
-pub use read::read;
-
 mod time;
 
 pub use pad::pad_code;
 pub use pad::parse_pad_name;
+pub use read::read;
 pub use time::civil_from_days;
 pub use time::days_from_civil;
 pub use time::time_field;

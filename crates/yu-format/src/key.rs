@@ -1,9 +1,6 @@
 pub const DEFAULT_KEY_U32: u32 = 0x96ac_6fd3;
-
 pub const DEFAULT_KEY_BYTES: [u8; 4] = DEFAULT_KEY_U32.to_le_bytes();
-
 pub const SCRIPT_KEY: [u8; 4] = [0x78, 0x1b, 0x73, 0x30];
-
 const CRC32_TABLE: [u32; 256] = build_crc32_table();
 
 const fn build_crc32_table() -> [u32; 256] {

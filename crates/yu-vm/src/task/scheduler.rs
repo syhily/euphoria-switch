@@ -15,9 +15,7 @@ pub struct Scheduler {
     pub(super) nodes: Vec<TaskNode>,
     pub(super) frame: u64,
     pub(super) next_seq: u64,
-
     pub(super) extra_frame: bool,
-
     pub(super) pump_cap: Option<usize>,
     pub(super) pump_profile: bool,
 }

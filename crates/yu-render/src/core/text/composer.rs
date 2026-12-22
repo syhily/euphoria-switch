@@ -22,46 +22,26 @@ use crate::core::texture::Texture;
 
 pub struct TextComposer {
     pub renderer: Option<FontRenderer>,
-
     pub(super) failure: Option<String>,
-
     pub faces: FxHashMap<FaceKey, Option<(yu_font::FaceId, FaceFallback)>>,
-
     pub(super) ascent_cache: FxHashMap<(yu_font::FaceId, u16), Option<i32>>,
-
     pub(super) decode_cache: FxHashMap<(Codec, u64), Rc<DecodedDisplay>>,
-
     pub(super) load_ms: Option<u128>,
-
     pub compose_cache: BTreeMap<LayerId, ComposeCacheEntry>,
-
     pub(super) source_summary: Option<String>,
-
     pub(super) force_font: Option<String>,
-
     pub(super) default_font: Option<String>,
-
     pub(super) catalog_cache: Option<Vec<Vec<u8>>>,
-
     pub catalog_faces: Option<Vec<yu_font::FaceId>>,
-
     pub(super) tunnel: Option<TunnelTable>,
-
     pub(super) transform: Option<Arc<TextTransform>>,
-
     pub(super) cache_bytes: u64,
-
     pub(super) base_cache: BTreeMap<(LayerId, u64), BaseCacheEntry>,
     pub(super) base_cache_bytes: u64,
-
     pub(super) base_cache_enabled: bool,
-
     pub(super) tuning: RenderTuning,
-
     pub(super) host_font_bytes: Vec<std::sync::Arc<Vec<u8>>>,
-
     pub(super) host_fonts_only: bool,
-
     pub(super) cache_clock: u64,
 }
 

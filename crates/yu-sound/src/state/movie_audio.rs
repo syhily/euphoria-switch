@@ -21,7 +21,9 @@ impl SoundState {
     }
 
     pub fn movie_audio_clear(&mut self) {
-        self.movie.get_mut().clear();
+        let movie = self.movie.get_mut();
+        movie.clear();
+        movie.set_playing(false);
     }
 
     #[must_use]

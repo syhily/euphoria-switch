@@ -26,7 +26,6 @@ pub(crate) struct Accum {
     pub(crate) skipped_ops_total: u32,
     pub(crate) skipped: BTreeMap<(&'static str, String, String, String), u32>,
     pub(crate) diags: Vec<yu_diag::Diag>,
-
     pub(crate) failed_targets: BTreeSet<Vec<u8>>,
     pub(crate) skipped_text: usize,
     pub(crate) text_draws: usize,

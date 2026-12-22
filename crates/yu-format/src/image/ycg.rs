@@ -9,9 +9,7 @@ use crate::container::truncated;
 use crate::container::u32_at;
 
 pub const MAGIC: &[u8; 4] = b"YCG\0";
-
 pub const HEADER_BYTES: usize = 0x38;
-
 pub const MAX_DIMENSION: u32 = 0x2000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

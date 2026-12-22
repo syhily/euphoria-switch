@@ -18,8 +18,15 @@ use crate::deko3d::conv;
 use crate::deko3d::debug_callback;
 use crate::deko3d::device::Device;
 use crate::deko3d::ffi::DK_MEMBLOCK_ALIGNMENT;
+use crate::deko3d::ffi::DkDevice;
 use crate::deko3d::ffi::DkDeviceMaker;
+use crate::deko3d::ffi::DkImage;
 use crate::deko3d::ffi::DkImageDescriptor;
+use crate::deko3d::ffi::DkImageFormat;
+use crate::deko3d::ffi::DkImageLayout;
+use crate::deko3d::ffi::DkImageLayoutMaker;
+use crate::deko3d::ffi::DkImageView;
+use crate::deko3d::ffi::DkMemBlock;
 use crate::deko3d::ffi::DkMemBlockFlags_Code;
 use crate::deko3d::ffi::DkMemBlockFlags_CpuUncached;
 use crate::deko3d::ffi::DkMemBlockFlags_GpuCached;
@@ -28,12 +35,23 @@ use crate::deko3d::ffi::DkQueueFlags_Compute;
 use crate::deko3d::ffi::DkQueueFlags_Graphics;
 use crate::deko3d::ffi::DkQueueFlags_HighPrio;
 use crate::deko3d::ffi::DkQueueMaker;
+use crate::deko3d::ffi::DkSampler;
 use crate::deko3d::ffi::DkSamplerDescriptor;
 use crate::deko3d::ffi::dkDeviceCreate;
 use crate::deko3d::ffi::dkDeviceDestroy;
+use crate::deko3d::ffi::dkImageDescriptorInitialize;
+use crate::deko3d::ffi::dkImageInitialize;
+use crate::deko3d::ffi::dkImageLayoutInitialize;
+use crate::deko3d::ffi::dkMemBlockDestroy;
+use crate::deko3d::ffi::dkMemBlockGetCpuAddr;
 use crate::deko3d::ffi::dkQueueCreate;
+use crate::deko3d::ffi::dkQueueDestroy;
+use crate::deko3d::ffi::dkSamplerDescriptorInitialize;
 use crate::deko3d::inline::dkDeviceMakerDefaults;
+use crate::deko3d::inline::dkImageLayoutMakerDefaults;
+use crate::deko3d::inline::dkImageViewDefaults;
 use crate::deko3d::inline::dkQueueMakerDefaults;
+use crate::deko3d::inline::dkSamplerDefaults;
 use crate::deko3d::mem_block;
 use crate::deko3d::queue::Queue;
 use crate::deko3d::shared::CodeMemory;
@@ -73,7 +91,6 @@ pub(crate) fn capabilities() -> hal::Capabilities {
         max_texture_dimension_2d: 16384,
         max_texture_dimension_3d: 2048,
         max_texture_array_layers: 2048,
-
         max_uniform_buffers_per_shader_stage: 14,
         max_storage_buffers_per_shader_stage: 16,
         max_sampled_textures_per_shader_stage: 32,
@@ -172,6 +189,28 @@ impl hal::Adapter for Adapter {
             unsafe { dkDeviceDestroy(device) };
             return Err(hal::DeviceError::OutOfMemory);
         };
+        let placeholder_mem = unsafe {
+            mem_block(
+                device,
+                DK_MEMBLOCK_ALIGNMENT,
+                DkMemBlockFlags_GpuCached | crate::deko3d::ffi::DkMemBlockFlags_Image,
+            )
+        };
+        let Some(placeholder_mem) = placeholder_mem else {
+            unsafe {
+                dkMemBlockDestroy(ubo);
+                dkMemBlockDestroy(samplers);
+                dkMemBlockDestroy(images);
+                dkMemBlockDestroy(code);
+                dkMemBlockDestroy(zeros);
+                dkQueueDestroy(queue);
+                dkDeviceDestroy(device);
+            }
+            return Err(hal::DeviceError::OutOfMemory);
+        };
+        unsafe {
+            init_placeholder_descriptors(device, images, samplers, placeholder_mem);
+        }
         let shared = Arc::new(Shared {
             device,
             queue,
@@ -180,14 +219,16 @@ impl hal::Adapter for Adapter {
             code: Mutex::new(CodeMemory {
                 mem_block: code,
                 used: 0,
+                loaded: std::collections::HashMap::new(),
             }),
             descriptors: Mutex::new(Descriptors {
                 images,
                 samplers,
                 free_images: (0..MAX_IMAGES).rev().collect(),
-                free_samplers: (0..MAX_SAMPLERS).rev().collect(),
+                free_samplers: (1..MAX_SAMPLERS).rev().collect(),
             }),
             ubo,
+            placeholder_mem,
             buffers: Mutex::new(buffer::Pool::default()),
         });
         Ok(hal::OpenDevice {
@@ -258,3 +299,33 @@ impl hal::Adapter for Adapter {
 
 #[derive(Debug)]
 pub struct Adapter;
+
+unsafe fn init_placeholder_descriptors(
+    device: DkDevice,
+    images: DkMemBlock,
+    samplers: DkMemBlock,
+    placeholder_mem: DkMemBlock,
+) {
+    unsafe {
+        let mut maker = core::mem::zeroed::<DkImageLayoutMaker>();
+        dkImageLayoutMakerDefaults(&mut maker, device);
+        maker.format = DkImageFormat::DkImageFormat_RGBA8_Unorm;
+        maker.dimensions = [1, 1, 1];
+        let mut layout = core::mem::zeroed::<DkImageLayout>();
+        dkImageLayoutInitialize(&mut layout, &maker);
+        let mut image = core::mem::zeroed::<DkImage>();
+        dkImageInitialize(&mut image, &layout, placeholder_mem, 0);
+        let cpu = dkMemBlockGetCpuAddr(placeholder_mem).cast::<u32>();
+        *cpu = 0;
+
+        let mut view = core::mem::zeroed::<DkImageView>();
+        dkImageViewDefaults(&mut view, &image);
+        let img_desc = dkMemBlockGetCpuAddr(images).cast::<DkImageDescriptor>();
+        dkImageDescriptorInitialize(img_desc, &view, false, false);
+
+        let mut sampler = core::mem::zeroed::<DkSampler>();
+        dkSamplerDefaults(&mut sampler);
+        let smp_desc = dkMemBlockGetCpuAddr(samplers).cast::<DkSamplerDescriptor>();
+        dkSamplerDescriptorInitialize(smp_desc, &sampler);
+    }
+}

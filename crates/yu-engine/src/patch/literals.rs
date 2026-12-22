@@ -105,11 +105,8 @@ pub fn lead_table(codec: Codec) -> [u8; 256] {
             Codec::Cp932 => matches!(byte, 0x81..=0x9F | 0xE0..=0xFC),
             Codec::Gbk => matches!(byte, 0x81..=0xfe),
             Codec::Big5 => matches!(byte, 0x81..=0x9F | 0xA1..=0xFE),
-
             Codec::Cp949 => matches!(byte, 0x81..=0xfe),
-
             Codec::Cp1252 => false,
-
             Codec::Utf8 => false,
         });
     }

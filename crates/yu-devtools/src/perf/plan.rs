@@ -71,7 +71,6 @@ pub(super) enum Action {
 
 pub(super) struct StepDef {
     pub action: Action,
-
     pub transition: bool,
     pub warm: bool,
 }
@@ -146,7 +145,6 @@ pub(super) const BOTTOM_BUTTONS: &[(i64, i64)] = &[
 ];
 
 pub(super) const SCAN_POINTS: &[(i64, i64)] = &[ADVANCE, (500, 287), (500, 363)];
-
 pub(super) const SAVE_SLOTS: &[(i64, i64)] = &[
     (130, 190),
     (610, 190),

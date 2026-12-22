@@ -1,3 +1,6 @@
+pub use yu_gfx::ViewportRect;
+pub use yu_gfx::fit_viewport_rect;
+
 pub fn fit_viewport(output_w: u32, output_h: u32, game_w: u32, game_h: u32) -> (f32, f32, f32, f32) {
     let scale = (output_w as f32 / game_w as f32).min(output_h as f32 / game_h as f32);
     let width = game_w as f32 * scale;
@@ -52,9 +55,6 @@ pub fn pointer_rect(params: PointerRectParams) -> (f32, f32, f32, f32) {
     let y = (origin_y - hotspot.1 * scale).clamp(0.0, (output_h as f32 - height).max(0.0));
     (x, y, width, height)
 }
-
-pub use yu_gfx::ViewportRect;
-pub use yu_gfx::fit_viewport_rect;
 
 pub fn window_point_to_game(
     x: f64,

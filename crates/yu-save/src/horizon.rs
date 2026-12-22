@@ -70,6 +70,8 @@ unsafe extern "C" {
     fn fsdevUnmountDevice(name: *const c_char) -> i32;
 }
 
+static SAVE_MOUNTED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
 pub struct SystemSave;
 
 impl SystemSave {
@@ -102,6 +104,7 @@ impl SystemSave {
         // SAFETY: DEVICE is a static NUL-terminated mount point and uid was validated by account selection.
         let result = unsafe { fsdevMountSaveData(DEVICE.as_ptr(), TITLE_ID, uid) };
         if result == 0 {
+            SAVE_MOUNTED.store(true, core::sync::atomic::Ordering::Release);
             return Ok(Self);
         }
         let attribute = FsSaveDataAttribute {
@@ -135,7 +138,10 @@ impl SystemSave {
             // SAFETY: DEVICE is our static NUL-terminated mount point and creation succeeded for uid above.
             fsdevMountSaveData(DEVICE.as_ptr(), TITLE_ID, uid)
         } {
-            0 => Ok(Self),
+            0 => {
+                SAVE_MOUNTED.store(true, core::sync::atomic::Ordering::Release);
+                Ok(Self)
+            }
             result => Err(result),
         }
     }
@@ -151,12 +157,13 @@ impl Drop for SystemSave {
             // SAFETY: DEVICE is our mounted save-data mount point and Drop unmounts it once.
             fsdevCommitDevice(DEVICE.as_ptr());
             fsdevUnmountDevice(DEVICE.as_ptr());
+            SAVE_MOUNTED.store(false, core::sync::atomic::Ordering::Release);
         }
     }
 }
 
 pub(crate) fn commit_save_device() -> Result<(), i32> {
-    if !std::path::Path::new("save:/").exists() {
+    if !SAVE_MOUNTED.load(core::sync::atomic::Ordering::Acquire) {
         return Ok(());
     }
     // SAFETY: DEVICE is a static NUL-terminated mount point owned by this process.

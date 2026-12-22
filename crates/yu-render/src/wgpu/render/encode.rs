@@ -1,3 +1,5 @@
+mod pass;
+
 use yu_diag::Diag;
 use yu_gfx::Viewport;
 
@@ -5,8 +7,6 @@ use crate::wgpu::ScaleFilter;
 use crate::wgpu::WgpuRenderer;
 use crate::wgpu::device;
 use crate::wgpu::passes;
-
-mod pass;
 
 pub(crate) struct CommandPassEncodeCtx<'p> {
     pub encoder: &'p mut wgpu::CommandEncoder,

@@ -3,8 +3,21 @@ use yu_model::value::Value;
 use yu_model::value::VarRef;
 use yu_model::value::VarSpace;
 use yu_vm::vm::ExecState;
-use yu_vm::vm::plan::ExprOp::*;
-use yu_vm::vm::plan::*;
+use yu_vm::vm::plan::CallArgExpr;
+use yu_vm::vm::plan::CgArg;
+use yu_vm::vm::plan::DirectExpr;
+use yu_vm::vm::plan::ExprOp;
+use yu_vm::vm::plan::ExprOp::Bin;
+use yu_vm::vm::plan::ExprOp::ConstI32;
+use yu_vm::vm::plan::ExprOp::LoadArr1;
+use yu_vm::vm::plan::ExprOp::LoadLc;
+use yu_vm::vm::plan::ExprOp::LoadVar;
+use yu_vm::vm::plan::ExprRef;
+use yu_vm::vm::plan::Op;
+use yu_vm::vm::plan::Plan;
+use yu_vm::vm::plan::ScriptBuilder;
+use yu_vm::vm::plan::StrPart;
+use yu_vm::vm::plan::numbered_layers;
 
 #[test]
 fn direct_filters_check_both_operands_and_match_indices() {

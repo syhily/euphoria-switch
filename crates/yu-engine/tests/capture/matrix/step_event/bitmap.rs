@@ -7,7 +7,21 @@ use crate::arg;
 use crate::call;
 use crate::matrix::NAMES;
 use crate::matrix::Step;
-use crate::matrix::Step::*;
+use crate::matrix::Step::BitmapAtlas;
+use crate::matrix::Step::BitmapDraw;
+use crate::matrix::Step::BitmapEnd;
+use crate::matrix::Step::BitmapTint;
+use crate::matrix::Step::CellTint;
+use crate::matrix::Step::ColdBitmapAtlas;
+use crate::matrix::Step::ColdCellCopy;
+use crate::matrix::Step::ColdFullCopy;
+use crate::matrix::Step::DropNested;
+use crate::matrix::Step::FreezePicture;
+use crate::matrix::Step::NestedImage;
+use crate::matrix::Step::Picture;
+use crate::matrix::Step::PlaceGroup;
+use crate::matrix::Step::ShowPicture;
+use crate::matrix::Step::TintPicture;
 
 pub(super) fn bitmap_event(
     table: &ParamTable,

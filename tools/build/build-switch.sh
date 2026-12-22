@@ -9,28 +9,6 @@ source "$SCRIPT_DIR/version.sh"
 log() { printf '[build-switch] %s\n' "$*"; }
 die() { printf '[build-switch] error: %s\n' "$*" >&2; exit 1; }
 
-# Must run before Docker launch and compilation so switch/application.json carries the shared version.
-python3 - "$SWITCH_DIR/application.json" "$APP_VERSION" << 'PY'
-import json
-import sys
-
-path, version = sys.argv[1], sys.argv[2]
-parts = version.split(".")
-if len(parts) != 3 or not all(p.isdigit() for p in parts):
-    raise SystemExit(f"invalid version {version!r}: expected MAJOR.MINOR.PATCH")
-major, minor, patch = (int(p) for p in parts)
-if max(major, minor, patch) > 63:
-    raise SystemExit(f"version components must fit in 6 bits: {version!r}")
-npdm_version = (major << 26) | (minor << 20) | (patch << 16)
-with open(path, encoding="utf-8") as f:
-    data = json.load(f)
-data["version"] = hex(npdm_version)
-with open(path, "w", encoding="utf-8") as f:
-    json.dump(data, f, indent=2)
-    f.write("\n")
-PY
-log "wrote NPDM version ${APP_VERSION} into switch/application.json"
-
 if [[ "${1:-}" != "--in-container" ]]; then
     KEYSET=${SWITCH_KEYSET:-"$ROOT/prod.keys"}
     if [[ ! -r "$KEYSET" ]]; then
@@ -91,8 +69,28 @@ KEYSET=${SWITCH_KEYSET:-"$HOME/.switch/prod.keys"}
 
 rm -rf "$BUILD"
 mkdir -p "$BUILD/exefs" "$BUILD/control" "$BUILD/nca" "$BUILD/temp" "$BUILD/backup"
+python3 - "$SWITCH_DIR/application.json" "$BUILD/application.json" "$APP_VERSION" << 'PY'
+import json
+import sys
+
+src, dst, version = sys.argv[1], sys.argv[2], sys.argv[3]
+parts = version.split(".")
+if len(parts) != 3 or not all(p.isdigit() for p in parts):
+    raise SystemExit(f"invalid version {version!r}: expected MAJOR.MINOR.PATCH")
+major, minor, patch = (int(p) for p in parts)
+if max(major, minor, patch) > 63:
+    raise SystemExit(f"version components must fit in 6 bits: {version!r}")
+npdm_version = (major << 26) | (minor << 20) | (patch << 16)
+with open(src, encoding="utf-8") as f:
+    data = json.load(f)
+data["version"] = hex(npdm_version)
+with open(dst, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+PY
+log "staged NPDM with version ${APP_VERSION} in $BUILD"
 "$TOOLS/elf2nso" "$ELF" "$BUILD/exefs/main"
-"$TOOLS/npdmtool" "$SWITCH_DIR/application.json" "$BUILD/exefs/main.npdm"
+"$TOOLS/npdmtool" "$BUILD/application.json" "$BUILD/exefs/main.npdm"
 cp "$NACPP_FILE" "$BUILD/control/control.nacp"
 cp "$ROOT/localization/icon.jpg" "$BUILD/control/icon_AmericanEnglish.dat"
 
@@ -126,9 +124,6 @@ cargo run --manifest-path "$ROOT/Cargo.toml" -q -p yu-translate --bin pack-trans
     --input "$ROOT/localization/translate" \
     --output "$ROMFS/game/translate.json"
 cp "$ROOT/localization/sjis_ext.bin" "$ROMFS/game/sjis_ext.bin"
-
-mkdir -p "$ROMFS/fonts"
-cp "$ROOT/localization/fonts/"*.ttf "$ROMFS/fonts/"
 
 args=(
     -k "$KEYSET" --nologo --keygeneration=1

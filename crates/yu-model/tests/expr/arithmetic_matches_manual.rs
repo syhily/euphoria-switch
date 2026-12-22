@@ -1,4 +1,11 @@
-use yu_model::expr::*;
+use yu_model::expr::Evaluator;
+use yu_model::expr::IndexExpr;
+use yu_model::expr::decode;
+use yu_model::expr::decode_string_literal;
+use yu_model::expr::decode_string_literal_with;
+use yu_model::expr::lvalue_plan;
+use yu_model::expr::scan_literal_term;
+use yu_model::expr::simple_expr;
 use yu_model::value::Value;
 use yu_model::value::VarRef;
 use yu_model::value::VarSpace;

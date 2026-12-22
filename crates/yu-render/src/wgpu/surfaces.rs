@@ -39,16 +39,11 @@ impl TexRef {
 #[derive(Clone)]
 pub struct Content {
     pub tex: Rc<TexRef>,
-
     pub uv: [f32; 4],
-
     pub width: u32,
     pub height: u32,
-
     pub bilinear: bool,
-
     pub display: Option<(f64, f64)>,
-
     pub hash: u64,
 }
 
@@ -74,21 +69,13 @@ impl Content {
 #[derive(Default)]
 struct LayerState {
     base: u64,
-
     applied: Vec<(u64, u64)>,
-
     retry_prefix: Option<(u64, usize, Content)>,
-
     content: Option<Content>,
-
     text_rev: u64,
-
     text_sig: u64,
-
     raw_hash: u64,
-
     raw: Option<Content>,
-
     last_frame: u64,
 }
 
@@ -107,35 +94,21 @@ impl LayerState {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SurfaceStats {
     pub created: u64,
-
     pub reused: u64,
-
     pub released: u64,
-
     pub snapshot_deduped: u64,
-
     pub snapshots_deferred: u64,
-
     pub dead_writes: u64,
-
     pub transitions_elided: u64,
-
     pub surface_passes: u64,
-
     pub merge_pixels: u64,
     pub merge_patch_draws: u64,
-
     pub blits: u64,
-
     pub reused_layers: u64,
-
     pub materialized: u64,
-
     pub cpu_fallbacks: u64,
-
     pub live_surfaces: usize,
     pub live_bytes: usize,
-
     pub pooled: usize,
     pub pooled_bytes: usize,
     pub pending: usize,
@@ -143,18 +116,13 @@ pub struct SurfaceStats {
     pub retirement_submitted: u64,
     pub retirement_completed: u64,
     pub last_recycled: u64,
-
     pub alias_hits: u64,
 }
 
 const POOL_PER_SIZE: usize = 4;
-
 const POOL_MAX_TEXTURE_BYTES: usize = 24 * 1024 * 1024;
-
 const POOL_MAX_BYTES: usize = 64 * 1024 * 1024;
-
 const MAX_SURFACE_BYTES: usize = 128 * 1024 * 1024;
-
 const MAX_SURFACE_TOTAL_BYTES: usize = 2 * 1024 * 1024 * 1024;
 
 #[derive(Clone, Default)]

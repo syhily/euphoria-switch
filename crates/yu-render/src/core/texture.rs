@@ -1,15 +1,11 @@
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
-use yu_gfx::ImageTargetBase;
-
 mod budget;
+pub mod code;
 mod decode;
 mod frame;
 mod load;
 mod movie;
 mod paths;
 mod prefetch;
-pub use prefetch::PrefetchStats;
-
 mod preload;
 mod store;
 
@@ -18,37 +14,25 @@ pub use decode::decode_bmp32_bgra;
 pub use paths::has_extension;
 pub use paths::known_extension_format;
 pub use paths::last_component;
+pub use prefetch::PrefetchStats;
 use rustc_hash::FxHashSet;
 pub use store::TextureStore;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::Severity;
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+use yu_gfx::ImageTargetBase;
 use yu_gfx::TextureRef;
+pub use yu_gfx::surface::Texture;
 use yu_vfs::LookupKey;
 
-pub mod code {
-
-    pub const MISSING: &str = "asset.missing";
-
-    pub const DECODE: &str = "asset.decode";
-
-    pub const UNSUPPORTED: &str = "asset.unsupported";
-
-    pub const MOVIE: &str = "asset.movie";
-}
-
-pub use yu_gfx::surface::Texture;
-
 pub const SOLID_BLACK_PX: [u8; 4] = [0, 0, 0, 255];
-
 pub const SOLID_EMPTY: [u8; 4] = [0, 0, 0, 0];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssetIssue {
     pub key: Vec<u8>,
-
     pub code: String,
-
     pub detail: String,
 }
 
@@ -60,7 +44,6 @@ type CacheKey = std::rc::Rc<[u8]>;
 
 pub(crate) struct Cached {
     resolved: Option<CacheKey>,
-
     result: Result<std::rc::Rc<Texture>, Diag>,
 }
 
@@ -69,7 +52,6 @@ struct Entry {
     bytes: usize,
     used: u64,
     inserted: u64,
-
     issue: Option<std::rc::Rc<AssetIssue>>,
 }
 
@@ -102,7 +84,6 @@ pub struct PrefetchWorker {
     done: std::sync::mpsc::Receiver<PrefetchDone>,
     handles: Vec<std::thread::JoinHandle<()>>,
     next_worker: usize,
-
     pub pending: FxHashSet<Vec<u8>>,
 }
 
@@ -121,7 +102,6 @@ const PREFETCH_WORKER_THREADS: usize = 3;
 #[derive(Clone)]
 pub enum MovieSlot {
     Missing,
-
     Ready {
         path: Vec<u8>,
         container: std::rc::Rc<yu_format::movie::ymv::DecryptedYmv>,

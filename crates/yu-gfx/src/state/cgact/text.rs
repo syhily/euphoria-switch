@@ -58,7 +58,6 @@ impl GfxState {
 
             x: x.map_or(0, |v| v.round() as i64),
             y: y.map_or(0, |v| v.round() as i64),
-
             style: self.style.clone(),
             set,
             bno,

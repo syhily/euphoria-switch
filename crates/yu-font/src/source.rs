@@ -34,20 +34,13 @@ pub struct FontSource {
     pub(crate) faces: Vec<FaceRecord>,
     pub(crate) by_db: HashMap<fontdb::ID, FaceId>,
     pub(crate) origin: FaceOrigin,
-
     pub(crate) catalog: Vec<FamilyEntry>,
-
     pub(crate) family_index: HashMap<String, (FaceId, (u8, u8, u32))>,
-
     pub(crate) embedded_family_index: HashMap<String, (FaceId, (u8, u8, u32))>,
-
     pub(crate) default_hit: Option<&'static str>,
     pub(crate) default_face_id: Option<FaceId>,
-
     pub(crate) data_cache: Mutex<HashMap<PathBuf, Arc<Vec<u8>>>>,
-
     pub(crate) bold_cache: Mutex<HashMap<FaceId, bool>>,
-
     pub(crate) glyph_index_cache: Mutex<HashMap<(FaceId, char), Option<u16>>>,
 }
 

@@ -1,12 +1,15 @@
 use yu_gfx::ImageFormat;
+use yu_render::core::texture::MovieSlot;
 use yu_render::core::texture::PrefetchStats;
-use yu_render::core::texture::*;
+use yu_render::core::texture::code;
 use yu_test_support::evidence::get;
 use yu_test_support::evidence::ints;
 use yu_test_support::evidence::rows;
 use yu_test_support::repo_str;
 
-use crate::texture::fixtures::*;
+use crate::texture::fixtures::png_2x1;
+use crate::texture::fixtures::store;
+use crate::texture::fixtures::wait_prefetch_idle;
 
 #[test]
 fn transparent_pixels_normalise_to_grey_128_like_the_engine() {

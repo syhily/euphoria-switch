@@ -1,4 +1,5 @@
-use yu_vfs::encoding::*;
+use yu_vfs::encoding::TextEncoding;
+use yu_vfs::encoding::detect;
 
 #[test]
 fn bom_forces_utf8() {

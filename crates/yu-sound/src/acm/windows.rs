@@ -4,18 +4,16 @@ use std::os::raw::c_void;
 
 use yu_diag::Diag;
 
-use super::WinFormat;
-use super::attach;
-use super::build_pcm;
-use super::display;
+use crate::acm::WinFormat;
+use crate::acm::attach;
+use crate::acm::build_pcm;
+use crate::acm::display;
 use crate::decode::Pcm;
+use crate::error;
 use crate::error::code;
-use crate::error::{self};
 
 const ACM_FORMATSUGGESTF_WFORMATTAG: u32 = 0x0001_0000;
-
 const ACM_STREAMOPENF_NONREALTIME: u32 = 0x0000_0004;
-
 const OFFICIAL_BUFFER_SLACK: usize = 0x400;
 
 type Mmresult = u32;

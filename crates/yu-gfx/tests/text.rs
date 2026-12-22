@@ -1,5 +1,6 @@
 use yu_gfx::layer::LayerId;
-use yu_gfx::text::*;
+use yu_gfx::text::TextDraw;
+use yu_gfx::text::TextStyle;
 use yu_test_support::evidence;
 
 fn style() -> TextStyle {

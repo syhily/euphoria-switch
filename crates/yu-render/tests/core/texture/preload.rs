@@ -2,7 +2,9 @@ use yu_format::Codec;
 use yu_gfx::ImageFormat;
 use yu_gfx::TextureRef;
 use yu_gfx::surface::Texture;
-use yu_render::core::texture::*;
+use yu_render::core::texture::SOLID_BLACK_PX;
+use yu_render::core::texture::TextureStore;
+use yu_render::core::texture::code;
 use yu_vfs::MemSource;
 
 use crate::texture::fixtures::CountingSource;

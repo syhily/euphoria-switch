@@ -1,6 +1,6 @@
-use std::rc::Rc;
-
 mod image_action;
+
+use std::rc::Rc;
 
 pub use image_action::ImageAction;
 
@@ -16,22 +16,16 @@ use crate::transition::TransitionDraw;
 #[derive(Clone, Debug, PartialEq)]
 pub struct GroupDraw {
     pub layer: Rc<Layer>,
-
     pub offscreen: crate::layer::LayerId,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Op {
     Layer(Rc<Layer>),
-
     Group(GroupDraw),
-
     Transition(TransitionDraw),
-
     Mask(MaskDraw),
-
     Copy(CopyOp),
-
     Image(ImageOp),
 }
 
@@ -58,23 +52,19 @@ fn map_layer_status(s: crate::layer::LayerStatus) -> OpStatus {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpStatus {
     Executable,
-
     Unimplemented(&'static str),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MaskDraw {
     pub layer: Rc<Layer>,
-
     pub mask: LayerId,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CopyKind {
     Copy,
-
     Copy2,
-
     TexCopy,
 }
 
@@ -91,9 +81,7 @@ impl CopyKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CopySource {
     Layer(LayerId),
-
     Group(LayerId),
-
     Screen(LayerId),
 }
 
@@ -112,7 +100,6 @@ impl CopySource {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CopyRegion {
     Full,
-
     Partial {
         x: Option<i64>,
         y: Option<i64>,
@@ -153,19 +140,13 @@ pub enum CopyTiming {
 #[derive(Clone, Debug, PartialEq)]
 pub struct CopyOp {
     pub seq: u64,
-
     pub id: CopyId,
     pub kind: CopyKind,
     pub source: CopySource,
-
     pub source_texture: Option<TextureRef>,
-
     pub dest_texture_before: Option<TextureRef>,
-
     pub blank_if_source_missing: bool,
-
     pub texts: Vec<TextDraw>,
-
     pub dest: LayerId,
     pub region: CopyRegion,
     pub timing: CopyTiming,
@@ -193,55 +174,35 @@ impl CopyOp {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImageTargetBase {
     pub texture: TextureRef,
-
     pub fill: Option<[u8; 4]>,
-
     pub size: Option<SizeU32>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImageOp {
     pub seq: u64,
-
     pub source: LayerId,
-
     pub source2: Option<LayerId>,
-
     pub source3: Option<LayerId>,
-
     pub target: Option<LayerId>,
-
     pub source_texture: Option<TextureRef>,
-
     pub target_base: Option<ImageTargetBase>,
     pub texts: Vec<TextDraw>,
     pub texts_signature: u64,
-
     pub action: ImageAction,
-
     pub set: Option<EngineValue>,
-
     pub set2: Option<EngineValue>,
-
     pub set_str: Option<Vec<u8>>,
-
     pub sx: Option<f64>,
-
     pub sy: Option<f64>,
-
     pub x: Option<f64>,
     pub y: Option<f64>,
     pub x2: Option<f64>,
     pub y2: Option<f64>,
-
     pub region_from_fixed: bool,
-
     pub alpha_aware: bool,
-
     pub source_alpha: i16,
-
     pub target_alpha: i16,
-
     pub resize_base: Option<(u32, u32)>,
     pub status: OpStatus,
 }

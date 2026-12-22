@@ -25,34 +25,21 @@ use crate::text::TextRun;
 pub struct CompositorFrame {
     pub frame: u64,
     pub viewport: Viewport,
-
     pub dx_mode: u32,
     pub clear: Clear,
     pub color_space: ColorSpace,
     pub filter: TextureFilter,
-
     pub image_probe_order: Vec<ImageFormat>,
-
     pub windows: Vec<WindowState>,
-
     pub layers: Vec<Rc<Layer>>,
-
     pub active_layers: Option<Vec<Rc<Layer>>>,
-
     pub passes: Vec<Pass>,
-
     pub image_prefixes: BTreeMap<LayerId, u64>,
-
     pub text: Vec<TextRun>,
-
     pub text_layout: Option<TextLayoutFrame>,
-
     pub text_draws: std::sync::Arc<[TextDraw]>,
-
     pub text_revisions: BTreeMap<LayerId, u64>,
-
     pub diagnostics: Vec<FrameDiag>,
-
     pub frozen_pixels: BTreeMap<crate::layer::CopyId, crate::FrozenSurface>,
     pub screen_snapshots: BTreeMap<crate::layer::CopyId, Rc<ScreenSnapshot>>,
 }

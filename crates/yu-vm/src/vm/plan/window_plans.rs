@@ -1,6 +1,6 @@
 use yu_model::expr::RawInstr;
 
-use super::wire::record;
+use crate::vm::plan::wire::record;
 
 #[derive(Default)]
 pub struct WindowPlans {

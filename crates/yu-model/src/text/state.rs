@@ -43,7 +43,6 @@ impl Default for TextState {
             flags: Vec::new(),
             cells: Vec::new(),
             font: TextFontState::default(),
-
             output_mode: 1,
             wait_ms: 0,
             autoreturn: 1,
@@ -59,7 +58,6 @@ impl Default for TextState {
             skip_mode: false,
             cursor_x: 0,
             cursor_y: 0,
-
             click_buttons: [1, 13, 0x3ff, 0x3ff],
             skip_buttons: [17, 0x3ff, 0x3ff, 0x3ff],
             window: None,

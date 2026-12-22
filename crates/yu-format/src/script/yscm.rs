@@ -5,7 +5,6 @@ use crate::container::read_build_header;
 use crate::container::truncated;
 
 pub const MESSAGE_COUNT: usize = 37;
-
 pub const KEY_TABLE_BYTES: usize = 0x100;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

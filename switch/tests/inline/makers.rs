@@ -1,8 +1,44 @@
 use std::mem::offset_of;
 use std::mem::size_of;
 
-use euphoria_switch::deko3d::ffi::*;
-use euphoria_switch::deko3d::inline::*;
+use euphoria_switch::deko3d::ffi::DkCmdBufMaker;
+use euphoria_switch::deko3d::ffi::DkCompareOp;
+use euphoria_switch::deko3d::ffi::DkDevice;
+use euphoria_switch::deko3d::ffi::DkDeviceMaker;
+use euphoria_switch::deko3d::ffi::DkDsSource;
+use euphoria_switch::deko3d::ffi::DkFilter;
+use euphoria_switch::deko3d::ffi::DkImage;
+use euphoria_switch::deko3d::ffi::DkImageFormat;
+use euphoria_switch::deko3d::ffi::DkImageLayoutMaker;
+use euphoria_switch::deko3d::ffi::DkImageSwizzle;
+use euphoria_switch::deko3d::ffi::DkImageType;
+use euphoria_switch::deko3d::ffi::DkImageView;
+use euphoria_switch::deko3d::ffi::DkMemBlock;
+use euphoria_switch::deko3d::ffi::DkMemBlockFlags_CpuUncached;
+use euphoria_switch::deko3d::ffi::DkMemBlockFlags_GpuCached;
+use euphoria_switch::deko3d::ffi::DkMemBlockMaker;
+use euphoria_switch::deko3d::ffi::DkMipFilter;
+use euphoria_switch::deko3d::ffi::DkMsMode;
+use euphoria_switch::deko3d::ffi::DkQueueFlags_Compute;
+use euphoria_switch::deko3d::ffi::DkQueueFlags_EnableZcull;
+use euphoria_switch::deko3d::ffi::DkQueueFlags_Graphics;
+use euphoria_switch::deko3d::ffi::DkQueueFlags_MediumPrio;
+use euphoria_switch::deko3d::ffi::DkQueueMaker;
+use euphoria_switch::deko3d::ffi::DkSampler;
+use euphoria_switch::deko3d::ffi::DkSamplerReduction;
+use euphoria_switch::deko3d::ffi::DkShaderMaker;
+use euphoria_switch::deko3d::ffi::DkSwapchainMaker;
+use euphoria_switch::deko3d::ffi::DkTileSize;
+use euphoria_switch::deko3d::ffi::DkWrapMode;
+use euphoria_switch::deko3d::inline::dkCmdBufMakerDefaults;
+use euphoria_switch::deko3d::inline::dkDeviceMakerDefaults;
+use euphoria_switch::deko3d::inline::dkImageLayoutMakerDefaults;
+use euphoria_switch::deko3d::inline::dkImageViewDefaults;
+use euphoria_switch::deko3d::inline::dkMemBlockMakerDefaults;
+use euphoria_switch::deko3d::inline::dkQueueMakerDefaults;
+use euphoria_switch::deko3d::inline::dkSamplerDefaults;
+use euphoria_switch::deko3d::inline::dkShaderMakerDefaults;
+use euphoria_switch::deko3d::inline::dkSwapchainMakerDefaults;
 
 const ONES: u8 = 0xff;
 

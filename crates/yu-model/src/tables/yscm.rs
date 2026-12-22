@@ -8,13 +8,9 @@ use crate::diag;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ParamKind {
     Numeric,
-
     String,
-
     VariableRef,
-
     NumericOffset,
-
     Other(u8),
 }
 
@@ -37,9 +33,7 @@ impl ParamKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParamDecl {
     pub name: String,
-
     pub kind: ParamKind,
-
     pub checker: u8,
 }
 
@@ -54,7 +48,6 @@ pub struct YscmTable {
     pub version: u32,
     pub commands: Vec<CommandDecl>,
     by_name: BTreeMap<String, usize>,
-
     pub format: yu_format::script::yscm::CommandTable,
 }
 

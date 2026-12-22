@@ -19,21 +19,13 @@ use crate::capture::crop_mirror_region;
 
 pub struct GfxCapture {
     pub soft: SoftRenderer,
-
     pub(crate) last_screen: Option<Arc<Surface>>,
-
     pub(crate) overlay: SharedMem,
-
     pub(crate) seen: BTreeSet<CopyId>,
-
     pub(crate) pixels: BTreeMap<CopyId, MirrorPixels>,
-
     pub(crate) wanted: BTreeSet<CopyId>,
-
     pub(crate) source: Option<Box<dyn yu_render::core::SnapshotSource>>,
-
     pub(crate) eager: bool,
-
     pub missing_pixels: u64,
 }
 
@@ -47,7 +39,6 @@ impl GfxCapture {
             pixels: BTreeMap::new(),
             wanted: BTreeSet::new(),
             source: None,
-
             eager: true,
             missing_pixels: 0,
         }

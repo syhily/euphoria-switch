@@ -1,5 +1,5 @@
 use yu_test_support::evidence;
-use yu_vm::rng::*;
+use yu_vm::rng::Mt19937;
 
 #[test]
 fn reference_sequence_seed_5489() {

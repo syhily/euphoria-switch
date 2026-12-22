@@ -5,7 +5,6 @@ mod shadows;
 pub mod uam;
 
 pub const FIRST_INSTANCE_SLOT: u32 = 15;
-
 pub const PUSH_CONSTANT_SLOT: u32 = 14;
 
 pub fn adapt_glsl(glsl: &mut String) -> (bool, bool) {

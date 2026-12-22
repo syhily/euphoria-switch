@@ -195,7 +195,8 @@ fn truthy_env(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::fs;
+    use super::is_game_data_dir;
 
     #[test]
     fn loose_and_packed_data_dirs_are_recognized() {

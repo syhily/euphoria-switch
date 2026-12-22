@@ -56,7 +56,6 @@ impl MipFilter {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FilterSource {
     EngineSettings,
-
     Placeholder,
 }
 

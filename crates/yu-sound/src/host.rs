@@ -9,8 +9,8 @@ use yu_model::event::VmEvent;
 use yu_model::tables::YscmTable;
 use yu_model::value::Value;
 
+use crate::error;
 use crate::error::code;
-use crate::error::{self};
 use crate::state::QueryField;
 use crate::state::SoundCommand;
 use crate::state::SoundState;

@@ -1,5 +1,6 @@
 use yu_gfx::surface::glyph::apply_meido;
-use yu_render::soft::imageop::*;
+use yu_render::soft::imageop::apply_resize;
+use yu_render::soft::imageop::apply_trim;
 use yu_render::soft::texture::Texture;
 use yu_test_support::evidence;
 

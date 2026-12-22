@@ -19,15 +19,10 @@ pub struct GpuContext {
     pub adapter_info: AdapterSummary,
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
-
     pub backend: wgpu::Backend,
-
     pub text_storage: bool,
-
     pub metallib_dir: Option<std::path::PathBuf>,
-
     pub dxil_dir: Option<std::path::PathBuf>,
-
     pub(crate) precompiled_disabled: std::sync::Arc<AtomicBool>,
     pub(crate) precompiled_modules: std::sync::Arc<std::sync::Mutex<Vec<PrecompiledEntry>>>,
     pub error_file: Option<std::path::PathBuf>,

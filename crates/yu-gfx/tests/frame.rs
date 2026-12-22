@@ -1,4 +1,6 @@
-use yu_gfx::frame::*;
+use yu_gfx::frame::CompositorFrame;
+use yu_gfx::frame::Viewport;
+use yu_gfx::frame::probe_order_from_codes;
 use yu_gfx::layer::ImageFormat;
 
 #[test]

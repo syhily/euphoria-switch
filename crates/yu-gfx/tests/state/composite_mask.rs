@@ -9,8 +9,8 @@ use yu_gfx::layer::SizeU32;
 use yu_gfx::layer::TextureRef;
 use yu_gfx::op::CopyRegion;
 use yu_gfx::path;
+use yu_gfx::state::GfxState;
 use yu_gfx::state::node::FrozenVersion;
-use yu_gfx::state::*;
 use yu_test_support::evidence;
 
 use crate::support::state;

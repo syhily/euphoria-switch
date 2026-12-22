@@ -9,7 +9,6 @@ pub struct AudioMeta {
     pub channels: u16,
     pub bits: u16,
     pub sample_rate: u32,
-
     pub total_frames: Option<u64>,
 }
 

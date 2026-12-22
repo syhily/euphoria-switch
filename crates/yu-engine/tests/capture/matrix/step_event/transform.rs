@@ -11,7 +11,17 @@ use crate::matrix::Change::Paint;
 use crate::matrix::Change::V;
 use crate::matrix::NAMES;
 use crate::matrix::Step;
-use crate::matrix::Step::*;
+use crate::matrix::Step::CellDraw;
+use crate::matrix::Step::Copy;
+use crate::matrix::Step::Merge;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::Priority;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::Rotate;
+use crate::matrix::Step::Scale;
+use crate::matrix::Step::Scale4;
+use crate::matrix::Step::ScaleTo;
+use crate::matrix::Step::Swap;
 
 pub(super) fn transform_event(
     table: &ParamTable,

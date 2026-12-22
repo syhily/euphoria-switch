@@ -1,12 +1,12 @@
-use crate::SizeU32;
-use crate::surface::FrozenSurface;
-
 mod apply;
 mod kernels;
 mod resize;
 
 pub use apply::apply_cgact_filter_rgba;
 pub use resize::resize_rgba;
+
+use crate::SizeU32;
+use crate::surface::FrozenSurface;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CgactBlurKind {

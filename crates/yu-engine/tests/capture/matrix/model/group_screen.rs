@@ -1,9 +1,26 @@
 use crate::matrix::Model;
 use crate::matrix::Step;
-use crate::matrix::Step::*;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::Child;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::DropGroup;
+use crate::matrix::Step::End;
+use crate::matrix::Step::GroupBitmap;
+use crate::matrix::Step::GroupCopy;
+use crate::matrix::Step::GroupText;
+use crate::matrix::Step::PageClear;
+use crate::matrix::Step::Scale;
+use crate::matrix::Step::Scale4;
+use crate::matrix::Step::ScaleTo;
+use crate::matrix::Step::Text;
+use crate::matrix::Step::Tint;
 use crate::matrix::affine;
 use crate::matrix::blend;
-use crate::matrix::fixtures::*;
+use crate::matrix::fixtures::PanelChild;
+use crate::matrix::fixtures::clamp_region;
+use crate::matrix::fixtures::fixture;
+use crate::matrix::fixtures::reference_scale;
+use crate::matrix::fixtures::reference_size4;
 
 impl Model {
     pub(super) fn execute_group_and_screen(&mut self, step: Step) -> Option<()> {

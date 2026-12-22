@@ -47,7 +47,6 @@ pub(super) fn read_manifest(project: &Project) -> Result<Option<PatchProfile>, F
             Codec::Cp949 => PatchKind::Cp949,
             Codec::Cp1252 => PatchKind::Cp1252,
             Codec::Utf8 => PatchKind::Utf8,
-
             Codec::Cp932 => PatchKind::Gbk,
         };
     }

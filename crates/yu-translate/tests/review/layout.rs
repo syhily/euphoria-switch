@@ -3,7 +3,10 @@ use std::path::Path;
 
 use anyhow::Result;
 use serde_json::json;
-use yu_translate::review::layout::*;
+use yu_translate::review::layout::addresses;
+use yu_translate::review::layout::audit;
+use yu_translate::review::layout::split_address;
+use yu_translate::review::layout::split_label;
 
 fn write_ypf(path: &Path, entries: &[(&[u8], &[u8])]) {
     let mut index = Vec::new();

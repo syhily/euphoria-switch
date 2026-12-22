@@ -26,11 +26,11 @@ repos:
         language: system
         pass_filenames: false
         files: \.rs$
-      - id: rust-use-blank-line
-        name: rust use blank line
-        entry: bash tools/rust-lints.sh use-blank
+      - id: rust-style
+        name: rust style
+        entry: python3 tools/euphoria_rust_style_check.py --check
         language: system
-        pass_filenames: false
+        pass_filenames: true
         files: \.rs$
       - id: clippy
         name: clippy

@@ -5,7 +5,8 @@ use serde_json::json;
 use tempfile::TempDir;
 use yu_translate::review::serialize;
 use yu_translate::review::write;
-use yu_translate::tools::*;
+use yu_translate::tools::Project;
+use yu_translate::tools::save;
 
 pub(crate) fn args(words: &str) -> Vec<String> {
     words.split_whitespace().map(str::to_owned).collect()

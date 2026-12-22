@@ -14,9 +14,7 @@ use crate::state::reset_for_load;
 #[derive(Clone, Debug, Default)]
 pub struct SoundCommand {
     pub id: Vec<u8>,
-
     pub file: Option<Vec<u8>>,
-
     pub file_present: bool,
     pub e: Option<i64>,
     pub play: Option<i64>,
@@ -110,8 +108,7 @@ impl SoundState {
             }
             let target = v.clamp(0, 256);
             layer.volume_target = target;
-            if cmd.play.is_some() {
-            } else {
+            if cmd.play.is_none() {
                 layer.volume_current = target;
                 if layer.state == PlayState::Playing {
                     layer.state = PlayState::Steady;

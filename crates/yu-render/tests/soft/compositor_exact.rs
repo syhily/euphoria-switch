@@ -1,7 +1,9 @@
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;
 use yu_render::core::Surface;
-use yu_render::soft::render::*;
+use yu_render::soft::render::DrawImageStyle;
+use yu_render::soft::render::ImageRef;
+use yu_render::soft::render::draw_image;
 use yu_test_support::repo_str;
 
 fn parse_tsv(text: &str) -> Vec<Vec<i32>> {

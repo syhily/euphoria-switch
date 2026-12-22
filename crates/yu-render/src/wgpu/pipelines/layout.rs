@@ -89,7 +89,6 @@ pub(super) fn make_sampler(ctx: &GpuContext, kind: FilterKind) -> wgpu::Sampler 
         address_mode_w: wgpu::AddressMode::ClampToEdge,
         mag_filter: filter,
         min_filter: filter,
-
         mipmap_filter: wgpu::MipmapFilterMode::Nearest,
         lod_min_clamp: 0.0,
         lod_max_clamp: 0.0,

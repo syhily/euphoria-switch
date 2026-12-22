@@ -47,6 +47,16 @@ impl Engine {
         self.sync_input();
     }
 
+    pub fn release_all_inputs(&mut self) {
+        self.held.clear();
+        self.pressed_for.clear();
+        self.deferred_release.clear();
+        self.pulses.clear();
+        self.released_for_next.clear();
+        self.repressed_for_next.clear();
+        self.sync_input();
+    }
+
     pub fn input_settings(&self) -> Option<&yu_model::input::InputSettings> {
         self.vm.as_ref().map(|vm| vm.input_settings())
     }

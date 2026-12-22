@@ -5,9 +5,7 @@ use std::path::PathBuf;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FsEntry {
     pub name: String,
-
     pub size: u64,
-
     pub is_dir: bool,
 }
 
@@ -131,6 +129,46 @@ impl SaveFs for NativeSaveFs {
     fn canonicalize(&self, path: &Path) -> Option<PathBuf> {
         path.canonicalize().ok()
     }
+}
+
+pub fn migrate_missing_save_files(save_dir: &Path, legacy_dir: &Path) -> io::Result<usize> {
+    let mut copied = 0usize;
+    let entries = match std::fs::read_dir(legacy_dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(error),
+    };
+    std::fs::create_dir_all(save_dir)?;
+    for entry in entries {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let file_name = entry.file_name();
+        let is_sd = entry
+            .path()
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("sd"));
+        if !is_sd {
+            continue;
+        }
+        let destination = save_dir.join(&file_name);
+        if destination.exists() {
+            continue;
+        }
+        let temp = save_dir.join(format!(".{}.tmp", file_name.to_string_lossy()));
+        std::fs::copy(entry.path(), &temp)?;
+        if let Err(error) = std::fs::rename(&temp, &destination) {
+            let _ = std::fs::remove_file(&temp);
+            if destination.exists() {
+                continue;
+            }
+            return Err(error);
+        }
+        commit_save_device()?;
+        copied += 1;
+    }
+    Ok(copied)
 }
 
 #[cfg(target_os = "horizon")]
