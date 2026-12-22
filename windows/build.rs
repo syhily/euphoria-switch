@@ -282,9 +282,6 @@ fn build_av_link_stubs() {
         fs::create_dir_all(&dir).unwrap();
         let c_path = dir.join("stubs.c");
         fs::write(&c_path, src).unwrap();
-        cc::Build::new()
-            .file(&c_path)
-            .cargo_metadata(false)
-            .compile("yu_av_link_stubs");
+        cc::Build::new().file(&c_path).compile("yu_av_link_stubs");
     }
 }
