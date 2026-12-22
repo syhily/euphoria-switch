@@ -86,9 +86,6 @@ cp "$WIN_DIR/tools/zig-dlltool.sh" "$TOOLS_DIR/dlltool"
 ln -sf dlltool "$TOOLS_DIR/x86_64-w64-mingw32-dlltool"
 ln -sf dlltool "$TOOLS_DIR/aarch64-w64-mingw32-dlltool"
 chmod +x "$TOOLS_DIR/zig-cc.sh" "$TOOLS_DIR/zig-ar.sh" "$TOOLS_DIR/zig-ranlib.sh" "$TOOLS_DIR/linker.py" "$TOOLS_DIR/dlltool"
-if [ "$ARCH" = "arm64" ]; then
-    zig cc -target "$ZIG_TARGET" -O2 -fno-sanitize=all -c "$WIN_DIR/tools/sincos_shim.c" -o "$TOOLS_DIR/sincos_shim.o"
-fi
 
 RES_ROOT="$ROOT/localization"
 

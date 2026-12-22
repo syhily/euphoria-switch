@@ -27,8 +27,8 @@ Outputs under `dist/windows/`:
 The arm64 build targets `aarch64-pc-windows-gnullvm` via `zig cc -target aarch64-windows-gnu`, embeds the
 ARM64 `dxcompiler.dll` and `dxil.dll` from Microsoft's official DXC release (native ARM64 processes cannot
 load the x64 DLLs), and reuses the same precompiled DXIL shaders because DXIL is CPU-architecture independent.
-On ARM64 LLVM emits `sincos`/`sincosf` calls that the UCRT import libraries do not provide, so
-`windows/tools/sincos_shim.c` is compiled with zig and linked into ARM64 executables by `windows/tools/linker.py`.
+On ARM64 LLVM emits `sincos`/`sincosf` calls that the UCRT import libraries do not provide; tiny
+`extern "C"` shims in `windows/src/lib.rs` provide them via the UCRT `sin`/`cos` and `sinf`/`cosf` functions.
 
 Optional environment variables:
 
