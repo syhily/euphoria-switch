@@ -113,12 +113,13 @@ crates and their shader packing tools) share one formatting and clippy policy:
   build, but clippy always runs from the repository root so it uses the root `clippy.toml`.
 - `bash tools/rust-lints.sh all` runs formatting checks, Rust style checks, root clippy +
   `yu-render` feature matrix, and the host platform's desktop crate clippy. Platform CI jobs run:
-  `macos-check` (cross `clippy-macos-cross` on Linux), `macos-native` (on `macos-latest`: clippy and
-  tests for `macos/` plus the workspace test suite), `windows-check` (on `windows-latest`: workspace
-  and `windows/` clippy plus `cargo test --manifest-path windows/Cargo.toml`), and `switch-cross-check`
-  in devkit. `windows/` declares `freetype-sys` with the `bundled` feature as a dev-dependency so
-  Windows clippy and tests build and link static FreeType without pkg-config or preinstalled system
-  libraries.
+  `macos-check` (cross `clippy-macos-cross` on Linux, avoiding scarce `macos-latest` runners),
+  `windows-check` (on `windows-latest`: workspace and `windows/` clippy with the
+  `rustc-link-lib` override plus `cargo test` built with `--features bundled-freetype-test`),
+  and `switch-cross-check` in devkit. On Windows, clippy uses Cargo's
+  `target.*.freetype.rustc-link-lib` override (which skips `freetype-sys` build scripts), while
+  `bundled-freetype-test` enables `freetype-sys`'s `bundled` build to statically compile and link
+  FreeType for tests (CI passes the `libz-sys` source `zlib` header directory via `CFLAGS`).
 
 Install pre-commit once (`brew install pre-commit` or `pipx install pre-commit`), then enable it once
 per clone with `pre-commit install`. Hooks in `.pre-commit-config.yaml` run `tools/rust-lints.sh`

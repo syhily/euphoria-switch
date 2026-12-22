@@ -127,10 +127,15 @@ jobs:
           key: ${{ runner.os }}-windows-check-cargo-${{ hashFiles('Cargo.lock', 'windows/Cargo.lock') }}
       - name: Clippy on Windows host target
         run: |
-          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo clippy --workspace --all-targets --locked --config 'target.x86_64-pc-windows-msvc.freetype.rustc-link-lib=["freetype"]' -- -D warnings
           bash tools/rust-lints.sh clippy-windows
       - name: Test Windows package (pure unit and behavior tests)
-        run: cargo test --manifest-path windows/Cargo.toml --locked --no-fail-fast
+        shell: pwsh
+        run: |
+          cargo fetch --manifest-path windows/Cargo.toml --locked
+          $zlib = Get-ChildItem "$env:USERPROFILE\.cargo\registry\src\*\libz-sys-*\src\zlib" -Directory | Select-Object -First 1
+          $env:CFLAGS = "-I" + $zlib.FullName
+          cargo test --manifest-path windows/Cargo.toml --locked --features bundled-freetype-test --no-fail-fast
 
   macos-check:
     runs-on: ubuntu-latest
@@ -152,31 +157,6 @@ jobs:
           key: ${{ runner.os }}-macos-cross-cargo-${{ hashFiles('macos/Cargo.lock') }}
       - name: Clippy for macOS target (cross-check on Linux)
         run: bash tools/rust-lints.sh clippy-macos-cross
-
-  macos-native:
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install system packages
-        run: brew install freetype pkg-config
-      - name: Install Rust toolchain
-        run: |
-          rustup toolchain install nightly-2026-11-25 --profile minimal --component clippy
-          rustup default nightly-2026-11-25
-      - name: Cache cargo
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: ${{ runner.os }}-macos-native-cargo-${{ hashFiles('Cargo.lock', 'macos/Cargo.lock') }}
-      - name: Clippy for macOS package
-        run: cargo clippy --manifest-path macos/Cargo.toml --all-targets --locked -- -D warnings
-      - name: Test macOS package
-        run: cargo test --manifest-path macos/Cargo.toml --locked --no-fail-fast
-      - name: Test workspace
-        run: cargo test --workspace --tests --profile fast --locked --no-fail-fast
 
   supply-chain:
     runs-on: ubuntu-latest

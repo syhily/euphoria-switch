@@ -18,8 +18,8 @@ path = "src/lib.rs"
 name = "Euphoria_HD"
 path = "src/main.rs"
 
-[dev-dependencies]
-freetype-sys = { version = "0.23", features = ["bundled"] }
+[features]
+bundled-freetype-test = ["dep:freetype-sys"]
 
 [build-dependencies]
 flate2 = "1"
@@ -43,6 +43,7 @@ wgpu = { version = "31", default-features = false, features = ["std", "dx12", "w
 pollster = "0.4"
 raw-window-handle = "0.6"
 flate2 = "1"
+freetype-sys = { version = "0.23", optional = true, features = ["bundled"] }
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
