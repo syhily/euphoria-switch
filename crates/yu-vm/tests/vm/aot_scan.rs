@@ -1,4 +1,6 @@
 #![cfg(yu_aot)]
+use std::collections::BTreeSet;
+
 use yu_model::value::VarRef;
 use yu_model::value::VarSpace;
 use yu_vm::vm::ExecState;
@@ -48,7 +50,7 @@ fn guarded_array_scan_requires_a_single_false_edge_to_loop_end() {
     ];
     let generated = |ops: &[Op]| {
         let mut code = String::new();
-        emit(&mut code, 0, 0, &block(ops, &exprs, 0));
+        emit(&mut code, 0, 0, &block(ops, &exprs, 0), &BTreeSet::new());
         code
     };
     assert!(generated(&ops).contains("scan_prefix"));
@@ -192,7 +194,7 @@ fn host_commands_split_a_loop_without_splitting_its_back_edge() {
     #[cfg(not(target_os = "horizon"))]
     {
         let mut generated = String::new();
-        emit(&mut generated, 0, 0, &body);
+        emit(&mut generated, 0, 0, &body, &BTreeSet::new());
         assert_eq!(generated.matches("start_loop(").count(), 1);
         assert_eq!(generated.matches("next_loop(").count(), 1);
         assert!(generated.contains("match st.pc"));
@@ -246,7 +248,7 @@ fn nested_loop_uses_the_innermost_frame_at_each_native_segment() {
     #[cfg(not(target_os = "horizon"))]
     {
         let mut generated = String::new();
-        emit(&mut generated, 0, 0, &body);
+        emit(&mut generated, 0, 0, &body, &BTreeSet::new());
         assert!(generated.contains("frame.body_pc==3 && frame.end_pc==4"));
         assert_eq!(generated.matches("start_loop(").count(), 2);
         assert_eq!(generated.matches("next_loop(").count(), 2);
@@ -291,6 +293,7 @@ fn reused_index_and_arithmetic_follow_array_and_index_writes() {
         0,
         0,
         &block(&[read, read, write, read, bump, read], &exprs, 0),
+        &BTreeSet::new(),
     );
     assert_eq!(code.matches("vm.store.scalar_int(at(1401))?").count(), 2);
     assert_eq!(code.matches("vm.store.array_int_1d(at(1402)").count(), 2);

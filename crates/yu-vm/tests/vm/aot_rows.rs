@@ -1,4 +1,6 @@
 #![cfg(yu_aot)]
+use std::collections::BTreeSet;
+
 use yu_model::value::VarRef;
 use yu_model::value::VarSpace;
 use yu_vm::vm::plan::ExprOp;
@@ -26,14 +28,20 @@ fn adjacent_row_reads_keep_column_guards_after_prior_writes() {
         sink: Sink::Declare(dst),
     };
     let mut code = String::new();
-    emit(&mut code, 0, 40, &[read(1, 1410), read(2, 1411), read(3, 1412)]);
+    emit(
+        &mut code,
+        0,
+        40,
+        &[read(1, 1410), read(2, 1411), read(3, 1412)],
+        &BTreeSet::new(),
+    );
     assert_eq!(code.matches("int_row_window::<3>").count(), 1);
     assert_eq!(code.matches("None=>vm.store.array_int_2d").count(), 3);
     assert!(code.find("st.pc=41;").unwrap() < code.find("cells[1]").unwrap());
     assert!(code.find("st.pc=42;").unwrap() < code.find("cells[2]").unwrap());
     for dst in [1300, 1400] {
         code.clear();
-        emit(&mut code, 0, 40, &[read(1, dst), read(2, 1411)]);
+        emit(&mut code, 0, 40, &[read(1, dst), read(2, 1411)], &BTreeSet::new());
         assert!(!code.contains("int_row_window"));
     }
 }
@@ -46,7 +54,7 @@ fn constant_integer_expressions_fold_during_lowering() {
     #[cfg(not(target_os = "horizon"))]
     {
         let mut generated = String::new();
-        emit(&mut generated, 0, 0, &[stmt]);
+        emit(&mut generated, 0, 0, &[stmt], &BTreeSet::new());
         assert!(!generated.contains("int_binary("));
         assert!(!generated.contains("wrapping_neg"));
     }
@@ -99,7 +107,7 @@ fn string_array_literal_input_key_and_system_conditions_lower_natively() {
     #[cfg(not(target_os = "horizon"))]
     {
         let mut generated = String::new();
-        emit(&mut generated, 0, 0, &[literal, input, key, system]);
+        emit(&mut generated, 0, 0, &[literal, input, key, system], &BTreeSet::new());
         assert!(generated.contains("array_str_1d(VarRef::new(VarSpace::Dollar,1193),r"));
         assert!(generated.contains("vm.input.inp(r"));
         assert!(generated.contains("vm.input.counter_code(18i64)"));
@@ -153,7 +161,7 @@ fn string_parts_stay_in_native_blocks_and_advance_pc() {
     #[cfg(not(target_os = "horizon"))]
     {
         let mut generated = String::new();
-        emit(&mut generated, 67, 160, &body);
+        emit(&mut generated, 67, 160, &body, &BTreeSet::new());
         assert!(generated.contains("str_parts(vm,st,67,1500,0,3,false)?;"));
         assert!(generated.contains("str_parts(vm,st,67,1500,3,3,true)?;"));
         assert!(generated.contains("st.pc=162;"));
@@ -197,7 +205,7 @@ fn compiled_cg_stays_in_native_blocks_and_advances_pc() {
     #[cfg(not(target_os = "horizon"))]
     {
         let mut generated = String::new();
-        emit(&mut generated, 0, 40, &body);
+        emit(&mut generated, 0, 40, &body, &BTreeSet::new());
         assert!(generated.contains("cg(vm,st,0,41,CompiledCgSpans{id_start:10,id_len:3,idno_start:20,idno_len:2,args_start:30,args_len:4,file_slot:255})?;"));
         assert!(generated.contains("st.pc=42;"));
         generated.clear();
@@ -220,7 +228,7 @@ fn compiled_cgact_stays_in_native_blocks_and_advances_pc() {
     #[cfg(not(target_os = "horizon"))]
     {
         let mut generated = String::new();
-        emit(&mut generated, 0, 40, &body);
+        emit(&mut generated, 0, 40, &body, &BTreeSet::new());
         assert!(generated.contains("cgact(vm,st,0,41,"));
         assert!(generated.contains("st.pc=42;"));
         generated.clear();
@@ -243,7 +251,7 @@ fn compiled_varinfo_stays_in_native_blocks_and_advances_pc() {
     #[cfg(not(target_os = "horizon"))]
     {
         let mut generated = String::new();
-        emit(&mut generated, 0, 40, &body);
+        emit(&mut generated, 0, 40, &body, &BTreeSet::new());
         assert!(generated.contains("varinfo(vm,st,0,41,7)?;"));
         assert!(generated.contains("st.pc=42;"));
         generated.clear();

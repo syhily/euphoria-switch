@@ -1,4 +1,6 @@
 #![cfg(yu_aot)]
+use std::collections::BTreeSet;
+
 use yu_model::value::VarRef;
 use yu_model::value::VarSpace;
 use yu_vm::vm::LabelTarget;
@@ -42,7 +44,7 @@ fn shift_block_reuses_position_and_stops_at_generic_commands() {
     #[cfg(not(target_os = "horizon"))]
     {
         let mut code = String::new();
-        emit(&mut code, 0, 0, &body);
+        emit(&mut code, 0, 0, &body, &BTreeSet::new());
         assert_eq!(code.matches("vm.store.scalar_int(at(1489))?").count(), 1);
         assert_eq!(code.matches("shift_1d(").count(), 2);
     }
@@ -193,7 +195,7 @@ fn multi_value_return_uses_shared_native_sink() {
     #[cfg(not(target_os = "horizon"))]
     {
         let mut generated = String::new();
-        emit(&mut generated, 0, 40, &body);
+        emit(&mut generated, 0, 40, &body, &BTreeSet::new());
         assert!(generated.contains("ret(vm,st,0,3,2)?;"));
         generated.clear();
         emit_fragmented_statement(&mut generated, 0, 41, &body[1], &mut BlockValues::default());

@@ -1,4 +1,6 @@
 #![cfg(yu_aot)]
+use std::collections::BTreeSet;
+
 use yu_model::value::VarRef;
 use yu_model::value::VarSpace;
 use yu_vm::vm::ExecState;
@@ -33,7 +35,7 @@ fn scalar_forwarding_stops_after_a_compound_update() {
         scalar(ExprRef::Var(var)),
     ];
     let mut generated = String::new();
-    emit(&mut generated, 0, 0, &block(&ops, &[], 0));
+    emit(&mut generated, 0, 0, &block(&ops, &[], 0), &BTreeSet::new());
     assert_eq!(generated.matches("write_scalar_int_op(at(1400),0,r0)").count(), 2);
     assert_eq!(generated.matches("vm.store.scalar_int(at(1400))?").count(), 1);
 }
@@ -72,7 +74,7 @@ fn pure_reads_share_registers_only_within_a_statement() {
     #[cfg(not(target_os = "horizon"))]
     {
         let mut generated = String::new();
-        emit(&mut generated, 0, 0, &body);
+        emit(&mut generated, 0, 0, &body, &BTreeSet::new());
         assert_eq!(generated.matches("sysvar::read(").count(), 2);
     }
     assert!(lower(set, &[load, ExprOp::Bin(0x2b), load]).is_none());

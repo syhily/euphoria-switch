@@ -1,5 +1,7 @@
 #![cfg(yu_aot)]
 
+use std::collections::BTreeSet;
+
 use yu_model::value::VarRef;
 use yu_model::value::VarSpace;
 use yu_vm::vm::plan::ExprOp;
@@ -27,7 +29,7 @@ fn sequential_noop_else_always_and_loop_inf_lower_inline() {
     }
     stmts[2].sink = Sink::Assign(200, 0);
     let mut code = String::new();
-    yu_vm::vm::plan::aot::emit(&mut code, 3, 5, &stmts);
+    yu_vm::vm::plan::aot::emit(&mut code, 3, 5, &stmts, &BTreeSet::new());
     assert!(code.contains("st.pc=6;"));
     assert!(code.contains("st.pc=7;"));
     assert!(code.contains("st.if_stack.last()?;"));
@@ -134,4 +136,19 @@ fn extra_expression_operands_lower_into_native_registers() {
         &[ExprOp::LoadArrN { var: at(10), dims: 2 }],
     );
     assert!(underflow.is_none());
+}
+
+#[test]
+fn emit_notes_screen_label_sites_inside_blocks() {
+    let op = scalar(ExprRef::Const(1));
+    let body = yu_vm::vm::plan::aot::block(&[op, op, op], &[], 0);
+    let mut with_labels = String::new();
+    yu_vm::vm::plan::aot::emit(&mut with_labels, 3, 5, &body, &BTreeSet::from([5, 7]));
+    assert_eq!(with_labels.matches("vm.note_screen_site(3,").count(), 2);
+    assert!(with_labels.contains("vm.note_screen_site(3,5u32);"));
+    assert!(with_labels.contains("vm.note_screen_site(3,7u32);"));
+
+    let mut without_labels = String::new();
+    yu_vm::vm::plan::aot::emit(&mut without_labels, 3, 5, &body, &BTreeSet::new());
+    assert!(!without_labels.contains("note_screen_site"));
 }
