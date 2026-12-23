@@ -38,12 +38,3 @@ path = "src/lib.rs"
 [lints]
 workspace = true
 
-[[bin]]
-name = "shader-dksh"
-path = "src/bin/shader_dksh.rs"
-required-features = ["shader-compiler"]
-
-[[bin]]
-name = "shader-dksh-check"
-path = "src/bin/shader_dksh_check.rs"
-required-features = ["backend-wgpu"]

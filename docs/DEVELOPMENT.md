@@ -183,7 +183,7 @@ are exempt; target-specific Horizon dependencies are included below):
 | 1 | `yu-font` (`yu-diag`), `yu-format` (`yu-diag`) |
 | 2 | `yu-model` (`yu-diag`, `yu-format`), `yu-vfs` (`yu-diag`, `yu-format`) |
 | 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`; owns Horizon save mount/commit in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-model`), `yu-test-support` (`yu-format`, `yu-model`, `yu-vfs`), `yu-translate` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bins `yu-translate` and `yu-yusub`) |
-| 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu`; bins `shader-dksh`/`shader-dksh-check`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-test-support`, `yu-vfs`; bins `yu-aot` and `aot-fixture`) |
+| 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-test-support`, `yu-vfs`; bins `yu-aot` and `aot-fixture`) |
 | 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-soft,backend-wgpu`, `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`) |
 | 6 | `yu-host` (`yu-engine`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-sound`; pure platform-neutral helpers only) |
 | 7 | `yu-devtools` (`log`, `wgpu`, `yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`; unpacking lives in `yu_devtools::unpack` with the `yu-unpack` bin; `yu-yusub` lives in `yu-translate`) |

@@ -11,6 +11,7 @@ use yu_gfx::LayerId;
 use yu_gfx::Op;
 use yu_gfx::OpStatus;
 use yu_gfx::PassTarget;
+use yu_gfx::TextureRef;
 
 use crate::core::ImageCacheKey;
 use crate::core::RenderReport;
@@ -31,6 +32,7 @@ use crate::soft::texture::TextureStore;
 struct PrefixCheckpoint {
     prefix_len: usize,
     ops_prefix: Vec<Op>,
+    snapshot_pins: Vec<(CopyId, Arc<Surface>)>,
     surface: Surface,
     texture_overrides: BTreeMap<LayerId, Rc<Texture>>,
     override_bases: BTreeMap<LayerId, yu_gfx::TextureRef>,
@@ -225,6 +227,11 @@ impl SoftRenderer {
         let restore_cp = old_checkpoint.as_ref().filter(|cp| {
             screen_cacheable
                 && non_screen_unchanged
+                && cp.snapshot_pins.iter().all(|(id, arc)| {
+                    self.snapshots
+                        .get(id)
+                        .is_some_and(|snap| Arc::ptr_eq(snap.resolve(), arc))
+                })
                 && cp.prefix_len > 0
                 && cp.prefix_len <= screen_ops.len()
                 && cp.ops_prefix.len() == cp.prefix_len
@@ -278,7 +285,13 @@ impl SoftRenderer {
                     if let Some(want) = target_cp_len
                         && done_len == want
                     {
-                        new_checkpoint = Some(snapshot_checkpoint(done_len, &pass.ops[..done_len], &s, &st));
+                        new_checkpoint = Some(snapshot_checkpoint(
+                            done_len,
+                            &pass.ops[..done_len],
+                            &s,
+                            &self.snapshots,
+                            &st,
+                        ));
                     }
                 }
                 surface = Some(s);
@@ -413,10 +426,27 @@ impl SoftRenderer {
     }
 }
 
-fn snapshot_checkpoint(prefix_len: usize, ops_prefix: &[Op], surface: &Surface, st: &RenderState) -> PrefixCheckpoint {
+fn snapshot_checkpoint(
+    prefix_len: usize,
+    ops_prefix: &[Op],
+    surface: &Surface,
+    snapshots: &Snapshots,
+    st: &RenderState,
+) -> PrefixCheckpoint {
+    let mut snapshot_pins: Vec<(CopyId, Arc<Surface>)> = Vec::new();
+    for op in ops_prefix {
+        if let Op::Layer(l) = op
+            && let TextureRef::Snapshot(id) = &l.texture
+            && let Some(snap) = snapshots.get(id)
+            && !snapshot_pins.iter().any(|(existing, _)| existing == id)
+        {
+            snapshot_pins.push((*id, Arc::clone(snap.resolve())));
+        }
+    }
     PrefixCheckpoint {
         prefix_len,
         ops_prefix: ops_prefix.to_vec(),
+        snapshot_pins,
         surface: surface.clone(),
         texture_overrides: st.texture_overrides.clone(),
         override_bases: st.override_bases.clone(),
@@ -467,6 +497,9 @@ fn frame_cacheable(frame: &CompositorFrame) -> bool {
     {
         return false;
     }
+    if frame.passes.iter().any(|p| matches!(p.target, PassTarget::Texture(_))) {
+        return false;
+    }
     let Some(last) = frame.passes.last() else {
         return false;
     };
@@ -478,8 +511,14 @@ fn frame_cacheable(frame: &CompositorFrame) -> bool {
 
 fn op_cacheable(op: &Op) -> bool {
     match op {
-        Op::Layer(l) => op_status_cacheable(op) && !l.is_group(),
-        Op::Group(g) => op_status_cacheable(op) && g.layer.visible,
+        Op::Layer(l) => {
+            op_status_cacheable(op)
+                && !l.is_group()
+                && matches!(
+                    l.texture,
+                    TextureRef::Asset(_) | TextureRef::SolidBlack1x1 | TextureRef::Snapshot(_) | TextureRef::None
+                )
+        }
         _ => false,
     }
 }
