@@ -144,14 +144,14 @@ whose `aot-fixture` binary is built by Cargo with dev-dependencies available).
 
 All packages target Rust 2024 (`edition = "2024"`) with `resolver = "3"` (Cargo's 2024 default, declared
 explicitly on each standalone workspace). Modules use `foo.rs` alongside a `foo/` directory for children,
-never `foo/mod.rs`. Large modules are split by responsibility (`cg/apply.rs`, `frame/order.rs`,
+never `foo/mod.rs`. Large modules are split by responsibility (`state/cg/apply.rs`, `frame/order.rs`,
 `handlers/control/loops.rs`), not by type name (generic file names repeated everywhere) or `_group`
 suffix. Namespace-only groupings (such as diagnostic error-code tables) live in a child file declared
 with `pub mod code;` (e.g. `crates/yu-gfx/src/error.rs` + `error/code.rs`) rather than a multi-dozen-line
 inline `mod` block. Per-format siblings sit under namespace modules (`crates/yu-format/src/script.rs`,
 `image.rs`, `movie.rs`, `save.rs`). Soft `src`/`tests` size guidelines (~450/~500 lines) apply;
-table-style FFI bindings are split by concern (`switch/src/deko3d/ffi.rs` re-exports from
-`deko3d/ffi/` submodules) and every test target lives under `tests/`.
+FFI bindings live in dedicated modules (e.g. `switch/src/dk_present/ffi.rs` for deko3d display calls),
+and every test target lives under `tests/`.
 
 File-level `mod` declarations (`mod foo;`, excluding inline `mod` blocks and `#[cfg(test)]` mods) sit at
 the top of the file, immediately followed by contiguous `use` and `pub use` imports above `fn`/type/`impl`/
@@ -190,8 +190,8 @@ are exempt; target-specific Horizon dependencies are included below):
 
 The Switch platform package `euphoria-switch` lives in its own single-member workspace under `switch/`
 rather than `crates/`; its scene renderer is the shared CPU `SoftRenderer` (`yu-render` `backend-soft`),
-and `switch/src/fb_present.rs` presents the composited surface plus pointer overlay directly to libnx's
-`Framebuffer` (`framebufferCreate` / `framebufferBegin` / `framebufferEnd`). Its dependencies on
+and `switch/src/dk_present.rs` (`switch/src/dk_present/`) presents the composited `last_surface` through a
+deko3d swapchain with linear texture filtering and an alpha-blended GPU pointer quad. Its dependencies on
 `yu-engine`, `yu-format`, `yu-host`, `yu-render` (`backend-soft`), `yu-save`, and `yu-sound` mirror the
 shared crates; libnx OS bindings live in `switch/src/horizon.rs` (`switch/src/horizon/`) with pure logic
 compiled everywhere and libnx FFI behind `cfg(target_os = "horizon")`.

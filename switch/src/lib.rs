@@ -8,7 +8,7 @@ pub mod dialogs;
 #[cfg(target_os = "horizon")]
 pub mod display;
 pub mod display_flow;
-pub mod fb_present;
+pub mod dk_present;
 pub mod gamepad;
 pub mod horizon;
 pub mod input;
@@ -23,8 +23,10 @@ pub const SWITCH_DIAG_DIR: &str = "sdmc:/switch/euphoria";
 pub const SWITCH_ERROR_FILE: &str = "sdmc:/switch/euphoria/error.txt";
 
 pub fn report_error(error: &str) {
-    eprintln!("euphoria-switch: {error}");
-    log::error!("{error}");
+    if logger::debug_logging_enabled() {
+        eprintln!("euphoria-switch: {error}");
+        log::error!("{error}");
+    }
     let _ = std::fs::create_dir_all(SWITCH_DIAG_DIR);
     let _ = std::fs::write(SWITCH_ERROR_FILE, error);
 }

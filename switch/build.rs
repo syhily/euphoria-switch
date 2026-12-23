@@ -2,6 +2,7 @@ use std::env;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
+use std::process::Command;
 
 #[allow(clippy::unwrap_used)]
 fn main() {
@@ -13,7 +14,45 @@ fn main() {
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("horizon") {
         let devkitpro = env::var("DEVKITPRO").unwrap_or_else(|_| "/opt/devkitpro".into());
         println!("cargo:rustc-link-search=native={devkitpro}/libnx/lib");
+        println!("cargo:rustc-link-lib=static=deko3d");
         println!("cargo:rustc-link-lib=dylib=nx");
+        compile_present_shaders(
+            &manifest.join("shaders"),
+            &out,
+            &PathBuf::from(devkitpro).join("tools/bin/uam"),
+        );
+    }
+}
+
+fn compile_present_shaders(shaders_dir: &Path, out: &Path, default_uam: &Path) {
+    println!("cargo:rerun-if-env-changed=UAM");
+    let uam = env::var_os("UAM").map_or_else(
+        || {
+            if default_uam.is_file() {
+                default_uam.to_path_buf()
+            } else {
+                PathBuf::from("uam")
+            }
+        },
+        PathBuf::from,
+    );
+    for (file, stage) in [("present.vert", "vert"), ("present.frag", "frag")] {
+        let src = shaders_dir.join(file);
+        println!("cargo:rerun-if-changed={}", src.display());
+        let dst = out.join(format!("{file}.dksh"));
+        let status = Command::new(&uam)
+            .arg("-s")
+            .arg(stage)
+            .arg("-o")
+            .arg(&dst)
+            .arg(&src)
+            .status()
+            .unwrap_or_else(|error| panic!("failed to run uam for {file}: {error}"));
+        assert!(
+            status.success(),
+            "uam failed to compile {} with {status}",
+            src.display()
+        );
     }
 }
 

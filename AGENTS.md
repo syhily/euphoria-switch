@@ -144,7 +144,8 @@ The contracts below apply to every Rust edit:
   preserve `cargo test`'s exit code).
   `macos/`, `windows/`, and `switch/` are separate Cargo workspaces; run their `cargo fmt` and `cargo clippy`
   explicitly (see `tools/rust-lints.sh`). Horizon-only code behind `#[cfg(target_os = "horizon")]`
-  (`switch/src/horizon/`, parts of `switch/src/deko3d/`) is not compiled by host builds; state plainly
+  (`switch/src/horizon/`, `switch/src/dk_present/gpu.rs` and `switch/src/dk_present/ffi.rs`) is not
+  compiled by host builds; state plainly
   when it was only reviewed statically and not cross-checked in devkitPro.
 
 ## Agent Access Policy

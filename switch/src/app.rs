@@ -11,15 +11,12 @@ use crate::SWITCH_LEGACY_SAVE_ROOT;
 use crate::SWITCH_ROMFS_DATA_ROOT;
 use crate::SWITCH_SAVE_ROOT;
 use crate::app_flow::AppLoop;
-use crate::app_flow::FramePace;
 use crate::app_flow::LoopAction;
 use crate::audio::Audio;
 use crate::display::Display;
-use crate::fb_present::CursorKind;
-use crate::fb_present::CursorOverlayArgs;
-use crate::fb_present::FbPresenter;
-use crate::fb_present::OUT_HEIGHT;
-use crate::fb_present::OUT_WIDTH;
+use crate::dk_present::CursorArgs;
+use crate::dk_present::CursorKind;
+use crate::dk_present::DkPresenter;
 use crate::host_fonts;
 
 fn migrate_legacy_saves(save: &yu_save::SystemSave) {
@@ -64,12 +61,17 @@ pub fn run() -> Result<(), String> {
     } else {
         SWITCH_DATA_ROOT
     };
-    let mut display = Display::new(OUT_WIDTH, OUT_HEIGHT)?;
-    log::info!("display and input initialized; opening software framebuffer presenter");
-    let mut presenter = FbPresenter::new()?;
-
+    let mut display = Display::new(1280, 720)?;
     let mut engine = create_switch_engine(Path::new(data_root), Path::new(save_root))?;
-    log::info!("engine created and entering main loop");
+    let vp = engine.viewport();
+    log::info!(
+        "engine created (viewport {}x{}); opening deko3d presenter",
+        vp.width,
+        vp.height
+    );
+    let mut presenter = DkPresenter::new((vp.width.max(1), vp.height.max(1)))?;
+    log::info!("deko3d presenter initialized; entering main loop");
+
     let audio = Audio::new()?;
     engine.attach_audio(Box::new(audio));
     let started = Instant::now();
@@ -103,28 +105,10 @@ pub fn run() -> Result<(), String> {
             started.elapsed().as_millis() as u64,
         );
         let hand = yu_host::cursor::pointer_hand(engine.input_settings(), engine.last_frame(), cursor);
-        let overlay = visible.then(|| {
-            let base_h = if hand {
-                crate::cursor_overlay::SWITCH_HAND_BASE_HEIGHT
-            } else {
-                crate::cursor_overlay::SWITCH_ARROW_BASE_HEIGHT
-            };
-            let height_px = crate::cursor_overlay::pointer_height(OUT_HEIGHT, base_h);
-            let hotspot = if hand {
-                (crate::cursor_baked::HAND_HOTSPOT_X, crate::cursor_baked::HAND_HOTSPOT_Y)
-            } else {
-                (
-                    crate::cursor_baked::ARROW_HOTSPOT_X,
-                    crate::cursor_baked::ARROW_HOTSPOT_Y,
-                )
-            };
-            CursorOverlayArgs {
-                kind: if hand { CursorKind::Hand } else { CursorKind::Arrow },
-                x: cursor.0,
-                y: cursor.1,
-                height_px,
-                hotspot,
-            }
+        let overlay = visible.then_some(CursorArgs {
+            kind: if hand { CursorKind::Hand } else { CursorKind::Arrow },
+            x: cursor.0,
+            y: cursor.1,
         });
         let mut presented_now = false;
         if let Some(surface) = engine.last_surface.as_deref() {
@@ -134,12 +118,7 @@ pub fn run() -> Result<(), String> {
             }
         }
         if !presented_now {
-            std::thread::sleep(Duration::from_millis(4));
-        } else {
-            match app_loop.pace_after_present(false, Instant::now()) {
-                FramePace::Sleep(duration) => std::thread::sleep(duration),
-                FramePace::Yield => {}
-            }
+            std::thread::sleep(Duration::from_millis(1));
         }
     }
     Ok(())

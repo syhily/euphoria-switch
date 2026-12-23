@@ -14,10 +14,10 @@ encapsulated in `switch::horizon::InputDevices` (`switch/src/horizon/pad.rs`, `t
   touch point).
 - `InputDevices::poll()` calls `appletMainLoop()` first each frame; when it returns `false` (e.g. HOME-menu
   quit), `snapshot.quit` is `true`, `Display` sets `quit`, and the main loop exits cleanly.
-- Framebuffer presentation (`switch/src/fb_present.rs`) uses a libnx linear `Framebuffer` at 1280×720 RGBA8888;
-  `FbPresenter::present` redraws only when `frame.report.rendered` is true or the cursor overlay parameters
-  changed, re-blit the scene before drawing the cursor to avoid double-buffer ghosting. Idle iterations
-  sleep 4 ms to yield CPU to the VM and audio threads.
+- Presentation (`switch/src/dk_present.rs`) uses a deko3d swapchain on the default NWindow (3 backbuffers,
+  swap interval 1) and draws the CPU-composited scene with a `Linear` sampler into the 4:3 `fit_viewport`
+  rectangle. `DkPresenter::present` redraws only when `frame.report.rendered` is true or the letterbox /
+  cursor draw parameters changed; idle iterations sleep 1 ms to yield CPU to the VM and audio threads.
 - A libnx `appletHook` (`switch/src/horizon/focus/platform.rs`) tracks focus state (`OnFocusState` / `OnResume`).
   While unfocused (`snapshot.suspended == true`), `Display` releases held pointer/scroll/touch state and
   `app::run` suspends the engine (`set_host_suspended(true)`: releases held inputs, pauses audio, stops
@@ -182,8 +182,9 @@ returns `Some((x, y))` from `touches[0]` when the returned sample count is nonze
 else `None`; `InputDevices::poll()` exposes it as `InputSnapshot.touch`. In `Display::poll_events`:
 
 - Touch coordinates are mapped with `Viewport::screen_to_game` (`switch/src/viewport.rs`) against the
-  current `NxWindow::size()` letterbox rectangle (e.g. `(x=160, y=0, width=960, height=720)` on a 1280×720
-  screen for a 1024×768 game viewport) and the engine's current `engine.viewport()` size. Touches inside
+  `Viewport::new(screen, game)` letterbox rectangle (computed by `yu_host::viewport::fit_viewport`,
+  e.g. `(x=160, y=0, width=960, height=720)` on a 1280×720 window for a 1024×768 game viewport, which
+  is the same rectangle `DkPresenter` draws the scene into) and the engine's current `engine.viewport()` size. Touches inside
   the letterbox black bars return `None` and are ignored (they never clamp to the edge or click); a finger
   starting in a black bar or dragging out into one releases `MOUSE_L` until lifted, preventing stuck clicks.
 - On finger down inside the content (`touch_down == false` → `true`): emits `YuEvent::cursor(gx, gy)` (kind `2`,
@@ -192,12 +193,12 @@ else `None`; `InputDevices::poll()` exposes it as `InputSnapshot.touch`. In `Dis
 
 ## Pointer artwork and hand cursor
 
-The pointer is drawn in `switch/src/fb_present.rs` after the game frame in the present pass. Its
-height scales with the output height (`height * base_height / 720.0`, clamped to `20.0..=56.0` px).
-Artwork comes from `localization/assets/pointers/pointer.png` (arrow, base height 26, hotspot `(4, 4)`) and
-`hand.png` (hand, base height 30, hotspot `(9, 9)`), baked to RGBA by `switch/build.rs` (note
-`yu_host::CURSOR_SRC_W`/`CURSOR_SRC_H` are legacy constants; `switch/build.rs` and `switch/src/gpu.rs` use
-the actual PNG dimensions `ARROW_SRC_W`/`ARROW_SRC_H` = 46×48 and `HAND_SRC_W`/`HAND_SRC_H` = 64×64).
+The pointer is drawn by `DkPresenter` (`switch/src/dk_present/gpu.rs`) after the game quad in the same
+deko3d render pass, using a linear sampler and premultiplied alpha blending. Its height scales with the
+output height (`pointer_height`, clamped to `20.0..=56.0` px). Artwork comes from
+`localization/assets/pointers/pointer.png` (hotspot `(4, 4)`) and `hand.png` (hotspot `(9, 9)`), baked to
+row-padded RGBA by `switch/build.rs`; `switch/src/dk_present/gpu.rs` uses the actual PNG dimensions
+`ARROW_SRC_W`/`ARROW_SRC_H` = 46×48 and `HAND_SRC_W`/`HAND_SRC_H` = 64×64.
 `pointer_hand` (`crates/yu-host/src/cursor.rs`, called from `switch/src/app.rs` in the frame loop) delegates
 to `pointer_hand_for`, which selects the hand when the game cursor setting (`input_settings().cursor`)
 is `11`, or when it is `0` and `pointer_is_hand` finds a visible layer with `.BTN.` in its ID under the

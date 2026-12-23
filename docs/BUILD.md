@@ -86,11 +86,12 @@ localization/            Shared Simplified Chinese localization resources used b
                          icon.jpg (app icon)
 switch/                  Nintendo Switch platform package `euphoria-switch` (own single-member Cargo
                          workspace with Cargo.toml and Cargo.lock): src/ (main.rs, lib.rs, app.rs,
-                         display.rs, input.rs, fb_present.rs software framebuffer presenter, audio.rs,
-                         viewport.rs), libnx horizon bindings under src/horizon/, host-runnable tests
-                         under tests/ for input, gamepad, viewport, audio pump, and framebuffer blit,
-                         build.rs (cursor baking and libnx link flags), application.json,
-                         aarch64-nintendo-switch-newlib.json
+                         display.rs, input.rs, dk_present.rs + dk_present/ deko3d presenter, audio.rs,
+                         viewport.rs), shaders/present.vert and present.frag (GLSL compiled to DKSH by
+                         uam at build time), libnx horizon bindings under src/horizon/, host-runnable
+                         tests under tests/ for input, gamepad, viewport, audio pump, and DKSH/present
+                         geometry, build.rs (cursor baking, uam DKSH compilation, libnx/deko3d link
+                         flags), application.json, aarch64-nintendo-switch-newlib.json
 windows/                 Windows platform module (own Cargo workspace and packaging inputs)
 macos/                   macOS platform module (own Cargo workspace; built by tools/build/build-macos.sh)
 tools/build/             Build scripts (build-switch.sh, build-windows.sh, build-macos.sh, review.sh,
@@ -102,15 +103,15 @@ tools/decrypt/           Offline localization-patch decryption helpers (see DECR
 `switch/Cargo.toml` points `libc` to the `switch` branch of `syhily/rust-libc`). Host helper binaries
 invoked during packaging (`yu-aot`, `yu-yusub`) build from the root
 `Cargo.toml` workspace; the Switch executable builds from `switch/Cargo.toml` with `-Zbuild-std`.
-The `switch/` package's Horizon-only modules (`app`, `display`, `fb_present::horizon`) and libnx FFI
+The `switch/` package's Horizon-only modules (`app`, `display`, `dk_present::{gpu,ffi}`) and libnx FFI
 implementations inside `switch/src/horizon/` (`FocusMonitor`, `LibnxPadIo`, `LibnxTouchIo`,
 `LibnxSwkbdApi`, `InputDevices::new()`) are gated on `target_os = "horizon"`. The pure logic in
 `horizon::{focus,pad,touch,swkbd,swkbd_abi}`, `display_flow::DisplayFlow`, `dialogs`, and the pure
-`fb_present` scaling/pointer-blending helpers compile and run on a host target:
+`dk_present::{dksh,geometry}` helpers compile and run on a host target:
 
 - `cargo test --manifest-path switch/Cargo.toml --tests --locked --no-fail-fast` runs all host-runnable
   Switch tests (Linux needs `libfreetype-dev pkg-config`), covering input mapping, gamepad decoding,
-  viewport/pointer geometry, audio pump, dialog flows, and framebuffer letterbox/cursor blending, plus
+  viewport/pointer geometry, audio pump, dialog flows, and DKSH header parsing/letterbox/premultiply helpers, plus
   `tests/horizon_flow.rs` and `tests/switch_real_game_input.rs` driving `InputDevices` +
   `DisplayFlow` into real `Engine` scripts.
 - The real-game-data test is `#[ignore = "requires local game data"]` and runs explicitly with
@@ -150,7 +151,8 @@ the linker command line — integration tests reference `euphoria_switch` symbol
    - `nacptool` writes `dist/switch/euphoria-switch.nacp` (title `Euphoria HD`, author `CLOCKUP`,
      version `APP_VERSION` such as `2.1.0`, title ID `05E0F0A100000000`).
    - `elf2nso` and `npdmtool` populate `exefs/`; `localization/icon.jpg` becomes the control icon.
-   - RomFS staging: `LICENSE`/`NOTICE`/`licenses/` → `licenses/` (no `.dksh` shaders are staged),
+   - RomFS staging: `LICENSE`/`NOTICE`/`licenses/` → `licenses/` (the two `.dksh` present modules are
+     embedded into the executable via `include_bytes!`, not staged in RomFS),
      `localization/assets/` → `game/resources/`, `localization/subtitles/` → `game/subtitles/`.
      With `EUPHORIA_BUNDLE_GAME=1`, `game/pac/` (excluding `.DS_Store` and `*.bak`) and
      `game/yscfg.dat`/`game/yssfs.dat` (if present) go to `game/`. Bundling requires `game/pac/` to exist.
@@ -158,22 +160,42 @@ the linker command line — integration tests reference `euphoria_switch` symbol
      `dist/switch/Euphoria.HD-${APP_VERSION}-Switch.nsp` (`EUPHORIA_BUNDLE_GAME=1`) or
      `dist/switch/Euphoria.HD-${APP_VERSION}-Switch-headless.nsp` (`EUPHORIA_BUNDLE_GAME=0`).
 
-## Software rendering and presentation (CPU Soft + libnx framebuffer)
+## Software rendering and presentation (CPU Soft + deko3d presenter)
 
 Switch composites scenes on the CPU using `SoftRenderer` (`EngineFactoryConfig::prefer_cpu = true`
 in `switch/src/app.rs`, so `yu_host::create_engine_configured` selects `Backend::Soft` and constructs no
-`WgpuRenderer`). Presentation goes through libnx's native linear `Framebuffer`
-(`switch/src/fb_present.rs`): `framebufferCreate` at 1280×720 `PIXEL_FORMAT_RGBA_8888` with double
-buffering and `framebufferMakeLinear`, then each frame writes into `framebufferBegin`'s linear buffer
-(4:3 letterbox scaling into 960×720 with black pillarboxes), alpha-blends the baked mouse cursor directly
-into the same pixel buffer, and calls `framebufferEnd` to flush and queue. The framebuffer is presented on
-every loop tick, so pointer movement never waits for scene recomposition. Neither `deko3d` nor `libuam`
-nor precompiled `.dksh` files are linked or shipped.
+`WgpuRenderer`). Presentation goes through deko3d (`switch/src/dk_present.rs`, `switch/src/dk_present/`),
+which acts purely as the display frontend:
+
+- `switch/build.rs` invokes devkitPro's `uam` tool on `switch/shaders/present.vert` and
+  `switch/shaders/present.frag` at build time (override the binary path with `UAM`) and embeds the two
+  `.dksh` modules with `include_bytes!`. The device and graphics queue (`DkQueueFlags_Graphics`) are
+  created through `libdeko3d.a` (`dkDeviceCreate` / `dkQueueCreate`), linked alongside `libnx`.
+- The composited `engine.last_surface` (`RGBA8_Unorm`) is uploaded via a linear staging `DkMemBlock`
+  and `dkCmdBufCopyBufferToImage` into a per-slot `DkImage` texture. A linear-filtered sampler
+  (`DkFilter_Linear` min/mag, `DkMipFilter_None`, `ClampToEdge`) samples that texture with
+  `textureLod` in `present.frag`.
+- The swapchain is created on the default `nwindow` (`DkImageFormat_RGBA8_Unorm`, 3 backbuffers,
+  `DkImageFlags_UsageRender | DkImageFlags_UsagePresent | DkImageFlags_HwCompression`, swap interval 1).
+  Each frame clears the backbuffer to opaque black and draws the scene quad into `fit_viewport`'s 4:3
+  letterbox rectangle (for example 960×720 centered on a 1280×720 NWindow). The vertex shader derives
+  clip-space positions and UVs from `gl_VertexID` (triangle strip, 3 vertices) with no vertex buffers.
+- The baked arrow/hand cursor textures are premultiplied on the CPU once at startup and drawn as a second
+  quad using premultiplied alpha blending (`One` / `InvSrcAlpha` color and alpha factors) so linear
+  filtering never introduces dark fringes.
+- Three frame slots each own a `DkCmdBuf` (backed by a 1 MiB `CpuUncached | GpuCached` command memblock),
+  a scene texture, a staging memblock, and a `DkFence`. Reusing a slot first waits on its previous fence
+  (`dkFenceWait`), then calls `dkCmdBufClear`, preventing CPU/GPU overlap on staging memory or command
+  lists. Window dimensions are re-checked with `window_size()` (`nwindowGetDimensions`) every tick and
+  the swapchain is rebuilt on size changes.
 
 Rust panics and fatal CPU exceptions (`switch/src/horizon/exception.rs`) are written to
-`sdmc:/switch/euphoria/error.txt` on Horizon. A `log` logger (`switch/src/logger.rs`, `FileLogger`) is
-registered at process start and appends formatted records to `sdmc:/switch/euphoria/switch.log` (override
-with `EUPHORIA_SWITCH_LOG`); the panic hook flushes it before writing `error.txt` and exiting.
+`sdmc:/switch/euphoria/error.txt` on Horizon. Runtime logging (`switch/src/logger.rs`, `FileLogger`)
+is debug-only: in `--release` builds `debug_logging_enabled()` is `false`, no logger is registered and
+no `switch.log` file is ever created or appended, and `log` is built with the `release_max_level_off`
+feature so all `log::*` macros compile to no-ops (no formatting or string evaluation). Debug builds
+append records to `sdmc:/switch/euphoria/switch.log` (override path with `EUPHORIA_SWITCH_LOG`). The
+panic hook writes `error.txt` in both profiles and only logs/flushes a logger in debug builds.
 
 ## Container
 
@@ -206,9 +228,9 @@ Platform-specific pieces inside shared crates use Rust target cfg gating (the sa
 
 - **libc**: `switch` branch of `syhily/rust-libc`, patched via `[patch.crates-io]` in both
   `Cargo.toml` and `switch/Cargo.toml`. See [PATCHES-libc.md](PATCHES-libc.md).
-- **Framebuffer output (libnx)**: `switch/src/fb_present.rs` calls libnx's `framebuffer*` C API directly
-  through FFI and links only `libnx` on Horizon (`dylib=nx`); no GPU vendor or shader compiler libraries
-  are linked.
+- **deko3d output**: `switch/src/dk_present/` calls deko3d's C API directly through FFI and links
+  `static=deko3d` plus `dylib=nx` on Horizon; `uam` runs only on the build host in `switch/build.rs`
+  to compile the two GLSL present shaders to DKSH. Neither wgpu nor a Rust HAL is linked.
 - **Audio and input (libnx)**: audio output (`switch/src/audio/output.rs`, `switch/src/audio/queue.rs`)
   uses libnx's native `audout` service (`AudioOut` PCM16 at 48 kHz, 2 channels) directly through FFI; no SDL2
   or external audio library is linked. Gamepad input (`switch/src/horizon/pad.rs` polling,

@@ -1,7 +1,7 @@
 use yu_engine::engine::Engine;
 
 use crate::display_flow::DisplayFlow;
-use crate::fb_present::window_size;
+use crate::dk_present::window_size;
 use crate::horizon::InputDevices;
 
 pub struct Display {

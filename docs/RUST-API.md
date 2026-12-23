@@ -106,14 +106,25 @@ precondition, or behavior contract changes.
 
 ### `euphoria-switch` (`switch/`)
 
-- `fb_present`:
-  - `letterbox_rect(out_w, out_h, game_w, game_h)` returns centered 4:3 fit bounds, returning all zeros
-    when any input dimension is zero.
-  - `blit_scene_and_cursor(buf, stride, out_w, out_h, surface, cursor)` writes opaque black pillarboxes
-    with alpha `255`, nearest-neighbor scales `surface` RGB into the letterbox rectangle, and alpha-blends
-    the optional cursor over that pixel buffer, clipping pixels outside the destination bounds. It is
-    called by `FbPresenter::present` inside libnx's linear framebuffer between `framebufferBegin` and
-    `framebufferEnd`.
+- `dk_present`:
+  - `dk_present::geometry::QuadRect { x, y, w, h }` is a float rectangle with `is_degenerate()` (`w <= 0` or
+    `h <= 0`). `letterbox_rect(out_w, out_h, game_w, game_h) -> QuadRect` delegates to
+    `yu_host::viewport::fit_viewport` (returning `(0, 0, 0, 0)` when any input dimension is zero), matching
+    the touch-mapping letterbox rectangle.
+  - `premultiply_rgba(rgba, width, height, src_row_bytes) -> Vec<u8>` converts straight-alpha RGBA rows
+    (including padded rows `src_row_bytes >= width * 4`) into tightly packed premultiplied RGBA, stopping
+    cleanly if `rgba` is shorter than `src_row_bytes * height`.
+  - `dk_present::dksh::parse_dksh_header(bytes) -> Result<DkshHeader, DkshError>` parses the 24-byte
+    `DkshHeader` (`magic = 0x48534b44`, `control_sz`/`code_sz` multiples of 256, `num_programs >= 1`), verifying
+    that the program header table fits inside `control_sz` and `control_sz + code_sz <= bytes.len()`.
+    `DkshError` implements `Display` + `std::error::Error`.
+  - On Horizon (`cfg(target_os = "horizon")`), `DkPresenter::new((scene_w, scene_h))` creates the deko3d
+    device, graphics queue, embedded DKSH shaders, linear sampler, swapchain on the default `nwindow`, and
+    `FRAME_SLOTS` (3) per-slot command buffers, scene textures, staging buffers, and fences.
+    `DkPresenter::present(surface, cursor: Option<CursorArgs>, scene_changed: bool) -> Result<bool, String>`
+    returns `Ok(true)` when it drew and presented a backbuffer, and `Ok(false)` when the window size, scene
+    viewport, upload epoch, and cursor overlay are all unchanged from the last presented frame. It rebuilds
+    the swapchain when `window_size()` changes and the per-slot scene textures when `surface` dimensions change.
 - `cursor_baked` and `cursor_overlay::cursor_upload_rows_in_bounds`:
   - `cursor_baked` re-exports the `OUT_DIR/pointer_meta.rs` constants (`ARROW_SRC_W`,
     `ARROW_SRC_H`, `ARROW_ROW_BYTES`, `ARROW_HOTSPOT_X`, `ARROW_HOTSPOT_Y` and `HAND_*` counterparts).
@@ -252,18 +263,19 @@ precondition, or behavior contract changes.
     75% speed (no 100 ms dead-start delay), and `pointer_switch_velocity` uses a `0.6*c + 0.4*c^2` deflection
     curve with a 1500 px/s maximum speed.
 - Switch main loop (`switch/src/app.rs` on Horizon) and `yu-render` `RenderTuning`:
-  - `app::run` presents every loop tick (not gated on any frame report field), so the pointer overlay
-    moves even when the engine skips redrawing an unchanged scene frame; the deko3d `Surface` queue
-    present signals a fence after each `dkQueuePresentImage` and waits on the previous frame's fence
-    (one frame in flight) to bound GPU queue depth.
+  - `app::run` calls `DkPresenter::present` every loop tick (not gated on any frame report field), so
+    pointer movement still redraws and presents when the engine skips scene recomposition.
   - `EngineFactoryConfig::prefer_cpu` (default `false`) selects `Backend::Soft` in
     `create_engine_configured` and passes `gpu_context: None` so `WgpuRenderer` is not constructed.
-    Switch `app::run` sets `prefer_cpu: true` and presents `engine.last_surface` through `fb_present::FbPresenter`
-    (libnx linear `Framebuffer`) with the pointer alpha-blended directly into the framebuffer pixels.
-- `logger`: `FileLogger` (`log::Log` implementation, thread-safe via `Mutex<File>`) appends flushed lines
-  `[LEVEL][target] message` to its file, creates parent directories on `create`, and respects its level
-  filter. `init_default()` sets the global logger once and sets `LevelFilter::Off` if creation or
-  registration fails.
+    Switch `app::run` sets `prefer_cpu: true` and presents `engine.last_surface` through `dk_present::DkPresenter`
+    (deko3d swapchain, linear texture filter, premultiplied alpha-blended GPU pointer quad).
+- `logger`: `debug_logging_enabled() -> bool` is `cfg!(debug_assertions)` (`true` in debug builds, `false`
+  in release builds). `FileLogger` (`log::Log` implementation, thread-safe via `Mutex<File>`) appends
+  flushed lines `[LEVEL][target] message` to its file, creates parent directories on `create`, and
+  respects its level filter. In release builds `init_default()` and `init_at(path, level)` do not create
+  any file and leave `log` at `LevelFilter::Off`; `switch/Cargo.toml` also enables `log`'s
+  `release_max_level_off` feature so `log::*` macros expand to no-ops in release builds. In debug builds
+  `init_default()` registers `FileLogger` once and sets `LevelFilter::Off` if creation or registration fails.
 - `exception_kind_label(u32) -> &'static str`: maps libnx `ThreadExceptionDesc` values (`0x100`,
   `0x101`, `0x102`, `0x103`, `0x104`, `0x106`, `0x301`) to `"instruction_abort"`, `"other"`,
   `"misaligned_pc"`, `"misaligned_sp"`, `"trap"`, `"serror"`, `"bad_svc"`, and `"unknown"` for all others.
