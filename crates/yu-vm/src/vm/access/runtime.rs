@@ -5,10 +5,6 @@ impl Vm {
         self.menu_code
     }
 
-    pub fn menu_code_value(&self) -> i64 {
-        self.menu_code
-    }
-
     pub fn set_menu_code(&mut self, code: i64) {
         self.menu_code = code;
     }
@@ -61,7 +57,7 @@ impl Vm {
         &self.command_enable
     }
 
-    pub fn script_error_reported(&self) -> bool {
+    pub(crate) fn script_error_reported(&self) -> bool {
         self.script_error_reported
     }
 

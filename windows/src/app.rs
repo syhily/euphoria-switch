@@ -3,18 +3,14 @@ mod self_test;
 mod sync;
 
 use std::fs;
-use std::io::Read;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
 
-use flate2::read::ZlibDecoder;
-use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
-use yu_engine::engine::EngineOptions;
-use yu_engine::engine::FontChoice;
-use yu_engine::project::Project;
+use yu_host::create::EmbeddedEngineSpec;
+pub(crate) use yu_host::create::decompress_z;
 use yu_render::wgpu::GpuContext;
 
 use crate::audio::WinAudio;
@@ -44,8 +40,6 @@ use self::sync::sync_window_with_engine;
 
 pub const WINDOW_TITLE: &str = "Euphoria HD";
 
-const DEFAULT_FONT_FAMILY_FALLBACK: &str = yu_engine::engine::DEFAULT_HOST_FONT_FAMILY;
-
 #[derive(Debug, Clone, Default)]
 pub struct RunOptions {
     pub launch: LaunchOptions,
@@ -54,99 +48,41 @@ pub struct RunOptions {
     pub no_audio: bool,
 }
 
-pub(crate) fn decompress_z(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    let mut dec = ZlibDecoder::new(bytes);
-    let mut out = Vec::new();
-    dec.read_to_end(&mut out)
-        .map_err(|e| format!("zlib decompress failed: {e}"))?;
-    Ok(out)
-}
-
-pub fn font_bytes_list() -> Vec<Arc<Vec<u8>>> {
+fn font_bytes_list() -> Result<Vec<Arc<Vec<u8>>>, String> {
     [MISANS_Z, OPPOSANS_Z, OPPOSERIF_Z]
         .iter()
-        .filter_map(|z| decompress_z(z).ok())
-        .map(Arc::new)
+        .map(|z| decompress_z(z).map(Arc::new))
         .collect()
 }
 
 pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<Engine, String> {
-    let project = Project::discover(&dirs.data_root, None).map_err(|e| format!("project discover: {e}"))?;
-    for (rel, bytes) in ASSETS {
-        let key = rel.replace('/', "\\");
-        project
-            .overlay()
-            .insert(key.as_bytes(), bytes.to_vec())
-            .map_err(|d| format!("overlay insert {rel} failed: {d}"))?;
-    }
-
-    let fonts = font_bytes_list();
-    if fonts.len() != 3 {
-        return Err(format!("expected 3 embedded fonts, decoded {}", fonts.len()));
-    }
-
-    let font = match yu_engine::engine::preferred_host_font_choice(&fonts) {
-        FontChoice::HostFont(index) => {
-            let primary_family = yu_font::families_from_bytes(&fonts[index])
-                .into_iter()
-                .next()
-                .unwrap_or_else(|| DEFAULT_FONT_FAMILY_FALLBACK.to_string());
-            FontChoice::Family(primary_family)
-        }
-        other => other,
-    };
-
-    let sys_root = dirs.data_root.clone();
-    let mut tuning = yu_render::core::RenderTuning {
-        prefetch: true,
-        prefetch_mb: 192,
-        asset_cache_mb: 256,
-        snapshot_defer: true,
-        pipeline_prewarm: true,
-        text_gpu: false,
-        ..yu_render::core::RenderTuning::default()
-    };
-    tuning.font_fallback = false;
-
+    let assets = ASSETS
+        .iter()
+        .map(|(rel, z)| Ok(((*rel).to_string(), decompress_z(z)?)))
+        .collect::<Result<Vec<_>, String>>()?;
     let yusub = if YUSUB_Z.is_empty() {
         None
     } else {
         Some(decompress_z(YUSUB_Z)?)
     };
-    let subtitle_files: Vec<(Vec<u8>, Vec<u8>)> = SUBTITLES
+    let subtitles = SUBTITLES
         .iter()
         .map(|(rel, z)| Ok((rel.as_bytes().to_vec(), decompress_z(z)?)))
         .collect::<Result<Vec<_>, String>>()?;
-    let subtitle_refs: Vec<(&[u8], &[u8])> = subtitle_files
-        .iter()
-        .map(|(n, b)| (n.as_slice(), b.as_slice()))
-        .collect();
-    let subtitle_store = yu_engine::subtitles::SubtitleStore::from_files(subtitle_refs);
-    let options = EngineOptions {
-        backend: if gpu.is_some() { Backend::Wgpu } else { Backend::Soft },
-        gpu_backend: yu_render::wgpu::GpuBackend::Auto,
-        gpu_context: gpu.cloned(),
-        font_bytes: fonts,
-        font,
-        host_fonts_only: true,
-        warm_text: true,
-        save_root: Some(dirs.save_dir.clone()),
-        path_overrides: yu_engine::host_paths::HostPathOverrides {
-            system_path: Some(sys_root.clone()),
-            appdata_path: Some(dirs.save_dir.clone()),
-            personal_path: Some(sys_root),
-            project_path: None,
-        },
+    EmbeddedEngineSpec {
+        data_root: dirs.data_root.clone(),
+        save_root: dirs.save_dir.clone(),
+        assets,
+        fonts: font_bytes_list()?,
+        subtitles,
         yusub,
-        subtitle_store,
-        local_time: yu_engine::host_clock::local_now(),
-        tuning,
-        ..EngineOptions::default()
-    };
-
-    let mut engine = Engine::new(project, options).map_err(|e| format!("engine init: {e}"))?;
-    yu_host::create::prewarm_engine_assets(&mut engine).map_err(|e| format!("asset prewarm failed: {e}"))?;
-    Ok(engine)
+        font_fallback: false,
+        text_gpu: false,
+        asset_cache_mb: 256,
+        prefer_font_family: true,
+        gpu_context: gpu.cloned(),
+    }
+    .build()
 }
 
 pub fn run(options: RunOptions) -> Result<(), String> {

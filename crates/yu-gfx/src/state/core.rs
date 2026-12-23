@@ -153,7 +153,7 @@ impl GfxState {
         self.invalidate_frame();
         self.config.filter = filter;
     }
-    pub fn pointer(&self) -> (i64, i64) {
+    pub(crate) fn pointer(&self) -> (i64, i64) {
         self.pointer
     }
     pub fn set_pointer(&mut self, x: i64, y: i64) {

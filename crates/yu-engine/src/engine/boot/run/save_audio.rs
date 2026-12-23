@@ -19,7 +19,7 @@ pub(crate) fn init_sound_and_save(
     vm: &mut Vm,
 ) -> crate::CliResult<SoundAndSave> {
     let loader = VfsSoundLoader {
-        source: project.open_source()?,
+        source: Box::new(project.shared_mount()?),
     };
     let sound_state = Arc::new(Mutex::new(SoundState::new(Box::new(loader))));
     let yscm = vm.tables().boot.yscm.clone();

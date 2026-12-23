@@ -3,7 +3,6 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use anyhow::Result;
-use anyhow::ensure;
 use serde_json::Value;
 use serde_json::json;
 
@@ -39,10 +38,6 @@ impl Index {
             }
         }
         Ok(self.contract.bindings != crate::bindings::Bindings::load(&root.join("localization/translate"))?)
-    }
-    pub fn verify_files(&self, root: &Path) -> Result<()> {
-        ensure!(!self.files_changed(root)?, "契约、角色表或绑定已更新，请重新生成审校页");
-        Ok(())
     }
     fn citation(&self, id: &str) -> String {
         let d = &self.docs[id];

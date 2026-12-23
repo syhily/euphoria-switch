@@ -140,7 +140,7 @@ pub(super) fn same_frame_copy_freezes_each_paint_soft() {
 
 #[test]
 pub(super) fn same_frame_copy_freezes_each_paint_gpu() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     for recreate in [false, true] {
@@ -148,7 +148,7 @@ pub(super) fn same_frame_copy_freezes_each_paint_gpu() {
         let frame = gfx.frame();
         let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
             TextureStore::new(Box::new(MemSource::new()), vec![]),
-            yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+            crate::test_gpu_context().expect("gpu adapter available"),
         )
         .unwrap();
         renderer.render_frame_streaming(&frame).unwrap();

@@ -32,9 +32,6 @@ impl Review {
         );
         Ok((path, bytes))
     }
-    pub fn check_replays(&self, choices: &Choices) -> Result<()> {
-        self.check_groups(choices, true, self.opt.target)
-    }
     pub(crate) fn check_groups(&self, choices: &Choices, committing: bool, target: Target) -> Result<()> {
         fn owner(k: &str) -> Option<&str> {
             match k.split(':').next()? {

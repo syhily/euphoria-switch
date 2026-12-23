@@ -294,7 +294,3 @@ pub fn build_stage(
         push_constants,
     })
 }
-
-pub fn constants_map(pairs: &[(&str, f64)]) -> PipelineConstants {
-    pairs.iter().map(|(k, v)| ((*k).to_string(), *v)).collect()
-}

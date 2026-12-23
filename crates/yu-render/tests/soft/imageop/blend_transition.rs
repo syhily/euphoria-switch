@@ -1,6 +1,5 @@
 use yu_render::soft::imageop::Transition2Params;
 use yu_render::soft::imageop::blend_transition;
-use yu_render::soft::imageop::transition_into;
 use yu_render::soft::imageop::transition_pixel;
 use yu_render::soft::imageop::transition2_into;
 use yu_render::soft::imageop::transition2_pixel;
@@ -188,35 +187,6 @@ fn blend_transition_span_optimization_is_bit_exact() {
             "case {case} (to {tw}x{th}, from {fw}x{fh}, blend {blend})"
         );
     }
-}
-
-#[test]
-fn transition_into_writes_only_anchored_rect() {
-    let base = solid(4, 4, [10, 20, 30, 255]);
-    let from = solid(2, 2, [0, 0, 0, 255]);
-    let to = solid(2, 2, [200, 100, 50, 255]);
-
-    let out = transition_into(base.clone(), &from, &to, 1, 1, 255);
-    let px = |x: usize, y: usize| {
-        let i = (y * 4 + x) * 4;
-        &out.rgba[i..i + 4]
-    };
-    assert_eq!(px(1, 1), &[200, 100, 50, 255]);
-    assert_eq!(px(2, 2), &[200, 100, 50, 255]);
-    assert_eq!(
-        px(0, 0),
-        &[10, 20, 30, 255],
-        "outside the rect keeps the target's old pixels"
-    );
-    assert_eq!(px(3, 3), &[10, 20, 30, 255]);
-
-    let out = transition_into(base, &from, &to, -1, -1, 255);
-    let px = |x: usize, y: usize| {
-        let i = (y * 4 + x) * 4;
-        &out.rgba[i..i + 4]
-    };
-    assert_eq!(px(0, 0), &[200, 100, 50, 255], "source (1,1) lands at target (0,0)");
-    assert_eq!(px(3, 0), &[10, 20, 30, 255], "outside the rect is unchanged");
 }
 
 #[test]

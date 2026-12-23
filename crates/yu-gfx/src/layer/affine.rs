@@ -32,11 +32,11 @@ impl Affine {
         }
     }
 
-    pub fn is_default(&self) -> bool {
+    pub(crate) fn is_default(&self) -> bool {
         *self == Self::engine_default()
     }
 
-    pub fn has_unimplemented_effect_fields(&self) -> bool {
+    pub(crate) fn has_unimplemented_effect_fields(&self) -> bool {
         self.rz != 0.0 || self.sd != 0x80 || self.md != 0x0080_8080 || self.flags != 0
     }
 }
@@ -76,7 +76,7 @@ impl Default for Transition {
 }
 
 impl Transition {
-    pub fn fade_value(&self) -> Option<f64> {
+    pub(crate) fn fade_value(&self) -> Option<f64> {
         if self.ta < 0 {
             return None;
         }

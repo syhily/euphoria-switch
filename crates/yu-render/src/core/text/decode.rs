@@ -8,7 +8,7 @@ use crate::core::text::composer::TextComposer;
 use crate::core::text::hash::decode_fingerprint;
 
 impl TextComposer {
-    pub fn decode_display(&self, bytes: &[u8]) -> (Vec<char>, usize) {
+    pub(crate) fn decode_display(&self, bytes: &[u8]) -> (Vec<char>, usize) {
         match &self.tunnel {
             Some(tunnel) => TextCodec::with_tunnel(tunnel).decode_lossy(bytes),
             None => TextCodec::new().decode_lossy(bytes),

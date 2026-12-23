@@ -15,17 +15,17 @@ pub struct Entry {
     pub text_count: u32,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScriptList {
+    pub version: u32,
+    pub entries: Vec<Entry>,
+}
+
 impl Entry {
     #[must_use]
     pub fn has_script(&self) -> bool {
         self.var_count != u32::MAX && self.label_count != u32::MAX
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ScriptList {
-    pub version: u32,
-    pub entries: Vec<Entry>,
 }
 
 impl ScriptList {

@@ -3,7 +3,6 @@ use std::rc::Rc;
 use crate::layer::LayerId;
 use crate::state::GfxState;
 use crate::state::Node;
-use crate::state::frame::ProbeCache;
 
 impl GfxState {
     pub fn child_order(&self, node: &Node) -> std::rc::Rc<[LayerId]> {
@@ -12,28 +11,6 @@ impl GfxState {
         }
         let sorted = self.build_order(&node.children);
         *node.order.borrow_mut() = Some(std::rc::Rc::clone(&sorted));
-        sorted
-    }
-
-    pub fn sorted_children(&self, parent: Option<&LayerId>, cache: &mut ProbeCache<'_>) -> std::rc::Rc<[LayerId]> {
-        if let Some(parent) = parent {
-            return self.nodes.get(parent).map_or_default(|node| self.child_order(node));
-        }
-        if let Some(hit) = &cache.root_order {
-            return std::rc::Rc::clone(hit);
-        }
-        let sorted: std::rc::Rc<[LayerId]> = {
-            let mut roots: Vec<_> = self
-                .roots
-                .iter()
-                .filter_map(|id| self.nodes.get(id))
-                .filter(|node| !node.hidden_leaf())
-                .map(|node| (node.layer.z, node.layer.seq, &node.layer.id))
-                .collect();
-            roots.sort_unstable();
-            roots.into_iter().map(|(_, _, id)| id.clone()).collect()
-        };
-        cache.root_order = Some(std::rc::Rc::clone(&sorted));
         sorted
     }
 

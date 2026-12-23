@@ -6,7 +6,6 @@ use yu_gfx::layer::SizeU32;
 use yu_gfx::layer::TextureRef;
 use yu_gfx::path;
 use yu_gfx::state::GfxState;
-use yu_gfx::state::frame::ProbeCache;
 
 use crate::support::add;
 use crate::support::apply_cg_named_test;
@@ -52,20 +51,37 @@ fn empty_file_still_creates_a_layer() {
 }
 
 #[test]
-fn root_order_tracks_removal_recreation_and_hidden_leaves() {
+fn root_layer_tracks_removal_recreation_and_alpha() {
     let mut state = state();
     let root = LayerId::new(b":/OVERLAY");
-    let roots = |s: &GfxState| s.sorted_children(None, &mut ProbeCache::default()).to_vec();
-    let initial = roots(&state);
+    let initial_roots = state.nodes.values().filter(|n| n.parent.is_none()).count();
+    assert!(state.layer(&root).is_none());
+
     state.create_group(&root);
-    assert!(roots(&state).contains(&root));
+    assert_eq!(
+        state.nodes.values().filter(|n| n.parent.is_none()).count(),
+        initial_roots + 1
+    );
+    assert!(roots_contains(&state, &root));
+
     state.remove_subtree(&root);
-    assert_eq!(roots(&state), initial);
+    assert_eq!(
+        state.nodes.values().filter(|n| n.parent.is_none()).count(),
+        initial_roots
+    );
+    assert!(state.layer(&root).is_none());
+
     state.create_image(&root, TextureRef::SolidBlack1x1, None);
     Rc::make_mut(&mut state.nodes.get_mut(&root).unwrap().layer).alpha = 0;
-    assert_eq!(roots(&state), initial);
+    assert_eq!(state.nodes.get(&root).unwrap().layer.alpha, 0);
+
     Rc::make_mut(&mut state.nodes.get_mut(&root).unwrap().layer).alpha = 256;
-    assert!(roots(&state).contains(&root));
+    assert_eq!(state.nodes.get(&root).unwrap().layer.alpha, 256);
+    assert!(roots_contains(&state, &root));
+}
+
+fn roots_contains(state: &GfxState, id: &LayerId) -> bool {
+    state.nodes.get(id).is_some_and(|node| node.parent.is_none())
 }
 
 #[test]

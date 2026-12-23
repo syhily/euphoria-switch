@@ -129,7 +129,7 @@ pub struct GpuCompositePlan {
 }
 
 impl Deferred {
-    pub fn gpu_plan(&self) -> Option<GpuCompositePlan> {
+    pub(crate) fn gpu_plan(&self) -> Option<GpuCompositePlan> {
         if self.result.get().is_some() {
             return None;
         }

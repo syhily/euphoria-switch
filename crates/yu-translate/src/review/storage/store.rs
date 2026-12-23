@@ -74,7 +74,7 @@ impl Store {
             signatures: BTreeMap::new(),
         })
     }
-    pub fn notebook(&self) -> Result<Value> {
+    pub(crate) fn notebook(&self) -> Result<Value> {
         let data = optional(&self.book)?.unwrap_or_else(|| b"{}".to_vec());
         let mut book: Value = serde_json::from_slice(&data)?;
         for k in ["notes", "approved", "accepted"] {
@@ -85,7 +85,7 @@ impl Store {
         book["revision"] = json!(hash(&data));
         Ok(book)
     }
-    pub fn save_book(&self, p: &Value) -> Result<Value> {
+    pub(crate) fn save_book(&self, p: &Value) -> Result<Value> {
         let mut book = self.notebook()?;
         ensure!(
             p["revision"] == book["revision"],
@@ -117,7 +117,7 @@ impl Store {
             .cloned()
             .collect()
     }
-    pub fn original(&mut self, id: &str, path: &str, bytes: Option<Vec<u8>>) -> Result<Option<Vec<u8>>> {
+    pub(crate) fn original(&mut self, id: &str, path: &str, bytes: Option<Vec<u8>>) -> Result<Option<Vec<u8>>> {
         let f = &self.saved["files"][path];
         if f.is_object() && f["digest"] == json!(bytes.as_deref().map(hash)) {
             self.applied
@@ -136,7 +136,7 @@ impl Store {
         }
         Ok(())
     }
-    pub fn verify_reviewed(&self, choices: &Choices) -> Result<()> {
+    pub(crate) fn verify_reviewed(&self, choices: &Choices) -> Result<()> {
         for k in choices.values().flat_map(|group| group.keys()) {
             ensure!(
                 self.saved["state"]["ruleReview"][k].is_null(),

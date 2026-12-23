@@ -3,7 +3,6 @@
 use yu_model::event::CapturedImage;
 use yu_save::image_block::decode;
 use yu_save::image_block::encode;
-use yu_save::image_block::swap_rb;
 
 fn sample(w: u32, h: u32) -> CapturedImage {
     let mut rgba = Vec::with_capacity((w * h * 4) as usize);
@@ -29,7 +28,10 @@ fn image_block_roundtrips_game_474_layout() {
     assert_eq!(u32::from_le_bytes(a[0x7c..0x80].try_into().unwrap()), 102);
     assert_eq!(u16::from_le_bytes(a[0x80..0x82].try_into().unwrap()), 256);
     assert_eq!(a[0x89], 1);
-    assert_eq!(&raw[8 + 0x600..8 + 0x600 + 4], swap_rb(&img.rgba[0..4]).as_slice());
+    assert_eq!(
+        &raw[8 + 0x600..8 + 0x600 + 4],
+        &[img.rgba[2], img.rgba[1], img.rgba[0], img.rgba[3]]
+    );
     assert_eq!(decode(&raw).unwrap(), img);
 }
 

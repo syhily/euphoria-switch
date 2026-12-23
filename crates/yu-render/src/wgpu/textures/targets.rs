@@ -45,15 +45,11 @@ impl TargetSet {
         }
     }
 
-    pub fn offscreen_count(&self) -> usize {
-        self.offscreen.len()
-    }
-
-    pub fn snapshot_count(&self) -> usize {
+    pub(crate) fn snapshot_count(&self) -> usize {
         self.snapshots.len() + self.deferred.len()
     }
 
-    pub fn view_by_id(&self, id: u64) -> Option<&wgpu::TextureView> {
+    pub(crate) fn view_by_id(&self, id: u64) -> Option<&wgpu::TextureView> {
         if let Some(target) = &self.screen
             && target.id == id
         {
@@ -72,7 +68,7 @@ impl TargetSet {
         None
     }
 
-    pub fn texture_by_id(&self, id: u64) -> Option<&wgpu::Texture> {
+    pub(crate) fn texture_by_id(&self, id: u64) -> Option<&wgpu::Texture> {
         if let Some(target) = &self.screen
             && target.id == id
         {
@@ -91,7 +87,7 @@ impl TargetSet {
         None
     }
 
-    pub fn ensure_screen(
+    pub(crate) fn ensure_screen(
         &mut self,
         ctx: &GpuContext,
         width: u32,
@@ -112,7 +108,7 @@ impl TargetSet {
         Ok(self.screen.as_ref().expect("screen target set above"))
     }
 
-    pub fn ensure_scale(
+    pub(crate) fn ensure_scale(
         &mut self,
         ctx: &GpuContext,
         width: u32,
@@ -133,7 +129,7 @@ impl TargetSet {
         Ok(self.scale.as_ref().expect("scale target set above"))
     }
 
-    pub fn ensure_offscreen(
+    pub(crate) fn ensure_offscreen(
         &mut self,
         ctx: &GpuContext,
         id: &LayerId,
@@ -159,11 +155,7 @@ impl TargetSet {
         Ok(self.offscreen.get(id).expect("offscreen target set above"))
     }
 
-    pub fn resource_counts(&self) -> (usize, usize, usize) {
-        (0, self.offscreen.len(), self.snapshots.len())
-    }
-
-    pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
+    pub(crate) fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
         self.visit_textures(&mut |id, _| {
             out.insert(id);
         });
@@ -191,7 +183,7 @@ impl TargetSet {
         }
     }
 
-    pub fn allocated_bytes(&self) -> usize {
+    pub(crate) fn allocated_bytes(&self) -> usize {
         let mut total = 0usize;
         for target in self
             .screen

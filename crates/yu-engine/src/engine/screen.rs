@@ -3,6 +3,7 @@ use yu_render::core::png;
 use crate::CliResult;
 use crate::Failure;
 use crate::engine::Engine;
+#[cfg(feature = "wgpu-backend")]
 use crate::engine::Renderer;
 
 impl Engine {
@@ -21,6 +22,7 @@ impl Engine {
         Ok(bytes.len())
     }
 
+    #[cfg(feature = "wgpu-backend")]
     pub fn dump_layers(&mut self, dir: &std::path::Path, filter: &str) -> CliResult<usize> {
         let out_dir = dir.join("layers");
         std::fs::create_dir_all(&out_dir)
@@ -53,9 +55,5 @@ impl Engine {
             )));
         }
         Ok(count)
-    }
-
-    pub fn snapshot_count(&self) -> Option<usize> {
-        self.gpu_resource_counts().map(|(_, _, snapshots)| snapshots)
     }
 }

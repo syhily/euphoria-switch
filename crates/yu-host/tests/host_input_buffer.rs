@@ -32,7 +32,7 @@ fn press_and_release_in_one_batch_registers_click() {
     buf.update_key_state("MOUSE_L", false);
     buf.flush(&mut e);
 
-    assert!(!buf.key_down("MOUSE_L"));
+    assert!(!buf.key_states.get("MOUSE_L").copied().unwrap_or(false));
     e.tick().unwrap();
     assert_eq!(
         e.input_counter(1).unwrap_or(0),
@@ -100,8 +100,8 @@ fn release_all_held_clears_pending_and_releases_engine() {
     assert_eq!(e.input_counter(32).unwrap_or(0), 1);
 
     buf.release_all_held(&mut e);
-    assert!(!buf.key_down("MOUSE_L"));
-    assert!(!buf.key_down("KEY_SPACE"));
+    assert!(!buf.key_states.get("MOUSE_L").copied().unwrap_or(false));
+    assert!(!buf.key_states.get("KEY_SPACE").copied().unwrap_or(false));
     buf.flush(&mut e);
     e.tick().unwrap();
     assert!(e.input_counter(1).unwrap_or(0) < 0);
@@ -135,7 +135,7 @@ fn press_then_release_all_in_same_batch_keeps_click_edge() {
         1,
         "a mouse press that arrived before a focus release in the same batch must not be dropped"
     );
-    assert!(!buf.key_down("MOUSE_L"));
+    assert!(!buf.key_states.get("MOUSE_L").copied().unwrap_or(false));
 
     e.tick().unwrap();
     assert!(

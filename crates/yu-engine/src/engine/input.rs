@@ -47,7 +47,7 @@ impl Engine {
         self.sync_input();
     }
 
-    pub fn release_all_inputs(&mut self) {
+    pub(crate) fn release_all_inputs(&mut self) {
         self.held.clear();
         self.pressed_for.clear();
         self.deferred_release.clear();

@@ -145,7 +145,7 @@ impl Fnv64 {
         self.write(&v.to_le_bytes());
     }
 
-    pub fn write_i32(&mut self, v: i32) {
+    pub(crate) fn write_i32(&mut self, v: i32) {
         self.write(&v.to_le_bytes());
     }
 

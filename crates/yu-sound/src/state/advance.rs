@@ -9,11 +9,11 @@ use crate::state::layer::Layer;
 use crate::state::layer::advance_layer;
 
 impl SoundState {
-    pub fn set_frame(&mut self, frame: u64) {
+    pub(crate) fn set_frame(&mut self, frame: u64) {
         self.frame = frame;
     }
 
-    pub fn effective_for_key(&self, key: &[u8]) -> i64 {
+    pub(crate) fn effective_for_key(&self, key: &[u8]) -> i64 {
         let mut acc: Option<i64> = None;
         let mut start = 0usize;
         loop {
@@ -45,7 +45,7 @@ impl SoundState {
         }
     }
 
-    pub fn apply_soundend(&mut self, id: &[u8]) -> bool {
+    pub(crate) fn apply_soundend(&mut self, id: &[u8]) -> bool {
         let Some(norm) = crate::path::normalize(id) else {
             self.report(error::recoverable(
                 code::LAYER_INVALID_ID,
@@ -105,7 +105,7 @@ impl SoundState {
         self.drain_stream_errors();
     }
 
-    pub fn advance_samples(&mut self, frames: usize, out_rate: u32) {
+    pub(crate) fn advance_samples(&mut self, frames: usize, out_rate: u32) {
         if frames == 0 || out_rate == 0 {
             return;
         }

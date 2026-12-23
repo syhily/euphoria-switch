@@ -12,6 +12,7 @@ use crate::FILE;
 use crate::Fixture;
 use crate::load_index;
 use crate::public;
+use crate::request;
 
 #[test]
 fn builds_full_and_changed_scenes() -> Result<()> {
@@ -275,13 +276,24 @@ fn scene_samples_and_replays_use_exact_keys() -> Result<()> {
     assert_eq!(p["scenes"][0]["sample"], "未变更");
     assert_eq!(p["sceneLinks"].as_array().unwrap().len(), 2);
     assert_eq!(r.docs.mismatches(&r.scenes["s1"].work).len(), 1);
+    let mut r_bad = f.review()?;
     assert!(
-        r.check_replays(&serde_json::from_value(json!({"s1":{"word:s1:pc1":"new"}}))?)
-            .is_err()
+        request(
+            &mut r_bad,
+            "commit",
+            json!({"message":"mismatched replay","choices":{"s1":{"word:s1:pc1":"new"}}}),
+        )
+        .is_err()
     );
-    r.check_replays(&serde_json::from_value(
-        json!({"s1":{"word:s1:pc1":"new","word:s1:pc3":{"kind":"custom","base":"new","text":"审定译法"}}}),
-    )?)?;
+    let mut r_ok = f.review()?;
+    request(
+        &mut r_ok,
+        "commit",
+        json!({
+            "message": "matched replay",
+            "choices": {"s1": {"word:s1:pc1": "new", "word:s1:pc3": {"kind": "custom", "base": "new", "text": "审定译法"}}},
+        }),
+    )?;
     fs::write(&path, md.replace("word:s1:pc3", "word:s2:pc3"))?;
     assert!(load_index(f.root()).is_err());
     Ok(())

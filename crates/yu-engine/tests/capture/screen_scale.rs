@@ -22,7 +22,7 @@ pub(super) fn soft_screen_blend_pixels() {
 
 #[test]
 pub(super) fn gpu_normal_mmx_matches_game_capture_within_fixed_pipeline_rounding() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     check_blend_pixels_file(
@@ -35,7 +35,7 @@ pub(super) fn gpu_normal_mmx_matches_game_capture_within_fixed_pipeline_rounding
             let _ = pixels;
             yu_render::wgpu::WgpuRenderer::new_with_context(
                 store,
-                yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+                crate::test_gpu_context().expect("gpu adapter available"),
             )
             .unwrap()
             .render_frame(frame)
@@ -47,7 +47,7 @@ pub(super) fn gpu_normal_mmx_matches_game_capture_within_fixed_pipeline_rounding
 
 #[test]
 pub(super) fn gpu_normal_pixel_does_not_leak_source_red() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     let mut outputs = Vec::new();
@@ -63,7 +63,7 @@ pub(super) fn gpu_normal_pixel_does_not_leak_source_red() {
         let frame = patch_frame(4, 1, b"patch", 0, 256, yu_gfx::FilterMode::Point);
         let screen = yu_render::wgpu::WgpuRenderer::new_with_context(
             patch_store(&pixels),
-            yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+            crate::test_gpu_context().expect("gpu adapter available"),
         )
         .unwrap()
         .render_frame(&frame)
@@ -78,7 +78,7 @@ pub(super) fn gpu_normal_pixel_does_not_leak_source_red() {
 
 #[test]
 pub(super) fn gpu_screen_blend_pixels() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     let alphas = [0u8, 85, 128, 255];
@@ -103,7 +103,7 @@ pub(super) fn gpu_screen_blend_pixels() {
                 let expected = SoftRenderer::new(make_store()).render_frame(&frame).surface;
                 let got = yu_render::wgpu::WgpuRenderer::new_with_context(
                     make_store(),
-                    yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+                    crate::test_gpu_context().expect("gpu adapter available"),
                 )
                 .unwrap()
                 .render_frame(&frame)
@@ -155,13 +155,13 @@ pub(super) fn soft_screen_scale_pixels() {
 
 #[test]
 pub(super) fn gpu_screen_scale_pixels() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     check_scale_pixels(|frame, pixels| {
         yu_render::wgpu::WgpuRenderer::new_with_context(
             patch_store(pixels),
-            yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+            crate::test_gpu_context().expect("gpu adapter available"),
         )
         .unwrap()
         .render_frame(frame)

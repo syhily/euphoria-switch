@@ -5,7 +5,6 @@ use naga::back::PipelineConstants;
 use yu_shader::pipeline::StageBuildOptions;
 use yu_shader::pipeline::StageSampling;
 use yu_shader::pipeline::build_stage;
-use yu_shader::pipeline::constants_map;
 use yu_shader::pipeline::group_slots;
 use yu_shader::pipeline::layout_binding_map;
 use yu_shader::pipeline::split_shared_images;
@@ -128,7 +127,7 @@ fn split_shared_images_and_build_stage_produce_deterministic_keys() {
         ShaderStage::Fragment,
         StageBuildOptions {
             entry_point: "fs_main",
-            constants: &constants_map(&[]),
+            constants: &Default::default(),
             slots: &slots,
             base_binding_map: &map,
             zero_initialize_workgroup_memory: true,

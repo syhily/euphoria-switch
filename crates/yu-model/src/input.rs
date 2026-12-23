@@ -76,11 +76,6 @@ impl InputFrame {
         }
     }
 
-    pub fn with_repressed(mut self, button: impl Into<ButtonName>) -> Self {
-        self.repressed.insert(button.into());
-        self
-    }
-
     pub fn with_cursor(mut self, x: i64, y: i64) -> Self {
         self.cursor = (x, y);
         self
@@ -118,7 +113,7 @@ impl InputTimeline {
         self.effective_ref(frame).cloned().unwrap_or_default()
     }
 
-    pub fn effective_ref(&self, frame: u64) -> Option<&InputFrame> {
+    pub(crate) fn effective_ref(&self, frame: u64) -> Option<&InputFrame> {
         self.frames.range(..=frame).next_back().map(|(_, f)| &**f)
     }
 

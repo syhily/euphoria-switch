@@ -127,10 +127,9 @@ impl TextureStore {
     pub(crate) fn load_movie_inner(&mut self, asset: &[u8], frame: u32) -> Cached {
         let slot = self.movie_container(asset);
         let owned_planes: Option<(Vec<u8>, usize, usize)>;
-        let (candidate, color_jpeg, alpha_jpeg): (Vec<u8>, &[u8], Option<&[u8]>) = match &slot {
+        let (color_jpeg, alpha_jpeg): (&[u8], Option<&[u8]>) = match &slot {
             MovieSlot::Missing => {
                 return Cached {
-                    resolved: None,
                     result: Err(unimplemented(
                         code::MISSING,
                         asset.to_vec(),
@@ -138,37 +137,34 @@ impl TextureStore {
                     )),
                 };
             }
-            MovieSlot::Broken { path, code, detail } => {
+            MovieSlot::Broken { code, detail, .. } => {
                 return Cached {
-                    resolved: Some(std::rc::Rc::from(path.as_slice())),
                     result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
                         .at_data(asset.to_vec(), 0)
                         .with_detail(format!("{code}: {detail}"))),
                 };
             }
-            MovieSlot::Ready { path, container } => {
+            MovieSlot::Ready { container, .. } => {
                 let info = container.info();
                 if frame >= info.frames {
-                    return movie_frame_error(path, asset, frame, info.frames);
+                    return movie_frame_error(asset, frame, info.frames);
                 }
                 let Some((color, alpha)) = container.frame_planes(frame) else {
                     return Cached {
-                        resolved: Some(std::rc::Rc::from(path.as_slice())),
                         result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
                             .at_data(asset.to_vec(), 0)
                             .with_detail(format!("the segment range of frame {frame} is unreadable"))),
                     };
                 };
-                (path.clone(), color, alpha)
+                (color, alpha)
             }
-            MovieSlot::Indexed { path, lookup, index } => {
+            MovieSlot::Indexed { lookup, index, .. } => {
                 let info = index.info();
                 if frame >= info.frames {
-                    return movie_frame_error(path, asset, frame, info.frames);
+                    return movie_frame_error(asset, frame, info.frames);
                 }
                 let Some((start, color_len, alpha_len)) = index.frame_span(frame) else {
                     return Cached {
-                        resolved: Some(std::rc::Rc::from(path.as_slice())),
                         result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
                             .at_data(asset.to_vec(), 0)
                             .with_detail(format!("the segment range of frame {frame} is unreadable"))),
@@ -179,7 +175,6 @@ impl TextureStore {
                     Ok(bytes) if bytes.len() == total => bytes,
                     Ok(bytes) => {
                         return Cached {
-                            resolved: Some(std::rc::Rc::from(path.as_slice())),
                             result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
                                 .at_data(asset.to_vec(), start)
                                 .with_detail(format!(
@@ -189,10 +184,7 @@ impl TextureStore {
                         };
                     }
                     Err(diag) => {
-                        return Cached {
-                            resolved: Some(std::rc::Rc::from(path.as_slice())),
-                            result: Err(diag),
-                        };
+                        return Cached { result: Err(diag) };
                     }
                 };
                 yu_format::movie::ymv::decrypt_in_place(&mut raw[..color_len]);
@@ -203,7 +195,7 @@ impl TextureStore {
                 let (buf, color_len, alpha_len) = owned_planes.as_ref().expect("set above");
                 let color = &buf[..*color_len];
                 let alpha = (*alpha_len > 0).then(|| &buf[*color_len..*color_len + *alpha_len]);
-                (path.clone(), color, alpha)
+                (color, alpha)
             }
         };
         let color = match image::load_from_memory_with_format(color_jpeg, image::ImageFormat::Jpeg)
@@ -212,7 +204,6 @@ impl TextureStore {
             Ok(img) => img.to_rgb8(),
             Err(err) => {
                 return Cached {
-                    resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                     result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
                         .at_data(asset.to_vec(), 0)
                         .with_detail(format!("color plane JPEG decode failed (frame {frame}): {err}"))),
@@ -222,7 +213,6 @@ impl TextureStore {
         let (width, height) = (color.width(), color.height());
         if width == 0 || height == 0 {
             return Cached {
-                resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                 result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
                     .at_data(asset.to_vec(), 0)
                     .with_detail(format!("color plane size is 0 (frame {frame})"))),
@@ -280,7 +270,6 @@ impl TextureStore {
         }
         self.decoded += 1;
         Cached {
-            resolved: Some(std::rc::Rc::from(candidate.as_slice())),
             result: Ok(std::rc::Rc::new(Texture { width, height, rgba })),
         }
     }

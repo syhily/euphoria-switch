@@ -20,8 +20,4 @@ impl Vm {
     pub fn set_save_host(&mut self, host: Box<dyn yu_model::event::SaveHost>) {
         self.save_host = Some(host);
     }
-
-    pub fn set_registry_host(&mut self, host: Box<dyn yu_model::event::RegistryHost>) {
-        self.registry_host = Some(host);
-    }
 }

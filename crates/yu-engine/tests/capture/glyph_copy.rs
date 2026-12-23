@@ -144,14 +144,14 @@ pub(super) fn plain_text_copy_soft_and_save() {
 
 #[test]
 pub(super) fn plain_text_copy_gpu() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     for copy in ["COPY", "COPY2"] {
         let (frame, id, expected) = frozen_plain_text(copy);
         let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
             glyph_store(),
-            yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+            crate::test_gpu_context().expect("gpu adapter available"),
         )
         .unwrap();
         renderer.set_defer_snapshots(false);
@@ -174,14 +174,14 @@ pub(super) fn cold_glyph_copy_soft_and_save() {
 
 #[test]
 pub(super) fn cold_glyph_copy_gpu() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     for base in ["asset", "fill", "snapshot"] {
         for copy in ["COPY", "COPY2"] {
             let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
                 patch_store(&Surface::new(3, 2, PAPER)),
-                yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+                crate::test_gpu_context().expect("gpu adapter available"),
             )
             .unwrap();
             renderer.set_defer_snapshots(false);
@@ -206,14 +206,14 @@ pub(super) fn resident_glyph_copy_soft_and_save() {
 
 #[test]
 pub(super) fn resident_glyph_copy_gpu() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     for base in ["asset", "fill", "snapshot"] {
         for copy in ["COPY", "COPY2"] {
             let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
                 glyph_store(),
-                yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+                crate::test_gpu_context().expect("gpu adapter available"),
             )
             .unwrap();
             renderer.set_defer_snapshots(false);
@@ -239,13 +239,13 @@ pub(super) fn soft_glyph_copy_pixels() {
 
 #[test]
 pub(super) fn gpu_glyph_copy_pixels() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     for base in ["asset", "fill", "snapshot"] {
         let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
             glyph_store(),
-            yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+            crate::test_gpu_context().expect("gpu adapter available"),
         )
         .unwrap();
         check_glyph_copy(base, |frame, id| {

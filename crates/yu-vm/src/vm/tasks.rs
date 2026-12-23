@@ -5,10 +5,8 @@ use yu_model::code;
 use yu_model::diag;
 use yu_model::value::Value;
 
-use crate::vm::ExecState;
 use crate::vm::LabelTarget;
 use crate::vm::Vm;
-use crate::vm::VmError;
 
 impl Vm {
     #[must_use]
@@ -73,30 +71,6 @@ impl Vm {
         Ok(())
     }
 
-    pub fn debug_jump_task(&mut self, task: &str, script_id: u32, pc: u32) -> Result<bool, VmError> {
-        self.ensure_script(script_id)?;
-        let count = self.tables.script(script_id).map_or(0, |script| script.group_count());
-        if pc as usize >= count {
-            return Err(diag::fatal(
-                code::rt::LABEL,
-                Boundary::Script,
-                format!("debug jump target s{script_id} pc={pc} exceeds the script's {count} groups"),
-            )
-            .into());
-        }
-        let Some(st) = self.exec.get_mut(task) else {
-            return Ok(false);
-        };
-        **st = ExecState::new(script_id, pc);
-        Ok(true)
-    }
-
-    pub fn script_position(&self, script_id: u32, pc: u32) -> Option<u32> {
-        self.tables
-            .script(script_id)
-            .and_then(|script| script.source_position(pc as usize))
-    }
-
     pub fn active_script_ids(&self, out: &mut Vec<u32>) {
         out.clear();
         for node in self.scheduler.nodes() {
@@ -123,10 +97,6 @@ impl Vm {
             return None;
         };
         self.find_label(&name)
-    }
-
-    pub fn current_position(&self) -> (String, u32, String) {
-        (self.script_name(self.cur_script), self.cur_pc, self.cur_task.clone())
     }
 
     pub(crate) fn find_label(&self, name: &[u8]) -> Option<yu_model::tables::Label> {

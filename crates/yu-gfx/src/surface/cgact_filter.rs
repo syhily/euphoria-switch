@@ -52,7 +52,7 @@ pub struct CgactFilterOutput {
 }
 
 impl FrozenSurface {
-    pub fn apply_cgact_filter(
+    pub(crate) fn apply_cgact_filter(
         self,
         region: Option<(i64, i64, i64, i64)>,
         op: CgactFilterOp,

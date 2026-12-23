@@ -9,7 +9,6 @@ use yu_font::Gradation;
 use yu_font::Rgb;
 use yu_font::Rotation;
 use yu_font::TextStyle as FontStyle;
-use yu_font::cp932;
 
 use crate::core::text::FaceFallback;
 use crate::core::text::FaceKey;
@@ -57,9 +56,15 @@ impl TextComposer {
                 self.faces.clear();
                 self.ascent_cache.clear();
                 self.compose_cache.clear();
-                self.base_cache.clear();
+                #[cfg(feature = "backend-wgpu")]
+                {
+                    self.base_cache.clear();
+                }
                 self.cache_bytes = 0;
-                self.base_cache_bytes = 0;
+                #[cfg(feature = "backend-wgpu")]
+                {
+                    self.base_cache_bytes = 0;
+                }
                 self.catalog_cache = None;
                 self.catalog_faces = None;
             }
@@ -142,7 +147,7 @@ impl TextComposer {
         let host_default = self.default_font.clone();
         let face = match key {
             FaceKey::Name(bytes) => {
-                let text: String = cp932::decode(bytes).chars.into_iter().collect();
+                let text: String = yu_format::codec::decode_lossy(bytes).0.into_iter().collect();
                 if text.is_empty() {
                     self.default_face_for(source, host_default.as_deref())
                         .map(|face| (face, FaceFallback::None))
@@ -224,9 +229,15 @@ impl TextComposer {
         self.faces.clear();
         self.ascent_cache.clear();
         self.compose_cache.clear();
-        self.base_cache.clear();
+        #[cfg(feature = "backend-wgpu")]
+        {
+            self.base_cache.clear();
+        }
         self.cache_bytes = 0;
-        self.base_cache_bytes = 0;
+        #[cfg(feature = "backend-wgpu")]
+        {
+            self.base_cache_bytes = 0;
+        }
         if catalog {
             self.catalog_cache = None;
             self.catalog_faces = None;

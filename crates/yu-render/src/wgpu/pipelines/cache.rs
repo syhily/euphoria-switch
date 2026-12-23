@@ -6,40 +6,45 @@ use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::pipelines::PipelineCache;
 
 impl PipelineCache {
-    pub fn pipelines(&self) -> usize {
+    pub(crate) fn pipelines(&self) -> usize {
         self.pipelines.len()
     }
 
-    pub fn pipeline(&self, mode: BlendMode, pixel_alpha: bool) -> Option<&wgpu::RenderPipeline> {
+    pub(crate) fn pipeline(&self, mode: BlendMode, pixel_alpha: bool) -> Option<&wgpu::RenderPipeline> {
         let (mode, pixel_alpha) = crate::wgpu::pipelines::quad_blend_key(mode, pixel_alpha);
         self.pipelines.get(&(mode, pixel_alpha, false))
     }
 
-    pub fn bind_group(&self, texture_id: u64, filter: FilterKind) -> Option<&wgpu::BindGroup> {
+    pub(crate) fn bind_group(&self, texture_id: u64, filter: FilterKind) -> Option<&wgpu::BindGroup> {
         self.bind_groups.get(&(texture_id, filter))
     }
 
-    pub fn ensure_pipeline(&mut self, ctx: &GpuContext, mode: BlendMode, pixel_alpha: bool) -> Result<bool, Diag> {
+    pub(crate) fn ensure_pipeline(
+        &mut self,
+        ctx: &GpuContext,
+        mode: BlendMode,
+        pixel_alpha: bool,
+    ) -> Result<bool, Diag> {
         self.ensure_pipeline_inner(ctx, mode, pixel_alpha)
     }
 
-    pub fn forget_texture(&mut self, texture_id: u64) {
+    pub(crate) fn forget_texture(&mut self, texture_id: u64) {
         self.param_groups.forget_texture(texture_id);
         self.bind_groups.retain(|(id, _), _| *id != texture_id);
         self.scale_groups.retain(|(id, _, _), _| *id != texture_id);
     }
 
-    pub fn retain_textures(&mut self, live: &std::collections::BTreeSet<u64>) {
+    pub(crate) fn retain_textures(&mut self, live: &std::collections::BTreeSet<u64>) {
         self.param_groups.retain_textures(live);
         self.bind_groups.retain(|(id, _), _| live.contains(id));
         self.scale_groups.retain(|(id, _, _), _| live.contains(id));
     }
 
-    pub fn bind_group_count(&self) -> usize {
+    pub(crate) fn bind_group_count(&self) -> usize {
         self.bind_groups.len()
     }
 
-    pub fn clear_runtime_groups(&mut self) {
+    pub(crate) fn clear_runtime_groups(&mut self) {
         self.param_groups.clear();
         self.bind_groups.clear();
         self.scale_groups.clear();

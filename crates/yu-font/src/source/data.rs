@@ -44,12 +44,12 @@ impl FontSource {
             .insert(face, declared);
         declared
     }
-    pub fn with_face_data<T>(&self, face: FaceId, f: impl FnOnce(&[u8], u32) -> T) -> Result<T, Diag> {
+    pub(crate) fn with_face_data<T>(&self, face: FaceId, f: impl FnOnce(&[u8], u32) -> T) -> Result<T, Diag> {
         let (bytes, index) = self.shared_face_data(face)?;
         Ok(f(bytes.as_ref().as_ref(), index))
     }
     #[must_use]
-    pub fn face_has_char(&self, face: FaceId, ch: char) -> bool {
+    pub(crate) fn face_has_char(&self, face: FaceId, ch: char) -> bool {
         matches!(self.glyph_index(face, ch), Ok(Some(gid)) if ch == '\0' || gid != 0)
     }
 

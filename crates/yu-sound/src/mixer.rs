@@ -33,7 +33,7 @@ impl SoundState {
         self.render_with(out, out_rate, channels, true)
     }
 
-    pub fn render_with(&self, out: &mut [f32], out_rate: u32, channels: usize, allow_decode: bool) {
+    pub(crate) fn render_with(&self, out: &mut [f32], out_rate: u32, channels: usize, allow_decode: bool) {
         for v in out.iter_mut() {
             *v = 0.0;
         }

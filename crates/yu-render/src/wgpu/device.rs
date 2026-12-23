@@ -58,55 +58,6 @@ impl AdapterSummary {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum GpuBackend {
-    #[default]
-    Auto,
-    Primary,
-    Dx12,
-    Vulkan,
-    Gl,
-    All,
-}
-
-impl GpuBackend {
-    pub fn parse(value: &str) -> Result<Self, String> {
-        match value.trim().to_ascii_lowercase().as_str() {
-            "" | "auto" => Ok(Self::Auto),
-            "primary" => Ok(Self::Primary),
-            "dx12" | "d3d12" => Ok(Self::Dx12),
-            "vulkan" => Ok(Self::Vulkan),
-            "gl" | "gles" => Ok(Self::Gl),
-            "all" => Ok(Self::All),
-            other => Err(format!(
-                "gpu_backend accepts only auto|primary|dx12|vulkan|gl|gles|all, got `{other}`"
-            )),
-        }
-    }
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Auto => "auto",
-            Self::Primary => "primary",
-            Self::Dx12 => "dx12",
-            Self::Vulkan => "vulkan",
-            Self::Gl => "gl",
-            Self::All => "all",
-        }
-    }
-
-    pub const fn backends(self) -> Option<wgpu::Backends> {
-        match self {
-            Self::Auto => None,
-            Self::Primary => Some(wgpu::Backends::PRIMARY),
-            Self::Dx12 => Some(wgpu::Backends::DX12),
-            Self::Vulkan => Some(wgpu::Backends::VULKAN),
-            Self::Gl => Some(wgpu::Backends::GL),
-            Self::All => Some(wgpu::Backends::all()),
-        }
-    }
-}
-
 impl std::fmt::Debug for GpuContext {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GpuContext")
@@ -192,23 +143,11 @@ fn backends_name(backends: wgpu::Backends) -> &'static str {
     }
 }
 
-pub fn test_gpu_context() -> Option<GpuContext> {
-    static CONTEXT: std::sync::OnceLock<Option<GpuContext>> = std::sync::OnceLock::new();
-    let ctx = CONTEXT
-        .get_or_init(|| {
-            GpuContext::new(&DeviceOptions {
-                backends: None,
-                ..DeviceOptions::default()
-            })
-            .ok()
-        })
-        .clone();
-    if ctx.is_none() && std::env::var_os("YU_REQUIRE_GPU").is_some_and(|v| v == "1") {
-        panic!("YU_REQUIRE_GPU=1 but no wgpu adapter is available for tests");
+pub(crate) fn fnv1a_hex(text: &str) -> String {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for byte in text.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
     }
-    ctx
-}
-
-pub fn gpu_adapter_available() -> bool {
-    test_gpu_context().is_some()
+    format!("{hash:016x}")
 }

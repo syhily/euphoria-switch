@@ -9,11 +9,11 @@ use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::surfaces::layers::LayerSurfaces;
 
 impl LayerSurfaces {
-    pub fn content(&self, id: &LayerId) -> Option<&Content> {
+    pub(crate) fn content(&self, id: &LayerId) -> Option<&Content> {
         self.layers.get(id).and_then(|state| state.content.as_ref())
     }
 
-    pub fn materialized_layers(&self) -> Vec<(LayerId, Rc<TexRef>)> {
+    pub(crate) fn materialized_layers(&self) -> Vec<(LayerId, Rc<TexRef>)> {
         self.layers
             .iter()
             .filter_map(|(id, state)| {
@@ -25,14 +25,10 @@ impl LayerSurfaces {
             .collect()
     }
 
-    pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
+    pub(crate) fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
         self.visit_textures(&mut |id, _| {
             out.insert(id);
         });
-    }
-
-    pub(crate) fn owned_count(&self) -> usize {
-        self.checked_out.len() + self.pending.len() + self.stats.pooled
     }
 
     pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
@@ -57,7 +53,7 @@ impl LayerSurfaces {
         }
     }
 
-    pub fn prepare_image_suffix(&mut self, id: &LayerId, prefix: u64) -> Option<(usize, Content)> {
+    pub(crate) fn prepare_image_suffix(&mut self, id: &LayerId, prefix: u64) -> Option<(usize, Content)> {
         let state = self.layers.get_mut(id)?;
         if state.applied.last().is_some_and(|&(seq, _)| seq == prefix) {
             let content = state.raw.as_ref().or(state.content.as_ref())?.clone();
@@ -79,7 +75,7 @@ impl LayerSurfaces {
         Some((len, content))
     }
 
-    pub fn retain_failed_image_prefixes(&mut self, failed: &BTreeSet<Vec<u8>>) {
+    pub(crate) fn retain_failed_image_prefixes(&mut self, failed: &BTreeSet<Vec<u8>>) {
         for (id, state) in &mut self.layers {
             if !failed.contains(id.as_bytes()) {
                 state.retry_prefix = None;
@@ -87,11 +83,11 @@ impl LayerSurfaces {
         }
     }
 
-    pub fn last_applied_seq(&self, id: &LayerId) -> Option<u64> {
+    pub(crate) fn last_applied_seq(&self, id: &LayerId) -> Option<u64> {
         self.layers.get(id)?.applied.last().map(|(seq, _)| *seq)
     }
 
-    pub fn applied_content_before(&self, id: &LayerId, base: u64, consumer_seq: u64) -> Option<&Content> {
+    pub(crate) fn applied_content_before(&self, id: &LayerId, base: u64, consumer_seq: u64) -> Option<&Content> {
         let state = self.layers.get(id)?;
         if state.base != base || state.raw.is_some() {
             return None;
@@ -103,7 +99,7 @@ impl LayerSurfaces {
         state.content.as_ref()
     }
 
-    pub fn sync_base(&mut self, id: &LayerId, base: u64) -> bool {
+    pub(crate) fn sync_base(&mut self, id: &LayerId, base: u64) -> bool {
         let state = self.layers.entry(id.clone()).or_default();
         if state.base == base {
             return false;
@@ -113,11 +109,11 @@ impl LayerSurfaces {
         true
     }
 
-    pub fn applied_at(&self, id: &LayerId, index: usize) -> Option<(u64, u64)> {
+    pub(crate) fn applied_at(&self, id: &LayerId, index: usize) -> Option<(u64, u64)> {
         self.layers.get(id)?.applied.get(index).copied()
     }
 
-    pub fn clear_content(&mut self, id: &LayerId) {
+    pub(crate) fn clear_content(&mut self, id: &LayerId) {
         if let Some(state) = self.layers.get_mut(id) {
             state.content = None;
             state.raw = None;
@@ -127,22 +123,22 @@ impl LayerSurfaces {
         }
     }
 
-    pub fn applied_len(&self, id: &LayerId) -> usize {
+    pub(crate) fn applied_len(&self, id: &LayerId) -> usize {
         self.layers.get(id).map_or(0, |state| state.applied.len())
     }
 
-    pub fn truncate_applied(&mut self, id: &LayerId, index: usize) {
+    pub(crate) fn truncate_applied(&mut self, id: &LayerId, index: usize) {
         if let Some(state) = self.layers.get_mut(id) {
             state.applied.truncate(index);
         }
     }
 
-    pub fn push_applied(&mut self, id: &LayerId, entry: (u64, u64)) {
+    pub(crate) fn push_applied(&mut self, id: &LayerId, entry: (u64, u64)) {
         let state = self.layers.entry(id.clone()).or_default();
         state.applied.push(entry);
     }
 
-    pub fn set_content(&mut self, id: &LayerId, content: Content) {
+    pub(crate) fn set_content(&mut self, id: &LayerId, content: Content) {
         let state = self.layers.entry(id.clone()).or_default();
         state.content = Some(content);
 
@@ -152,32 +148,32 @@ impl LayerSurfaces {
         state.raw = None;
     }
 
-    pub fn set_text_content(&mut self, id: &LayerId, content: Content, raw: Content) {
+    pub(crate) fn set_text_content(&mut self, id: &LayerId, content: Content, raw: Content) {
         let state = self.layers.entry(id.clone()).or_default();
         state.content = Some(content);
         state.raw = Some(raw);
     }
 
-    pub fn set_sampled(&mut self, id: &LayerId, content: Content) {
+    pub(crate) fn set_sampled(&mut self, id: &LayerId, content: Content) {
         let state = self.layers.entry(id.clone()).or_default();
         state.content = Some(content);
         state.raw = None;
     }
 
-    pub fn text_state(&self, id: &LayerId) -> (u64, u64, u64) {
+    pub(crate) fn text_state(&self, id: &LayerId) -> (u64, u64, u64) {
         self.layers
             .get(id)
             .map_or((0, 0, 0), |state| (state.text_rev, state.text_sig, state.raw_hash))
     }
 
-    pub fn note_text_baked(&mut self, id: &LayerId, rev: u64, sig: u64, raw_hash: u64) {
+    pub(crate) fn note_text_baked(&mut self, id: &LayerId, rev: u64, sig: u64, raw_hash: u64) {
         let state = self.layers.entry(id.clone()).or_default();
         state.text_rev = rev;
         state.text_sig = sig;
         state.raw_hash = raw_hash;
     }
 
-    pub fn raw_identity(&self, id: &LayerId) -> Option<u64> {
+    pub(crate) fn raw_identity(&self, id: &LayerId) -> Option<u64> {
         let state = self.layers.get(id)?;
         let mut hash = 0xcbf2_9ce4_8422_2325u64;
         fnv_mix(&mut hash, state.base);
@@ -188,15 +184,15 @@ impl LayerSurfaces {
         Some(hash)
     }
 
-    pub fn raw_content(&self, id: &LayerId) -> Option<Content> {
+    pub(crate) fn raw_content(&self, id: &LayerId) -> Option<Content> {
         self.layers.get(id).and_then(|state| state.raw.clone())
     }
 
-    pub fn content_trim_bounds(&self, key: (u64, u64, i64)) -> Option<Option<(i64, i64, i64, i64)>> {
+    pub(crate) fn content_trim_bounds(&self, key: (u64, u64, i64)) -> Option<Option<(i64, i64, i64, i64)>> {
         self.content_trim.get(&key).copied()
     }
 
-    pub fn set_content_trim_bounds(&mut self, key: (u64, u64, i64), bounds: Option<(i64, i64, i64, i64)>) {
+    pub(crate) fn set_content_trim_bounds(&mut self, key: (u64, u64, i64), bounds: Option<(i64, i64, i64, i64)>) {
         if self.content_trim.len() >= 256 && !self.content_trim.contains_key(&key) {
             self.content_trim.clear();
         }

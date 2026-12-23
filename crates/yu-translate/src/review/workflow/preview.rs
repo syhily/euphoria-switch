@@ -61,7 +61,7 @@ impl Review {
         }
         self.adopt_head()
     }
-    pub fn refresh_if_stale(&mut self) -> Result<bool> {
+    pub(crate) fn refresh_if_stale(&mut self) -> Result<bool> {
         if self.stale_reason(true)?.is_some() {
             self.rebuild(false)?;
             return Ok(true);

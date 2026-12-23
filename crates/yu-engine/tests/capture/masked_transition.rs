@@ -122,12 +122,12 @@ pub(super) fn soft_masked_transition_pixels() {
 
 #[test]
 pub(super) fn gpu_masked_transition_pixels() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
         masked_transition_store(),
-        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
     renderer.set_defer_snapshots(true);

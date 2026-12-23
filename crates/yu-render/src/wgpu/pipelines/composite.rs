@@ -10,7 +10,7 @@ use crate::wgpu::pipelines::create_uniform_buffer;
 use crate::wgpu::pipelines::layout::fullscreen_pipeline;
 use crate::wgpu::pipelines::layout::primitive_state;
 
-pub struct LayerMergeBindParams {
+pub(crate) struct LayerMergeBindParams {
     pub src_layer_alpha: u32,
     pub dst_layer_alpha: u32,
     pub origin: (u32, u32),
@@ -18,7 +18,7 @@ pub struct LayerMergeBindParams {
     pub dy: i32,
 }
 
-pub struct CompositeBindParams {
+pub(crate) struct CompositeBindParams {
     pub mode: u32,
     pub src_layer_alpha: u32,
     pub dst_layer_alpha: u32,
@@ -26,7 +26,7 @@ pub struct CompositeBindParams {
     pub dy: i32,
 }
 
-pub struct AnchorTransitionParams {
+pub(crate) struct AnchorTransitionParams {
     pub tex_ids: [u64; 4],
     pub mode: u32,
     pub dx: i32,
@@ -36,7 +36,7 @@ pub struct AnchorTransitionParams {
 }
 
 impl PipelineCache {
-    pub fn ensure_layer_merge_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
+    pub(crate) fn ensure_layer_merge_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.layer_merge_pipeline.is_some() {
             return Ok(());
         }
@@ -72,11 +72,11 @@ impl PipelineCache {
         Ok(())
     }
 
-    pub fn layer_merge_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
+    pub(crate) fn layer_merge_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
         self.layer_merge_pipeline.as_ref()
     }
 
-    pub fn ensure_composite_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
+    pub(crate) fn ensure_composite_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.composite_pipeline.is_some() {
             return Ok(());
         }
@@ -93,11 +93,11 @@ impl PipelineCache {
         Ok(())
     }
 
-    pub fn composite_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
+    pub(crate) fn composite_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
         self.composite_pipeline.as_ref()
     }
 
-    pub fn ensure_anchor_transition_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
+    pub(crate) fn ensure_anchor_transition_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.anchor_transition_pipeline.is_some() {
             return Ok(());
         }
@@ -114,11 +114,11 @@ impl PipelineCache {
         Ok(())
     }
 
-    pub fn anchor_transition_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
+    pub(crate) fn anchor_transition_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
         self.anchor_transition_pipeline.as_ref()
     }
 
-    pub fn create_anchor_transition_bind_group(
+    pub(crate) fn create_anchor_transition_bind_group(
         &mut self,
         ctx: &GpuContext,
         base: &wgpu::TextureView,
@@ -158,7 +158,7 @@ impl PipelineCache {
         Ok(group)
     }
 
-    pub fn create_composite_bind_group(
+    pub(crate) fn create_composite_bind_group(
         &mut self,
         ctx: &GpuContext,
         lower: &wgpu::TextureView,
@@ -189,7 +189,7 @@ impl PipelineCache {
         Ok(group)
     }
 
-    pub fn create_layer_merge_bind_group(
+    pub(crate) fn create_layer_merge_bind_group(
         &mut self,
         ctx: &GpuContext,
         lower: &wgpu::TextureView,

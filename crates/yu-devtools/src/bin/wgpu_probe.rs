@@ -8,7 +8,6 @@ use yu_engine::engine::EngineOptions;
 use yu_engine::engine::FontChoice;
 use yu_engine::project::Project;
 use yu_render::wgpu::DeviceOptions;
-use yu_render::wgpu::GpuBackend;
 use yu_render::wgpu::GpuContext;
 
 struct StderrLog;
@@ -56,7 +55,6 @@ fn main() {
         .collect();
     let options = EngineOptions {
         backend: Backend::Wgpu,
-        gpu_backend: GpuBackend::Primary,
         gpu_context: Some(context),
         font_bytes: fonts,
         font: FontChoice::HostFont(0),

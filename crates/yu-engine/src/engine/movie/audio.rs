@@ -211,11 +211,4 @@ impl Engine {
         self.movie_audio_silent_ticks = 0;
         self.movie_audio_silent_warned = false;
     }
-
-    #[must_use]
-    pub fn movie_audio_stats(&self) -> Option<yu_sound::movie::MovieAudioStats> {
-        self.sound
-            .as_ref()
-            .map(|sound| yu_sound::SoundState::lock(sound).movie_audio_stats())
-    }
 }

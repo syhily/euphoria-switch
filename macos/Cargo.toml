@@ -29,7 +29,6 @@ yu-engine = { path = "../crates/yu-engine" }
 yu-host = { path = "../crates/yu-host" }
 yu-render = { path = "../crates/yu-render", features = ["backend-wgpu", "backend-soft"] }
 yu-sound = { path = "../crates/yu-sound" }
-yu-model = { path = "../crates/yu-model" }
 yu-format = { path = "../crates/yu-format" }
 yu-gfx = { path = "../crates/yu-gfx" }
 yu-vm = { path = "../crates/yu-vm" }
@@ -64,6 +63,9 @@ objc2-quartz-core = { version = "0.3", features = ["CAMetalLayer"] }
 
 [build-dependencies]
 flate2 = "1"
+
+[dev-dependencies]
+yu-model = { path = "../crates/yu-model" }
 
 [lints]
 workspace = true

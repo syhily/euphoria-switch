@@ -143,12 +143,12 @@ pub(super) fn empty_visible_group_covers_its_parent_with_black() {
 
 #[test]
 pub(super) fn gpu_screen_group_image_ops_preserve_visible_layers() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
         cgact_transition_store(),
-        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
     let gfx = screen_group_image_op_state();

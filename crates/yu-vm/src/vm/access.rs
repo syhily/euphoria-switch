@@ -30,7 +30,7 @@ impl Vm {
         &self.movie
     }
 
-    pub fn scheduler(&self) -> &Scheduler {
+    pub(crate) fn scheduler(&self) -> &Scheduler {
         &self.scheduler
     }
 
@@ -65,7 +65,7 @@ impl Vm {
         &self.input
     }
 
-    pub fn binding(&self) -> &InputBinding {
+    pub(crate) fn binding(&self) -> &InputBinding {
         &self.binding
     }
 
@@ -85,7 +85,7 @@ impl Vm {
         self.live_clock.map_or(self.now_ms, |clock| clock.now_ms())
     }
 
-    pub fn logical_now_ms(&self) -> u32 {
+    pub(crate) fn logical_now_ms(&self) -> u32 {
         self.now_ms
     }
 
@@ -93,11 +93,11 @@ impl Vm {
         self.live_clock = clock;
     }
 
-    pub fn start_ms(&self) -> u32 {
+    pub(crate) fn start_ms(&self) -> u32 {
         self.start_ms
     }
 
-    pub fn local_time(&self) -> Option<HostLocalTime> {
+    pub(crate) fn local_time(&self) -> Option<HostLocalTime> {
         self.local_time
     }
 
@@ -142,11 +142,11 @@ impl Vm {
         self.input.take_cursor_warp()
     }
 
-    pub fn host_paths(&self) -> &HostPaths {
+    pub(crate) fn host_paths(&self) -> &HostPaths {
         &self.paths
     }
 
-    pub fn window_init_pos(&self) -> i64 {
+    pub(crate) fn window_init_pos(&self) -> i64 {
         self.window_init_pos
     }
 

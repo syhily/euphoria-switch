@@ -46,7 +46,7 @@ impl TextStyle {
         self.draw_mode = self.draw_mode.clamp(0, 1);
     }
 
-    pub fn line_height(&self) -> i64 {
+    pub(crate) fn line_height(&self) -> i64 {
         if self.size_y == 0 { 20 } else { self.size_y }
     }
 }

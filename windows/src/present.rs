@@ -47,7 +47,11 @@ impl DxPresenter {
 }
 
 impl DxPresenter {
-    pub fn present_surface(&mut self, ctx: &GpuContext, surface: &yu_render::core::Surface) -> Result<bool, String> {
+    pub(crate) fn present_surface(
+        &mut self,
+        ctx: &GpuContext,
+        surface: &yu_render::core::Surface,
+    ) -> Result<bool, String> {
         self.0
             .present_cpu_rgba(ctx, &surface.rgba, surface.width, surface.height)
     }

@@ -46,7 +46,7 @@ fn lcg(state: &mut u32) -> u32 {
 
 fn render_pair(frame: &CompositorFrame, make_store: impl Fn() -> TextureStore) -> (Vec<u8>, Vec<u8>) {
     let soft = SoftRenderer::new(make_store()).render_frame(frame);
-    let ctx = yu_render::wgpu::test_gpu_context().expect("gpu adapter");
+    let ctx = crate::support::test_gpu_context().expect("gpu adapter");
     let tuning = RenderTuning {
         exact_compute: false,
         text_gpu: false,
@@ -60,7 +60,7 @@ fn render_pair(frame: &CompositorFrame, make_store: impl Fn() -> TextureStore) -
 
 #[test]
 fn quad_subtract_white_highlight_matches_soft_row_kernel() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::support::gpu_adapter_available() {
         return;
     }
     let (w, h) = (64u32, 32u32);
@@ -132,7 +132,7 @@ fn quad_subtract_white_highlight_matches_soft_row_kernel() {
 
 #[test]
 fn quad_blend_modes_match_soft_within_visible_tolerance() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::support::gpu_adapter_available() {
         return;
     }
     let (w, h) = (97u32, 53u32);

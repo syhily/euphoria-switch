@@ -110,7 +110,7 @@ impl TextDraw {
     }
 
     #[must_use]
-    pub fn fingerprint(&self) -> u64 {
+    pub(crate) fn fingerprint(&self) -> u64 {
         use std::hash::Hash;
         use std::hash::Hasher;
 

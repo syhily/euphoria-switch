@@ -237,17 +237,6 @@ pub(crate) fn blend_transition_images(
     }
 }
 
-pub fn transition_into(base: Texture, from: &Texture, to: &Texture, dx: i64, dy: i64, blend: i64) -> Texture {
-    transition_into_images(
-        base,
-        crate::soft::render::ImageRef::from_texture(from),
-        crate::soft::render::ImageRef::from_texture(to),
-        dx,
-        dy,
-        blend,
-    )
-}
-
 pub(crate) fn transition_into_images(
     base: Texture,
     from: crate::soft::render::ImageRef<'_>,

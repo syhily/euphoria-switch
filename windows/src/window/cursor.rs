@@ -42,7 +42,7 @@ impl WinWindow {
         self.rebuild_builtin_cursors();
     }
 
-    pub fn rebuild_builtin_cursors(&mut self) {
+    pub(crate) fn rebuild_builtin_cursors(&mut self) {
         // SAFETY: cursor_normal and cursor_click are owned HCURSOR handles created via CreateIconIndirect and nulled
         // right after DestroyCursor.
         unsafe {
@@ -71,7 +71,7 @@ impl WinWindow {
         self.cursor_cache_key = (-999, -999, -999);
     }
 
-    pub fn dpi_scale(&self) -> f64 {
+    pub(crate) fn dpi_scale(&self) -> f64 {
         // SAFETY: GetDpiForWindow is called with self.hwnd which is a valid window handle.
         unsafe {
             let dpi = GetDpiForWindow(self.hwnd);

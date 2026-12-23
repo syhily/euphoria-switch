@@ -59,10 +59,6 @@ fn missing_asset_uses_engine_1x1_default_surface() {
     state.create_image(&id, TextureRef::Asset(std::sync::Arc::from(&b"missing"[..])), None);
     let surface = state.layer_surface(&id).expect("missing asset fallback surface");
     assert_eq!(surface.size(), SizeU32 { width: 1, height: 1 });
-    assert_eq!(
-        state.effective_layer_size(&id, &state.nodes[&id].layer),
-        SizeU32 { width: 1, height: 1 }
-    );
 }
 
 fn cginfo_table() -> ParamTable {

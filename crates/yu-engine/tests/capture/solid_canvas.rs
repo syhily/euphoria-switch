@@ -110,13 +110,13 @@ pub(super) fn solid_canvas_capture_and_soft_pixels() {
 
 #[test]
 pub(super) fn solid_canvas_gpu_pixels() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     let (gfx, ids) = painted_canvas();
     let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
         TextureStore::new(Box::new(MemSource::new()), vec![]),
-        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
     let frame = gfx.frame();

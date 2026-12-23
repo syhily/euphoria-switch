@@ -69,3 +69,21 @@ fn invalid_sequences_report_the_offset_and_unmappable_errors() {
     assert!(yu_format::codec::encode_char('中').is_some());
     assert_eq!(yu_format::codec::encode_lossy("A𠀀あ"), b"A?\x82\xa0");
 }
+
+#[test]
+fn cp932_ascii_backslash_tilde_and_halfwidth_decode() {
+    use yu_format::text::TextCodec;
+
+    assert_eq!(yu_format::codec::decode_lossy(b"A\x82\xB1B"), (vec!['A', 'こ', 'B'], 0));
+    assert_eq!(TextCodec::new().decode_char(b"\x82\xB1"), Some('こ'));
+    assert_eq!(TextCodec::new().decode_char(b"A"), Some('A'));
+    assert_eq!(TextCodec::new().decode_char(&[0x5c]), Some('\\'));
+    assert_eq!(TextCodec::new().decode_char(&[0x7e]), Some('~'));
+    assert_eq!(TextCodec::new().decode_char(b""), None);
+    assert_eq!(TextCodec::new().decode_char(b"AB"), None);
+    let bytes = [0x83, 0x47, 0x83, 0x73, 0x83, 0x8d, 0x81, 0x5b, 0x83, 0x4f, 0x81, 0x42];
+    assert_eq!(
+        yu_format::codec::decode_lossy(&bytes).0,
+        vec!['エ', 'ピ', 'ロ', 'ー', 'グ', '。']
+    );
+}

@@ -95,13 +95,15 @@ impl GfxCapture {
         self.wanted.retain(|id| live.contains(id));
     }
 
-    pub fn insert_mirror(&mut self, id: CopyId, width: u32, height: u32, rgba: Vec<u8>) {
+    #[cfg(feature = "wgpu-backend")]
+    #[cfg(feature = "wgpu-backend")]
+    pub(crate) fn insert_mirror(&mut self, id: CopyId, width: u32, height: u32, rgba: Vec<u8>) {
         self.wanted.remove(&id);
         self.pixels
             .insert(id, MirrorPixels::Texture(Rc::new(Texture { width, height, rgba })));
     }
 
-    pub fn insert_mirror_surface(&mut self, id: CopyId, surface: Arc<Surface>) {
+    pub(crate) fn insert_mirror_surface(&mut self, id: CopyId, surface: Arc<Surface>) {
         self.wanted.remove(&id);
         self.pixels.insert(id, MirrorPixels::Surface(surface));
     }

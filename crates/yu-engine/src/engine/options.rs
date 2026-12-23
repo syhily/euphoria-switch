@@ -16,7 +16,6 @@ pub(super) use report::MovieAudioDelta;
 pub(super) use report::Probe;
 pub use report::RenderedFrame;
 use yu_gfx::GfxState;
-use yu_render::wgpu::GpuBackend;
 
 use crate::host_paths::HostPathOverrides;
 
@@ -40,15 +39,14 @@ pub fn connect_command_text(state: &mut GfxState, composer: Rc<RefCell<yu_render
 #[derive(Clone, Debug)]
 pub struct EngineOptions {
     pub backend: Backend,
-    pub fps: u32,
     pub local_time: Option<yu_model::clock::HostLocalTime>,
     pub save_root: Option<std::path::PathBuf>,
+    #[cfg(feature = "wgpu-backend")]
     pub gpu_context: Option<yu_render::wgpu::GpuContext>,
     pub font_bytes: Vec<std::sync::Arc<Vec<u8>>>,
     pub warm_text: bool,
     pub render: bool,
     pub tuning: yu_render::core::RenderTuning,
-    pub gpu_backend: GpuBackend,
     pub path_overrides: HostPathOverrides,
     pub font: FontChoice,
     pub host_fonts_only: bool,
@@ -61,11 +59,10 @@ impl Default for EngineOptions {
         Self {
             render: true,
             tuning: yu_render::core::RenderTuning::default(),
-            gpu_backend: GpuBackend::Auto,
             backend: Backend::Soft,
-            fps: 60,
             local_time: None,
             save_root: None,
+            #[cfg(feature = "wgpu-backend")]
             gpu_context: None,
             font_bytes: Vec::new(),
             warm_text: false,
@@ -74,15 +71,6 @@ impl Default for EngineOptions {
             host_fonts_only: false,
             yusub: None,
             subtitle_store: None,
-        }
-    }
-}
-
-impl EngineOptions {
-    pub fn frame_ms(&self) -> u32 {
-        match 1000u32.checked_div(self.fps) {
-            Some(value) => value.max(1),
-            None => 16,
         }
     }
 }

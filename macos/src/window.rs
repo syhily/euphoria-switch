@@ -249,7 +249,7 @@ impl MacWindow {
         )
     }
 
-    pub fn view_size_points(&self) -> (f64, f64) {
+    pub(crate) fn view_size_points(&self) -> (f64, f64) {
         let Some(view) = self.window.contentView() else {
             return (1280.0, 960.0);
         };
@@ -262,7 +262,7 @@ impl MacWindow {
         (w.round() as u32, h.round() as u32)
     }
 
-    pub fn window_title(&self) -> String {
+    pub(crate) fn window_title(&self) -> String {
         self.window.title().to_string()
     }
     pub fn set_title(&self, title: &str) {
@@ -279,7 +279,7 @@ impl MacWindow {
         self.window.isZoomed()
     }
 
-    pub fn is_foreground(&self) -> bool {
+    pub(crate) fn is_foreground(&self) -> bool {
         let app = NSApplication::sharedApplication(self.mtm);
         app.isActive() && self.window.isVisible() && !self.window.isMiniaturized()
     }
@@ -386,14 +386,14 @@ impl MacWindow {
         }
     }
 
-    pub fn restore_from_minimize(&self) {
+    pub(crate) fn restore_from_minimize(&self) {
         self.window.deminiaturize(None);
         self.window.makeKeyAndOrderFront(None);
         let app = NSApplication::sharedApplication(self.mtm);
         #[allow(deprecated)]
         app.activateIgnoringOtherApps(true);
     }
-    pub fn is_fullscreen(&self) -> bool {
+    pub(crate) fn is_fullscreen(&self) -> bool {
         self.window.styleMask().contains(NSWindowStyleMask::FullScreen)
     }
 
@@ -403,7 +403,7 @@ impl MacWindow {
         }
     }
 
-    pub fn toggle_fullscreen(&self) {
+    pub(crate) fn toggle_fullscreen(&self) {
         self.window.toggleFullScreen(None);
     }
 
@@ -518,11 +518,11 @@ impl MacWindow {
         self.drain_appkit_events();
     }
 
-    pub fn take_tray_menu_codes(&self) -> Vec<i64> {
+    pub(crate) fn take_tray_menu_codes(&self) -> Vec<i64> {
         crate::menu::take_tray_menu_codes()
     }
 
-    pub fn pick_game_data_dir(&self, texts: &crate::locale::StartupPromptTexts) -> Option<std::path::PathBuf> {
+    pub(crate) fn pick_game_data_dir(&self, texts: &crate::locale::StartupPromptTexts) -> Option<std::path::PathBuf> {
         loop {
             let panel = NSOpenPanel::openPanel(self.mtm);
             panel.setTitle(Some(&NSString::from_str(texts.picker_title)));
@@ -558,11 +558,11 @@ impl MacWindow {
         }
     }
 
-    pub fn present_alert(&self, title: &str, message: &str) {
+    pub(crate) fn present_alert(&self, title: &str, message: &str) {
         self.run_alert(title, message, &[]);
     }
 
-    pub fn confirm_alert(&self, title: &str, message: &str, buttons: &[&str]) -> bool {
+    pub(crate) fn confirm_alert(&self, title: &str, message: &str, buttons: &[&str]) -> bool {
         self.run_alert(title, message, buttons)
     }
 
@@ -585,7 +585,7 @@ impl MacWindow {
         buttons.is_empty() || response == NSAlertFirstButtonReturn
     }
 
-    pub fn dismiss(&self) {
+    pub(crate) fn dismiss(&self) {
         self.window.orderOut(None);
         self.window.close();
         crate::window_delegate::drain_all_events();

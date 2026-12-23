@@ -83,19 +83,19 @@ impl LayerSurfaces {
             ..self.stats
         }
     }
-    pub fn stats_mut(&mut self) -> &mut SurfaceStats {
+    pub(crate) fn stats_mut(&mut self) -> &mut SurfaceStats {
         &mut self.stats
     }
-    pub fn diffusion_blocks(&self) -> u32 {
+    pub(crate) fn diffusion_blocks(&self) -> u32 {
         self.diffusion_blocks
     }
-    pub fn advance_diffusion_blocks(&mut self, blocks: u32) {
+    pub(crate) fn advance_diffusion_blocks(&mut self, blocks: u32) {
         self.diffusion_blocks = self.diffusion_blocks.saturating_add(blocks);
     }
-    pub fn note_reused_layer(&mut self) {
+    pub(crate) fn note_reused_layer(&mut self) {
         self.stats.reused_layers += 1;
     }
-    pub fn note_alias_hit(&mut self) {
+    pub(crate) fn note_alias_hit(&mut self) {
         self.stats.alias_hits += 1;
     }
     pub(super) fn next_hash(&mut self) -> u64 {
@@ -106,7 +106,7 @@ impl LayerSurfaces {
     pub(super) fn live_textures(&self) -> usize {
         self.layers.values().filter(|state| state.content.is_some()).count()
     }
-    pub fn live_bytes(&self) -> usize {
+    pub(crate) fn live_bytes(&self) -> usize {
         self.layers
             .values()
             .map(|state| {
@@ -122,11 +122,7 @@ impl LayerSurfaces {
             })
             .sum()
     }
-    pub fn total_bytes(&self) -> usize {
-        self.live_bytes() + self.pooled_bytes + self.pending_bytes
-    }
-
-    pub fn bump_hash(&mut self) -> u64 {
+    pub(crate) fn bump_hash(&mut self) -> u64 {
         self.next_hash()
     }
 }

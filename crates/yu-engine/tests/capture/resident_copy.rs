@@ -106,14 +106,14 @@ pub(super) fn resident_copy_before_render_soft_and_save() {
 
 #[test]
 pub(super) fn resident_copy_before_render_gpu() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     let mut store = glyph_store();
     let (gfx, ids) = replace_before_render(&mut store);
     let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
         store,
-        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
     renderer.render_frame_streaming(&gfx.frame()).unwrap();
@@ -252,14 +252,14 @@ pub(super) fn transform_crop_save_and_soft() {
 
 #[test]
 pub(super) fn transform_crop_gpu() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     let mut store = glyph_store();
     let (gfx, ids) = transformed_crop(&mut store);
     let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
         store,
-        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
     renderer.render_frame_streaming(&gfx.frame()).unwrap();

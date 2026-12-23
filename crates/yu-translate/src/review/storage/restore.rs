@@ -191,7 +191,7 @@ impl Store {
         public["notebook"] = self.notebook()?;
         Ok(())
     }
-    pub fn consume_committed(
+    pub(crate) fn consume_committed(
         &mut self,
         committed: &std::collections::BTreeSet<String>,
         head: &str,

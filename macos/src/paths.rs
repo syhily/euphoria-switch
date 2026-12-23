@@ -11,7 +11,6 @@ pub struct HostDirs {
     pub support_dir: PathBuf,
     pub save_dir: PathBuf,
     pub data_root: PathBuf,
-    pub font_roots: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -99,18 +98,6 @@ impl HostDirs {
         let support_dir = application_support_dir();
         let resources_dir = options.resources_dir.clone().or_else(bundle_resources_dir);
 
-        let mut font_roots = Vec::new();
-        if let Some(res) = &resources_dir {
-            font_roots.push(res.join("fonts"));
-            font_roots.push(res.join("game"));
-        }
-        if let Ok(exe) = std::env::current_exe()
-            && let Some(exe_dir) = exe.parent()
-        {
-            font_roots.push(exe_dir.join("fonts"));
-        }
-        font_roots.push(PathBuf::from("localization/fonts"));
-
         let mut data_candidates = Vec::new();
         if let Some(dir) = &options.data_dir {
             data_candidates.push(dir.clone());
@@ -156,33 +143,14 @@ impl HostDirs {
             save_dir: options.save_dir.clone().unwrap_or_else(|| support_dir.join("save")),
             support_dir,
             data_root,
-            font_roots,
         })
     }
 
-    pub fn with_data_root(&self, data_root: PathBuf) -> Self {
+    pub(crate) fn with_data_root(&self, data_root: PathBuf) -> Self {
         Self {
             data_root,
             support_dir: self.support_dir.clone(),
             save_dir: self.save_dir.clone(),
-            font_roots: self.font_roots.clone(),
         }
-    }
-
-    pub fn fonts(&self) -> Vec<std::sync::Arc<Vec<u8>>> {
-        const FONT_NAMES: [&str; 3] = ["MiSans.ttf", "OPPOSans.ttf", "OPPOSerif.ttf"];
-        let mut fonts = Vec::new();
-        for name in FONT_NAMES {
-            let found = self
-                .font_roots
-                .iter()
-                .map(|root| root.join(name))
-                .find(|path| path.is_file())
-                .and_then(|path| fs::read(path).ok());
-            if let Some(bytes) = found {
-                fonts.push(std::sync::Arc::new(bytes));
-            }
-        }
-        fonts
     }
 }

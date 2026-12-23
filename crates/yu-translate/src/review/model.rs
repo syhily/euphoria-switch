@@ -124,7 +124,7 @@ impl Scene {
     pub fn merged(&self, choices: &BTreeMap<String, Choice>, commit: bool) -> Result<Rows> {
         self.merged_from(if commit { &self.head } else { &self.work }, choices)
     }
-    pub fn merged_remote(&self, choices: &BTreeMap<String, Choice>) -> Result<Rows> {
+    pub(crate) fn merged_remote(&self, choices: &BTreeMap<String, Choice>) -> Result<Rows> {
         let remote = self.remote.as_ref().context("PR source snapshot required")?;
         self.merged_from(remote, choices)
     }

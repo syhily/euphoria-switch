@@ -154,7 +154,7 @@ impl Catalog {
     pub(super) fn group<'a>(&'a self, word: &'a str) -> &'a str {
         self.groups.get(word).map_or(word, String::as_str)
     }
-    pub fn query_groups<'a>(&'a self, jp: &str) -> BTreeSet<&'a str> {
+    pub(crate) fn query_groups<'a>(&'a self, jp: &str) -> BTreeSet<&'a str> {
         let mut groups = self.groups(jp);
         for group in self.groups.values().filter(|g| g.as_str() == jp) {
             groups.insert(group);

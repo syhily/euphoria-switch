@@ -40,5 +40,6 @@ fn glyph_key_cache_dedups_by_arc_and_keeps_pixel_identity_count() {
     assert_ne!(first_key, other_key);
 
     assert_eq!(cache.by_ptr.len(), 3);
-    assert_eq!(cache.unique_len(), 2);
+    assert_eq!(first_key, cache.key_for(&same_pixels));
+    assert_ne!(cache.key_for(&first), other_key);
 }

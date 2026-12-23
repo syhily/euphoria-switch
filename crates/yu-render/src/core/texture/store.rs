@@ -12,6 +12,7 @@ use crate::core::texture::Prefetched;
 use crate::core::texture::Texture;
 use crate::core::tuning::RenderTuning;
 
+#[cfg(feature = "backend-wgpu")]
 type TrimBounds = FxHashMap<Vec<u8>, FxHashMap<i64, Option<(u32, u32, u32, u32)>>>;
 pub struct TextureStore {
     pub(super) source: std::sync::Arc<dyn DataSource>,
@@ -26,9 +27,9 @@ pub struct TextureStore {
     pub(super) clock: u64,
     pub(super) failed_entries: usize,
     pub(super) frame_load_attempts: FxHashSet<CacheKey>,
+    #[cfg(feature = "backend-wgpu")]
     pub(super) trim_bounds: TrimBounds,
     pub(super) fresh: FxHashSet<CacheKey>,
-    pub(super) evicted: u64,
     pub(super) evicted_keys: Vec<Vec<u8>>,
     pub(super) budget_warned: bool,
     pub(super) movie_keeper: FxHashMap<Vec<u8>, u32>,
@@ -77,9 +78,9 @@ impl TextureStore {
             clock: 0,
             failed_entries: 0,
             frame_load_attempts: FxHashSet::default(),
+            #[cfg(feature = "backend-wgpu")]
             trim_bounds: FxHashMap::default(),
             fresh: FxHashSet::default(),
-            evicted: 0,
             evicted_keys: Vec::new(),
             budget_warned: false,
             movie_keeper: FxHashMap::default(),

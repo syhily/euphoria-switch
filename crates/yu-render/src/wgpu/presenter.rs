@@ -342,7 +342,7 @@ impl WindowPresenter {
         self.present_with_overlay(ctx, screen, content_changed, None)
     }
 
-    pub fn present_with_overlay(
+    pub(crate) fn present_with_overlay(
         &mut self,
         ctx: &GpuContext,
         screen: Option<(u64, u32, u32, &wgpu::Texture)>,

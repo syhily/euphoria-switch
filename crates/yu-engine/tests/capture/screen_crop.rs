@@ -198,14 +198,14 @@ pub(super) fn soft_copy_clips_and_preserves_alpha() {
 
 #[test]
 pub(super) fn gpu_copy_clips_and_preserves_alpha() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     check_crops(|rect, pixels, expected| {
         let (gfx, id) = cropped_copy(rect, b"src");
         let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
             patch_store(pixels),
-            yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+            crate::test_gpu_context().expect("gpu adapter available"),
         )
         .unwrap();
         renderer.render_frame_streaming(&gfx.frame()).unwrap();

@@ -19,7 +19,7 @@ use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::surfaces::layers::LayerSurfaces;
 
 impl LayerSurfaces {
-    pub fn acquire(
+    pub(crate) fn acquire(
         &mut self,
         ctx: &GpuContext,
         width: u32,
@@ -86,7 +86,7 @@ impl LayerSurfaces {
         self.checked_out.push(Rc::clone(&tex));
         Ok(tex)
     }
-    pub fn end_frame(&mut self, live: &rustc_hash::FxHashSet<&LayerId>) {
+    pub(crate) fn end_frame(&mut self, live: &rustc_hash::FxHashSet<&LayerId>) {
         self.layers.retain(|id, state| {
             state.last_frame = self.frame;
             live.contains(id)

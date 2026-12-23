@@ -10,12 +10,8 @@ pub mod project;
 pub mod subtitles;
 
 pub use yu_format::key::SCRIPT_KEY;
-pub use yu_gfx::CompositorFrame;
-pub use yu_gfx::LayerId;
-pub use yu_gfx::LayerStatus;
-pub use yu_gfx::RectI;
-pub use yu_gfx::SizeU32;
 
+pub const ENTRY_LABEL: &str = "SYSTEM_START";
 pub const EXIT_FAIL: i32 = 2;
 pub const EXIT_MISSING: i32 = 3;
 
@@ -35,20 +31,8 @@ impl Failure {
         }
     }
 
-    pub fn from_diag(diag: yu_diag::Diag) -> Self {
-        Self {
-            exit: EXIT_FAIL,
-            message: diag.to_string(),
-            diag: Some(Box::new(diag)),
-        }
-    }
-
     pub fn runtime(message: impl Into<String>) -> Self {
         Self::new(EXIT_FAIL, message)
-    }
-
-    pub fn missing(message: impl Into<String>) -> Self {
-        Self::new(EXIT_MISSING, message)
     }
 
     pub fn usage(message: impl Into<String>) -> Self {
@@ -76,7 +60,11 @@ impl From<String> for Failure {
 
 impl From<yu_diag::Diag> for Failure {
     fn from(value: yu_diag::Diag) -> Self {
-        Self::from_diag(value)
+        Self {
+            exit: EXIT_FAIL,
+            message: value.to_string(),
+            diag: Some(Box::new(value)),
+        }
     }
 }
 

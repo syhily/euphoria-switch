@@ -15,14 +15,11 @@ name = "euphoria_switch"
 path = "src/lib.rs"
 
 [dependencies]
-arrayvec = { workspace = true, default-features = false }
-libc = "0.2"
 log.workspace = true
-parking_lot.workspace = true
-yu-engine = { path = "../crates/yu-engine" }
+yu-engine = { path = "../crates/yu-engine", default-features = false }
 yu-format = { path = "../crates/yu-format" }
 yu-gfx = { path = "../crates/yu-gfx" }
-yu-host = { path = "../crates/yu-host" }
+yu-host = { path = "../crates/yu-host", default-features = false }
 yu-render = { path = "../crates/yu-render", features = ["backend-soft"] }
 yu-save = { path = "../crates/yu-save" }
 yu-sound = { path = "../crates/yu-sound" }
@@ -52,9 +49,7 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
-arrayvec = "0.7"
 log = { version = "0.4", features = ["std", "release_max_level_off"] }
-parking_lot = "0.12"
 
 [patch.crates-io]
 libc = { git = "https://github.com/syhily/rust-libc", branch = "switch" }

@@ -9,7 +9,7 @@ use crate::wgpu::pipelines::create_uniform_buffer;
 use crate::wgpu::pipelines::layout::primitive_state;
 
 impl PipelineCache {
-    pub fn ensure_lerp_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
+    pub(crate) fn ensure_lerp_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.lerp_pipeline.is_some() {
             return Ok(());
         }
@@ -45,11 +45,11 @@ impl PipelineCache {
         Ok(())
     }
 
-    pub fn lerp_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
+    pub(crate) fn lerp_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
         self.lerp_pipeline.as_ref()
     }
 
-    pub fn create_lerp_bind_group(
+    pub(crate) fn create_lerp_bind_group(
         &mut self,
         ctx: &GpuContext,
         from: &wgpu::TextureView,

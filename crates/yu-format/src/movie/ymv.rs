@@ -25,13 +25,6 @@ pub struct YmvFrame<'a> {
     pub alpha: Option<&'a [u8]>,
 }
 
-#[must_use]
-pub fn decrypt_plane(plane: &[u8]) -> Vec<u8> {
-    let mut out = plane.to_vec();
-    decrypt_in_place(&mut out);
-    out
-}
-
 pub fn decrypt_in_place(plane: &mut [u8]) {
     for (i, byte) in plane.iter_mut().enumerate() {
         *byte ^= (i as u8 & 0x0f) + XOR_BASE;
@@ -259,14 +252,6 @@ impl<'a> Ymv<'a> {
             None
         };
         Some(YmvFrame { color, alpha })
-    }
-
-    #[must_use]
-    pub fn frame_jpegs(&self, index: u32) -> Option<(Vec<u8>, Option<Vec<u8>>)> {
-        let planes = self.frame_planes(index)?;
-        let color = decrypt_plane(planes.color);
-        let alpha = planes.alpha.map(decrypt_plane);
-        Some((color, alpha))
     }
 
     #[must_use]

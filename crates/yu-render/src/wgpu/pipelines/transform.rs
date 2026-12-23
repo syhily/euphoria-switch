@@ -9,7 +9,7 @@ use crate::wgpu::pipelines::create_uniform_buffer;
 use crate::wgpu::pipelines::layout::fullscreen_pipeline;
 
 impl PipelineCache {
-    pub fn ensure_transform_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
+    pub(crate) fn ensure_transform_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.transform_pipeline.is_some() {
             return Ok(());
         }
@@ -26,11 +26,11 @@ impl PipelineCache {
         Ok(())
     }
 
-    pub fn transform_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
+    pub(crate) fn transform_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
         self.transform_pipeline.as_ref()
     }
 
-    pub fn create_transform_bind_group(
+    pub(crate) fn create_transform_bind_group(
         &mut self,
         ctx: &GpuContext,
         view: &wgpu::TextureView,

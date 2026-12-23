@@ -13,7 +13,7 @@ use crate::wgpu::pipelines::blend_state;
 use crate::wgpu::pipelines::src_mode;
 
 impl PipelineCache {
-    pub fn prewarm(&mut self, ctx: &GpuContext) {
+    pub(crate) fn prewarm(&mut self, ctx: &GpuContext) {
         let mut failures: Vec<String> = Vec::new();
         macro_rules! warm {
             ($name:expr, $call:expr) => {

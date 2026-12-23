@@ -19,7 +19,7 @@ impl Level {
             Self::Reference => "reference",
         }
     }
-    pub fn blocking(self) -> bool {
+    pub(crate) fn blocking(self) -> bool {
         matches!(self, Self::Hard | Self::Required)
     }
 }
@@ -60,7 +60,7 @@ impl<'a> Finding<'a> {
     pub fn id(&self) -> &'a str {
         self.identity
     }
-    pub fn message(&self) -> String {
+    pub(crate) fn message(&self) -> String {
         let kind = match self.level {
             Level::Hard => "禁用",
             Level::Required => "固定",

@@ -6,6 +6,18 @@ use yu_format::movie::ymv::Ymv;
 use yu_format::movie::ymv::YmvIndex;
 use yu_format::movie::ymv::decrypt_in_place;
 
+fn decoded_jpegs(ymv: &Ymv, index: u32) -> Option<(Vec<u8>, Option<Vec<u8>>)> {
+    let planes = ymv.frame_planes(index)?;
+    let mut color = planes.color.to_vec();
+    yu_format::movie::ymv::decrypt_in_place(&mut color);
+    let alpha = planes.alpha.map(|plane| {
+        let mut out = plane.to_vec();
+        yu_format::movie::ymv::decrypt_in_place(&mut out);
+        out
+    });
+    Some((color, alpha))
+}
+
 fn build(frames: u32, with_alpha: bool, w: u32, h: u32, fps: u32) -> Vec<u8> {
     let n = frames as usize;
     let mut color_planes: Vec<Vec<u8>> = Vec::new();
@@ -65,7 +77,7 @@ fn parses_header_and_planes() {
     assert!(info.has_alpha);
 
     for i in 0..3u32 {
-        let (color, alpha) = ymv.frame_jpegs(i).expect("frame");
+        let (color, alpha) = decoded_jpegs(&ymv, i).expect("frame");
         assert_eq!(&color[0..2], &[0xff, 0xd8]);
         assert_eq!(color.len(), 17);
         let alpha = alpha.expect("alpha");
@@ -90,7 +102,7 @@ fn indexed_and_owned_containers_match_full_parser() {
     let owned = DecryptedYmv::from_vec(bytes.clone(), b"test.ymv").unwrap();
     for frame in 0..3 {
         let (color, alpha) = owned.frame_planes(frame).unwrap();
-        let expected = parsed.frame_jpegs(frame).unwrap();
+        let expected = decoded_jpegs(&parsed, frame).unwrap();
         assert_eq!(color, expected.0);
         assert_eq!(alpha, expected.1.as_deref());
     }
@@ -103,7 +115,7 @@ fn alpha_flag_zero_yields_no_second_plane() {
     assert!(!ymv.info().has_alpha);
     let frame = ymv.frame_planes(0).expect("frame");
     assert!(frame.alpha.is_none());
-    assert!(ymv.frame_jpegs(0).expect("jpegs").1.is_none());
+    assert!(decoded_jpegs(&ymv, 0).expect("jpegs").1.is_none());
 }
 
 #[test]
@@ -165,9 +177,7 @@ fn sdk_samples_parse() {
             assert_eq!(info.frames, frames, "{name}");
             assert_eq!((info.width, info.height, info.fps), (w, h, fps), "{name}");
             assert!(info.has_alpha, "{name}");
-            let last = ymv
-                .frame_jpegs(frames - 1)
-                .unwrap_or_else(|| panic!("{name} last frame decodes"));
+            let last = decoded_jpegs(&ymv, frames - 1).unwrap_or_else(|| panic!("{name} last frame decodes"));
             assert_eq!(&last.0[0..4], &[0xff, 0xd8, 0xff, 0xe0], "{name} color segment JPEG");
             let alpha = last.1.expect("alpha");
             assert_eq!(&alpha[0..4], &[0xff, 0xd8, 0xff, 0xe0], "{name} alpha segment JPEG");

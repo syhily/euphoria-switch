@@ -55,10 +55,6 @@ impl DirSource {
         &self.skipped
     }
 
-    pub fn skipped_count(&self) -> usize {
-        self.skipped.len()
-    }
-
     fn walk(&mut self, dir: &Path) -> Result<(), Diag> {
         let mut entries: Vec<_> = fs::read_dir(dir)
             .map_err(|e| io_error(dir, e))?

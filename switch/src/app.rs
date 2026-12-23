@@ -10,7 +10,6 @@ use crate::SWITCH_DATA_ROOT;
 use crate::SWITCH_LEGACY_SAVE_ROOT;
 use crate::SWITCH_ROMFS_DATA_ROOT;
 use crate::SWITCH_SAVE_ROOT;
-use crate::app_flow::AppLoop;
 use crate::app_flow::LoopAction;
 use crate::audio::Audio;
 use crate::display::Display;
@@ -37,8 +36,9 @@ fn create_switch_engine(data_root: &Path, save_root: &Path) -> Result<Engine, St
         asset_cache_mb: Some(128),
         yusub: crate::yusub_bytes(),
         prefer_cpu: true,
+        host_fonts_only: true,
     };
-    yu_host::create_engine_configured(data_root, save_root, None, yu_engine::host_clock::local_now(), &config)
+    yu_host::create_engine_configured(data_root, save_root, yu_engine::host_clock::local_now(), &config)
 }
 
 pub fn run() -> Result<(), String> {
@@ -75,18 +75,12 @@ pub fn run() -> Result<(), String> {
     let audio = Audio::new()?;
     engine.attach_audio(Box::new(audio));
     let started = Instant::now();
-    let mut app_loop = AppLoop::new(started);
     let mut visibility = PointerVisibility::new(display.cursor_position());
     while !display.quit_requested() && !engine.lifecycle().is_terminal() {
         enable_emergency_escape(&mut engine);
         crate::dialogs::handle_engine_dialogs_with(&mut engine, &mut crate::dialogs::SwitchKeyboard);
         display.poll_events(&mut engine);
-        match app_loop.pre_tick(
-            &mut engine,
-            display.suspended(),
-            display.quit_requested(),
-            Instant::now(),
-        ) {
+        match crate::app_flow::pre_tick(&mut engine, display.suspended(), display.quit_requested()) {
             LoopAction::Break => break,
             LoopAction::Sleep(duration) => {
                 std::thread::sleep(duration);

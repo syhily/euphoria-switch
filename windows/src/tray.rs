@@ -170,13 +170,13 @@ impl WinTray {
         }
     }
 
-    pub fn set_default_icon(&mut self, icon: HICON) {
+    pub(crate) fn set_default_icon(&mut self, icon: HICON) {
         if self.default_icon != icon {
             self.default_icon = icon;
         }
     }
 
-    pub fn try_mark_activate(&mut self) -> bool {
+    pub(crate) fn try_mark_activate(&mut self) -> bool {
         if let Some(last) = self.last_activate
             && last.elapsed() < std::time::Duration::from_millis(300)
         {
@@ -186,7 +186,7 @@ impl WinTray {
         true
     }
 
-    pub fn show_balloon(&mut self) {
+    pub(crate) fn show_balloon(&mut self) {
         if !self.installed || self.balloon_shown {
             return;
         }
@@ -209,7 +209,7 @@ impl WinTray {
         }
     }
 
-    pub fn remove_icon(&mut self) {
+    pub(crate) fn remove_icon(&mut self) {
         self.balloon_shown = false;
         if self.installed {
             // SAFETY: nid is initialized with cbSize, hWnd, and uID matching the installed notification icon for
@@ -238,7 +238,7 @@ impl WinTray {
         nid
     }
 
-    pub fn show_menu(
+    pub(crate) fn show_menu(
         &self,
         items: &[yu_gfx::MenuItemInfo],
         children_of: &dyn Fn(&[u8]) -> Vec<yu_gfx::MenuItemInfo>,

@@ -21,6 +21,7 @@ use crate::project::Project;
 impl Engine {
     pub fn new(project: Project, opts: EngineOptions) -> CliResult<Self> {
         let boot_started = Instant::now();
+        let mount = project.shared_mount()?;
         let boot_bundle = crate::engine::boot::boot(&project, &opts)?;
         let BootBundle {
             mut vm,
@@ -41,6 +42,7 @@ impl Engine {
                 boot_ms,
                 boot_started,
                 probe_order,
+                mount,
                 state: &state,
                 capture_bridge: &mut capture_bridge,
                 tunnel: &tunnel,
@@ -109,7 +111,6 @@ impl Engine {
             cursor: (0, 0),
             last_frame: None,
             last_surface: None,
-            last_screen: None,
             last_report: FrameReport::empty(0),
             last_render: None,
             last_frame_build_ms: 0.0,

@@ -26,7 +26,7 @@ pub(crate) struct LayoutPaintSpan {
 
 type CachedFontStyle = ((u16, u16, bool, bool), FontStyle, i32);
 impl TextComposer {
-    pub fn paint_draw_refs_assets(
+    pub(crate) fn paint_draw_refs_assets(
         &mut self,
         dst: &mut [u8],
         w: u32,
@@ -48,11 +48,11 @@ impl TextComposer {
         stats
     }
 
-    pub fn paint_layout(&mut self, dst: &mut [u8], w: u32, h: u32, layout: &TextLayoutFrame) -> TextPaintStats {
+    pub(crate) fn paint_layout(&mut self, dst: &mut [u8], w: u32, h: u32, layout: &TextLayoutFrame) -> TextPaintStats {
         self.paint_layout_with(dst, w, h, layout, None)
     }
 
-    pub fn paint_layout_with(
+    pub(crate) fn paint_layout_with(
         &mut self,
         dst: &mut [u8],
         w: u32,

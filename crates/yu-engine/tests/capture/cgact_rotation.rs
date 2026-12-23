@@ -141,7 +141,7 @@ pub(super) fn soft_cgact_rotation_matches_unicorn_vectors() {
 
 #[test]
 pub(super) fn gpu_cgact_rotation_matches_unicorn_vectors() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     let cases = rotation_cases();
@@ -149,7 +149,7 @@ pub(super) fn gpu_cgact_rotation_matches_unicorn_vectors() {
     let assets = store.resident_assets();
     let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
         store,
-        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
     for (input, angle, expected) in cases {

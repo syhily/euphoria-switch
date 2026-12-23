@@ -32,6 +32,7 @@ pub struct Project {
     pub(crate) resources: Option<PathBuf>,
     pub(crate) overlay: yu_vfs::SharedMem,
     pub(crate) pack_cache: std::sync::Arc<std::sync::Mutex<Option<PackCacheEntry>>>,
+    pub(crate) mount_cache: std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<yu_vfs::Mount>>>>,
 }
 
 pub(crate) struct PackCacheEntry {
@@ -53,7 +54,7 @@ impl Project {
         &self.root
     }
 
-    pub fn aux_root(&self) -> &Path {
+    pub(crate) fn aux_root(&self) -> &Path {
         &self.aux_root
     }
 }

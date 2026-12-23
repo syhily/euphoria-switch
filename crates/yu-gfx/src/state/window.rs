@@ -469,7 +469,7 @@ impl GfxState {
         std::mem::take(&mut self.menu_popup_requests)
     }
 
-    pub fn has_child_menu(&self, id: &[u8]) -> bool {
+    pub(crate) fn has_child_menu(&self, id: &[u8]) -> bool {
         let mut prefix = id.to_vec();
         prefix.push(b'/');
         self.menu

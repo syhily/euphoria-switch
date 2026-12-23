@@ -11,7 +11,6 @@ yu-diag = { path = "../yu-diag" }
 yu-vfs = { path = "../yu-vfs" }
 yu-format = { path = "../yu-format" }
 yu-model = { path = "../yu-model" }
-yu-test-support = { path = "../yu-test-support" }
 
 [lib]
 name = "yu_vm"
@@ -23,10 +22,6 @@ yu-test-support = { path = "../yu-test-support" }
 [[bin]]
 name = "yu-aot"
 path = "src/bin/aot.rs"
-
-[[bin]]
-name = "aot-fixture"
-path = "src/bin/aot_fixture.rs"
 
 [lints]
 workspace = true

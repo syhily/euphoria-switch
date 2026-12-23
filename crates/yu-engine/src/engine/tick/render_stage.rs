@@ -79,32 +79,28 @@ impl Engine {
             }
         }
         let render_started = Instant::now();
-        let (surface, report, screen, rendered_now) = if will_render {
-            let out = self.renderer.render(&frame)?;
-            self.last_render_out = Some(out.clone());
-            (out.0, out.1, out.2, true)
+        let (surface, report, rendered_now) = if will_render {
+            let (surface, report) = self.renderer.render(&frame)?;
+            self.last_render_out = Some((Arc::clone(&surface), Arc::clone(&report)));
+            (surface, report, true)
         } else {
-            (
-                self.last_render_out
-                    .as_ref()
-                    .map(|out| out.0.clone())
-                    .ok_or_else(|| Failure::runtime("no cached render output"))?,
-                self.last_render_out
-                    .as_ref()
-                    .map(|out| Arc::clone(&out.1))
-                    .ok_or_else(|| Failure::runtime("no cached render output"))?,
-                self.last_render_out.as_ref().and_then(|out| out.2),
-                false,
-            )
+            self.last_render_out
+                .as_ref()
+                .map(|(surface, report)| (Arc::clone(surface), Arc::clone(report), false))
+                .ok_or_else(|| Failure::runtime("no cached render output"))?
         };
         if let Some(state) = &self.state {
-            if rendered_now && self.renderer.is_wgpu() {
+            #[cfg(feature = "wgpu-backend")]
+            if rendered_now && matches!(self.renderer, crate::engine::Renderer::Wgpu(_)) {
                 state.borrow().commit_baked(&report.failed_targets);
             } else if !skip_frame {
                 state.borrow().discard_baked();
             }
+            #[cfg(not(feature = "wgpu-backend"))]
+            if !skip_frame {
+                state.borrow().discard_baked();
+            }
         }
-        self.last_screen = screen;
         let render_ms = render_started.elapsed().as_secs_f64() * 1000.0;
         Ok((frame, tick_ms, surface, report, rendered_now, render_ms, drawable))
     }

@@ -192,7 +192,7 @@ impl MacWindow {
         p.x >= b.origin.x && p.x < b.origin.x + b.size.width && p.y >= b.origin.y && p.y < b.origin.y + b.size.height
     }
 
-    pub fn warp_cursor_to_game(&mut self, gx: i64, gy: i64, game_w: u32, game_h: u32) {
+    pub(crate) fn warp_cursor_to_game(&mut self, gx: i64, gy: i64, game_w: u32, game_h: u32) {
         let Some(view) = self.window.contentView() else {
             return;
         };

@@ -164,14 +164,14 @@ pub(super) fn partial_repaint_save_and_soft() {
 
 #[test]
 pub(super) fn partial_repaint_gpu() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     let mut store = glyph_store();
     let (gfx, ids) = partial_repaint(&mut store);
     let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
         store,
-        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
     renderer.render_frame_streaming(&gfx.frame()).unwrap();
@@ -211,14 +211,14 @@ pub(super) fn repaint_crop_soft_and_save() {
 
 #[test]
 pub(super) fn repaint_crop_gpu() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     let mut store = glyph_store();
     let (before, gfx, ids) = repaint_crop(&mut store);
     let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
         store,
-        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
     renderer.render_frame_streaming(&before).unwrap();
@@ -248,14 +248,14 @@ pub(super) fn resident_crop_chain_soft_and_save() {
 
 #[test]
 pub(super) fn resident_crop_chain_gpu() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     let mut store = glyph_store();
     let (gfx, ids) = resident_crop_chain(&mut store);
     let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
         store,
-        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
     renderer.set_defer_snapshots(false);
@@ -270,14 +270,14 @@ pub(super) fn resident_crop_chain_gpu() {
 
 #[test]
 pub(super) fn hidden_resident_crop_releases_gpu_storage_and_can_reappear() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     let mut store = glyph_store();
     let (gfx, ids) = resident_crop_chain(&mut store);
     let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
         store,
-        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
     renderer.set_defer_snapshots(true);

@@ -9,34 +9,40 @@ use yu_vfs::MemSource;
 use crate::texture::fixtures::CountingSource;
 use crate::texture::fixtures::png_2x1;
 use crate::texture::fixtures::png_solid;
+use crate::texture::fixtures::png_solid_size;
 use crate::texture::fixtures::store;
+use crate::texture::fixtures::store_with_tuning;
 
 #[test]
 fn preload_batch_survives_budget_until_next_frame() {
-    let mut store = store(
+    const MB: usize = 1024 * 1024;
+    let mut store = store_with_tuning(
         &[
-            (b"a/img.png", png_solid([1, 2, 3, 255])),
-            (b"b/img.png", png_solid([4, 5, 6, 255])),
+            (b"a/img.png", png_solid_size(512, 512, [1, 2, 3, 255])),
+            (b"b/img.png", png_solid_size(512, 512, [4, 5, 6, 255])),
         ],
         vec![ImageFormat::Png],
+        yu_render::core::RenderTuning {
+            asset_cache_mb: 1,
+            ..yu_render::core::RenderTuning::default()
+        },
     );
-    store.set_budget_bytes(8);
     store.preload_parallel(&[b"a/img".to_vec(), b"b/img".to_vec()]);
     assert_eq!(
         store.resident_bytes(),
-        16,
+        2 * MB,
         "warmup allows temporary over-budget within the frame"
     );
 
     store.begin_frame();
-    assert!(store.resolved_path(b"a/img").is_some());
-    assert!(store.resolved_path(b"b/img").is_some());
-    assert_eq!(store.resident_bytes(), 16);
+    assert!(store.cached(b"a/img"));
+    assert!(store.cached(b"b/img"));
+    assert_eq!(store.resident_bytes(), 2 * MB);
 
     store.begin_frame();
-    assert!(store.resolved_path(b"a/img").is_none());
-    assert_eq!(store.resolved_path(b"b/img"), Some(b"b/img.png".as_slice()));
-    assert_eq!(store.resident_bytes(), 8);
+    assert!(!store.cached(b"a/img"));
+    assert!(store.cached(b"b/img"));
+    assert_eq!(store.resident_bytes(), MB);
 }
 
 #[test]
@@ -63,10 +69,6 @@ fn exact_asset_name_resolves_without_fallback() {
     );
     let tex = store.resolve(b"cgsys/x/tip_s_\x81\x5e").expect("exact");
     assert_eq!(tex.pixel(0, 0), Some([4, 5, 6, 255]));
-    assert_eq!(
-        store.resolved_path(b"cgsys/x/tip_s_\x81\x5e"),
-        Some(b"cgsys/x/tip_s_\x81\x5e.png".as_slice())
-    );
 }
 
 #[test]

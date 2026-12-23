@@ -14,7 +14,7 @@ impl SoundState {
         ));
     }
 
-    pub fn report_arg_type(&mut self, name: &str, value: &Value) {
+    pub(crate) fn report_arg_type(&mut self, name: &str, value: &Value) {
         self.report(error::recoverable(
             code::ARG_TYPE,
             format!("SOUND argument {name} type mismatch: {value:?}"),

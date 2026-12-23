@@ -181,7 +181,7 @@ pub enum Italic {
 
 impl Italic {
     #[must_use]
-    pub fn shear_tan(self) -> f32 {
+    pub(crate) fn shear_tan(self) -> f32 {
         match self {
             Self::None => 0.0,
             Self::Face => 12.0_f32.to_radians().tan(),
@@ -193,7 +193,7 @@ impl Italic {
     }
 
     #[must_use]
-    pub fn quantized(self) -> i16 {
+    pub(crate) fn quantized(self) -> i16 {
         match self {
             Self::None => 0,
             Self::Face => i16::MIN,

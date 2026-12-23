@@ -10,7 +10,9 @@ use crate::core::texture::Entry;
 use crate::core::texture::Texture;
 use crate::core::texture::TextureStore;
 use crate::core::texture::code;
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
 use crate::core::texture::live_asset_keys;
+#[cfg(feature = "backend-wgpu")]
 use crate::core::texture::trim_bounds_of;
 use crate::core::texture::unimplemented;
 
@@ -19,7 +21,8 @@ impl TextureStore {
         self.begin_frame_inner(None);
     }
 
-    pub fn begin_frame_for(&mut self, frame: &yu_gfx::CompositorFrame) {
+    #[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+    pub(crate) fn begin_frame_for(&mut self, frame: &yu_gfx::CompositorFrame) {
         if self.budget_bytes != 0 && self.resident_bytes > self.budget_bytes {
             let live = live_asset_keys(frame);
             self.begin_frame_with_live(&live);
@@ -58,7 +61,8 @@ impl TextureStore {
         Err(diag)
     }
 
-    pub fn trim_bounds(&mut self, key: &[u8], mask: i64) -> Option<(u32, u32, u32, u32)> {
+    #[cfg(feature = "backend-wgpu")]
+    pub(crate) fn trim_bounds(&mut self, key: &[u8], mask: i64) -> Option<(u32, u32, u32, u32)> {
         if let Some(hit) = self.trim_bounds.get(key).and_then(|by_mask| by_mask.get(&mask)) {
             return *hit;
         }
@@ -131,13 +135,7 @@ impl TextureStore {
         let Some(pixels) = self.resident_assets.shared(key) else {
             return false;
         };
-        self.insert_cached(
-            std::rc::Rc::from(key),
-            Cached {
-                resolved: None,
-                result: Ok(pixels),
-            },
-        );
+        self.insert_cached(std::rc::Rc::from(key), Cached { result: Ok(pixels) });
         true
     }
 

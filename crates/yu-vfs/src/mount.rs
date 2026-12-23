@@ -47,18 +47,6 @@ impl Mount {
         let key = LookupKey::new(raw)?;
         DataSource::open(self, &key)
     }
-
-    pub fn exists_path(&self, raw: &[u8]) -> bool {
-        match LookupKey::new(raw) {
-            Ok(key) => DataSource::exists(self, &key),
-            Err(_) => false,
-        }
-    }
-
-    pub fn list_path(&self, raw: &[u8]) -> Result<Vec<Entry>, Diag> {
-        let key = LookupKey::new(raw)?;
-        DataSource::list(self, &key)
-    }
 }
 
 impl DataSource for Mount {

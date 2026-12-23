@@ -32,7 +32,7 @@ pub struct YpfProfile {
 }
 
 impl YpfProfile {
-    pub fn meta_len(self) -> usize {
+    pub(crate) fn meta_len(self) -> usize {
         ENTRY_META_LEN
     }
 

@@ -7,7 +7,13 @@ fn repressed_held_button_resets_counter_to_one() {
     let mut tl = InputTimeline::new();
     tl.set(0, InputFrame::new(["MOUSE_L"]));
     tl.set(1, InputFrame::new(["MOUSE_L"]));
-    tl.set(2, InputFrame::new(["MOUSE_L"]).with_repressed("MOUSE_L"));
+    tl.set(
+        2,
+        InputFrame {
+            repressed: ["MOUSE_L".to_string()].into_iter().collect(),
+            ..InputFrame::new(["MOUSE_L"])
+        },
+    );
 
     let mut st = InputState::new();
     st.advance(0, &tl);

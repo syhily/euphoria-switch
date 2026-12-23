@@ -12,11 +12,11 @@ use crate::wgpu::textures::RenderTarget;
 use crate::wgpu::textures::targets::TargetSet;
 
 impl TargetSet {
-    pub fn defer_enabled(&self) -> bool {
+    pub(crate) fn defer_enabled(&self) -> bool {
         self.defer_enabled
     }
 
-    pub fn set_defer_enabled(&mut self, enabled: bool) {
+    pub(crate) fn set_defer_enabled(&mut self, enabled: bool) {
         self.defer_enabled = enabled;
     }
 
@@ -55,7 +55,7 @@ impl TargetSet {
         self.scale.as_ref()
     }
 
-    pub fn offscreen(&self, id: &LayerId) -> Option<&RenderTarget> {
+    pub(crate) fn offscreen(&self, id: &LayerId) -> Option<&RenderTarget> {
         self.offscreen.get(id)
     }
 
@@ -63,7 +63,7 @@ impl TargetSet {
         self.snapshots.get(&id)
     }
 
-    pub fn snapshot_content(&self, id: CopyId) -> Option<&Content> {
+    pub(crate) fn snapshot_content(&self, id: CopyId) -> Option<&Content> {
         self.snapshot_contents.get(&id)
     }
 
@@ -98,13 +98,13 @@ impl TargetSet {
         self.snapshots.clone()
     }
 
-    pub fn set_snapshot(&mut self, id: CopyId, tex: std::rc::Rc<TexRef>) {
+    pub(crate) fn set_snapshot(&mut self, id: CopyId, tex: std::rc::Rc<TexRef>) {
         self.snapshot_rev = self.snapshot_rev.wrapping_add(1);
         self.snapshots.insert(id, tex);
         self.snapshot_contents.remove(&id);
     }
 
-    pub fn prune_snapshots(
+    pub(crate) fn prune_snapshots(
         &mut self,
         live: &std::collections::BTreeSet<CopyId>,
         pipelines: &mut crate::wgpu::pipelines::PipelineCache,
@@ -129,7 +129,7 @@ impl TargetSet {
         self.snapshot_surfaces.retain(|id, _| live.contains(id));
     }
 
-    pub fn clear_snapshots(&mut self, pipelines: &mut crate::wgpu::pipelines::PipelineCache) -> usize {
+    pub(crate) fn clear_snapshots(&mut self, pipelines: &mut crate::wgpu::pipelines::PipelineCache) -> usize {
         self.snapshot_rev = self.snapshot_rev.wrapping_add(1);
         let removed = self.snapshots.len() + self.snapshot_contents.len() + self.deferred.len();
         for (_, target) in std::mem::take(&mut self.snapshots) {
@@ -141,7 +141,7 @@ impl TargetSet {
         removed
     }
 
-    pub fn prune_offscreen(
+    pub(crate) fn prune_offscreen(
         &mut self,
         live: &std::collections::BTreeSet<LayerId>,
         pipelines: &mut crate::wgpu::pipelines::PipelineCache,
@@ -159,7 +159,7 @@ impl TargetSet {
         }
     }
 
-    pub fn clear_offscreen(&mut self, pipelines: &mut crate::wgpu::pipelines::PipelineCache) -> usize {
+    pub(crate) fn clear_offscreen(&mut self, pipelines: &mut crate::wgpu::pipelines::PipelineCache) -> usize {
         let removed = self.offscreen.len();
         for (_, target) in std::mem::take(&mut self.offscreen) {
             pipelines.forget_texture(target.id);

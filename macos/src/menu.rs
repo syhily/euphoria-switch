@@ -131,7 +131,7 @@ fn build_menu_items(
 }
 
 impl MacWindow {
-    pub fn show_engine_menu(
+    pub(crate) fn show_engine_menu(
         &mut self,
         root_id: &[u8],
         items: &[yu_gfx::MenuItemInfo],
@@ -158,7 +158,7 @@ impl MacWindow {
         self.take_tray_menu_codes().into_iter().next()
     }
 
-    pub fn sync_tray(
+    pub(crate) fn sync_tray(
         &mut self,
         enabled: bool,
         tooltip: &str,

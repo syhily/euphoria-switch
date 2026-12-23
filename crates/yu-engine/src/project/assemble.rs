@@ -126,6 +126,7 @@ impl Project {
             resources,
             overlay,
             pack_cache: std::sync::Arc::new(std::sync::Mutex::new(None)),
+            mount_cache: std::sync::Arc::new(std::sync::Mutex::new(None)),
         })
     }
 }

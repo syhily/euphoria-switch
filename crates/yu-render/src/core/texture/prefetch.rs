@@ -1,7 +1,6 @@
 use rustc_hash::FxHashSet;
 use yu_vfs::DataSource;
 
-use crate::core::texture::CacheKey;
 use crate::core::texture::Cached;
 use crate::core::texture::PREFETCH_MAX_PENDING;
 use crate::core::texture::PREFETCH_WORKER_THREADS;
@@ -54,14 +53,7 @@ impl TextureStore {
                             }
                             Err(_) => PrefetchOutcome::ReadFailed,
                         };
-                        if done_tx
-                            .send(PrefetchDone {
-                                key: job.key,
-                                resolved: job.resolved,
-                                outcome,
-                            })
-                            .is_err()
-                        {
+                        if done_tx.send(PrefetchDone { key: job.key, outcome }).is_err() {
                             break;
                         }
                     }
@@ -82,30 +74,6 @@ impl TextureStore {
     #[must_use]
     pub fn prefetch_enabled(&self) -> bool {
         self.prefetch.is_some()
-    }
-
-    pub fn set_prefetch_enabled(&mut self, enabled: bool) {
-        if enabled == self.prefetch.is_some() {
-            return;
-        }
-        if enabled {
-            match Self::spawn_prefetch_worker(std::sync::Arc::clone(&self.source), self.tuning) {
-                Ok(worker) => self.prefetch = Some(worker),
-                Err(err) => log::warn!(
-                    target: "yu-render",
-                    "[asset] prefetch worker failed to start; staying fully synchronous: {err}"
-                ),
-            }
-        } else {
-            self.prefetch = None;
-            self.prefetch_pool.clear();
-            self.prefetch_bytes = 0;
-        }
-    }
-
-    pub fn set_prefetch_budget_bytes(&mut self, bytes: usize) {
-        self.prefetch_budget_bytes = bytes;
-        self.evict_prefetch();
     }
 
     #[must_use]
@@ -158,7 +126,7 @@ impl TextureStore {
             if worker.pending.len() >= PREFETCH_MAX_PENDING {
                 break;
             }
-            let (resolved, lookup) = match self.resolve_lookup(key) {
+            let lookup = match self.resolve_lookup(key) {
                 Ok(value) => value,
                 Err(_) => continue,
             };
@@ -173,7 +141,6 @@ impl TextureStore {
             let sent = worker.jobs[idx]
                 .send(PrefetchJob {
                     key: key.clone(),
-                    resolved,
                     lookup,
                 })
                 .is_ok();
@@ -216,7 +183,6 @@ impl TextureStore {
                     self.prefetch_clock = self.prefetch_clock.wrapping_add(1);
                     let entry = Prefetched {
                         tex: std::rc::Rc::new(texture),
-                        resolved: result.resolved,
                         used: self.prefetch_clock,
                         alpha_channel,
                     };
@@ -277,15 +243,8 @@ impl TextureStore {
         self.prefetch_bytes = self.prefetch_bytes.saturating_sub(entry.tex.rgba.len());
         self.decoded += 1;
         self.prefetch_hits += 1;
-        let resolved: CacheKey = std::rc::Rc::from(entry.resolved.as_slice());
         self.set_alpha_channel(key, entry.alpha_channel);
-        self.insert_cached(
-            std::rc::Rc::from(key),
-            Cached {
-                resolved: Some(resolved),
-                result: Ok(entry.tex),
-            },
-        );
+        self.insert_cached(std::rc::Rc::from(key), Cached { result: Ok(entry.tex) });
         true
     }
 }

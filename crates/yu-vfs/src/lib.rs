@@ -51,6 +51,36 @@ pub trait DataSource: Send + Sync {
     fn source_name(&self) -> &str;
 }
 
+impl<T: DataSource + ?Sized> DataSource for std::sync::Arc<T> {
+    fn open(&self, path: &LookupKey) -> Result<Vec<u8>, Diag> {
+        (**self).open(path)
+    }
+
+    fn open_prefix(&self, path: &LookupKey, max: usize) -> Result<Vec<u8>, Diag> {
+        (**self).open_prefix(path, max)
+    }
+
+    fn open_range(&self, path: &LookupKey, offset: u64, len: usize) -> Result<Vec<u8>, Diag> {
+        (**self).open_range(path, offset, len)
+    }
+
+    fn file_len(&self, path: &LookupKey) -> Option<u64> {
+        (**self).file_len(path)
+    }
+
+    fn exists(&self, path: &LookupKey) -> bool {
+        (**self).exists(path)
+    }
+
+    fn list(&self, path: &LookupKey) -> Result<Vec<Entry>, Diag> {
+        (**self).list(path)
+    }
+
+    fn source_name(&self) -> &str {
+        (**self).source_name()
+    }
+}
+
 pub fn missing(path: &LookupKey, source: &str) -> Diag {
     Diag::recoverable(code::vfs::MISSING, Boundary::Data)
         .at_data(path.as_bytes().to_vec(), 0)

@@ -1,4 +1,4 @@
-pub fn load_entry_module(
+pub(crate) fn load_entry_module(
     device: &wgpu::Device,
     dir: &std::path::Path,
     label: &str,

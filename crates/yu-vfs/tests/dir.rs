@@ -38,7 +38,7 @@ fn indexes_ascii_tree_and_folds_case() {
     let root_list = src.list(&LookupKey::root()).unwrap();
     let names: Vec<&[u8]> = root_list.iter().map(|e| e.name.as_slice()).collect();
     assert_eq!(names, vec![b"cg".as_slice(), b"root.txt"]);
-    assert_eq!(src.skipped_count(), 0);
+    assert_eq!(src.skipped().len(), 0);
 
     fs::remove_dir_all(&root).ok();
 }
@@ -56,7 +56,7 @@ fn non_ascii_names_are_folded_to_codec_bytes() {
         let raw = [0x93, 0xfa, 0x96, 0x7b, 0x8c, 0xea, 0x2e, 0x74, 0x78, 0x74];
         let key = LookupKey::new(&raw).unwrap();
         assert_eq!(src.open(&key).unwrap(), b"j");
-        assert_eq!(src.skipped_count(), 0);
+        assert_eq!(src.skipped().len(), 0);
     }
     fs::remove_dir_all(&root).ok();
 }

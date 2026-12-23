@@ -42,26 +42,6 @@ impl GfxState {
         }
     }
 
-    #[must_use]
-    pub fn layer_snapshot(&self) -> Vec<(String, i64, i16, bool, f64, f64)> {
-        let mut out: Vec<(String, i64, i16, bool, f64, f64)> = self
-            .nodes
-            .values()
-            .map(|n| {
-                (
-                    n.layer.id.display(),
-                    n.layer.z,
-                    n.layer.alpha,
-                    n.layer.visible,
-                    n.layer.transform.x,
-                    n.layer.transform.y,
-                )
-            })
-            .collect();
-        out.sort_by(|a, b| a.0.cmp(&b.0));
-        out
-    }
-
     pub fn layer_surface_size(&self, id: &LayerId) -> Option<SizeU32> {
         let layer = &self.nodes.get(id)?.layer;
         if layer.is_group() {

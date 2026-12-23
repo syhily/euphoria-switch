@@ -3,12 +3,6 @@ use yu_model::event::CapturedImage;
 const DESCRIPTOR_LEN: usize = 0x600;
 const WH_OFFSET: usize = 0x78;
 
-pub fn swap_rb(pixels: &[u8]) -> Vec<u8> {
-    let mut out = pixels.to_vec();
-    swap_rb_in_place(&mut out);
-    out
-}
-
 fn swap_rb_in_place(pixels: &mut [u8]) {
     for px in pixels.as_chunks_mut::<4>().0 {
         px.swap(0, 2);

@@ -1,8 +1,8 @@
-use yu_engine::CompositorFrame;
-use yu_engine::LayerId;
-use yu_engine::LayerStatus;
-use yu_engine::RectI;
-use yu_engine::SizeU32;
+use yu_gfx::CompositorFrame;
+use yu_gfx::LayerId;
+use yu_gfx::LayerStatus;
+use yu_gfx::RectI;
+use yu_gfx::SizeU32;
 use yu_model::input::InputSettings;
 
 use crate::pointer::CursorInput;

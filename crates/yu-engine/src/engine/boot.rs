@@ -12,12 +12,10 @@ use yu_gfx::TextureRef;
 use yu_gfx::TextureSampler;
 use yu_gfx::Viewport;
 use yu_render::core::TextureStore;
-use yu_render::wgpu::DeviceOptions;
 use yu_save::SaveHost;
 use yu_sound::SoundState;
 use yu_vm::Vm;
 
-use crate::engine::EngineOptions;
 use crate::host_paths::HostPathOverrides;
 use crate::host_paths::PlatformHome as HostPlatformHome;
 
@@ -68,14 +66,6 @@ impl TextureSampler for StoreSampler {
 
     fn sample(&mut self, texture: &TextureRef, x: i64, y: i64) -> Option<[u8; 4]> {
         self.resolve_pixel(texture, x, y)
-    }
-}
-
-pub(super) fn device_options(opts: &EngineOptions) -> DeviceOptions {
-    DeviceOptions {
-        backends: opts.gpu_backend.backends(),
-        adapter_name: None,
-        ..DeviceOptions::default()
     }
 }
 

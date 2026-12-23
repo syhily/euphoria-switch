@@ -57,11 +57,11 @@ impl TextureCache {
         }
     }
 
-    pub fn cached_textures(&self) -> usize {
+    pub(crate) fn cached_textures(&self) -> usize {
         self.textures.len()
     }
 
-    pub fn release_evicted(
+    pub(crate) fn release_evicted(
         &mut self,
         keys: &[Vec<u8>],
         pipelines: &mut crate::wgpu::pipelines::PipelineCache,
@@ -101,7 +101,7 @@ impl TextureCache {
         self.asset_ids.get(key).map(|(id, _)| *id)
     }
 
-    pub fn asset_key_for_id(&self, id: u64) -> Option<&[u8]> {
+    pub(crate) fn asset_key_for_id(&self, id: u64) -> Option<&[u8]> {
         self.asset_keys.get(&id).map(Vec::as_slice)
     }
 
@@ -234,22 +234,11 @@ impl TextureCache {
         self.solid_id == Some(id) || self.asset_texture_ids.contains(&id)
     }
 
-    pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
+    pub(crate) fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
         out.extend(self.textures.keys().copied());
         for entry in self.frozen_assets.values() {
             if let Some(tex) = entry.texture.upgrade() {
                 out.insert(tex.id);
-            }
-        }
-    }
-
-    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
-        for tex in self.textures.values() {
-            visit(tex.id, tex.bytes());
-        }
-        for entry in self.frozen_assets.values() {
-            if let Some(tex) = entry.texture.upgrade() {
-                visit(tex.id, tex.bytes());
             }
         }
     }
@@ -264,7 +253,7 @@ impl TextureCache {
         }
     }
 
-    pub fn clear_transient(&mut self, pipelines: &mut PipelineCache) {
+    pub(crate) fn clear_transient(&mut self, pipelines: &mut PipelineCache) {
         self.solid_fills.clear();
         for (key, entry) in std::mem::take(&mut self.frozen_assets) {
             self.frozen_lru.remove(&(entry.used, key));

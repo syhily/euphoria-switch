@@ -21,15 +21,6 @@ impl PlatformHome {
         let documents = home.as_ref().map(|h| h.join(DOCUMENTS_DIR));
         Self { home, documents }
     }
-
-    pub fn explicit(home: impl Into<PathBuf>) -> Self {
-        let home = home.into();
-        let documents = home.join(DOCUMENTS_DIR);
-        Self {
-            home: Some(home),
-            documents: Some(documents),
-        }
-    }
 }
 
 const DOCUMENTS_DIR: &str = "Documents";
@@ -65,23 +56,18 @@ fn script_dir(path: &Path) -> Vec<u8> {
 }
 
 fn script_text_bytes(text: &str) -> Vec<u8> {
-    use yu_format::codec;
+    yu_format::codec::encode_lossy(text)
+}
 
-    if let Ok(bytes) = codec::encode(text, b"host-path") {
-        return bytes;
-    }
-    let mut out = Vec::with_capacity(text.len());
-    for ch in text.chars() {
-        match codec::encode_char(ch) {
-            Some(code) if code <= 0xff => out.push(code as u8),
-            Some(code) => {
-                out.push((code & 0xff) as u8);
-                out.push((code >> 8) as u8);
-            }
-            None => out.push(b'?'),
+impl HostPathOverrides {
+    pub fn for_game(data_root: &Path, save_root: &Path) -> Self {
+        Self {
+            system_path: Some(data_root.to_path_buf()),
+            appdata_path: Some(save_root.to_path_buf()),
+            personal_path: Some(data_root.to_path_buf()),
+            project_path: None,
         }
     }
-    out
 }
 
 pub fn resolve_system_root(save_root: &Path, overrides: &HostPathOverrides) -> PathBuf {

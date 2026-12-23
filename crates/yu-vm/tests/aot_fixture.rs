@@ -29,11 +29,7 @@ impl Drop for TempDir {
 #[test]
 fn generated_fixture_boots_and_loads_script() {
     let root = TempDir::fresh();
-    let status = std::process::Command::new(env!("CARGO_BIN_EXE_aot-fixture"))
-        .arg(&root.0)
-        .status()
-        .expect("run aot-fixture");
-    assert!(status.success(), "aot-fixture exited with {status}");
+    yu_test_support::synthetic::write_aot_fixture(&root.0).expect("write fixture");
 
     let source = DirSource::open(&root.0).expect("open fixture dir");
     let cfg = BootConfig {

@@ -194,7 +194,7 @@ pub(super) fn filled_group_copy_soft_and_save() {
 
 #[test]
 pub(super) fn filled_group_copy_gpu() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     for kind in ["COPY", "COPY2"] {
@@ -202,7 +202,7 @@ pub(super) fn filled_group_copy_gpu() {
             let (frame, versions) = frozen_group_versions(kind, visible);
             let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
                 glyph_store(),
-                yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+                crate::test_gpu_context().expect("gpu adapter available"),
             )
             .unwrap();
             renderer.set_defer_snapshots(false);

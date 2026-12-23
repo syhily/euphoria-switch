@@ -61,7 +61,7 @@ impl Content {
         }
     }
 
-    pub fn is_identity(&self) -> bool {
+    pub(crate) fn is_identity(&self) -> bool {
         self.uv == [0.0, 0.0, 1.0, 1.0] && self.width == self.tex.width && self.height == self.tex.height
     }
 }

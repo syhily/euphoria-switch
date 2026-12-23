@@ -162,11 +162,11 @@ pub fn parse_chains(raw: &str) -> Result<Vec<RouteLine>> {
 }
 
 impl RouteNode {
-    pub fn is_full_scene(&self) -> bool {
+    pub(crate) fn is_full_scene(&self) -> bool {
         self.ranges.len() == 1 && self.ranges[0] == FULL_SCENE_RANGE
     }
 
-    pub fn scope_label(&self) -> String {
+    pub(crate) fn scope_label(&self) -> String {
         if self.is_full_scene() {
             return format!("s{}", self.sid);
         }

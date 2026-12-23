@@ -88,7 +88,7 @@ impl Scheduler {
         self.frame
     }
 
-    pub fn text_waiting(&self) -> bool {
+    pub(crate) fn text_waiting(&self) -> bool {
         self.nodes.iter().any(|n| n.text_rest)
     }
 

@@ -50,10 +50,6 @@ impl Engine {
         }
     }
 
-    pub fn resume(&mut self) {
-        self.set_host_suspended(false);
-    }
-
     #[must_use]
     pub fn is_suspended(&self) -> bool {
         self.suspended
@@ -87,16 +83,6 @@ impl Engine {
         self.vm.as_ref().map_or_default(|vm| vm.script_errors().to_vec())
     }
 
-    pub fn take_diags(&mut self) -> Vec<yu_diag::Diag> {
-        self.vm.as_mut().map_or_default(|vm| vm.take_diags())
-    }
-
-    pub fn set_registry_host(&mut self, host: Box<dyn yu_model::event::RegistryHost>) {
-        if let Some(vm) = self.vm.as_mut() {
-            vm.set_registry_host(host);
-        }
-    }
-
     pub fn request_window_close(&mut self) {
         if let Some(vm) = self.vm.as_mut() {
             vm.request_window_close();
@@ -107,10 +93,6 @@ impl Engine {
         if let Some(vm) = self.vm.as_mut() {
             vm.request_window_minimize();
         }
-    }
-
-    pub fn menu_code(&self) -> i64 {
-        self.vm.as_ref().map_or(0, |vm| vm.menu_code_value())
     }
 
     pub fn set_menu_code(&mut self, code: i64) {
@@ -171,10 +153,6 @@ impl Engine {
 
     pub fn main_window_state(&self) -> Option<yu_gfx::WindowState> {
         self.state.as_ref().and_then(|s| s.borrow().windows.get(&0).cloned())
-    }
-
-    pub fn script_windows_rev(&self) -> u64 {
-        self.state.as_ref().map_or(0, |s| s.borrow().script_windows_rev())
     }
 
     pub fn tray_state(&self) -> Option<yu_gfx::TrayState> {
@@ -269,6 +247,7 @@ impl Engine {
         self.capture_bridge = capture_bridge;
         if let Some(bridge) = self.capture_bridge.as_mut() {
             match &self.renderer {
+                #[cfg(feature = "wgpu-backend")]
                 Renderer::Wgpu(renderer) => {
                     bridge.set_source(renderer.snapshot_source());
                     bridge.set_eager(false);

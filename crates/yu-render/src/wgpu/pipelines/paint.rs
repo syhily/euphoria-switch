@@ -11,7 +11,7 @@ use crate::wgpu::pipelines::layout::vertex_state;
 pub(super) const MAX_PAINT_GROUPS: usize = 512;
 
 impl PipelineCache {
-    pub fn ensure_paint_pipeline(&mut self, ctx: &GpuContext, alpha_only: bool) -> Result<(), Diag> {
+    pub(crate) fn ensure_paint_pipeline(&mut self, ctx: &GpuContext, alpha_only: bool) -> Result<(), Diag> {
         let index = usize::from(alpha_only);
         if self.paint_pipelines[index].is_some() {
             return Ok(());
@@ -52,11 +52,16 @@ impl PipelineCache {
         Ok(())
     }
 
-    pub fn paint_pipeline(&self, alpha_only: bool) -> Option<&wgpu::RenderPipeline> {
+    pub(crate) fn paint_pipeline(&self, alpha_only: bool) -> Option<&wgpu::RenderPipeline> {
         self.paint_pipelines[usize::from(alpha_only)].as_ref()
     }
 
-    pub fn ensure_paint_bind_group(&mut self, ctx: &GpuContext, alpha_only: bool, color: [f32; 4]) -> Result<(), Diag> {
+    pub(crate) fn ensure_paint_bind_group(
+        &mut self,
+        ctx: &GpuContext,
+        alpha_only: bool,
+        color: [f32; 4],
+    ) -> Result<(), Diag> {
         let key = (alpha_only, color.map(f32::to_bits));
         if self.paint_groups.contains_key(&key) {
             return Ok(());
@@ -85,11 +90,11 @@ impl PipelineCache {
         Ok(())
     }
 
-    pub fn paint_bind_group(&self, alpha_only: bool, color: [u32; 4]) -> Option<&wgpu::BindGroup> {
+    pub(crate) fn paint_bind_group(&self, alpha_only: bool, color: [u32; 4]) -> Option<&wgpu::BindGroup> {
         self.paint_groups.get(&(alpha_only, color))
     }
 
-    pub fn ensure_bind_group(
+    pub(crate) fn ensure_bind_group(
         &mut self,
         ctx: &GpuContext,
         texture_id: u64,

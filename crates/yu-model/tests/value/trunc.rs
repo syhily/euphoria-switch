@@ -136,7 +136,7 @@ fn compact_storage_round_trips_and_borrowed_strings_match_values() {
     store
         .restore_elements(floats, vec![Value::Float(1.25), Value::Float(2.5)])
         .unwrap();
-    assert_eq!(store.slot(floats).unwrap().first_value(), Some(Value::Float(1.25)));
+    assert_eq!(Some(store.read(floats, &[0]).unwrap()), Some(Value::Float(1.25)));
 }
 
 #[test]

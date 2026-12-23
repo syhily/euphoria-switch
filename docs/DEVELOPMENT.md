@@ -117,16 +117,17 @@ Normal and target dependencies between workspace `yu-*` crates are acyclic (dev-
 | 0 | `yu-diag` (`Diag` records; none), `yu-shader` (GLSL generation and libuam bindings; none) |
 | 1 | `yu-font` (`yu-diag`), `yu-format` (`yu-diag`) |
 | 2 | `yu-model` (`yu-diag`, `yu-format`), `yu-vfs` (`yu-diag`, `yu-format`) |
-| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`; Horizon `save` commit via libnx FFI in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-model`), `yu-test-support` (`yu-format`, `yu-model`, `yu-vfs`; owns `aot-fixture` bin), `yu-translate` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bins `yu-translate`, `yu-yusub`) |
+| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`; Horizon `save` commit via libnx FFI in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-format`, `yu-model`), `yu-test-support` (`yu-format`, `yu-model`, `yu-vfs`; owns `aot-fixture` bin), `yu-translate` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bins `yu-translate`, `yu-yusub`) |
 | 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bin `yu-aot`) |
-| 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-soft,backend-wgpu`, `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`) |
-| 6 | `yu-host` (`yu-engine`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-sound`; platform-neutral helpers) |
+| 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-soft` plus `backend-wgpu` via feature `wgpu-backend`, `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`) |
+| 6 | `yu-host` (`yu-engine`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-soft` plus `backend-wgpu` via feature `wgpu-backend`, `yu-sound`, `yu-vfs`; platform-neutral helpers) |
 | 7 | `yu-devtools` (`yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`; `yu-unpack` in `yu_devtools::unpack`) |
 
 The Switch package `euphoria-switch` is its own single-member workspace in `switch/` (own `Cargo.lock`;
-`[patch.crates-io]` points `libc` to `syhily/rust-libc` branch `switch`). It depends on `yu-engine`,
-`yu-format`, `yu-gfx`, `yu-host`, `yu-render` (`backend-soft` only, no `wgpu`), `yu-save`, `yu-sound`, and
-`yu-vm`. Pure logic (`display_flow`, `dialogs`, `app_flow`, `gamepad`, `dk_present::{dksh,geometry}`, and
+`[patch.crates-io]` points `libc` to `syhily/rust-libc` branch `switch`). It depends on `yu-engine` and
+`yu-host` with `default-features = false` (no `wgpu-backend`), `yu-format`, `yu-gfx`, `yu-render`
+(`backend-soft` only, no `wgpu`), `yu-save`, `yu-sound`, and `yu-vm`. Pure logic (`display_flow`,
+`dialogs`, `app_flow`, `gamepad`, `dk_present::{dksh,geometry}`, and
 `horizon::{focus,pad,touch,swkbd,swkbd_abi}` types) compiles on hosts; libnx FFI (`horizon` `platform`
 modules, `InputDevices::new`, `dk_present::{gpu,ffi}`) is gated on `cfg(target_os = "horizon")`.
 

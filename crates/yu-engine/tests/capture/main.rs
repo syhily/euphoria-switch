@@ -32,4 +32,6 @@ pub(crate) use support::FakeSource;
 pub(crate) use support::ScreenSource;
 pub(crate) use support::arg;
 pub(crate) use support::call;
+pub(crate) use support::gpu_adapter_available;
 pub(crate) use support::screen_copy_table;
+pub(crate) use support::test_gpu_context;

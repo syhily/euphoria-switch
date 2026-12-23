@@ -15,12 +15,14 @@ impl Engine {
         if files.is_empty() {
             return Ok(());
         }
-        let source = self.project.open_source().map_err(|error| error.to_string())?;
+        let source = self.project.shared_mount().map_err(|error| error.to_string())?;
         let probe_opus = false;
         let handle = std::thread::Builder::new()
             .name("yu-sound-prewarm".to_string())
             .spawn(move || {
-                let mut worker = SoundState::new(Box::new(VfsSoundLoader { source }));
+                let mut worker = SoundState::new(Box::new(VfsSoundLoader {
+                    source: Box::new(source),
+                }));
                 worker.set_probe_opus(probe_opus);
                 for file in files {
                     let Some(prewarmed) = worker.prewarm_file(&file) else {

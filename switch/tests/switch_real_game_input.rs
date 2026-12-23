@@ -35,7 +35,6 @@ impl TestRig {
         let engine = yu_host::create_engine_configured(
             &game,
             &save_root,
-            None,
             yu_engine::host_clock::local_now(),
             &yu_host::EngineFactoryConfig {
                 prefer_cpu: true,

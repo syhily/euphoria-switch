@@ -18,12 +18,12 @@ pub(crate) fn try_test_renderer() -> Option<WgpuRenderer> {
 }
 
 pub(crate) fn try_test_renderer_with(textures: TextureStore) -> Option<WgpuRenderer> {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::support::gpu_adapter_available() {
         return None;
     }
     WgpuRenderer::new_with_context(
         textures,
-        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        crate::support::test_gpu_context().expect("gpu adapter available"),
     )
     .ok()
 }
@@ -48,4 +48,19 @@ pub(crate) fn copy(id: u64) -> Pass {
             status: OpStatus::Executable,
         })],
     }
+}
+
+pub(crate) fn test_gpu_context() -> Option<yu_render::wgpu::GpuContext> {
+    static CONTEXT: std::sync::OnceLock<Option<yu_render::wgpu::GpuContext>> = std::sync::OnceLock::new();
+    let ctx = CONTEXT
+        .get_or_init(|| yu_render::wgpu::GpuContext::new(&yu_render::wgpu::DeviceOptions::default()).ok())
+        .clone();
+    if ctx.is_none() && std::env::var_os("YU_REQUIRE_GPU").is_some_and(|v| v == "1") {
+        panic!("YU_REQUIRE_GPU=1 but no wgpu adapter is available for tests");
+    }
+    ctx
+}
+
+pub(crate) fn gpu_adapter_available() -> bool {
+    test_gpu_context().is_some()
 }

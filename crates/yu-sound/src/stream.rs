@@ -151,7 +151,7 @@ impl Stream {
         self.total_ms
     }
 
-    pub fn take_error(&mut self) -> Option<Diag> {
+    pub(crate) fn take_error(&mut self) -> Option<Diag> {
         self.error.take()
     }
 }

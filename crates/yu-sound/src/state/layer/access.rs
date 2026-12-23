@@ -41,7 +41,7 @@ impl Layer {
         layer
     }
 
-    pub fn is_container(&self) -> bool {
+    pub(crate) fn is_container(&self) -> bool {
         self.container
     }
 

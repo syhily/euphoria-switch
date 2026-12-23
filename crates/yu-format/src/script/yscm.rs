@@ -91,7 +91,7 @@ impl CommandTable {
     }
 
     #[must_use]
-    pub fn name_of(&self, index: u16) -> Option<&str> {
+    pub(crate) fn name_of(&self, index: u16) -> Option<&str> {
         self.commands.get(usize::from(index)).map(|c| c.name.as_ref())
     }
 

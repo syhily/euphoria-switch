@@ -1,15 +1,11 @@
 use std::fs;
-use std::io::Read;
 use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
 
-use flate2::read::ZlibDecoder;
-use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
-use yu_engine::engine::EngineOptions;
-use yu_engine::engine::FontChoice;
-use yu_engine::project::Project;
+use yu_host::create::EmbeddedEngineSpec;
+use yu_host::create::decompress_z;
 use yu_render::wgpu::DeviceOptions;
 use yu_render::wgpu::GpuContext;
 
@@ -395,18 +391,6 @@ fn handle_engine_dialogs(window: &MacWindow, engine: &mut Engine) {
     }
 }
 
-fn decompress_z(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    let mut dec = ZlibDecoder::new(bytes);
-    let mut out = Vec::new();
-    dec.read_to_end(&mut out)
-        .map_err(|e| format!("zlib decompress failed: {e}"))?;
-    Ok(out)
-}
-
-pub fn embedded_font_bytes() -> Result<Vec<Arc<Vec<u8>>>, String> {
-    FONTS_Z.iter().map(|&range| pack_z(range).map(Arc::new)).collect()
-}
-
 pub fn install_builtin_cursors(window: &mut MacWindow) {
     let normal = pack_z(POINTER_NORMAL_Z).ok();
     let click = pack_z(POINTER_CLICK_Z).ok();
@@ -416,81 +400,37 @@ pub fn install_builtin_cursors(window: &mut MacWindow) {
     window.install_builtin_cursors(normal.as_deref(), click.as_deref());
 }
 
+fn embedded_font_bytes() -> Result<Vec<Arc<Vec<u8>>>, String> {
+    FONTS_Z.iter().map(|&range| pack_z(range).map(Arc::new)).collect()
+}
+
 pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, String> {
-    let project = Project::discover(&dirs.data_root, None).map_err(|error| format!("project discover: {error}"))?;
-
-    for (rel, range) in ASSETS {
-        let bytes = pack_z(*range)?;
-        let key = rel.replace('/', "\\");
-        project
-            .overlay()
-            .insert(key.as_bytes(), bytes)
-            .map_err(|d| format!("overlay insert {rel} failed: {d}"))?;
-    }
-
-    let fonts = embedded_font_bytes()?;
-    if fonts.len() != 3 {
-        return Err(format!("expected 3 embedded fonts, decoded {}", fonts.len()));
-    }
-
+    let assets = ASSETS
+        .iter()
+        .map(|(rel, range)| Ok(((*rel).to_string(), pack_z(*range)?)))
+        .collect::<Result<Vec<_>, String>>()?;
     let yusub = match YUSUB_Z {
         Some(range) => Some(pack_z(range)?),
         None => None,
     };
-    let font = FontChoice::HostFont(0);
-
-    let subtitle_files: Vec<(Vec<u8>, Vec<u8>)> = SUBTITLES
+    let subtitles = SUBTITLES
         .iter()
-        .map(|(rel, range)| {
-            let name = rel.as_bytes().to_vec();
-            Ok((name, pack_z(*range)?))
-        })
+        .map(|(rel, range)| Ok((rel.as_bytes().to_vec(), pack_z(*range)?)))
         .collect::<Result<Vec<_>, String>>()?;
-    let subtitle_refs: Vec<(&[u8], &[u8])> = subtitle_files
-        .iter()
-        .map(|(n, b)| (n.as_slice(), b.as_slice()))
-        .collect();
-    let subtitle_store = yu_engine::subtitles::SubtitleStore::from_files(subtitle_refs);
-    if let Some(store) = &subtitle_store {
-        log::info!(
-            "[subtitles] loaded {} embedded subtitle tracks",
-            store.track_names().len()
-        );
-    }
-
-    let sys_root = dirs.data_root.clone();
-    let mut tuning = yu_render::core::RenderTuning {
-        prefetch: true,
-        prefetch_mb: 192,
-        asset_cache_mb: 384,
-        snapshot_defer: true,
-        ..Default::default()
-    };
-    tuning.font_fallback = true;
-
-    let options = EngineOptions {
-        backend: Backend::Wgpu,
-        gpu_backend: yu_render::wgpu::GpuBackend::Auto,
-        gpu_context: Some(ctx.clone()),
-        font_bytes: fonts,
-        font,
-        host_fonts_only: true,
-        warm_text: true,
-        save_root: Some(dirs.save_dir.clone()),
-        path_overrides: yu_engine::host_paths::HostPathOverrides {
-            system_path: Some(sys_root.clone()),
-            appdata_path: Some(dirs.save_dir.clone()),
-            personal_path: Some(sys_root),
-            project_path: None,
-        },
+    EmbeddedEngineSpec {
+        data_root: dirs.data_root.clone(),
+        save_root: dirs.save_dir.clone(),
+        assets,
+        fonts: embedded_font_bytes()?,
+        subtitles,
         yusub,
-        subtitle_store,
-        local_time: yu_engine::host_clock::local_now(),
-        tuning,
-        ..EngineOptions::default()
-    };
-
-    Engine::new(project, options).map_err(|error| format!("engine init: {error}"))
+        font_fallback: true,
+        text_gpu: true,
+        asset_cache_mb: 384,
+        prefer_font_family: false,
+        gpu_context: Some(ctx.clone()),
+    }
+    .build()
 }
 
 fn report_startup_error(message: &str) {
@@ -534,7 +474,7 @@ fn cursor_over_button(engine: &Engine, cursor: (i64, i64)) -> bool {
         return false;
     };
     for layer in frame.layers.iter().rev() {
-        if !layer.visible || layer.alpha == 0 || layer.status != yu_engine::LayerStatus::Executable {
+        if !layer.visible || layer.alpha == 0 || layer.status != yu_gfx::LayerStatus::Executable {
             continue;
         }
         let raw_id = layer.id.as_bytes();

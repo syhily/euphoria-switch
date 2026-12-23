@@ -26,7 +26,7 @@ fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
 }
 
 fn fixture() -> (Option<yu_render::wgpu::WgpuRenderer>, GfxState) {
-    let Some(ctx) = yu_render::wgpu::test_gpu_context() else {
+    let Some(ctx) = crate::support::test_gpu_context() else {
         return (None, empty_state());
     };
     let a_rgba: Vec<u8> = (0..16u8)

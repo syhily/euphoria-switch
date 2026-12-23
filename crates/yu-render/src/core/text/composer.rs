@@ -14,6 +14,7 @@ use crate::core::text::FaceFallback;
 use crate::core::text::FaceKey;
 use crate::core::text::Rc;
 use crate::core::text::TextPaintStats;
+#[cfg(feature = "backend-wgpu")]
 use crate::core::text::base_cache::BaseCacheEntry;
 use crate::core::texture::Texture;
 
@@ -30,8 +31,11 @@ pub struct TextComposer {
     pub catalog_faces: Option<Vec<yu_font::FaceId>>,
     pub(super) tunnel: Option<TunnelTable>,
     pub(super) cache_bytes: u64,
+    #[cfg(feature = "backend-wgpu")]
     pub(super) base_cache: BTreeMap<(LayerId, u64), BaseCacheEntry>,
+    #[cfg(feature = "backend-wgpu")]
     pub(super) base_cache_bytes: u64,
+    #[cfg(feature = "backend-wgpu")]
     pub(super) base_cache_enabled: bool,
     pub(super) tuning: RenderTuning,
     pub(super) host_font_bytes: Vec<std::sync::Arc<Vec<u8>>>,

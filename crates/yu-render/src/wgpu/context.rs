@@ -6,14 +6,11 @@ use yu_diag::Diag;
 use yu_gfx::CopyId;
 
 use crate::wgpu::AdapterSummary;
-use crate::wgpu::DeviceOptions;
 use crate::wgpu::GpuContext;
 use crate::wgpu::ReadbackCache;
 use crate::wgpu::TextureCache;
-use crate::wgpu::TextureInventory;
 use crate::wgpu::TextureStore;
 use crate::wgpu::WgpuRenderer;
-use crate::wgpu::device::backend_name;
 use crate::wgpu::exact_compose;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::plan;
@@ -22,16 +19,8 @@ use crate::wgpu::text_gpu;
 use crate::wgpu::textures::TargetSet;
 
 impl WgpuRenderer {
-    pub fn new(textures: TextureStore) -> Result<Self, Diag> {
-        Self::new_with_options(textures, &DeviceOptions::default())
-    }
-
     pub fn new_with_context(textures: TextureStore, ctx: GpuContext) -> Result<Self, Diag> {
         Self::new_with_context_and_tuning(textures, ctx, Default::default())
-    }
-
-    pub fn new_with_options(textures: TextureStore, options: &DeviceOptions) -> Result<Self, Diag> {
-        Self::new_with_options_and_tuning(textures, options, Default::default())
     }
 
     pub fn new_with_context_and_tuning(
@@ -39,15 +28,6 @@ impl WgpuRenderer {
         ctx: GpuContext,
         tuning: crate::core::RenderTuning,
     ) -> Result<Self, Diag> {
-        Self::from_context(textures, ctx, tuning)
-    }
-
-    pub fn new_with_options_and_tuning(
-        textures: TextureStore,
-        options: &DeviceOptions,
-        tuning: crate::core::RenderTuning,
-    ) -> Result<Self, Diag> {
-        let ctx = GpuContext::new(options)?;
         Self::from_context(textures, ctx, tuning)
     }
 
@@ -128,58 +108,8 @@ impl WgpuRenderer {
     }
 
     #[must_use]
-    pub fn resource_counts(&self) -> (usize, usize, usize) {
-        (
-            self.surfaces.stats().live_surfaces,
-            self.targets.offscreen_count(),
-            self.targets.snapshot_count(),
-        )
-    }
-
-    #[must_use]
-    pub fn texture_inventory(&self) -> TextureInventory {
-        let mut ids = rustc_hash::FxHashSet::default();
-        let mut bytes = 0;
-        let mut visit = |id, size| {
-            if ids.insert(id) {
-                bytes += size;
-            }
-        };
-        self.surfaces.visit_textures(&mut visit);
-        self.targets.visit_textures(&mut visit);
-        self.gpu_textures.visit_textures(&mut visit);
-        self.source_text_uploads.visit_textures(&mut visit);
-        self.text_uploads.visit_textures(&mut visit);
-        let registry = self.snapshot_registry.borrow();
-        for tex in registry.values() {
-            visit(tex.id, tex.bytes());
-        }
-        let (pages, page_bytes) = self.text_gpu.as_ref().map_or((0, 0), |text| {
-            text.visit_textures(&mut visit);
-            text.atlas_usage()
-        });
-        let mut frozen = self.targets.materialized_ids();
-        frozen.extend(registry.keys().copied());
-        TextureInventory {
-            textures: ids.len() + pages,
-            bytes: bytes + page_bytes,
-            frozen_versions: frozen.len(),
-            registered_versions: registry.len(),
-            surface_owner_ids: self.surfaces.owned_count(),
-            uploads: self.gpu_textures.total_uploads,
-            upload_bytes: self.gpu_textures.total_upload_bytes,
-            asset_upload_bytes: self.gpu_textures.asset_upload_bytes,
-        }
-    }
-
-    #[must_use]
     pub fn surface_stats(&self) -> crate::wgpu::surfaces::SurfaceStats {
         self.surfaces.stats()
-    }
-
-    #[must_use]
-    pub fn target_bytes(&self) -> usize {
-        self.targets.allocated_bytes() + self.surfaces.total_bytes()
     }
 
     #[must_use]
@@ -193,10 +123,6 @@ impl WgpuRenderer {
 
     pub fn adapter(&self) -> &AdapterSummary {
         &self.ctx.adapter_info
-    }
-
-    pub fn backend(&self) -> &'static str {
-        backend_name(self.ctx.backend)
     }
 
     pub fn reset(&mut self) {

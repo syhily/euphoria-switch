@@ -114,7 +114,7 @@ impl ReadbackCache {
         Ok(self.fallback(width, height))
     }
 
-    pub fn read_now(
+    pub(crate) fn read_now(
         &mut self,
         ctx: &GpuContext,
         texture: &wgpu::Texture,

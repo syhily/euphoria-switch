@@ -1,6 +1,5 @@
 #![allow(clippy::unwrap_used)]
 #![cfg(feature = "backend-wgpu")]
-mod device;
 mod engine_row_wgsl;
 mod exact_composite_test;
 mod exact_disabled;

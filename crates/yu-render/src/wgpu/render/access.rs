@@ -29,10 +29,6 @@ impl WgpuRenderer {
         Some(surface)
     }
 
-    pub fn bind_group_count(&self) -> usize {
-        self.pipelines.bind_group_count()
-    }
-
     pub fn dump_layers(&mut self, filter: &str, mut emit: impl FnMut(&str, &Surface)) -> Result<usize, Diag> {
         let items = self.surfaces.materialized_layers();
         let mut written = 0usize;

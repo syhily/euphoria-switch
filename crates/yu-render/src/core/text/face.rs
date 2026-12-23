@@ -1,6 +1,5 @@
 use yu_font::ENGINE_DEFAULT_FAMILIES;
 use yu_font::FontSource;
-use yu_font::cp932;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FaceFallback {
@@ -47,7 +46,8 @@ impl FaceKey {
     pub(super) fn describe(&self) -> String {
         match self {
             FaceKey::Name(bytes) => {
-                let text: String = cp932::decode(bytes).chars.into_iter().collect();
+                let (chars, _) = yu_format::codec::decode_lossy(bytes);
+                let text: String = chars.into_iter().collect();
                 format!("NAME=\"{text}\"")
             }
             FaceKey::No(no) => format!("NO={no}"),

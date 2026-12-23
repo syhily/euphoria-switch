@@ -10,7 +10,7 @@ use crate::source::FontSource;
 use crate::style::Italic;
 
 impl FontSource {
-    pub fn resolve_style(&self, face: FaceId, bold: bool, italic: Italic) -> Result<ResolvedFace, Diag> {
+    pub(crate) fn resolve_style(&self, face: FaceId, bold: bool, italic: Italic) -> Result<ResolvedFace, Diag> {
         let base = self.record(face)?;
         let want_italic = matches!(italic, Italic::Face);
         let want_style = if want_italic {

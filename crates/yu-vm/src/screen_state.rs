@@ -18,7 +18,7 @@ pub enum ScreenKind {
 }
 
 impl ScreenKind {
-    pub fn is_overlay(self) -> bool {
+    pub(crate) fn is_overlay(self) -> bool {
         !matches!(self, Self::Title | Self::GameMain)
     }
 }
@@ -146,7 +146,7 @@ impl crate::vm::Vm {
         self.note_screen_site_at(script_id, pc, self.scheduler().frame());
     }
 
-    pub fn note_screen_site_at(&mut self, script_id: u32, pc: u32, frame: u64) {
+    pub(crate) fn note_screen_site_at(&mut self, script_id: u32, pc: u32, frame: u64) {
         let site = (script_id, pc);
         if self.last_screen_site == Some(site) {
             return;

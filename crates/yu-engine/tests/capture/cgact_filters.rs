@@ -36,7 +36,7 @@ pub(super) fn cgact_pixels_match_0474_unicorn_vectors() {
 
 #[test]
 pub(super) fn gpu_cgact_pixels_match_0474_unicorn_vectors() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     cgact_pixels_against_vectors(true);
@@ -130,7 +130,7 @@ pub(super) fn cgact_pixels_against_vectors(gpu: bool) {
         let image = if gpu {
             let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
                 store,
-                yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+                crate::test_gpu_context().expect("gpu adapter available"),
             )
             .unwrap();
             renderer.render_frame(&gfx.frame()).unwrap();
@@ -378,12 +378,12 @@ pub(super) fn soft_cgact_saido_covers_full_set_domain() {
 
 #[test]
 pub(super) fn gpu_cgact_saido_covers_full_set_domain() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
         cgact_saido_store(),
-        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
     for set in [0, 32, 127, 128, 129, 200, 255, 256] {

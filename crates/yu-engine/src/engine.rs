@@ -39,7 +39,6 @@ use yu_gfx::CompositorFrame;
 use yu_gfx::GfxState;
 use yu_gfx::Viewport;
 use yu_model::input::InputTimeline;
-use yu_render::core::RenderReport;
 use yu_render::core::Surface;
 use yu_save::SaveHost;
 use yu_sound::SoundState;
@@ -91,9 +90,8 @@ pub struct Engine {
     pub(crate) cursor: (i64, i64),
     pub last_frame: Option<CompositorFrame>,
     pub last_surface: Option<Arc<Surface>>,
-    pub(crate) last_screen: Option<(u64, u32, u32)>,
     pub(crate) last_report: FrameReport,
-    pub(crate) last_render: Option<Arc<RenderReport>>,
+    pub(crate) last_render: Option<Arc<yu_render::core::RenderReport>>,
     pub(crate) last_frame_build_ms: f64,
     pub(crate) main_finished: bool,
     pub(crate) restart_requested: bool,
@@ -117,7 +115,7 @@ impl Drop for Engine {
     }
 }
 
-type RenderOutputCache = Option<(Arc<Surface>, Arc<RenderReport>, Option<(u64, u32, u32)>)>;
+type RenderOutputCache = Option<(Arc<Surface>, Arc<yu_render::core::RenderReport>)>;
 
 const SOUND_DIAG_CAP: usize = 8192;
 const SUBTITLE_KEY: &[u8] = b":subtitle/current";

@@ -69,7 +69,11 @@ impl TableSet {
         })
     }
 
-    pub fn load_script(&mut self, src: &dyn yu_vfs::DataSource, script_id: u32) -> Result<&ScriptFile, yu_diag::Diag> {
+    pub(crate) fn load_script(
+        &mut self,
+        src: &dyn yu_vfs::DataSource,
+        script_id: u32,
+    ) -> Result<&ScriptFile, yu_diag::Diag> {
         if self.script(script_id).is_none() {
             let path = format!("ysbin/yst{script_id:05}.ybn");
             let bytes = read(src, path.as_bytes(), "script")?;
@@ -87,7 +91,7 @@ impl TableSet {
         self.scripts.get(script_id as usize).and_then(|file| file.as_deref())
     }
 
-    pub fn script_path(&self, script_id: u32) -> String {
+    pub(crate) fn script_path(&self, script_id: u32) -> String {
         self.script_paths.get(&script_id).map_or_else(
             || format!("yst{script_id:05}.ybn"),
             |p| String::from_utf8_lossy(p).into_owned(),

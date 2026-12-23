@@ -31,7 +31,8 @@ impl TextureStore {
                 continue;
             }
             match self.resolve_lookup(key) {
-                Ok((candidate, lookup)) => {
+                Ok(lookup) => {
+                    let candidate = lookup.as_bytes().to_vec();
                     jobs.push((key.clone(), candidate, lookup));
                 }
                 Err(cached) => {
@@ -65,7 +66,6 @@ impl TextureStore {
                     self.insert_cached(
                         std::rc::Rc::from(key.as_slice()),
                         Cached {
-                            resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                             result: Err(Diag::recoverable(code::MISSING, Boundary::Data)
                                 .at_data(candidate.clone(), 0)
                                 .with_detail(format!(
@@ -140,7 +140,6 @@ impl TextureStore {
                     self.insert_cached(
                         std::rc::Rc::from(key.as_slice()),
                         Cached {
-                            resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                             result: Err(Diag::recoverable(code::MISSING, Boundary::Data)
                                 .at_data(candidate.clone(), 0)
                                 .with_detail(format!(
@@ -168,12 +167,10 @@ impl TextureStore {
                 self.decoded += 1;
                 self.set_alpha_channel(key, has_alpha);
                 Cached {
-                    resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                     result: Ok(std::rc::Rc::new(texture)),
                 }
             }
             Err(err) => Cached {
-                resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                 result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
                     .at_data(candidate.clone(), 0)
                     .with_detail(format!("hit {} but decoding failed: {err}", display_bytes(candidate)))),

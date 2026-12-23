@@ -17,11 +17,11 @@ impl Index {
         Ok(())
     }
 
-    pub fn route_line(&self, name: &str) -> Option<&RouteLine> {
+    pub(crate) fn route_line(&self, name: &str) -> Option<&RouteLine> {
         self.routes_order.iter().find(|r| r.name == name)
     }
 
-    pub fn route_lines_json(&self) -> Value {
+    pub(crate) fn route_lines_json(&self) -> Value {
         let arr: Vec<Value> = self
             .routes_order
             .iter()
@@ -54,7 +54,7 @@ impl Index {
         Value::Array(arr)
     }
 
-    pub fn check_route_lines(&self, rows: &[Value]) -> Result<()> {
+    pub(crate) fn check_route_lines(&self, rows: &[Value]) -> Result<()> {
         let mut pcs_by_scene: BTreeMap<u32, BTreeSet<u32>> = BTreeMap::new();
         for r in rows {
             if let Some(k) = r["key"].as_str()

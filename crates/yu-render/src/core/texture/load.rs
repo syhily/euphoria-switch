@@ -3,7 +3,6 @@ use yu_diag::Boundary;
 use yu_diag::Diag;
 
 use crate::core::texture::AssetIssue;
-use crate::core::texture::CacheKey;
 use crate::core::texture::Cached;
 use crate::core::texture::Texture;
 use crate::core::texture::TextureStore;
@@ -19,7 +18,8 @@ impl TextureStore {
     pub fn has_alpha_channel(&self, key: &[u8]) -> bool {
         self.resident_assets.has_alpha_channel(key)
     }
-    pub fn resolved_alpha_channel(&mut self, key: &[u8]) -> bool {
+    #[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+    pub(crate) fn resolved_alpha_channel(&mut self, key: &[u8]) -> bool {
         if self.resident_assets.has_alpha_channel(key) {
             return true;
         }
@@ -47,11 +47,8 @@ impl TextureStore {
         let spare = self.take_rgba_vec(key);
         self.set_alpha_channel(key, false);
         let texture = std::rc::Rc::new(Texture { width, height, rgba });
-        let key: CacheKey = std::rc::Rc::from(key);
-        let cached = Cached {
-            resolved: Some(std::rc::Rc::clone(&key)),
-            result: Ok(texture),
-        };
+        let key: std::rc::Rc<[u8]> = std::rc::Rc::from(key);
+        let cached = Cached { result: Ok(texture) };
         self.insert_cached(key, cached);
         spare
     }
@@ -83,33 +80,27 @@ impl TextureStore {
     pub fn decoded_count(&self) -> u64 {
         self.decoded
     }
-    pub fn cache_len(&self) -> usize {
-        self.cache.len()
-    }
-    pub fn resolved_path(&self, key: &[u8]) -> Option<&[u8]> {
-        self.cache.get(key).and_then(|entry| entry.cached.resolved.as_deref())
-    }
     pub(crate) fn load(&mut self, key: &[u8]) -> Cached {
         self.load_inner(key)
     }
-    pub(crate) fn read_source(&mut self, key: &[u8]) -> Result<(Vec<u8>, Vec<u8>), Cached> {
-        let (resolved, lookup) = self.resolve_lookup(key)?;
+    pub(crate) fn read_source(&mut self, key: &[u8]) -> Result<Vec<u8>, Cached> {
+        let lookup = self.resolve_lookup(key)?;
+        let resolved = lookup.as_bytes();
         match self.source.open(&lookup) {
-            Ok(bytes) => Ok((resolved, bytes)),
+            Ok(bytes) => Ok(bytes),
             Err(diag) => Err(Cached {
-                resolved: Some(std::rc::Rc::from(resolved.as_slice())),
                 result: Err(Diag::recoverable(code::MISSING, Boundary::Data)
-                    .at_data(resolved.clone(), 0)
+                    .at_data(resolved.to_vec(), 0)
                     .with_detail(format!(
                         "hit {} but reading failed: {}",
-                        display_bytes(&resolved),
+                        display_bytes(resolved),
                         diag.detail
                     ))),
             }),
         }
     }
     pub(crate) fn load_inner(&mut self, key: &[u8]) -> Cached {
-        let (candidate, bytes) = match self.read_source(key) {
+        let bytes = match self.read_source(key) {
             Ok(value) => value,
             Err(cached) => return cached,
         };
@@ -119,15 +110,13 @@ impl TextureStore {
                 self.decoded += 1;
                 self.set_alpha_channel(key, source_has_alpha_channel(&bytes));
                 Cached {
-                    resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                     result: Ok(std::rc::Rc::new(texture)),
                 }
             }
             Err(err) => Cached {
-                resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                 result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
-                    .at_data(candidate.clone(), 0)
-                    .with_detail(format!("hit {} but decoding failed: {err}", display_bytes(&candidate)))),
+                    .at_data(key.to_vec(), 0)
+                    .with_detail(format!("hit {} but decoding failed: {err}", display_bytes(key)))),
             },
         }
     }

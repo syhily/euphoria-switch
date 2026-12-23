@@ -4,31 +4,9 @@ use yu_host::input::PointerMotion;
 use yu_host::input::adopt_engine_cursor;
 use yu_host::input::advance_pointer_axis;
 use yu_host::input::apply_axis_event;
-use yu_host::input::axis_value;
-use yu_host::input::map_coordinate;
 use yu_host::input::pointer_velocity;
 use yu_host::input::wheel_button;
 use yu_host::input::wheel_direction;
-
-#[test]
-fn stick_axis_values_are_deadzoned_and_normalized() {
-    assert_eq!(axis_value(0), 0.0);
-    assert_eq!(axis_value(7999), 0.0);
-    assert_eq!(axis_value(-8000), -8000.0 / 32768.0);
-    assert_eq!(axis_value(8000), 8000.0 / 32767.0);
-    assert_eq!(axis_value(i16::MIN), -1.0);
-    assert_eq!(axis_value(i16::MAX), 1.0);
-}
-
-#[test]
-fn coordinates_are_normalized_into_the_viewport() {
-    assert_eq!(map_coordinate(160.0, 160, 960), 0.0);
-    assert_eq!(map_coordinate(1120.0, 160, 960), 1.0);
-    assert!((map_coordinate(640.0, 160, 960) - 0.5).abs() < 0.001);
-    assert_eq!(map_coordinate(10.0, 160, 960), 0.0);
-    assert_eq!(map_coordinate(5000.0, 160, 960), 1.0);
-    assert_eq!(map_coordinate(50.0, 0, 0), 0.0);
-}
 
 #[test]
 fn left_stick_y_reads_transmitted_axis_value() {

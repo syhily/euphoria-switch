@@ -24,7 +24,6 @@ fn mouse_keyword_vectors_drive_apply_mouse() {
         assert_eq!(row("errors"), "[]");
         assert_eq!(row("counter_reads"), "[]");
         let mut st = InputState::new();
-        st.settings_mut().mouse_mode = 1;
         st.apply_mouse(MouseSettingsPatch {
             mode: Some(1),
             time_ms: Some(2500),
@@ -91,7 +90,6 @@ fn mouse_keyword_vectors_drive_apply_mouse() {
         for state in ["cursor_hidden", "cursor_shown", "shown_awake", "hidden_awake"] {
             let base = format!("mode_time_flags.mode_{value}_{state}");
             let mut st = InputState::new();
-            st.settings_mut().mouse_mode = 1;
             st.apply_mouse(MouseSettingsPatch {
                 mode: Some(value),
                 time_ms: None,

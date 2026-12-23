@@ -113,7 +113,7 @@ impl Index {
     pub fn route(&self, sid: u32) -> &str {
         self.routes.get(&sid).map_or("其他", String::as_str)
     }
-    pub fn is_h_scene(&self, sid: u32) -> bool {
+    pub(crate) fn is_h_scene(&self, sid: u32) -> bool {
         self.has_guide(sid, "key")
     }
     pub fn has_guide(&self, sid: u32, kind: &str) -> bool {

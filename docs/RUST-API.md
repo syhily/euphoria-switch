@@ -43,6 +43,8 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   has `parent() == None`.
 - `DataSource` (`Send + Sync`) methods never panic on missing paths: `open`/`list` return `Err(Diag)`
   `code::vfs::MISSING` and `exists` returns `false`; `open_prefix`/`open_range` clamp past EOF.
+  `DataSource` is also implemented for `Arc<T: DataSource + ?Sized>` so shared mounts (`Arc<Mount>`) can
+  be passed to VMs, sound loaders, and `TextureStore`s without rebuilding the mount list.
 - `YpfSource` returns `Err(Diag)` (`vfs.ypf.*`, e.g. `YPF_CHECKSUM`, `YPF_BAD_ENTRY`) and never panics on
   malformed headers, unsupported versions/dialects, bad compression codes, hash mismatches, or truncation.
   Runtime `YPF_PROFILE` (`crates/yu-vfs/src/ypf/profile.rs`) is fixed to version-474 `Meta18`
@@ -76,11 +78,11 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
 - `Vm::call_task_at_label(task, label)` returns `Ok(false)` without pushing a frame when `st.frames.len() >=
   GOSUB_MAX_CALLS - 4` (avoids `rt.nesting`); missing labels return `Err(VmError)`.
 - Fixed boot/runtime policy (`EngineOptions::yusub: Option<Vec<u8>>` via `Yusub::from_bytes` is the only
-  translation input; `tunnel: None` = plain CP932): script key is fixed `yu_engine::SCRIPT_KEY` =
-  `yu_format::key::SCRIPT_KEY` = `[0x78, 0x1b, 0x73, 0x30]`; `math3d_position_scale` fixed `1.28`; icons
-  embedded; video only `plm::PlmMovieHost` via `crate::movie::build_movie_host()`; bundled assets via
-  `Project::overlay()` `SharedMem` (mount order: pack, loose, resources, `overlay`); VM events emitted
-  directly via `emit` (only `FrameStart`, `FrameEnd`, `Text`, `DomainCall` variants). Removed and absent:
+  translation input; `tunnel: None` = plain CP932): script key is fixed `yu_format::key::SCRIPT_KEY` =
+  `[0x78, 0x1b, 0x73, 0x30]`; `math3d_position_scale` fixed `1.28`; icons embedded; video only
+  `plm::PlmMovieHost` via `crate::movie::build_movie_host()`; bundled assets via `Project::overlay()`
+  `SharedMem` (mount order: pack, loose, resources, `overlay`); VM events emitted directly via `emit`
+  (only `FrameStart`, `FrameEnd`, `Text`, `DomainCall` variants). Removed and absent:
   `translate.json` loading/script scans, `yu_engine::patch`/`PatchSelection`/`PatchKind`/hook.ini/`codecs.json`/
   `sjis_ext.bin`/UIF/`TextTransform` patch layer, `Project::patch_root`/`patch_root` args, `SourceOrder`,
   `update*.ypf` layering, `ProjectOverlaySource`/`extra_overlay`, `ChecksumPolicy` (Adler-32 check is
@@ -142,10 +144,19 @@ version 1):
 - `trigger_game_button(engine, button_name) -> bool` (`yu_host::button`) sets trigger/callback flags
   (`@0x512`/`@0x50b`) on the enabled slot named `button_name` so `SYSTEM` (`es.BT.GOSUB.EXEC`) runs `.ON` on
   its own GOSUB frame (not `call_task_at_label`); `false` if missing/unselectable or write fails.
-- `EngineFactoryConfig::prefer_cpu` (default `false`) or absent `gpu_context` in `create_engine_configured`
-  selects `Backend::Soft` with `gpu_context: None` (no `WgpuRenderer`). Switch sets `prefer_cpu: true` and
-  presents `engine.last_surface` via `DkPresenter`. `SoftRenderer::set_prefix_cache_enabled(bool)` toggles
-  prefix checkpoint reuse (default on, identical pixels).
+- `yu-engine` and `yu-host` expose feature `wgpu-backend` (enabled by default; enables
+  `yu-render/backend-wgpu`, `Engine::wgpu_renderer[_mut]`, `EngineOptions::gpu_context`, `Backend::Wgpu`).
+  Switch depends on both with `default-features = false`, so no `wgpu`/`naga`/`yu-shader` crates enter its
+  normal dependency graph. `WgpuRenderer` is constructed only from an existing `GpuContext` via
+  `new_with_context[_and_tuning]` (`GpuBackend` and `new_with_options*` constructors were removed).
+- `yu_host::create_engine(data_root, save_root)` and
+  `yu_host::create_engine_configured(data_root, save_root, local_time, &EngineFactoryConfig)` build a
+  `Project` engine; `EngineFactoryConfig::prefer_cpu` (`true` on Switch) forces `Backend::Soft`, otherwise
+  `Backend::Wgpu` is used only when `wgpu-backend` is enabled and a `GpuContext` is present
+  (`EmbeddedEngineSpec::gpu_context`). Desktop hosts share `EmbeddedEngineSpec` (overlay `assets`, decoded
+  `fonts`, `subtitles`, `yusub`, `RenderTuning` knobs) and `yu_host::create::decompress_z`; startup mounts
+  are shared via `Project::shared_mount()` (`Arc<Mount>`), and auxiliary `TextureStore`s disable prefetch
+  threads. Prefix checkpoint reuse in `SoftRenderer` is always enabled (`set_prefix_cache_enabled` removed).
 - `pointer_hand`/`pointer_hand_for` (`yu_host::cursor`): hand if `input_settings().cursor == 11`, or `== 0`
   and `pointer_is_hand` finds a visible `.BTN.` layer containing the cursor (`rect_contains`); else arrow.
   Hit testing uses `engine.cursor()`.
@@ -175,8 +186,6 @@ version 1):
   frame report fields) so pointer movement presents.
 - Cursor (`cursor_baked` re-exports `OUT_DIR/pointer_meta.rs` `ARROW_SRC_W`/`ARROW_SRC_H`/`ARROW_ROW_BYTES`/
   `ARROW_HOTSPOT_X`/`ARROW_HOTSPOT_Y` and `HAND_*`):
-  - `cursor_overlay::cursor_upload_rows_in_bounds(pixel_len, row_bytes, width, height) -> bool`: `false` if
-    `width == 0 || height == 0`, else `row_bytes >= width * 4 && row_bytes * height <= pixel_len` (no overflow).
   - `SWITCH_ARROW_BASE_HEIGHT = 44.0`, `SWITCH_HAND_BASE_HEIGHT = 48.0`; `pointer_height(output_height,
     base_height)` scales by `output_height / 720` clamped to `[20.0, 56.0]`. `overlay_viewport` →
     `yu_host::viewport::pointer_rect` (`origin - hotspot * scale`, sprite rect unclamped); `DkPresenter`
@@ -230,15 +239,10 @@ version 1):
     `handle_engine_dialogs_with(engine, keyboard)` answers `engine.pending_dialogs()` via
     `engine.answer_dialog(id, button, text.as_deref())` (warn + break on `Err`) using `engine.text_tunnel()`,
     up to 16 non-input dialogs and stopping after the first input dialog.
-- `app_flow::AppLoop`:
-  - `pre_tick(engine, display_suspended, quit_requested, now) -> LoopAction`: `Break` if `quit_requested ||
-    engine.lifecycle().is_terminal()`; `display_suspended` → `set_host_suspended(true)` (idempotent) +
-    `Sleep(SUSPENDED_POLL_INTERVAL)` (`50 ms`); resume → `set_host_suspended(false)`, `next_frame = now`,
-    `Tick`. `Engine::set_host_suspended` releases inputs, clears pulses, calls `audio.set_suspended` (Switch
-    pauses/resumes `audout` queue).
-  - `pace_after_present(requires_frame_pacing, now) -> FramePace`: `Yield` if pacing disabled; else advances
-    `next_frame` by `FRAME_INTERVAL_60HZ` (`16_666_667` ns) → `Sleep(next_frame - now)` if future, or resets
-    `next_frame = now` and `Yield` when behind (no sleep debt).
+- `app_flow::pre_tick(engine, display_suspended, quit_requested) -> LoopAction` (`Tick`, `Sleep(Duration)`,
+  `Break`): breaks on quit/terminal lifecycle, sleeps `SUSPENDED_POLL_INTERVAL` while suspended (entering
+  host suspend once), resumes host suspension on wake. `Engine::set_host_suspended` releases inputs,
+  clears pulses, and calls `audio.set_suspended`.
 - `logger`: `debug_logging_enabled() = cfg!(debug_assertions)`. `FileLogger` (`log::Log`, `Mutex<File>`)
   appends flushed `[LEVEL][target] message` lines and creates parent dirs on `create`. Release builds create
   no file, leave `log` at `LevelFilter::Off` (also `release_max_level_off`). Debug `init_default()` registers

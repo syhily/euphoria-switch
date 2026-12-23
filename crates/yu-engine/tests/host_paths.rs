@@ -12,7 +12,10 @@ fn save_path_is_normalized_with_trailing_slash() {
     let paths = resolve_host_paths(
         Path::new("proj/save"),
         &HostPathOverrides::default(),
-        &PlatformHome::explicit("/home/u"),
+        &PlatformHome {
+            home: Some("/home/u".into()),
+            documents: Some("/home/u/Documents".into()),
+        },
     );
     assert_eq!(paths.save_path.as_deref(), Some(b"proj/save/".as_slice()));
     assert_eq!(paths.system_path.as_deref(), Some(b"proj/".as_slice()));
@@ -43,7 +46,10 @@ fn overrides_win_over_platform_defaults() {
     let paths = resolve_host_paths(
         Path::new("/data/app/save"),
         &overrides,
-        &PlatformHome::explicit("/home/u"),
+        &PlatformHome {
+            home: Some("/home/u".into()),
+            documents: Some("/home/u/Documents".into()),
+        },
     );
     assert_eq!(paths.system_path.as_deref(), Some(b"/game/".as_slice()));
     assert_eq!(paths.save_path.as_deref(), Some(b"/data/app/save/".as_slice()));

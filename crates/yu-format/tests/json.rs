@@ -1,8 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
 use yu_format::json::parse;
-use yu_format::json::to_compact;
-use yu_format::json::to_pretty;
 
 #[test]
 fn parses_objects_arrays_and_escapes() {
@@ -23,23 +21,10 @@ fn rejects_trailing_and_unterminated() {
 }
 
 #[test]
-fn pretty_roundtrip_is_stable() {
-    let text = "{\"b\":[1,2],\"a\":{\"x\":true}}";
-    let value = parse(text).unwrap();
-    let pretty = to_pretty(&value);
-    let again = parse(&pretty).unwrap();
-    assert_eq!(value, again);
-    assert!(pretty.contains("\"a\": {"));
-}
-
-#[test]
-fn compact_is_single_line_and_roundtrips() {
-    let text = r#"{"b":[1,2.5,null],"a":{"x":true,"y":"q\"z\n"},"c":[]}"#;
-    let value = parse(text).unwrap();
-    let compact = to_compact(&value);
-    assert!(!compact.contains('\n'), "multiple lines would break JSONL: {compact}");
-    assert_eq!(parse(&compact).unwrap(), value);
-
-    assert_eq!(parse(&to_pretty(&value)).unwrap(), value);
-    assert!(compact.contains(r#""y":"q\"z\n""#), "{compact}");
+fn whitespace_and_key_order_produce_equal_values() {
+    let compact = parse(r#"{"b":[1,2.5,null],"a":{"x":true,"y":"q\"z\n"},"c":[]}"#).unwrap();
+    let spaced =
+        parse("  {\n  \"c\": [], \"a\": {\"y\": \"q\\\"z\\n\", \"x\": true}, \"b\": [1, 2.5, null] }  ").unwrap();
+    assert_eq!(compact, spaced);
+    assert_eq!(compact.get("a").unwrap().get("y").unwrap().as_str(), Some("q\"z\n"));
 }

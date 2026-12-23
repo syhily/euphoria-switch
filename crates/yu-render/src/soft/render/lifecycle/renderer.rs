@@ -74,7 +74,6 @@ pub struct SoftRenderer {
     pub(crate) diffusion_seed: u32,
     pub(crate) override_hash_memo: std::collections::HashMap<usize, (std::rc::Weak<Texture>, u64)>,
     screen_cache: Option<ScreenCache>,
-    prefix_cache_enabled: bool,
 }
 
 impl SoftRenderer {
@@ -92,7 +91,6 @@ impl SoftRenderer {
             diffusion_seed: 1,
             override_hash_memo: std::collections::HashMap::new(),
             screen_cache: None,
-            prefix_cache_enabled: true,
         }
     }
 
@@ -121,13 +119,6 @@ impl SoftRenderer {
 
     pub fn prefetch_enabled(&self) -> bool {
         self.textures.prefetch_enabled()
-    }
-
-    pub fn set_prefix_cache_enabled(&mut self, enabled: bool) {
-        self.prefix_cache_enabled = enabled;
-        if !enabled {
-            self.screen_cache = None;
-        }
     }
 
     pub fn text_composer(&mut self) -> &mut TextComposer {
@@ -181,7 +172,7 @@ impl SoftRenderer {
             self.snapshots.entry(id).or_insert_with(|| Snapshot::frozen(pixels));
         }
 
-        let screen_cacheable = self.prefix_cache_enabled && frame_cacheable(frame);
+        let screen_cacheable = frame_cacheable(frame);
         let non_screen_passes = if screen_cacheable {
             snapshot_non_screen_passes(frame)
         } else {

@@ -99,7 +99,7 @@ impl TextureCache {
         Ok(texture)
     }
 
-    pub fn ensure_asset(&mut self, ctx: &GpuContext, store: &mut TextureStore, key: &[u8]) -> Result<u64, Diag> {
+    pub(crate) fn ensure_asset(&mut self, ctx: &GpuContext, store: &mut TextureStore, key: &[u8]) -> Result<u64, Diag> {
         let texture = store.resolve_shared(key)?;
         let generation = store.generation(key).unwrap_or(0);
         let (width, height) = (texture.width, texture.height);
@@ -160,7 +160,7 @@ impl TextureCache {
         Ok(uploaded)
     }
 
-    pub fn ensure_movie(
+    pub(crate) fn ensure_movie(
         &mut self,
         ctx: &GpuContext,
         store: &mut TextureStore,
@@ -234,7 +234,7 @@ impl TextureCache {
         Ok(id)
     }
 
-    pub fn ensure_solid_black(&mut self, ctx: &GpuContext) -> Result<u64, Diag> {
+    pub(crate) fn ensure_solid_black(&mut self, ctx: &GpuContext) -> Result<u64, Diag> {
         if let Some(id) = self.solid_id {
             return Ok(id);
         }
@@ -243,7 +243,7 @@ impl TextureCache {
         Ok(id)
     }
 
-    pub fn ensure_solid_color(&mut self, ctx: &GpuContext, rgba: [u8; 4]) -> Result<u64, Diag> {
+    pub(crate) fn ensure_solid_color(&mut self, ctx: &GpuContext, rgba: [u8; 4]) -> Result<u64, Diag> {
         if let Some(id) = self.solid_fills.get(&rgba) {
             return Ok(*id);
         }

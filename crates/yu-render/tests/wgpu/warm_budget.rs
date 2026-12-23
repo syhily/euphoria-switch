@@ -36,7 +36,6 @@ fn warm_upload_off_and_oversize_skip_real_requests() {
     let Some(mut renderer) = try_test_renderer() else {
         return;
     };
-    renderer.textures.set_prefetch_enabled(true);
     renderer.tuning.warm_upload_budget_us = 0;
     renderer.queue_warm_uploads(vec![b"asset".to_vec()]);
     assert!(renderer.warm_uploads.is_empty());
@@ -163,8 +162,14 @@ fn warm_uploads_refill_after_worker_queue_saturates() {
     for key in &keys {
         source.insert(&[key.as_slice(), b".png"].concat(), png.clone()).unwrap();
     }
-    let mut textures = TextureStore::new(Box::new(source), vec![yu_gfx::ImageFormat::Png]);
-    textures.set_prefetch_enabled(true);
+    let textures = TextureStore::new_with_tuning(
+        Box::new(source),
+        vec![yu_gfx::ImageFormat::Png],
+        yu_render::core::RenderTuning {
+            prefetch: true,
+            ..yu_render::core::RenderTuning::default()
+        },
+    );
     let Some(mut renderer) = crate::support::try_test_renderer_with(textures) else {
         return;
     };

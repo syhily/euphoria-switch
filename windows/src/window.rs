@@ -287,7 +287,7 @@ impl WinWindow {
         }
     }
 
-    pub fn set_app_icon_rgba(&mut self, rgba: &[u8], width: u32, height: u32) {
+    pub(crate) fn set_app_icon_rgba(&mut self, rgba: &[u8], width: u32, height: u32) {
         // SAFETY: app_icons holds only HICON handles owned by WinWindow that are each destroyed once.
         unsafe {
             for icon in self.app_icons.drain(..) {
@@ -313,7 +313,7 @@ impl WinWindow {
         }
     }
 
-    pub fn show_initial_window(&mut self) {
+    pub(crate) fn show_initial_window(&mut self) {
         // SAFETY: self.hwnd is a valid window handle owned by WinWindow during initial show.
         unsafe {
             let _ = ShowWindow(self.hwnd, SW_SHOW);
@@ -321,11 +321,11 @@ impl WinWindow {
             self.focus_window();
         }
     }
-    pub fn hwnd_c_void(&self) -> *mut c_void {
+    pub(crate) fn hwnd_c_void(&self) -> *mut c_void {
         self.hwnd.cast::<c_void>()
     }
 
-    pub fn surface_handles(&self) -> (RawDisplayHandle, RawWindowHandle) {
+    pub(crate) fn surface_handles(&self) -> (RawDisplayHandle, RawWindowHandle) {
         let hwnd = NonZeroIsize::new(self.hwnd as isize).expect("hwnd non-zero");
         (
             RawDisplayHandle::Windows(WindowsDisplayHandle::new()),
@@ -382,7 +382,7 @@ impl WinWindow {
         self.center_on_work_area();
     }
 
-    pub fn center_on_work_area(&mut self) {
+    pub(crate) fn center_on_work_area(&mut self) {
         // SAFETY: self.hwnd is valid and mi is a stack MONITORINFO with cbSize set to its struct size before
         // GetMonitorInfoW.
         unsafe {
@@ -406,18 +406,18 @@ impl WinWindow {
         }
     }
 
-    pub fn client_size_logical(&self) -> (u32, u32) {
+    pub(crate) fn client_size_logical(&self) -> (u32, u32) {
         let (cw, ch) = self.client_size();
         // SAFETY: GetDpiForWindow is called with self.hwnd which is a valid window handle.
         let dpi = unsafe { GetDpiForWindow(self.hwnd) }.max(96);
         (logical_from_physical(cw, dpi), logical_from_physical(ch, dpi))
     }
 
-    pub fn set_logical_position(&mut self, x: i64, y: i64) {
+    pub(crate) fn set_logical_position(&mut self, x: i64, y: i64) {
         let scale = self.dpi_scale();
         self.move_to((x as f64 * scale).round() as i64, (y as f64 * scale).round() as i64);
     }
-    pub fn set_logical_size(&self, w: u32, h: u32) {
+    pub(crate) fn set_logical_size(&self, w: u32, h: u32) {
         set_logical_aspect(w, h);
     }
 
@@ -460,11 +460,11 @@ impl WinWindow {
         }
     }
 
-    pub fn take_redraw_needed(&mut self) -> bool {
+    pub(crate) fn take_redraw_needed(&mut self) -> bool {
         drain_redraw_needed()
     }
 
-    pub fn check_dpi_changed(&mut self) -> bool {
+    pub(crate) fn check_dpi_changed(&mut self) -> bool {
         // SAFETY: GetDpiForWindow is called with self.hwnd which is a valid window handle.
         let dpi = unsafe { GetDpiForWindow(self.hwnd) }.max(96);
         if dpi != self.last_dpi {
@@ -495,7 +495,7 @@ impl WinWindow {
         }
     }
 
-    pub fn set_frame_options(&mut self, resizeable: bool, max_btn: bool) {
+    pub(crate) fn set_frame_options(&mut self, resizeable: bool, max_btn: bool) {
         if self.frame_resizeable == resizeable && self.frame_max_btn == max_btn {
             return;
         }
@@ -587,7 +587,7 @@ impl WinWindow {
         }
     }
 
-    pub fn warp_cursor_client(&self, x: i32, y: i32) {
+    pub(crate) fn warp_cursor_client(&self, x: i32, y: i32) {
         // SAFETY: self.hwnd is a valid window handle and pt points to a stack POINT buffer.
         unsafe {
             let mut pt = POINT { x, y };
@@ -691,12 +691,12 @@ impl WinWindow {
             }
         }
     }
-    pub fn restore_from_tray_window(&mut self) {
+    pub(crate) fn restore_from_tray_window(&mut self) {
         self.apply_minimize_mode(0);
         mark_redraw_needed();
     }
 
-    pub fn request_redraw(&self) {
+    pub(crate) fn request_redraw(&self) {
         mark_redraw_needed();
     }
 

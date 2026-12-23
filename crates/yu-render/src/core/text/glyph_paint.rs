@@ -106,7 +106,10 @@ impl TextComposer {
         reason.contains("has no glyph in face") || reason.ends_with("font.glyph_missing") || reason.contains("no glyph")
     }
 
-    pub fn collect_glyphs_skipping_missing(&mut self, draw: &TextDraw) -> Result<(Vec<GlyphPlacement>, usize), String> {
+    pub(crate) fn collect_glyphs_skipping_missing(
+        &mut self,
+        draw: &TextDraw,
+    ) -> Result<(Vec<GlyphPlacement>, usize), String> {
         if draw.image.is_some() {
             return Err("text.image_glyph_not_gpu".to_string());
         }

@@ -4,18 +4,23 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+default = ["wgpu-backend"]
+wgpu-backend = ["yu-engine/wgpu-backend", "yu-render/backend-wgpu"]
+
 [dependencies]
+flate2.workspace = true
 yu-format = { path = "../yu-format" }
 yu-gfx = { path = "../yu-gfx" }
 yu-vfs = { path = "../yu-vfs" }
 log.workspace = true
-yu-engine = { path = "../yu-engine" }
+yu-engine = { path = "../yu-engine", default-features = false }
+yu-font = { path = "../yu-font" }
 yu-model = { path = "../yu-model" }
-yu-render = { path = "../yu-render", features = ["backend-wgpu"] }
+yu-render = { path = "../yu-render", default-features = false, features = ["backend-soft"] }
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }
-yu-gfx = { path = "../yu-gfx" }
 
 [lib]
 name = "yu_host"

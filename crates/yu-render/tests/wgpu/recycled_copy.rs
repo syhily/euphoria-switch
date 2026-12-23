@@ -40,7 +40,10 @@ fn recycled_copy_clears_uncovered_pixels() {
     renderer.render_frame(&frame).unwrap();
     let held = renderer.surface_stats();
     assert_eq!((held.pending, held.pooled), (0, 0));
-    assert_eq!(renderer.texture_inventory().registered_versions, 1);
+    assert_eq!(
+        renderer.snapshot_source().read(CopyId(1)).map(|s| s.rgba),
+        Some([255, 0, 0, 255].repeat(4))
+    );
     renderer.refresh_snapshot_registry();
     frame.frame = 3;
     renderer.render_frame_streaming(&frame).unwrap();

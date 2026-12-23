@@ -5,7 +5,6 @@ use std::rc::Rc;
 
 use atlas::GlyphAtlas;
 pub use atlas::GlyphKeyCache;
-use atlas::atlas_page_bytes;
 use yu_diag::Diag;
 use yu_gfx::LayerId;
 
@@ -104,17 +103,6 @@ impl TextGpuRenderer {
     pub(crate) fn begin_frame(&mut self) {
         self.atlas.begin_frame();
         self.next_slot = 0;
-    }
-
-    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
-        for entry in self.cache.values() {
-            visit(entry.target.id, entry.target.bytes());
-        }
-    }
-
-    pub(crate) fn atlas_usage(&self) -> (usize, usize) {
-        let pages = self.atlas.pages.len();
-        (pages, pages * atlas_page_bytes())
     }
 
     pub(crate) fn cached(&mut self, layer: &LayerId, identity: u64) -> Option<Rc<TexRef>> {

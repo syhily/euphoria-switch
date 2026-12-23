@@ -99,7 +99,7 @@ fn call_filter(
 
 #[test]
 fn wgpu_cgact_filters_match_soft_on_full_frame() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::support::gpu_adapter_available() {
         return;
     }
     let (w, h) = (17u32, 13u32);
@@ -229,7 +229,7 @@ fn wgpu_cgact_filters_match_soft_on_full_frame() {
             let frame_w = st_w.frame();
 
             let soft_out = SoftRenderer::new(store_s).render_frame(&frame_s);
-            let ctx = yu_render::wgpu::test_gpu_context().expect("gpu adapter");
+            let ctx = crate::support::test_gpu_context().expect("gpu adapter");
             let mut wgpu_r = yu_render::wgpu::WgpuRenderer::new_with_context(store_w, ctx).unwrap();
             let gpu_out = wgpu_r.render_frame(&frame_w).expect("wgpu render frame");
 
@@ -243,7 +243,7 @@ fn wgpu_cgact_filters_match_soft_on_full_frame() {
 
 #[test]
 fn wgpu_wide_rows_and_pixel_alpha_carry_match_soft() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::support::gpu_adapter_available() {
         return;
     }
     let (w, h) = (1100u32, 6u32);
@@ -291,7 +291,7 @@ fn wgpu_wide_rows_and_pixel_alpha_carry_match_soft() {
         state
     };
 
-    let ctx = yu_render::wgpu::test_gpu_context().expect("gpu adapter");
+    let ctx = crate::support::test_gpu_context().expect("gpu adapter");
     for &mode in &[
         yu_gfx::BlendMode::Normal,
         yu_gfx::BlendMode::Add,
@@ -343,7 +343,7 @@ struct ScaleCase {
 
 #[test]
 fn wgpu_size_scale_chain_matches_soft() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::support::gpu_adapter_available() {
         return;
     }
     let (sw, sh) = (320u32, 256u32);
@@ -361,7 +361,7 @@ fn wgpu_size_scale_chain_matches_soft() {
         .collect();
     let png = encode_png(sw, sh, &rgba);
     let key: Arc<[u8]> = Arc::from(&b"scale_chain_src.png"[..]);
-    let ctx = yu_render::wgpu::test_gpu_context().unwrap();
+    let ctx = crate::support::test_gpu_context().unwrap();
 
     let cases = [
         ScaleCase {
@@ -451,7 +451,7 @@ fn wgpu_size_scale_chain_matches_soft() {
 
 #[test]
 fn wgpu_persistent_layer_alpha_changes_match_soft() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::support::gpu_adapter_available() {
         return;
     }
     let (w, h) = (128u32, 128u32);
@@ -469,7 +469,7 @@ fn wgpu_persistent_layer_alpha_changes_match_soft() {
         .collect();
     let png = encode_png(w, h, &rgba);
     let key: Arc<[u8]> = Arc::from(&b"persist_src.png"[..]);
-    let ctx = yu_render::wgpu::test_gpu_context().unwrap();
+    let ctx = crate::support::test_gpu_context().unwrap();
 
     for cross_target in [false, true] {
         let mut st = empty_state(1024, 768);

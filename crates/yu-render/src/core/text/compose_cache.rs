@@ -264,22 +264,28 @@ impl TextComposer {
         if let Some(entry) = self.compose_cache.remove(layer) {
             self.cache_bytes = self.cache_bytes.saturating_sub(entry.bytes);
         }
-        let mut removed_bytes = 0u64;
-        self.base_cache.retain(|(id, _), entry| {
-            if id == layer {
-                removed_bytes += entry.bytes;
-                false
-            } else {
-                true
-            }
-        });
-        self.base_cache_bytes = self.base_cache_bytes.saturating_sub(removed_bytes);
+        #[cfg(feature = "backend-wgpu")]
+        {
+            let mut removed_bytes = 0u64;
+            self.base_cache.retain(|(id, _), entry| {
+                if id == layer {
+                    removed_bytes += entry.bytes;
+                    false
+                } else {
+                    true
+                }
+            });
+            self.base_cache_bytes = self.base_cache_bytes.saturating_sub(removed_bytes);
+        }
     }
 
     pub fn clear_text_caches(&mut self) {
         self.compose_cache.clear();
-        self.base_cache.clear();
         self.cache_bytes = 0;
-        self.base_cache_bytes = 0;
+        #[cfg(feature = "backend-wgpu")]
+        {
+            self.base_cache.clear();
+            self.base_cache_bytes = 0;
+        }
     }
 }

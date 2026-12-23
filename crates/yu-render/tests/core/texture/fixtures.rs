@@ -78,3 +78,20 @@ pub(crate) fn wait_prefetch_idle(store: &mut TextureStore) {
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
 }
+
+pub(crate) fn store_with_tuning(
+    files: &[(&[u8], Vec<u8>)],
+    order: Vec<ImageFormat>,
+    tuning: yu_render::core::RenderTuning,
+) -> TextureStore {
+    let mut source = MemSource::new();
+    for (path, bytes) in files {
+        source.insert(path, bytes.clone()).expect("insert");
+    }
+    TextureStore::new_with_tuning(Box::new(source), order, tuning)
+}
+
+pub(crate) fn png_solid_size(width: u32, height: u32, rgba: [u8; 4]) -> Vec<u8> {
+    let img = RgbaImage::from_pixel(width, height, Rgba(rgba));
+    encode_rgba8(width, height, img.as_raw())
+}

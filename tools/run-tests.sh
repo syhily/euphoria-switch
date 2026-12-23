@@ -17,7 +17,7 @@ case "$MODE" in
   aot)
     FIXTURE_DIR="$ROOT/target/aot-fixture-game"
     OUT_RS="$ROOT/target/yu-native.rs"
-    cargo run --locked -p yu-vm --bin aot-fixture -- "$FIXTURE_DIR"
+    cargo run --locked -p yu-test-support --bin aot-fixture -- "$FIXTURE_DIR"
     cargo run --locked -p yu-vm --bin yu-aot -- "$FIXTURE_DIR" "$OUT_RS"
     YU_AOT_RS="$OUT_RS" cargo clippy -p yu-vm -p yu-model -p yu-engine --all-targets --locked -- -D warnings
     YU_AOT_RS="$OUT_RS" cargo test -p yu-vm --tests --locked --no-fail-fast

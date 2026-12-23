@@ -214,13 +214,13 @@ pub(super) fn page_clear_zeroes_image_text_and_same_tick_save() {
 
 #[test]
 pub(super) fn page_clear_zeroes_image_text_and_same_tick_save_gpu() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::gpu_adapter_available() {
         return;
     }
     let (gfx, id) = page_clear_scenario();
     let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
         glyph_store(),
-        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
     renderer.render_frame_streaming(&gfx.frame()).unwrap();

@@ -52,33 +52,12 @@ impl FontSource {
     }
 
     #[must_use]
-    pub fn fullwidth_is_monospace(&self, face: FaceId) -> bool {
-        const SAMPLE: [char; 8] = ['あ', 'ア', '機', '４', 'Ｅ', '－', 'ｍ', 'ッ'];
-        let mut first: Option<f32> = None;
-        for ch in SAMPLE {
-            let Ok(Some(gid)) = self.glyph_index(face, ch) else {
-                return false;
-            };
-            let Ok(px) = self.advance_px(face, gid, 100, 100) else {
-                return false;
-            };
-            match first {
-                None => first = Some(px),
-
-                Some(v) if (v - px).abs() > 0.5 => return false,
-                _ => {}
-            }
-        }
-        first.is_some()
-    }
-
-    #[must_use]
     pub fn catalog(&self) -> &[FamilyEntry] {
         &self.catalog
     }
 
     #[must_use]
-    pub fn find_family(&self, name: &str) -> Option<FaceId> {
+    pub(crate) fn find_family(&self, name: &str) -> Option<FaceId> {
         let want = normalize_name(name);
         self.family_index.get(&want).map(|(face, _)| *face)
     }
@@ -154,33 +133,6 @@ impl FontSource {
         }
         cache.insert((face, ch), value);
         Ok(value)
-    }
-
-    pub fn advance_px(&self, face: FaceId, gid: u16, sx: u16, sy: u16) -> Result<f32, Diag> {
-        if sy == 0 {
-            return Ok(0.0);
-        }
-        self.with_face_data(face, |bytes, index| {
-            let Ok(font) = ttf_parser::Face::parse(bytes, index) else {
-                return 0.0;
-            };
-            let units_per_em = f32::from(font.units_per_em());
-            if units_per_em == 0.0 {
-                return 0.0;
-            }
-            font.glyph_hor_advance(ttf_parser::GlyphId(gid))
-                .map_or(0.0, |advance| f32::from(advance) * f32::from(sx) / units_per_em)
-        })
-    }
-
-    pub fn units_per_em(&self, face: FaceId) -> Result<u16, Diag> {
-        let record = self.record(face)?;
-        if record.units_per_em != 0 {
-            return Ok(record.units_per_em);
-        }
-        self.with_face_data(face, |bytes, index| {
-            ttf_parser::Face::parse(bytes, index).map_or(0, |font| font.units_per_em())
-        })
     }
 
     pub fn ascent_px(&self, face: FaceId, sy: u16) -> Result<f32, Diag> {

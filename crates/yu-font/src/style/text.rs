@@ -63,7 +63,7 @@ impl TextStyle {
     }
 
     #[must_use]
-    pub fn validate_all(&self, policy: StylePolicy) -> Vec<Diag> {
+    pub(crate) fn validate_all(&self, policy: StylePolicy) -> Vec<Diag> {
         let mut out = Vec::new();
         if self.sx > 0x100 || self.sy > 0x100 {
             out.push(

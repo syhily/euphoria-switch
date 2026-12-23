@@ -140,11 +140,6 @@ impl SubtitleStore {
         }
         self.tracks.get(&stem)
     }
-
-    #[must_use]
-    pub fn track_names(&self) -> Vec<&str> {
-        self.tracks.keys().map(String::as_str).collect()
-    }
 }
 
 #[must_use]

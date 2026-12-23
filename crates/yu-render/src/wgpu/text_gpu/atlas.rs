@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -38,14 +37,12 @@ impl GlyphAtlasKey {
 
 pub struct GlyphKeyCache {
     pub by_ptr: HashMap<usize, GlyphAtlasKey>,
-    unique: BTreeSet<GlyphAtlasKey>,
 }
 
 impl GlyphKeyCache {
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             by_ptr: HashMap::with_capacity(capacity),
-            unique: BTreeSet::new(),
         }
     }
 
@@ -56,12 +53,7 @@ impl GlyphKeyCache {
         }
         let key = GlyphAtlasKey::of(image);
         self.by_ptr.insert(ptr, key);
-        self.unique.insert(key);
         key
-    }
-
-    pub fn unique_len(&self) -> usize {
-        self.unique.len()
     }
 }
 

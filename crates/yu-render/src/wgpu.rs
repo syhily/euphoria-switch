@@ -24,10 +24,7 @@ use std::sync::Arc;
 
 pub use device::AdapterSummary;
 pub use device::DeviceOptions;
-pub use device::GpuBackend;
 pub use device::GpuContext;
-pub use device::gpu_adapter_available;
-pub use device::test_gpu_context;
 pub use readback::ReadbackCache;
 pub use textures::GpuTexture;
 pub use textures::RenderTarget;
@@ -42,18 +39,6 @@ pub use crate::core::TextureStore;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::textures::TargetSet;
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct TextureInventory {
-    pub textures: usize,
-    pub bytes: usize,
-    pub frozen_versions: usize,
-    pub registered_versions: usize,
-    pub surface_owner_ids: usize,
-    pub uploads: u64,
-    pub upload_bytes: u64,
-    pub asset_upload_bytes: u64,
-}
 
 #[derive(Clone, Debug)]
 pub struct GpuStats {

@@ -57,7 +57,6 @@ fn make_frame(seq: u64, ops: Vec<Op>) -> CompositorFrame {
 fn prefix_cache_matches_full_repaint_byte_for_byte_across_dynamic_sequences() {
     let mut cached = make_renderer();
     let mut full = make_renderer();
-    full.set_prefix_cache_enabled(false);
 
     let bg_a = block(b"bg", 0.0, 0.0, 64, 48, [120, 130, 140, 255], 256, BlendMode::Normal);
     let bg_b = block(b"bg", 0.0, 0.0, 64, 48, [200, 100, 50, 255], 256, BlendMode::Normal);
@@ -102,6 +101,7 @@ fn prefix_cache_matches_full_repaint_byte_for_byte_across_dynamic_sequences() {
         frame.frame = step + 1000;
 
         let out_cached = cached.render_frame(&frame);
+        full.reset();
         let out_full = full.render_frame(&frame);
         if out_cached.surface.rgba != out_full.surface.rgba {
             let first = out_cached
@@ -141,7 +141,6 @@ fn prefix_cache_matches_full_repaint_byte_for_byte_across_dynamic_sequences() {
 fn prefix_cache_handles_offscreen_pass_change_and_reset() {
     let mut cached = make_renderer();
     let mut full = make_renderer();
-    full.set_prefix_cache_enabled(false);
 
     for step in 0..10u64 {
         let mut frame = make_frame(
@@ -178,6 +177,7 @@ fn prefix_cache_handles_offscreen_pass_change_and_reset() {
             },
         );
         let a = cached.render_frame(&frame);
+        full.reset();
         let b = full.render_frame(&frame);
         assert_eq!(a.surface.rgba, b.surface.rgba);
     }

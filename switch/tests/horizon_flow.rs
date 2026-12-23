@@ -430,68 +430,27 @@ fn switch_input_distribution_drives_synthetic_engine_labels_and_hotkeys() {
 
 #[test]
 fn app_loop_coordinates_suspension_resume_quit_and_frame_pacing() {
-    use std::time::Duration;
-    use std::time::Instant;
-
-    use euphoria_switch::app_flow::AppLoop;
-    use euphoria_switch::app_flow::FRAME_INTERVAL_60HZ;
-    use euphoria_switch::app_flow::FramePace;
     use euphoria_switch::app_flow::LoopAction;
     use euphoria_switch::app_flow::SUSPENDED_POLL_INTERVAL;
+    use euphoria_switch::app_flow::pre_tick;
 
     let (root, mut engine) = synth_engine("app-loop");
-    let t0 = Instant::now();
-    let mut flow = AppLoop::new(t0);
-
-    assert_eq!(flow.pre_tick(&mut engine, false, false, t0), LoopAction::Tick);
+    assert_eq!(pre_tick(&mut engine, false, false), LoopAction::Tick);
     assert!(!engine.is_suspended());
 
-    let t1 = t0 + Duration::from_millis(10);
     assert_eq!(
-        flow.pre_tick(&mut engine, true, false, t1),
+        pre_tick(&mut engine, true, false),
         LoopAction::Sleep(SUSPENDED_POLL_INTERVAL)
     );
     assert!(engine.is_suspended());
 
-    assert_eq!(
-        flow.pre_tick(&mut engine, true, false, t1 + Duration::from_millis(50)),
-        LoopAction::Sleep(SUSPENDED_POLL_INTERVAL)
-    );
-    assert!(engine.is_suspended());
-
-    assert_eq!(flow.pace_after_present(false, t1), FramePace::Yield);
-
-    let t2 = t1 + Duration::from_millis(60);
-    assert_eq!(flow.pre_tick(&mut engine, false, false, t2), LoopAction::Tick);
+    assert_eq!(pre_tick(&mut engine, false, false), LoopAction::Tick);
     assert!(!engine.is_suspended());
 
-    let first_deadline = t2 + FRAME_INTERVAL_60HZ;
-    assert_eq!(flow.pace_after_present(true, t2), FramePace::Sleep(FRAME_INTERVAL_60HZ));
-    let second_deadline = first_deadline + FRAME_INTERVAL_60HZ;
-    let mid = t2 + Duration::from_millis(20);
-    assert_eq!(
-        flow.pace_after_present(true, mid),
-        FramePace::Sleep(second_deadline - mid)
-    );
-    assert_eq!(
-        flow.pace_after_present(true, second_deadline + Duration::from_millis(5)),
-        FramePace::Sleep(FRAME_INTERVAL_60HZ - Duration::from_millis(5))
-    );
-    let after_miss_now = second_deadline + Duration::from_millis(40);
-    assert_eq!(flow.pace_after_present(true, after_miss_now), FramePace::Yield);
-    assert_eq!(
-        flow.pace_after_present(true, after_miss_now + Duration::from_millis(4)),
-        FramePace::Sleep(FRAME_INTERVAL_60HZ - Duration::from_millis(4))
-    );
-
-    assert_eq!(
-        flow.pre_tick(&mut engine, true, true, second_deadline),
-        LoopAction::Break
-    );
+    assert_eq!(pre_tick(&mut engine, true, true), LoopAction::Break);
 
     let (root2, mut engine2) = synth_engine("app-loop-quit");
-    let mut flow2 = AppLoop::new(t0);
-    assert_eq!(flow2.pre_tick(&mut engine2, false, true, t0), LoopAction::Break);
+    assert_eq!(pre_tick(&mut engine2, false, true), LoopAction::Break);
     assert!(!engine2.is_suspended());
 
     let _ = std::fs::remove_dir_all(&root);

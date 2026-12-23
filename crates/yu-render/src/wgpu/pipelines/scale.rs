@@ -21,7 +21,7 @@ pub struct ResampleBindGroupRequest<'a> {
 }
 
 impl PipelineCache {
-    pub fn ensure_scale_pipeline(&mut self, ctx: &GpuContext, filter: ScaleFilter) -> Result<(), Diag> {
+    pub(crate) fn ensure_scale_pipeline(&mut self, ctx: &GpuContext, filter: ScaleFilter) -> Result<(), Diag> {
         let variant = ScaleVariant::from_filter(filter);
         if self.scale_pipelines[variant.index()].is_some() {
             return Ok(());
@@ -60,12 +60,12 @@ impl PipelineCache {
         Ok(())
     }
 
-    pub fn scale_pipeline(&self, filter: ScaleFilter) -> Option<&wgpu::RenderPipeline> {
+    pub(crate) fn scale_pipeline(&self, filter: ScaleFilter) -> Option<&wgpu::RenderPipeline> {
         let variant = ScaleVariant::from_filter(filter);
         self.scale_pipelines[variant.index()].as_ref()
     }
 
-    pub fn ensure_scale_bind_group(
+    pub(crate) fn ensure_scale_bind_group(
         &mut self,
         ctx: &GpuContext,
         texture_id: u64,
@@ -113,7 +113,7 @@ impl PipelineCache {
         Ok(())
     }
 
-    pub fn scale_bind_group(
+    pub(crate) fn scale_bind_group(
         &self,
         texture_id: u64,
         filter: ScaleFilter,
@@ -125,7 +125,7 @@ impl PipelineCache {
             .get(&(texture_id, ScaleVariant::from_filter(filter), uniform.map(f32::to_bits)))
     }
 
-    pub fn ensure_resample_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
+    pub(crate) fn ensure_resample_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.resample_pipeline.is_some() {
             return Ok(());
         }
@@ -142,11 +142,11 @@ impl PipelineCache {
         Ok(())
     }
 
-    pub fn resample_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
+    pub(crate) fn resample_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
         self.resample_pipeline.as_ref()
     }
 
-    pub fn create_resample_bind_group(
+    pub(crate) fn create_resample_bind_group(
         &mut self,
         ctx: &GpuContext,
         req: ResampleBindGroupRequest<'_>,

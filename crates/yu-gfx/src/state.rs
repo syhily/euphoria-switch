@@ -5,7 +5,6 @@ mod core;
 pub mod dispatch;
 pub mod frame;
 mod init;
-mod layer_size;
 mod movie;
 pub mod node;
 mod op_log;

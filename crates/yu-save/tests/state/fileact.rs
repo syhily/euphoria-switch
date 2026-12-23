@@ -28,7 +28,7 @@ fn reserve_snapshots_value_and_saveend_clears() {
     state
         .reserve(12, VarRef::new(VarSpace::At, 0x0a43), &int_snapshot(&[7, 9], &[2]))
         .expect("reserve");
-    assert_eq!(state.reservations_len(), 1);
+    assert_eq!(state.snapshot().reservations.len(), 1);
     let snap = state.snapshot();
     assert_eq!(snap.reservations[0].dno(), 12);
     let ReservedFact::Variable { snap: s, .. } = &snap.reservations[0] else {
@@ -38,7 +38,7 @@ fn reserve_snapshots_value_and_saveend_clears() {
     assert_eq!(snap.save_calls, 1);
 
     state.save_end();
-    assert_eq!(state.reservations_len(), 0);
+    assert_eq!(state.snapshot().reservations.len(), 0);
     assert_eq!(state.snapshot().saveend_calls, 1);
 }
 
@@ -82,7 +82,7 @@ fn flush_writes_official_container_and_load_roundtrips() {
     state.reserve_image(3, &image).expect("reserve image");
     state.flush("save00003.sd").expect("flush");
     assert!(root.join("save00003.sd").exists());
-    assert_eq!(state.reservations_len(), 0);
+    assert_eq!(state.snapshot().reservations.len(), 0);
 
     let block = state.load_var("save00003.sd", 1).expect("load 1");
     assert_eq!(block.data, vec![Value::Int(0), Value::Int(6), Value::Int(0)]);
@@ -111,7 +111,7 @@ fn flush_releases_blocks_before_next_file() {
         )
         .expect("reserve main block");
     state.flush("main-test.sd").expect("flush main");
-    assert_eq!(state.reservations_len(), 0);
+    assert_eq!(state.snapshot().reservations.len(), 0);
 
     state
         .reserve(1, VarRef::new(VarSpace::At, 6686), &int_snapshot(&[1, 1, 1, 1], &[4]))

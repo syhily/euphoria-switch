@@ -24,7 +24,7 @@ struct PumpOutcome {
 
 impl Engine {
     pub fn tick(&mut self) -> CliResult<RenderedFrame> {
-        let now_ms = (self.frame as u32).saturating_mul(self.opts.frame_ms());
+        let now_ms = (self.frame as u32).saturating_mul(16);
         if let Some(vm) = self.vm.as_mut() {
             vm.set_live_clock(None);
         }
@@ -89,7 +89,7 @@ impl Engine {
         }
         self.last_surface = Some(Arc::clone(&surface));
         self.last_report = out.clone();
-        self.last_render = Some(report);
+        self.last_render = Some(Arc::clone(&report));
         Ok(RenderedFrame { surface, report: out })
     }
 
@@ -227,6 +227,7 @@ impl Engine {
     }
 
     fn observe_capture(&mut self, frame: &yu_gfx::CompositorFrame, surface: &Arc<yu_render::core::Surface>) {
+        #[cfg(feature = "wgpu-backend")]
         if let Renderer::Wgpu(renderer) = &self.renderer {
             renderer.refresh_snapshot_registry();
         }
@@ -237,6 +238,7 @@ impl Engine {
             let fresh = bridge.0.borrow_mut().observe(frame);
             if !fresh.is_empty() {
                 match &mut self.renderer {
+                    #[cfg(feature = "wgpu-backend")]
                     Renderer::Wgpu(renderer) => {
                         for id in fresh {
                             if let Some(surface) = renderer.read_snapshot(id) {

@@ -86,7 +86,7 @@ impl HostAction {
         }
     }
 
-    pub fn title_button(self) -> &'static [u8] {
+    pub(crate) fn title_button(self) -> &'static [u8] {
         match self {
             Self::Config => b"ES.TITLE.BTN.CONFIG",
             _ => self.button(),

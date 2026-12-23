@@ -7,6 +7,7 @@ use yu_host::button::trigger_game_button;
 use yu_host::config_visible;
 use yu_host::cursor_sync::sync_cursor_state;
 use yu_host::input::PointerMotion;
+#[cfg(target_os = "horizon")]
 use yu_host::input::adopt_engine_cursor;
 use yu_host::input::advance_pointer_axis;
 use yu_host::input::apply_axis_event;
@@ -74,11 +75,13 @@ impl DisplayFlow {
         }
     }
 
-    pub fn cursor_position(&self) -> (i64, i64) {
+    #[cfg(target_os = "horizon")]
+    pub(crate) fn cursor_position(&self) -> (i64, i64) {
         self.cursor
     }
 
-    pub fn quit_requested(&self) -> bool {
+    #[cfg(target_os = "horizon")]
+    pub(crate) fn quit_requested(&self) -> bool {
         self.quit
     }
 
@@ -90,7 +93,8 @@ impl DisplayFlow {
         self.b_as_backspace
     }
 
-    pub fn follow_engine_cursor(&mut self, engine_cursor: (i64, i64)) {
+    #[cfg(target_os = "horizon")]
+    pub(crate) fn follow_engine_cursor(&mut self, engine_cursor: (i64, i64)) {
         adopt_engine_cursor(
             &mut self.cursor,
             &mut self.sent_cursor,

@@ -55,7 +55,7 @@ impl VarSlot {
     }
 
     #[inline]
-    pub fn is_scalar(&self) -> bool {
+    pub(crate) fn is_scalar(&self) -> bool {
         self.dims.is_empty()
     }
 
@@ -70,10 +70,6 @@ impl VarSlot {
 
     pub fn is_empty(&self) -> bool {
         self.len() == 0
-    }
-
-    pub fn first_value(&self) -> Option<Value> {
-        (!self.is_empty()).then(|| self.get_value(0))
     }
 
     pub fn to_values(&self) -> Vec<Value> {

@@ -19,7 +19,7 @@ use crate::pass::PassTarget;
 use crate::state::GfxState;
 
 impl GfxState {
-    pub fn set_movie_meta(&mut self, key: &[u8], info: MovieInfo) {
+    pub(crate) fn set_movie_meta(&mut self, key: &[u8], info: MovieInfo) {
         self.invalidate_frame();
         self.movie_metas.insert(key.to_vec(), info);
     }

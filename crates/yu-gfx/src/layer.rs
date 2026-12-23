@@ -106,7 +106,7 @@ impl Layer {
         self.pending_visible_dirty = true;
     }
 
-    pub fn has_pending_ea(&self) -> bool {
+    pub(crate) fn has_pending_ea(&self) -> bool {
         self.pending_visible_dirty || self.pending_alpha_dirty
     }
 

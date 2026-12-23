@@ -61,12 +61,12 @@ impl ImageAction {
         matches!(self, Self::Trim)
     }
 
-    pub fn is_meido(&self) -> bool {
+    pub(crate) fn is_meido(&self) -> bool {
         matches!(self, Self::Other("meido"))
     }
 
     #[must_use]
-    pub fn is_color_filter(&self) -> bool {
+    pub(crate) fn is_color_filter(&self) -> bool {
         matches!(self, Self::Other("meido" | "saido" | "akarusa" | "mono" | "sepia"))
     }
 
@@ -108,7 +108,7 @@ impl ImageAction {
     }
 
     #[must_use]
-    pub fn reads_source_pixels(&self) -> bool {
+    pub(crate) fn reads_source_pixels(&self) -> bool {
         !matches!(self, Self::RectPaint | Self::RectPaint2 | Self::RectPaint3)
     }
 

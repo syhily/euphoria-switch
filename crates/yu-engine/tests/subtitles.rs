@@ -77,7 +77,7 @@ fn load_dir_maps_by_file_stem() {
     std::fs::write(base.join("empty.ass"), b"[Events]\n").unwrap();
     std::fs::write(base.join("readme.txt"), b"not a subtitle").unwrap();
     let store = SubtitleStore::load_dir(&base).unwrap();
-    assert_eq!(store.track_names(), vec!["op"]);
+    assert_eq!(store.tracks.keys().map(String::as_str).collect::<Vec<_>>(), vec!["op"]);
     std::fs::remove_dir_all(&base).unwrap();
 }
 

@@ -22,31 +22,25 @@ use yu_diag::Diag;
 use yu_diag::Severity;
 #[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
 use yu_gfx::ImageTargetBase;
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
 use yu_gfx::TextureRef;
 pub use yu_gfx::surface::Texture;
 use yu_vfs::LookupKey;
 
 pub const SOLID_BLACK_PX: [u8; 4] = [0, 0, 0, 255];
 pub const SOLID_EMPTY: [u8; 4] = [0, 0, 0, 0];
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssetIssue {
     pub key: Vec<u8>,
     pub code: String,
     pub detail: String,
 }
-
 impl AssetIssue {}
-
 const MAX_FAILED_CACHE_ENTRIES: usize = 4096;
-
 type CacheKey = std::rc::Rc<[u8]>;
-
 pub(crate) struct Cached {
-    resolved: Option<CacheKey>,
     result: Result<std::rc::Rc<Texture>, Diag>,
 }
-
 struct Entry {
     cached: Cached,
     bytes: usize,
@@ -54,31 +48,23 @@ struct Entry {
     inserted: u64,
     issue: Option<std::rc::Rc<AssetIssue>>,
 }
-
 struct PrefetchJob {
     key: Vec<u8>,
-    resolved: Vec<u8>,
     lookup: LookupKey,
 }
-
 enum PrefetchOutcome {
     Decoded(Result<Texture, String>, bool),
     ReadFailed,
 }
-
 struct PrefetchDone {
     key: Vec<u8>,
-    resolved: Vec<u8>,
     outcome: PrefetchOutcome,
 }
-
 struct Prefetched {
     tex: std::rc::Rc<Texture>,
-    resolved: Vec<u8>,
     used: u64,
     alpha_channel: bool,
 }
-
 pub struct PrefetchWorker {
     jobs: Vec<std::sync::mpsc::Sender<PrefetchJob>>,
     done: std::sync::mpsc::Receiver<PrefetchDone>,
@@ -86,7 +72,6 @@ pub struct PrefetchWorker {
     next_worker: usize,
     pub pending: FxHashSet<Vec<u8>>,
 }
-
 impl Drop for PrefetchWorker {
     fn drop(&mut self) {
         self.jobs.clear();
@@ -95,10 +80,8 @@ impl Drop for PrefetchWorker {
         }
     }
 }
-
 const PREFETCH_MAX_PENDING: usize = 128;
 const PREFETCH_WORKER_THREADS: usize = 3;
-
 #[derive(Clone)]
 pub enum MovieSlot {
     Missing,
@@ -119,7 +102,7 @@ pub enum MovieSlot {
         detail: String,
     },
 }
-
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
 fn live_asset_keys(frame: &yu_gfx::CompositorFrame) -> FxHashSet<&[u8]> {
     use yu_gfx::Op;
 
@@ -165,10 +148,8 @@ fn live_asset_keys(frame: &yu_gfx::CompositorFrame) -> FxHashSet<&[u8]> {
     }
     out
 }
-
-fn movie_frame_error(path: &[u8], asset: &[u8], frame: u32, frames: u32) -> Cached {
+fn movie_frame_error(asset: &[u8], frame: u32, frames: u32) -> Cached {
     Cached {
-        resolved: Some(std::rc::Rc::from(path)),
         result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
             .at_data(asset.to_vec(), 0)
             .with_detail(format!(
@@ -176,13 +157,11 @@ fn movie_frame_error(path: &[u8], asset: &[u8], frame: u32, frames: u32) -> Cach
             ))),
     }
 }
-
 fn unimplemented(code: &'static str, path: Vec<u8>, detail: impl Into<String>) -> Diag {
     Diag::new(code, Severity::Unimplemented, Boundary::Data)
         .at_data(path, 0)
         .with_detail(detail)
 }
-
 fn source_has_alpha_channel(bytes: &[u8]) -> bool {
     if bytes.len() >= 26 && bytes.starts_with(b"\x89PNG\r\n\x1a\n") && &bytes[12..16] == b"IHDR" {
         return matches!(bytes[25], 4 | 6);
@@ -192,11 +171,9 @@ fn source_has_alpha_channel(bytes: &[u8]) -> bool {
     }
     false
 }
-
 pub(super) fn is_png(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a])
 }
-
 fn display_bytes(bytes: &[u8]) -> String {
     let mut out = String::new();
     for &b in bytes {
@@ -208,7 +185,6 @@ fn display_bytes(bytes: &[u8]) -> String {
     }
     out
 }
-
 fn movie_cache_key(asset: &[u8], frame: u32) -> Vec<u8> {
     let mut key = Vec::with_capacity(asset.len() + 8);
     key.extend_from_slice(b"\x00ymv\x00");
@@ -217,8 +193,8 @@ fn movie_cache_key(asset: &[u8], frame: u32) -> Vec<u8> {
     key.extend_from_slice(&frame.to_le_bytes());
     key
 }
-
 #[must_use]
+#[cfg(feature = "backend-wgpu")]
 pub fn trim_bounds_of(tex: &Texture, mask: i64) -> Option<(u32, u32, u32, u32)> {
     let (w, h) = (tex.width, tex.height);
     if w == 0 || h == 0 {
@@ -258,10 +234,8 @@ pub fn trim_bounds_of(tex: &Texture, mask: i64) -> Option<(u32, u32, u32, u32)> 
     }
     Some((left, top, left + new_w - 1, top + new_h - 1))
 }
-
 #[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
 pub(crate) type BaseTextureSpec<'a> = (&'a TextureRef, Option<[u8; 4]>, Option<(u32, u32)>);
-
 #[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
 pub(crate) fn select_base_texture<'a>(
     layer: Option<&'a yu_gfx::Layer>,

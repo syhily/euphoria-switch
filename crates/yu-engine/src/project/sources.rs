@@ -66,17 +66,39 @@ impl Project {
         Ok(())
     }
 
-    pub fn open_source(&self) -> Result<Box<dyn DataSource>, Failure> {
+    pub(crate) fn shared_mount(&self) -> Result<std::sync::Arc<Mount>, Failure> {
+        {
+            let guard = self
+                .mount_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(mount) = guard.as_ref() {
+                return Ok(std::sync::Arc::clone(mount));
+            }
+        }
         let mut mount = Mount::new();
         self.push_sources(&mut mount)?;
-        Ok(Box::new(mount))
+        let shared = std::sync::Arc::new(mount);
+        let mut guard = self
+            .mount_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(existing) = guard.as_ref() {
+            return Ok(std::sync::Arc::clone(existing));
+        }
+        *guard = Some(std::sync::Arc::clone(&shared));
+        Ok(shared)
+    }
+
+    pub fn open_source(&self) -> Result<Box<dyn DataSource>, Failure> {
+        Ok(Box::new(self.shared_mount()?))
     }
 
     pub fn overlay(&self) -> &yu_vfs::SharedMem {
         &self.overlay
     }
 
-    pub fn open_aux(&self) -> Result<Box<dyn DataSource>, Failure> {
+    pub(crate) fn open_aux(&self) -> Result<Box<dyn DataSource>, Failure> {
         Ok(Box::new(DirSource::open(&self.aux_root).map_err(|d| {
             Failure::runtime(format!("failed to open {}: {d}", self.aux_root.display()))
         })?))

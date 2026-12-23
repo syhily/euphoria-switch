@@ -8,7 +8,7 @@ publish = false
 [dependencies]
 yu-model = { path = "../yu-model" }
 log.workspace = true
-wgpu.workspace = true
+wgpu = { workspace = true, features = ["metal", "vulkan", "dx12", "gles"] }
 yu-engine = { path = "../yu-engine" }
 yu-format = { path = "../yu-format" }
 yu-host = { path = "../yu-host" }

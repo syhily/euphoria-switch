@@ -71,7 +71,7 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
       - name: Generate synthetic AOT game and native code
         run: |
-          cargo run --locked -p yu-vm --bin aot-fixture -- "$RUNNER_TEMP/aot-game"
+          cargo run --locked -p yu-test-support --bin aot-fixture -- "$RUNNER_TEMP/aot-game"
           cargo run --locked -p yu-vm --bin yu-aot -- "$RUNNER_TEMP/aot-game" target/yu-native.rs
       - name: Clippy with cfg(yu_aot)
         run: |
@@ -187,7 +187,7 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'switch/Cargo.lock') }}
       - name: Generate AOT code for Horizon build
         run: |
-          cargo run --locked -p yu-vm --bin aot-fixture -- "$RUNNER_TEMP/aot-game"
+          cargo run --locked -p yu-test-support --bin aot-fixture -- "$RUNNER_TEMP/aot-game"
           cargo run --locked -p yu-vm --bin yu-aot -- "$RUNNER_TEMP/aot-game" target/yu-native.rs
       - name: Build devkitPro cross image
         run: docker build -t euphoria-switch-devkit tools/build

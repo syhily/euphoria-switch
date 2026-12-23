@@ -32,11 +32,6 @@ impl GfxState {
             || self.text_draws.get(id).is_some_and(|t| !t.draws.is_empty())
             || self.text_surface.layer.as_ref() == Some(id) && !self.text_surface.glyphs.is_empty()
     }
-
-    #[must_use]
-    pub fn logical_layer_count(&self) -> usize {
-        self.nodes.len()
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,7 +43,6 @@ pub enum FastCg {
 
 #[derive(Default)]
 pub struct ProbeCache<'a> {
-    pub(super) root_order: Option<Rc<[LayerId]>>,
     pub(super) visible: rustc_hash::FxHashMap<&'a LayerId, bool>,
     pub(super) mask_base: rustc_hash::FxHashMap<&'a LayerId, Option<TextureRef>>,
     pub(super) mask_transform: rustc_hash::FxHashMap<&'a LayerId, MaskTransform>,

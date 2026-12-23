@@ -90,7 +90,7 @@ pub struct DialogRequest {
 }
 
 impl DialogRequest {
-    pub fn accepts_button(&self, button: u8) -> bool {
+    pub(crate) fn accepts_button(&self, button: u8) -> bool {
         (1..=self.buttons.count()).contains(&button)
     }
 

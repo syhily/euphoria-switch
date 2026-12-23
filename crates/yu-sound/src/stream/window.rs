@@ -55,7 +55,7 @@ impl Stream {
         self.window_start + self.window_frames()
     }
 
-    pub fn prefetch(&mut self, playhead_ms: i64, lead_ms: i64) {
+    pub(crate) fn prefetch(&mut self, playhead_ms: i64, lead_ms: i64) {
         if self.sample_rate == 0 {
             return;
         }

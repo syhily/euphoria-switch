@@ -15,10 +15,10 @@ use yu_render::wgpu::WgpuRenderer;
 use yu_vfs::MemSource;
 
 fn render_one(exact_compute: bool) -> Option<Vec<u8>> {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::support::gpu_adapter_available() {
         return None;
     }
-    let ctx = yu_render::wgpu::test_gpu_context().expect("gpu adapter available");
+    let ctx = crate::support::test_gpu_context().expect("gpu adapter available");
     let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     let width = 64u32;
     let height = 64u32;

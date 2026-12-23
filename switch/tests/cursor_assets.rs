@@ -138,34 +138,8 @@ fn padded_cursor_rows_unpack_back_to_exact_tight_pixels() {
 #[test]
 fn cursor_upload_bounds_pure_function_accepts_baked_strides_and_rejects_tight_stride_for_arrow() {
     use euphoria_switch::cursor_baked::ARROW_ROW_BYTES;
-    use euphoria_switch::cursor_baked::ARROW_SRC_H;
     use euphoria_switch::cursor_baked::ARROW_SRC_W;
-    use euphoria_switch::cursor_baked::HAND_ROW_BYTES;
-    use euphoria_switch::cursor_baked::HAND_SRC_H;
-    use euphoria_switch::cursor_baked::HAND_SRC_W;
-    use euphoria_switch::cursor_overlay::cursor_upload_rows_in_bounds;
 
-    assert!(cursor_upload_rows_in_bounds(
-        (ARROW_ROW_BYTES * ARROW_SRC_H) as usize,
-        ARROW_ROW_BYTES,
-        ARROW_SRC_W,
-        ARROW_SRC_H
-    ));
     assert_eq!(ARROW_ROW_BYTES, 256);
     assert_ne!(ARROW_ROW_BYTES, ARROW_SRC_W * 4);
-    assert!(cursor_upload_rows_in_bounds(
-        (HAND_ROW_BYTES * HAND_SRC_H) as usize,
-        HAND_ROW_BYTES,
-        HAND_SRC_W,
-        HAND_SRC_H
-    ));
-    assert!(!cursor_upload_rows_in_bounds(100, 0, ARROW_SRC_W, ARROW_SRC_H));
-    assert!(!cursor_upload_rows_in_bounds(100_000, ARROW_ROW_BYTES, 0, ARROW_SRC_H));
-    assert!(!cursor_upload_rows_in_bounds(100_000, ARROW_ROW_BYTES, ARROW_SRC_W, 0));
-    assert!(!cursor_upload_rows_in_bounds(
-        (ARROW_ROW_BYTES * ARROW_SRC_H) as usize - 1,
-        ARROW_ROW_BYTES,
-        ARROW_SRC_W,
-        ARROW_SRC_H
-    ));
 }

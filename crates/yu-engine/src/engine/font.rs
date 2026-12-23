@@ -3,10 +3,6 @@ use crate::engine::EngineOptions;
 use crate::engine::FontChoice;
 
 impl Engine {
-    pub fn warm_text(&mut self) {
-        self.renderer.warm_text();
-    }
-
     pub fn set_default_font(&mut self, family: Option<String>) {
         self.renderer.set_default_font(family);
     }

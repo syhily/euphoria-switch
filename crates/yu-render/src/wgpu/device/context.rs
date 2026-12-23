@@ -22,6 +22,7 @@ pub struct GpuContext {
     pub backend: wgpu::Backend,
     pub text_storage: bool,
     pub metallib_dir: Option<std::path::PathBuf>,
+    #[cfg(target_os = "windows")]
     pub dxil_dir: Option<std::path::PathBuf>,
     pub(crate) precompiled_disabled: std::sync::Arc<AtomicBool>,
     pub(crate) precompiled_modules: std::sync::Arc<std::sync::Mutex<Vec<PrecompiledEntry>>>,
@@ -120,6 +121,7 @@ impl GpuContext {
             backend: info.backend,
             text_storage,
             metallib_dir: None,
+            #[cfg(target_os = "windows")]
             dxil_dir: None,
             precompiled_disabled: std::sync::Arc::new(AtomicBool::new(false)),
             precompiled_modules: std::sync::Arc::new(std::sync::Mutex::new(Vec::new())),
@@ -127,11 +129,11 @@ impl GpuContext {
         })
     }
 
-    pub fn max_texture_dimension_2d(&self) -> u32 {
+    pub(crate) fn max_texture_dimension_2d(&self) -> u32 {
         self.device.limits().max_texture_dimension_2d
     }
 
-    pub fn check_dimensions(&self, width: u32, height: u32, what: &str) -> Result<(), Diag> {
+    pub(crate) fn check_dimensions(&self, width: u32, height: u32, what: &str) -> Result<(), Diag> {
         if width == 0 || height == 0 {
             let detail = format!("{what} size {width}x{height}; cannot create the GPU target");
 
@@ -147,7 +149,7 @@ impl GpuContext {
         Ok(())
     }
 
-    pub fn checked_oom<T>(&self, what: &str, f: impl FnOnce() -> T) -> Result<T, Diag> {
+    pub(crate) fn checked_oom<T>(&self, what: &str, f: impl FnOnce() -> T) -> Result<T, Diag> {
         let oom = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let validation = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let value = f();
@@ -168,7 +170,7 @@ impl GpuContext {
         Ok(value)
     }
 
-    pub fn checked<T>(&self, code: &'static str, what: &str, f: impl FnOnce() -> T) -> Result<T, Diag> {
+    pub(crate) fn checked<T>(&self, code: &'static str, what: &str, f: impl FnOnce() -> T) -> Result<T, Diag> {
         let guard = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let value = f();
         match pollster::block_on(guard.pop()) {
@@ -201,8 +203,9 @@ impl GpuContext {
             label: Some(label),
             source: wgpu::ShaderSource::Wgsl(wgsl.into()),
         });
+        #[cfg(target_os = "windows")]
         if let Some(dir) = self.dxil_dir.as_ref().filter(|_| self.backend == wgpu::Backend::Dx12) {
-            let hash = crate::metal_precompiled::fnv1a_hex(wgsl);
+            let hash = crate::wgpu::device::fnv1a_hex(wgsl);
             let stem = match key_suffix {
                 Some(src_mode) => format!("{hash}_src{src_mode}"),
                 None => hash.clone(),
@@ -249,8 +252,9 @@ impl GpuContext {
                 }
             }
         }
+        #[cfg(target_os = "macos")]
         if let Some(dir) = self.metallib_dir.as_ref() {
-            let hash = crate::metal_precompiled::fnv1a_hex(wgsl);
+            let hash = crate::wgpu::device::fnv1a_hex(wgsl);
             let stem = match key_suffix {
                 Some(src_mode) => format!("{hash}_src{src_mode}"),
                 None => hash.clone(),
@@ -319,7 +323,7 @@ impl GpuContext {
         module.clone()
     }
 
-    pub fn create_render_pipeline(&self, orig: &wgpu::RenderPipelineDescriptor<'_>) -> wgpu::RenderPipeline {
+    pub(crate) fn create_render_pipeline(&self, orig: &wgpu::RenderPipelineDescriptor<'_>) -> wgpu::RenderPipeline {
         self.with_remap_render(orig, |mapped| {
             let precompiled = mapped.vertex.module != orig.vertex.module
                 || orig

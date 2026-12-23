@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use yu_render::core::TextureStore;
 use yu_render::soft::SoftRenderer;
+#[cfg(feature = "wgpu-backend")]
 use yu_render::wgpu::WgpuRenderer;
 
 use crate::CliResult;
@@ -10,20 +11,20 @@ use crate::engine::Backend;
 use crate::engine::EngineOptions;
 use crate::engine::FontChoice;
 use crate::engine::Renderer;
-use crate::engine::boot::device_options;
 use crate::project::Project;
 
 pub(crate) struct RendererInitAssets<'a> {
     pub boot_ms: f64,
     pub boot_started: Instant,
     pub probe_order: Vec<yu_gfx::ImageFormat>,
+    pub mount: std::sync::Arc<yu_vfs::Mount>,
     pub state: &'a std::rc::Rc<std::cell::RefCell<yu_gfx::GfxState>>,
     pub capture_bridge: &'a mut Option<crate::capture::SharedCapture>,
     pub tunnel: &'a Option<yu_format::text::TunnelTable>,
 }
 
 pub(crate) fn init_renderer_and_fonts(
-    project: &Project,
+    _project: &Project,
     opts: &EngineOptions,
     params: RendererInitAssets<'_>,
 ) -> CliResult<Renderer> {
@@ -31,33 +32,30 @@ pub(crate) fn init_renderer_and_fonts(
         boot_ms,
         boot_started,
         probe_order,
+        mount,
         state,
         capture_bridge,
         tunnel,
     } = params;
     let renderer_started = Instant::now();
-    let mut store = TextureStore::new_with_tuning(Box::new(project.mount()?), probe_order, opts.tuning);
+    let mut store = TextureStore::new_with_tuning(Box::new(mount), probe_order, opts.tuning);
     store.set_resident_assets(state.borrow().resident_assets());
     let mut renderer = match opts.backend {
         Backend::Soft => Renderer::Soft(Box::new(SoftRenderer::new_with_tuning(store, opts.tuning))),
+        #[cfg(feature = "wgpu-backend")]
         Backend::Wgpu => {
-            let wgpu = match &opts.gpu_context {
-                Some(context) => WgpuRenderer::new_with_context_and_tuning(store, context.clone(), opts.tuning),
-                None => {
-                    let device = device_options(opts);
-                    WgpuRenderer::new_with_options_and_tuning(store, &device, opts.tuning)
-                }
-            }
-            .map_err(|d| {
-                Failure::runtime(format!(
-                    "wgpu init failed: {d}; try --wgpu-backend/--wgpu-adapter, or switch to --backend soft"
-                ))
-            })?;
+            let context = opts
+                .gpu_context
+                .clone()
+                .ok_or_else(|| Failure::runtime("wgpu backend requires gpu_context"))?;
+            let wgpu = WgpuRenderer::new_with_context_and_tuning(store, context, opts.tuning)
+                .map_err(|d| Failure::runtime(format!("wgpu init failed: {d}; try switching to CPU composition")))?;
             Renderer::Wgpu(Box::new(wgpu))
         }
     };
     if let Some(bridge) = capture_bridge.as_mut() {
         match &renderer {
+            #[cfg(feature = "wgpu-backend")]
             Renderer::Wgpu(renderer) => {
                 bridge.set_source(renderer.snapshot_source());
                 bridge.set_eager(false);
@@ -105,37 +103,37 @@ pub(crate) fn init_renderer_and_fonts(
             );
         }
     }
-    if opts.host_fonts_only {
+    {
         let families = renderer.font_families();
-        let default_name = renderer.host_default_cp932().or_else(|| families.first().cloned());
-        let engine_families = Vec::new();
-        let mut state = state.borrow_mut();
-        state.set_font_families(families);
-        state.set_font_selection_meta(default_name, engine_families);
-    } else {
-        let families = renderer.font_families();
-        let default_name = renderer.host_default_cp932();
-        let mut engine_families = renderer.engine_default_names_cp932();
-        for name in yu_font::ENGINE_DEFAULT_FAMILIES {
-            let Ok(bytes) = yu_format::codec::encode(name, b"fontlist") else {
-                continue;
-            };
-            if !bytes.is_empty() && !engine_families.contains(&bytes) {
-                engine_families.push(bytes);
+        let default_name = if opts.host_fonts_only {
+            renderer.host_default_cp932().or_else(|| families.first().cloned())
+        } else {
+            renderer.host_default_cp932()
+        };
+        let mut engine_families = if opts.host_fonts_only {
+            Vec::new()
+        } else {
+            renderer.engine_default_names_cp932()
+        };
+        if !opts.host_fonts_only {
+            for name in yu_font::ENGINE_DEFAULT_FAMILIES.iter().copied().chain([
+                "MS Gothic",
+                "MS PGothic",
+                "MS Mincho",
+                "MS PMincho",
+            ]) {
+                if let Ok(bytes) = yu_format::codec::encode(name, b"fontlist")
+                    && !bytes.is_empty()
+                    && !engine_families.contains(&bytes)
+                {
+                    engine_families.push(bytes);
+                }
             }
+            log::info!(
+                target : "yu-font", "[font] host font list for FONTINFO: {} entries ({})",
+                families.len(), "in-game selector enabled"
+            );
         }
-        for name in ["MS Gothic", "MS PGothic", "MS Mincho", "MS PMincho"] {
-            let Ok(bytes) = yu_format::codec::encode(name, b"fontlist") else {
-                continue;
-            };
-            if !bytes.is_empty() && !engine_families.contains(&bytes) {
-                engine_families.push(bytes);
-            }
-        }
-        log::info!(
-            target : "yu-font", "[font] host font list for FONTINFO: {} entries ({})",
-            families.len(), "in-game selector enabled"
-        );
         let mut state = state.borrow_mut();
         state.set_font_families(families);
         state.set_font_selection_meta(default_name, engine_families);

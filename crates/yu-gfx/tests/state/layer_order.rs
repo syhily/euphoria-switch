@@ -6,7 +6,6 @@ use yu_gfx::layer::LayerId;
 use yu_gfx::layer::SizeU32;
 use yu_gfx::state::GfxState;
 use yu_gfx::state::config::GfxConfig;
-use yu_gfx::state::frame::ProbeCache;
 use yu_gfx::table::ParamTable;
 use yu_model::tables::YscmTable;
 use yu_model::value::Value;
@@ -101,8 +100,7 @@ fn hidden_setting_layers_reuse_order_and_remain_addressable() {
     let parent = state.nodes[&hidden].parent.clone().unwrap();
     let _ = state.frame();
     let order = state.child_order(&state.nodes[&parent]);
-    let mut probe = ProbeCache::default();
-    let children = state.sorted_children(Some(&parent), &mut probe);
+    let children = state.child_order(&state.nodes[&parent]);
     assert_eq!(children.as_ref(), std::slice::from_ref(&shown));
     assert!(std::rc::Rc::ptr_eq(&order, &state.child_order(&state.nodes[&parent])));
     state.set_layer_asset(&hidden, b"test".to_vec(), SizeU32 { width: 8, height: 8 });

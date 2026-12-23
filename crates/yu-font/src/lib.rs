@@ -1,7 +1,6 @@
 pub mod cache;
 pub mod code;
 pub mod color;
-pub mod cp932;
 pub mod face;
 pub mod image;
 pub mod raster;

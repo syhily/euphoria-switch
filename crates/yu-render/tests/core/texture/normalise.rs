@@ -8,7 +8,9 @@ use yu_test_support::evidence::rows;
 use yu_test_support::repo_str;
 
 use crate::texture::fixtures::png_2x1;
+use crate::texture::fixtures::png_solid_size;
 use crate::texture::fixtures::store;
+use crate::texture::fixtures::store_with_tuning;
 use crate::texture::fixtures::wait_prefetch_idle;
 
 #[test]
@@ -122,21 +124,22 @@ fn movie_frame_composes_color_with_alpha_plane() {
     assert!((px[1] as i32 - 200).abs() <= 3, "G={}", px[1]);
     assert!((px[2] as i32 - 30).abs() <= 3, "B={}", px[2]);
     assert!((px[3] as i32 - 64).abs() <= 2, "A={}", px[3]);
-    assert_eq!(
-        store.resolved_path(b"\x00ymv\x00pac/sample2\x00\x00\x00\x00\x00"),
-        Some(b"pac/sample2.ymv".as_slice())
-    );
+    let frame0_key = b"\x00ymv\x00pac/sample2\x00\x00\x00\x00\x00";
+    let frame2_key = b"\x00ymv\x00pac/sample2\x00\x02\x00\x00\x00";
+    assert!(store.cached(frame0_key), "resolved movie frame enters the cache");
 
     let _ = store.resolve_movie(b"pac/sample2", 0).expect("cached");
     assert_eq!(store.decoded_count(), 1);
 
     let _ = store.resolve_movie(b"pac/sample2", 2).expect("frame 2");
     assert_eq!(store.decoded_count(), 2);
-    assert_eq!(store.cache_len(), 1, "movies keep only the latest frame per asset");
+    assert!(!store.cached(frame0_key), "movies keep only the latest frame per asset");
+    assert!(store.cached(frame2_key));
 
     let back = store.resolve_movie(b"pac/sample2", 0).expect("frame 0 again");
     assert_eq!((back.width, back.height), (3, 2));
-    assert_eq!(store.cache_len(), 1);
+    assert!(!store.cached(frame2_key));
+    assert!(store.cached(frame0_key));
 
     let err = store.resolve_movie(b"pac/sample2", 3).expect_err("frame out of range");
     assert_eq!(err.code, code::MOVIE);
@@ -154,16 +157,22 @@ fn movie_missing_asset_reports_missing() {
 
 #[test]
 fn prefetch_decodes_off_thread_and_promotes_without_second_decode() {
-    let mut store = store(&[(b"img/foo.png", png_2x1())], vec![ImageFormat::Png]);
-    store.set_prefetch_enabled(false);
+    let mut no_prefetch = store(&[(b"img/foo.png", png_2x1())], vec![ImageFormat::Png]);
     assert_eq!(
-        store.prefetch_request(&[b"img/foo".to_vec()]),
+        no_prefetch.prefetch_request(&[b"img/foo".to_vec()]),
         0,
         "no jobs may be submitted while prefetch is off"
     );
-    assert!(!store.prefetch_enabled());
+    assert!(!no_prefetch.prefetch_enabled());
 
-    store.set_prefetch_enabled(true);
+    let mut store = store_with_tuning(
+        &[(b"img/foo.png", png_2x1())],
+        vec![ImageFormat::Png],
+        yu_render::core::RenderTuning {
+            prefetch: true,
+            ..yu_render::core::RenderTuning::default()
+        },
+    );
     assert!(store.prefetch_enabled());
     assert_eq!(store.prefetch_request(&[b"img/foo".to_vec()]), 1);
     wait_prefetch_idle(&mut store);
@@ -176,13 +185,15 @@ fn prefetch_decodes_off_thread_and_promotes_without_second_decode() {
     } = store.prefetch_stats();
     assert_eq!((hits, dropped, errors, pending), (0, 0, 0, 0));
     assert!(bytes > 0, "background results must enter the prefetch pool");
-    assert_eq!(store.cache_len(), 0, "prefetch must not write the main cache early");
+    assert!(
+        !store.cached(b"img/foo"),
+        "prefetch must not write the main cache early"
+    );
 
     let tex = store.resolve(b"img/foo").expect("resolve");
     assert_eq!((tex.width, tex.height), (2, 1));
     assert_eq!(tex.pixel(0, 0), Some([255, 0, 0, 255]));
     assert_eq!(tex.pixel(1, 0), Some([0, 255, 0, 128]));
-    assert_eq!(store.resolved_path(b"img/foo"), Some(b"img/foo.png".as_slice()));
     assert_eq!(store.decoded_count(), 1);
     assert_eq!(store.prefetch_stats().hits, 1);
     let _ = store.resolve(b"img/foo").expect("cached");
@@ -191,19 +202,38 @@ fn prefetch_decodes_off_thread_and_promotes_without_second_decode() {
 
 #[test]
 fn upload_warmup_only_promotes_ready_textures_within_budget() {
-    let mut store = store(&[(b"img/foo.png", png_2x1())], vec![ImageFormat::Png]);
-    store.set_prefetch_enabled(true);
+    let files = [(b"img/foo.png".as_slice(), png_solid_size(600, 600, [1, 2, 3, 255]))];
+    let mut store = store_with_tuning(
+        &files,
+        vec![ImageFormat::Png],
+        yu_render::core::RenderTuning {
+            prefetch: true,
+            asset_cache_mb: 1,
+            ..yu_render::core::RenderTuning::default()
+        },
+    );
     assert!(!store.try_promote_for_upload(b"img/foo"));
     assert!(!store.try_promote_for_upload(b"missing"));
-    assert_eq!(store.cache_len(), 0);
+    assert!(!store.cached(b"img/foo"));
     assert_eq!(store.prefetch_request(&[b"img/foo".to_vec()]), 1);
     wait_prefetch_idle(&mut store);
-    store.set_budget_bytes(4);
     assert!(!store.try_promote_for_upload(b"img/foo"));
-    assert_eq!(store.cache_len(), 0);
-    store.set_budget_bytes(8);
-    assert!(store.try_promote_for_upload(b"img/foo"));
-    assert!(store.try_promote_for_upload(b"img/foo"));
-    assert_eq!(store.decoded_count(), 1);
-    assert_eq!(store.resident_bytes(), 8);
+    assert!(!store.cached(b"img/foo"));
+    store.begin_frame();
+
+    let mut roomy = store_with_tuning(
+        &files,
+        vec![ImageFormat::Png],
+        yu_render::core::RenderTuning {
+            prefetch: true,
+            asset_cache_mb: 2,
+            ..yu_render::core::RenderTuning::default()
+        },
+    );
+    assert_eq!(roomy.prefetch_request(&[b"img/foo".to_vec()]), 1);
+    wait_prefetch_idle(&mut roomy);
+    assert!(roomy.try_promote_for_upload(b"img/foo"));
+    assert!(roomy.try_promote_for_upload(b"img/foo"));
+    assert_eq!(roomy.decoded_count(), 1);
+    assert_eq!(roomy.resident_bytes(), 600 * 600 * 4);
 }

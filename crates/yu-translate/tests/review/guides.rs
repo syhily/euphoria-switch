@@ -48,13 +48,12 @@ fn guides_do_not_participate_in_contracts_or_review_progress() -> Result<()> {
             "<!-- yu:table bad -->\n| stub |\ns99999:pc99",
         )?;
     }
-    initial.verify_files(temp.path())?;
+    assert!(load_index(temp.path()).is_ok());
     let edited = load_index(temp.path())?;
     assert_eq!(initial.baseline(), edited.baseline());
     assert_eq!(data, edited.metadata());
     let checks = dir.join("checks.md");
     fs::write(&checks, fs::read_to_string(&checks)?.replace("| compare |", "| cold |"))?;
-    assert!(initial.verify_files(temp.path()).is_err());
     assert!(load_index(temp.path()).is_err());
     Ok(())
 }

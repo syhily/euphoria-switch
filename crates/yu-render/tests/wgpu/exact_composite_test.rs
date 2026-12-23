@@ -37,7 +37,7 @@ fn lcg(state: &mut u32) -> u32 {
 
 #[test]
 fn wgpu_exact_compositor_matches_soft_composited_frames() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::support::gpu_adapter_available() {
         return;
     }
     let (w, h) = (97u32, 53u32);
@@ -187,7 +187,7 @@ fn wgpu_exact_compositor_matches_soft_composited_frames() {
         let store_w = make_full_store();
 
         let soft_out = SoftRenderer::new(store_s).render_frame(&frame);
-        let ctx = yu_render::wgpu::test_gpu_context().expect("gpu adapter");
+        let ctx = crate::support::test_gpu_context().expect("gpu adapter");
         let mut wgpu_r = yu_render::wgpu::WgpuRenderer::new_with_context(store_w, ctx).unwrap();
         let gpu_out = wgpu_r.render_frame(&frame).expect("wgpu render frame");
 
@@ -202,7 +202,7 @@ fn wgpu_exact_compositor_matches_soft_composited_frames() {
 
 #[test]
 fn wgpu_exact_compositor_matches_soft_on_carry_and_subpixel_stress() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::support::gpu_adapter_available() {
         return;
     }
     let (w, h) = (137u32, 121u32);
@@ -336,7 +336,7 @@ fn wgpu_exact_compositor_matches_soft_on_carry_and_subpixel_stress() {
         frame.layers = layers;
 
         let soft_out = SoftRenderer::new(make_full_store()).render_frame(&frame);
-        let ctx = yu_render::wgpu::test_gpu_context().expect("gpu adapter");
+        let ctx = crate::support::test_gpu_context().expect("gpu adapter");
         let mut wgpu_r = yu_render::wgpu::WgpuRenderer::new_with_context(make_full_store(), ctx).unwrap();
         let gpu_out = wgpu_r.render_frame(&frame).expect("wgpu render frame");
 
@@ -351,7 +351,7 @@ fn wgpu_exact_compositor_matches_soft_on_carry_and_subpixel_stress() {
 
 #[test]
 fn wgpu_exact_compositor_matches_soft_on_overlapping_multi_pass_sequences() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    if !crate::support::gpu_adapter_available() {
         return;
     }
     let (w, h) = (97u32, 61u32);
@@ -405,7 +405,7 @@ fn wgpu_exact_compositor_matches_soft_on_overlapping_multi_pass_sequences() {
 
     for frame_no in 1..=10u64 {
         let mut soft = SoftRenderer::new(make_store());
-        let ctx = yu_render::wgpu::test_gpu_context().expect("gpu adapter");
+        let ctx = crate::support::test_gpu_context().expect("gpu adapter");
         let mut wgpu_r = yu_render::wgpu::WgpuRenderer::new_with_context(make_store(), ctx).unwrap();
         wgpu_r.set_defer_snapshots(false);
         let mut frame = CompositorFrame::new(frame_no, Viewport::new(w, h));

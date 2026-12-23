@@ -76,7 +76,7 @@ impl MovieAudio {
         self.push_with_pts(sample_rate, channels, samples, None);
     }
 
-    pub fn push_with_pts(&mut self, sample_rate: u32, channels: u16, samples: &[i16], end_pts: Option<f64>) {
+    pub(crate) fn push_with_pts(&mut self, sample_rate: u32, channels: u16, samples: &[i16], end_pts: Option<f64>) {
         if sample_rate == 0 || channels == 0 || samples.is_empty() {
             return;
         }
@@ -194,12 +194,12 @@ impl MovieAudio {
     }
 
     #[must_use]
-    pub fn free_frames(&self) -> usize {
+    pub(crate) fn free_frames(&self) -> usize {
         (RING_SAMPLES / 2).saturating_sub(self.len)
     }
 
     #[must_use]
-    pub fn audible_pts(&self) -> Option<f64> {
+    pub(crate) fn audible_pts(&self) -> Option<f64> {
         let end = self.end_pts?;
         if !end.is_finite() || self.rate == 0 {
             return None;

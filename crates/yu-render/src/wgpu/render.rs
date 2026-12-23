@@ -64,7 +64,7 @@ impl WgpuRenderer {
         }
         self.frame_copy_bytes = 0;
         self.frame_copy_count = 0;
-        let snapshots_before = self.targets.resource_counts().2;
+        let snapshots_before = self.targets.snapshot_count();
         let uploads_before = self.gpu_textures.total_uploads;
         let bytes_before = self.gpu_textures.total_upload_bytes;
         let asset_before = self.gpu_textures.asset_upload_bytes;
@@ -195,7 +195,7 @@ impl WgpuRenderer {
         phases.draw_calls = draw_calls;
         phases.transfer.copy_bytes = self.frame_copy_bytes;
         phases.copy_count = self.frame_copy_count;
-        phases.snapshot_alloc = self.targets.resource_counts().2.saturating_sub(snapshots_before) as u64;
+        phases.snapshot_alloc = self.targets.snapshot_count().saturating_sub(snapshots_before) as u64;
         phases.transfer.uploads = self.gpu_textures.total_uploads - uploads_before;
         phases.transfer.upload_bytes = self.gpu_textures.total_upload_bytes - bytes_before;
         phases.transfer.upload_asset_bytes = self.gpu_textures.asset_upload_bytes.saturating_sub(asset_before);

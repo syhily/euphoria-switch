@@ -29,7 +29,7 @@ fn later_source_overrides_earlier() {
     assert_eq!(mount.open_range(&key, 1, 3).unwrap(), b"pda");
     assert_eq!(mount.file_len(&key), Some(6));
 
-    let root = mount.list_path(b"").unwrap();
+    let root = mount.list(&LookupKey::root()).unwrap();
     let names: Vec<&[u8]> = root.iter().map(|e| e.name.as_slice()).collect();
     assert_eq!(names, vec![b"a.txt".as_slice(), b"only_base.txt", b"only_update.txt"]);
 
@@ -73,7 +73,7 @@ fn missing_uses_recoverable_code() {
     mount.push(mem(&[(b"a.txt", b"a")]));
     let diag = mount.open_path(b"nope.txt").unwrap_err();
     assert_eq!(diag.code, yu_diag::code::vfs::MISSING);
-    assert!(!mount.exists_path(b"nope.txt"));
+    assert!(!mount.exists(&LookupKey::new(b"nope.txt").unwrap()));
 }
 
 #[test]

@@ -7,20 +7,9 @@ use crate::core::texture::MAX_FAILED_CACHE_ENTRIES;
 use crate::core::texture::TextureStore;
 
 impl TextureStore {
-    pub fn set_budget_bytes(&mut self, bytes: usize) {
-        self.budget_bytes = bytes;
-        let live = FxHashSet::default();
-        self.enforce_budget(false, &live);
-    }
-
     #[must_use]
     pub fn resident_bytes(&self) -> usize {
         self.resident_bytes
-    }
-
-    #[must_use]
-    pub fn evicted_count(&self) -> u64 {
-        self.evicted
     }
 
     pub fn take_evicted_keys(&mut self) -> Vec<Vec<u8>> {
@@ -134,7 +123,6 @@ impl TextureStore {
                 if entry.bytes == 0 {
                     self.failed_entries = self.failed_entries.saturating_sub(1);
                 }
-                self.evicted += 1;
 
                 self.evicted_keys.push(key.to_vec());
             }

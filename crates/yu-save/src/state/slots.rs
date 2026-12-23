@@ -50,10 +50,6 @@ impl SaveState {
         self.slots.values()
     }
 
-    pub fn reservations_len(&self) -> usize {
-        self.reservations.len()
-    }
-
     #[must_use]
     pub fn snapshot(&self) -> SaveSnapshot {
         SaveSnapshot {

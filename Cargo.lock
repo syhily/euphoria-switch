@@ -188,8 +188,6 @@ version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "af491d569909a7e4dee0ad7db7f5341fef5c614d5b8ec8cf765732aba3cff681"
 dependencies = [
- "serde",
- "termcolor",
  "unicode-width",
 ]
 
@@ -1355,15 +1353,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "termcolor"
-version = "1.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "06794f8f6c5c898b3275aebefa6b8a1cb24cd2c6c79397ab15774837a0bc5755"
-dependencies = [
- "winapi-util",
-]
-
-[[package]]
 name = "thiserror"
 version = "2.0.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1592,7 +1581,6 @@ dependencies = [
  "hashbrown 0.17.2",
  "js-sys",
  "log",
- "naga",
  "profiling",
  "raw-window-handle",
  "smallvec",
@@ -1773,15 +1761,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "winapi-util"
-version = "0.1.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
-dependencies = [
- "windows-sys",
-]
-
-[[package]]
 name = "windows"
 version = "0.62.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1938,7 +1917,6 @@ dependencies = [
  "sha2",
  "southstar-codecs",
  "time",
- "wgpu",
  "yu-diag",
  "yu-font",
  "yu-format",
@@ -1990,8 +1968,10 @@ dependencies = [
 name = "yu-host"
 version = "2.1.0"
 dependencies = [
+ "flate2",
  "log",
  "yu-engine",
+ "yu-font",
  "yu-format",
  "yu-gfx",
  "yu-model",
@@ -2061,6 +2041,7 @@ dependencies = [
  "log",
  "opus-pure",
  "yu-diag",
+ "yu-format",
  "yu-model",
  "yu-test-support",
  "yu-vfs",

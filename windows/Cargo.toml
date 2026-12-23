@@ -23,7 +23,6 @@ bundled-freetype-test = ["dep:freetype-sys"]
 
 [build-dependencies]
 flate2 = "1"
-cc = "1"
 
 [dependencies]
 yu-engine = { path = "../crates/yu-engine" }
@@ -31,7 +30,6 @@ yu-host = { path = "../crates/yu-host" }
 yu-render = { path = "../crates/yu-render", features = ["backend-wgpu", "backend-soft"] }
 yu-sound = { path = "../crates/yu-sound" }
 yu-font = { path = "../crates/yu-font" }
-yu-model = { path = "../crates/yu-model" }
 yu-format = { path = "../crates/yu-format" }
 yu-gfx = { path = "../crates/yu-gfx" }
 yu-vm = { path = "../crates/yu-vm" }
@@ -39,7 +37,6 @@ log = "0.4"
 wgpu = { version = "31", default-features = false, features = ["std", "dx12", "wgsl"] }
 pollster = "0.4"
 raw-window-handle = "0.6"
-flate2 = "1"
 freetype-sys = { version = "0.23", optional = true, features = ["bundled"] }
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
@@ -59,6 +56,9 @@ windows-sys = { version = "0.59", features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+[dev-dependencies]
+yu-model = { path = "../crates/yu-model" }
 
 [lints]
 workspace = true

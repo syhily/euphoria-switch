@@ -10,7 +10,7 @@ use crate::wgpu::readback::ReadbackCache;
 use crate::wgpu::readback::map::CopyRegionRect;
 
 impl ReadbackCache {
-    pub fn read_region_now(
+    pub(crate) fn read_region_now(
         &mut self,
         ctx: &GpuContext,
         texture: &wgpu::Texture,

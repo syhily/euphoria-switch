@@ -32,7 +32,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     yu_save::ensure_save_root(&save_root, &NativeSaveFs)
         .map_err(|e| Failure::runtime(format!("failed to create the save root {}: {e}", save_root.display())))?;
     let mount_started = Instant::now();
-    let source = project.open_source()?;
+    let mount = project.shared_mount()?;
     let aux = project.open_aux()?;
     log::info!(
         target: "yu-cli::engine",
@@ -40,7 +40,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         mount_started.elapsed().as_secs_f64() * 1000.0
     );
     let translate_started = Instant::now();
-    let script_key = crate::SCRIPT_KEY;
+    let script_key = yu_format::key::SCRIPT_KEY;
     let mut tunnel: Option<yu_format::text::TunnelTable> = None;
     let translation = if let Some(bytes) = opts.yusub.as_deref() {
         let aot = yu_format::translation::yusub::Yusub::from_bytes(bytes)
@@ -61,10 +61,8 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         None
     };
     let boot = BootConfig {
-        entry_label: "SYSTEM_START".to_string(),
-        fps: opts.fps,
+        entry_label: crate::ENTRY_LABEL.to_string(),
         local_time: opts.local_time,
-        frame_ms: opts.frame_ms(),
         script_key,
         paths: host_paths(&save_root, &opts.path_overrides),
         save_root: Some(save_root.clone()),
@@ -81,8 +79,8 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         "startup: patch+translate done in {:.1}ms",
         translate_started.elapsed().as_secs_f64() * 1000.0
     );
-    let mut vm =
-        Vm::boot_with_aux(source, Some(aux), boot).map_err(|d| Failure::runtime(format!("boot failed: {d}")))?;
+    let mut vm = Vm::boot_with_aux(Box::new(std::sync::Arc::clone(&mount)), Some(aux), boot)
+        .map_err(|d| Failure::runtime(format!("boot failed: {d}")))?;
     let identity =
         crate::identity::Identity::from_boot(project, &vm.tables().boot.config.title, vm.tables().boot.yscm.version);
     log::info!(target : "yu-cli::engine", "identity: {}", identity.summary());
@@ -122,41 +120,40 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     }
     let gfx_mount_started = Instant::now();
     let mut gfx_host = GfxHost::new(state.clone());
-    if let Ok(source) = project.open_source() {
-        let mut sampler_store = TextureStore::new_with_tuning(source, probe_order.clone(), opts.tuning);
-        sampler_store.set_resident_assets(state.borrow().resident_assets());
-        let sampler = Rc::new(RefCell::new(sampler_store));
-        {
-            let loader = Rc::clone(&sampler);
-            let decoded = sampler.borrow().resident_assets();
-            let shared = state.borrow().resident_assets();
-            state.borrow_mut().set_asset_loader(move |key| {
-                let pixels = loader.borrow_mut().load_shared(key)?;
-                if decoded.has_alpha_channel(key) {
-                    shared.set_alpha_channel(Rc::from(key), true);
-                }
-                Some(pixels)
-            });
-        }
-        gfx_host.set_texture_sampler(Box::new(StoreSampler {
-            store: Rc::clone(&sampler),
-        }));
-    }
-    let capture_bridge = if let Ok(source) = project.open_source() {
-        let capture = Rc::new(RefCell::new(crate::capture::GfxCapture::new(
-            TextureStore::new_with_tuning(source, probe_order.clone(), opts.tuning),
-            project.overlay().clone(),
-        )));
-        let bridge = crate::capture::SharedCapture(capture);
-        bridge.connect_glyph_loader(&mut state.borrow_mut());
-        gfx_host.set_layer_capture(Box::new(bridge.clone()));
-        Some(bridge)
-    } else {
-        None
+    let auxiliary_tuning = yu_render::core::RenderTuning {
+        prefetch: false,
+        prefetch_mb: 0,
+        asset_cache_mb: opts.tuning.asset_cache_mb.min(16),
+        ..opts.tuning
     };
+    let mut sampler_store = TextureStore::new_with_tuning(
+        Box::new(std::sync::Arc::clone(&mount)),
+        probe_order.clone(),
+        auxiliary_tuning,
+    );
+    sampler_store.set_resident_assets(state.borrow().resident_assets());
+    let sampler = Rc::new(RefCell::new(sampler_store));
+    {
+        let loader = Rc::clone(&sampler);
+        state.borrow_mut().set_asset_loader(move |key| {
+            let pixels = loader.borrow_mut().load_shared(key)?;
+            Some(pixels)
+        });
+    }
+    gfx_host.set_texture_sampler(Box::new(StoreSampler { store: sampler }));
+
+    let mut capture_store = TextureStore::new_with_tuning(Box::new(mount), probe_order.clone(), auxiliary_tuning);
+    capture_store.set_resident_assets(state.borrow().resident_assets());
+    let capture = Rc::new(RefCell::new(crate::capture::GfxCapture::new(
+        capture_store,
+        project.overlay().clone(),
+    )));
+    let bridge = crate::capture::SharedCapture(capture);
+    bridge.connect_glyph_loader(&mut state.borrow_mut());
+    gfx_host.set_layer_capture(Box::new(bridge.clone()));
     log::info!(
         target: "yu-cli::engine",
-        "startup: gfx hosts (extra mounts + capture)={:.1}ms",
+        "startup: gfx hosts (auxiliary stores + capture)={:.1}ms",
         gfx_mount_started.elapsed().as_secs_f64() * 1000.0
     );
     vm.set_graphics_host(Box::new(gfx_host));
@@ -174,7 +171,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         save_host,
         viewport,
         probe_order,
-        capture_bridge,
+        capture_bridge: Some(bridge),
         identity,
         tunnel,
     })

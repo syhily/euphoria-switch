@@ -1,3 +1,4 @@
+#[cfg(feature = "backend-wgpu")]
 mod base_cache;
 mod catalog;
 mod compose_cache;

@@ -79,10 +79,6 @@ impl InputState {
         &self.settings
     }
 
-    pub fn settings_mut(&mut self) -> &mut InputSettings {
-        &mut self.settings
-    }
-
     pub fn apply_input(&mut self, key: Option<bool>, pad: Option<bool>, mouse: Option<bool>) {
         if let Some(v) = key {
             self.settings.keyboard = v;
