@@ -1,295 +1,197 @@
 # Controls
 
-On Horizon the port reads the controller and touchscreen directly through libnx, with no SDL window,
-joystick, or audio subsystem. Audio playback (`switch/src/audio/output.rs`, `audio/queue.rs`) uses libnx's
-`audout` service directly without touching video surfaces or controller-pairing applets. Hardware polling is
-encapsulated in `switch::horizon::InputDevices` (`switch/src/horizon/pad.rs`, `touch.rs`), returning an
-`InputSnapshot` (`buttons`, `axes`, `touch`, `quit`):
+On Horizon the port reads controller and touchscreen directly via libnx (`switch/src/horizon/`, wrapped by
+`InputDevices` in `pad.rs`/`touch.rs`) with no SDL window, joystick, or audio subsystem; audio uses libnx
+`audout` (`switch/src/audio/output.rs`, `queue.rs`). Presentation (`switch/src/dk_present.rs`) draws the
+CPU-composited scene on a deko3d swapchain (3 backbuffers, swap interval 1) into `fit_viewport`'s 4:3 rect
+and redraws only when scene or letterbox/cursor parameters changed (idle loop sleeps 1 ms).
 
-- `switch/src/horizon/pad/platform.rs` (exported via `pad.rs`): `padConfigureInput(1, 0x1f)`
-  (`HidNpadStyleSet_NpadStandard`: Pro Controller,
-  Handheld, dual Joy-Con, and single left/right Joy-Con styles) and `padInitializeWithMask` for
-  `HidNpadIdType_No1 | HidNpadIdType_Handheld` (bits `0` and `32`, equivalent to libnx `padInitializeDefault`).
-- `switch/src/horizon/touch.rs`: `hidInitializeTouchScreen` and `hidGetTouchScreenStates` (first active
-  touch point).
-- `InputDevices::poll()` calls `appletMainLoop()` first each frame; when it returns `false` (e.g. HOME-menu
-  quit), `snapshot.quit` is `true`, `Display` sets `quit`, and the main loop exits cleanly.
-- Presentation (`switch/src/dk_present.rs`) uses a deko3d swapchain on the default NWindow (3 backbuffers,
-  swap interval 1) and draws the CPU-composited scene with a `Linear` sampler into the 4:3 `fit_viewport`
-  rectangle. `DkPresenter::present` redraws only when `frame.report.rendered` is true or the letterbox /
-  cursor draw parameters changed; idle iterations sleep 1 ms to yield CPU to the VM and audio threads.
-- A libnx `appletHook` (`switch/src/horizon/focus/platform.rs`) tracks focus state (`OnFocusState` / `OnResume`).
-  While unfocused (`snapshot.suspended == true`), `Display` releases held pointer/scroll/touch state and
-  `app::run` suspends the engine (`set_host_suspended(true)`: releases held inputs, pauses audio, stops
-  ticking and presenting) until focus returns, where the clock is reset and audio resumes.
+Polling chain each frame:
 
-## Input mapping chain
-
-Each frame `Display::poll_events` calls `self.input.poll()` (`InputDevices::poll()` runs `appletMainLoop`,
-`PadInput::update` — `padUpdate` plus button and stick sampling — then `TouchScreen::poll`), converts the
-`InputSnapshot` into `YuEvent`s (touch into cursor + button events in `Display`), and dispatches them to
-the engine before moving the pointer and updating scroll:
-
-1. **Buttons** (`switch/src/gamepad.rs` `PHYSICAL_BUTTONS`, 17 slots: legacy slots `0`–`14` plus slots `15`–`16` for ZL/ZR):
-   libnx button bits map to fixed slot indices `0`–`16`. Only transitions (`buttons_cur ^ buttons_old`)
-   emit `(slot, pressed)` entries in `InputSnapshot.buttons` (emitted as kind `3` pad-button `YuEvent`s by
-   `Display`); holding a button does not repeat menu actions. Slot `5` has mask `0` and produces no events.
-2. **Slot → internal code** (`switch/src/input.rs` `pad_button_code`, dispatched for event kind `3`):
-   slots without an internal code return `0` and are ignored.
-3. **Internal code → engine input or host action** (`Display::handle_button`, also used directly by touch
-   via kind `1` with code `13`):
-   - Button dispatch is gated by `ScreenState` (`yu_vm::screen_state::ScreenState`), maintained inside the
-  VM by observing script label positions (both AOT-emitted `note_screen_site` calls in generated blocks,
-  `native_chain` block entry, non-AOT `step_one_fast`, and `call_task_at_label` landings). `ScreenState`
-  tracks `base` (`Title` on `ES.TITLE.LOOP`, `GameMain` on `ES.GAMEMAIN.LOOP`) and `overlay`
-  (`Menu`/`Config`/`FontSelect`/`Save`/`Load`/`QuickSave`/`QuickLoad`/`PrevSelect`/`Log`/... on each
-  corresponding `*.LOOP` label), cleared on `es.S.RETURN`/`es.S.RETURN.NUM`/`es.S.RETURN.LBL` and
-  expired after 180 frames without a matching label. It never reads or writes script variables or VM
-  frames.
-4. `DisplayFlow::handle_button` passes `UiFlags { base_screen, screen, .. }` from `engine.ui_screen_state()`
-  into `button_actions` and enforces a 250 ms `ShortcutGate` on open actions (only recorded when a button
-  trigger actually succeeds):
-   - All other codes call `engine.set_input(name, pressed)` for every name in `button_names(code)` on both
-     press and release. `set_input` keeps `held` membership in `InputState` and updates the input timeline:
-     on the press frame the counter becomes `1` and increments each held frame (`InputCounter::step` in
-     `crates/yu-model/src/input.rs`); on release it goes to `-1` and decrements negative.
-   - Host menu/save/load/config actions (`host_action`: codes `16`/`17`/`18`/`19`/`20` and `code == 2` when
-     a modal screen is open) emit `ButtonAction::TriggerButton(button_name)`. `DisplayFlow` executes these
-     via `yu_host::button::trigger_game_button`, which queues the native button press/callback flags on the
-     game's own button slot (`SYSTEM` task `es.BT.GOSUB.EXEC` dispatches `.ON` on its own GOSUB frame).
-     `call_task_at_label` is no longer called from gamepad shortcuts.
+1. `InputDevices::poll()` (`switch/src/horizon/pad.rs`, `touch.rs`, `focus/`) runs `appletMainLoop()` first
+   (`false` → `InputSnapshot.quit = true` → loop exits). It samples pad buttons/sticks
+   (`padConfigureInput(1, 0x1f)` for Pro/Handheld/Joy-Con styles; `padInitializeWithMask` for
+   `HidNpadIdType_No1 | HidNpadIdType_Handheld`) and touch (`hidGetTouchScreenStates`, first touch point),
+   returning `InputSnapshot { buttons, axes, touch, quit, suspended }`. A libnx `appletHook`
+   (`focus/platform.rs`, `OnFocusState`/`OnResume`) drives `suspended` (see Focus loss below).
+2. `Display::poll_events` (`switch/src/display.rs`) forwards `InputSnapshot` to `DisplayFlow::apply_snapshot`
+   (`switch/src/display_flow.rs`, platform-independent, shared with host tests). `DisplayFlow` converts
+   `(slot, pressed)` transitions to kind-`3` `YuEvent::pad_button`, axes to kind `5`/`6`/`7`/`8`, touch to
+   kind `2` cursor + kind `1` button code `13` (`MOUSE_L`) events, dispatches them, then updates pointer
+   position, wheel scroll, and right-stick X shortcuts. After ticking, `follow_engine_cursor(engine.cursor())`
+   → `adopt_engine_cursor` (`yu_host::input`) adopts script cursor warps (only when `cursor != engine_cursor`,
+   also setting `sent_cursor` and resetting subpixel carry).
 
 ## Controller buttons
 
-Physical labels below are the printed Nintendo labels on Switch hardware (`HidNpadButton_*` bit values).
+`PHYSICAL_BUTTONS` (`switch/src/gamepad.rs`) maps 17 slots to libnx button bits (`slot 5` has mask `0`).
+Only transitions (`held ^ previous`, nonzero mask) emit `(slot, pressed)`; holding a button never repeats.
+Physical labels below are Nintendo Switch printed labels (`HidNpadButton_*`).
 
-| Switch button | libnx bit | Slot (`PHYSICAL_BUTTONS`) | `pad_button_code` | Action | `button_names` / label |
-| --- | --- | --- | --- | --- | --- |
-| A (right face button) | `1<<0` | `0` | `1` | Confirm / left-click at the pointer | `MOUSE_L` |
-| B (bottom face button) | `1<<1` | `1` | `2` | Cancel / right-click (`MOUSE_R`); closes settings via `ES.CONFIG.BTN.BACK.ON` when settings are visible | `MOUSE_R` |
-| X (top face button) | `1<<2` | `2` | `16` | Save menu via native button `ES.GAMEMAIN.BTN.SAVE` (when no screen overlay is open) | — (native button) |
-| Y (left face button) | `1<<3` | `3` | `17` | Load menu via native button `ES.GAMEMAIN.BTN.LOAD` (when no screen overlay is open) | — (native button) |
-| Minus (`-`) | `1<<11` | `4` | `6` | Emergency screen toggle: sends `KEY_ESC` (see [Emergency screen](#emergency-screen)) | `KEY_ESC` |
-| Plus (`+`) | `1<<10` | `6` | `18` | Settings on title (`ES.TITLE.BTN.CONFIG`), MENU in-game (`ES.GAMEMAIN.BTN.MENU`) via native button dispatch | — (native button) |
-| L (left shoulder) | `1<<6` | `9` | `15` | Fast-forward while held (see [L fast-forward](#l-fast-forward)) | `KEY_CTRL` |
-| R (right shoulder) | `1<<7` | `10` | `19` | Quick-save via native button `ES.GAMEMAIN.BTN.QSAVE`; if the quick-save screen (`ScreenKind::QuickSave`) is open, pressing R again triggers `ES.QSAVE.BTN.YES` to confirm | — (native button) |
-| D-pad Up | `1<<13` | `11` | `7` | Directional input | `KEY_UP` |
-| D-pad Down | `1<<15` | `12` | `8` | Directional input | `KEY_DOWN` |
-| D-pad Left | `1<<12` | `13` | `9` | Directional input | `KEY_LEFT` |
-| D-pad Right | `1<<14` | `14` | `10` | Directional input | `KEY_RIGHT` |
-| ZL (left trigger) | `1<<8` | `15` | `20` | Quick-load: triggers native button `ES.GAMEMAIN.BTN.QLOAD` to open the confirmation dialog; if `ScreenKind::QuickLoad` is open, pressing ZL again triggers `ES.QLOADCONF.BTN.YES` (B cancels via `MOUSE_R`) | — (native button) |
-| ZR (right trigger) | `1<<9` | `16` | `24` | Skip-mode toggle: pulses `KEY_N` (native `BTN.SKIP.ON` hotkey, single-frame `pulse_input`) | `KEY_N` (pulse) |
-| L3 (left stick click) | `1<<4` | `7` | `22` | Backlog toggle: pulses `KEY_BS` (opens the backlog; pressing L3 again or B closes it) | `KEY_BS` (pulse) |
-| R3 (right stick click) | `1<<5` | `8` | `21` | Auto-play toggle: pulses `KEY_A` (native `BTN.AUTO` hotkey) | `KEY_A` (pulse) |
+| Switch button | libnx bit | Slot | `pad_button_code` | Action |
+| --- | --- | --- | --- | --- |
+| A (right) | `1<<0` | `0` | `1` | Confirm / left-click at pointer (`MOUSE_L`) |
+| B (bottom) | `1<<1` | `1` | `2` | Cancel / right-click (`MOUSE_R`); closes open menu overlay or help (`KEY_BS`) |
+| X (top) | `1<<2` | `2` | `16` | Save menu (`ES.GAMEMAIN.BTN.SAVE`, no overlay open) |
+| Y (left) | `1<<3` | `3` | `17` | Load menu (`ES.GAMEMAIN.BTN.LOAD`, no overlay open) |
+| Minus (`-`) | `1<<11` | `4` | `6` | Emergency screen (`KEY_ESC`, see [Emergency screen](#emergency-screen)) |
+| Plus (`+`) | `1<<10` | `6` | `18` | Title: settings (`ES.TITLE.BTN.CONFIG`); in-game: System Menu (`ES.GAMEMAIN.BTN.MENU`) |
+| L (left shoulder) | `1<<6` | `9` | `15` | Fast-forward while held (`KEY_CTRL`, see [L fast-forward](#l-fast-forward)) |
+| R (right shoulder) | `1<<7` | `10` | `19` | Quick-save (`ES.GAMEMAIN.BTN.QSAVE`); press again on quick-save dialog to confirm (`ES.QSAVE.BTN.YES`) |
+| D-pad Up / Down / Left / Right | `1<<13` / `1<<15` / `1<<12` / `1<<14` | `11` / `12` / `13` / `14` | `7` / `8` / `9` / `10` | Directional input (`KEY_UP`/`KEY_DOWN`/`KEY_LEFT`/`KEY_RIGHT`, VK `38`/`40`/`37`/`39` in `button_code_abi.rs`) |
+| ZL (left trigger) | `1<<8` | `15` | `20` | Quick-load prompt (`ES.GAMEMAIN.BTN.QLOAD`); press again while `QuickLoad` is open to confirm (`ES.QLOADCONF.BTN.YES`; B cancels via `MOUSE_R`) |
+| ZR (right trigger) | `1<<9` | `16` | `24` | Skip-mode toggle (`KEY_N` pulse via `pulse_input` → `BTN.SKIP.ON`) |
+| L3 (left stick click) | `1<<4` | `7` | `22` | Backlog toggle (`KEY_BS` pulse; L3 or B closes backlog) |
+| R3 (right stick click) | `1<<5` | `8` | `21` | Auto-play toggle (`KEY_A` pulse → `BTN.AUTO` hotkey) |
 
-Notes on specific buttons:
+Single Joy-Con SL/SR (`HidNpadButton_LeftSL`/`RightSL`/`LeftSR`/`RightSR`) and slot `5` (mask `0`) are unbound.
 
-- **Plus (`HostAction::Config`)**:
-  - Title (`ScreenState::base() == ScreenKind::Title`): triggers native button `ES.TITLE.BTN.CONFIG`.
-  - In-game (`base() == ScreenKind::GameMain`): triggers native button `ES.GAMEMAIN.BTN.MENU`, opening the
-    System Menu (`ES.MENU`).
-  - While any `ScreenKind` overlay (`Menu`, `Config`, `FontSelect`, `Save`, `Load`, `QuickSave`,
-    `QuickLoad`, `PrevSelect`, `Log`, etc.) is open, pressing Plus (or X/Y/R/ZL/L3/R3/ZR) is ignored so
-    shortcuts cannot stack or jump over an open menu. A 250 ms `ShortcutGate` debounce on successful open
-    triggers also absorbs rapid key mashing.
-- **B (`code == 2`)**:
-  - When a tracked screen overlay is open, B triggers that overlay's own native close/back button once
-    per press (`cancel_pending` blocks repeats until the overlay closes):
-    `ES.CONFIG.BTN.BACK` for settings, `ES.MENU.BTN.BACK` for System Menu, `ES.CONFIGSELFONT.FONT.CLOSE`
-    for the font selector, `ES.SAVE.BTN.BACK`/`ES.LOAD.BTN.BACK` for save/load pages,
-    `ES.QSAVE.BTN.NO`/`ES.PREVSELCONF.BTN.NO` for quick-save/previous-choice dialogs, and native
-    `MOUSE_R` input for the quick-load confirmation. Once `ScreenState.overlay()` returns to `None`,
-    `cancel_pending` resets and B resumes emitting `MOUSE_R` (or `KEY_BS` on the `HELP.BG` help screen).
+## Input mapping rules (`input.rs`, `display_flow.rs`)
 
-### Unbound controller inputs
+`pad_button_code(slot)` maps slots to internal codes (`0` when unbound, ignored). `handle_button(code,
+pressed, engine)` builds `UiFlags { base_screen, screen, config_visible, quick_load_dialog,
+quick_save_dialog, prev_select_dialog, help_visible }` from `engine.ui_screen_state()` (`ScreenState`
+maintained by `yu-vm`: `base` from `ES.TITLE.LOOP`/`ES.GAMEMAIN.LOOP`, `overlay` from modal `*.LOOP`, cleared
+on `es.S.RETURN*`, 180-frame label timeout) plus `config_visible(engine)` and `screen_layer_contains` on the
+last frame's visible screen layers (`ES.QLOADCONF.BTN.YES`, `ES.QSAVE.BTN.YES`, `ES.PREVSELCONF.BTN.YES`,
+`HELP.BG`). It then applies `button_actions` (`switch/src/input.rs`):
 
-By design these produce no game action:
+- **Native button triggers** (`host_action` codes `16` Save, `17` Load, `18` Config, `19` QuickSave, `20`
+  QuickLoad, and `CODE_PREV_SELECT` `23`): emit `ButtonAction::TriggerButton(label)` executed by
+  `yu_host::button::trigger_game_button`, which queues trigger flags on the game's own button slot so its
+  `SYSTEM` loop (`es.BT.GOSUB.EXEC`) runs `.ON` on its own GOSUB frame (not `call_task_at_label`).
+  - Ignored on title for every host action except Config (`18`); ignored whenever `active_screen` is
+    `Some(...)`, except confirming an already-open matching dialog (R → `ES.QSAVE.BTN.YES`, ZL →
+    `ES.QLOADCONF.BTN.YES`, right-stick left code `23` → `ES.PREVSELCONF.BTN.YES`).
+  - Config label is `ES.TITLE.BTN.CONFIG` on title, `ES.GAMEMAIN.BTN.MENU` in-game.
+- **Open-action debounce (`ShortcutGate`)**: trigger labels not ending in `.BACK`/`.CLOSE`/`.NO` are
+  "open actions". They pass only when `ShortcutGate::ready(code, now)` is true (`250 ms` debounce,
+  `SHORTCUT_DEBOUNCE`), and `record` is called only after `trigger_game_button` succeeds. Thus Plus, X, Y,
+  R, ZL, ZR, L3, R3, and right-stick left/right cannot stack over an open menu (ZR/L3/R3 pulses are also
+  blocked whenever `active_screen.is_some()`).
+- **B (`code == 2`)**: on press with `active_screen` set (and `!cancel_pending`): triggers the overlay's
+  close button once (`FontSelect` → `ES.CONFIGSELFONT.FONT.CLOSE`, `Config` → `ES.CONFIG.BTN.BACK`, `Menu` →
+  `ES.MENU.BTN.BACK`, `Save`/`Load` → `ES.SAVE.BTN.BACK`/`ES.LOAD.BTN.BACK`, `QuickSave`/`PrevSelect` →
+  `ES.QSAVE.BTN.NO`/`ES.PREVSELCONF.BTN.NO`) or `MOUSE_R` press for `QuickLoad`. Otherwise `KEY_BS` when
+  `help_visible` (`HELP.BG` script only exits on `KEY_H`/`KEY_F12`/`KEY_BS`, not `MOUSE_R`), else `MOUSE_R`.
+  `b_as_backspace` latches the choice until release; release emits the matching key release and clears it.
+  `cancel_pending` blocks repeat B presses until `screen` becomes `None`, then resets.
 
-- **Single Joy-Con SL / SR** (`HidNpadButton_LeftSL`/`RightSL`/`LeftSR`/`RightSR`): not mapped (Joy-Con pair in
-  `HidNpadStyleSet_NpadJoyDual` exposes the standard slots above; single Joy-Cons rely on the standard
-  shoulder bits provided by Horizon).
+Other code paths:
 
-### Additional shortcut bindings
+- `button_names(code)`: `1|13 → MOUSE_L`, `2 → MOUSE_R`, `14 → [MOUSE_R, KEY_ESC]`, `3 → KEY_SPACE`,
+  `4 → KEY_TAB`, `5|6 → KEY_ESC`, `7..=10 → KEY_UP/DOWN/LEFT/RIGHT`, `11 → MOUSE_U`, `12 → MOUSE_D`,
+  `15 → KEY_CTRL`; otherwise empty. `multi_input` calls `engine.set_input(name, pressed)` on press and
+  release (`InputState.held` plus counter timeline: `1` on press frame, `+1` per held frame, `-1` on release
+  and decreasing — `InputCounter::step` in `crates/yu-model/src/input.rs`).
+- `pulse_button_name(code)` (single-frame `engine.pulse_input`): `21` (`CODE_AUTO`) → `KEY_A`, `22`
+  (`CODE_BACKLOG`) → `KEY_BS`, `24` (`CODE_SKIP`) → `KEY_N`, `25` (`CODE_ENTER`) → `KEY_ENTER`. Suppressed
+  while `active_screen` is open (and never emitted on release). `CODE_PREV_SELECT` (`23`) also pulses
+  `KEY_P` on press when no screen is open.
 
-These use the game's own keyboard/button hotkeys (verified in `es_gamemain.yst` / `メイン画面設計.txt` and in
-`normal_runtime_parity` runtime tests):
+Script hotkeys driven by pulses (verified in `es_gamemain.yst` and `normal_runtime_parity` tests):
 
-- **R3 (`KEY_A` pulse)**: toggles auto mode (`@1121` flips `0`↔`1`); pressing L, R, or B while auto mode is
-  active also stops it through the game's own `ES.AUTO.LOOP` hooks.
-- **L3 (`KEY_BS` pulse)** and **right stick up** (`MOUSE_U`): open the backlog (`LOG`); inside the backlog,
-  D-pad Up/Down (`KEY_UP`/`KEY_DOWN`) and right-stick scroll (`MOUSE_U`/`MOUSE_D`) scroll line by line, and
-  L3 or B (`MOUSE_R`/`KEY_BS`) closes it. Right-stick down (`MOUSE_D`) in story advances text (`MOUSE_D` is
-  in `TIP.CLICK`'s `KEY.SET` binding, verified in story).
-- **ZR (`KEY_N` pulse)**: toggles skip mode (`@1120`), running the game's `BTN.SKIP.ON` handler (which stops
-  auto mode and toggles `@1120` when allowed by settings; on unread-only default settings it stops at
+- `KEY_A` toggles auto mode (`@1121` `0`↔`1`); L, R, or B also stops auto mode via `ES.AUTO.LOOP`.
+- `KEY_BS` opens/closes backlog (`LOG`); inside backlog, D-pad Up/Down and right-stick up/down scroll line
+  by line. Right-stick down (`MOUSE_D`) in story advances text (`TIP.CLICK` binding).
+- `KEY_N` runs `BTN.SKIP.ON` (stops auto mode and toggles `@1120` per settings; unread-only default stops at
   unread text).
-- **Right stick left (`sticks[1].x`) → `KEY_P` (Previous Choice / `PREVSEL`)**: pulses `KEY_P` to trigger
-  `BTN.PREVSEL`. If a previous choice snapshot exists and the confirmation dialog (`ES.PREVSELCONF.BTN.YES`)
-  is visible, pushing right stick left again calls `ES.PREVSELCONF.BTN.YES.ON` directly to jump back (B
-  cancels).
-- **Right stick right (`sticks[1].x`) → `KEY_ENTER`**: pulses `KEY_ENTER` (keyboard confirm / advance text;
-  also confirms highlighted selections in `es_select` where `KEY_ENTER` is handled).
-- **Right stick horizontal detection**: `right_stick_x_direction` (`switch/src/input.rs`) uses a deadzone
-  of `0.6` plus dominant-axis gating (`|x| > 1.5 * |y|`, where `y` is `scroll_y`) so diagonal pushes while
-  scrolling with right-stick up/down do not trigger left/right actions. Triggering uses edge detection on
-  direction changes (`stick_x_direction` resets to `0` when back inside the deadzone), and `Display` routes
-  left to code `23` (`KEY_P`) and right to code `25` (`KEY_ENTER`). Both codes only act on their synthetic
-  edge calls; no pad slot maps to code `25`.
-- **While settings (`ES.CONFIG.*`) are open**: ZL, ZR, L3, R3, right-stick left/right, and Plus are all
-  suppressed so shortcuts cannot fire behind settings; B closes settings via `ES.CONFIG.BTN.BACK.ON` as
-  before.
-- **Shortcut help overlay (`HELP.BG`, opened by `H`/`F12`)**: the script (`es.SHORTCUT` in `es_scenario.yst`)
-  only exits on `KEY_H`, `KEY_F12`, or `KEY_BS` (not `MOUSE_R`). While `HELP.BG` is visible, pressing B emits
-  `KEY_BS` on press and release instead of `MOUSE_R` (`b_as_backspace` tracks the press-time choice until
-  release), so B closes the help overlay cleanly without also hiding the message window.
+- Right-stick horizontal (`sticks[1].x`, axis kind `8`): `right_stick_x_direction(scroll_y, stick_x)` returns
+  `0` inside deadzone `0.6` or when `|x| <= 1.5 * |scroll_y|` (dominant-axis gate); otherwise `-1`/`1` on
+  edges relative to `stick_x_direction`. Left edge dispatches code `23` (`KEY_P` → `PREVSEL` prompt; second
+  left push confirms `ES.PREVSELCONF.BTN.YES`), right edge dispatches code `25` (`KEY_ENTER` press). Both
+  are suppressed while `config_visible(engine)`; `25` has no physical pad slot.
 
-## Sticks, D-pad, and pointer movement
+## Sticks and pointer movement
 
-- **Left stick** (`self.pad.sticks[0]` inside `PadInput::update` in `pad.rs`): emits axis `(5, x)`
-  (computed in `gamepad.rs` `axis_events`) and
-  `(6, -y)` in `InputSnapshot.axes` (dispatched by `DisplayFlow::apply_snapshot` as kind `5` and kind `6` axis events;
-  `DisplayFlow` is the platform-independent logic used by the Horizon `Display` shell).
-  libnx reports positive stick Y upward; SDL's Switch backend negates stick Y for `LeftY`/`RightY`, and
-  `pad.rs` applies the same negation so screen Y (downward positive) moves in the expected direction:
-  pushing the left stick up makes `pointer_stick.1 < 0` and moves the cursor up. Values with
-  `|raw_i16| < 8000` are deadzoned to `0.0`; otherwise normalized by `32768.0` (negative) or `32767.0`
-  (non-negative), matching `axis_value` and legacy `yu_axis`.
-  `apply_axis_event` stores kind `5`/`6` into `pointer_stick` (kind `7` into `scroll_y`). `move_pointer` runs
-  `PointerMotion::step` each frame: reversing direction or releasing resets the acceleration timer
-  (`self.held`), speed ramps from precise (`96 px/s` floor, `900 * curve^3` curve) to cruise (`POINTER_MAX_SPEED`
-  = `1200 px/s` at full deflection, `900 * curve^3` blended by smoothstep ramp over ~0.45 s), and
-  `advance_pointer_axis` accumulates subpixel remainders and clamps to `0..=width-1` / `0..=height-1`.
-- **Right stick up/down** (`-self.pad.sticks[1].y`, kind `7` `scroll_y`): `wheel_direction` returns `-1` for
-  `scroll_y < -0.35` (`wheel_button` → `MOUSE_U`, engine counter code `5`) and `1` for `scroll_y > 0.35`
-  (`MOUSE_D`, counter code `6`), `0` inside the `WHEEL_DEADZONE` (`0.35`). `update_scroll` sets the button
-  held on its first frame after direction change and releases it on the next frame (`scroll_release`), then
-  repeats every `180 ms` while deflected. Thus `MOUSE_U`/`MOUSE_D` behave as wheel pulses. Pushing the right
-  stick up gives negative `scroll_y` → `MOUSE_U` (scroll up).
-- **D-pad**: sends `KEY_UP`/`KEY_DOWN`/`KEY_LEFT`/`KEY_RIGHT` via `button_names`, which map to VK codes
-  `38`/`40`/`37`/`39` in `crates/yu-model/src/input/button_code_abi.rs`. Held state is tracked by the engine
-  counters. Verified on local game data: `set_input` from these codes drives
-  `input_counter(38/40/37/39)` positive while held.
-- **Engine cursor warp**: after `poll_events` and `engine.tick_realtime()`, the main loop
-  (`switch/src/app.rs`) calls `display.follow_engine_cursor(engine.cursor())`
-  (`adopt_engine_cursor`): if the game/script warped its cursor, `Display` adopts the new position and clears
-  subpixel carry so pointer motion continues smoothly from the warped point. Scripts that set cursor position
-  and the game's own cursor hit-testing both use `engine.set_cursor` / `cursor()`.
+- **Left stick** (`axis_events`): emits `(5, x)` and `(6, -y)` (libnx stick Y positive up, negated to screen
+  Y down). Values with `|raw| < 8000` (after `i16` clamp) become `0.0`, else `raw / 32768.0` (negative) or
+  `raw / 32767.0` (non-negative). Stored in `pointer_stick`; `PointerMotion::step` steps with elapsed time
+  (`dt` capped at `0.05` s): release/reversal resets `held`, speed ramps from precise (`96 px/s` floor,
+  `900*c^3`) to cruise (`POINTER_MAX_SPEED` `1200 px/s` at full deflection) via smoothstep over ~0.45 s, and
+  `advance_pointer_axis` accumulates subpixel remainders clamped to `0..=width-1`/`0..=height-1`.
+- **Right stick up/down** (kind `7` `scroll_y = -sticks[1].y`): `wheel_direction` returns `-1` for
+  `scroll_y < -0.35` (`wheel_button` → `MOUSE_U`, counter code `5`), `1` for `scroll_y > 0.35` (`MOUSE_D`,
+  counter code `6`), `0` inside `WHEEL_DEADZONE` (`0.35`). `update_scroll` presses on entry/direction change,
+  releases on the next frame (`scroll_release`), and repeats every `180 ms` while deflected.
 
 ## Touch
 
-`TouchScreen::poll` (`switch/src/horizon/touch.rs`) calls `hidGetTouchScreenStates(&mut state, 1)` and
-returns `Some((x, y))` from `touches[0]` when the returned sample count is nonzero and `state.count > 0`,
-else `None`; `InputDevices::poll()` exposes it as `InputSnapshot.touch`. In `Display::poll_events`:
+`TouchScreen::poll` reads `touches[0]` from `hidGetTouchScreenStates(&mut state, 1)` when sample count and
+`state.count` are nonzero. `DisplayFlow::push_touch_events` drives `TouchSession::step` (`switch/src/viewport.rs`)
+using `Viewport::new(screen, game)` from `yu_host::viewport::fit_viewport` (the same letterbox rect drawn by
+`DkPresenter`, e.g. `(x=160, y=0, w=960, h=720)` on 1280×720 for a 1024×768 game viewport) and
+`engine.viewport()` logical size:
 
-- Touch coordinates are mapped with `Viewport::screen_to_game` (`switch/src/viewport.rs`) against the
-  `Viewport::new(screen, game)` letterbox rectangle (computed by `yu_host::viewport::fit_viewport`,
-  e.g. `(x=160, y=0, width=960, height=720)` on a 1280×720 window for a 1024×768 game viewport, which
-  is the same rectangle `DkPresenter` draws the scene into) and the engine's current `engine.viewport()` size. Touches inside
-  the letterbox black bars return `None` and are ignored (they never clamp to the edge or click); a finger
-  starting in a black bar or dragging out into one releases `MOUSE_L` until lifted, preventing stuck clicks.
-- On finger down inside the content (`touch_down == false` → `true`): emits `YuEvent::cursor(gx, gy)` (kind `2`,
-  in game coordinates) and `YuEvent::button(13, true)` (`button_names(13)` = `["MOUSE_L"]`). Finger movement
-  updates the cursor; finger up or dragging onto black bars emits `button(13, false)`.
+- Inside content: emits kind `2` `YuEvent::cursor(gx, gy)` and kind `1` `button(13, true)` (`MOUSE_L`) on
+  finger down, cursor moves while dragging.
+- Black bars: touches in the black bars return `None` and are never clamped. A touch starting in a black bar
+  or dragging into one sets `blocked` and releases `MOUSE_L` (`button(13, false)`) until lifted (`touch =
+  None` also releases if down).
 
-## Pointer artwork and hand cursor
+## Pointer artwork and auto-hide
 
-The pointer is drawn by `DkPresenter` (`switch/src/dk_present/gpu.rs`) after the game quad in the same
-deko3d render pass, using a linear sampler and premultiplied alpha blending. Its height scales with the
-output height (`pointer_height`, clamped to `20.0..=56.0` px). Artwork comes from
-`localization/assets/pointers/pointer.png` (hotspot `(4, 4)`) and `hand.png` (hotspot `(9, 9)`), baked to
-row-padded RGBA by `switch/build.rs`; `switch/src/dk_present/gpu.rs` uses the actual PNG dimensions
-`ARROW_SRC_W`/`ARROW_SRC_H` = 46×48 and `HAND_SRC_W`/`HAND_SRC_H` = 64×64.
-`pointer_hand` (`crates/yu-host/src/cursor.rs`, called from `switch/src/app.rs` in the frame loop) delegates
-to `pointer_hand_for`, which selects the hand when the game cursor setting (`input_settings().cursor`)
-is `11`, or when it is `0` and `pointer_is_hand` finds a visible layer with `.BTN.` in its ID under the
-cursor (`rect_contains`); other settings show the arrow. Game hit testing uses `engine.cursor()`
-(`input_settings` / `InputState`), independent of overlay artwork.
+`DkPresenter` draws the pointer after the scene quad with a linear sampler and premultiplied blending.
+Height scales with output height (`pointer_height`, `base_height` 44.0 arrow / 48.0 hand, clamped
+`20.0..=56.0` px). Artwork: `localization/assets/pointers/pointer.png` (hotspot `(4, 4)`, 46×48) and
+`hand.png` (hotspot `(9, 9)`, 64×64), baked row-padded RGBA by `switch/build.rs` into `cursor_baked` constants.
 
-Cursor auto-hide follows `MOUSE MODE` (`InputSettings::mouse_mode`): `PointerVisibility::visible`
-(`crates/yu-host/src/cursor.rs`, called in `switch/src/app.rs`) maintains cursor mode transitions and calls
-`cursor_frame` (`crates/yu-host/src/pointer.rs`). In mode `1` (auto-hide, default `mouse_time_ms = 2500` ms)
-`cursor_frame` wakes on keyboard activity (`keyboard: counter(0) > 0`, i.e. engine counter `0` for held
-keyboard-source buttons) and hides a shown pointer once `wake_ms.saturating_add(time_ms) < now_ms` while
-awake; mouse movement, move counter `7`, click counters `1`/`2`/`4`, or wheel counters `5`/`6` (gated by
-the respective `*_reactive` settings; `key_flag` is `false` on Switch) return it to shown.
+`pointer_hand` (`crates/yu-host/src/cursor.rs`, called from `switch/src/app.rs`) selects hand when game
+`input_settings().cursor` is `11`, or `0` and a visible `.BTN.` ID layer contains the cursor
+(`pointer_is_hand`); otherwise arrow. Game hit testing uses `engine.cursor()` independently.
+
+Auto-hide (`MOUSE MODE`, `PointerVisibility::visible` and `cursor_frame` in `yu-host`): mode `1` (default
+`mouse_time_ms = 2500`) wakes on keyboard activity (`counter(0) > 0`) and hides once
+`wake_ms.saturating_add(time_ms) < now_ms` while awake; mouse movement, move counter `7`, click counters
+`1`/`2`/`4`, or wheel counters `5`/`6` (gated by `*_reactive`; `key_flag` false on Switch) show it again.
 
 ## Emergency screen
 
-Minus presses `KEY_ESC` (`button_names(6)` → `["KEY_ESC"]`, engine VK code `27`). The script's camouflage
-branch is entered when `(@1067 == 1 && _KEY_ESC == 1) || _WINDOW_EXEC_MIN == 1`
-(`docs/reverse/15-port-contracts-and-emergency-screen.md`, [`§13.1`][emergency-ref])
-and checks GSD setting `(1140, [115, 17])` (the ESC mode in game settings: `0` task-tray minimize,
-`1`–`3` built-in dummy picture, above `3` a random dummy picture). Opening the screen pauses sound, exits
-fullscreen, sets a decoy window caption, and draws the dummy picture over a black base; pressing Minus
-again runs the script's restore path.
-
-Because the Switch has no taskbar tray, `enable_emergency_escape`
-(`crates/yu-host/src/emergency.rs`), called every frame in `switch/src/app.rs`, rewrites setting
-`(1140, [115, 17])` (`VarRef(VarSpace::At, 0x0474)`, indices `[115, 17]`) from `0` to `1` so the script
-takes the built-in dummy picture `1` branch instead of minimizing. Verified on local game data
-(`minus_escape_toggles_the_emergency_screen` in `crates/yu-devtools/tests/normal_runtime_parity/emergency.rs`):
-pressing `KEY_ESC` in story creates layers `:/W0/CAMOUFLAGE` and `:/W0/CAMOUFLAGE_BASE` and a second press
-removes them.
+Minus sends `KEY_ESC` (`button_names(6)` → VK `27`). The script's camouflage branch runs when
+`(@1067 == 1 && _KEY_ESC == 1) || _WINDOW_EXEC_MIN == 1`
+([§13.1](reverse/15-port-contracts-and-emergency-screen.md#131-emergency-camouflage-screen-verified-script-flow-and-port-mapping-c-p))
+and reads GSD setting `(1140, [115, 17])` (`0` minimize, `1`–`3` built-in dummy picture, `>3` random dummy
+picture), pausing sound, exiting fullscreen, setting a decoy caption, and drawing over black; pressing
+Minus again restores. Since Switch has no taskbar, `enable_emergency_escape`
+(`crates/yu-host/src/emergency.rs`, called each frame in `switch/src/app.rs`) rewrites setting
+`(1140, [115, 17])` (`VarRef(VarSpace::At, 0x0474)`) `0` → `1` so it uses dummy picture `1`. Verified by
+`minus_escape_toggles_the_emergency_screen` (`crates/yu-devtools/tests/normal_runtime_parity/emergency.rs`).
 
 ## L fast-forward
 
-L (slot `9`) → internal code `15` → `button_names(15)` = `["KEY_CTRL"]` → `Engine::set_input("KEY_CTRL", true)`.
-In `crates/yu-model/src/input.rs` `code_of_button_name` strips `KEY_` and looks up `"CTRL"` in
-`BUTTON_CODE_ABI`, which is VK code `17` (source `Keyboard`, enabled by default in `InputSettings::keyboard`).
+Hold L (slot `9` → code `15` → `button_names(15)` = `["KEY_CTRL"]` → `set_input("KEY_CTRL", true)`):
+`code_of_button_name` maps `"KEY_CTRL"` → VK `17` (source `Keyboard`, enabled by default in
+`InputSettings::keyboard`). It drives both:
 
-`KEY_CTRL` drives fast-forward in two places that both work with held `KEY_CTRL`:
+1. Engine text reveal/click-wait skip: `pump_vm` → `Vm::tick_at` calls `text_advance_buttons` during
+   `scheduler.text_waiting()`, passing `RevealInput { click, skip }` to `TextState::advance_reveal`.
+   Default `skip_buttons` include `17` (`KEY_CTRL`); `text_skip_requested` tests `counter > 0` (excluding
+   `0`/`0x3ff`), so holding advances every frame and releasing (`counter` negative) stops immediately.
+2. Script `_KEY_CTRL` checks: bound in `crates/yu-model/src/input/binding.rs` via `vm.input().counter("KEY_CTRL")`
+   (`> 0` while held); UI shows `GAMEMAIN.TIP.CTRLSKIP` in story mode.
 
-1. **Engine text reveal / click-wait skip**: `Engine` ticks the VM through `Vm::tick_at`
-   (`crates/yu-engine/src/engine/tick.rs` `pump_vm`; `crates/yu-vm/src/vm/step.rs` `tick_at`), which calls
-   `text_advance_buttons` (`crates/yu-vm/src/vm/access/text.rs`) whenever `scheduler.text_waiting()` is true
-   and passes `RevealInput { click, skip }` into `TextState::advance_reveal`
-   (`crates/yu-model/src/text/state.rs` `advance_reveal`, which calls `apply_advance(input.skip)` and
-   `apply_advance(input.click || input.skip)`). Default `click_buttons` are
-   `[1, 13, 0x3ff, 0x3ff]` (`MOUSE_L` = `1`) and default `skip_buttons` are `[17, 0x3ff, 0x3ff, 0x3ff]`
-   (`KEY_CTRL` = `17`), also writable by script `TEXT[SKIPBUTTON...]`. `text_skip_requested`
-   (`crates/yu-model/src/input/counter.rs`) tests `counter > 0` (excluding `0` and `0x3ff`), so holding L keeps
-   advancing reveal/click waits every frame; releasing L makes the counter negative (`-1` and decreasing),
-   which stops skip immediately.
-2. **Game script `_KEY_CTRL` checks and CTRL-skip mode**: system variable `_KEY_CTRL` is bound in
-   `crates/yu-model/src/input/binding.rs` (`_KEY_` prefix → `"KEY_CTRL"`) and reads
-   `vm.input().counter("KEY_CTRL")` (`crates/yu-vm/src/sysvar.rs`), which is `counter_code(17)` and likewise
-   `> 0` only while held. The game UI itself displays a `GAMEMAIN.TIP.CTRLSKIP` hint layer in story mode.
-
-Verified on local game data (`l_hold_key_ctrl_advances_story_text` in
-`crates/yu-devtools/tests/normal_runtime_parity/controls.rs`): in story, without input `es.ScenarioScript`
-stays at the same script/PC over 120 frames; holding `KEY_CTRL` for 180 frames keeps `input_counter(17)` above
-`0` and advances `es.ScenarioScript` past the text wait. Scripts can disable keyboard input (`INPUT KEY=0`),
-which would also gate `KEY_CTRL` because its engine source is `Keyboard` (`source_of_code` in
-`crates/yu-model/src/input/settings.rs`); in normal story scenes `keyboard` is enabled (`true`).
+Verified by `l_hold_key_ctrl_advances_story_text` (`crates/yu-devtools/tests/normal_runtime_parity/controls.rs`).
+Scripts can disable keyboard input (`INPUT KEY=0`), which also gates `KEY_CTRL`.
 
 ## Text input and engine dialogs
 
-Script `DIALOG` commands enqueue `DialogRequest` entries on `Engine::pending_dialogs()`. The Switch host
-drains them at the start of each main-loop iteration in `handle_engine_dialogs` (`switch/src/app.rs`)
-through `decide_dialog_answer` (`switch/src/dialogs.rs`, tested with mock `KeyboardProvider`
-implementations in `switch/tests/modules_coverage.rs` and `switch/tests/regression_fixes.rs`):
+`DIALOG` commands enqueue `DialogRequest` on `Engine::pending_dialogs()`, drained at the start of each
+Switch main-loop iteration (`switch/src/app.rs` → `handle_engine_dialogs_with`: answers up to 16 non-input
+dialogs per iteration and stops right after the first input dialog or on `answer_dialog` error)
+via `decide_dialog_answer` (`switch/src/dialogs.rs` over `KeyboardProvider`; tested in
+`switch/tests/modules_coverage.rs` and `regression_fixes.rs`; exact contract in
+[RUST-API.md](RUST-API.md) under `euphoria-switch` → `dialogs`):
 
-- Non-input requests (`input == false`) are answered immediately with the clamped `default_button` so
-  scripts never block waiting for a desktop message box.
-- Text-input requests (`input == true`) launch the libnx software keyboard via `swkbdShow` (pure Rust
-  FFI in `switch/src/horizon/swkbd.rs` over the `SwkbdConfig` layout in
-  `switch/src/horizon/swkbd_abi.rs`), pre-filled with `default_input`
-  decoded through the script codec/tunnel, with `stringLenMax` bounded by `input_limit` (default 64, max
-  500) and newline input disabled. The keyboard supports touch and controller navigation natively. On
-  confirmation the entered UTF-8 text is re-encoded to the request's `request.codec` (falling back to
-  `encode_lossy` for unmappable characters) and passed to `Engine::answer_dialog` with button `1`. On
-  cancel (any non-`R_SUCCEEDED` result from `swkbdShow`, such as cancel code `0x5d59`) it answers with
-  button `cancel_button` (the last button when more than one exists, otherwise the clamped
-  `default_button`) and the original `default_input`
-  bytes so `requires_text` dialog contracts are respected and the bound string variable keeps its prior
-  value.
-- `swkbd::run_keyboard` (`SwkbdApi` trait, injectable on hosts) encapsulates the create/configure/show/close
-  sequence and is exercised with mock `SwkbdApi` implementations in `switch/tests/horizon_flow.rs`.
-- `switch/src/horizon/swkbd_abi.rs` defines `SwkbdConfig` and its nested libnx `swkbd.h` structs with compile-time
-  `size_of`/`align_of`/`offset_of` assertions; `swkbdConfigSetStringLenMax` and
-  `swkbdConfigSetReturnButtonFlag` (`static inline` in C) are set through those Rust fields, while the
-  non-inline libnx entry points (`swkbdCreate`, `swkbdConfigMakePresetDefault`, `swkbdConfigSetHeaderText`,
-  `swkbdConfigSetGuideText`, `swkbdConfigSetInitialText`, `swkbdShow`, `swkbdClose`) are linked from
-  `libnx.a` via `unsafe extern "C"`. No C source file is built; there is no SDL text-input path on Horizon.
-
-[emergency-ref]: reverse/15-port-contracts-and-emergency-screen.md#131-emergency-camouflage-screen-verified-script-flow-and-port-mapping-c-p
+- Non-input requests (`input == false`) answer `(non_input_answer(buttons_count, default_button), None)`
+  without opening the keyboard.
+- Input requests decode `default_input`/`caption`/`text` with `yu_host::dialog::decode_dialog_text(tunnel, ...)`
+  and launch libnx swkbd via `KeyboardProvider::prompt_text` (`SwitchKeyboard` → `show_text_keyboard` →
+  `swkbdShow` in `switch/src/horizon/swkbd.rs` over `swkbd_abi.rs` `SwkbdConfig`, layout-checked with
+  `size_of`/`align_of`/`offset_of` const asserts; `string_len_max` and `return_button_flag` written as Rust
+  fields, non-inline functions linked from `libnx.a` via `unsafe extern "C"`), pre-filled with decoded
+  `default_input`, `max_chars = swkbd_max_chars(input_limit)` (`0` → 64, else `min(input_limit, 500)`).
+  Confirm truncates to `input_limit` chars (`truncate_to_char_limit`), encodes via `yu_format::codec::encode`
+  (fallback `encode_lossy`), and answers button `1`. Cancel (non-`R_SUCCEEDED` `swkbdShow`, e.g. `0x5d59`)
+  answers `cancel_button` (`buttons_count` when `>= 2`, else `default_button.clamp(1, count)`) and original
+  `default_input` bytes so `requires_text` dialogs keep their prior value. `swkbd::run_keyboard`
+  (`SwkbdApi` trait) wraps create/configure/show/close (mocked in `switch/tests/horizon_flow.rs`).

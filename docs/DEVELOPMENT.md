@@ -1,204 +1,148 @@
 # Development
 
-Host development runs at the repository root (the Cargo workspace root) with the pinned nightly from
-`rust-toolchain.toml` (`nightly-2026-11-25`).
-
-`cargo fmt` needs the nightly rustfmt: a stable toolchain ignores the nightly-only options in
-`rustfmt.toml` and warns about unstable features. `cargo`, `cargo-fmt`, and `rustfmt` must resolve to
-the rustup proxies in `~/.cargo/bin` (a Homebrew Rust earlier in `PATH` shadows them). `rust-toolchain.toml`
-lists `components = ["rust-src", "clippy"]` (without `rustfmt`), so if your local toolchain was installed
-from that file without rustfmt, add it once with
-`rustup component add rustfmt --toolchain nightly-2026-11-25` (CI's `host` job installs `rustfmt` explicitly
-via `rustup toolchain install ... --component rustfmt,clippy,rust-src`). Project comment rules and file-write
-rules (never run parallel writes to
-one file or mix source edits with concurrent builds of that file) are in
-`AGENTS.md` (code explains itself; comments only for external systems or
-machine directives).
+Host development runs at the repository root on the pinned `nightly-2026-11-25` from
+`rust-toolchain.toml`. Use nightly `cargo fmt` (`cargo`, `cargo-fmt`, `rustfmt` must resolve to rustup
+proxies in `~/.cargo/bin`; a Homebrew Rust earlier in `PATH` shadows them and ignores nightly-only
+`rustfmt.toml` options). `rust-toolchain.toml` omits `rustfmt` from `components`, so install it once with
+`rustup component add rustfmt --toolchain nightly-2026-11-25` if missing. Comment and file-write rules
+are in [AGENTS.md](../AGENTS.md); public API contracts are in [RUST-API.md](RUST-API.md).
 
 ## Checks
 
 ```bash
-cargo fmt --all --check
-cargo check --workspace --all-targets --locked
-cargo test --workspace --tests
-tools/run-tests.sh         # default mode (fmt, clippy incl. yu-render feature matrix, tests on profile fast)
+bash tools/rust-lints.sh all
+cargo test --workspace --tests --locked --no-fail-fast
+tools/run-tests.sh           # [default|gpu|aot]
 ```
 
-`tools/run-tests.sh` modes (`tools/run-tests.sh [default|gpu|aot]`):
-`default` runs `bash tools/rust-lints.sh all` (root workspace plus host-native `macos/` or `windows/`
-clippy and feature matrix) and `cargo test --workspace --tests --profile fast --locked --no-fail-fast`;
-`gpu` runs `yu-render --test wgpu` on the host; `aot` builds a synthetic AOT game via `aot-fixture` into
-`target/aot-fixture-game`, generates native code into `target/yu-native.rs`, and runs clippy (`yu-vm`,
-`yu-model`, `yu-engine`) and `yu-vm` tests with `YU_AOT_RS` set.
+- `tools/run-tests.sh` `default` runs `bash tools/rust-lints.sh all` plus `cargo test --workspace --tests
+  --profile fast --locked --no-fail-fast`; `gpu` runs `cargo test -p yu-render --features backend-wgpu
+  --test wgpu --locked -- --test-threads=4`; `aot` builds `target/aot-fixture-game` via `yu-test-support`'s
+  `aot-fixture` bin, generates `target/yu-native.rs` via `yu-vm`'s `yu-aot` bin, runs clippy on
+  `yu-vm`/`yu-model`/`yu-engine` and `yu-vm` tests with `YU_AOT_RS` set.
+- `bash tools/rust-lints.sh all` runs `fmt` (root plus `macos/`, `windows/`, `switch/`,
+  `macos/tools/metallib-pack/`, `windows/tools/dxil-pack/`), `style` (`tools/euphoria_rust_style_check.py`),
+  root clippy (`--workspace --all-targets --locked -- -D warnings`), the four `backend-soft`/`backend-wgpu`
+  feature combinations of `yu-render`, and host desktop clippy (`macos/` on macOS, `windows/` with the
+  `freetype` link override on Windows). Other modes: `fmt`, `style`, `clippy-root`, `clippy-local`,
+  `clippy-macos`, `clippy-macos-cross` (Linux→macOS cross via zig), `clippy-windows`.
 
-`--tests` skips doctests and runs the package test targets, including every integration test under
-`crates/<crate>/tests/` (plus the library test target, which is empty when `src/` has no `#[cfg(test)]`
-modules). All tests live in `tests/`; do not write `#[cfg(test)]` unit tests in `src/`. Run package tests
-without `--lib` so integration tests are included.
+Sample-, AOT-, and backend-gated tests:
 
-`clippy::unwrap_used = "deny"` applies in every workspace (`Cargo.toml` and the `macos/`, `windows/`,
-and `switch/` manifests). Integration test crate roots (`tests/<name>.rs` and `tests/<name>/main.rs`,
-applying to their child modules), `src/bin/` entry points, `build.rs`, and `yu-test-support` carry
-`#[allow(clippy::unwrap_used)]`; production `src/` code must avoid
-`.unwrap()` and instead propagate errors with `?`, handle `Option` via `let ... else`, or use a specific
-`.expect("invariant")` only for provable invariants. Data, format, and codec parsers return `yu_diag::Diag`
-or typed errors implementing `Display` and `std::error::Error` (never `Result<_, String>`), and public
-API contracts are documented in [RUST-API.md](RUST-API.md) rather than `///` or `//!` doc comments.
+- `yu-engine` (`tests/movie/plm.rs`) and `yu-format` (`tests/movie/ymv.rs`) read `YURIS_SAMPLE_SDK0495` /
+  `YURIS_SAMPLE_MOVIE_MP2` and skip unless set or `YURIS_REQUIRE_SAMPLES=1`; `YURIS_TEST_TMP` overrides the
+  temp root; `yu-test-support::game_root` honors `YU_SMOKE_GAME`.
+- AOT tests in `yu-vm` (and some `yu-model`) compile only when `YU_AOT_RS` points to a `yu-aot` `.rs` output
+  with a sibling `.yuir`, enabling `cfg(yu_aot)` in `crates/yu-vm/build.rs` and `crates/yu-model/build.rs`:
 
-Optional sample-dependent tests in `yu-engine` (`tests/movie/plm.rs`, in the `movie` test target) and
-`yu-format` (`tests/movie/ymv.rs`, in the `movie` test target) read `YURIS_SAMPLE_SDK0495` /
-`YURIS_SAMPLE_MOVIE_MP2` and skip when unset unless `YURIS_REQUIRE_SAMPLES=1`;
-`YURIS_TEST_TMP` overrides the temp root used by several tests. AOT tests in `yu-vm` (and some
-`yu-model` cases) are compiled only when `YU_AOT_RS` points at a `yu-aot` output `.rs` file (paired with
-`.yuir` next to it), which enables `cfg(yu_aot)` in both `crates/yu-vm/build.rs` and
-`crates/yu-model/build.rs`. Use either the synthetic fixture (no game data needed, as in CI's `aot` job) or
-the real `game/` directory:
+  ```bash
+  cargo run --locked -p yu-test-support --bin aot-fixture -- target/aot-fixture-game
+  cargo run --locked -p yu-vm --bin yu-aot -- target/aot-fixture-game target/yu-native.rs
+  YU_AOT_RS="$PWD/target/yu-native.rs" cargo test --locked -p yu-vm --tests --no-fail-fast
+  ```
 
-```bash
-cargo run --locked -p yu-vm --bin aot-fixture -- target/aot-fixture-game
-cargo run --locked -p yu-vm --bin yu-aot -- target/aot-fixture-game target/yu-native.rs
-YU_AOT_RS="$PWD/target/yu-native.rs" cargo test --locked -p yu-vm --tests --no-fail-fast
-```
-
-`yu-render` backend tests are gated on features (`backend-soft`, `backend-wgpu`; CI runs clippy across all
-four feature combinations of `backend-soft`/`backend-wgpu`):
-`cargo test -p yu-render --features backend-soft,backend-wgpu`.
+  Use `game/` in place of `target/aot-fixture-game` to build from real game data.
 
 ### Pre-commit hooks
 
-All Rust packages in the repository (`crates/*` plus the `macos/`, `windows/`, and `switch/` desktop/console
-crates and their shader packing tools) share one formatting and clippy policy:
+Install once per clone (`brew install pre-commit` or `pipx install pre-commit`, then `pre-commit install`).
+Hooks in `.pre-commit-config.yaml` run on staged content only: `markdownlint-cli2` (config in
+`.markdownlint-cli2.yaml`), `bash tools/rust-lints.sh fmt` and `clippy-local` when `.rs`/manifest files
+change, `python3 tools/euphoria_rust_style_check.py --check` on staged `.rs` files, reverse-doc consistency
+(`verify_doc_claims.py --fast`) on reverse files, and translation contract checks on
+`docs/translate/contracts/*.md`.
 
-- `rustfmt.toml` at the repository root formats every workspace via `tools/rust-lints.sh fmt`.
-- `tools/euphoria_rust_style_check.py` (Python 3.9+ standard library only) runs via
-  `bash tools/rust-lints.sh style` (also in `all`, CI, and pre-commit) and checks four rules:
-  - No `*` in any `use` or `pub use` statement (all `.rs` files).
-  - A blank line after each `use` block (all `src`/`tests`/tool source files under `crates/`, `macos/`,
-    `windows/`, `switch/`, including local `use` inside functions unless immediately closed by `}`).
-  - File-level `mod` (`mod foo;`, not inline `mod` or `#[cfg(test)]` mods) and `use`/`pub use` grouped in
-    header order (`mod` then `use`, above `fn`/type/`impl`/`const` items) within non-barrier segments; `macro_rules!`,
-    bare macro invocations, `#[macro_use]` mods, `#[cfg(test)]` mods, inline `mod` blocks, and standalone
-    blank-separated comment blocks act as barriers that are never crossed. Fix scattered items manually
-    on a clean branch with `python3 tools/euphoria_rust_style_check.py --fix-header-order`, then run
-    `bash tools/rust-lints.sh fmt` to apply rustfmt import grouping.
-  - `super` path hygiene on all `.rs` files: no `super::` paths outside `#[cfg(test)] mod` blocks or `tests/`,
-    and no `super::super::` anywhere (`pub(super)` and Objective-C `super(...)` calls are exempt).
-- Root `[workspace.lints]` is mirrored into `macos/Cargo.toml`, `windows/Cargo.toml`, and
-  `switch/Cargo.toml` (`[lints] workspace = true` in each). These three packages keep their own Cargo
-  workspaces and lockfiles because CI host runners cannot link all three target SDKs into one workspace
-  build, but clippy always runs from the repository root so it uses the root `clippy.toml`.
-- `bash tools/rust-lints.sh all` runs formatting checks, Rust style checks, root clippy +
-  `yu-render` feature matrix, and the host platform's desktop crate clippy. Platform CI jobs run:
-  `macos-check` (cross `clippy-macos-cross` on Linux, avoiding scarce `macos-latest` runners),
-  `windows-check` (on `windows-latest`: workspace and `windows/` clippy with the
-  `rustc-link-lib` override plus `cargo test` built with `--features bundled-freetype-test`),
-  and `switch-cross-check` in devkit (Horizon clippy with synthetic `YU_AOT_RS`, release binary linking,
-  `cargo test --no-run --tests` Horizon ELF linking, release binary linking, and `elf2nso` NSO0 magic
-  verification, plus host Switch `clippy` and `cargo test` on Linux). On Windows, clippy uses Cargo's
-  `target.*.freetype.rustc-link-lib` override (which skips `freetype-sys` build scripts), while
-  `bundled-freetype-test` enables `freetype-sys`'s `bundled` build to statically compile and link
-  FreeType for tests (CI passes the `libz-sys` source `zlib` header directory via `CFLAGS`).
+`tools/euphoria_rust_style_check.py` (Python 3.9+ stdlib only) checks four rules on all `.rs` files
+(in `bash tools/rust-lints.sh style`, `all`, CI, and pre-commit):
 
-Install pre-commit once (`brew install pre-commit` or `pipx install pre-commit`), then enable it once
-per clone with `pre-commit install`. Hooks in `.pre-commit-config.yaml` run `tools/rust-lints.sh`
-(rustfmt and clippy for the root workspace plus the host desktop crate),
-`euphoria_rust_style_check.py` on staged `.rs` files, `markdownlint-cli2` on all Markdown files (rules
-are configured in `.markdownlint-cli2.yaml`), reverse-doc consistency checks when reverse docs change,
-and translation-contract checks when `docs/translate/contracts/*.md` files are staged. Hooks only see
-staged content.
+1. No `*` in any `use` or `pub use` (including `use Enum::*` and `::{bar::*}`).
+2. A blank line after each `use` block (including local `use` inside functions unless immediately closed
+   by `}`).
+3. Header order: file-level `mod foo;` (not inline `mod` or `#[cfg(test)]` mods) then contiguous `use`/`pub
+   use` above `fn`/type/`impl`/`const` items. Barriers never crossed or reordered across: `macro_rules!`,
+   bare macro calls, `#[macro_use]` mods, `#[cfg(test)]` mods, inline `mod` blocks, and standalone
+   blank-separated comments. Keep `pub use macro_name;` and `mod` items depending on a macro below the
+   `macro_rules!` definition (textual scope). Fix header order on a clean tree with
+   `python3 tools/euphoria_rust_style_check.py --fix-header-order`, then `bash tools/rust-lints.sh fmt`.
+4. `super` hygiene: no `super::` paths outside `tests/` or `#[cfg(test)] mod` blocks, and no `super::super::`
+   anywhere (`pub(super)` and Objective-C `super(...)` calls are exempt).
+
+Root `[workspace.lints]` is mirrored into `macos/Cargo.toml`, `windows/Cargo.toml`, and
+`switch/Cargo.toml` (`[lints] workspace = true`); those packages keep separate workspaces/lockfiles because
+CI runners cannot link all three target SDKs in one build, but clippy always runs from the root so it uses
+the root `clippy.toml`. CI jobs: `host`, `aot`, `macos-check` (`clippy-macos-cross` on Linux),
+`windows-check` (clippy with `target.x86_64-pc-windows-msvc.freetype.rustc-link-lib=["freetype"]` plus
+`cargo test --features bundled-freetype-test` with `CFLAGS` pointing at libz-sys zlib headers),
+`switch-cross-check` (devkitPro Horizon clippy with synthetic `YU_AOT_RS`, test ELF `--no-run` link,
+release link, `elf2nso` NSO0 check, plus host Switch clippy/tests on Linux).
 
 ## Code and test layout
 
-All tests live in `tests/` (`crates/<crate>/tests/`, and `switch/tests/`, `macos/tests/`, `windows/tests/`
-for those packages), never in `src/` `#[cfg(test)]` modules. Private or `pub(crate)` internals are
-exercised indirectly through public APIs from `tests/`, using shared helpers in the test tree
-or `yu-test-support` helpers in the test tree; never widen a
-private item to `pub` or use `#[doc(hidden)] pub` hooks just to expose them to integration tests.
-Cargo integration-test targets are either a flat top-level
-`tests/<name>.rs` file or a directory entry `tests/<name>/main.rs` producing one test crate named `<name>`
-(Cargo also honors explicit `[[test]]` paths):
+All tests live in `tests/` — never `#[cfg(test)]` or `#[test]` in `src/`. Each integration test target is
+either flat `tests/<name>.rs` (child modules in `tests/<name>/child.rs`, not loose in `tests/`) or grouped
+`tests/<name>/main.rs` (target name `<name>`, child modules in sibling `.rs` files/subdirectories; files in
+subdirectories without `main.rs` are submodules of their parent, not separate targets). Cargo also honors
+explicit `[[test]]` paths. Never run package tests with `--lib` alone (it skips integration tests).
 
-- A flat test target is `tests/<name>.rs`, e.g. `crates/yu-gfx/tests/path.rs` or
-  `crates/yu-translate/tests/compile.rs`. Child modules declared with `mod child;` in
-  `tests/<name>.rs` live in `tests/<name>/child.rs` (Rust module directory rules), never alongside it in
-  top-level `tests/`.
-- A grouped test target is `tests/<name>/main.rs` (Cargo target name = directory name), with child
-  modules in sibling `.rs` files or subdirectories. For example `crates/yu-engine/tests/capture/main.rs`
-  defines the `capture` target (`mod glyph_copy;` resolves to `tests/capture/glyph_copy.rs`).
-- Test files in the same target are submodules of `main.rs` (or of a child module), never standalone
-  test targets. Shared fixtures and helpers live in a non-test submodule such as
-  `support.rs`/`fixtures.rs` or in `main.rs` (`pub(crate) use` where needed).
-- Subdirectories without a `main.rs` (such as `crates/yu-render/tests/soft/imageop/` reached through
-  `tests/soft/imageop.rs` from `soft/main.rs`) are compiled as submodules of their parent module, not
-  as separate Cargo targets.
-- Every top-level entry file (`tests/<name>.rs` or `tests/<name>/main.rs`) is its own integration test
-  crate, compiled against the library built without `cfg(test)`. Items under test are `pub` and test-only
-  helpers live in the test tree or `yu-test-support`.
+Every test target compiles against the library without `cfg(test)`. Exercise private/`pub(crate)` internals
+through public APIs, shared test-tree fixtures (`support.rs`/`fixtures.rs` submodules or `pub(crate) use`
+in `main.rs`), or `yu-test-support` — never widen visibility to `pub` or add `#[doc(hidden)] pub` solely for
+tests. `yu-test-support` (used as a `dev-dependency`, and owner of the `aot-fixture` bin) provides
+`evidence!`, `evidence_json!`, `repo_str!`, `repo_bytes!`, `repo_json!`, row/JSON decoders under
+`yu_test_support::evidence`, `synthetic` AOT fixtures, and `game_root(repo)`; all macros resolve from
+`CARGO_MANIFEST_DIR`.
 
-`yu-test-support` provides `evidence!("name.flat.tsv")` (reads `reverse/evidence/` via
-`$crate::evidence::rows`), `evidence_json!`, `repo_str!`, `repo_bytes!`, `repo_json!`,
-`yu_test_support::evidence` row/JSON decoders, `synthetic` AOT fixture generators, and
-`game_root(repo)` (`YU_SMOKE_GAME` override). All macros resolve relative to `CARGO_MANIFEST_DIR`, so
-moving a test never breaks paths. Crates that use it list it as a `dev-dependency` (including `yu-vm`,
-whose `aot-fixture` binary is built by Cargo with dev-dependencies available).
+Module and path conventions (`mod`/`use` header order, no-glob, and `super` rules are in Pre-commit hooks):
 
-All packages target Rust 2024 (`edition = "2024"`) with `resolver = "3"` (Cargo's 2024 default, declared
-explicitly on each standalone workspace). Modules use `foo.rs` alongside a `foo/` directory for children,
-never `foo/mod.rs`. Large modules are split by responsibility (`state/cg/apply.rs`, `frame/order.rs`,
-`handlers/control/loops.rs`), not by type name (generic file names repeated everywhere) or `_group`
-suffix. Namespace-only groupings (such as diagnostic error-code tables) live in a child file declared
-with `pub mod code;` (e.g. `crates/yu-gfx/src/error.rs` + `error/code.rs`) rather than a multi-dozen-line
-inline `mod` block. Per-format siblings sit under namespace modules (`crates/yu-format/src/script.rs`,
-`image.rs`, `movie.rs`, `save.rs`). Soft `src`/`tests` size guidelines (~450/~500 lines) apply;
-FFI bindings live in dedicated modules (e.g. `switch/src/dk_present/ffi.rs` for deko3d display calls),
-and every test target lives under `tests/`.
+- Modules use `foo.rs` beside `foo/` for children, never `foo/mod.rs`. Split large modules by
+  responsibility (`state/cg/apply.rs`, `frame/order.rs`), not generic names or `_group` suffixes. Move
+  multi-dozen-line constant/code tables out of inline `mod` blocks into child files (`error.rs` declaring
+  `pub mod code;` with `error/code.rs`). Per-format siblings sit under namespace modules
+  (`yu-format/src/{script,image,movie,save}.rs`). Soft size guideline: ~450 lines in `src`, ~500 in `tests`.
+  FFI bindings live in dedicated modules (e.g. `switch/src/dk_present/ffi.rs`).
+- Import explicit items (`use crate::state::GfxState;`, `use Enum::Variant;`); write `use crate::error;`
+  (not `::{self}`); re-export modules with `pub use crate::core::png;` rather than glob re-exports.
+  Non-test code (`src/`, `build.rs`, `src/bin/`) writes `crate::...` paths (`super::` allowed only in
+  `tests/` child modules for shared helpers); descendants can reach private ancestor items via
+  `crate::...` without widening visibility. Keep struct fields, enum variants, and adjacent `const` items
+  separated by one newline unless they form genuinely distinct groups (convention only).
+- Cross-crate callers import types from the defining crate (`yu_model`, `yu_format`, `yu_diag`) rather than
+  re-exports on `yu-vm` or `yu-engine`. Within a crate, re-export child items where that keeps call sites
+  short (`pub use state::TextState`).
 
-File-level `mod` declarations (`mod foo;`, excluding inline `mod` blocks and `#[cfg(test)]` mods) sit at
-the top of the file, immediately followed by contiguous `use` and `pub use` imports above `fn`/type/`impl`/
-`const` items, then a blank line after the `use` block. Because `macro_rules!` uses textual scope, keep
-`pub use macro_name;` and dependent `mod` declarations below the macro definition rather than moving them
-above it (`euphoria_rust_style_check.py --fix-header-order` respects these barriers and leaves macro/inline
-regions in place). Child modules never use glob imports (`use ...::*`, `pub use ...::*`, or `::*` inside
-`use` trees — write explicit item names, including `use Enum::Variant` instead of `use Enum::*`, and
-explicit module paths instead of `pub use crate::core::text::*`). Avoid redundant `::{self}` imports.
-Separate struct fields, enum variants, and adjacent `const` items by a single newline unless they form
-genuinely distinct groups (convention only; not checked by the style script).
+Normal and target dependencies between workspace `yu-*` crates are acyclic (dev-dependencies exempt):
 
-Non-test code never uses `super::` paths (`use super::...` or bare `super::...`): write `crate::...` paths
-everywhere in `src/`, in `build.rs`, and in `src/bin/`. Child modules can reach private items of
-ancestor modules through `crate::...` without widening visibility to `pub`.
-`super` paths are permitted only inside child modules under `tests/` (to share parent-module test
-helpers via `use super::helper;`). `super::super::` is forbidden even in tests; `pub(super)` visibility qualifiers
-and Objective-C `super(...)` calls are unrelated and allowed. Since `3a600fbf`, cross-crate callers
-import types from the crate that defines them (`yu_model`, `yu_format`, `yu_diag`) rather than through
-re-exports on `yu-vm` or `yu-engine`; within a crate, module files still re-export child items where
-that keeps call sites short (`pub use state::TextState` in `yu-model/src/text.rs`).
-
-Normal and target dependencies between workspace `yu-*` crates form an acyclic layering (dev-dependencies
-are exempt; target-specific Horizon dependencies are included below):
-
-| Layer | Crate and direct `yu-*` normal dependencies (target- or feature-gated ones noted; dev-dependencies omitted here except where noted) |
+| Layer | Crate and direct `yu-*` normal dependencies |
 | --- | --- |
 | 0 | `yu-diag` (`Diag` records; none), `yu-shader` (GLSL generation and libuam bindings; none) |
 | 1 | `yu-font` (`yu-diag`), `yu-format` (`yu-diag`) |
 | 2 | `yu-model` (`yu-diag`, `yu-format`), `yu-vfs` (`yu-diag`, `yu-format`) |
-| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`; owns Horizon save mount/commit in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-model`), `yu-test-support` (`yu-format`, `yu-model`, `yu-vfs`), `yu-translate` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bins `yu-translate` and `yu-yusub`) |
-| 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-test-support`, `yu-vfs`; bins `yu-aot` and `aot-fixture`) |
+| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`; Horizon `save` commit via libnx FFI in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-model`), `yu-test-support` (`yu-format`, `yu-model`, `yu-vfs`; owns `aot-fixture` bin), `yu-translate` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bins `yu-translate`, `yu-yusub`) |
+| 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bin `yu-aot`) |
 | 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-soft,backend-wgpu`, `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`) |
-| 6 | `yu-host` (`yu-engine`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-sound`; pure platform-neutral helpers only) |
-| 7 | `yu-devtools` (`log`, `wgpu`, `yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`; unpacking lives in `yu_devtools::unpack` with the `yu-unpack` bin; `yu-yusub` lives in `yu-translate`) |
+| 6 | `yu-host` (`yu-engine`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-sound`; platform-neutral helpers) |
+| 7 | `yu-devtools` (`yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`; `yu-unpack` in `yu_devtools::unpack`) |
 
-The Switch platform package `euphoria-switch` lives in its own single-member workspace under `switch/`
-rather than `crates/`; its scene renderer is the shared CPU `SoftRenderer` (`yu-render` `backend-soft`),
-and `switch/src/dk_present.rs` (`switch/src/dk_present/`) presents the composited `last_surface` through a
-deko3d swapchain with linear texture filtering and an alpha-blended GPU pointer quad. Its dependencies on
-`yu-engine`, `yu-format`, `yu-host`, `yu-render` (`backend-soft`), `yu-save`, and `yu-sound` mirror the
-shared crates; libnx OS bindings live in `switch/src/horizon.rs` (`switch/src/horizon/`) with pure logic
-compiled everywhere and libnx FFI behind `cfg(target_os = "horizon")`.
+The Switch package `euphoria-switch` is its own single-member workspace in `switch/` (own `Cargo.lock`;
+`[patch.crates-io]` points `libc` to `syhily/rust-libc` branch `switch`). It depends on `yu-engine`,
+`yu-format`, `yu-gfx`, `yu-host`, `yu-render` (`backend-soft` only, no `wgpu`), `yu-save`, `yu-sound`, and
+`yu-vm`. Pure logic (`display_flow`, `dialogs`, `app_flow`, `gamepad`, `dk_present::{dksh,geometry}`, and
+`horizon::{focus,pad,touch,swkbd,swkbd_abi}` types) compiles on hosts; libnx FFI (`horizon` `platform`
+modules, `InputDevices::new`, `dk_present::{gpu,ffi}`) is gated on `cfg(target_os = "horizon")`.
 
 ## Switch smoke
 
-Build the NSP ([BUILD.md](BUILD.md)) and install it on the console to verify boot, CPU-composited scene
-output, pointer movement, audio, and save/load behavior.
+Build the NSP ([BUILD.md](BUILD.md)) and verify on console: boot, CPU-composited scene, pointer, audio,
+save/load. Switch host-runnable tests:
 
-For translation review and contract tooling, see the [translation guide](translate/README.md).
+```bash
+cargo test --manifest-path switch/Cargo.toml --tests --locked --no-fail-fast
+cargo test --manifest-path switch/Cargo.toml --test switch_real_game_input --locked -- --ignored --test-threads=1
+```
+
+The second command is `#[ignore]`d and needs `game/pac/bn.ypf`. Switch Horizon integration tests link on
+Linux via CI's `switch-cross-check`; target JSON `pre-link-args` add `-Wl,-u,<symbol>` for
+`__wrap_pthread_create`, `__wrap_svcBreak`, `getrandom`, and `sysconf` (test binaries must also reference
+`euphoria_switch` symbols so rustc keeps the rlib on the link line).
+
+Translation review and contract tooling: [translate/README.md](translate/README.md).

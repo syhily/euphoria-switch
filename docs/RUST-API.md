@@ -1,310 +1,245 @@
 # Rust public API contracts
 
-This document is the single home for public API contracts of the workspace crates. Source files do not
-carry `///` or `//!` doc comments; all commentary rules in `AGENTS.md` ("No comments") apply uniformly to
-Rust, JavaScript, Python, and shell code. Update this file whenever a documented signature, error type,
-precondition, or behavior contract changes.
+Single home for public API contracts of workspace crates; source files carry no `///`/`//!` doc comments
+(comment rules in [AGENTS.md](../AGENTS.md)). Update the matching section here whenever a documented
+signature, error type, `Diag` code, precondition, or fallback/panic behavior changes. Encode invariants in
+types, `Result` types, and integration tests in `tests/` (never `#[cfg(test)]` in `src/`; never widen private
+items to `pub` or add `#[doc(hidden)] pub` solely for tests).
 
 ## Error model
 
-- Domain and format failures are reported as `yu_diag::Diag` (`Result<T, Diag>`). `Diag` implements
-  `Display` and `std::error::Error`, carries a registered error code from the owning crate's `code`
-  module (`code::ALL_CODES`, `code::is_registered`), a `Boundary` (`Data`, `Format`, `Table`, `Script`,
-  `Domain`, `Platform`), a `Severity`, and structured location/cause information.
-- `Diag` values passed across crate boundaries must use codes registered in that domain's `code` module
-  so diagnostic consumers can classify them without parsing the human-readable `detail` string.
-- Typed error enums or structs implement `Display` and `std::error::Error`; wrapper errors that wrap a
-  `Diag` or another error implement `source()` to expose the underlying error:
-  - `yu_diag::Diag` (`impl std::error::Error for Diag`, message via `Display`).
-  - `yu_format::json::JsonError` (`message: String`; `Display` writes `message`, which retains the
-    `json: ...` prefix). `json::parse` returns `Result<Value, JsonError>`.
-  - `yu_engine::Failure` (`exit: i32`, `message: String`, `diag: Option<Box<Diag>>`; `source()` returns
-    the boxed `Diag` when present). `CliResult<T> = Result<T, Failure>`.
-  - `yu_vm::vm::VmError` (`Fatal(Diag)` / `Diag(Diag)` variants; `source()` returns the inner `Diag`).
-  - `yu_vm::dialog::DialogError` and `yu_format` `script::literal::RewriteError` /
-    `script::scenario::RewriteError` implement `Display` and `std::error::Error`.
-- `anyhow::Result` is restricted to CLI/devtool binaries and `yu-translate` offline tooling. Library
-  crates in `yu-vfs`, `yu-format`, `yu-model`, `yu-render`, `yu-gfx`, `yu-vm`, `yu-save`, `yu-sound`,
-  and `yu-engine` do not return bare `String` from data, container, codec, or configuration-format
-  parsers. Startup CLI option validators (`parse(&str)`) may return `Result<_, String>` because their
-  text is printed verbatim to the launching user.
+- Data, format, container, and configuration parsers return `Result<_, yu_diag::Diag>` or typed errors
+  (`Display` + `std::error::Error`), never `Result<_, String>`. `anyhow::Result` is only for CLI/devtool bins
+  and `yu-translate` offline tooling. Startup CLI `parse(&str)` validators and `yu_translate` offline helpers
+  (`pack_value`, `open_game_source`) may return `Result<_, String>` printed verbatim to users.
+- `Diag` carries a code from the owning crate's `code` module (`code::ALL_CODES`, `code::is_registered`), a
+  `Boundary` (`Data`, `Format`, `Table`, `Script`, `Domain`, `Platform`), a `Severity`, and location/cause
+  fields. Cross-crate `Diag` values must use codes registered in the owning domain's `code` module (callers
+  classify without parsing `detail`). `Diag::new`/`fatal`/`recoverable`/`unimplemented` take `(code,
+  Severity, Boundary)`; `with_detail`/`at_data`/`at_script`/`with_cause` return `Self` by value; `Clone` is
+  deep (`Box<DiagFields>`); `Display` never panics.
+- Typed errors implement `Display` + `std::error::Error` (`source()` on wrappers): `Diag`; `yu_format::json::
+  JsonError` (`message: String` prefixed `json: ...`); `yu_engine::Failure` (`exit: i32`, `message: String`,
+  `diag: Option<Box<Diag>>`; `CliResult<T> = Result<T, Failure>`); `yu_vm::vm::VmError` (`Fatal(Diag)`/
+  `Diag(Diag)`); `yu_vm::dialog::DialogError`; `yu_format` `script::literal::RewriteError` and
+  `script::scenario::RewriteError`.
 
 ## Unwrap and panic policy
 
-- `clippy::unwrap_used = "deny"` is set in `[workspace.lints.clippy]` for every Cargo workspace (root
-  workspace plus `macos/`, `windows/`, and `switch/`).
-- Production library code under `src/` does not call `.unwrap()`. When a value is guaranteed by a
-  surrounding condition or invariant that cannot be expressed in types, use `.expect("specific
-  invariant")` or `.unwrap_or(...)` with an explicit fallback, or restructure with `let ... else` /
-  `if let ... && let Some(...) = ...` chains:
-  - Static `Regex::new(...)` patterns use `.expect("static regex pattern is valid")`.
-  - Integer slices with fixed length already bounded by an enclosing length check use fixed-size byte
-    arrays (`[b[0], b[1], b[2], b[3]]`) or `copy_from_slice` rather than `try_into().unwrap()`.
-  - `match` arms that already bind the matched value (`Some(cmd @ ("COPY" | ...))`) bind the value in
-    the pattern instead of calling `selected.unwrap()`.
-- `.expect(...)` is only used for provable invariants, never to handle untrusted input, I/O, or file
-  decoding that can fail on malformed data.
-- The following contexts explicitly allow `.unwrap()` via `#[allow(clippy::unwrap_used)]` because
-  failure there is a test assertion or build/CLI abort: integration test crate roots (`tests/<name>.rs`
-  and `tests/<name>/main.rs`, which apply to their child modules), `src/bin/` entry points, `build.rs`
-  scripts, and `yu-test-support`.
+`clippy::unwrap_used = "deny"` in every workspace (root, `macos/`, `windows/`, `switch/`). Production `src/`
+never calls `.unwrap()`: use `?`, `let ... else`/let-chains, pattern bindings (`Some(cmd @ ("COPY" | ...))`),
+`unwrap_or*`, or fixed arrays (`[b[0], b[1], b[2], b[3]]`)/`copy_from_slice` for length-checked slices.
+`.expect("specific invariant")` is only for provable invariants and static regexes, never untrusted input,
+file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integration test crate roots
+(`tests/<name>.rs`, `tests/<name>/main.rs` and their child modules), `src/bin/` roots, `build.rs`, and
+`yu-test-support`.
 
 ## Core crate contracts
 
-### `yu-diag`
-
-- `Diag::new` / `Diag::fatal` / `Diag::recoverable` / `Diag::unimplemented` construct a `Diag` with the
-  given code, `Severity`, and `Boundary`. `Diag` is cheaply cloneable (heap-allocated `DiagFields` via
-  `Box`, `Clone` deep-clones). `with_detail`, `at_data`, `at_script`, and `with_cause` builder methods
-  return a modified `Diag` by value. `Display` is human-readable and never panics.
-
 ### `yu-vfs`
 
-- `LookupKey::new(raw: &[u8]) -> Result<LookupKey, Diag>`: validates and normalizes a
-  path into canonical backslash-separated components without `.` or `..`. Returns `Err(Diag)` with
-  `code::vfs::PATH` on invalid bytes or illegal path segments. `LookupKey::root()` is the root key
-  (`is_root() == true`); `parent()` returns `None` for the root key.
-- `DataSource` (`Send + Sync`) trait methods (`open`, `open_prefix`, `open_range`, `exists`, `list`,
-  `file_len`) are infallible-panic-free on missing paths: missing entries return `Err(Diag)` with
-  `code::vfs::MISSING` from `open`/`list` and `false` from `exists`. `open_prefix` and `open_range`
-  clamp offsets/lengths past EOF to the available bytes instead of failing or panicking.
-- `YpfSource` (YPF container mount): malformed headers, unsupported versions/dialects, bad entry
-  compression codes, checksum/hash mismatches (strict verification always on), and truncated payloads return
-  `Err(Diag)` with `vfs.ypf.*` codes and never panic on untrusted bytes.
+- `LookupKey::new(raw: &[u8]) -> Result<LookupKey, Diag>` normalizes to canonical backslash components
+  without `.`/`..` or invalid bytes (`Err(Diag)` `code::vfs::PATH`); `LookupKey::root()` (`is_root()`)
+  has `parent() == None`.
+- `DataSource` (`Send + Sync`) methods never panic on missing paths: `open`/`list` return `Err(Diag)`
+  `code::vfs::MISSING` and `exists` returns `false`; `open_prefix`/`open_range` clamp past EOF.
+- `YpfSource` returns `Err(Diag)` (`vfs.ypf.*`, e.g. `YPF_CHECKSUM`, `YPF_BAD_ENTRY`) and never panics on
+  malformed headers, unsupported versions/dialects, bad compression codes, hash mismatches, or truncation.
+  Runtime `YPF_PROFILE` (`crates/yu-vfs/src/ypf/profile.rs`) is fixed to version-474 `Meta18`
+  (`ENTRY_META_LEN = 18`): CRC-32 name hash (XOR `0xff` key), unconditional Adler-32 payload hash check
+  (`verify_payload_hash`), `u32` data offset, zlib only.
 
 ### `yu-format`
 
-- `codec` module (`yu_format::codec`): CP932 is the only text encoding for the game runtime. Free
-  functions (`as_str`, `is_lead`, `is_trail`, `char_len_at`, `next_char`, `decode`, `decode_lossy`,
-  `encode`, `encode_lossy`, `encode_char`) implement Shift-JIS (CP932) directly. The `Codec` unit
-  struct, `CODEC` constants, and `codec` parameters/fields across VFS, VM, model, text, render, and
-  dialog APIs are removed; `TextCodec` now carries only `tunnel: Option<&TunnelTable>`. The
-  `DisplayConfig` wrapper is also removed: `Yusub`, `BootConfig`, and `Vm` carry
-  `tunnel: Option<TunnelTable>` directly (`Yusub.tunnel`, `BootConfig.tunnel`).
-- `json::parse(text: &str) -> Result<Value, JsonError>`: parses a complete JSON document. Rejects
-  trailing non-whitespace bytes, unterminated strings/escapes, malformed `\u` escapes, control bytes
-  inside strings, and malformed numbers. Never panics on arbitrary input. Lone UTF-16 surrogates in
-  `\u` escapes are replaced with `U+FFFD` per lossy UTF-8 semantics.
-- `text::CharMap::from_pairs(source, target) -> Result<CharMap, Diag>`: returns `Err(Diag)` with
-  `code::LIMIT` if the character counts of `source` and `target` differ. Never panics on Unicode input.
+- `yu_format::codec` implements CP932 directly (`as_str`, `is_lead`, `is_trail`, `char_len_at`, `next_char`,
+  `decode`, `decode_lossy`, `encode`, `encode_lossy`, `encode_char`), the only runtime text encoding.
+  `TextCodec` wraps `tunnel: Option<&TunnelTable>`; `Yusub`, `BootConfig`, and `Vm` hold
+  `tunnel: Option<TunnelTable>` (no `Codec` unit struct or `DisplayConfig`).
+- `text::TunnelTable::from_pairs(pairs: impl IntoIterator<Item = ([u8; 2], char)>) -> Result<TunnelTable, Diag>`
+  rejects pairs outside tunnel lead/trail space (tunnel trails exclude `09`/`0a`/`0d`/`20`/`2c`) and duplicate
+  pairs with `Err(Diag)` (`code::CODEC_INVALID`, `Boundary::Format`); exposes `pairs()`, `encode_char(ch)`.
+- `json::parse(text: &str) -> Result<Value, JsonError>` rejects trailing non-whitespace, unterminated
+  strings/escapes, malformed `\u` escapes, raw control bytes in strings, and malformed numbers without
+  panicking; lone UTF-16 surrogates in `\u` become `U+FFFD`.
 
 ### `yu-engine`
 
-- `Engine::new(project, options)` and `Engine::restart()`: initialization or project loading errors
-  return `CliResult` (`Failure`). `restart` tears down the current VM and recreates engine state while
-  preserving project and engine options. `tick()` advances the VM and returns `CliResult<RenderedFrame>`;
-  script fatal errors and I/O failures return `Err(Failure)` rather than panicking.
-- `Engine` text and render state getters that borrow active VM or graphics state return `Option` and
-  are `None` before boot or after shutdown.
-- `Engine::ui_screen_state() -> Option<&ScreenState>` returns the host-side screen state tracker from
-  `yu_vm::screen_state`. `ScreenState` observes script label positions (`ES.TITLE.LOOP`,
-  `ES.GAMEMAIN.LOOP`, modal `*.LOOP` labels, and `es.S.RETURN*`) on AOT block entry, `native_chain`,
-  non-AOT `step_one_fast`, and `call_task_at_label` landings; it never mutates script variables or frames.
-- `Vm::call_task_at_label(task, label)` returns `Ok(false)` without pushing a frame or modifying the task
-  when `st.frames.len() >= GOSUB_MAX_CALLS - 4`, so external host label calls cannot drive a task into the
-  `rt.nesting` fatal error. Missing labels still return `Err(VmError)`.
+- `Engine::new`/`restart`/`tick` return `CliResult` (`restart` preserves project/options; `tick` returns
+  `CliResult<RenderedFrame>`, `Err(Failure)` on script fatal errors/I/O failures, never panics). Text/render
+  getters borrowing active VM/graphics state return `Option` (`None` before boot/after shutdown).
+- `Engine::ui_screen_state() -> Option<&ScreenState>` (`yu_vm::screen_state::ScreenState`) tracks `base`
+  (`Title` on `ES.TITLE.LOOP`, `GameMain` on `ES.GAMEMAIN.LOOP`) and `overlay` (`Menu`/`Config`/`FontSelect`/
+  `Save`/`Load`/`QuickSave`/`QuickLoad`/`PrevSelect`/`Log`/... on `*.LOOP`, cleared on `es.S.RETURN*`, expired
+  after 180 frames without a matching label) by observing labels at AOT `note_screen_site`/block entry,
+  `native_chain` entry, non-AOT `step_one_fast`, and `call_task_at_label` landings; never touches script
+  variables or VM frames.
+- `Vm::call_task_at_label(task, label)` returns `Ok(false)` without pushing a frame when `st.frames.len() >=
+  GOSUB_MAX_CALLS - 4` (avoids `rt.nesting`); missing labels return `Err(VmError)`.
+- Fixed boot/runtime policy (`EngineOptions::yusub: Option<Vec<u8>>` via `Yusub::from_bytes` is the only
+  translation input; `tunnel: None` = plain CP932): script key is fixed `yu_engine::SCRIPT_KEY` =
+  `yu_format::key::SCRIPT_KEY` = `[0x78, 0x1b, 0x73, 0x30]`; `math3d_position_scale` fixed `1.28`; icons
+  embedded; video only `plm::PlmMovieHost` via `crate::movie::build_movie_host()`; bundled assets via
+  `Project::overlay()` `SharedMem` (mount order: pack, loose, resources, `overlay`); VM events emitted
+  directly via `emit` (only `FrameStart`, `FrameEnd`, `Text`, `DomainCall` variants). Removed and absent:
+  `translate.json` loading/script scans, `yu_engine::patch`/`PatchSelection`/`PatchKind`/hook.ini/`codecs.json`/
+  `sjis_ext.bin`/UIF/`TextTransform` patch layer, `Project::patch_root`/`patch_root` args, `SourceOrder`,
+  `update*.ypf` layering, `ProjectOverlaySource`/`extra_overlay`, `ChecksumPolicy` (Adler-32 check is
+  unconditional), key-cracking (`yu_engine::keys`, `resolve_script_key`, `script_key` option), PE icon/`math3d`
+  auto-detection, `MovieBackend`/`MovieHostFactory`/`MovieHostSelector`/`UnavailableMovieHost`/
+  `EngineOptions::movie_backend`/`movie_external_factory`, `EngineOptions`/`BootConfig` fields
+  `record_events`/`unfused`/`debug_mode`/`screen_color`/`dx_mode`/`os_sound`/`media_readonly`, VM profiling
+  counters/`events` Vec/`VariableStore` fingerprint cache, `GlyphRun`/`TextStroke`/`TextStyle.stroke`/
+  `line_spacing`, `font_summary`/`glyph_cache_stats`/`render_phases`/`CacheStats`/`TranslationStats`/
+  `payload_bytes_read`/`take_decode_stats`/`DecodeStats`/`StreamCounters`/texture `decode_us`/`decode_bytes`/
+  write-only timing fields. `Project` exposes `root()`/`aux_root()` (no `data_root`).
+
+### `yu_format::translation` (`TranslationTable`, `yusub`)
+
+Lives in `yu_format::translation` (`yu_vm::translation` removed). `TranslationTable` exposes read-only
+`lookup_word`/`lookup_call_arg`/`literals_for` (callers match `Option<Value::Str>` at `GOSUB` via
+`lookup_call_arg`). `Yusub { pub table: TranslationTable, pub tunnel: Option<TunnelTable> }` (magic `"YSUB"`,
+version 1):
+
+- `to_bytes()` writes `0` codec-id word, sorted word/call/literal/scenario sections, optional trailing
+  speaker-name prefix section (`u32` count + `(match_off, match_len, display_off, display_len)` records into
+  shared byte pool), and tunnel digest. `from_bytes` validates magic, version, zero codec id, ranges, UTF-8
+  names, unit kinds, codepoints, and digest (`Err(Diag)` `fmt.magic` instead of panic; missing optional
+  section skipped).
+- `speaker_name_prefixes()` returns `(match_prefix, display_prefix)` pairs built by `compile` from two-part
+  registrations (`match_translation` with `／` and non-spoiler `name_translation`, plus `mark_map` marks)
+  when `true_names == false` (`display_prefix = name_translation`; `true_names == true` uses right segment),
+  sorted longest `match_prefix` first. At page start (`text.bytes` empty) `op_word` rewrites a translated
+  `WORD`'s leading `match_prefix` to `display_prefix` (`？？？／惠辅：“……”` → `？？？：“……”`); revealed lines pass.
+- When `BootConfig::translation` has non-zero `word_count()`/`scenario_count()` or non-empty
+  `speaker_name_prefixes()`, `GOSUB` to `es.TX.CHARNAME.CHK` (interpreter `op_gosub`, `Plan::Gosub`, AOT `call`)
+  returns immediately without pushing a frame, keeping `speaker：“…”` inline instead of on `NAMEW`.
+  Untranslated runs and literal-only tables skip nothing.
+
+### `yu-translate` and offline tools
+
+- `yu_translate::compile` exposes `open_game_source(root) -> Result<Box<dyn DataSource>, String>`,
+  `compile_dir(input: &Path, source: &dyn DataSource, script_key: [u8; 4], true_names: bool) ->
+  Result<LoadedTranslation, Diag>` (calls `pack_value`), `compile(document: &Value, label: &str, source: &dyn
+  DataSource, script_key: [u8; 4], true_names: bool) -> Result<LoadedTranslation, Diag>` (schema
+  `yuris-translate-1`/`yuris-translate-2`; CP932 + tunnel), plus `encode_text`/`allocate_tunnel`/`collect_pairs`.
+  `LoadedTranslation { table, tunnel, report }` (`report.summary()`).
+- `yu_translate::pack_value(input: &Path) -> Result<Value, String>` merges a translation directory
+  (`metadata.json` `SCHEMA_V1`/`SCHEMA_V2`) into a root `Value` in memory (no `translate.json` written).
+  Removed: `yu-translate pack` subcommand, `pack-translation` bin, `yu_devtools::export` CSV export.
+  `yu-unpack` lives in `yu_devtools::unpack` (with `output` helper); `yu-devtools` does not depend on
+  `yu-translate` or `yu-vm` (no `scenario_walk` in `yu_engine`).
+- Bin `yu-yusub` (`yu-translate --bin yu-yusub -- <GAME_DATA_ROOT> <TRANSLATE_DIR> <OUTPUT.yusub>`) runs
+  `open_game_source` → `compile_dir(..., SCRIPT_KEY, false)` → `Yusub { table, tunnel }.to_bytes()` →
+  roundtrip check with `Yusub::from_bytes`. Switch embeds `YU_YUSUB` (`yusub_bytes()`) via
+  `EngineFactoryConfig::yusub`; macOS/Windows embed compressed `YUSUB_Z` when `game/pac/bn.ypf` exists.
+- Bin `yu-aot` takes only `<game-dir> <output.rs>` using built-in `src/bin/aot/hot.tsv` (`include_str!`).
+
+### `yu-host` and `yu-render`
+
+- `trigger_game_button(engine, button_name) -> bool` (`yu_host::button`) sets trigger/callback flags
+  (`@0x512`/`@0x50b`) on the enabled slot named `button_name` so `SYSTEM` (`es.BT.GOSUB.EXEC`) runs `.ON` on
+  its own GOSUB frame (not `call_task_at_label`); `false` if missing/unselectable or write fails.
+- `EngineFactoryConfig::prefer_cpu` (default `false`) or absent `gpu_context` in `create_engine_configured`
+  selects `Backend::Soft` with `gpu_context: None` (no `WgpuRenderer`). Switch sets `prefer_cpu: true` and
+  presents `engine.last_surface` via `DkPresenter`. `SoftRenderer::set_prefix_cache_enabled(bool)` toggles
+  prefix checkpoint reuse (default on, identical pixels).
+- `pointer_hand`/`pointer_hand_for` (`yu_host::cursor`): hand if `input_settings().cursor == 11`, or `== 0`
+  and `pointer_is_hand` finds a visible `.BTN.` layer containing the cursor (`rect_contains`); else arrow.
+  Hit testing uses `engine.cursor()`.
+- `PointerVisibility::visible`/`cursor_frame` (`yu_host::{cursor,pointer}`): in `mouse_mode` `1` (default
+  `mouse_time_ms = 2500`), wakes on keyboard (`counter(0) > 0`) and hides when `wake_ms.saturating_add(time_ms)
+  < now_ms` while awake; mouse movement, move counter `7`, click counters `1`/`2`/`4`, or wheel counters
+  `5`/`6` (gated by `*_reactive`; `key_flag` false on Switch) show it.
+- `enable_emergency_escape` (`yu_host::emergency`) rewrites `(1140, [115, 17])` (`VarRef(VarSpace::At,
+  0x0474)`) `0` → `1` so `KEY_ESC` camouflage uses dummy picture `1` instead of tray minimize.
 
 ### `euphoria-switch` (`switch/`)
 
-- `dk_present`:
-  - `dk_present::geometry::QuadRect { x, y, w, h }` is a float rectangle with `is_degenerate()` (`w <= 0` or
-    `h <= 0`). `letterbox_rect(out_w, out_h, game_w, game_h) -> QuadRect` delegates to
-    `yu_host::viewport::fit_viewport` (returning `(0, 0, 0, 0)` when any input dimension is zero), matching
-    the touch-mapping letterbox rectangle.
-  - `premultiply_rgba(rgba, width, height, src_row_bytes) -> Vec<u8>` converts straight-alpha RGBA rows
-    (including padded rows `src_row_bytes >= width * 4`) into tightly packed premultiplied RGBA, stopping
-    cleanly if `rgba` is shorter than `src_row_bytes * height`.
-  - `dk_present::dksh::parse_dksh_header(bytes) -> Result<DkshHeader, DkshError>` parses the 24-byte
-    `DkshHeader` (`magic = 0x48534b44`, `control_sz`/`code_sz` multiples of 256, `num_programs >= 1`), verifying
-    that the program header table fits inside `control_sz` and `control_sz + code_sz <= bytes.len()`.
-    `DkshError` implements `Display` + `std::error::Error`.
-  - On Horizon (`cfg(target_os = "horizon")`), `DkPresenter::new((scene_w, scene_h))` creates the deko3d
-    device, graphics queue, embedded DKSH shaders, linear sampler, swapchain on the default `nwindow`, and
-    `FRAME_SLOTS` (3) per-slot command buffers, scene textures, staging buffers, and fences.
-    `DkPresenter::present(surface, cursor: Option<CursorArgs>, scene_changed: bool) -> Result<bool, String>`
-    returns `Ok(true)` when it drew and presented a backbuffer, and `Ok(false)` when the window size, scene
-    viewport, upload epoch, and cursor overlay are all unchanged from the last presented frame. It rebuilds
-    the swapchain when `window_size()` changes and the per-slot scene textures when `surface` dimensions change.
-- `cursor_baked` and `cursor_overlay::cursor_upload_rows_in_bounds`:
-  - `cursor_baked` re-exports the `OUT_DIR/pointer_meta.rs` constants (`ARROW_SRC_W`,
-    `ARROW_SRC_H`, `ARROW_ROW_BYTES`, `ARROW_HOTSPOT_X`, `ARROW_HOTSPOT_Y` and `HAND_*` counterparts).
-  - `cursor_upload_rows_in_bounds(pixel_len, row_bytes, width, height) -> bool` returns `false` if
-    `width == 0` or `height == 0`, and otherwise iff `row_bytes >= width * 4` and
-    `row_bytes * height <= pixel_len` (computed without 32-bit overflow).
-  - `SWITCH_ARROW_BASE_HEIGHT` (44.0) and `SWITCH_HAND_BASE_HEIGHT` (48.0) are the Switch pointer base
-    heights at 720p; `pointer_height(output_height, base_height)` scales them by `output_height / 720`
-    and clamps to `[20.0, 56.0]`. `overlay_viewport` delegates to `yu_host::viewport::pointer_rect`, which
-    positions the sprite so its hotspot lands exactly on `pointer_origin` (`origin - hotspot * scale`)
-    without clamping the sprite rectangle itself; `DkPresenter` clips overhanging edges with
-    `DkScissor`, so the hotspot reaches the bottom and side rows of game buttons even when part of the
-    arrow or hand sprite extends off-screen.
-- `display_flow::DisplayFlow`:
-  - Platform-independent input distribution shared by the Horizon `Display` shell and host tests:
-    `new(width, height)` initializes pointer/focus state at screen center; `apply_snapshot(snapshot,
-    screen, engine)` applies `InputSnapshot` (`buttons` as `(slot, pressed)` physical slots, `axes`,
-    `touch`, `quit`, `suspended`) against `engine.viewport()` logical size and the given output
-    `(width, height)` letterbox viewport. `snapshot.quit` sets `quit_requested()`. When
-    `snapshot.suspended` is true, it marks `suspended()`, releases active pointer/button controls,
-    and returns without dispatching new hotkeys.
-- Horizon modules testable on hosts (`switch/src/horizon.rs`):
-  - `focus`, `pad`, `touch`, `swkbd`, and `swkbd_abi` compile on non-Horizon targets; libnx FFI
-    implementations (`FocusMonitor`, `LibnxPadIo`, `LibnxTouchIo`, `LibnxSwkbdApi`,
-    `show_text_keyboard`, and `InputDevices::new()`) are gated behind `cfg(target_os = "horizon")`.
-  - `focus::FocusStateMachine` is thread-safe: `apply_hook(HOOK_ON_RESUME, _)` forces focused;
-    `apply_hook(HOOK_ON_FOCUS_STATE, state)` sets focused iff `state == FOCUS_STATE_IN_FOCUS` (`1`);
-    any other hook leaves the state unchanged; all three return the resulting focus flag.
-  - `pad::InputDevices::with_parts(touch, pad, initial_focused, applet_main_loop)` injects IO on any
-    target. `poll_with(quit)` returns `suspended = true` with empty `buttons`/`axes` and `None` touch
-    when unfocused, syncing `pad.state.buttons_old = buttons_cur` so held buttons do not retrigger on
-    resume. `poll()` uses the focus monitor on Horizon and `applet_main_loop()` to set `quit`.
-  - `touch::extract_first_touch(&HidTouchScreenState)` returns `Some((x, y))` only when `count >= 1`;
-    `TouchScreen::with_io` and `poll()` work on any target (`TouchScreen::default()` has no IO and
-    returns `None`).
-  - `swkbd::run_keyboard(api, header, guide, initial, max_chars) -> Result<Option<String>, String>`:
-    on `create` error returns `Err` without calling `close` or `show`; after a successful `create`,
-    always calls `close` exactly once. Applies `preset_default`, `set_header`, `set_guide`,
-    `set_initial`, sets `string_len_max` (`0 -> 64`, else `max_chars`) and
-    `return_button_flag = 0`, then calls `show`. Returns `Ok(Some(text))` when `show` returns `0`
-    (`SwkbdResult` success), reading `out` up to its first NUL byte (or the full slice if no NUL is
-    present), and `Ok(None)` otherwise. Embedded NULs in `header`/`guide`/`initial` are replaced by
-    spaces.
-- `dialogs` (`src/dialogs.rs`, `decide_dialog_answer`, `build_answer`):
-  - Non-input dialogs never call `KeyboardProvider::prompt_text` and always answer with
-    `non_input_answer(buttons_count, default_button)` and `text = None`.
-  - Input dialogs call `prompt_text` with decoded `header`/`guide`/`initial` and `swkbd_max_chars(input_limit)`
-    (`0 -> 64`, otherwise `min(input_limit, 500)`). Confirmation re-encodes text with `request.codec`
-    (falling back to `encode_lossy`) truncated to `input_limit` characters (`0` = unlimited) and answers
-    button `1`. Cancellation answers `cancel_button` (`buttons_count` when >= 2, else clamped
-    `default_button`) and `text = Some(request.default_input.to_vec())` so
-    `DialogRequest::requires_text()` is satisfied and cancelling preserves the initial string rather
-    than clearing the bound `LETSTR` target.
-- `app_flow::AppLoop` (shared by the Horizon `app::run` main loop and host tests):
-  - `pre_tick(engine, display_suspended, quit_requested, now)` returns `LoopAction::Break` when
-    `quit_requested` or `engine.lifecycle().is_terminal()`; otherwise on `display_suspended` sets
-    `engine.set_host_suspended(true)` (idempotently) and returns `Sleep(50ms)` without ticking; on
-    resume clears `engine.set_host_suspended(false)`, resets the frame pacing deadline to `now`, and
-    returns `Tick`.
-  - `pace_after_present(requires_frame_pacing, now)` returns `Yield` when frame pacing is disabled;
-    when enabled advances `next_frame` by `FRAME_INTERVAL_60HZ` (~16.667 ms) and returns
-    `Sleep(next_frame - now)` if in the future, or resets `next_frame = now` and returns `Yield` when
-    behind schedule (never accumulates negative sleep debt, and `pre_tick`'s resume path resets the deadline
-    to the resume timestamp).
-- `yu-host::button::trigger_game_button(engine, button_name) -> bool` queues the game's own button slot
-  trigger/callback flags (`@0x512`/`@0x50b` of the enabled slot whose name matches `button_name`) so the
-  game's `SYSTEM` loop dispatches `.ON` on its own GOSUB frame; returns `false` if no matching selectable
-  button exists or the write fails. `SoftRenderer::set_prefix_cache_enabled(bool)` toggles screen-prefix
-  checkpoint reuse (enabled by default; output pixels are identical to full repaint).
-- `yu-devtools::unpack` (`yu-unpack`), `yu-export` removal, and `yu-translate` offline workflow:
-  - `yu-export` and the entire CSV/`translate.json` offline text export module (`yu_devtools::export`)
-    are removed; `yu-unpack` (`yu_devtools::unpack`) and its `output` helper live directly under
-    `yu_devtools`. `Project::data_root` (getter and field) is removed.
-  - Removed upstream profiling and counter APIs: `GlyphRun` and `TextStroke` types, `TextStyle.stroke`/`line_spacing`,
-    `Engine::font_summary`/`glyph_cache_stats`, the `CacheStats` hit/miss/insertion/memory-bytes counters,
-    `TranslationStats` and `Vm` unimplemented-command counters, `YpfSource::payload_bytes_read`,
-    `Engine::render_phases`, `SoundState::take_decode_stats` with `DecodeStats` and `StreamCounters`,
-    `TextureStore` `decode_us`/`decode_bytes` with `RenderTransfer::decode_us`/`decode_bytes`,
-    `DisplayConfig` (callers hold `Option<TunnelTable>` directly), and write-only
-    `FrameReport`/`RenderTiming`/`GpuStats` timing fields are removed.
-  - `yu-aot` takes only `<game-dir> <output.rs>` and selects blocks from the built-in profile
-    in `src/bin/aot/hot.tsv` embedded via `include_str!` (the external `PROFILE.tsv` argument is removed).
-  - `yu-translate pack` and the `pack-translation` binary are removed; `yu_translate::pack_value` returns the merged
-    root `json::Value` in memory. Offline translation compilation (`yu_translate::compile` with `compile_dir`,
-    `compile`, `open_game_source`) and the `yu-yusub` binary live in `yu-translate` (moved out of `yu-devtools`;
-    `yu-devtools` no longer depends on `yu-translate` or `yu-vm`, and the unused `yu_engine` `scenario_walk` module is removed).
-
-- `yusub` precompiled translation (`yu_format::translation::yusub::Yusub`, magic `"YSUB"`, version 1):
-  - `Yusub { table, tunnel }` carries a pre-encoded `TranslationTable` and `tunnel: Option<TunnelTable>`.
-    `TranslationTable` (and `lookup_word` / `lookup_call_arg` / `literals_for` read-only queries) and
-    `Yusub` live in `yu_format::translation` (the `yu_vm::translation` module is removed;
-    callers match `Option<Value::Str>` at `GOSUB` via `lookup_call_arg`).
-  - `to_bytes()` writes a fixed `0` codec id header word plus sorted word, call, literal, and scenario
-    sections, an optional trailing speaker-name prefix section (`u32` count + `(match_off, match_len,
-    display_off, display_len)` records into the shared pool, skipped on read when absent), and a shared
-    byte pool with a tunnel digest; `from_bytes(bytes)` validates magic, version, the zero codec id,
-    ranges, UTF-8 file names, unit kinds, codepoints, and tunnel digest, returning `Err(Diag)`
-    (`fmt.magic`) on malformed input rather than panicking.
-  - `TranslationTable::speaker_name_prefixes()` holds `(match_prefix, display_prefix)` byte pairs built
-    by `yu_translate::compile` from two-part character registrations (`match_translation` containing
-    `／` with a non-spoiler `name_translation`, plus each `mark_map` mark) when `true_names` is `false`
-    (`display_prefix` uses `name_translation`; when `true_names` is `true`, `display_prefix` uses the
-    right segment). Pairs are sorted longest `match_prefix` first. When `self.text.bytes` is empty (start
-    of a text page), `op_word` replaces a translated `WORD` payload's leading `match_prefix` with
-    `display_prefix`, turning a spoiler-masked line such as `？？？／惠辅：“……”` into `？？？：“……”` while
-    keeping the `：“…”` flow; revealed single-part lines (`惠辅：“……”`) pass through unchanged.
-  - While `BootConfig::translation` holds a `TranslationTable` with non-zero `word_count()`,
-    `scenario_count()`, or non-empty `speaker_name_prefixes()`, `GOSUB` to the label `es.TX.CHARNAME.CHK`
-    (interpreter `op_gosub`, compiled
-    `Plan::Gosub`, and AOT `call` alike) returns immediately without pushing a call frame, keeping the
-    full translated line (`speaker：“…”`) in the message text flow instead of splitting the speaker onto
-    the separate `NAMEW` layer. Untranslated runs and literal-only tables skip nothing.
-- `EngineOptions::yusub: Option<Vec<u8>>` is the only runtime translation input: boot decodes it
-    via `Yusub::from_bytes` and applies its `TunnelTable` (defaulting to CP932 with no tunnel
-    when absent), without reading `translate.json` or scanning game scripts. The runtime third-
-    party patch layer (`yu_engine::patch`, `PatchSelection`/`PatchKind`, `hook.ini` patch-font
-    forcing, `codecs.json`, `sjis_ext.bin` tunnel file loading, DLL/EXE heuristics, and the
-    UniversalInjectorFramework `uif` / `uif_config.json` / `uif_config.dat` emulator and
-    `TextTransform` rules) has been removed from `yu-engine`, `yu-format`, and `yu-render`. PE
-    `.exe` icon extraction (`Identity::icon`/`with_icon`) and PE `math3d` auto-detection
-    (`math3d_scale`) are also removed: boot fixes `math3d_position_scale` at `1.28` and
-    embedded icons directly. Script decryption uses the fixed euphoria `yu_engine::SCRIPT_KEY`
-    (`[0x78, 0x1b, 0x73, 0x30]`): the general-purpose key-cracking layer (`yu_engine::keys`,
-    `resolve_script_key`, header/editor voting, and `.exe` binary key scans, plus
-    `EngineOptions::script_key`) is removed. Video playback uses only the built-in
-    `plm::PlmMovieHost` (`crate::movie::build_movie_host()`): the pluggable external movie
-    backend (`MovieBackend`, `MovieHostFactory`, `MovieHostSelector`, `UnavailableMovieHost`,
-    and `EngineOptions::movie_backend`/`movie_external_factory`) is removed.
-    `Project::patch_root` and the `patch_root` arguments on `yu_host::create_engine_*` are gone;
-    `SourceOrder` (mounts always pack, then loose, then resources, then `overlay`), `update*.ypf`
-    patch-pack layering, `ProjectOverlaySource`/`extra_overlay` (bundled assets go through
-    `Project::overlay()` `SharedMem` inserts on every host), and `ChecksumPolicy` (`Loose` index/payload
-    hash bypass removed) are removed. `EngineOptions` and `BootConfig` no longer carry `record_events`,
-    `unfused`, `debug_mode`, `screen_color`, `dx_mode`, `os_sound`, or `media_readonly`; VM profiling
-    counters (`command_hits`, `aot_stats`, `logical_commands`), the `events` event-log Vec (hosts
-    receive `VmEvent` directly via `emit`, limited to `FrameStart`, `FrameEnd`, `Text`, and
-    `DomainCall` variants), and the `VariableStore` fingerprint cache are removed.
-
-  - Offline `yusub` compilation lives in `yu_translate::compile` (`compile_dir`, `compile`, `encode_text`,
-    `allocate_tunnel`, etc., returning `Result<_, yu_diag::Diag>` and encoding in fixed CP932 + tunnel),
-    used by tests and `yu-translate --bin yu-yusub <GAME_DATA_ROOT> <TRANSLATE_DIR> <OUTPUT.yusub>`. `yu-yusub` reads
-    `localization/translate` directly in memory via `yu_translate::pack_value` (returns the root `Value`
-    root JSON without writing `translate.json`; the `yu-translate pack` subcommand and
-    `pack-translation` binary were removed) and encodes under CP932 +
-    tunnel. Switch `build.rs` embeds `YU_YUSUB` (`yusub_bytes()`) via `EngineFactoryConfig::yusub`; macOS
-    and Windows `build.rs` embed compressed `YUSUB_Z` (built via `yu-yusub` when `game/pac/bn.ypf` exists).
-- Left-stick pointer motion (`switch/src/display_flow.rs`, `switch/src/gamepad.rs`, `yu_host::input`):
-  - `gamepad::axis_events` applies the same raw deadzone to all four stick axes: `|raw| < 8000` maps to `0.0`,
-    otherwise `raw / 32768.0` (negative) or `raw / 32767.0` (non-negative).
-  - `DisplayFlow` drives the shared `yu_host::input::PointerMotion` with the measured frame `elapsed`
-    (which internally caps `dt` at `0.05` s, so high-frequency idle ticks neither stall nor inflate `dt`):
-    releasing or reversing direction resets the ramp timer, `t = ((held + dt*0.5 - 0.10) / 0.35)` smoothstep
-    ramps from a precise low-speed segment (`900*c^3` capped at `96 px/s`) to the `1200 px/s` cruise speed
-    over ~0.45 s, and `advance_pointer_axis` accumulates subpixel remainders while clamping to
-    `0..=width-1` / `0..=height-1`.
-- Switch main loop (`switch/src/app.rs` on Horizon) and `yu-render` `RenderTuning`:
-  - `app::run` calls `DkPresenter::present` every loop tick (not gated on any frame report field), so
-    pointer movement still redraws and presents when the engine skips scene recomposition.
-  - `EngineFactoryConfig::prefer_cpu` (default `false`) selects `Backend::Soft` in
-    `create_engine_configured` and passes `gpu_context: None` so `WgpuRenderer` is not constructed.
-    Switch `app::run` sets `prefer_cpu: true` and presents `engine.last_surface` through `dk_present::DkPresenter`
-    (deko3d swapchain, linear texture filter, premultiplied alpha-blended GPU pointer quad).
-- `logger`: `debug_logging_enabled() -> bool` is `cfg!(debug_assertions)` (`true` in debug builds, `false`
-  in release builds). `FileLogger` (`log::Log` implementation, thread-safe via `Mutex<File>`) appends
-  flushed lines `[LEVEL][target] message` to its file, creates parent directories on `create`, and
-  respects its level filter. In release builds `init_default()` and `init_at(path, level)` do not create
-  any file and leave `log` at `LevelFilter::Off`; `switch/Cargo.toml` also enables `log`'s
-  `release_max_level_off` feature so `log::*` macros expand to no-ops in release builds. In debug builds
-  `init_default()` registers `FileLogger` once and sets `LevelFilter::Off` if creation or registration fails.
-- `exception_kind_label(u32) -> &'static str`: maps libnx `ThreadExceptionDesc` values (`0x100`,
-  `0x101`, `0x102`, `0x103`, `0x104`, `0x106`, `0x301`) to `"instruction_abort"`, `"other"`,
-  `"misaligned_pc"`, `"misaligned_sp"`, `"trap"`, `"serror"`, `"bad_svc"`, and `"unknown"` for all others.
-
-## API contract checklist when editing code
-
-- Changing a return type, error variant, `Diag` code, or panic/fallback behavior requires updating the
-  matching section of this file in the same change.
-- Do not reintroduce `///` or `//!` comments to document contracts; put contracts in this document and
-  encode invariants in types, `Result` types, and tests. Never widen a private item to `pub` solely to
-  test it; put all tests in `tests/` (never in `#[cfg(test)]` modules under `src/`) and extend
-  integration tests against the public API.
-- Do not add `.unwrap()` to production `src/` code; if a case genuinely cannot return `Result`, use
-  `.expect("specific invariant")` and ensure tests cover the reachable failure paths.
+- `dk_present::geometry`: `QuadRect { x, y, w, h }` (`is_degenerate()` iff `w <= 0 || h <= 0`);
+  `letterbox_rect(out_w, out_h, game_w, game_h)` → `yu_host::viewport::fit_viewport` (zero rect if any dim
+  zero); `premultiply_rgba(rgba, width, height, src_row_bytes) -> Vec<u8>` converts straight-alpha rows
+  (`src_row_bytes >= width * 4`) to packed premultiplied RGBA (stops if `rgba` shorter than
+  `src_row_bytes * height`).
+- `dk_present::dksh::parse_dksh_header(bytes) -> Result<DkshHeader, DkshError>` checks 24-byte header
+  (`magic = 0x48534b44`, `control_sz`/`code_sz` multiples of 256, `num_programs >= 1`), program header table
+  fitting inside `control_sz`, and `control_sz + code_sz <= bytes.len()`. `DkshError: Display + Error`.
+- Horizon `DkPresenter` (`cfg(target_os = "horizon")`): `new((scene_w, scene_h))` creates deko3d device/
+  graphics queue, embedded DKSH shaders, linear sampler, default-`nwindow` swapchain, and `FRAME_SLOTS` (3)
+  slots of `(cmd buf, scene texture, staging memblock, fence)`. `present(surface, cursor: Option<CursorArgs>,
+  scene_changed: bool) -> Result<bool, String>` → `Ok(true)` if drawn/presented, `Ok(false)` if window size,
+  scene viewport, upload epoch, and cursor overlay are unchanged; rebuilds swapchain on `window_size()`
+  change and scene textures on `surface` size change. `app::run` calls `present` every tick (not gated on
+  frame report fields) so pointer movement presents.
+- Cursor (`cursor_baked` re-exports `OUT_DIR/pointer_meta.rs` `ARROW_SRC_W`/`ARROW_SRC_H`/`ARROW_ROW_BYTES`/
+  `ARROW_HOTSPOT_X`/`ARROW_HOTSPOT_Y` and `HAND_*`):
+  - `cursor_overlay::cursor_upload_rows_in_bounds(pixel_len, row_bytes, width, height) -> bool`: `false` if
+    `width == 0 || height == 0`, else `row_bytes >= width * 4 && row_bytes * height <= pixel_len` (no overflow).
+  - `SWITCH_ARROW_BASE_HEIGHT = 44.0`, `SWITCH_HAND_BASE_HEIGHT = 48.0`; `pointer_height(output_height,
+    base_height)` scales by `output_height / 720` clamped to `[20.0, 56.0]`. `overlay_viewport` →
+    `yu_host::viewport::pointer_rect` (`origin - hotspot * scale`, sprite rect unclamped); `DkPresenter`
+    clips with `DkScissor`.
+- `display_flow::DisplayFlow` (`new(width, height)` centers pointer):
+  - `apply_snapshot(snapshot, screen, engine)` applies `InputSnapshot` against `engine.viewport()` and the
+    `(width, height)` letterbox; `snapshot.quit` sets `quit_requested()`. On `suspended`: sets `suspended`,
+    releases pointer/button controls, dispatches nothing.
+  - `gamepad::axis_events`: all four stick axes deadzone `|raw| < 8000` to `0.0` else `raw/32768.0` (neg) or
+    `raw/32767.0` (non-neg); kind `5` = left `x`, kind `6` = left `-y`, kind `7` = right `-y` (scroll), kind
+    `8` = right `x` (`dispatch` handles `5..=7` via `apply_axis_event` into `pointer_stick`/`scroll_y`, and
+    stores kind `8` directly in `stick_x`).
+  - Pointer motion (`yu_host::input::PointerMotion` stepped with measured `dt`, capped at `0.05` s):
+    release/reversal resets `held`; `t = (held + dt*0.5 - 0.10) / 0.35` smoothstep ramps from
+    `min(900*c^3, 96 px/s)` to `POINTER_MAX_SPEED` (`1200 px/s`) over ~0.45 s; `advance_pointer_axis` keeps
+    subpixel remainders and clamps to `0..=width-1`/`0..=height-1`.
+- Host-testable Horizon modules: `horizon::{focus,pad,touch,swkbd,swkbd_abi}` compile on non-Horizon; libnx FFI
+  (`FocusMonitor`, `LibnxPadIo`, `LibnxTouchIo`, `LibnxSwkbdApi`, `show_text_keyboard`, `InputDevices::new`,
+  `horizon/*/platform.rs`) is `#[cfg(target_os = "horizon")]`.
+  - `focus::FocusStateMachine` (thread-safe) `apply_hook`: `HOOK_ON_RESUME` → focused; `HOOK_ON_FOCUS_STATE`
+    → `state == FOCUS_STATE_IN_FOCUS` (`1`); other hooks unchanged; returns resulting flag.
+  - `pad::InputDevices::with_parts(touch, pad, initial_focused, applet_main_loop)` injects IO on any target.
+    `poll_with(quit)` while unfocused returns `suspended = true`, empty `buttons`/`axes`, `None` touch and
+    syncs `buttons_old = buttons_cur`. `poll()` uses focus monitor (Horizon) and `applet_main_loop()`.
+  - `touch::extract_first_touch(&HidTouchScreenState)` → `Some((x, y))` iff `count >= 1`; `TouchScreen::with_io`
+    works on any target (`TouchScreen::default()` returns `None`).
+  - `swkbd::run_keyboard(api, header, guide, initial, max_chars) -> Result<Option<String>, String>`: `create`
+    error → `Err` without `close`/`show`; after `create` `close` runs exactly once. Calls `preset_default`,
+    `set_header`, `set_guide`, `set_initial`, sets `string_len_max` (`0 -> 64`, else `max_chars`) and
+    `return_button_flag = 0` (`config.arg.arg.*` fields), then `show`. `show == 0` → `Ok(Some(text))` up to
+    first NUL in `out` (or full slice), else `Ok(None)`. NULs in `header`/`guide`/`initial` become spaces.
+  - `swkbd_abi` asserts `size_of`/`align_of`/`offset_of` at compile time for `SwkbdConfig` and nested structs;
+    non-inline libnx calls (`swkbdCreate`, `swkbdConfigMakePresetDefault`, `swkbdConfigSetHeaderText`,
+    `swkbdConfigSetGuideText`, `swkbdConfigSetInitialText`, `swkbdShow`, `swkbdClose`) link via
+    `unsafe extern "C"` (`libnx.a`); no C sources.
+- `dialogs` (`src/dialogs.rs`):
+  - Helpers: `non_input_answer(bc, db) = db.clamp(1, bc.max(1))`; `cancel_button(db, bc)` = `count` when
+    `count = bc.max(1)` >= 2 else `db.clamp(1, count)`; `truncate_to_char_limit(s, n)` keeps first `n` chars
+    (`0` = unlimited); `swkbd_max_chars(limit)` = `64` if `0` else `min(limit, 500)`; `build_answer(input,
+    bc, db, text)` → `DialogPlan { button, text }` (`button = non_input_answer`, `text = None` when
+    `!input`; otherwise `button = 1` and `text` encoded via `yu_format::codec::encode(value, b"dialog-answer")`
+    with `encode_lossy` fallback on `Some`, or `button = cancel_button` with `text = Some(vec![])` on `None`).
+  - `decide_dialog_answer(req: PendingDialogView, tunnel: Option<&TunnelTable>, keyboard: &mut dyn
+    KeyboardProvider) -> (u8, Option<Vec<u8>>)`: `!req.input` → `(non_input_answer(req.buttons_count,
+    req.default_button), None)` without `prompt_text`. Else decodes `default_input`/`caption`/`text` via
+    `yu_host::dialog::decode_dialog_text(tunnel, ..., tag)` with tags `b"dialog-input"`/`b"dialog-caption"`/
+    `b"dialog-text"`; `guide` = `header\nbody` (`body` if `header` empty, `header` if `body` empty or equal).
+    `Some(v)` from `prompt_text` → `(1, encode(truncate_to_char_limit(v, input_limit)))`; `None` →
+    `(cancel_button(...), Some(req.default_input.to_vec()))` (satisfies `DialogRequest::requires_text()`).
+    `SwitchKeyboard` calls Horizon `show_text_keyboard` on Horizon, returns `None` elsewhere.
+    `handle_engine_dialogs_with(engine, keyboard)` answers `engine.pending_dialogs()` via
+    `engine.answer_dialog(id, button, text.as_deref())` (warn + break on `Err`) using `engine.text_tunnel()`,
+    up to 16 non-input dialogs and stopping after the first input dialog.
+- `app_flow::AppLoop`:
+  - `pre_tick(engine, display_suspended, quit_requested, now) -> LoopAction`: `Break` if `quit_requested ||
+    engine.lifecycle().is_terminal()`; `display_suspended` → `set_host_suspended(true)` (idempotent) +
+    `Sleep(SUSPENDED_POLL_INTERVAL)` (`50 ms`); resume → `set_host_suspended(false)`, `next_frame = now`,
+    `Tick`. `Engine::set_host_suspended` releases inputs, clears pulses, calls `audio.set_suspended` (Switch
+    pauses/resumes `audout` queue).
+  - `pace_after_present(requires_frame_pacing, now) -> FramePace`: `Yield` if pacing disabled; else advances
+    `next_frame` by `FRAME_INTERVAL_60HZ` (`16_666_667` ns) → `Sleep(next_frame - now)` if future, or resets
+    `next_frame = now` and `Yield` when behind (no sleep debt).
+- `logger`: `debug_logging_enabled() = cfg!(debug_assertions)`. `FileLogger` (`log::Log`, `Mutex<File>`)
+  appends flushed `[LEVEL][target] message` lines and creates parent dirs on `create`. Release builds create
+  no file, leave `log` at `LevelFilter::Off` (also `release_max_level_off`). Debug `init_default()` registers
+  once (`sdmc:/switch/euphoria/switch.log` or `EUPHORIA_SWITCH_LOG`), setting `Off` on failure.
+- `exception_kind_label(u32) -> &'static str`: `0x100` `"instruction_abort"`, `0x101` `"other"`, `0x102`
+  `"misaligned_pc"`, `0x103` `"misaligned_sp"`, `0x104` `"trap"`, `0x106` `"serror"`, `0x301` `"bad_svc"`,
+  else `"unknown"`.
