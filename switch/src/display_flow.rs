@@ -6,6 +6,7 @@ use yu_gfx::PassTarget;
 use yu_host::button::trigger_game_button;
 use yu_host::config_visible;
 use yu_host::cursor_sync::sync_cursor_state;
+use yu_host::input::PointerMotion;
 use yu_host::input::adopt_engine_cursor;
 use yu_host::input::advance_pointer_axis;
 use yu_host::input::apply_axis_event;
@@ -32,7 +33,7 @@ pub struct DisplayFlow {
     sent_cursor: Option<(i64, i64)>,
     pointer_subpixel: (f32, f32),
     pointer_stick: (f32, f32),
-    motion: SwitchPointerMotion,
+    motion: PointerMotion,
     scroll_y: f32,
     scroll_direction: i8,
     scroll_repeat: Instant,
@@ -57,7 +58,7 @@ impl DisplayFlow {
             sent_cursor: None,
             pointer_subpixel: (0.0, 0.0),
             pointer_stick: (0.0, 0.0),
-            motion: SwitchPointerMotion::default(),
+            motion: PointerMotion::default(),
             scroll_y: 0.0,
             scroll_direction: 0,
             scroll_repeat: Instant::now(),
@@ -151,7 +152,7 @@ impl DisplayFlow {
         self.scroll_direction = 0;
         self.stick_x = 0.0;
         self.stick_x_direction = 0;
-        self.motion = SwitchPointerMotion::default();
+        self.motion = PointerMotion::default();
         self.pointer_subpixel = (0.0, 0.0);
         self.cancel_pending = false;
         self.b_as_backspace = false;
@@ -172,7 +173,7 @@ impl DisplayFlow {
                     (event.x.round() as i64).clamp(0, self.width as i64 - 1),
                     (event.y.round() as i64).clamp(0, self.height as i64 - 1),
                 );
-                self.motion = SwitchPointerMotion::default();
+                self.motion = PointerMotion::default();
                 self.pointer_subpixel = (0.0, 0.0);
                 self.sync_cursor(engine);
             }
@@ -253,8 +254,7 @@ impl DisplayFlow {
         let now = Instant::now();
         let elapsed = now.duration_since(self.pointer_updated).as_secs_f32();
         self.pointer_updated = now;
-        let dt = elapsed.clamp(1.0 / 240.0, 0.1);
-        let (dx, dy) = self.motion.step(self.pointer_stick, dt);
+        let (dx, dy) = self.motion.step(self.pointer_stick, elapsed);
         let (x, carry_x) = advance_pointer_axis(self.cursor.0, self.pointer_subpixel.0, dx, self.width as i64 - 1);
         let (y, carry_y) = advance_pointer_axis(self.cursor.1, self.pointer_subpixel.1, dy, self.height as i64 - 1);
         self.cursor = (x, y);
@@ -318,47 +318,4 @@ fn screen_layer_contains(engine: &Engine, needle: &[u8]) -> bool {
                 _ => false,
             })
     })
-}
-
-pub struct SwitchPointerMotion {
-    previous: (f32, f32),
-    held: f32,
-}
-
-impl Default for SwitchPointerMotion {
-    fn default() -> Self {
-        Self {
-            previous: (0.0, 0.0),
-            held: 0.0,
-        }
-    }
-}
-
-impl SwitchPointerMotion {
-    pub fn step(&mut self, stick: (f32, f32), elapsed: f32) -> (f32, f32) {
-        if stick.0 * self.previous.0 + stick.1 * self.previous.1 <= 0.0 {
-            self.held = 0.0;
-        }
-        self.previous = stick;
-        let dt = elapsed.clamp(0.0, 0.1);
-        if dt <= 0.0 {
-            return (0.0, 0.0);
-        }
-        let t = ((self.held + dt * 0.5) / 0.12).clamp(0.0, 1.0);
-        self.held = (self.held + dt).min(0.12);
-        let ramp = t * t * (3.0 - 2.0 * t);
-        pointer_switch_velocity(stick, dt, ramp)
-    }
-}
-
-pub fn pointer_switch_velocity(stick: (f32, f32), elapsed: f32, ramp: f32) -> (f32, f32) {
-    let length = stick.0.hypot(stick.1);
-    if length <= 0.0 {
-        return (0.0, 0.0);
-    }
-    let curve = length.min(1.0);
-    let response = 0.6 * curve + 0.4 * curve * curve;
-    let speed = 1500.0 * response * (0.75 + 0.25 * ramp.clamp(0.0, 1.0));
-    let scale = speed * elapsed / length;
-    (stick.0 * scale, stick.1 * scale)
 }

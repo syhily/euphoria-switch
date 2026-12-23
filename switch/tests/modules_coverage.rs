@@ -116,17 +116,12 @@ fn cursor_overlay_preserves_aspect_and_hotspot_across_resolutions() {
                 assert!(x.is_finite() && y.is_finite() && w.is_finite() && h.is_finite());
                 assert!(w > 0.0 && h > 0.0);
                 assert!((w - h).abs() < 1e-3, "square source produces square quad");
-                assert!(x >= -1.0 && y >= -1.0);
-                assert!(
-                    x + w <= out_w as f32 + 1.0,
-                    "quad right edge within screen: x+w={} out_w={out_w}",
-                    x + w
-                );
-                assert!(
-                    y + h <= out_h as f32 + 1.0,
-                    "quad bottom edge within screen: y+h={} out_h={out_h}",
-                    y + h
-                );
+                let (ox, oy) = yu_host::viewport::pointer_origin(out_w, out_h, 640, 480, (cx, cy));
+                let scale = h / src_h as f32;
+                assert!((x + hotspot.0 * scale - ox).abs() < 1e-2);
+                assert!((y + hotspot.1 * scale - oy).abs() < 1e-2);
+                assert!(ox >= 0.0 && ox <= out_w as f32 - 1.0);
+                assert!(oy >= 0.0 && oy <= out_h as f32 - 1.0);
             }
             let expected_h = (out_h as f32 * base / 720.0).clamp(20.0, 56.0);
             assert_eq!(pointer_height(out_h, base), expected_h);

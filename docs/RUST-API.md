@@ -133,7 +133,11 @@ precondition, or behavior contract changes.
     `row_bytes * height <= pixel_len` (computed without 32-bit overflow).
   - `SWITCH_ARROW_BASE_HEIGHT` (44.0) and `SWITCH_HAND_BASE_HEIGHT` (48.0) are the Switch pointer base
     heights at 720p; `pointer_height(output_height, base_height)` scales them by `output_height / 720`
-    and clamps to `[20.0, 56.0]`.
+    and clamps to `[20.0, 56.0]`. `overlay_viewport` delegates to `yu_host::viewport::pointer_rect`, which
+    positions the sprite so its hotspot lands exactly on `pointer_origin` (`origin - hotspot * scale`)
+    without clamping the sprite rectangle itself; `DkPresenter` clips overhanging edges with
+    `DkScissor`, so the hotspot reaches the bottom and side rows of game buttons even when part of the
+    arrow or hand sprite extends off-screen.
 - `display_flow::DisplayFlow`:
   - Platform-independent input distribution shared by the Horizon `Display` shell and host tests:
     `new(width, height)` initializes pointer/focus state at screen center; `apply_snapshot(snapshot,
@@ -256,12 +260,15 @@ precondition, or behavior contract changes.
     `pack-translation` binary were removed) and encodes under CP932 +
     tunnel. Switch `build.rs` embeds `YU_YUSUB` (`yusub_bytes()`) via `EngineFactoryConfig::yusub`; macOS
     and Windows `build.rs` embed compressed `YUSUB_Z` (built via `yu-yusub` when `game/pac/bn.ypf` exists).
-- `SwitchPointerMotion` (`switch/src/display_flow.rs`) and `gamepad::pointer_stick_axis`:
-  - `gamepad::axis_events` applies `pointer_stick_axis` (deadzone `POINTER_DEADZONE_RAW` = 4200 with rescaling
-    to `[-1.0, 1.0]`) to the left stick axes 5/6, while axes 7/8 (right stick scroll) keep the raw 8000 deadzone.
-  - `SwitchPointerMotion::step(stick, elapsed)` clamps `elapsed` to `0..=0.1`, uses a 120 ms ramp starting at
-    75% speed (no 100 ms dead-start delay), and `pointer_switch_velocity` uses a `0.6*c + 0.4*c^2` deflection
-    curve with a 1500 px/s maximum speed.
+- Left-stick pointer motion (`switch/src/display_flow.rs`, `switch/src/gamepad.rs`, `yu_host::input`):
+  - `gamepad::axis_events` applies the same raw deadzone to all four stick axes: `|raw| < 8000` maps to `0.0`,
+    otherwise `raw / 32768.0` (negative) or `raw / 32767.0` (non-negative).
+  - `DisplayFlow` drives the shared `yu_host::input::PointerMotion` with the measured frame `elapsed`
+    (which internally caps `dt` at `0.05` s, so high-frequency idle ticks neither stall nor inflate `dt`):
+    releasing or reversing direction resets the ramp timer, `t = ((held + dt*0.5 - 0.10) / 0.35)` smoothstep
+    ramps from a precise low-speed segment (`900*c^3` capped at `96 px/s`) to the `1200 px/s` cruise speed
+    over ~0.45 s, and `advance_pointer_axis` accumulates subpixel remainders while clamping to
+    `0..=width-1` / `0..=height-1`.
 - Switch main loop (`switch/src/app.rs` on Horizon) and `yu-render` `RenderTuning`:
   - `app::run` calls `DkPresenter::present` every loop tick (not gated on any frame report field), so
     pointer movement still redraws and presents when the engine skips scene recomposition.

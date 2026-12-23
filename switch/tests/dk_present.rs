@@ -89,10 +89,14 @@ fn cursor_rect_tracks_scene_viewport_and_stays_on_screen() {
     assert!(cy_mid > scene.y && cy_mid < scene.y + scene.h);
     for (cx, cy) in [(0, 0), (512, 384), (1023, 767)] {
         let (x, y, w, h) = overlay_viewport(geometry, (1920, 1080), (1024, 768), (cx, cy));
-        assert!(x >= 0.0 && y >= 0.0);
-        assert!(x + w <= 1920.0 && y + h <= 1080.0);
-        assert!(x + w > scene.x && x < scene.x + scene.w);
-        assert!(y + h > scene.y && y < scene.y + scene.h);
+        let (ox, oy) = yu_host::viewport::pointer_origin(1920, 1080, 1024, 768, (cx, cy));
+        let scale = h / 48.0;
+        assert!(x < ox && x + w > ox);
+        assert!(y < oy && y + h > oy);
+        assert!((x + 4.0 * scale - ox).abs() < 1e-3);
+        assert!((y + 4.0 * scale - oy).abs() < 1e-3);
+        assert!(ox >= scene.x && ox <= scene.x + scene.w);
+        assert!(oy >= scene.y && oy <= scene.y + scene.h);
     }
 }
 

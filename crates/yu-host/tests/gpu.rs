@@ -42,21 +42,26 @@ fn pointer_hotspot_follows_the_game_cursor() {
 }
 
 #[test]
-fn pointer_stays_inside_the_output() {
+fn pointer_hotspot_reaches_corners_while_sprite_extends_past_output_for_scissor() {
     for (src_w, src_h, height, hotspot) in SHAPES {
-        let (x, y, width, drawn_height) = pointer_rect(PointerRectParams {
-            output_w: 1280,
-            output_h: 720,
-            game_w: 1024,
-            game_h: 768,
-            cursor: (0, 0),
-            src_w,
-            src_h,
-            height,
-            hotspot,
-        });
-        assert!(x >= 0.0 && y >= 0.0);
-        assert!(x + width <= 1280.0);
-        assert!(y + drawn_height <= 720.0);
+        for (cx, cy) in [(0, 0), (1023, 767)] {
+            let (x, y, _, _) = pointer_rect(PointerRectParams {
+                output_w: 1280,
+                output_h: 720,
+                game_w: 1024,
+                game_h: 768,
+                cursor: (cx, cy),
+                src_w,
+                src_h,
+                height,
+                hotspot,
+            });
+            let (ox, oy) = pointer_origin(1280, 720, 1024, 768, (cx, cy));
+            let scale = height / src_h as f32;
+            assert!((x + hotspot.0 * scale - ox).abs() < 1e-3);
+            assert!((y + hotspot.1 * scale - oy).abs() < 1e-3);
+            assert!(x + hotspot.0 * scale >= 0.0 && x + hotspot.0 * scale < 1280.0);
+            assert!(y + hotspot.1 * scale >= 0.0 && y + hotspot.1 * scale < 720.0);
+        }
     }
 }

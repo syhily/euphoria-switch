@@ -33,7 +33,7 @@ fn pointer_quad_keeps_aspect_ratio_and_tracks_cursor_origin() {
     let (x, y, w, h) = overlay_viewport(arrow(), (1280, 720), (1024, 768), (0, 0));
     assert!((h - SWITCH_ARROW_BASE_HEIGHT).abs() < 1e-4);
     assert!((w / h - 46.0 / 48.0).abs() < 1e-4);
-    assert!(x > 0.0 && x < 160.0 && y.abs() < 1e-4);
+    assert!(x > 0.0 && x < 160.0 && y < 0.0 && y + h > 0.0);
 
     let (x_mid, y_mid, _, _) = overlay_viewport(arrow(), (1280, 720), (1024, 768), (512, 384));
     let (x_corner, y_corner, _, _) = overlay_viewport(arrow(), (1280, 720), (1024, 768), (1023, 767));
@@ -41,33 +41,42 @@ fn pointer_quad_keeps_aspect_ratio_and_tracks_cursor_origin() {
 }
 
 #[test]
-fn cursor_out_of_bounds_is_clamped_inside_output_rect() {
-    let (x, y, _, h) = overlay_viewport(arrow(), (1280, 720), (1024, 768), (100000, 100000));
-    assert!(x + h < 1280.0 + 20.0 && x >= 0.0);
-    assert!((0.0..=720.0 - 19.0).contains(&y));
+fn cursor_hotspot_tracks_game_bottom_row_buttons_and_screen_edges() {
+    use yu_host::viewport::pointer_origin;
+
+    let hotspot = (4.0f32, 4.0f32);
+    for &(cx, cy) in &[(0, 0), (512, 724), (900, 767), (1023, 767)] {
+        let (x, y, _, _) = overlay_viewport(arrow(), (1280, 720), (1024, 768), (cx, cy));
+        let (ox, oy) = pointer_origin(1280, 720, 1024, 768, (cx, cy));
+        let scale = pointer_height(720, SWITCH_ARROW_BASE_HEIGHT) / 48.0;
+        assert!(((x + hotspot.0 * scale) - ox).abs() < 1e-3);
+        assert!(((y + hotspot.1 * scale) - oy).abs() < 1e-3);
+    }
+
+    let (_, bottom_row_y, _, _) = overlay_viewport(arrow(), (1280, 720), (1024, 768), (499, 724));
+    let hot_y_at_button_row = bottom_row_y + hotspot.1 * (pointer_height(720, SWITCH_ARROW_BASE_HEIGHT) / 48.0);
+    assert!((679.0..=680.0).contains(&hot_y_at_button_row));
 }
 
 #[test]
-fn switch_pointer_motion_responds_immediately_without_dead_start() {
-    use euphoria_switch::display_flow::SwitchPointerMotion;
+fn left_stick_pointer_uses_legacy_precise_start_and_cubic_speed_curve() {
+    use yu_host::input::PointerMotion;
+    use yu_host::input::pointer_velocity;
 
-    let mut motion = SwitchPointerMotion::default();
-    let first = motion.step((1.0, 0.0), 1.0 / 50.0).0;
-    assert!(
-        first > 10.0,
-        "full stick moves noticeably on the very first frame: {first}"
-    );
+    let mut motion = PointerMotion::default();
+    let first = motion.step((1.0, 0.0), 1.0 / 60.0).0;
+    assert!(first <= 2.0, "initial motion stays precise for fine aiming: {first}");
 
-    let mut motion = SwitchPointerMotion::default();
-    for _ in 0..50 {
-        motion.step((1.0, 0.0), 1.0 / 50.0);
+    let mut motion = PointerMotion::default();
+    for _ in 0..30 {
+        motion.step((1.0, 0.0), 1.0 / 60.0);
     }
-    let steady = motion.step((1.0, 0.0), 1.0 / 50.0).0 * 50.0;
-    assert!((steady - 1500.0).abs() < 1e-3);
+    let cruise = motion.step((1.0, 0.0), 1.0 / 60.0).0 * 60.0;
+    assert!(cruise > 1200.0, "after 0.5s ramp reaches 1200 px/s cruise: {cruise}");
 
-    let (light, _) = euphoria_switch::display_flow::pointer_switch_velocity((0.3, 0.0), 1.0, 1.0);
+    let (slow, _) = pointer_velocity((0.3, 0.0), 1.0, 1.0);
     assert!(
-        light > 200.0,
-        "30% deflection must give useful micro-movement speed: {light}"
+        (slow - 32.4).abs() < 1e-3,
+        "30% deflection gives slow micro-movement: {slow}"
     );
 }

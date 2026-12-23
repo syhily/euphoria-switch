@@ -44,9 +44,7 @@ pub fn axis_events(sticks: &[HidAnalogStickState; 2]) -> Vec<(u8, f32)> {
         (8u8, sticks[1].x),
     ] {
         let clamped = raw.clamp(-32768, 32767);
-        if axis == 5 || axis == 6 {
-            axes.push((axis, pointer_stick_axis(clamped)));
-        } else if clamped.unsigned_abs() >= 8000 {
+        if clamped.unsigned_abs() >= 8000 {
             let denom = if clamped < 0 { 32768.0 } else { 32767.0 };
             axes.push((axis, clamped as f32 / denom));
         } else {
@@ -54,21 +52,4 @@ pub fn axis_events(sticks: &[HidAnalogStickState; 2]) -> Vec<(u8, f32)> {
         }
     }
     axes
-}
-
-pub const POINTER_DEADZONE_RAW: i32 = 4200;
-
-pub fn pointer_stick_axis(raw: i32) -> f32 {
-    let mag = raw.unsigned_abs() as i32;
-    if mag <= POINTER_DEADZONE_RAW {
-        0.0
-    } else {
-        let span = if raw < 0 {
-            32768.0 - POINTER_DEADZONE_RAW as f32
-        } else {
-            32767.0 - POINTER_DEADZONE_RAW as f32
-        };
-        let scaled = ((mag - POINTER_DEADZONE_RAW) as f32 / span).min(1.0);
-        if raw < 0 { -scaled } else { scaled }
-    }
 }

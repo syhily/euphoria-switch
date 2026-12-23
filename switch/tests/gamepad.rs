@@ -114,28 +114,20 @@ fn stick_full_deflection_including_negative_32768_does_not_overflow_or_panic() {
 }
 
 #[test]
-fn pointer_stick_deadzone_and_wheel_deadzone_are_independent() {
-    use euphoria_switch::gamepad::POINTER_DEADZONE_RAW;
-
+fn pointer_stick_deadzone_and_wheel_deadzone_share_legacy_threshold() {
     let inside = axis_events(&[
-        HidAnalogStickState {
-            x: POINTER_DEADZONE_RAW - 1,
-            y: -POINTER_DEADZONE_RAW + 1,
-        },
+        HidAnalogStickState { x: 7999, y: -7999 },
         HidAnalogStickState::default(),
     ]);
     assert_eq!(inside[0].1, 0.0);
     assert_eq!(inside[1].1, 0.0);
 
     let at_edge = axis_events(&[
-        HidAnalogStickState {
-            x: POINTER_DEADZONE_RAW + 1,
-            y: -(POINTER_DEADZONE_RAW + 1),
-        },
+        HidAnalogStickState { x: 8000, y: -8000 },
         HidAnalogStickState::default(),
     ]);
-    assert!(at_edge[0].1 > 0.0 && at_edge[0].1 < 0.01);
-    assert!(at_edge[1].1 > 0.0 && at_edge[1].1 < 0.01);
+    assert!((at_edge[0].1 - 8000.0 / 32767.0).abs() < 1e-6);
+    assert!((at_edge[1].1 - 8000.0 / 32767.0).abs() < 1e-6);
 
     let full = axis_events(&[
         HidAnalogStickState { x: 32767, y: -32768 },
