@@ -1,13 +1,13 @@
 #![allow(clippy::unwrap_used)]
 
-use yu_host::emergency::emergency_escape_mode;
+use yu_host::emergency::tray_mode_replacement;
 
 #[test]
 fn tray_minimize_esc_mode_becomes_the_emergency_screen() {
-    assert_eq!(emergency_escape_mode(Some(0)), Some(1));
-    assert_eq!(emergency_escape_mode(Some(1)), None);
-    assert_eq!(emergency_escape_mode(Some(2)), None);
-    assert_eq!(emergency_escape_mode(Some(3)), None);
-    assert_eq!(emergency_escape_mode(Some(4)), None);
-    assert_eq!(emergency_escape_mode(None), None);
+    assert_eq!(tray_mode_replacement(Some(0)), Some(1));
+    assert_eq!(tray_mode_replacement(Some(1)), None);
+    assert_eq!(tray_mode_replacement(Some(2)), None);
+    assert_eq!(tray_mode_replacement(Some(3)), None);
+    assert_eq!(tray_mode_replacement(Some(4)), None);
+    assert_eq!(tray_mode_replacement(None), None);
 }

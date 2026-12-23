@@ -52,6 +52,31 @@ pub fn host_fonts() -> Vec<std::sync::Arc<Vec<u8>>> {
     ]
 }
 
+pub const HOST_ASSETS: [(&[u8], &[u8]); 3] = [
+    (
+        b"emergency/dummy1.png",
+        include_bytes!("../../localization/assets/emergency/dummy1.png"),
+    ),
+    (
+        b"emergency/dummy2.png",
+        include_bytes!("../../localization/assets/emergency/dummy2.png"),
+    ),
+    (
+        b"emergency/dummy3.png",
+        include_bytes!("../../localization/assets/emergency/dummy3.png"),
+    ),
+];
+
+pub fn install_host_assets(project: &yu_engine::project::Project) -> Result<(), String> {
+    for (path, bytes) in HOST_ASSETS {
+        project
+            .overlay()
+            .insert(path, bytes.to_vec())
+            .map_err(|error| format!("overlay insert {} failed: {error}", String::from_utf8_lossy(path)))?;
+    }
+    Ok(())
+}
+
 pub fn yusub_bytes() -> Option<Vec<u8>> {
     mod embedded {
         include!(concat!(env!("OUT_DIR"), "/yusub.rs"));

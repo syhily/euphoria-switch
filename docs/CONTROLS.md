@@ -147,15 +147,32 @@ Auto-hide (`MOUSE MODE`, `PointerVisibility::visible` and `cursor_frame` in `yu-
 
 ## Emergency screen
 
-Minus sends `KEY_ESC` (`button_names(6)` → VK `27`). The script's camouflage branch runs when
-`(@1067 == 1 && _KEY_ESC == 1) || _WINDOW_EXEC_MIN == 1`
+Minus presses `KEY_ESC` (`button_names(6)` → `["KEY_ESC"]`, VK `27`). The script's camouflage
+branch runs when `(@1067 == 1 && _KEY_ESC == 1) || _WINDOW_EXEC_MIN == 1`
 ([§13.1](reverse/15-port-contracts-and-emergency-screen.md#131-emergency-camouflage-screen-verified-script-flow-and-port-mapping-c-p))
-and reads GSD setting `(1140, [115, 17])` (`0` minimize, `1`–`3` built-in dummy picture, `>3` random dummy
-picture), pausing sound, exiting fullscreen, setting a decoy caption, and drawing over black; pressing
-Minus again restores. Since Switch has no taskbar, `enable_emergency_escape`
-(`crates/yu-host/src/emergency.rs`, called each frame in `switch/src/app.rs`) rewrites setting
-`(1140, [115, 17])` (`VarRef(VarSpace::At, 0x0474)`) `0` → `1` so it uses dummy picture `1`. Verified by
-`minus_escape_toggles_the_emergency_screen` (`crates/yu-devtools/tests/normal_runtime_parity/emergency.rs`).
+and reads GSD setting `(1140, [115, 17])` (`0` taskbar minimize, `1`–`3` built-in dummy picture, `>3` random dummy
+picture), pausing sound, exiting fullscreen, setting a decoy caption, and drawing the dummy picture over black;
+pressing Minus again restores.
+
+ESC mode is linked to setting `(1140, [115, 17])` (`VarRef(VarSpace::At, 0x0474)`, indices `[115, 17]`, radio group
+`ESCMODE`). `EmergencyEscape` (`crates/yu-host/src/emergency.rs`, `sync(&mut engine)` around `tick_realtime` in
+`switch/src/app.rs`, `finish` on loop exit) leaves settings `1`–`3` untouched so the script draws `dummy1`/`dummy2`/`dummy3`
+with its matching caption (`UHYOO!ニュース`, `UHYOO!動画`, `クロックアップOnline…`). Setting `0` (taskbar tray,
+unsupported on Switch) is temporarily mapped to `1` only on a `KEY_ESC` press edge
+(`engine.input_counter_after_next_tick("KEY_ESC") == Some(1)`), kept at `1` while `CAMOUFLAGE` exists, and restored to `0`
+once `CAMOUFLAGE` exits or after a 30-tick trigger grace period.
+
+The shipped `pac/*.ypf` archives contain none of the three `"緊急回避用ダミー画像/dummy{1,2,3}"` images (direct lookup
+fails with `asset.missing`, leaving only the black `CAMOUFLAGE_BASE`). Port `CG FILE=` handling (`take_file` in
+`crates/yu-gfx/src/state.rs`, `CAMOUFLAGE_ASSETS`) maps those three script paths to ASCII asset keys
+`emergency/dummy1`–`emergency/dummy3`. The opaque 1024×768 PNGs live in `localization/assets/emergency/dummy{1,2,3}.png`
+(Chinese news portal, Bilibili JETOUR video page, and Chinese spreadsheet app) and draw at `(0, 0)` at native 1024×768
+(`affine_scale == (1, 1)`). Switch embeds them in `HOST_ASSETS` and inserts them into `project.overlay()` via
+`install_host_assets` (`switch/src/lib.rs`, called in `create_switch_engine`); `localization/assets/` is also synced into
+RomFS `game/resources/` and embedded by desktop hosts. Verified by
+`script_camouflage_files_resolve_to_embedded_ascii_emergency_assets` (`crates/yu-gfx/tests/camouflage.rs`) and
+`minus_follows_settings_esc_mode_and_restores_on_second_press` (`switch/tests/emergency_screen.rs`,
+`#[ignore = "requires local game data"]`).
 
 ## L fast-forward
 

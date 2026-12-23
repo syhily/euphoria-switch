@@ -64,6 +64,11 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   strings/escapes, malformed `\u` escapes, raw control bytes in strings, and malformed numbers without
   panicking; lone UTF-16 surrogates in `\u` become `U+FFFD`.
 
+### `yu-gfx`
+
+- `CAMOUFLAGE_ASSETS` (`yu_gfx::CAMOUFLAGE_ASSETS`): three `(script_cp932_path, ascii_asset_key)` pairs
+  mapping `CG FILE="緊急回避用ダミー画像/dummy{1,2,3}"` to `emergency/dummy{1,2,3}` in `take_file`.
+
 ### `yu-engine`
 
 - `Engine::new`/`restart`/`tick` return `CliResult` (`restart` preserves project/options; `tick` returns
@@ -94,6 +99,10 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   `line_spacing`, `font_summary`/`glyph_cache_stats`/`render_phases`/`CacheStats`/`TranslationStats`/
   `payload_bytes_read`/`take_decode_stats`/`DecodeStats`/`StreamCounters`/texture `decode_us`/`decode_bytes`/
   write-only timing fields. `Project` exposes `root()`/`aux_root()` (no `data_root`).
+
+- `Engine::input_counter_after_next_tick(button: &str) -> Option<i64>`: non-mutating prediction of `button`'s
+  input counter after the next `tick()` (`timeline.effective(self.frame + 1)` stepped through `Counter::step`,
+  respecting enabled input sources and `repressed`); `None` when VM is absent or button name is unknown.
 
 ### `yu_format::translation` (`TranslationTable`, `yusub`)
 
@@ -164,10 +173,17 @@ version 1):
   `mouse_time_ms = 2500`), wakes on keyboard (`counter(0) > 0`) and hides when `wake_ms.saturating_add(time_ms)
   < now_ms` while awake; mouse movement, move counter `7`, click counters `1`/`2`/`4`, or wheel counters
   `5`/`6` (gated by `*_reactive`; `key_flag` false on Switch) show it.
-- `enable_emergency_escape` (`yu_host::emergency`) rewrites `(1140, [115, 17])` (`VarRef(VarSpace::At,
-  0x0474)`) `0` → `1` so `KEY_ESC` camouflage uses dummy picture `1` instead of tray minimize.
+- `EmergencyEscape` (`yu_host::EmergencyEscape`, also `pub use` on `yu_host`): `new()`/`default()`,
+  `sync(&mut Engine)` around `tick_realtime`, and `finish(&mut Engine)` on exit. Maps `(1140, [115, 17])` `0` → `1`
+  only on a `KEY_ESC` press edge and restores saved `0` once `:/W0/CAMOUFLAGE` disappears or after `30` trigger ticks
+  without camouflage starting (then 2-tick cooldown); modes `1`–`3` pass through unchanged. `tray_mode_replacement`
+  returns `Some(1)` only for `Some(0)`.
 
 ### `euphoria-switch` (`switch/`)
+
+- `HOST_ASSETS` and `install_host_assets(project) -> Result<(), String>`: embeds the three
+  `emergency/dummy{1,2,3}.png` images (`localization/assets/emergency/`) and inserts them into
+  `project.overlay()`; called from `create_switch_engine` in `switch/src/app.rs`.
 
 - `dk_present::geometry`: `QuadRect { x, y, w, h }` (`is_degenerate()` iff `w <= 0 || h <= 0`);
   `letterbox_rect(out_w, out_h, game_w, game_h)` → `yu_host::viewport::fit_viewport` (zero rect if any dim

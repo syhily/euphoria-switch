@@ -134,25 +134,38 @@ Corpus micro-test locations (verified directly from compiled YSTB `pc`/line tabl
 
 - **Port mapping `[P]` (all code locations and test names read directly from repository files):**
   - `crates/yu-host/src/emergency.rs`: `ESC_MODE_VAR = VarRef::new(VarSpace::At, 0x0474)` (slot `0x0474` =
-    **1140**), `ESC_MODE_INDICES = [115, 17]`. `emergency_escape_mode(current)` returns `Some(1)` **only**
-    for `Some(0)` and `None` otherwise (unit-tested in `crates/yu-host/tests/emergency.rs` for inputs
-    `0, 1, 2, 3, 4, None`). `enable_emergency_escape(engine)` reads that variable and writes `1` via
-    `Engine::write_variable` when current mode is `0`.
+    **1140**), `ESC_MODE_INDICES = [115, 17]`. `tray_mode_replacement(current)` returns `Some(1)` **only**
+    for `Some(0)` and `None` otherwise. `EmergencyEscape` (`new`/`sync`/`finish`) keeps settings `1`–`3`
+    untouched so `es.WindowCamouflage` reads the selected `PINT` directly; on setting `0` it writes `1` only
+    when `engine.input_counter_after_next_tick("KEY_ESC") == Some(1)` (the exact rising-edge frame the VM
+    will read as `_KEY_ESC == 1`), keeps it `1` while `:/W0/CAMOUFLAGE` exists, and writes `0` back once
+    `CAMOUFLAGE` disappears (or after `TRIGGER_GRACE_TICKS = 30` without camouflage appearing, with a
+    2-tick cooldown to avoid retriggering).
   - Input/startup wiring: controller Minus (`HidNpadButton_Minus`, bit `11`) is slot `4` in
     `switch/src/horizon/pad.rs` (`PHYSICAL_BUTTONS`), and `pad_button_code(4)` returns `6`, which
     `button_names` (`switch/src/input.rs`) maps to `&["KEY_ESC"]`. `button_names` also keeps
     `14 => &["MOUSE_R", "KEY_ESC"]` for compatibility, although no Horizon button slot maps to `14`.
-    `switch/src/app.rs` calls `enable_emergency_escape(&mut engine)` each loop iteration.
-  - Effect: shipped default mode `0` would minimize the Switch window to a nonexistent taskbar tray, so port
-    rewrites setting `(1140, [115, 17])` from `0` to `1`, making ESC follow the `es.WindowCamouflage` dummy
-    screen branch instead. Since port maps mode `1` to dummy `1` (`"緊急回避用ダミー画像/dummy1"`), dummy
-    artwork/behavior comes from game/script data rather than hardcoded Rust images.
-  - Tests (files and function names verified present): unit assertions in `crates/yu-host/tests/emergency.rs`
-    and ignored local-game-data integration test `minus_escape_toggles_the_emergency_screen` in
-    `crates/yu-devtools/tests/normal_runtime_parity/emergency.rs` (marked `#[ignore = "requires local game data"]`),
-    which asserts initial setting `0`, port switch to `1`, and that pressing `KEY_ESC` creates
-    `LayerId(":/W0/CAMOUFLAGE")` and `LayerId(":/W0/CAMOUFLAGE_BASE")` and a second `KEY_ESC` removes both with
-    `e.script_errors().is_empty()`.
+    `switch/src/app.rs` holds one `EmergencyEscape` instance, calls `sync` after `poll_events` and after
+    `tick_realtime`, and calls `finish` on loop exit. Setting UI (`s96 pc745..771`) is a four-way radio group
+    `ESCMODE`: `btn_tasktray_bt3` = `0`, `btn_esc1_bt3` = `1`, `btn_esc2_bt3` = `2`, `btn_esc3_bt3` = `3`.
+  - Effect: the screen follows the game ESC-mode setting — `1`/`2`/`3` select `dummy1`/`dummy2`/`dummy3`
+    and script captions `UHYOO!ニュース`/`UHYOO!動画`/`クロックアップOnline…`, while setting `0` avoids the
+    nonexistent Switch taskbar tray by showing `dummy1` temporarily and then restoring `0`. The shipped
+    `pac/*.ypf` archives contain none of the three `"緊急回避用ダミー画像/dummy{1,2,3}"` images (direct lookup
+    fails with `asset.missing`, leaving only the black `CAMOUFLAGE_BASE`), so port `take_file`
+    (`crates/yu-gfx/src/state.rs`, `CAMOUFLAGE_ASSETS`) maps those three `CG FILE` paths to ASCII asset keys
+    `emergency/dummy{1,2,3}`. Artwork is stored as opaque 1024×768 PNGs in
+    `localization/assets/emergency/dummy{1,2,3}.png` and drawn at `(0, 0)` with `affine_scale == (1, 1)`;
+    Switch embeds them in `HOST_ASSETS` and inserts them into `project.overlay()` via `install_host_assets`
+    (`switch/src/lib.rs`, called in `create_switch_engine`), while RomFS `game/resources/`, Windows, and
+    macOS also load `localization/assets/`.
+  - Tests (files and function names verified present): unit assertions in `crates/yu-host/tests/emergency.rs`,
+    `crates/yu-gfx/tests/camouflage.rs`
+    (`script_camouflage_files_resolve_to_embedded_ascii_emergency_assets`), and
+    Switch tests in `switch/tests/emergency_screen.rs` (ignored local-game-data test
+    `minus_follows_settings_esc_mode_and_restores_on_second_press`), which checks modes `1`/`2`/`3` draw
+    `emergency/dummy{1,2,3}` pixels matching the source 1024×768 PNG at 1:1 scale while preserving each
+    setting, and setting `0` shows `dummy1` then restores setting `0` after the second Minus press.
 
 ---
 

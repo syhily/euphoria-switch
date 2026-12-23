@@ -13,7 +13,7 @@ pub mod window_sync;
 pub use create::EngineFactoryConfig;
 pub use create::create_engine;
 pub use create::create_engine_configured;
-pub use emergency::enable_emergency_escape;
+pub use emergency::EmergencyEscape;
 pub use tray::config_visible;
 
 pub const ARROW_SRC_W: u32 = 46;

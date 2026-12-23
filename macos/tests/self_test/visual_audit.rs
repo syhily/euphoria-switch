@@ -147,10 +147,15 @@ impl Audit<'_> {
         self.key_press("MOUSE_R", 60);
         self.call_btn(b"ES.CGMODE.BTN.BACK.ON", 90);
 
-        yu_host::enable_emergency_escape(self.engine);
-        self.steps(20);
-        self.key_press("KEY_ESC", 30);
+        self.engine.set_input("KEY_ESC", true);
+        let mut escape = yu_host::EmergencyEscape::new();
+        escape.sync(self.engine);
+        self.steps(1);
+        self.engine.set_input("KEY_ESC", false);
+        escape.sync(self.engine);
+        self.steps(30);
         self.shot("15-emergency-camouflage")?;
+        escape.finish(self.engine);
         self.key_press("KEY_ESC", 60);
         self.shot("16-final-story")?;
         self.require_visible("final story", &["ES.GAMEMAIN."])?;

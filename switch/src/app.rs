@@ -3,8 +3,8 @@ use std::time::Duration;
 use std::time::Instant;
 
 use yu_engine::engine::Engine;
+use yu_host::EmergencyEscape;
 use yu_host::cursor::PointerVisibility;
-use yu_host::enable_emergency_escape;
 
 use crate::SWITCH_DATA_ROOT;
 use crate::SWITCH_LEGACY_SAVE_ROOT;
@@ -17,6 +17,7 @@ use crate::dk_present::CursorArgs;
 use crate::dk_present::CursorKind;
 use crate::dk_present::DkPresenter;
 use crate::host_fonts;
+use crate::install_host_assets;
 
 fn migrate_legacy_saves(save: &yu_save::SystemSave) {
     match yu_save::migrate_missing_save_files(Path::new(SWITCH_SAVE_ROOT), Path::new(SWITCH_LEGACY_SAVE_ROOT)) {
@@ -38,7 +39,9 @@ fn create_switch_engine(data_root: &Path, save_root: &Path) -> Result<Engine, St
         prefer_cpu: true,
         host_fonts_only: true,
     };
-    yu_host::create_engine_configured(data_root, save_root, yu_engine::host_clock::local_now(), &config)
+    let engine = yu_host::create_engine_configured(data_root, save_root, yu_engine::host_clock::local_now(), &config)?;
+    install_host_assets(engine.project())?;
+    Ok(engine)
 }
 
 pub fn run() -> Result<(), String> {
@@ -75,13 +78,17 @@ pub fn run() -> Result<(), String> {
     let audio = Audio::new()?;
     engine.attach_audio(Box::new(audio));
     let started = Instant::now();
+    let mut emergency_escape = EmergencyEscape::new();
     let mut visibility = PointerVisibility::new(display.cursor_position());
     while !display.quit_requested() && !engine.lifecycle().is_terminal() {
-        enable_emergency_escape(&mut engine);
         crate::dialogs::handle_engine_dialogs_with(&mut engine, &mut crate::dialogs::SwitchKeyboard);
         display.poll_events(&mut engine);
+        emergency_escape.sync(&mut engine);
         match crate::app_flow::pre_tick(&mut engine, display.suspended(), display.quit_requested()) {
-            LoopAction::Break => break,
+            LoopAction::Break => {
+                emergency_escape.finish(&mut engine);
+                break;
+            }
             LoopAction::Sleep(duration) => {
                 std::thread::sleep(duration);
                 continue;
@@ -90,6 +97,7 @@ pub fn run() -> Result<(), String> {
         }
 
         let frame_out = engine.tick_realtime().map_err(|error| error.to_string())?;
+        emergency_escape.sync(&mut engine);
         display.follow_engine_cursor(engine.cursor());
         let cursor = display.cursor_position();
         let visible = visibility.visible(
@@ -115,5 +123,6 @@ pub fn run() -> Result<(), String> {
             std::thread::sleep(Duration::from_millis(1));
         }
     }
+    emergency_escape.finish(&mut engine);
     Ok(())
 }

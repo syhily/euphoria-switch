@@ -65,6 +65,29 @@ impl Engine {
         self.vm.as_ref().map(|vm| vm.input().counter_code(code))
     }
 
+    pub fn input_counter_after_next_tick(&self, button: &str) -> Option<i64> {
+        let vm = self.vm.as_ref()?;
+        let code = input_button_code(button)?;
+        let settings = vm.input_settings();
+        let allowed = match yu_model::input::source_of_code(code) {
+            yu_model::input::InputSource::Keyboard => settings.keyboard,
+            yu_model::input::InputSource::Mouse => settings.mouse,
+            yu_model::input::InputSource::Pad => settings.pad,
+        };
+        let value = vm.input().counter_code(i64::from(code));
+        if !allowed {
+            return Some(value);
+        }
+        let now_frame = self.timeline.effective(self.frame.wrapping_add(1));
+        let mut next = yu_model::input::Counter {
+            value,
+            down: value >= 1,
+        };
+        next.down = next.down && !now_frame.repressed.contains(button);
+        next.step(now_frame.is_pressed(button));
+        Some(next.value)
+    }
+
     pub fn input_count(&self, button: &str) -> Option<i64> {
         self.vm.as_ref().map(|vm| vm.input().count(button))
     }
@@ -117,4 +140,14 @@ pub fn expire_input_pulses(
     }
     pulses.clear();
     write_input_timeline(timeline, frame.saturating_add(1), held, pulses, cursor);
+}
+
+fn input_button_code(button: &str) -> Option<u16> {
+    if let Some(rest) = button.strip_prefix("KEY_") {
+        yu_model::input::button_code(rest)
+    } else if let Some(rest) = button.strip_prefix("MOUSE_") {
+        yu_model::input::button_code(&format!("MOUSE_{rest}"))
+    } else {
+        yu_model::input::button_code(button)
+    }
 }

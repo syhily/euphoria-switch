@@ -43,6 +43,28 @@ type AssetLoader = Box<dyn Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Textu
 
 pub type TextView<'a> = (&'a [u8], Option<&'a [u8]>, &'a TextStyle, (i64, i64));
 
+pub const CAMOUFLAGE_ASSETS: [(&[u8], &[u8]); 3] = [
+    (
+        b"\x8b\xd9\x8b}\x89\xf1\x94\xf0\x97p\x83_\x83~\x81[\x89\xe6\x91\x9c/dummy1",
+        b"emergency/dummy1",
+    ),
+    (
+        b"\x8b\xd9\x8b}\x89\xf1\x94\xf0\x97p\x83_\x83~\x81[\x89\xe6\x91\x9c/dummy2",
+        b"emergency/dummy2",
+    ),
+    (
+        b"\x8b\xd9\x8b}\x89\xf1\x94\xf0\x97p\x83_\x83~\x81[\x89\xe6\x91\x9c/dummy3",
+        b"emergency/dummy3",
+    ),
+];
+
+fn camouflage_asset(b: &[u8]) -> &[u8] {
+    CAMOUFLAGE_ASSETS
+        .iter()
+        .find(|(from, _)| *from == b)
+        .map_or(b, |(_, to)| *to)
+}
+
 fn take_file(params: &[(std::rc::Rc<str>, EngineValue, bool)], diags: &mut Vec<Diag>) -> Option<TextureRef> {
     for (name, value, _offset) in params {
         if &**name != "FILE" {
@@ -50,7 +72,7 @@ fn take_file(params: &[(std::rc::Rc<str>, EngineValue, bool)], diags: &mut Vec<D
         }
         return match value {
             EngineValue::Str(b) if b.is_empty() => Some(TextureRef::SolidBlack1x1),
-            EngineValue::Str(b) => Some(TextureRef::Asset(std::sync::Arc::from(b.as_slice()))),
+            EngineValue::Str(b) => Some(TextureRef::Asset(std::sync::Arc::from(camouflage_asset(b)))),
             _ => {
                 diags.push(error::recoverable(
                     error::code::ARG_TYPE,

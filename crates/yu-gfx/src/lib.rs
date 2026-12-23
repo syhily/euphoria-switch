@@ -78,6 +78,7 @@ pub use op::Op;
 pub use op::OpStatus;
 pub use pass::Pass;
 pub use pass::PassTarget;
+pub use state::CAMOUFLAGE_ASSETS;
 pub use state::GfxConfig;
 pub use state::GfxState;
 pub use state::TextView;

@@ -34,6 +34,7 @@ getrandom03 = { package = "getrandom", version = "0.3" }
 rusty_png = "0.3"
 
 [dev-dependencies]
+yu-model = { path = "../crates/yu-model" }
 yu-test-support = { path = "../crates/yu-test-support" }
 
 [lints]
