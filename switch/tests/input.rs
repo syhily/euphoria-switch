@@ -1,5 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
+use std::time::Duration;
+use std::time::Instant;
+
 use euphoria_switch::input::ButtonAction;
 use euphoria_switch::input::CODE_AUTO;
 use euphoria_switch::input::CODE_BACKLOG;
@@ -9,6 +12,7 @@ use euphoria_switch::input::CODE_QUICK_LOAD;
 use euphoria_switch::input::CODE_QUICK_SAVE;
 use euphoria_switch::input::CODE_SKIP;
 use euphoria_switch::input::HostAction;
+use euphoria_switch::input::ShortcutGate;
 use euphoria_switch::input::UiFlags;
 use euphoria_switch::input::button_actions;
 use euphoria_switch::input::button_names;
@@ -16,6 +20,7 @@ use euphoria_switch::input::host_action;
 use euphoria_switch::input::pad_button_code;
 use euphoria_switch::input::pulse_button_name;
 use euphoria_switch::input::right_stick_x_direction;
+use yu_vm::screen_state::ScreenKind;
 
 #[test]
 fn new_pad_slots_map_to_expected_codes() {
@@ -26,7 +31,7 @@ fn new_pad_slots_map_to_expected_codes() {
     assert_eq!(pad_button_code(5), 0);
     assert_eq!(host_action(CODE_QUICK_LOAD), Some(HostAction::QuickLoad));
     assert_eq!(host_action(CODE_QUICK_SAVE), Some(HostAction::QuickSave));
-    assert_eq!(HostAction::QuickLoad.label(), b"ES.GAMEMAIN.BTN.QLOAD.ON");
+    assert_eq!(HostAction::QuickLoad.button(), b"ES.GAMEMAIN.BTN.QLOAD");
 }
 
 #[test]
@@ -65,7 +70,7 @@ fn right_stick_horizontal_requires_dominant_axis_and_deadzone() {
 }
 
 #[test]
-fn pulse_actions_fire_only_on_press() {
+fn pulse_actions_fire_only_on_press_when_no_modal_screen() {
     for code in [CODE_AUTO, CODE_BACKLOG, CODE_SKIP, CODE_ENTER] {
         let down = button_actions(code, true, UiFlags::default(), false, false, false);
         assert!(matches!(down.actions[0], Some(ButtonAction::PulseInput(_))));
@@ -75,47 +80,104 @@ fn pulse_actions_fire_only_on_press() {
 }
 
 #[test]
-fn quick_load_second_press_confirms_dialog() {
-    let first = button_actions(CODE_QUICK_LOAD, true, UiFlags::default(), false, false, false);
+fn screen_state_machine_gates_open_shortcuts_and_second_press_confirm() {
+    let plain = UiFlags::default();
+    let qload = button_actions(CODE_QUICK_LOAD, true, plain, false, false, false);
     assert_eq!(
-        first.actions[0],
-        Some(ButtonAction::ActivateTaskLabel {
-            task: "es.IDBtnTask",
-            label: b"ES.GAMEMAIN.BTN.QLOAD.ON"
-        })
+        qload.actions[0],
+        Some(ButtonAction::TriggerButton(b"ES.GAMEMAIN.BTN.QLOAD"))
     );
-    let ui = UiFlags {
-        quick_load_dialog: true,
+
+    let in_qload = UiFlags {
+        screen: Some(ScreenKind::QuickLoad),
         ..UiFlags::default()
     };
-    let second = button_actions(CODE_QUICK_LOAD, true, ui, false, false, false);
+    let confirm_qload = button_actions(CODE_QUICK_LOAD, true, in_qload, false, false, false);
     assert_eq!(
-        second.actions[0],
-        Some(ButtonAction::ActivateLabel(b"ES.QLOADCONF.BTN.YES.ON"))
+        confirm_qload.actions[0],
+        Some(ButtonAction::TriggerButton(b"ES.QLOADCONF.BTN.YES"))
+    );
+
+    let in_qsave = UiFlags {
+        screen: Some(ScreenKind::QuickSave),
+        ..UiFlags::default()
+    };
+    let confirm_qsave = button_actions(CODE_QUICK_SAVE, true, in_qsave, false, false, false);
+    assert_eq!(
+        confirm_qsave.actions[0],
+        Some(ButtonAction::TriggerButton(b"ES.QSAVE.BTN.YES"))
     );
     assert_eq!(
-        button_actions(CODE_QUICK_LOAD, false, ui, false, false, false).actions,
+        button_actions(CODE_QUICK_SAVE, false, in_qsave, false, false, false).actions,
         [None, None, None]
+    );
+
+    let in_prevsel = UiFlags {
+        screen: Some(ScreenKind::PrevSelect),
+        ..UiFlags::default()
+    };
+    assert_eq!(
+        button_actions(CODE_PREV_SELECT, true, in_prevsel, false, false, false).actions[0],
+        Some(ButtonAction::TriggerButton(b"ES.PREVSELCONF.BTN.YES"))
     );
 }
 
 #[test]
-fn prev_select_pulses_and_confirms_without_holding() {
-    let first = button_actions(CODE_PREV_SELECT, true, UiFlags::default(), false, false, false);
-    assert_eq!(first.actions[0], Some(ButtonAction::PulseInput("KEY_P")));
-    let ui = UiFlags {
-        prev_select_dialog: true,
-        ..UiFlags::default()
-    };
-    let second = button_actions(CODE_PREV_SELECT, true, ui, false, false, false);
-    assert_eq!(
-        second.actions[0],
-        Some(ButtonAction::ActivateLabel(b"ES.PREVSELCONF.BTN.YES.ON"))
-    );
-    assert_eq!(
-        button_actions(CODE_PREV_SELECT, false, ui, false, false, false).actions,
-        [None, None, None]
-    );
+fn shortcut_gate_debounces_only_tracked_codes() {
+    let mut gate = ShortcutGate::default();
+    let t0 = Instant::now();
+    assert!(gate.allow(18, t0));
+    assert!(!gate.allow(18, t0 + Duration::from_millis(100)));
+    assert!(gate.allow(16, t0 + Duration::from_millis(20)));
+    assert!(gate.allow(18, t0 + Duration::from_millis(250)));
+    gate.reset();
+    assert!(gate.allow(18, t0 + Duration::from_millis(251)));
+}
+
+#[test]
+fn b_routes_close_for_each_open_screen_and_blocks_conflicting_shortcuts() {
+    let cases = [
+        (ScreenKind::Menu, b"ES.MENU.BTN.BACK".as_slice()),
+        (ScreenKind::Config, b"ES.CONFIG.BTN.BACK".as_slice()),
+        (ScreenKind::FontSelect, b"ES.CONFIGSELFONT.FONT.CLOSE".as_slice()),
+        (ScreenKind::Save, b"ES.SAVE.BTN.BACK".as_slice()),
+        (ScreenKind::Load, b"ES.LOAD.BTN.BACK".as_slice()),
+        (ScreenKind::QuickSave, b"ES.QSAVE.BTN.NO".as_slice()),
+        (ScreenKind::PrevSelect, b"ES.PREVSELCONF.BTN.NO".as_slice()),
+    ];
+    for (screen, expected_close) in cases {
+        let ui = UiFlags {
+            screen: Some(screen),
+            config_visible: screen == ScreenKind::Config,
+            ..UiFlags::default()
+        };
+        for code in [16u8, 17, 18, 19, 20, 21, 22, 23, 24, 25] {
+            let allow_self_confirm = matches!(
+                (screen, code),
+                (ScreenKind::QuickSave, CODE_QUICK_SAVE)
+                    | (ScreenKind::QuickLoad, CODE_QUICK_LOAD)
+                    | (ScreenKind::PrevSelect, CODE_PREV_SELECT)
+            );
+            let out = button_actions(code, true, ui, false, false, false);
+            if allow_self_confirm {
+                assert!(matches!(out.actions[0], Some(ButtonAction::TriggerButton(_))));
+            } else {
+                assert_eq!(
+                    out.actions,
+                    [None, None, None],
+                    "code {code} must not fire while {screen:?} is open"
+                );
+            }
+        }
+        assert_eq!(
+            button_actions(2, true, ui, false, false, false).actions[0],
+            Some(ButtonAction::TriggerButton(expected_close))
+        );
+        assert_eq!(
+            button_actions(2, true, ui, true, false, false).actions,
+            [None, None, None]
+        );
+    }
 }
 
 #[test]
@@ -130,40 +192,6 @@ fn help_screen_maps_b_to_backspace_until_released() {
     let up = button_actions(2, false, UiFlags::default(), false, down.b_backspace, false);
     assert_eq!(up.actions[0], Some(ButtonAction::SetInput("KEY_BS", false)));
     assert!(!up.b_backspace);
-    let normal = button_actions(2, true, UiFlags::default(), false, false, false);
-    assert_eq!(normal.actions[0], Some(ButtonAction::SetInput("MOUSE_R", true)));
-}
-
-#[test]
-fn config_screen_blocks_new_shortcuts_and_keeps_b_cancel() {
-    let ui = UiFlags {
-        config_visible: true,
-        ..UiFlags::default()
-    };
-    for code in [
-        CODE_QUICK_LOAD,
-        CODE_AUTO,
-        CODE_BACKLOG,
-        CODE_PREV_SELECT,
-        CODE_SKIP,
-        CODE_ENTER,
-        18,
-    ] {
-        let out = button_actions(code, true, ui, false, false, false);
-        assert_eq!(out.actions, [None, None, None], "code {code} must be blocked in config");
-    }
-    let b_press = button_actions(2, true, ui, false, false, false);
-    assert_eq!(
-        b_press.actions[0],
-        Some(ButtonAction::ActivateTaskLabel {
-            task: "es.IDBtnTask",
-            label: b"ES.CONFIG.BTN.BACK.ON"
-        })
-    );
-    let b_repeat = button_actions(2, true, ui, true, false, false);
-    assert_eq!(b_repeat.actions, [None, None, None]);
-    let qsave = button_actions(CODE_QUICK_SAVE, true, ui, false, false, false);
-    assert!(matches!(qsave.actions[0], Some(ButtonAction::ActivateTaskLabel { .. })));
 }
 
 #[test]
@@ -182,123 +210,25 @@ fn pad_button_code_handles_full_u8_domain_without_panics() {
 }
 
 #[test]
-fn title_screen_routes_menu_config_and_close_to_subtask() {
+fn title_state_routes_plus_to_title_config_and_ignores_gameplay_shortcuts() {
     let title_ui = UiFlags {
-        config_visible: true,
+        base_screen: Some(ScreenKind::Title),
         ..UiFlags::default()
     };
-    let close_title = button_actions(2, true, title_ui, false, false, true);
-    assert_eq!(
-        close_title.actions[0],
-        Some(ButtonAction::ActivateTaskLabel {
-            task: "es.IDSubTask",
-            label: b"ES.CONFIG.BTN.BACK.ON",
-        })
-    );
-
-    let open_title = button_actions(18, true, UiFlags::default(), false, false, true);
-    assert_eq!(
-        open_title.actions[0],
-        Some(ButtonAction::ActivateTaskLabel {
-            task: "es.IDSubTask",
-            label: b"ES.TITLE.BTN.CONFIG.ON",
-        })
-    );
-    let open_ingame = button_actions(18, true, UiFlags::default(), false, false, false);
-    assert_eq!(
-        open_ingame.actions[0],
-        Some(ButtonAction::ActivateTaskLabel {
-            task: "es.IDBtnTask",
-            label: b"ES.GAMEMAIN.BTN.MENU.ON",
-        })
-    );
-}
-
-#[test]
-fn quick_save_confirmation_and_second_press_semantics() {
-    let first = button_actions(CODE_QUICK_SAVE, true, UiFlags::default(), false, false, false);
-    assert_eq!(
-        first.actions[0],
-        Some(ButtonAction::ActivateTaskLabel {
-            task: "es.IDBtnTask",
-            label: b"ES.GAMEMAIN.BTN.QSAVE.ON",
-        })
-    );
-    let ui = UiFlags {
-        quick_save_dialog: true,
-        ..UiFlags::default()
-    };
-    let second = button_actions(CODE_QUICK_SAVE, true, ui, false, false, false);
-    assert_eq!(
-        second.actions[0],
-        Some(ButtonAction::ActivateLabel(b"ES.QSAVE.BTN.YES.ON"))
-    );
-    assert_eq!(
-        button_actions(CODE_QUICK_SAVE, false, ui, false, false, false).actions,
-        [None, None, None]
-    );
-}
-
-#[test]
-fn help_mode_does_not_leak_backspace_when_settings_open_mid_press_or_on_release() {
-    let help_ui = UiFlags {
-        help_visible: true,
-        ..UiFlags::default()
-    };
-    let press = button_actions(2, true, help_ui, false, false, false);
-    assert_eq!(press.actions[0], Some(ButtonAction::SetInput("KEY_BS", true)));
-    assert!(press.b_backspace);
-
-    let help_closed_release = button_actions(2, false, UiFlags::default(), false, press.b_backspace, false);
-    assert_eq!(
-        help_closed_release.actions[0],
-        Some(ButtonAction::SetInput("KEY_BS", false))
-    );
-    assert!(!help_closed_release.b_backspace);
-
-    let help_closed_next_press = button_actions(
-        2,
-        true,
-        UiFlags::default(),
-        false,
-        help_closed_release.b_backspace,
-        false,
-    );
-    assert_eq!(
-        help_closed_next_press.actions[0],
-        Some(ButtonAction::SetInput("MOUSE_R", true))
-    );
-    assert!(!help_closed_next_press.b_backspace);
-}
-
-#[test]
-fn config_blocks_enter_auto_backlog_and_skip_but_allows_dpad_and_mouse() {
-    let ui = UiFlags {
-        config_visible: true,
-        ..UiFlags::default()
-    };
-    for code in [CODE_AUTO, CODE_BACKLOG, CODE_ENTER, CODE_SKIP, CODE_PREV_SELECT] {
+    for code in [16u8, 17, 19, 20] {
         assert_eq!(
-            button_actions(code, true, ui, false, false, false).actions,
+            button_actions(code, true, title_ui, false, false, true).actions,
             [None, None, None]
         );
     }
-    for code in [1, 7, 8, 9, 10, 13, 15] {
-        let down = button_actions(code, true, ui, false, false, false);
-        let up = button_actions(code, false, ui, false, false, false);
-        assert_eq!(down.iter().count(), up.iter().count());
-        for (d, u) in down.iter().zip(up.iter()) {
-            if let (ButtonAction::SetInput(nd, true), ButtonAction::SetInput(nu, false)) = (d, u) {
-                assert_eq!(nd, nu);
-            } else {
-                panic!("press and release actions mismatch");
-            }
-        }
-    }
-    for code in [1, 7, 8, 9, 10, 13] {
-        let out = button_actions(code, true, ui, false, false, false);
-        assert!(out.iter().all(|a| matches!(a, ButtonAction::SetInput(_, true))));
-    }
+    assert_eq!(
+        button_actions(18, true, title_ui, false, false, false).actions[0],
+        Some(ButtonAction::TriggerButton(b"ES.TITLE.BTN.CONFIG"))
+    );
+    assert_eq!(
+        button_actions(18, true, UiFlags::default(), false, false, false).actions[0],
+        Some(ButtonAction::TriggerButton(b"ES.GAMEMAIN.BTN.MENU"))
+    );
 }
 
 #[test]

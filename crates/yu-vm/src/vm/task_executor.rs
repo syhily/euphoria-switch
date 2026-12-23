@@ -11,6 +11,7 @@ use crate::vm::Vm;
 impl TaskExecutor for Vm {
     fn begin_logical_frame(&mut self, frame: u64) {
         self.frame = frame;
+        self.note_screen_frame(frame);
         let (x, y) = self.input.cursor();
         if let Some(host) = self.graphics_host.as_mut() {
             host.set_pointer(x, y);

@@ -79,10 +79,9 @@ engine change is driven by the needs of this Switch port.
 | --- | --- |
 | [docs/CONTROLS.md](docs/CONTROLS.md) | Controller, touch, and pointer manual. |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Optional SD-card tuning files, paths, and the error log. |
-| [docs/BUILD.md](docs/BUILD.md) | Build and packaging: Docker flow, precompiled shaders, release output. |
+| [docs/BUILD.md](docs/BUILD.md) | Build and packaging: Docker flow, release output. |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Host development checks, tests, formatting, and the performance suite. |
 | [docs/translate](docs/translate/) | Localization editing rules, glossary, and review guidance. |
-| [docs/UAM.md](docs/UAM.md) | Precompiled shaders: the committed DKSH set, the libuam image that regenerates it, compiler bumps, the hardware check. |
 | [docs/PATCHES-libc.md](docs/PATCHES-libc.md) | The minimal libc patch for aarch64 Horizon. |
 
 ## Localization

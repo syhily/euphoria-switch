@@ -45,18 +45,7 @@ impl GfxState {
             }
             params.push((name, EngineValue::from_value(&a.value), a.offset));
         }
-        let mode_arg: Option<i64> =
-            params
-                .iter()
-                .find(|(n, _, _)| n.as_ref() == "MODE")
-                .and_then(|(_, v, _)| match v {
-                    EngineValue::Int(n) => Some(*n),
-                    _ => None,
-                });
         self.apply_cg_resolved_with_compound(id, idno, &params, &compound);
-        if let Some(m) = mode_arg {
-            crate::state::record_mode_probe(id, m);
-        }
         self.cur_call = None;
     }
 

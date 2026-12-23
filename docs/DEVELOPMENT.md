@@ -188,19 +188,17 @@ are exempt; target-specific Horizon dependencies are included below):
 | 6 | `yu-host` (`yu-engine`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-sound`; pure platform-neutral helpers only) |
 | 7 | `yu-devtools` (`log`, `wgpu`, `yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`; unpacking lives in `yu_devtools::unpack` with the `yu-unpack` bin; `yu-yusub` lives in `yu-translate`) |
 
-The `shader-dksh` binary in `yu-render` (`shader-compiler` feature) compiles pipeline stages to DKSH via
-libuam and is run by `switch/uam/docker-build.sh` into `switch/shaders/`. The Switch platform package
-`euphoria-switch` lives in its own single-member workspace under `switch/` rather than `crates/`; its
-deko3d `wgpu-hal` backend is the in-package module `switch/src/deko3d.rs` (`switch/src/deko3d/`), not a
-separate crate. Its dependencies on `yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render`, `yu-save`, `yu-shader`,
-and `yu-sound` mirror the shared crates above; libnx OS bindings live in `switch/src/horizon.rs`
-(`switch/src/horizon/`) with pure logic compiled everywhere and libnx FFI behind `cfg(target_os = "horizon")`.
-The NSP build runs `shader-dksh-check` (`backend-wgpu` feature) to verify that committed set ([UAM.md](UAM.md));
-`switch/` links `yu-shader` (for GLSL generation) and loads the precompiled `.dksh` files.
+The Switch platform package `euphoria-switch` lives in its own single-member workspace under `switch/`
+rather than `crates/`; its scene renderer is the shared CPU `SoftRenderer` (`yu-render` `backend-soft`),
+and `switch/src/fb_present.rs` presents the composited surface plus pointer overlay directly to libnx's
+`Framebuffer` (`framebufferCreate` / `framebufferBegin` / `framebufferEnd`). Its dependencies on
+`yu-engine`, `yu-format`, `yu-host`, `yu-render` (`backend-soft`), `yu-save`, and `yu-sound` mirror the
+shared crates; libnx OS bindings live in `switch/src/horizon.rs` (`switch/src/horizon/`) with pure logic
+compiled everywhere and libnx FFI behind `cfg(target_os = "horizon")`.
 
 ## Switch smoke
 
-Build the NSP ([BUILD.md](BUILD.md)) and run the [hardware check](UAM.md#hardware-check) on the console
-to confirm that every shader requested at runtime was precompiled.
+Build the NSP ([BUILD.md](BUILD.md)) and install it on the console to verify boot, CPU-composited scene
+output, pointer movement, audio, and save/load behavior.
 
 For translation review and contract tooling, see the [translation guide](translate/README.md).

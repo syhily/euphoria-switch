@@ -14,9 +14,10 @@ encapsulated in `switch::horizon::InputDevices` (`switch/src/horizon/pad.rs`, `t
   touch point).
 - `InputDevices::poll()` calls `appletMainLoop()` first each frame; when it returns `false` (e.g. HOME-menu
   quit), `snapshot.quit` is `true`, `Display` sets `quit`, and the main loop exits cleanly.
-- Dock / TV resolution changes are handled even while the game screen is idle: `app::run` presents when
-  either `frame.report.rendered` or `presenter.needs_resize()` (swapchain size differs from `NxWindow`)
-  is true, and `GpuPresenter::present` resizes and reconfigures the surface before drawing.
+- Framebuffer presentation (`switch/src/fb_present.rs`) uses a libnx linear `Framebuffer` at 1280×720 RGBA8888;
+  `FbPresenter::present` redraws only when `frame.report.rendered` is true or the cursor overlay parameters
+  changed, re-blit the scene before drawing the cursor to avoid double-buffer ghosting. Idle iterations
+  sleep 4 ms to yield CPU to the VM and audio threads.
 - A libnx `appletHook` (`switch/src/horizon/focus/platform.rs`) tracks focus state (`OnFocusState` / `OnResume`).
   While unfocused (`snapshot.suspended == true`), `Display` releases held pointer/scroll/touch state and
   `app::run` suspends the engine (`set_host_suspended(true)`: releases held inputs, pauses audio, stops
@@ -37,20 +38,26 @@ the engine before moving the pointer and updating scroll:
    slots without an internal code return `0` and are ignored.
 3. **Internal code → engine input or host action** (`Display::handle_button`, also used directly by touch
    via kind `1` with code `13`):
-   - On button press (`value != 0`) while a visible layer ID contains `ES.CONFIG.` (`config_visible` in
-     `crates/yu-host/src/lib.rs`):
-     - code `2` (B): calls `HostAction::CloseConfig` (`ES.CONFIG.BTN.BACK.ON`) once until settings close
-       (`cancel_pending` prevents repeat while B is held or until `config_visible` becomes false), then
-       returns without setting `MOUSE_R`.
-     - code `18` (Plus): ignored while settings are visible.
-   - Otherwise, on button press, codes with a `host_action` (`16`, `17`, `18`, `19`) call
-     `Engine::call_task_at_label` (`Display::activate`) and do not set engine button inputs. Task name and
-     label selection: if `engine.script_running("scenario_start.txt")` is true (title screen script), task is
-     `es.IDSubTask` and `Config` uses `title_label()`; otherwise task is `es.IDBtnTask` and `label()` is used.
+   - Button dispatch is gated by `ScreenState` (`yu_vm::screen_state::ScreenState`), maintained inside the
+  VM by observing script label positions (both AOT-emitted `note_screen_site` calls in generated blocks,
+  `native_chain` block entry, non-AOT `step_one_fast`, and `call_task_at_label` landings). `ScreenState`
+  tracks `base` (`Title` on `ES.TITLE.LOOP`, `GameMain` on `ES.GAMEMAIN.LOOP`) and `overlay`
+  (`Menu`/`Config`/`FontSelect`/`Save`/`Load`/`QuickSave`/`QuickLoad`/`PrevSelect`/`Log`/... on each
+  corresponding `*.LOOP` label), cleared on `es.S.RETURN`/`es.S.RETURN.NUM`/`es.S.RETURN.LBL` and
+  expired after 180 frames without a matching label. It never reads or writes script variables or VM
+  frames.
+4. `DisplayFlow::handle_button` passes `UiFlags { base_screen, screen, .. }` from `engine.ui_screen_state()`
+  into `button_actions` and enforces a 250 ms `ShortcutGate` on open actions (only recorded when a button
+  trigger actually succeeds):
    - All other codes call `engine.set_input(name, pressed)` for every name in `button_names(code)` on both
      press and release. `set_input` keeps `held` membership in `InputState` and updates the input timeline:
      on the press frame the counter becomes `1` and increments each held frame (`InputCounter::step` in
      `crates/yu-model/src/input.rs`); on release it goes to `-1` and decrements negative.
+   - Host menu/save/load/config actions (`host_action`: codes `16`/`17`/`18`/`19`/`20` and `code == 2` when
+     a modal screen is open) emit `ButtonAction::TriggerButton(button_name)`. `DisplayFlow` executes these
+     via `yu_host::button::trigger_game_button`, which queues the native button press/callback flags on the
+     game's own button slot (`SYSTEM` task `es.BT.GOSUB.EXEC` dispatches `.ON` on its own GOSUB frame).
+     `call_task_at_label` is no longer called from gamepad shortcuts.
 
 ## Controller buttons
 
@@ -60,17 +67,17 @@ Physical labels below are the printed Nintendo labels on Switch hardware (`HidNp
 | --- | --- | --- | --- | --- | --- |
 | A (right face button) | `1<<0` | `0` | `1` | Confirm / left-click at the pointer | `MOUSE_L` |
 | B (bottom face button) | `1<<1` | `1` | `2` | Cancel / right-click (`MOUSE_R`); closes settings via `ES.CONFIG.BTN.BACK.ON` when settings are visible | `MOUSE_R` |
-| X (top face button) | `1<<2` | `2` | `16` | Save menu via `HostAction::SaveMenu` (`es.IDBtnTask` label `ES.GAMEMAIN.BTN.SAVE.ON`) | — (host action) |
-| Y (left face button) | `1<<3` | `3` | `17` | Load menu via `HostAction::LoadMenu` (`es.IDBtnTask` label `ES.GAMEMAIN.BTN.LOAD.ON`) | — (host action) |
+| X (top face button) | `1<<2` | `2` | `16` | Save menu via native button `ES.GAMEMAIN.BTN.SAVE` (when no screen overlay is open) | — (native button) |
+| Y (left face button) | `1<<3` | `3` | `17` | Load menu via native button `ES.GAMEMAIN.BTN.LOAD` (when no screen overlay is open) | — (native button) |
 | Minus (`-`) | `1<<11` | `4` | `6` | Emergency screen toggle: sends `KEY_ESC` (see [Emergency screen](#emergency-screen)) | `KEY_ESC` |
-| Plus (`+`) | `1<<10` | `6` | `18` | Settings on title, MENU in-game via `HostAction::Config` | — (host action) |
+| Plus (`+`) | `1<<10` | `6` | `18` | Settings on title (`ES.TITLE.BTN.CONFIG`), MENU in-game (`ES.GAMEMAIN.BTN.MENU`) via native button dispatch | — (native button) |
 | L (left shoulder) | `1<<6` | `9` | `15` | Fast-forward while held (see [L fast-forward](#l-fast-forward)) | `KEY_CTRL` |
-| R (right shoulder) | `1<<7` | `10` | `19` | Quick-save via `HostAction::QuickSave` (`es.IDBtnTask` label `ES.GAMEMAIN.BTN.QSAVE.ON`); if the quick-save confirmation dialog (`ES.QSAVE.BTN.YES`) is already open, pressing R again calls `ES.QSAVE.BTN.YES.ON` directly to save immediately | — (host action) |
+| R (right shoulder) | `1<<7` | `10` | `19` | Quick-save via native button `ES.GAMEMAIN.BTN.QSAVE`; if the quick-save screen (`ScreenKind::QuickSave`) is open, pressing R again triggers `ES.QSAVE.BTN.YES` to confirm | — (native button) |
 | D-pad Up | `1<<13` | `11` | `7` | Directional input | `KEY_UP` |
 | D-pad Down | `1<<15` | `12` | `8` | Directional input | `KEY_DOWN` |
 | D-pad Left | `1<<12` | `13` | `9` | Directional input | `KEY_LEFT` |
 | D-pad Right | `1<<14` | `14` | `10` | Directional input | `KEY_RIGHT` |
-| ZL (left trigger) | `1<<8` | `15` | `20` | Quick-load: calls `HostAction::QuickLoad` (`es.IDBtnTask` label `ES.GAMEMAIN.BTN.QLOAD.ON`) to open the confirmation dialog; if `ES.QLOADCONF.BTN.YES` is already visible, pressing ZL again calls `ES.QLOADCONF.BTN.YES.ON` directly to load immediately (B cancels) | — (host action) |
+| ZL (left trigger) | `1<<8` | `15` | `20` | Quick-load: triggers native button `ES.GAMEMAIN.BTN.QLOAD` to open the confirmation dialog; if `ScreenKind::QuickLoad` is open, pressing ZL again triggers `ES.QLOADCONF.BTN.YES` (B cancels via `MOUSE_R`) | — (native button) |
 | ZR (right trigger) | `1<<9` | `16` | `24` | Skip-mode toggle: pulses `KEY_N` (native `BTN.SKIP.ON` hotkey, single-frame `pulse_input`) | `KEY_N` (pulse) |
 | L3 (left stick click) | `1<<4` | `7` | `22` | Backlog toggle: pulses `KEY_BS` (opens the backlog; pressing L3 again or B closes it) | `KEY_BS` (pulse) |
 | R3 (right stick click) | `1<<5` | `8` | `21` | Auto-play toggle: pulses `KEY_A` (native `BTN.AUTO` hotkey) | `KEY_A` (pulse) |
@@ -78,33 +85,21 @@ Physical labels below are the printed Nintendo labels on Switch hardware (`HidNp
 Notes on specific buttons:
 
 - **Plus (`HostAction::Config`)**:
-  - Title screen (`scenario_start.txt` running): calls `es.IDSubTask` label `ES.TITLE.BTN.CONFIG.ON`, which
-    runs `es.S.GOSUB.OVER "ES.CONFIG"`. Verified on local game data: settings open (`config_visible` true).
-    While `scenario_start.txt` is running and settings are not open, the gameplay-only host actions X
-    (`SaveMenu`), Y (`LoadMenu`), R (`QuickSave`), and ZL (`QuickLoad`) are suppressed so they do not jump
-    `es.IDSubTask` into `es_gamemain.yst` labels from the title screen.
-  - In-game (`scenario_start.txt` not running): calls `es.IDBtnTask` label `ES.GAMEMAIN.BTN.MENU.ON`, which
-    calls `ES.SCENARIO.SS` and `es.S.GOSUB "ES.MENU"` and opens the right-side System Menu (`環境設定` /
-    `タイトルに戻る` / `ゲームを終了する` / `ゲームに戻る`).
-  - Ignored while settings are visible (`code == 18` branch in `handle_button`). Pressing Plus while the
-    System Menu (rather than settings) is open is not suppressed by `config_visible`, since the MENU layer
-    IDs are `ES.MENU.*`, not `ES.CONFIG.*`.
+  - Title (`ScreenState::base() == ScreenKind::Title`): triggers native button `ES.TITLE.BTN.CONFIG`.
+  - In-game (`base() == ScreenKind::GameMain`): triggers native button `ES.GAMEMAIN.BTN.MENU`, opening the
+    System Menu (`ES.MENU`).
+  - While any `ScreenKind` overlay (`Menu`, `Config`, `FontSelect`, `Save`, `Load`, `QuickSave`,
+    `QuickLoad`, `PrevSelect`, `Log`, etc.) is open, pressing Plus (or X/Y/R/ZL/L3/R3/ZR) is ignored so
+    shortcuts cannot stack or jump over an open menu. A 250 ms `ShortcutGate` debounce on successful open
+    triggers also absorbs rapid key mashing.
 - **B (`code == 2`)**:
-  - Outside settings: emits `MOUSE_R` (except while the shortcut help screen `HELP.BG` is open, where B emits
-    `KEY_BS` to close the help). Game dialog BACK buttons declare `"MOUSE_R"` in `es.BT.KEY.SET` (for example
-    `BTN.BACK` in script `s60`/`s96` maps `MOUSE_R`, `BS`, `SPACE` to back), so B cancels/closes dialogs. In
-    story, `MOUSE_R` also hides the message window (`BTN.ERASE.SHORTCUT`) and pressing B again restores it.
-    Inside settings `ES.CONFIG.BTN.BACK.ON` is called on `es.IDSubTask` when `scenario_start.txt` is running
-    and on `es.IDBtnTask` otherwise; both close settings and run `es.GSD.SAVE`.
-- **R (`HostAction::QuickSave`)**:
-  - Calls `es.IDBtnTask` label `ES.GAMEMAIN.BTN.QSAVE.ON` (script `s56` pc `469`). Do **not** use
-    `ES.GAMEMAIN.BTN.QSAVE.ON.LEnd`: `.LEnd` is the label after the `IF` block on `QSAVE.ON` and contains only
-    `RETURN` (script `s56` pc `476`), so jumping to it is a no-op.
-  - `QSAVE.ON` checks auto mode (`ES.AUTO.LOOP`), snapshots state (`ES.SCENARIO.SS`), and invokes
-    `es.S.GOSUB.OVER "ES.QSAVE"`. In default settings this opens the game's confirmation dialog
-    「クイックセーブしますか？」 with `OK` and `キャンセル` buttons; confirming writes `save10001.sd` (quick-save
-    slot base `@0x0485` = `10001`) via `es.Save`. The confirmation dialog can be disabled in game settings
-    (`ES.CONFIG.CONF.QSAVE`); when disabled the script writes the quick-save slot directly.
+  - When a tracked screen overlay is open, B triggers that overlay's own native close/back button once
+    per press (`cancel_pending` blocks repeats until the overlay closes):
+    `ES.CONFIG.BTN.BACK` for settings, `ES.MENU.BTN.BACK` for System Menu, `ES.CONFIGSELFONT.FONT.CLOSE`
+    for the font selector, `ES.SAVE.BTN.BACK`/`ES.LOAD.BTN.BACK` for save/load pages,
+    `ES.QSAVE.BTN.NO`/`ES.PREVSELCONF.BTN.NO` for quick-save/previous-choice dialogs, and native
+    `MOUSE_R` input for the quick-load confirmation. Once `ScreenState.overlay()` returns to `None`,
+    `cancel_pending` resets and B resumes emitting `MOUSE_R` (or `KEY_BS` on the `HELP.BG` help screen).
 
 ### Unbound controller inputs
 
@@ -197,8 +192,8 @@ else `None`; `InputDevices::poll()` exposes it as `InputSnapshot.touch`. In `Dis
 
 ## Pointer artwork and hand cursor
 
-The pointer is drawn in `switch/src/presenter.rs` after the game frame in the present pass. Its
-height scales with the swapchain height (`config.height * base_height / 720.0`, clamped to `20.0..=34.0` px).
+The pointer is drawn in `switch/src/fb_present.rs` after the game frame in the present pass. Its
+height scales with the output height (`height * base_height / 720.0`, clamped to `20.0..=56.0` px).
 Artwork comes from `localization/assets/pointers/pointer.png` (arrow, base height 26, hotspot `(4, 4)`) and
 `hand.png` (hand, base height 30, hotspot `(9, 9)`), baked to RGBA by `switch/build.rs` (note
 `yu_host::CURSOR_SRC_W`/`CURSOR_SRC_H` are legacy constants; `switch/build.rs` and `switch/src/gpu.rs` use

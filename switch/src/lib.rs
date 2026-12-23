@@ -4,19 +4,15 @@ pub mod app_flow;
 pub mod audio;
 pub mod cursor_baked;
 pub mod cursor_overlay;
-pub mod deko3d;
 pub mod dialogs;
 #[cfg(target_os = "horizon")]
 pub mod display;
 pub mod display_flow;
+pub mod fb_present;
 pub mod gamepad;
-#[cfg(target_os = "horizon")]
-pub mod gpu;
 pub mod horizon;
 pub mod input;
 pub mod logger;
-#[cfg(target_os = "horizon")]
-pub mod presenter;
 pub mod viewport;
 
 pub const SWITCH_DATA_ROOT: &str = "sdmc:/switch/euphoria/game";

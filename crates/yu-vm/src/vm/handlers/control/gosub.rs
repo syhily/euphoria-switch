@@ -61,17 +61,17 @@ impl Vm {
         let Some(mut st) = self.exec.remove(task_id) else {
             return Ok(false);
         };
+        if st.frames.len() >= GOSUB_MAX_CALLS.saturating_sub(4) {
+            self.exec.insert(task_id.to_string(), st);
+            return Ok(false);
+        }
         let base_a = st.base_a;
-        let result = (|| {
-            if st.frames.len() > GOSUB_MAX_CALLS {
-                return Err(crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into());
-            }
-            let mut frame = st.alloc_frame(st.script_id, st.pc, st.base_a);
-            frame.if_depth = st.if_stack.len();
-            frame.loop_depth = st.loops.len();
-            st.frames.push(frame);
-            self.jump_to(&mut st, target.script_id, target.pc, base_a)
-        })();
+        let mut frame = st.alloc_frame(st.script_id, st.pc, st.base_a);
+        frame.if_depth = st.if_stack.len();
+        frame.loop_depth = st.loops.len();
+        st.frames.push(frame);
+        let result = self.jump_to(&mut st, target.script_id, target.pc, base_a);
+        self.note_screen_site(st.script_id, st.pc);
         self.exec.insert(task_id.to_string(), st);
         result?;
         Ok(true)

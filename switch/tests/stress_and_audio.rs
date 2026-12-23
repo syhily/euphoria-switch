@@ -1,6 +1,5 @@
 #![allow(clippy::unwrap_used)]
 
-use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
@@ -12,8 +11,6 @@ use std::time::Duration;
 use euphoria_switch::audio::AudioInner;
 use euphoria_switch::audio::pump::PumpTracker;
 use euphoria_switch::audio::pump::device_latency_ms;
-use euphoria_switch::deko3d::ring::RingLedger;
-use euphoria_switch::deko3d::slots::SlotPool;
 use euphoria_switch::gamepad::HidAnalogStickState;
 use euphoria_switch::gamepad::axis_events;
 use euphoria_switch::gamepad::button_transitions;
@@ -31,116 +28,6 @@ impl Lcg {
 
     fn below(&mut self, n: u64) -> u64 {
         self.next_u64() % n
-    }
-}
-
-#[test]
-fn slot_pool_random_alloc_free_never_aliases_or_leaks_reserved_slots() {
-    for reserve_zero in [false, true] {
-        for capacity in [0usize, 1, 2, 7, 64] {
-            let mut pool = SlotPool::new(capacity as u32, reserve_zero);
-            let mut live = HashSet::new();
-            let mut rng = Lcg(capacity as u64 ^ (reserve_zero as u64) << 32);
-            let expected_cap = if reserve_zero {
-                capacity.saturating_sub(1)
-            } else {
-                capacity
-            };
-
-            for _ in 0..20_000 {
-                if rng.below(3) == 0 {
-                    let pick = rng.below((capacity + 4) as u64) as u32;
-                    let ok = pool.release(pick);
-                    assert_eq!(ok, live.remove(&pick));
-                } else if let Some(slot) = pool.allocate() {
-                    assert!(slot < capacity as u32);
-                    if reserve_zero {
-                        assert_ne!(slot, 0, "SlotPool with reserve_zero must never hand out slot 0");
-                    }
-                    assert!(
-                        live.insert(slot),
-                        "allocated slot must be unique among live allocations"
-                    );
-                } else {
-                    assert_eq!(pool.available(), 0);
-                }
-                assert_eq!(pool.in_use_count(), live.len());
-                assert_eq!(pool.available() + pool.in_use_count(), expected_cap);
-            }
-        }
-    }
-}
-
-#[test]
-fn ring_ledger_reclaim_matches_reference_queue_model_under_randomized_events() {
-    let mut rng = Lcg(0x1234_5678_9abc_def0);
-    let mut ledger = RingLedger::default();
-    let mut fenced_batches: Vec<u32> = Vec::new();
-    let mut unfenced = 0u32;
-
-    for _ in 0..50_000 {
-        match rng.below(5) {
-            0 | 1 => {
-                let n = (rng.below(500) as u32).saturating_add(1);
-                ledger.add(n);
-                unfenced = unfenced.saturating_add(n);
-            }
-            2 => {
-                ledger.fenced();
-                fenced_batches.push(core::mem::take(&mut unfenced));
-            }
-            3 => {
-                if rng.below(3) == 0 {
-                    assert_eq!(ledger.reclaim(|| false), 0);
-                } else {
-                    let mut first_incomplete_seen = false;
-                    let mut completed = 0usize;
-                    let mut to_complete = Vec::new();
-                    for _ in 0..fenced_batches.len().min(4) {
-                        let done = rng.below(2) == 1 && !first_incomplete_seen;
-                        if !done {
-                            first_incomplete_seen = true;
-                        }
-                        to_complete.push(done);
-                    }
-                    let mut cursor = 0usize;
-                    let mut expected_reclaimed = 0u32;
-                    let got = ledger.reclaim(|| {
-                        let done = to_complete.get(cursor).copied().unwrap_or(false);
-                        if !done {
-                            first_incomplete_seen = true;
-                        }
-                        cursor += 1;
-                        done
-                    });
-                    for &done in &to_complete {
-                        if !done {
-                            break;
-                        }
-                        expected_reclaimed = expected_reclaimed.saturating_add(fenced_batches[completed]);
-                        completed += 1;
-                    }
-                    assert_eq!(got, expected_reclaimed);
-                    fenced_batches.drain(..completed);
-                    assert_eq!(ledger.reclaim(|| false), 0);
-                }
-            }
-            _ => {
-                if rng.below(64) == 0 {
-                    ledger.clear();
-                    fenced_batches.clear();
-                    unfenced = 0;
-                } else {
-                    ledger.fenced();
-                    fenced_batches.push(core::mem::take(&mut unfenced));
-                }
-            }
-        }
-
-        assert_eq!(ledger.unfenced, unfenced);
-        assert_eq!(ledger.pending_fences(), fenced_batches.len());
-        let model_in_flight = fenced_batches.iter().fold(unfenced, |acc, &x| acc.saturating_add(x));
-        assert_eq!(ledger.in_flight, model_in_flight);
     }
 }
 

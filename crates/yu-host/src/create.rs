@@ -12,6 +12,7 @@ pub struct EngineFactoryConfig {
     pub prefetch_mb: Option<usize>,
     pub asset_cache_mb: Option<usize>,
     pub yusub: Option<Vec<u8>>,
+    pub prefer_cpu: bool,
 }
 
 pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, String> {
@@ -62,22 +63,17 @@ pub fn create_engine_configured(
         prefetch_mb: config.prefetch_mb.unwrap_or(192),
         asset_cache_mb: config.asset_cache_mb.unwrap_or(384),
         snapshot_defer: true,
-        text_gpu: !cfg!(target_os = "horizon"),
-        exact_compute: !cfg!(target_os = "horizon"),
         ..yu_render::core::RenderTuning::default()
     };
     let font_bytes = config.font_bytes.clone();
     let font = yu_engine::engine::preferred_host_font_choice(&font_bytes);
     let sys_root = data_root;
     let app_root = save_root;
+    let use_cpu = config.prefer_cpu || gpu_context.is_none();
     let options = EngineOptions {
-        backend: if gpu_context.is_some() {
-            Backend::Wgpu
-        } else {
-            Backend::Soft
-        },
+        backend: if use_cpu { Backend::Soft } else { Backend::Wgpu },
         gpu_backend: yu_render::wgpu::GpuBackend::Gl,
-        gpu_context,
+        gpu_context: if use_cpu { None } else { gpu_context },
         font_bytes,
         font,
         warm_text: true,

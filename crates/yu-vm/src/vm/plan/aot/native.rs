@@ -37,6 +37,7 @@ impl Vm {
         let mut early = None;
         loop {
             let (script, pc) = (st.script_id, st.pc);
+            self.note_screen_site(script, pc);
             let Some(Some(table)) = self.compiled.get(script as usize) else {
                 break;
             };

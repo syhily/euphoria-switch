@@ -10,6 +10,7 @@ use euphoria_switch::horizon::pad::PadIo;
 use euphoria_switch::horizon::pad::PadState;
 use euphoria_switch::horizon::touch::TouchScreen;
 use yu_engine::engine::Engine;
+use yu_vm::screen_state::ScreenKind;
 
 struct TestRig {
     engine: Engine,
@@ -31,7 +32,17 @@ impl TestRig {
         let save_root = root.join(format!("target/switch-input-e2e-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&save_root);
         std::fs::create_dir_all(&save_root).unwrap();
-        let engine = yu_host::create_engine_at(&game, &save_root, None, yu_engine::host_clock::local_now()).unwrap();
+        let engine = yu_host::create_engine_configured(
+            &game,
+            &save_root,
+            None,
+            yu_engine::host_clock::local_now(),
+            &yu_host::EngineFactoryConfig {
+                prefer_cpu: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
         let (tx, rx) = std::sync::mpsc::channel::<u64>();
         struct ChanPadIo(std::sync::mpsc::Receiver<u64>, u64);
         impl PadIo for ChanPadIo {
@@ -54,13 +65,13 @@ impl TestRig {
         }
     }
 
-    fn step(&mut self, buttons_mask: u64, touch: Option<(f32, f32)>) {
+    fn step(&mut self, buttons_mask: u64) {
         let _ = self.pad_tx.send(buttons_mask);
         let snapshot = self.devices.poll_with(false);
         let snapshot = InputSnapshot {
             buttons: snapshot.buttons,
             axes: snapshot.axes,
-            touch,
+            touch: None,
             quit: snapshot.quit,
             suspended: snapshot.suspended,
         };
@@ -71,20 +82,62 @@ impl TestRig {
     fn hold_and_release_slot(&mut self, slot: u8, hold_ticks: usize, settle_ticks: usize) {
         let mask = slot_mask(slot);
         for _ in 0..hold_ticks {
-            self.step(mask, None);
+            self.step(mask);
         }
-        self.step(0, None);
+        self.step(0);
         for _ in 0..settle_ticks {
-            self.step(0, None);
+            self.step(0);
         }
     }
 
-    fn visible_has(&self, needle: &str) -> bool {
+    fn click_game(&mut self, x: i64, y: i64) {
+        self.engine.set_cursor(x, y);
+        self.engine.set_input("MOUSE_L", true);
+        for _ in 0..3 {
+            self.step(0);
+        }
+        self.engine.set_input("MOUSE_L", false);
+        for _ in 0..10 {
+            self.step(0);
+        }
+    }
+
+    fn overlay(&self) -> Option<ScreenKind> {
+        self.engine.ui_screen_state().and_then(|s| s.overlay())
+    }
+
+    fn base(&self) -> ScreenKind {
+        self.engine.ui_screen_state().map_or(ScreenKind::Title, |s| s.base())
+    }
+
+    fn screen_has(&self, needle: &str) -> bool {
         self.engine.last_frame().is_some_and(|f| {
-            f.layers
+            f.passes
                 .iter()
-                .any(|l| l.visible && l.alpha > 0 && l.id.display().contains(needle))
+                .filter(|p| matches!(p.target, yu_gfx::PassTarget::Screen))
+                .flat_map(|p| &p.ops)
+                .any(|op| match op {
+                    yu_gfx::Op::Layer(l) => {
+                        l.visible
+                            && l.alpha > 0
+                            && l.transform.x > -100.0
+                            && l.transform.x < 1100.0
+                            && l.transform.y > -100.0
+                            && l.transform.y < 800.0
+                            && l.id.display().contains(needle)
+                    }
+                    _ => false,
+                })
         })
+    }
+
+    fn assert_healthy(&self) {
+        assert!(!self.engine.lifecycle().is_terminal(), "lifecycle must stay running");
+        assert!(
+            self.engine.script_errors().is_empty(),
+            "{:?}",
+            self.engine.script_errors()
+        );
     }
 }
 
@@ -101,108 +154,92 @@ fn slot_mask(slot: u8) -> u64 {
         .map_or(0, |(_, m)| *m)
 }
 
-fn screen_for_game_point(gx: f64, gy: f64, game_w: u32, game_h: u32, screen: (u32, u32)) -> (f32, f32) {
-    let vp = euphoria_switch::viewport::Viewport::new(screen.0, screen.1, game_w, game_h);
-    let nx = if game_w > 1 {
-        (gx / (game_w - 1) as f64) as f32
-    } else {
-        0.5
-    };
-    let ny = if game_h > 1 {
-        (gy / (game_h - 1) as f64) as f32
-    } else {
-        0.5
-    };
-    let sx = vp.x as f32 + nx * vp.width as f32;
-    let sy = vp.y as f32 + ny * vp.height as f32;
-    (sx, sy)
-}
-
 #[test]
 #[ignore = "requires local game data"]
 fn switch_input_pipeline_drives_real_title_config_and_gameplay_script() {
-    let mut rig = TestRig::boot("title");
-    for _ in 0..1250 {
-        rig.step(0, None);
-        if rig.visible_has("ES.TITLE.BTN.START") && rig.engine.script_running("scenario_start.txt") {
+    let mut rig = TestRig::boot("plus-state-machine");
+    for _ in 0..600 {
+        rig.step(0);
+    }
+    for _ in 0..40 {
+        rig.click_game(820, 405);
+        if rig.base() == ScreenKind::Title && rig.screen_has("ES.TITLE.BTN.START") {
             break;
         }
     }
-    assert!(
-        rig.engine.script_running("scenario_start.txt"),
-        "reached title scenario_start.txt"
-    );
-    assert!(rig.visible_has("ES.TITLE.BTN.CONFIG"), "title buttons visible");
+    for _ in 0..120 {
+        rig.step(0);
+    }
+    assert_eq!(rig.base(), ScreenKind::Title);
 
-    rig.hold_and_release_slot(6, 3, 120);
-    assert!(
-        yu_host::config_visible(&rig.engine),
-        "Plus on title opened settings via es.IDSubTask"
-    );
-    assert!(
-        rig.engine.script_running("scenario_start.txt"),
-        "title script still running under settings"
-    );
+    for _ in 0..6 {
+        rig.hold_and_release_slot(6, 2, 40);
+        assert_eq!(rig.overlay(), Some(ScreenKind::Config), "Plus opens title settings");
+        rig.hold_and_release_slot(6, 2, 20);
+        assert_eq!(
+            rig.overlay(),
+            Some(ScreenKind::Config),
+            "repeated Plus while open is ignored"
+        );
+        rig.hold_and_release_slot(1, 3, 40);
+        assert_eq!(rig.overlay(), None, "B closes title settings via state gate");
+        rig.assert_healthy();
+        std::thread::sleep(std::time::Duration::from_millis(270));
+    }
 
-    rig.hold_and_release_slot(1, 3, 120);
-    assert!(
-        !yu_host::config_visible(&rig.engine),
-        "B closed settings via es.IDSubTask"
-    );
-    assert!(rig.visible_has("ES.TITLE.BTN.CONFIG"), "returned to title screen");
-    assert!(
-        rig.engine.script_errors().is_empty(),
-        "{:?}",
-        rig.engine.script_errors()
-    );
+    for code_slot in [2u8, 3, 10, 15] {
+        rig.hold_and_release_slot(code_slot, 3, 30);
+        assert_eq!(rig.overlay(), None, "gameplay shortcut suppressed on title");
+        rig.assert_healthy();
+    }
 
-    rig.hold_and_release_slot(2, 3, 60);
-    assert!(
-        !rig.visible_has("ES.SAVE.BTN.PAGE"),
-        "X save action suppressed on title"
-    );
-    assert!(rig.engine.script_errors().is_empty());
-
-    let vp = rig.engine.viewport();
-    let (gx, gy) = {
-        let snap = rig.engine.gfx_state().unwrap().layer_snapshot();
-        let found = snap.into_iter().find(|(id, ..)| id.contains("ES.TITLE.BTN.START"));
-        match found {
-            Some((_, _, _, _, x, y)) => (x + 80.0, y + 20.0),
-            None => (128.0, 640.0),
-        }
-    };
-    let (tx, ty) = screen_for_game_point(gx, gy, vp.width.max(1), vp.height.max(1), (1280, 720));
-    rig.step(0, Some((tx, ty)));
-    rig.step(0, Some((tx, ty)));
-    rig.step(0, None);
-    for _ in 0..240 {
-        rig.step(0, None);
-        if !rig.engine.script_running("scenario_start.txt") {
+    rig.click_game(777, 415);
+    rig.engine.set_input("KEY_ENTER", true);
+    for _ in 0..3 {
+        rig.step(0);
+    }
+    rig.engine.set_input("KEY_ENTER", false);
+    for _ in 0..40 {
+        rig.step(0);
+    }
+    for _ in 0..150 {
+        if rig.base() == ScreenKind::GameMain && rig.overlay().is_none() && rig.screen_has("BT.ONES.GAMEMAIN.BTN.MENU")
+        {
             break;
         }
+        rig.click_game(512, 450);
     }
-    assert!(
-        !rig.engine.script_running("scenario_start.txt"),
-        "touch click on title START entered gameplay"
-    );
-    assert!(
-        rig.engine.script_errors().is_empty(),
-        "{:?}",
-        rig.engine.script_errors()
-    );
+    assert_eq!(rig.base(), ScreenKind::GameMain);
+    assert_eq!(rig.overlay(), None);
 
-    for _ in 0..60 {
-        rig.step(0, None);
+    for _ in 0..8 {
+        for _ in 0..4 {
+            rig.hold_and_release_slot(6, 1, 1);
+        }
+        for _ in 0..40 {
+            rig.step(0);
+        }
+        assert_eq!(rig.overlay(), Some(ScreenKind::Menu), "Plus mash opens menu once");
+        rig.assert_healthy();
+
+        rig.hold_and_release_slot(2, 2, 10);
+        rig.hold_and_release_slot(3, 2, 10);
+        assert_eq!(rig.overlay(), Some(ScreenKind::Menu), "X/Y blocked while menu open");
+        rig.assert_healthy();
+
+        rig.hold_and_release_slot(1, 3, 40);
+        assert_eq!(rig.overlay(), None, "B closes System Menu");
+        rig.assert_healthy();
+        std::thread::sleep(std::time::Duration::from_millis(270));
     }
-    rig.hold_and_release_slot(6, 3, 90);
-    assert!(
-        rig.visible_has("ES.MENU."),
-        "in-game Plus opened System Menu via es.IDBtnTask"
+
+    rig.hold_and_release_slot(10, 3, 40);
+    assert_eq!(
+        rig.overlay(),
+        Some(ScreenKind::QuickSave),
+        "R opens quick-save confirmation"
     );
-    assert!(
-        rig.engine.script_errors().is_empty(),
-        "{:?}",
-        rig.engine.script_errors()
-    );
+    rig.hold_and_release_slot(1, 3, 40);
+    assert_eq!(rig.overlay(), None, "B cancels quick-save confirmation");
+    rig.assert_healthy();
 }

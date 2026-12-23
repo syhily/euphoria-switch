@@ -238,14 +238,13 @@ for name in [
             missing.append(f"{name}:{ep}")
 
 qh = fnv1a(open(os.path.join(shader_dir, "quad.wgsl"), "rb").read())
-for m in (0, 1, 2):
-    for op in (0, 1):
-        stem = f"{qh}_src{m}_op{op}"
-        if not os.path.isfile(os.path.join(dxil_dir, f"{stem}.entries")):
-            missing.append(stem)
-        for ep in ("vs_main", "fs_main"):
-            if not os.path.isfile(os.path.join(dxil_dir, f"{stem}.{ep}.dxil")):
-                missing.append(f"{stem}:{ep}")
+for m in range(13):
+    stem = f"{qh}_src{m}"
+    if not os.path.isfile(os.path.join(dxil_dir, f"{stem}.entries")):
+        missing.append(stem)
+    for ep in ("vs_main", "fs_main"):
+        if not os.path.isfile(os.path.join(dxil_dir, f"{stem}.{ep}.dxil")):
+            missing.append(f"{stem}:{ep}")
 
 ex = (
     open(os.path.join(shader_dir, "exact_compose_head.wgsl"), "rb").read() + b"\n"
@@ -258,7 +257,7 @@ if not os.path.isfile(os.path.join(dxil_dir, f"{eh}.entries")) or not os.path.is
 
 if missing:
     raise SystemExit(f"offline DXIL coverage incomplete: {missing}")
-print(f"offline DXIL manifest verified (quad 6 combos + 10 base shaders + exact_compose)")
+print("offline DXIL manifest verified (quad 13 src modes + 10 base shaders + exact_compose)")
 PYEOF
         else
             rm -f "$DXIL_DIR"/*.dxil "$DXIL_DIR"/*.entries

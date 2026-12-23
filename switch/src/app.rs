@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::time::Duration;
 use std::time::Instant;
 
 use yu_engine::engine::Engine;
@@ -14,9 +15,12 @@ use crate::app_flow::FramePace;
 use crate::app_flow::LoopAction;
 use crate::audio::Audio;
 use crate::display::Display;
-use crate::gpu;
+use crate::fb_present::CursorKind;
+use crate::fb_present::CursorOverlayArgs;
+use crate::fb_present::FbPresenter;
+use crate::fb_present::OUT_HEIGHT;
+use crate::fb_present::OUT_WIDTH;
 use crate::host_fonts;
-use crate::presenter::GpuPresenter;
 
 fn migrate_legacy_saves(save: &yu_save::SystemSave) {
     match yu_save::migrate_missing_save_files(Path::new(SWITCH_SAVE_ROOT), Path::new(SWITCH_LEGACY_SAVE_ROOT)) {
@@ -29,24 +33,15 @@ fn migrate_legacy_saves(save: &yu_save::SystemSave) {
     }
 }
 
-fn create_switch_engine(
-    data_root: &Path,
-    save_root: &Path,
-    context: &yu_render::wgpu::GpuContext,
-) -> Result<Engine, String> {
+fn create_switch_engine(data_root: &Path, save_root: &Path) -> Result<Engine, String> {
     let config = yu_host::EngineFactoryConfig {
         font_bytes: host_fonts(),
         prefetch_mb: Some(64),
         asset_cache_mb: Some(128),
         yusub: crate::yusub_bytes(),
+        prefer_cpu: true,
     };
-    yu_host::create_engine_configured(
-        data_root,
-        save_root,
-        Some(context.clone()),
-        yu_engine::host_clock::local_now(),
-        &config,
-    )
+    yu_host::create_engine_configured(data_root, save_root, None, yu_engine::host_clock::local_now(), &config)
 }
 
 pub fn run() -> Result<(), String> {
@@ -69,12 +64,11 @@ pub fn run() -> Result<(), String> {
     } else {
         SWITCH_DATA_ROOT
     };
-    let mut display = Display::new(1024, 768)?;
-    log::info!("display and input initialized; opening GPU context");
-    let context = gpu::context()?;
-    let mut presenter = GpuPresenter::new(&context)?;
+    let mut display = Display::new(OUT_WIDTH, OUT_HEIGHT)?;
+    log::info!("display and input initialized; opening software framebuffer presenter");
+    let mut presenter = FbPresenter::new()?;
 
-    let mut engine = create_switch_engine(Path::new(data_root), Path::new(save_root), &context)?;
+    let mut engine = create_switch_engine(Path::new(data_root), Path::new(save_root))?;
     log::info!("engine created and entering main loop");
     let audio = Audio::new()?;
     engine.attach_audio(Box::new(audio));
@@ -99,7 +93,7 @@ pub fn run() -> Result<(), String> {
             LoopAction::Tick => {}
         }
 
-        engine.tick_realtime().map_err(|error| error.to_string())?;
+        let frame_out = engine.tick_realtime().map_err(|error| error.to_string())?;
         display.follow_engine_cursor(engine.cursor());
         let cursor = display.cursor_position();
         let visible = visibility.visible(
@@ -109,12 +103,43 @@ pub fn run() -> Result<(), String> {
             started.elapsed().as_millis() as u64,
         );
         let hand = yu_host::cursor::pointer_hand(engine.input_settings(), engine.last_frame(), cursor);
-        if let Err(error) = presenter.present(&context, &engine, cursor, hand, visible) {
-            log::warn!("present failed: {error}");
+        let overlay = visible.then(|| {
+            let base_h = if hand {
+                crate::cursor_overlay::SWITCH_HAND_BASE_HEIGHT
+            } else {
+                crate::cursor_overlay::SWITCH_ARROW_BASE_HEIGHT
+            };
+            let height_px = crate::cursor_overlay::pointer_height(OUT_HEIGHT, base_h);
+            let hotspot = if hand {
+                (crate::cursor_baked::HAND_HOTSPOT_X, crate::cursor_baked::HAND_HOTSPOT_Y)
+            } else {
+                (
+                    crate::cursor_baked::ARROW_HOTSPOT_X,
+                    crate::cursor_baked::ARROW_HOTSPOT_Y,
+                )
+            };
+            CursorOverlayArgs {
+                kind: if hand { CursorKind::Hand } else { CursorKind::Arrow },
+                x: cursor.0,
+                y: cursor.1,
+                height_px,
+                hotspot,
+            }
+        });
+        let mut presented_now = false;
+        if let Some(surface) = engine.last_surface.as_deref() {
+            match presenter.present(surface, overlay, frame_out.report.rendered) {
+                Ok(written) => presented_now = written,
+                Err(error) => log::warn!("present failed: {error}"),
+            }
         }
-        match app_loop.pace_after_present(presenter.requires_frame_pacing(), Instant::now()) {
-            FramePace::Sleep(duration) => std::thread::sleep(duration),
-            FramePace::Yield => std::thread::yield_now(),
+        if !presented_now {
+            std::thread::sleep(Duration::from_millis(4));
+        } else {
+            match app_loop.pace_after_present(false, Instant::now()) {
+                FramePace::Sleep(duration) => std::thread::sleep(duration),
+                FramePace::Yield => {}
+            }
         }
     }
     Ok(())

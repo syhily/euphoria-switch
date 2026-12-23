@@ -45,8 +45,6 @@ NSP_FILE="$DIST/euphoria-switch-${APP_VERSION}.nsp"
 
 mkdir -p "$DIST"
 
-cargo run --manifest-path "$ROOT/Cargo.toml" --locked --release --quiet -p yu-render --features backend-wgpu --bin shader-dksh-check -- \
-    "$SWITCH_DIR/shaders"
 
 unset YU_AOT_RS
 AOT=${EUPHORIA_AOT:-auto}
@@ -115,9 +113,7 @@ case "$BUNDLE" in
 esac
 
 ROMFS="$BUILD/romfs"
-mkdir -p "$ROMFS/licenses" "$ROMFS/shaders" "$ROMFS/game"
-cp "$SWITCH_DIR/shaders/manifest.tsv" "$ROMFS/shaders/manifest.tsv"
-cp "$SWITCH_DIR/shaders/"*.dksh "$ROMFS/shaders/"
+mkdir -p "$ROMFS/licenses" "$ROMFS/game"
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROMFS/licenses/"
 cp -a "$ROOT/licenses/." "$ROMFS/licenses/"
 

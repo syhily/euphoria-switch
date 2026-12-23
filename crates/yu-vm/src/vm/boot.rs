@@ -89,6 +89,13 @@ impl Vm {
             }
         }
 
+        let screen_label_map = crate::screen_state::build_screen_label_map(|name| {
+            tables
+                .boot
+                .labels
+                .get_bytes(name)
+                .map(|l| (u32::from(l.script_id), l.pc))
+        });
         let sys_count = tables.boot.sysvars.len() as u16;
         let screen = (tables.boot.config.width, tables.boot.config.height);
         let binding = InputBinding::from_sysvars(&tables.boot.sysvars);
@@ -164,6 +171,9 @@ impl Vm {
             tunnel: cfg.tunnel,
             translation: cfg.translation,
             menu_code: 0,
+            screen_state: crate::screen_state::ScreenState::default(),
+            screen_label_map,
+            last_screen_site: None,
             background_exec: true,
             screensaver_allowed: true,
             window_exec_max: 0,

@@ -1,3 +1,8 @@
+use std::time::Duration;
+use std::time::Instant;
+
+use yu_vm::screen_state::ScreenKind;
+
 #[derive(Clone, Copy)]
 pub struct YuEvent {
     pub kind: u8,
@@ -70,21 +75,21 @@ pub enum HostAction {
 }
 
 impl HostAction {
-    pub fn label(self) -> &'static [u8] {
+    pub fn button(self) -> &'static [u8] {
         match self {
-            Self::SaveMenu => b"ES.GAMEMAIN.BTN.SAVE.ON",
-            Self::LoadMenu => b"ES.GAMEMAIN.BTN.LOAD.ON",
-            Self::Config => b"ES.GAMEMAIN.BTN.MENU.ON",
-            Self::QuickSave => b"ES.GAMEMAIN.BTN.QSAVE.ON",
-            Self::QuickLoad => b"ES.GAMEMAIN.BTN.QLOAD.ON",
-            Self::CloseConfig => b"ES.CONFIG.BTN.BACK.ON",
+            Self::SaveMenu => b"ES.GAMEMAIN.BTN.SAVE",
+            Self::LoadMenu => b"ES.GAMEMAIN.BTN.LOAD",
+            Self::Config => b"ES.GAMEMAIN.BTN.MENU",
+            Self::QuickSave => b"ES.GAMEMAIN.BTN.QSAVE",
+            Self::QuickLoad => b"ES.GAMEMAIN.BTN.QLOAD",
+            Self::CloseConfig => b"ES.CONFIG.BTN.BACK",
         }
     }
 
-    pub fn title_label(self) -> &'static [u8] {
+    pub fn title_button(self) -> &'static [u8] {
         match self {
-            Self::Config => b"ES.TITLE.BTN.CONFIG.ON",
-            _ => self.label(),
+            Self::Config => b"ES.TITLE.BTN.CONFIG",
+            _ => self.button(),
         }
     }
 }
@@ -173,19 +178,60 @@ pub fn right_stick_x_direction(scroll_y: f32, stick_x: f32) -> i8 {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct UiFlags {
+    pub base_screen: Option<yu_vm::screen_state::ScreenKind>,
     pub config_visible: bool,
     pub quick_load_dialog: bool,
     pub quick_save_dialog: bool,
     pub prev_select_dialog: bool,
     pub help_visible: bool,
+    pub screen: Option<yu_vm::screen_state::ScreenKind>,
+}
+
+pub const SHORTCUT_DEBOUNCE: Duration = Duration::from_millis(250);
+
+#[derive(Debug)]
+pub struct ShortcutGate {
+    last: [Option<Instant>; 256],
+}
+
+impl Default for ShortcutGate {
+    fn default() -> Self {
+        Self {
+            last: std::array::from_fn(|_| None),
+        }
+    }
+}
+
+impl ShortcutGate {
+    pub fn allow(&mut self, code: u8, now: Instant) -> bool {
+        if !self.ready(code, now) {
+            return false;
+        }
+        self.record(code, now);
+        true
+    }
+
+    pub fn ready(&self, code: u8, now: Instant) -> bool {
+        match self.last[usize::from(code)] {
+            Some(prev) => now.saturating_duration_since(prev) >= SHORTCUT_DEBOUNCE,
+            None => true,
+        }
+    }
+
+    pub fn record(&mut self, code: u8, now: Instant) {
+        self.last[usize::from(code)] = Some(now);
+    }
+
+    pub fn reset(&mut self) {
+        self.last.fill(None);
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ButtonAction {
     SetInput(&'static str, bool),
     PulseInput(&'static str),
-    ActivateLabel(&'static [u8]),
-    ActivateTaskLabel { task: &'static str, label: &'static [u8] },
+    TriggerButton(&'static [u8]),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -214,18 +260,6 @@ impl ButtonOutcome {
     }
 }
 
-pub fn quick_load_confirm_label() -> &'static [u8] {
-    b"ES.QLOADCONF.BTN.YES.ON"
-}
-
-pub fn quick_save_confirm_label() -> &'static [u8] {
-    b"ES.QSAVE.BTN.YES.ON"
-}
-
-pub fn prev_select_confirm_label() -> &'static [u8] {
-    b"ES.PREVSELCONF.BTN.YES.ON"
-}
-
 pub fn button_actions(
     code: u8,
     pressed: bool,
@@ -234,19 +268,51 @@ pub fn button_actions(
     b_backspace: bool,
     title: bool,
 ) -> ButtonOutcome {
+    let active_screen = ui.screen.or(if ui.config_visible {
+        Some(ScreenKind::Config)
+    } else {
+        None
+    });
+    let base_title = if ui.base_screen.is_some() {
+        ui.base_screen == Some(ScreenKind::Title)
+    } else {
+        title
+    };
+
     if code == 2 {
         if pressed {
-            if ui.config_visible {
-                if cancel_pending {
-                    return ButtonOutcome::none(b_backspace);
+            if cancel_pending && active_screen.is_some() {
+                return ButtonOutcome::none(b_backspace);
+            }
+            match active_screen {
+                Some(ScreenKind::FontSelect) => {
+                    return ButtonOutcome::single(
+                        ButtonAction::TriggerButton(b"ES.CONFIGSELFONT.FONT.CLOSE"),
+                        b_backspace,
+                    );
                 }
-                return ButtonOutcome::single(
-                    ButtonAction::ActivateTaskLabel {
-                        task: config_task(title),
-                        label: HostAction::CloseConfig.label(),
-                    },
-                    b_backspace,
-                );
+                Some(ScreenKind::Config) => {
+                    return ButtonOutcome::single(ButtonAction::TriggerButton(b"ES.CONFIG.BTN.BACK"), b_backspace);
+                }
+                Some(ScreenKind::Menu) => {
+                    return ButtonOutcome::single(ButtonAction::TriggerButton(b"ES.MENU.BTN.BACK"), b_backspace);
+                }
+                Some(ScreenKind::Save) => {
+                    return ButtonOutcome::single(ButtonAction::TriggerButton(b"ES.SAVE.BTN.BACK"), b_backspace);
+                }
+                Some(ScreenKind::Load) => {
+                    return ButtonOutcome::single(ButtonAction::TriggerButton(b"ES.LOAD.BTN.BACK"), b_backspace);
+                }
+                Some(ScreenKind::QuickSave) => {
+                    return ButtonOutcome::single(ButtonAction::TriggerButton(b"ES.QSAVE.BTN.NO"), b_backspace);
+                }
+                Some(ScreenKind::QuickLoad) => {
+                    return ButtonOutcome::single(ButtonAction::SetInput("MOUSE_R", true), b_backspace);
+                }
+                Some(ScreenKind::PrevSelect) => {
+                    return ButtonOutcome::single(ButtonAction::TriggerButton(b"ES.PREVSELCONF.BTN.NO"), b_backspace);
+                }
+                _ => {}
             }
             let as_backspace = ui.help_visible;
             let key = if as_backspace { "KEY_BS" } else { "MOUSE_R" };
@@ -260,49 +326,43 @@ pub fn button_actions(
     }
 
     if pressed {
-        if ui.config_visible
-            && (code == 18 || code == CODE_QUICK_LOAD || code == CODE_PREV_SELECT || pulse_button_name(code).is_some())
-        {
+        if let Some(action) = host_action(code) {
+            if base_title && action != HostAction::Config {
+                return ButtonOutcome::none(b_backspace);
+            }
+            match action {
+                HostAction::QuickSave if active_screen == Some(ScreenKind::QuickSave) => {
+                    return ButtonOutcome::single(ButtonAction::TriggerButton(b"ES.QSAVE.BTN.YES"), b_backspace);
+                }
+                HostAction::QuickLoad if active_screen == Some(ScreenKind::QuickLoad) => {
+                    return ButtonOutcome::single(ButtonAction::TriggerButton(b"ES.QLOADCONF.BTN.YES"), b_backspace);
+                }
+                _ => {}
+            }
+            if active_screen.is_some() {
+                return ButtonOutcome::none(b_backspace);
+            }
+            let name = if action == HostAction::Config && base_title {
+                action.title_button()
+            } else {
+                action.button()
+            };
+            return ButtonOutcome::single(ButtonAction::TriggerButton(name), b_backspace);
+        }
+        if code == CODE_PREV_SELECT {
+            if active_screen == Some(ScreenKind::PrevSelect) {
+                return ButtonOutcome::single(ButtonAction::TriggerButton(b"ES.PREVSELCONF.BTN.YES"), b_backspace);
+            }
+            if active_screen.is_some() {
+                return ButtonOutcome::none(b_backspace);
+            }
+            return ButtonOutcome::single(ButtonAction::PulseInput("KEY_P"), b_backspace);
+        }
+        if active_screen.is_some() && pulse_button_name(code).is_some() {
             return ButtonOutcome::none(b_backspace);
         }
         if let Some(button) = pulse_button_name(code) {
             return ButtonOutcome::single(ButtonAction::PulseInput(button), b_backspace);
-        }
-        if code == CODE_PREV_SELECT {
-            let action = if ui.prev_select_dialog {
-                ButtonAction::ActivateLabel(prev_select_confirm_label())
-            } else {
-                ButtonAction::PulseInput("KEY_P")
-            };
-            return ButtonOutcome::single(action, b_backspace);
-        }
-        if let Some(action) = host_action(code) {
-            if title && action != HostAction::Config {
-                return ButtonOutcome::none(b_backspace);
-            }
-            let resolved = match action {
-                HostAction::QuickLoad if ui.quick_load_dialog => {
-                    return ButtonOutcome::single(ButtonAction::ActivateLabel(quick_load_confirm_label()), b_backspace);
-                }
-                HostAction::QuickSave if ui.quick_save_dialog => {
-                    return ButtonOutcome::single(ButtonAction::ActivateLabel(quick_save_confirm_label()), b_backspace);
-                }
-                _ => action,
-            };
-            let label = if resolved == HostAction::Config && title {
-                resolved.title_label()
-            } else {
-                resolved.label()
-            };
-            let task = if resolved == HostAction::Config {
-                config_task(title)
-            } else {
-                "es.IDBtnTask"
-            };
-            return ButtonOutcome::single(ButtonAction::ActivateTaskLabel { task, label }, b_backspace);
-        }
-        if code == CODE_QUICK_LOAD || code == CODE_PREV_SELECT {
-            return ButtonOutcome::none(b_backspace);
         }
         return multi_input(code, true, b_backspace);
     }
@@ -311,10 +371,6 @@ pub fn button_actions(
         return ButtonOutcome::none(b_backspace);
     }
     multi_input(code, false, b_backspace)
-}
-
-const fn config_task(title: bool) -> &'static str {
-    if title { "es.IDSubTask" } else { "es.IDBtnTask" }
 }
 
 fn multi_input(code: u8, pressed: bool, b_backspace: bool) -> ButtonOutcome {

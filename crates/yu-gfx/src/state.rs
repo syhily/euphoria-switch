@@ -81,26 +81,3 @@ fn copy_attributes(src: &Layer, dst: &mut Layer) {
     dst.param_status = src.param_status;
     dst.refresh_status();
 }
-
-fn mode_probe_log() -> &'static std::sync::Mutex<Vec<(String, i64)>> {
-    static LOG: std::sync::OnceLock<std::sync::Mutex<Vec<(String, i64)>>> = std::sync::OnceLock::new();
-    LOG.get_or_init(|| std::sync::Mutex::new(Vec::new()))
-}
-
-pub fn record_mode_probe(id: &[u8], mode: i64) {
-    if let Ok(mut guard) = mode_probe_log().lock()
-        && guard.len() < 500_000
-    {
-        guard.push((String::from_utf8_lossy(id).into_owned(), mode));
-    }
-}
-
-pub fn dump_mode_probe(path: &std::path::Path) {
-    if let Ok(guard) = mode_probe_log().lock() {
-        let mut out = String::new();
-        for (id, m) in guard.iter() {
-            out.push_str(&format!("{m}\t{id}\n"));
-        }
-        let _ = std::fs::write(path, out);
-    }
-}

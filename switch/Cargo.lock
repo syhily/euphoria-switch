@@ -294,21 +294,17 @@ dependencies = [
  "getrandom 0.3.4",
  "libc",
  "log",
- "naga",
  "parking_lot",
- "raw-window-handle",
  "rusty_png",
- "wgpu",
- "wgpu-hal",
- "wgpu-types",
  "yu-engine",
  "yu-format",
+ "yu-gfx",
  "yu-host",
  "yu-render",
  "yu-save",
- "yu-shader",
  "yu-sound",
  "yu-test-support",
+ "yu-vm",
 ]
 
 [[package]]

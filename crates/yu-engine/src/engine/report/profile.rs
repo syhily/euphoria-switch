@@ -30,6 +30,10 @@ impl Engine {
         })
     }
 
+    pub fn ui_screen_state(&self) -> Option<&yu_vm::screen_state::ScreenState> {
+        self.vm.as_ref().map(yu_vm::Vm::screen_state)
+    }
+
     pub fn call_task_at_label(&mut self, task: &str, label: &[u8]) -> Result<bool, yu_vm::VmError> {
         self.vm
             .as_mut()

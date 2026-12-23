@@ -24,7 +24,6 @@ use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
-use yu_gfx::Op;
 use yu_gfx::TextureRef;
 
 use crate::core::RenderReport;

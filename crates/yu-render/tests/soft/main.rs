@@ -9,6 +9,7 @@ mod imageop;
 mod mask_transition;
 mod merge_alpha;
 mod odd_surfaces;
+mod prefix_cache;
 mod raster;
 mod support;
 mod tone;

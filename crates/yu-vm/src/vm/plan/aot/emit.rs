@@ -9,9 +9,9 @@ use crate::vm::plan::aot::fragmented::emit_fragmented_loop;
 use crate::vm::plan::aot::is_fragmented_loop;
 use crate::vm::plan::aot::rows::row_run;
 
-pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
+pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement], label_pcs: &std::collections::BTreeSet<usize>) {
     if is_fragmented_loop(body) {
-        emit_fragmented_loop(out, id, pc, body);
+        emit_fragmented_loop(out, id, pc, body, label_pcs);
         return;
     }
     let _ = writeln!(
@@ -23,6 +23,9 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
     let mut window = 0..0;
     for (i, stmt) in body.iter().enumerate() {
         let here = pc + i;
+        if label_pcs.contains(&here) {
+            let _ = writeln!(out, "vm.note_screen_site({id},{here}u32);");
+        }
         if loop_body && matches!(stmt.sink, Sink::EndLoop) {
             out.push_str("}\n");
         }

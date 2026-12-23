@@ -116,66 +116,121 @@ pub fn draw_image(
         ))
     });
 
+    let row_len = (clip_x1 - clip_x0) as usize * 4;
+    let mut src_line = Vec::with_capacity(row_len);
+    let mut mask_line = Vec::with_capacity(if transition.is_some() { row_len } else { 0 });
+    let point_lookup = if transition.is_none() && filter == FilterMode::Point {
+        let cols: Vec<usize> = (clip_x0..clip_x1)
+            .map(|px| {
+                let dxf = if flip_x {
+                    x - (px as f64 + 0.5)
+                } else {
+                    (px as f64 + 0.5) - x
+                };
+                let sx = if direct {
+                    (dxf.max(0.0) as u32).min(image.width - 1)
+                } else if integral {
+                    let u = dxf.max(0.0) as u32;
+                    (((i64::from(u) * 2 + 1).saturating_mul(i64::from(image.width))) / (i64::from(dest_w_u) * 2)) as u32
+                } else {
+                    let raw = dxf * f64::from(image.width) / dest_width - 0.5;
+                    raw.round().clamp(0.0, (image.width - 1) as f64) as u32
+                };
+                (sx.min(image.width - 1) as usize) * 4
+            })
+            .collect();
+        let rows: Vec<usize> = (clip_y0..clip_y1)
+            .map(|py| {
+                let dyf = if flip_y {
+                    y - (py as f64 + 0.5)
+                } else {
+                    (py as f64 + 0.5) - y
+                };
+                let sy = if direct {
+                    (dyf.max(0.0) as u32).min(image.height - 1)
+                } else if integral {
+                    let u = dyf.max(0.0) as u32;
+                    (((i64::from(u) * 2 + 1).saturating_mul(i64::from(image.height))) / (i64::from(dest_h_u) * 2))
+                        as u32
+                } else {
+                    let raw = dyf * f64::from(image.height) / dest_height - 0.5;
+                    raw.round().clamp(0.0, (image.height - 1) as f64) as u32
+                };
+                (sy.min(image.height - 1) as usize) * image.width as usize * 4
+            })
+            .collect();
+        Some((cols, rows))
+    } else {
+        None
+    };
+
     for py in clip_y0..clip_y1 {
         let row_start = (py * i64::from(dst.width) + clip_x0) as usize * 4;
-        let row_len = (clip_x1 - clip_x0) as usize * 4;
         let dst_line = &mut dst.rgba[row_start..row_start + row_len];
-        let mut src_line = Vec::with_capacity(row_len);
-        let mut mask_line = Vec::with_capacity(row_len);
-        for px in clip_x0..clip_x1 {
-            let dxf = if flip_x {
-                x - (px as f64 + 0.5)
-            } else {
-                (px as f64 + 0.5) - x
-            };
-            let dyf = if flip_y {
-                y - (py as f64 + 0.5)
-            } else {
-                (py as f64 + 0.5) - y
-            };
-            let src = if direct {
-                let sx = (dxf.max(0.0) as u32).min(image.width - 1);
-                let sy = (dyf.max(0.0) as u32).min(image.height - 1);
-                image.pixel(sx, sy)
-            } else if integral {
-                sample(
-                    image,
-                    dxf.max(0.0) as u32,
-                    dyf.max(0.0) as u32,
-                    dest_w_u,
-                    dest_h_u,
-                    filter,
-                )
-            } else {
-                sample_subpixel(image, dxf, dyf, dest_width, dest_height, filter)
-            };
-            src_line.extend_from_slice(&src);
-
-            if let (Some(mask), Some(_)) = (&transition, &masked_stream) {
-                let mask_dxf = if mask.transform.flip_h { dest_width - dxf } else { dxf };
-                let mask_dyf = if mask.transform.flip_v { dest_height - dyf } else { dyf };
-                let mut mask_px = if integral && dest_w_u == mask.image.width && dest_h_u == mask.image.height {
-                    let mx = (mask_dxf.max(0.0) as u32).min(mask.image.width - 1);
-                    let my = (mask_dyf.max(0.0) as u32).min(mask.image.height - 1);
-                    mask.image.pixel(mx, my)
+        src_line.clear();
+        mask_line.clear();
+        if let Some((cols, rows)) = &point_lookup {
+            let row_off = rows[(py - clip_y0) as usize];
+            for &col_off in cols {
+                let i = row_off + col_off;
+                src_line.extend_from_slice(&image.rgba[i..i + 4]);
+            }
+        } else {
+            for px in clip_x0..clip_x1 {
+                let dxf = if flip_x {
+                    x - (px as f64 + 0.5)
+                } else {
+                    (px as f64 + 0.5) - x
+                };
+                let dyf = if flip_y {
+                    y - (py as f64 + 0.5)
+                } else {
+                    (py as f64 + 0.5) - y
+                };
+                let src = if direct {
+                    let sx = (dxf.max(0.0) as u32).min(image.width - 1);
+                    let sy = (dyf.max(0.0) as u32).min(image.height - 1);
+                    image.pixel(sx, sy)
                 } else if integral {
                     sample(
-                        mask.image,
-                        mask_dxf.max(0.0) as u32,
-                        mask_dyf.max(0.0) as u32,
+                        image,
+                        dxf.max(0.0) as u32,
+                        dyf.max(0.0) as u32,
                         dest_w_u,
                         dest_h_u,
                         filter,
                     )
                 } else {
-                    sample_subpixel(mask.image, mask_dxf, mask_dyf, dest_width, dest_height, filter)
+                    sample_subpixel(image, dxf, dyf, dest_width, dest_height, filter)
                 };
-                if mask.transform.reverse {
-                    for channel in mask_px.iter_mut().take(3) {
-                        *channel = 255 - *channel;
+                src_line.extend_from_slice(&src);
+
+                if let (Some(mask), Some(_)) = (&transition, &masked_stream) {
+                    let mask_dxf = if mask.transform.flip_h { dest_width - dxf } else { dxf };
+                    let mask_dyf = if mask.transform.flip_v { dest_height - dyf } else { dyf };
+                    let mut mask_px = if integral && dest_w_u == mask.image.width && dest_h_u == mask.image.height {
+                        let mx = (mask_dxf.max(0.0) as u32).min(mask.image.width - 1);
+                        let my = (mask_dyf.max(0.0) as u32).min(mask.image.height - 1);
+                        mask.image.pixel(mx, my)
+                    } else if integral {
+                        sample(
+                            mask.image,
+                            mask_dxf.max(0.0) as u32,
+                            mask_dyf.max(0.0) as u32,
+                            dest_w_u,
+                            dest_h_u,
+                            filter,
+                        )
+                    } else {
+                        sample_subpixel(mask.image, mask_dxf, mask_dyf, dest_width, dest_height, filter)
+                    };
+                    if mask.transform.reverse {
+                        for channel in mask_px.iter_mut().take(3) {
+                            *channel = 255 - *channel;
+                        }
                     }
+                    mask_line.extend_from_slice(&mask_px);
                 }
-                mask_line.extend_from_slice(&mask_px);
             }
         }
 
@@ -240,6 +295,8 @@ pub fn draw_direct_normal(dst: &mut Surface, image: ImageRef<'_>, params: Direct
             layer_a: i32::from(layer_a),
             build: yu_gfx::surface::kernels::KernelBuild::Game,
         });
+    let count = (clip_x1 - clip_x0) as usize * 4;
+    let mut src_line = Vec::with_capacity(if flip_x { count } else { 0 });
     for py in clip_y0..clip_y1 {
         let sy = if flip_y {
             image.height as i64 - 1 - (py - top)
@@ -247,10 +304,9 @@ pub fn draw_direct_normal(dst: &mut Surface, image: ImageRef<'_>, params: Direct
             py - top
         };
         let dst_index = ((py as usize * dst_stride) + clip_x0 as usize) * 4;
-        let count = (clip_x1 - clip_x0) as usize * 4;
         let dst_line = &mut dst.rgba[dst_index..dst_index + count];
         if flip_x {
-            let mut src_line = Vec::with_capacity(count);
+            src_line.clear();
             for px in clip_x0..clip_x1 {
                 let sx = image.width as i64 - 1 - (px - left);
                 let src_index = ((sy as usize * src_stride) + sx as usize) * 4;

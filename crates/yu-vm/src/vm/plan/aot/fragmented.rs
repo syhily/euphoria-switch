@@ -259,7 +259,13 @@ pub fn emit_fragmented_statement(
     val
 }
 
-pub(super) fn emit_fragmented_loop(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
+pub(super) fn emit_fragmented_loop(
+    out: &mut String,
+    id: u32,
+    pc: usize,
+    body: &[Statement],
+    _label_pcs: &std::collections::BTreeSet<usize>,
+) {
     let Some(Statement {
         sink: Sink::Loop(_), ..
     }) = body.first()

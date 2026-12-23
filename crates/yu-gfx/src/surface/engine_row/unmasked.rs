@@ -231,33 +231,38 @@ pub(super) fn k_normal_px_a_ge256_game(dst: &mut [u8], src: &[u8], ptr_off: usiz
     }
     let qwords = (rem >> 3).max(0) as usize;
     let tail = (rem & 7) as usize;
-    let mm5 = punpckldq(Mm::from_u32(0x00010001));
-    let mm6 = punpckldq(Mm::from_u32(0x01010101));
-    let mut mm3 = Mm::from_u64(*mm3_bits);
+    let mut mm3 = *mm3_bits;
     for q in 0..qwords {
         let p = pos + q * 8;
-        let mm4 = Mm::zero();
-        let mut mm1 = unpacklbw(Mm::from_u32(u32_le(&src[p..])), mm4);
-        let mut mm2 = pshufw(mm1, 0xff);
-        mm1 = psllq(mm1, 8);
-        mm2 = paddusw(mm2, mm5);
-        mm1 = pmulhuw(mm1, mm2);
-        mm3 = unpacklbw(mm3, Mm::from_u32(u32_le(&dst[p..])));
-        let mm7 = psubusw(mm6, mm2);
-        mm3 = pmulhuw(mm3, mm7);
-        mm1 = paddusb(mm1, mm3);
-        let mut m7 = unpacklbw(Mm::from_u32(u32_le(&src[p + 4..])), mm4);
-        let mut m2b = pshufw(m7, 0xff);
-        m7 = psllq(m7, 8);
-        m2b = paddusw(m2b, mm5);
-        m7 = pmulhuw(m7, m2b);
-        mm3 = unpacklbw(mm3, Mm::from_u32(u32_le(&dst[p + 4..])));
-        let m4b = psubusw(mm6, m2b);
-        mm3 = pmulhuw(mm3, m4b);
-        m7 = paddusb(m7, mm3);
-        dst[p..p + 8].copy_from_slice(&packuswb(mm1, m7).as_u64().to_le_bytes());
+        let mut b = [0u8; 8];
+        let sa0 = u32::from(src[p + 3]) + 1;
+        let wd0 = 257 - sa0;
+        let m30 = mm3 as u32;
+        let n0 = ((m30 & 0xff | (u32::from(dst[p]) << 8)) * wd0) >> 16;
+        let n1 = (((m30 >> 8) & 0xff | (u32::from(dst[p + 1]) << 8)) * wd0) >> 16;
+        let n2 = (((m30 >> 16) & 0xff | (u32::from(dst[p + 2]) << 8)) * wd0) >> 16;
+        let n3 = ((m30 >> 24 | (u32::from(dst[p + 3]) << 8)) * wd0) >> 16;
+        let mm3_next = u64::from(n0) | (u64::from(n1) << 16) | (u64::from(n2) << 32) | (u64::from(n3) << 48);
+        b[0] = (((u32::from(src[p]) * sa0) >> 8) + n0).min(255) as u8;
+        b[1] = (((u32::from(src[p + 1]) * sa0) >> 8) + n1).min(255) as u8;
+        b[2] = (((u32::from(src[p + 2]) * sa0) >> 8) + n2).min(255) as u8;
+        b[3] = (((u32::from(src[p + 3]) * sa0) >> 8) + n3).min(255) as u8;
+
+        let sa1 = u32::from(src[p + 7]) + 1;
+        let wd1 = 257 - sa1;
+        let m30_next = mm3_next as u32;
+        let n4 = ((m30_next & 0xff | (u32::from(dst[p + 4]) << 8)) * wd1) >> 16;
+        let n5 = (((m30_next >> 8) & 0xff | (u32::from(dst[p + 5]) << 8)) * wd1) >> 16;
+        let n6 = (((m30_next >> 16) & 0xff | (u32::from(dst[p + 6]) << 8)) * wd1) >> 16;
+        let n7 = ((m30_next >> 24 | (u32::from(dst[p + 7]) << 8)) * wd1) >> 16;
+        mm3 = u64::from(n4) | (u64::from(n5) << 16) | (u64::from(n6) << 32) | (u64::from(n7) << 48);
+        b[4] = (((u32::from(src[p + 4]) * sa1) >> 8) + n4).min(255) as u8;
+        b[5] = (((u32::from(src[p + 5]) * sa1) >> 8) + n5).min(255) as u8;
+        b[6] = (((u32::from(src[p + 6]) * sa1) >> 8) + n6).min(255) as u8;
+        b[7] = (((u32::from(src[p + 7]) * sa1) >> 8) + n7).min(255) as u8;
+        dst[p..p + 8].copy_from_slice(&b);
     }
-    *mm3_bits = mm3.as_u64();
+    *mm3_bits = mm3;
     if tail != 0 {
         let idx0 = pos + qwords * 8;
         let sa = i32::from(src[idx0 + 3]) + 1;

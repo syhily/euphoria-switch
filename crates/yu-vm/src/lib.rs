@@ -4,6 +4,7 @@ pub mod case_tables;
 pub mod dialog;
 pub mod image;
 pub mod rng;
+pub mod screen_state;
 pub mod sysvar;
 pub mod task;
 pub mod vm;

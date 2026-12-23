@@ -2,6 +2,8 @@ use std::time::Duration;
 use std::time::Instant;
 
 use yu_engine::engine::Engine;
+use yu_gfx::PassTarget;
+use yu_host::button::trigger_game_button;
 use yu_host::config_visible;
 use yu_host::cursor_sync::sync_cursor_state;
 use yu_host::input::adopt_engine_cursor;
@@ -14,6 +16,7 @@ use crate::horizon::pad::InputSnapshot;
 use crate::input::ButtonAction;
 use crate::input::CODE_ENTER;
 use crate::input::CODE_PREV_SELECT;
+use crate::input::ShortcutGate;
 use crate::input::UiFlags;
 use crate::input::YuEvent;
 use crate::input::button_actions;
@@ -41,6 +44,7 @@ pub struct DisplayFlow {
     touch: TouchSession,
     suspended: bool,
     b_as_backspace: bool,
+    shortcut_gate: ShortcutGate,
 }
 
 impl DisplayFlow {
@@ -65,6 +69,7 @@ impl DisplayFlow {
             touch: TouchSession::default(),
             suspended: false,
             b_as_backspace: false,
+            shortcut_gate: ShortcutGate::default(),
         }
     }
 
@@ -98,7 +103,7 @@ impl DisplayFlow {
         self.width = vp.width.max(1);
         self.height = vp.height.max(1);
 
-        if self.cancel_pending && !config_visible(engine) {
+        if self.cancel_pending && engine.ui_screen_state().is_none_or(|s| s.current().is_none()) {
             self.cancel_pending = false;
         }
         if snapshot.quit {
@@ -184,12 +189,19 @@ impl DisplayFlow {
     }
 
     fn handle_button(&mut self, code: u8, value: u8, engine: &mut Engine) {
+        let screen_state = engine.ui_screen_state();
+        let screen = screen_state.and_then(|s| s.current());
         let ui = UiFlags {
-            config_visible: config_visible(engine),
-            quick_load_dialog: visible_layer_contains(engine, b"ES.QLOADCONF.BTN.YES"),
-            quick_save_dialog: visible_layer_contains(engine, b"ES.QSAVE.BTN.YES"),
-            prev_select_dialog: visible_layer_contains(engine, b"ES.PREVSELCONF.BTN.YES"),
-            help_visible: visible_layer_contains(engine, b"HELP.BG"),
+            base_screen: screen_state.map(|s| s.base()),
+            config_visible: screen == Some(yu_vm::screen_state::ScreenKind::Config) || config_visible(engine),
+            quick_load_dialog: screen == Some(yu_vm::screen_state::ScreenKind::QuickLoad)
+                || screen_layer_contains(engine, b"ES.QLOADCONF.BTN.YES"),
+            quick_save_dialog: screen == Some(yu_vm::screen_state::ScreenKind::QuickSave)
+                || screen_layer_contains(engine, b"ES.QSAVE.BTN.YES"),
+            prev_select_dialog: screen == Some(yu_vm::screen_state::ScreenKind::PrevSelect)
+                || screen_layer_contains(engine, b"ES.PREVSELCONF.BTN.YES"),
+            help_visible: screen_layer_contains(engine, b"HELP.BG"),
+            screen,
         };
         let outcome = button_actions(
             code,
@@ -197,26 +209,42 @@ impl DisplayFlow {
             ui,
             self.cancel_pending,
             self.b_as_backspace,
-            engine.script_running("scenario_start.txt"),
+            screen_state.map_or_else(
+                || engine.script_running("scenario_start.txt"),
+                |s| s.base() == yu_vm::screen_state::ScreenKind::Title,
+            ),
         );
         self.b_as_backspace = outcome.b_backspace;
-        if value != 0 && code == 2 && ui.config_visible && !self.cancel_pending {
+        if value != 0 && code == 2 && screen.is_some() && !self.cancel_pending {
             self.cancel_pending = true;
         }
+        if screen.is_none() {
+            self.cancel_pending = false;
+        }
+        let has_open_trigger = outcome.iter().any(|action| {
+            matches!(
+                action,
+                ButtonAction::TriggerButton(label) if is_open_action_label(label)
+            )
+        });
+        if has_open_trigger && !self.shortcut_gate.ready(code, Instant::now()) {
+            return;
+        }
+        let mut recorded_open = false;
         for action in outcome.iter() {
             match action {
                 ButtonAction::SetInput(name, pressed) => engine.set_input(name, pressed),
                 ButtonAction::PulseInput(name) => engine.pulse_input(name),
-                ButtonAction::ActivateLabel(label) => match engine.call_task_at_label("es.IDBtnTask", label) {
-                    Ok(true) => {}
-                    Ok(false) => log::warn!("game action {label:?} ignored: task es.IDBtnTask is not running"),
-                    Err(error) => log::warn!("game action {label:?} failed: {error}"),
-                },
-                ButtonAction::ActivateTaskLabel { task, label } => match engine.call_task_at_label(task, label) {
-                    Ok(true) => {}
-                    Ok(false) => log::warn!("game action {label:?} ignored: task {task} is not running"),
-                    Err(error) => log::warn!("game action {label:?} on {task} failed: {error}"),
-                },
+                ButtonAction::TriggerButton(button) => {
+                    if trigger_game_button(engine, button) {
+                        if is_open_action_label(button) && !recorded_open {
+                            self.shortcut_gate.record(code, Instant::now());
+                            recorded_open = true;
+                        }
+                    } else {
+                        log::debug!("game button {} ignored", String::from_utf8_lossy(button));
+                    }
+                }
             }
         }
     }
@@ -266,11 +294,29 @@ impl DisplayFlow {
     }
 }
 
-fn visible_layer_contains(engine: &Engine, needle: &[u8]) -> bool {
+fn is_open_action_label(label: &[u8]) -> bool {
+    !label.ends_with(b".BACK") && !label.ends_with(b".CLOSE") && !label.ends_with(b".NO")
+}
+
+fn screen_layer_contains(engine: &Engine, needle: &[u8]) -> bool {
     engine.last_frame().is_some_and(|frame| {
-        frame.layers.iter().any(|layer| {
-            layer.visible && layer.alpha > 0 && layer.id.as_bytes().windows(needle.len()).any(|w| w == needle)
-        })
+        frame
+            .passes
+            .iter()
+            .filter(|pass| matches!(pass.target, PassTarget::Screen))
+            .flat_map(|pass| &pass.ops)
+            .any(|op| match op {
+                yu_gfx::Op::Layer(layer) => {
+                    layer.visible
+                        && layer.alpha > 0
+                        && layer.transform.x > -500.0
+                        && layer.transform.x < 4000.0
+                        && layer.transform.y > -500.0
+                        && layer.transform.y < 4000.0
+                        && layer.id.as_bytes().windows(needle.len()).any(|w| w == needle)
+                }
+                _ => false,
+            })
     })
 }
 

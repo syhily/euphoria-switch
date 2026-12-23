@@ -96,52 +96,24 @@ precondition, or behavior contract changes.
   script fatal errors and I/O failures return `Err(Failure)` rather than panicking.
 - `Engine` text and render state getters that borrow active VM or graphics state return `Option` and
   are `None` before boot or after shutdown.
+- `Engine::ui_screen_state() -> Option<&ScreenState>` returns the host-side screen state tracker from
+  `yu_vm::screen_state`. `ScreenState` observes script label positions (`ES.TITLE.LOOP`,
+  `ES.GAMEMAIN.LOOP`, modal `*.LOOP` labels, and `es.S.RETURN*`) on AOT block entry, `native_chain`,
+  non-AOT `step_one_fast`, and `call_task_at_label` landings; it never mutates script variables or frames.
+- `Vm::call_task_at_label(task, label)` returns `Ok(false)` without pushing a frame or modifying the task
+  when `st.frames.len() >= GOSUB_MAX_CALLS - 4`, so external host label calls cannot drive a task into the
+  `rt.nesting` fatal error. Missing labels still return `Err(VmError)`.
 
 ### `euphoria-switch` (`switch/`)
 
-- `deko3d::budget`:
-  - `PLACEHOLDER_MEM_FLAGS` always includes `DkMemBlockFlags_CpuUncached` (CPU-visible) plus
-    `DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image`; `memblock_has_cpu_access` tests for either CPU
-    access bit.
-  - `align_per_warp_scratch(bytes)` rounds up to 512-byte alignment and returns `None` on overflow or
-    values above `MAX_PER_WARP_SCRATCH_BYTES` (64 KiB, keeping the queue's local-memory footprint inside
-    deko3d's fixed 16 MiB `SetShaderLocalMemoryWindow` on Tegra X1).
-  - `select_queue_per_warp_scratch(&[u32])` returns at least `MIN_PER_WARP_SCRATCH_BYTES` (2048), falls
-    back to that minimum if the maximum requirement exceeds the cap, and is consumed by `CodeMemory::load`
-    via `scratch_within_budget(required, budget)`, which rejects any compute shader whose
-    `per_warp_scratch_sz` exceeds the queue budget (returning `Err(String)` that becomes
-    `PipelineError::Linkage` instead of reaching deko3d `ComputeQueue::bindShader`).
-  - `max_compute_scratch_in_dksh_files` ignores non-compute or unparsable entries and never returns less
-    than `MIN_PER_WARP_SCRATCH_BYTES`.
-- `deko3d::store`:
-  - `ShaderStore::new(dir)` trims trailing `/` from `dir`; `dir()` returns the normalized directory.
-  - `load(key)` caches parsed DKSH bytes in memory, validates `parse_dksh` and `program_cost` before
-    caching, rejects manifest filenames containing `/` or `\` or equal to `".."` (or empty keys/names),
-    and never caches transient I/O or parse failures, so a later call retries disk reads. A failed
-    or empty manifest read is not cached.
-  - `shader_root()` returns `EUPHORIA_SWITCH_SHADER_DIR` when set (non-Unicode or unset values fall
-    back to `romfs:/shaders`), used both by `open_plan_from_manifest_dir` and `ShaderStore::shared()`
-    (process-wide `OnceLock` bound on first use). In `Device::compile`, a missing key fails with
-    `PipelineError::Linkage` naming `store.dir()`'s `manifest.tsv` and key; a cached `DkShader` is
-    returned from `CodeMemory` before touching `ShaderStore`.
-- `deko3d::open_plan`:
-  - `build_open_plan(required_compute_scratch) -> Result<OpenPlan, String>` chooses
-    `queue_scratch_per_warp` via `select_queue_per_warp_scratch`, returning `Err` when
-    `scratch_within_budget(required_compute_scratch, selected)` is false. On success, `queue_flags` is
-    `Graphics | Compute | HighPrio` and `blocks` always lists six `OpenBlockSpec` entries in order
-    `Zeros`, `Code`, `Images`, `Samplers`, `Ubo`, `Placeholder` with the exact sizes and flags
-    consumed by `hal::Adapter::open` (placeholder uses `PLACEHOLDER_MEM_FLAGS`, including CPU access
-    and `Image` flags).
-  - `open_plan_from_manifest_dir(dir)` computes the scratch budget from `<dir>/manifest.tsv` via
-    `queue_scratch_budget_from_manifest_dir` (which clamps the manifest's maximum compute
-    `per_warp_scratch_sz` to `MAX_PER_WARP_SCRATCH_BYTES` so oversized bundled compute kernels do not
-    force an oversized queue local-memory allocation) and delegates to `build_open_plan`;
-    `default_romfs_open_plan()` calls it on `shader_root()`. Compute pipelines whose own
-    `per_warp_scratch_sz` exceeds the selected queue budget are still rejected by `CodeMemory::load`.
-  - `blocks_to_destroy_on_failure(&[Option<T>])` returns references to the present `Some` handles in
-    reverse slice order (for partial-allocation teardown, never duplicating handles);
-    `block_at(&plan, kind)` returns the matching `OpenBlockSpec` or `None` (only `None` for a kind
-    outside `OpenBlockKind`'s six variants).
+- `fb_present`:
+  - `letterbox_rect(out_w, out_h, game_w, game_h)` returns centered 4:3 fit bounds, returning all zeros
+    when any input dimension is zero.
+  - `blit_scene_and_cursor(buf, stride, out_w, out_h, surface, cursor)` writes opaque black pillarboxes
+    with alpha `255`, nearest-neighbor scales `surface` RGB into the letterbox rectangle, and alpha-blends
+    the optional cursor over that pixel buffer, clipping pixels outside the destination bounds. It is
+    called by `FbPresenter::present` inside libnx's linear framebuffer between `framebufferBegin` and
+    `framebufferEnd`.
 - `cursor_baked` and `cursor_overlay::cursor_upload_rows_in_bounds`:
   - `cursor_baked` re-exports the `OUT_DIR/pointer_meta.rs` constants (`ARROW_SRC_W`,
     `ARROW_SRC_H`, `ARROW_ROW_BYTES`, `ARROW_HOTSPOT_X`, `ARROW_HOTSPOT_Y` and `HAND_*` counterparts).
@@ -202,6 +174,11 @@ precondition, or behavior contract changes.
     `Sleep(next_frame - now)` if in the future, or resets `next_frame = now` and returns `Yield` when
     behind schedule (never accumulates negative sleep debt, and `pre_tick`'s resume path resets the deadline
     to the resume timestamp).
+- `yu-host::button::trigger_game_button(engine, button_name) -> bool` queues the game's own button slot
+  trigger/callback flags (`@0x512`/`@0x50b` of the enabled slot whose name matches `button_name`) so the
+  game's `SYSTEM` loop dispatches `.ON` on its own GOSUB frame; returns `false` if no matching selectable
+  button exists or the write fails. `SoftRenderer::set_prefix_cache_enabled(bool)` toggles screen-prefix
+  checkpoint reuse (enabled by default; output pixels are identical to full repaint).
 - `yu-devtools::unpack` (`yu-unpack`), `yu-export` removal, and `yu-translate` offline workflow:
   - `yu-export` and the entire CSV/`translate.json` offline text export module (`yu_devtools::export`)
     are removed; `yu-unpack` (`yu_devtools::unpack`) and its `output` helper live directly under
@@ -279,17 +256,10 @@ precondition, or behavior contract changes.
     moves even when the engine skips redrawing an unchanged scene frame; the deko3d `Surface` queue
     present signals a fence after each `dkQueuePresentImage` and waits on the previous frame's fence
     (one frame in flight) to bound GPU queue depth.
-  - `RenderTuning::exact_compute` (default `true`) controls the compute `exact_compose` scene compositor.
-    `create_engine_configured` sets it to `false` (and `text_gpu` to `false`) on Horizon so the Switch
-    runtime uses deko3d fragment quad passes and CPU text composition, and `true` on desktop. When `false`,
-    scene layers are planned as fragment quad passes and deferred frozen composites materialize on the
-    CPU via `FrozenAsset::pixels()`, and `ExactComposer` is not constructed. Quad blend pipelines are keyed
-    by `(BlendMode, pixel_alpha)` (`blend_state`/`src_mode` in `crates/yu-render/src/wgpu/pipelines.rs`):
-    `pixel_alpha` matches `SoftRenderer`'s `job67` weighting, `Subtract` approximates `max(src - dst, 0)`
-    via `max(src - (1 - w), 0)` blended with `(OneMinusDst, OneMinusSrcAlpha, Add)` (exact for white
-    highlight bars and preserving dst alpha), `Multiply`/`Screen`/`Exclusion` follow row-kernel linear
-    interpolation, and modes outside `engine_effective`'s eight fixed states fall back to `Normal` quad
-    blending instead of failing pipeline creation.
+  - `EngineFactoryConfig::prefer_cpu` (default `false`) selects `Backend::Soft` in
+    `create_engine_configured` and passes `gpu_context: None` so `WgpuRenderer` is not constructed.
+    Switch `app::run` sets `prefer_cpu: true` and presents `engine.last_surface` through `fb_present::FbPresenter`
+    (libnx linear `Framebuffer`) with the pointer alpha-blended directly into the framebuffer pixels.
 - `logger`: `FileLogger` (`log::Log` implementation, thread-safe via `Mutex<File>`) appends flushed lines
   `[LEVEL][target] message` to its file, creates parent directories on `create`, and respects its level
   filter. `init_default()` sets the global logger once and sets `LevelFilter::Off` if creation or

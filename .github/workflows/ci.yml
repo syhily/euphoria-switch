@@ -42,13 +42,9 @@ jobs:
           for feat in "" "backend-soft" "backend-wgpu" "backend-soft,backend-wgpu"; do
             cargo clippy -p yu-render --all-targets --locked --no-default-features --features "$feat" -- -D warnings
           done
-      - name: Precompiled shader manifest matches pipeline specs
-        run: |
-          cargo run --locked -p yu-render --features backend-wgpu --bin shader-dksh-check -- switch/shaders
-          cargo test --locked -p yu-render --features backend-wgpu --test shader_manifest
       - name: Test workspace (fast profile, deterministic seeds)
         run: cargo test --workspace --tests --profile fast --locked --no-fail-fast
-      - name: Lint and test Switch package on host (mock deko3d, Horizon pure logic, input E2E)
+      - name: Lint and test Switch package on host (Horizon pure logic, framebuffer blit, input E2E)
         run: |
           cargo clippy --manifest-path switch/Cargo.toml --locked --workspace --all-targets -- -D warnings
           cargo test --manifest-path switch/Cargo.toml --tests --locked --no-fail-fast

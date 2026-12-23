@@ -1,7 +1,7 @@
 use yu_engine::engine::Engine;
 
 use crate::display_flow::DisplayFlow;
-use crate::gpu::NxWindow;
+use crate::fb_present::window_size;
 use crate::horizon::InputDevices;
 
 pub struct Display {
@@ -36,6 +36,6 @@ impl Display {
 
     pub fn poll_events(&mut self, engine: &mut Engine) {
         let snapshot = self.input.poll();
-        self.flow.apply_snapshot(snapshot, NxWindow::size(), engine);
+        self.flow.apply_snapshot(snapshot, window_size(), engine);
     }
 }

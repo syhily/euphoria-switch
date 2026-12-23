@@ -35,6 +35,7 @@ impl Vm {
     pub fn tick_at(&mut self, now_ms: u32, timeline: &InputTimeline) -> ChainReport {
         let next_frame = self.scheduler.frame().wrapping_add(1);
         self.input.advance(next_frame, timeline);
+        self.note_screen_frame(next_frame);
         self.now_ms = now_ms;
         if let Some(host) = self.sound_host.as_mut() {
             host.advance(now_ms);
@@ -68,6 +69,7 @@ impl Vm {
     pub(super) fn step_one_fast(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
         let script_id = st.script_id;
         let pc = st.pc;
+        self.note_screen_site(script_id, pc);
         let entry = match self.op_at_fast(script_id, pc) {
             Some(op) => op,
             None => self.op_at(script_id, pc)?,

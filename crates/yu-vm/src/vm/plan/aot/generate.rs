@@ -154,8 +154,14 @@ impl Vm {
             );
         }
         code.push_str("];\n");
+        let label_sites = &self.screen_label_map;
         for (_, id, pc, body) in &selected {
-            emit(&mut code, *id, *pc, body);
+            let label_pcs: std::collections::BTreeSet<usize> = label_sites
+                .keys()
+                .filter(|(sid, _)| sid == id)
+                .map(|(_, lpc)| *lpc as usize)
+                .collect();
+            emit(&mut code, *id, *pc, body, &label_pcs);
         }
         let links = emit_links(&mut code, &selected, &control_ends, &return_sites, &call_targets);
         code.push_str("fn entries(id:u32)-> &'static [Entry<'static>] {match id {\n");

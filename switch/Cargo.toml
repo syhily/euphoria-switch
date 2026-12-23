@@ -18,19 +18,15 @@ path = "src/lib.rs"
 arrayvec = { workspace = true, default-features = false }
 libc = "0.2"
 log.workspace = true
-naga = { workspace = true, features = ["glsl-out"] }
 parking_lot.workspace = true
-raw-window-handle.workspace = true
-wgpu.workspace = true
-wgpu-hal = { workspace = true, default-features = false }
-wgpu-types = { workspace = true, default-features = false }
 yu-engine = { path = "../crates/yu-engine" }
 yu-format = { path = "../crates/yu-format" }
+yu-gfx = { path = "../crates/yu-gfx" }
 yu-host = { path = "../crates/yu-host" }
-yu-render = { path = "../crates/yu-render", features = ["backend-wgpu", "backend-soft"] }
+yu-render = { path = "../crates/yu-render", features = ["backend-soft"] }
 yu-save = { path = "../crates/yu-save" }
-yu-shader = { path = "../crates/yu-shader" }
 yu-sound = { path = "../crates/yu-sound" }
+yu-vm = { path = "../crates/yu-vm" }
 
 [target.'cfg(target_os = "horizon")'.dependencies]
 libc = "0.2"
@@ -58,12 +54,7 @@ license = "GPL-3.0-or-later"
 [workspace.dependencies]
 arrayvec = "0.7"
 log = { version = "0.4", features = ["std"] }
-naga = "31"
 parking_lot = "0.12"
-raw-window-handle = "0.6"
-wgpu = "31"
-wgpu-hal = "31"
-wgpu-types = "31"
 
 [patch.crates-io]
 libc = { git = "https://github.com/syhily/rust-libc", branch = "switch" }

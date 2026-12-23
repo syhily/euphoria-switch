@@ -21,6 +21,10 @@ impl UnmaskedRowStream {
 
     pub fn blend_row(&mut self, dst: &mut [u8], src: &[u8], dst_byte_offset: usize) {
         debug_assert_eq!(dst.len(), src.len());
+        if !self.params.job67 && self.params.mode_code == 0 && self.params.layer_a >= 256 {
+            dst.copy_from_slice(src);
+            return;
+        }
         crate::surface::engine_row::rgba_to_bgra_buf(src, &mut self.src_b);
         crate::surface::engine_row::swap_rb_in_place(dst);
         blend_unmasked_engine_row(&self.params, dst, &self.src_b, dst_byte_offset, &mut self.state);

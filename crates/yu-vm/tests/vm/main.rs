@@ -10,6 +10,7 @@ mod handlers;
 mod plan;
 mod plan_ops;
 mod scalar_forwarding;
+mod screen_and_host_call;
 mod shift_block;
 mod support;
 

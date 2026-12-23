@@ -51,6 +51,7 @@ fn default_fontinfo_name_matches_opposans() {
         prefetch_mb: Some(64),
         asset_cache_mb: Some(128),
         yusub: None,
+        prefer_cpu: false,
     };
     let mut engine = yu_host::create_engine_configured(
         &game,
