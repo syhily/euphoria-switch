@@ -2,9 +2,11 @@ mod ass;
 mod rasterizer;
 
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::path::Path;
 
 pub use ass::parse_ass;
+use ass::parse_ass_with_kind;
 pub use rasterizer::SubtitleRasterizer;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,6 +33,7 @@ impl SubtitleTrack {
 #[derive(Clone, Debug, Default)]
 pub struct SubtitleStore {
     pub tracks: BTreeMap<String, SubtitleTrack>,
+    pub voice_tracks: BTreeSet<String>,
 }
 
 impl SubtitleStore {
@@ -40,6 +43,7 @@ impl SubtitleStore {
         I: IntoIterator<Item = (&'a [u8], &'a [u8])>,
     {
         let mut tracks = BTreeMap::new();
+        let mut voice_tracks = BTreeSet::new();
         for (name, bytes) in files {
             let name = String::from_utf8_lossy(name);
             let stem = std::path::Path::new(name.as_ref())
@@ -48,9 +52,12 @@ impl SubtitleStore {
             if stem.is_empty() {
                 continue;
             }
-            if let Ok(track) = parse_ass(bytes)
+            if let Ok((track, is_voice)) = parse_ass_with_kind(bytes)
                 && !track.lines.is_empty()
             {
+                if is_voice {
+                    voice_tracks.insert(stem.clone());
+                }
                 tracks.insert(stem, track);
             }
         }
@@ -63,7 +70,7 @@ impl SubtitleStore {
                 tracks.len(),
                 tracks.keys().collect::<Vec<_>>()
             );
-            Some(Self { tracks })
+            Some(Self { tracks, voice_tracks })
         }
     }
 
@@ -71,6 +78,7 @@ impl SubtitleStore {
     pub fn load_dir(dir: &Path) -> Option<Self> {
         let entries = std::fs::read_dir(dir).ok()?;
         let mut tracks = BTreeMap::new();
+        let mut voice_tracks = BTreeSet::new();
         for entry in entries.filter_map(Result::ok) {
             let path = entry.path();
             if !path.is_file() {
@@ -93,15 +101,18 @@ impl SubtitleStore {
             let Ok(bytes) = std::fs::read(&path) else {
                 continue;
             };
-            let Ok(track) = parse_ass(&bytes) else {
+            let Ok((track, is_voice)) = parse_ass_with_kind(&bytes) else {
                 continue;
             };
             if track.lines.is_empty() {
                 continue;
             }
+            if is_voice {
+                voice_tracks.insert(stem.clone());
+            }
             tracks.insert(stem, track);
         }
-        (!tracks.is_empty()).then_some(Self { tracks })
+        (!tracks.is_empty()).then_some(Self { tracks, voice_tracks })
     }
 
     #[must_use]
@@ -119,6 +130,14 @@ impl SubtitleStore {
     #[must_use]
     pub fn track_for_key(&self, raw: &[u8]) -> Option<&SubtitleTrack> {
         let stem = normalize_stem(raw)?;
+        self.tracks.get(&stem)
+    }
+
+    pub fn voice_track_for_key(&self, raw: &[u8]) -> Option<&SubtitleTrack> {
+        let stem = normalize_stem(raw)?;
+        if !self.voice_tracks.contains(&stem) {
+            return None;
+        }
         self.tracks.get(&stem)
     }
 

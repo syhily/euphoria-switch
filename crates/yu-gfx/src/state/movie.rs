@@ -56,6 +56,7 @@ impl GfxState {
                 }),
             },
             texture: TextureRef::Asset(std::sync::Arc::from(overlay.asset.as_slice())),
+            alpha_aware: true,
             transform: crate::layer::Transform {
                 x: overlay.rect.x as f64,
                 y: overlay.rect.y as f64,

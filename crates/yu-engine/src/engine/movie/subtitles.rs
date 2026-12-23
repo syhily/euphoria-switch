@@ -15,24 +15,14 @@ impl Engine {
             return;
         }
 
-        let Some((file, clock_ms)) = self.pick_subtitle_track() else {
-            self.clear_subtitle_overlay();
-            return;
-        };
-        let hit = self
-            .subtitles
-            .as_ref()
-            .and_then(|store| store.track_for_key(&file))
-            .and_then(|track| track.line_at(clock_ms))
-            .map(|(index, line)| (index, line.text.clone()));
-        let Some((index, text)) = hit else {
+        let Some((key, index, text)) = self.pick_subtitle_line() else {
             self.clear_subtitle_overlay();
             return;
         };
         if self
             .subtitle_current
             .as_ref()
-            .is_some_and(|(key, idx)| *key == file && *idx == index)
+            .is_some_and(|(cur, idx)| *cur == key && *idx == index)
         {
             return;
         }
@@ -49,32 +39,33 @@ impl Engine {
             self.clear_subtitle_overlay();
             return;
         }
-        self.subtitle_current = Some((file, index));
+        self.subtitle_current = Some((key, index));
     }
 
-    pub(crate) fn pick_subtitle_track(&self) -> Option<(Vec<u8>, u64)> {
+    fn pick_subtitle_line(&self) -> Option<(Vec<u8>, usize, String)> {
         let store = self.subtitles.as_ref()?;
         let movie = self.vm.as_ref().map(|vm| vm.movie_state());
         if let Some(state) = movie
             && state.playing
             && let (Some(file), Some(clock)) = (state.file.as_deref(), self.last_movie_av_clock)
-            && store.track_for_key(file).is_some()
+            && let Some(track) = store.track_for_key(file)
+            && let Some((index, line)) = track.line_at(clock)
         {
-            return Some((file.to_vec(), clock));
+            return Some((file.to_vec(), index, line.text.clone()));
         }
         let sound = self.sound.as_ref()?.lock().ok()?;
         let mut candidates: Vec<(Vec<u8>, i64)> = sound
             .snapshot()
             .into_iter()
             .filter(|s| s.state.audible() && !s.paused && s.enabled)
-            .filter(|s| store.track_for_key(&s.file).is_some())
+            .filter(|s| store.voice_track_for_key(&s.file).is_some())
             .map(|s| (s.file, s.time_ms))
             .collect();
         candidates.sort();
-        candidates
-            .into_iter()
-            .next()
-            .map(|(file, time_ms)| (file, u64::try_from(time_ms).unwrap_or(0)))
+        let (file, time_ms) = candidates.into_iter().next()?;
+        let track = store.voice_track_for_key(&file)?;
+        let (index, line) = track.line_at(u64::try_from(time_ms).unwrap_or(0))?;
+        Some((file, index, line.text.clone()))
     }
 
     pub(crate) fn draw_subtitle(&mut self, text: &str) -> Result<(), String> {
@@ -91,10 +82,12 @@ impl Engine {
             .expect("already initialized above")
             .render(text);
 
-        let _ = self
-            .renderer
-            .textures_mut()
-            .insert_rgba(SUBTITLE_KEY, bitmap.width, bitmap.height, bitmap.rgba);
+        let _ = self.renderer.textures_mut().insert_rgba_with_alpha_channel(
+            SUBTITLE_KEY,
+            bitmap.width,
+            bitmap.height,
+            bitmap.rgba,
+        );
 
         let (win_w, win_h) = (i64::from(self.viewport.width), i64::from(self.viewport.height));
         let margin = ((60 * win_h) / 806).max(8);

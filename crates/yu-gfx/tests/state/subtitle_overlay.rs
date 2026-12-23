@@ -76,6 +76,22 @@ fn movie_frame_draws_subtitle_above_movie() {
 }
 
 #[test]
+fn subtitle_layer_uses_pixel_alpha() {
+    let mut state = state();
+    state.set_subtitle_overlay(Some(subtitle()));
+    let frame = state.frame();
+    let sub = frame
+        .layers
+        .iter()
+        .find(|l| l.id.display() == ":/SUBTITLE")
+        .expect("subtitle layer");
+    assert!(
+        sub.alpha_aware,
+        "subtitle overlay is an alpha-blended RGBA texture; alpha_aware=false copies transparent pixels as opaque black"
+    );
+}
+
+#[test]
 fn clearing_subtitle_removes_layer() {
     let mut state = state();
     state.set_subtitle_overlay(Some(subtitle()));

@@ -48,7 +48,7 @@ impl SubtitleRasterizer {
 
         let mut renderer = FontRenderer::new(source, CacheLimits::default());
         renderer.set_fallback(true);
-        if renderer.render_glyph('永', &style, StylePolicy::Strict).is_err() {
+        if renderer.render_glyph('永', &style, StylePolicy::Reference).is_err() {
             style.outline = None;
         }
         Ok(Self {
@@ -65,25 +65,38 @@ impl SubtitleRasterizer {
         let line_step = i32::from(self.line_gap);
 
         let mut placed: Vec<(std::sync::Arc<yu_font::GlyphImage>, i32, i32)> = Vec::new();
-        let mut max_width = 0i32;
+        let mut max_right = 0i32;
+        let mut min_left = i32::MAX;
+        let mut max_bottom = 0i32;
         for (index, line) in text.split('\n').enumerate() {
             let baseline = pad + i32::from(self.sy) + index as i32 * line_step;
-            let mut pen = pad;
+            let mut pen_x = pad;
             for ch in line.chars() {
-                let Ok(image) = self.renderer.render_glyph(ch, &self.style, StylePolicy::Strict) else {
+                let Ok(image) = self.renderer.render_glyph(ch, &self.style, StylePolicy::Reference) else {
+                    pen_x += i32::from(self.sy).max(8);
                     continue;
                 };
-                pen += image.advance / 256;
-                placed.push((std::sync::Arc::clone(&image), pen + image.left, baseline + image.top));
+                let gx = pen_x + image.left;
+                let gy = baseline + image.top;
+                min_left = min_left.min(gx);
+                max_right = max_right.max(gx + image.width as i32);
+                max_bottom = max_bottom.max(gy + image.height as i32);
+                placed.push((std::sync::Arc::clone(&image), gx, gy));
+                let step = ((image.advance as f32) / 256.0).round() as i32;
+                pen_x += step.max(0);
             }
-            max_width = max_width.max(pen + pad);
+            max_right = max_right.max(pen_x + pad);
+            min_left = min_left.min(pad);
         }
-        let width = max_width.max(1) as u32;
-        let height = (pad + i32::from(self.sy) + text.split('\n').count().saturating_sub(1) as i32 * line_step + pad)
-            .max(1) as u32;
+        let min_x = min_left.min(pad).min(0);
+        let shift_x = (pad - min_x).max(0);
+        let width = (max_right - min_x).max(1) as u32;
+        let baseline_bottom =
+            pad + i32::from(self.sy) + text.split('\n').count().saturating_sub(1) as i32 * line_step + pad;
+        let height = baseline_bottom.max(max_bottom + pad).max(1) as u32;
         let mut rgba = vec![0u8; width as usize * height as usize * 4];
         for (image, x, y) in placed {
-            blit_glyph(&mut rgba, width, height, &image, x, y);
+            blit_glyph(&mut rgba, width, height, &image, x + shift_x, y);
         }
         SubtitleBitmap { width, height, rgba }
     }

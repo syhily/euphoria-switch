@@ -54,9 +54,14 @@ pub(super) fn strip_ass_text(raw: &str) -> String {
 }
 
 pub fn parse_ass(bytes: &[u8]) -> Result<SubtitleTrack, String> {
+    parse_ass_with_kind(bytes).map(|(track, _)| track)
+}
+
+pub(super) fn parse_ass_with_kind(bytes: &[u8]) -> Result<(SubtitleTrack, bool), String> {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let text = String::from_utf8_lossy(bytes);
     let mut in_events = false;
+    let mut is_voice = false;
     let mut columns: Vec<&str> = Vec::new();
     let mut lines = Vec::new();
     for raw in text.lines() {
@@ -68,6 +73,9 @@ pub fn parse_ass(bytes: &[u8]) -> Result<SubtitleTrack, String> {
             in_events = line.eq_ignore_ascii_case("[events]");
             columns.clear();
             continue;
+        }
+        if !in_events && let Some(audio) = strip_key(line, "Audio File") {
+            is_voice = is_audio_only_path(audio);
         }
         if !in_events {
             continue;
@@ -105,7 +113,16 @@ pub fn parse_ass(bytes: &[u8]) -> Result<SubtitleTrack, String> {
         });
     }
     lines.sort_unstable_by_key(|line| (line.start_ms, line.end_ms));
-    Ok(SubtitleTrack { lines })
+    Ok((SubtitleTrack { lines }, is_voice))
+}
+
+fn is_audio_only_path(raw: &str) -> bool {
+    let name = raw.trim().to_ascii_lowercase();
+    let name = name.rsplit(['/', '\\']).next().unwrap_or(&name);
+    let Some((_, ext)) = name.rsplit_once('.') else {
+        return false;
+    };
+    matches!(ext, "ogg" | "opus" | "wav" | "mp3" | "flac" | "m4a")
 }
 
 fn strip_key<'a>(line: &'a str, key: &str) -> Option<&'a str> {
