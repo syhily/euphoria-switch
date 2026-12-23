@@ -19,10 +19,11 @@ Prerequisites: `rustup` (installs `nightly-2026-11-25` and the `x86_64-pc-window
 
 Outputs under `dist/windows/`:
 
-- `Euphoria/Euphoria HD.exe` (x86_64) or `Euphoria-arm64/Euphoria HD.exe` (arm64) — 64-bit Windows GUI executable
-- `Euphoria/licenses/` or `Euphoria-arm64/licenses/` — license files
-- `Euphoria-2.0.0-Windows-x86_64.zip` or `Euphoria-2.0.0-Windows-arm64.zip` — distributable archive
-  containing `Euphoria HD.exe` and `licenses/`
+- `Euphoria.HD-Windows-x86_64/Euphoria HD.exe` (x86_64) or `Euphoria.HD-Windows-arm64/Euphoria HD.exe` (arm64) — 64-bit
+  Windows GUI executable
+- `Euphoria.HD-Windows-x86_64/licenses/` or `Euphoria.HD-Windows-arm64/licenses/` — license files
+- `Euphoria.HD-2.1.0-Windows-x86_64.zip` or `Euphoria.HD-2.1.0-Windows-arm64.zip` — distributable archive containing
+  `Euphoria HD.exe` (PE version info: `CompanyName` `CLOCKUP`, `ProductName` `Euphoria HD`, version `2.1.0`) and `licenses/`
 
 The arm64 build targets `aarch64-pc-windows-gnullvm` via `zig cc -target aarch64-windows-gnu`, embeds the
 ARM64 `dxcompiler.dll` and `dxil.dll` from Microsoft's official DXC release (native ARM64 processes cannot

@@ -11,10 +11,24 @@
 | `./tools/build/review.sh` | Builds `yu-translate` into `target/fast/` when stale and runs `yu-translate review` (localization review). |
 
 `build-windows.sh` accepts `--arch x86_64` (default, `x86_64-pc-windows-gnu` with zig/lld) or `--arch arm64`
-(`aarch64-pc-windows-gnullvm` with zig/lld). The arm64 package is written to
-`dist/windows/Euphoria-arm64/` and `dist/windows/Euphoria-<version>-Windows-arm64.zip`, bundles the
-ARM64 `dxcompiler.dll` / `dxil.dll` from the official Microsoft DirectXShaderCompiler release, and reuses
-the same precompiled DXIL shader modules as x86_64.
+(`aarch64-pc-windows-gnullvm` with zig/lld). The arm64 package is staged in `dist/windows/Euphoria.HD-Windows-arm64/`
+and archived as `dist/windows/Euphoria.HD-<version>-Windows-arm64.zip` (`x86_64` uses `Euphoria.HD-Windows-x86_64/` and
+`Euphoria.HD-<version>-Windows-x86_64.zip`). Each zip contains `Euphoria HD.exe` (with PE version info: `CompanyName`
+`CLOCKUP`, `ProductName`/`FileDescription` `Euphoria HD`, `FileVersion`/`ProductVersion` `<version>`) and `licenses/`.
+It bundles the ARM64 `dxcompiler.dll` / `dxil.dll` from the official Microsoft DirectXShaderCompiler release, and
+reuses the same precompiled DXIL shader modules as x86_64.
+
+Final packages follow `Euphoria.HD-<version>-<platform>` (game-bundled where supported) and
+`Euphoria.HD-<version>-<platform>-headless` (game data not bundled):
+
+| Platform | Variant | Artifact (`dist/<platform>/`) | Notes |
+| --- | --- | --- | --- |
+| Switch | full | `switch/Euphoria.HD-<version>-Switch.nsp` | `EUPHORIA_BUNDLE_GAME=1` |
+| Switch | headless | `switch/Euphoria.HD-<version>-Switch-headless.nsp` | `EUPHORIA_BUNDLE_GAME=0` |
+| Windows x86_64 | runtime zip | `windows/Euphoria.HD-<version>-Windows-x86_64.zip` | Contains `Euphoria HD.exe` + `licenses/` |
+| Windows arm64 | runtime zip | `windows/Euphoria.HD-<version>-Windows-arm64.zip` | Contains `Euphoria HD.exe` + `licenses/` |
+| macOS Universal | full | `macos/Euphoria.HD-<version>-macOS-universal.dmg` | Contains `Euphoria HD.app` with `game/` |
+| macOS Universal | headless | `macos/Euphoria.HD-<version>-macOS-universal-headless.dmg` | Contains `Euphoria HD.app` without `game/` |
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -27,10 +41,12 @@ compiles `localization/translate/` directly to `.yusub` (embedded via `YU_YUSUB`
 `YUSUB_Z` by `macos/build.rs` and `windows/build.rs`). Switch and desktop hosts load no `translate.json` from
 RomFS, SD card, or embedded bytes.
 
-Output: `dist/switch/euphoria-switch-<version>.nsp` (for example
-`dist/switch/euphoria-switch-2.0.0.nsp`) and `dist/switch/euphoria-switch.nacp`. The shared release
-version lives in `tools/build/version.sh` (`APP_VERSION`), sourced by all three platform build scripts
-(`build-switch.sh`, `build-macos.sh`, `build-windows.sh`).
+Switch output: `dist/switch/Euphoria.HD-<version>-Switch.nsp` with `EUPHORIA_BUNDLE_GAME=1` or
+`dist/switch/Euphoria.HD-<version>-Switch-headless.nsp` with `EUPHORIA_BUNDLE_GAME=0` (for example
+`dist/switch/Euphoria.HD-2.1.0-Switch-headless.nsp`), plus `dist/switch/euphoria-switch.nacp`. The shared release
+version is `[workspace.package] version` in the root `Cargo.toml`, read by `tools/build/version.sh` (`APP_VERSION`)
+and sourced by all three platform build scripts (`build-switch.sh`, `build-macos.sh`, `build-windows.sh`), so package
+names, NACP/PE/plist versions, and the Rust `CARGO_PKG_VERSION` all stay in sync.
 
 For a program-only Switch build (`EUPHORIA_BUNDLE_GAME=0`), copy `game/` to
 `sdmc:/switch/euphoria/game/` on the SD card.
@@ -39,11 +55,17 @@ For a program-only Switch build (`EUPHORIA_BUNDLE_GAME=0`), copy `game/` to
 
 `./tools/build/build-macos.sh` compiles the Universal (`x86_64` + `arm64`) binary once and writes under `dist/macos/`:
 
-- `Euphoria HD-<version>-macOS-universal-headless.dmg`: program-only image with no `Contents/Resources/game` directory.
+- `Euphoria.HD-<version>-macOS-universal-headless.dmg`: program-only image with no `Contents/Resources/game` directory.
   On first launch it prompts with an `NSAlert` and opens `NSOpenPanel` for the original game folder, then remembers the
   validated path in `~/Library/Application Support/Euphoria HD/game_dir.txt` (override anytime with `--data <dir>` or
   `EUPHORIA_DATA_DIR`).
-- `Euphoria HD-<version>-macOS-universal.dmg`: full image bundling `game/pac` plus `game/yscfg.dat` and `game/yssfs.dat`.
+- `Euphoria.HD-<version>-macOS-universal.dmg`: full image bundling `game/pac` plus `game/yscfg.dat` and
+  `game/yssfs.dat`.
+
+Both images contain `Euphoria HD.app` with executable `Contents/MacOS/Euphoria HD` and `Info.plist` `CFBundleName` /
+`CFBundleDisplayName` `Euphoria HD`, `CFBundleShortVersionString` / `CFBundleVersion` `<version>`, and
+`NSHumanReadableCopyright` `Copyright © CLOCKUP`. Windows packages likewise contain `Euphoria HD.exe` (staging
+directories `dist/windows/Euphoria.HD-Windows-x86_64/` and `dist/windows/Euphoria.HD-Windows-arm64/`).
 
 `EUPHORIA_MACOS_BUNDLE_GAME` defaults to `1` (`0` skips the full image, `auto` builds it when `game/pac` exists); the
 headless image is built in every case. `EUPHORIA_MACOS_DMG=0` skips DMG creation, `EUPHORIA_MACOS_AOT=0|1|auto` controls
@@ -125,15 +147,16 @@ the linker command line — integration tests reference `euphoria_switch` symbol
    - Inside the container, `build-switch.sh` computes the Switch NPDM `Version` bitfield
      `(major << 26) | (minor << 20) | patch << 16` from `APP_VERSION` and writes a staged copy to
      `target/nsp/application.json` without modifying `switch/application.json` in the repository.
-   - `nacptool` writes `dist/switch/euphoria-switch.nacp` (title `euphoria HD`, author `CLOCKUP`,
-     version `APP_VERSION` such as `2.0.0`, title ID `05E0F0A100000000`).
+   - `nacptool` writes `dist/switch/euphoria-switch.nacp` (title `Euphoria HD`, author `CLOCKUP`,
+     version `APP_VERSION` such as `2.1.0`, title ID `05E0F0A100000000`).
    - `elf2nso` and `npdmtool` populate `exefs/`; `localization/icon.jpg` becomes the control icon.
    - RomFS staging: `LICENSE`/`NOTICE`/`licenses/` → `licenses/` (no `.dksh` shaders are staged),
      `localization/assets/` → `game/resources/`, `localization/subtitles/` → `game/subtitles/`.
      With `EUPHORIA_BUNDLE_GAME=1`, `game/pac/` (excluding `.DS_Store` and `*.bak`) and
      `game/yscfg.dat`/`game/yssfs.dat` (if present) go to `game/`. Bundling requires `game/pac/` to exist.
    - `hacbrewpack` assembles the NSP under `target/nsp/out/` and `build-switch.sh` moves it to
-     `dist/switch/euphoria-switch-${APP_VERSION}.nsp`.
+     `dist/switch/Euphoria.HD-${APP_VERSION}-Switch.nsp` (`EUPHORIA_BUNDLE_GAME=1`) or
+     `dist/switch/Euphoria.HD-${APP_VERSION}-Switch-headless.nsp` (`EUPHORIA_BUNDLE_GAME=0`).
 
 ## Software rendering and presentation (CPU Soft + libnx framebuffer)
 

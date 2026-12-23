@@ -197,8 +197,8 @@ case "$DMG" in
     *) die "EUPHORIA_MACOS_DMG must be 0 or 1" ;;
 esac
 
-FULL_DMG_OUT="$DIST_DIR/${APP_NAME}-${VERSION}-macOS-universal.dmg"
-HEADLESS_DMG_OUT="$DIST_DIR/${APP_NAME}-${VERSION}-macOS-universal-headless.dmg"
+FULL_DMG_OUT="$DIST_DIR/Euphoria.HD-${VERSION}-macOS-universal.dmg"
+HEADLESS_DMG_OUT="$DIST_DIR/Euphoria.HD-${VERSION}-macOS-universal-headless.dmg"
 
 create_dmg() {
     local volname="$1"
@@ -218,7 +218,9 @@ create_dmg() {
 
 log "assembling ${APP_DIR} (headless layout without game/)"
 rm -rf "$APP_DIR" "$DIST_DIR/Euphoria.app"
-rm -f "$DIST_DIR/Euphoria-${VERSION}-macOS-universal.zip" "$DIST_DIR/Euphoria HD-${VERSION}-macOS-universal.zip" "$FULL_DMG_OUT" "$HEADLESS_DMG_OUT"
+rm -f "$DIST_DIR/Euphoria-${VERSION}-macOS-universal.zip" "$DIST_DIR/Euphoria HD-${VERSION}-macOS-universal.zip" \
+    "$DIST_DIR/${APP_NAME}-${VERSION}-macOS-universal.dmg" "$DIST_DIR/${APP_NAME}-${VERSION}-macOS-universal-headless.dmg" \
+    "$FULL_DMG_OUT" "$HEADLESS_DMG_OUT"
 mkdir -p "$CONTENTS_DIR/MacOS" "$RESOURCES_DIR/licenses"
 cp "$UNIVERSAL_BIN" "$CONTENTS_DIR/MacOS/$EXECUTABLE"
 chmod 755 "$CONTENTS_DIR/MacOS/$EXECUTABLE"
@@ -286,6 +288,8 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
     <string>${VERSION}</string>
     <key>CFBundleVersion</key>
     <string>${VERSION}</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © CLOCKUP</string>
     <key>LSMinimumSystemVersion</key>
     <string>${MIN_MACOS}</string>
     <key>NSHighResolutionCapable</key>

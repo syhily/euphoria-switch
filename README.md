@@ -41,11 +41,12 @@ and Horizon system saves.</p>
    SWITCH_KEYSET="$PWD/prod.keys" EUPHORIA_BUNDLE_GAME=1 ./tools/build/build-switch.sh
    ```
 
-3. Grab `dist/switch/euphoria-switch-2.0.0.nsp` (version comes from `tools/build/version.sh`) and install it
-   on your Switch with a homebrew installer, then launch it from the HOME Menu.
+3. Grab `dist/switch/Euphoria.HD-2.1.0-Switch.nsp` (version comes from `[workspace.package] version` in `Cargo.toml`)
+   and install it on your Switch with a homebrew installer, then launch it from the HOME Menu.
 
-`EUPHORIA_BUNDLE_GAME=1` embeds the game data in the NSP. Set it to `0` for a smaller program-only NSP; in that case
-copy `game/` to `sdmc:/switch/euphoria/game/` on your SD card.
+`EUPHORIA_BUNDLE_GAME=1` embeds the game data in the NSP (`Euphoria.HD-<version>-Switch.nsp`). Set it to `0` for a
+smaller program-only NSP named `Euphoria.HD-<version>-Switch-headless.nsp`; in that case copy `game/` to
+`sdmc:/switch/euphoria/game/` on your SD card.
 
 > No prebuilt NSP is committed to this repository. See [Releases](https://github.com/syhily/euphoria-switch/releases)
 for published builds and [docs/BUILD.md](docs/BUILD.md) for the full build and packaging flow.

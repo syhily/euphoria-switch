@@ -46,9 +46,8 @@ def build_group_icon(entries):
 
 def ver_node(key, value, value_len, w_type, children):
     key_bytes = key.encode("utf-16-le") + b"\x00\x00"
-    body = bytearray(key_bytes)
-    pad4(body)
-    out = bytearray(struct.pack("<HHH", 0, value_len, w_type)) + body
+    out = bytearray(struct.pack("<HHH", 0, value_len, w_type) + key_bytes)
+    pad4(out)
     if value:
         out.extend(value)
     pad4(out)
@@ -94,18 +93,19 @@ def build_version_info(version):
         1,
         [
             ver_node(
-                "080404B0",
+                "040904B0",
                 b"",
                 0,
                 1,
                 [
-                    ver_string("CompanyName", "syhily"),
+                    ver_string("CompanyName", "CLOCKUP"),
                     ver_string("FileDescription", "Euphoria HD"),
-                    ver_string("FileVersion", f"{version}.0"),
+                    ver_string("FileVersion", version),
                     ver_string("InternalName", "Euphoria HD"),
+                    ver_string("LegalCopyright", "Copyright © CLOCKUP"),
                     ver_string("OriginalFilename", "Euphoria HD.exe"),
                     ver_string("ProductName", "Euphoria HD"),
-                    ver_string("ProductVersion", f"{version}.0"),
+                    ver_string("ProductVersion", version),
                 ],
             )
         ],
@@ -115,7 +115,7 @@ def build_version_info(version):
         b"",
         0,
         1,
-        [ver_node("Translation", struct.pack("<HH", 0x0804, 1200), 4, 0, [])],
+        [ver_node("Translation", struct.pack("<HH", 0x0409, 1200), 4, 0, [])],
     )
     return ver_node("VS_VERSION_INFO", fixed, len(fixed), 0, [info, var])
 

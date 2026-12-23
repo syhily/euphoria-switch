@@ -287,7 +287,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "euphoria-windows"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "cc",
  "flate2",
@@ -1797,11 +1797,11 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "yu-diag"
-version = "2.0.0"
+version = "2.1.0"
 
 [[package]]
 name = "yu-engine"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "log",
  "sha2",
@@ -1822,7 +1822,7 @@ dependencies = [
 
 [[package]]
 name = "yu-font"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "encoding_rs",
  "fontdb",
@@ -1834,7 +1834,7 @@ dependencies = [
 
 [[package]]
 name = "yu-format"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "encoding_rs",
  "flate2",
@@ -1843,7 +1843,7 @@ dependencies = [
 
 [[package]]
 name = "yu-gfx"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "rustc-hash 2.1.5",
  "smallvec",
@@ -1854,7 +1854,7 @@ dependencies = [
 
 [[package]]
 name = "yu-host"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "log",
  "yu-engine",
@@ -1867,7 +1867,7 @@ dependencies = [
 
 [[package]]
 name = "yu-model"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "rustc-hash 2.1.5",
  "sha2",
@@ -1878,7 +1878,7 @@ dependencies = [
 
 [[package]]
 name = "yu-render"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "bytemuck",
  "image",
@@ -1898,7 +1898,7 @@ dependencies = [
 
 [[package]]
 name = "yu-save"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "yu-diag",
  "yu-format",
@@ -1907,7 +1907,7 @@ dependencies = [
 
 [[package]]
 name = "yu-shader"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "naga",
  "sha2",
@@ -1916,7 +1916,7 @@ dependencies = [
 
 [[package]]
 name = "yu-sound"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "hound",
  "lewton",
@@ -1928,7 +1928,7 @@ dependencies = [
 
 [[package]]
 name = "yu-test-support"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "yu-format",
  "yu-model",
@@ -1937,7 +1937,7 @@ dependencies = [
 
 [[package]]
 name = "yu-vfs"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "flate2",
  "libc",
@@ -1948,7 +1948,7 @@ dependencies = [
 
 [[package]]
 name = "yu-vm"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "rustc-hash 2.1.5",
  "smallvec",

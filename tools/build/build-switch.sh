@@ -9,6 +9,18 @@ source "$SCRIPT_DIR/version.sh"
 log() { printf '[build-switch] %s\n' "$*"; }
 die() { printf '[build-switch] error: %s\n' "$*" >&2; exit 1; }
 
+resolve_bundle() {
+    local bundle=${EUPHORIA_BUNDLE_GAME:-auto}
+    case "$bundle" in
+        auto) if [[ -d "$ROOT/game/pac" ]]; then bundle=1; else bundle=0; fi ;;
+        0|1) ;;
+        *) die "EUPHORIA_BUNDLE_GAME must be auto, 0, or 1." ;;
+    esac
+    printf '%s' "$bundle"
+}
+
+BUNDLE=$(resolve_bundle)
+
 if [[ "${1:-}" != "--in-container" ]]; then
     KEYSET=${SWITCH_KEYSET:-"$ROOT/prod.keys"}
     if [[ ! -r "$KEYSET" ]]; then
@@ -19,7 +31,7 @@ if [[ "${1:-}" != "--in-container" ]]; then
     docker run --rm --user "$(id -u):$(id -g)" \
         -e CARGO_HOME=/work/target/cargo-home \
         -e SWITCH_KEYSET=/run/euphoria-switch/prod.keys \
-        -e "EUPHORIA_BUNDLE_GAME=${EUPHORIA_BUNDLE_GAME:-auto}" \
+        -e "EUPHORIA_BUNDLE_GAME=$BUNDLE" \
         -e "EUPHORIA_AOT=${EUPHORIA_AOT:-auto}" \
         -v "$KEYSET:/run/euphoria-switch/prod.keys:ro" \
         -v "$ROOT:/work" \
@@ -41,7 +53,11 @@ ELF="$ROOT/target/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf"
 TOOLS=${DEVKITPRO:-/opt/devkitpro}/tools/bin
 TITLE_ID=05E0F0A100000000
 NACPP_FILE="$DIST/euphoria-switch.nacp"
-NSP_FILE="$DIST/euphoria-switch-${APP_VERSION}.nsp"
+if [[ "$BUNDLE" = "1" ]]; then
+    NSP_FILE="$DIST/Euphoria.HD-${APP_VERSION}-Switch.nsp"
+else
+    NSP_FILE="$DIST/Euphoria.HD-${APP_VERSION}-Switch-headless.nsp"
+fi
 
 mkdir -p "$DIST"
 
@@ -73,7 +89,7 @@ fi
 cargo build --manifest-path "$SWITCH_DIR/Cargo.toml" --locked -p euphoria-switch --bin euphoria-switch --release $BUILD_STD "$@"
 unset YU_AOT_RS
 unset YU_YUSUB
-"$TOOLS/nacptool" --create "euphoria HD" "CLOCKUP" "$APP_VERSION" "$NACPP_FILE" --titleid="$TITLE_ID"
+"$TOOLS/nacptool" --create "Euphoria HD" "CLOCKUP" "$APP_VERSION" "$NACPP_FILE" --titleid="$TITLE_ID"
 
 KEYSET=${SWITCH_KEYSET:-"$HOME/.switch/prod.keys"}
 [[ -r "$KEYSET" ]] || die "Missing NSP packaging keys. Set SWITCH_KEYSET to prod.keys exported from your console."
@@ -104,13 +120,6 @@ log "staged NPDM with version ${APP_VERSION} in $BUILD"
 "$TOOLS/npdmtool" "$BUILD/application.json" "$BUILD/exefs/main.npdm"
 cp "$NACPP_FILE" "$BUILD/control/control.nacp"
 cp "$ROOT/localization/icon.jpg" "$BUILD/control/icon_AmericanEnglish.dat"
-
-BUNDLE=${EUPHORIA_BUNDLE_GAME:-auto}
-case "$BUNDLE" in
-    auto) if [[ -d "$ROOT/game/pac" ]]; then BUNDLE=1; else BUNDLE=0; fi ;;
-    0|1) ;;
-    *) die "EUPHORIA_BUNDLE_GAME must be auto, 0, or 1." ;;
-esac
 
 ROMFS="$BUILD/romfs"
 mkdir -p "$ROMFS/licenses" "$ROMFS/game"

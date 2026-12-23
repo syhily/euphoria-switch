@@ -35,7 +35,6 @@ case "$ARCH" in
         ZIG_TARGET="x86_64-windows-gnu"
         CMAKE_PROCESSOR="AMD64"
         PE_MACHINE="0x8664"
-        PKG_SUBDIR="Euphoria"
         DEFAULT_WORKSPACE_TARGET="$ROOT/target/windows-gnu-target"
         ;;
     arm64)
@@ -43,7 +42,6 @@ case "$ARCH" in
         ZIG_TARGET="aarch64-windows-gnu"
         CMAKE_PROCESSOR="ARM64"
         PE_MACHINE="0xaa64"
-        PKG_SUBDIR="Euphoria-arm64"
         DEFAULT_WORKSPACE_TARGET="$ROOT/target/windows-arm64-target"
         ;;
     *)
@@ -55,8 +53,9 @@ esac
 source "$SCRIPT_DIR/version.sh"
 VERSION="$APP_VERSION"
 DIST_DIR="${EUPHORIA_WINDOWS_DIST:-$ROOT/dist/windows}"
+PKG_SUBDIR="Euphoria.HD-Windows-${ARCH}"
 PKG_DIR="$DIST_DIR/$PKG_SUBDIR"
-ZIP_OUT="$DIST_DIR/Euphoria-${VERSION}-Windows-${ARCH}.zip"
+ZIP_OUT="$DIST_DIR/Euphoria.HD-${VERSION}-Windows-${ARCH}.zip"
 
 BUILD_ROOT="$ROOT/target/windows-build"
 TOOLS_DIR="$BUILD_ROOT/tools-$ARCH"

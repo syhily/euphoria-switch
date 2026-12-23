@@ -21,9 +21,9 @@ statically per architecture so the universal binary links only Apple system libr
 
 Outputs under `dist/macos/` (one Universal binary build produces both disk images by default):
 
-- `Euphoria HD-<version>-macOS-universal-headless.dmg` — program-only disk image without `game/` (users pick their original
-  game folder on first launch)
-- `Euphoria HD-<version>-macOS-universal.dmg` — full disk image with `game/pac`, `yscfg.dat`, and `yssfs.dat` embedded
+- `Euphoria.HD-<version>-macOS-universal-headless.dmg` — program-only disk image without `game/` (users pick their
+  original game folder on first launch)
+- `Euphoria.HD-<version>-macOS-universal.dmg` — full disk image with `game/pac`, `yscfg.dat`, and `yssfs.dat` embedded
 - `Euphoria HD.app` — Universal (`x86_64` + `arm64`) application bundle with ad-hoc codesign; left in the bundled layout
   when `game/` is present locally, otherwise in the headless layout
 
