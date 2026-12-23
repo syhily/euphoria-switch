@@ -131,7 +131,10 @@ version 1):
 - Bin `yu-yusub` (`yu-translate --bin yu-yusub -- <GAME_DATA_ROOT> <TRANSLATE_DIR> <OUTPUT.yusub>`) runs
   `open_game_source` → `compile_dir(..., SCRIPT_KEY, false)` → `Yusub { table, tunnel }.to_bytes()` →
   roundtrip check with `Yusub::from_bytes`. Switch embeds `YU_YUSUB` (`yusub_bytes()`) via
-  `EngineFactoryConfig::yusub`; macOS/Windows embed compressed `YUSUB_Z` when `game/pac/bn.ypf` exists.
+  `EngineFactoryConfig::yusub`. Windows embeds compressed `YUSUB_Z` via `windows/build.rs` when
+  `game/pac/bn.ypf` exists; macOS packs compressed `yusub` into `localization_pack.bin` inside section
+  `__DATA_CONST,__yulocal` via `macos/build.rs` (linked only into `arm64` when `EUPHORIA_MACOS_UNIVERSAL=1`,
+  with `x86_64` reading offsets from it via `euphoria_macos::embedded_pack::read_shared_pack_range`).
 - Bin `yu-aot` takes only `<game-dir> <output.rs>` using built-in `src/bin/aot/hot.tsv` (`include_str!`).
 
 ### `yu-host` and `yu-render`

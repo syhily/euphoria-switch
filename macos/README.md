@@ -42,10 +42,15 @@ Window presentation uses Metal via shared `WindowPresenter` with aspect-ratio-pr
 
 ## Bundled Resources
 
-Fonts, Chinese UI image overrides, movie subtitles, and precompiled translations (`yusub`) are
-zlib-compressed and embedded into the executable by `macos/build.rs`. Only the three bundled Chinese fonts are loaded (`host_fonts_only`);
-system fonts are never enumerated. Precompiled `.metallib` libraries are placed in `Contents/Resources/metallib/`, and
-licenses are placed in `Contents/Resources/licenses/`.
+Fonts, Chinese UI image overrides, movie subtitles, cursors, and precompiled translations (`yusub`) are
+zlib-compressed into a single `localization_pack.bin` by `macos/build.rs` and embedded into the executable in
+Mach-O section `__DATA_CONST,__yulocal`. In `build-macos.sh` Universal builds (`EUPHORIA_MACOS_UNIVERSAL=1`), the
+pack is linked **only into the `arm64` slice**; the `x86_64` slice carries just `(offset, len)` table entries and
+reads slices of that same in-binary section from its own universal executable at runtime
+(`src/embedded_pack.rs`), so both architectures share one embedded copy. Plain `cargo build` (without
+`EUPHORIA_MACOS_UNIVERSAL=1`) embeds the pack directly in whichever single architecture is being built. Only the
+three bundled Chinese fonts are loaded (`host_fonts_only`); system fonts are never enumerated. Precompiled
+`.metallib` libraries are placed in `Contents/Resources/metallib/`, and licenses in `Contents/Resources/licenses/`.
 
 ## Running
 

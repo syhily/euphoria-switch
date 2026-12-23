@@ -30,8 +30,11 @@ Build variables:
   `1`) control AOT and `.metallib` precompilation. Windows also uses `EUPHORIA_WINDOWS_AOT` (default `auto`)
   and `EUPHORIA_WINDOWS_DXIL` (default `auto`; non-`0` requires Docker to precompile D3D12 DXIL).
 - All platforms embed precompiled translations (`yusub`) built from `localization/translate/` when
-  `game/pac/bn.ypf` exists at build time: `yu-yusub` via `YU_YUSUB` on Switch, or `yu-yusub` + compression as
-  `YUSUB_Z` via `macos/build.rs` and `windows/build.rs`. Hosts load no `translate.json` at runtime.
+  `game/pac/bn.ypf` exists at build time: `yu-yusub` via `YU_YUSUB` on Switch, or `yu-yusub` + compression via
+  `macos/build.rs` (bundled with fonts, UI overlays, cursors, and subtitles into `__DATA_CONST,__yulocal`; on
+  Universal builds `EUPHORIA_MACOS_UNIVERSAL=1` links that section only into the `arm64` slice and `x86_64` reads
+  from it inside the shared executable) and `windows/build.rs` (`YUSUB_Z` on Windows). Hosts load no
+  `translate.json` at runtime.
 - Host helper bins (`yu-aot`, `yu-yusub`) build from the root `Cargo.toml` workspace; the Switch executable
   builds from `switch/Cargo.toml` (`[patch.crates-io]` points `libc` to `syhily/rust-libc` branch `switch`).
 

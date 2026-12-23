@@ -13,12 +13,14 @@ fn main() {
     let root = manifest.parent().expect("repo root").to_path_buf();
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
 
+    println!("cargo:rerun-if-env-changed=EUPHORIA_MACOS_UNIVERSAL");
+
     let fonts = [
-        ("MISANS_Z", root.join("localization/fonts/MiSans.ttf")),
-        ("OPPOSANS_Z", root.join("localization/fonts/OPPOSans.ttf")),
-        ("OPPOSERIF_Z", root.join("localization/fonts/OPPOSerif.ttf")),
+        root.join("localization/fonts/MiSans.ttf"),
+        root.join("localization/fonts/OPPOSans.ttf"),
+        root.join("localization/fonts/OPPOSerif.ttf"),
     ];
-    for (_, path) in &fonts {
+    for path in &fonts {
         println!("cargo:rerun-if-changed={}", path.display());
     }
 
@@ -58,86 +60,112 @@ fn main() {
         root.join("localization/translate").display()
     );
 
-    let mut codegen = String::new();
-    for (sym, rel) in [
-        ("POINTER_NORMAL_Z", "localization/assets/pointers/pointer.png"),
-        ("POINTER_CLICK_Z", "localization/assets/pointers/hand.png"),
+    let mut pack = Vec::new();
+    let mut push_z = |data: &[u8]| -> (usize, usize) {
+        let compressed = compress_bytes(data);
+        let range = (pack.len(), compressed.len());
+        pack.extend_from_slice(&compressed);
+        range
+    };
+
+    let pointer_normal = push_z(&read(&root.join("localization/assets/pointers/pointer.png")));
+    let pointer_click = push_z(&read(&root.join("localization/assets/pointers/hand.png")));
+    for rel in [
+        "localization/assets/pointers/pointer.png",
+        "localization/assets/pointers/hand.png",
     ] {
-        let src = root.join(rel);
-        println!("cargo:rerun-if-changed={}", src.display());
-        let zpath = compress_to(&out_dir, sym, &src);
-        codegen.push_str(&format!(
-            "pub static {sym}: &[u8] = include_bytes!({});\n",
-            rust_string_literal(&zpath)
-        ));
+        println!("cargo:rerun-if-changed={}", root.join(rel).display());
     }
-    for (sym, path) in &fonts {
-        let zpath = compress_to(&out_dir, sym, path);
-        codegen.push_str(&format!(
-            "pub static {sym}: &[u8] = include_bytes!({});\n",
-            rust_string_literal(&zpath)
-        ));
-    }
-    if yusub_src.is_file() {
-        let yusub_z = compress_bytes_to(&out_dir, "YUSUB_Z", &fs::read(&yusub_src).unwrap());
-        codegen.push_str(&format!(
-            "pub static YUSUB_Z: &[u8] = include_bytes!({});\n",
-            rust_string_literal(&yusub_z)
-        ));
+    let fonts_z = [
+        push_z(&read(&fonts[0])),
+        push_z(&read(&fonts[1])),
+        push_z(&read(&fonts[2])),
+    ];
+
+    let yusub_z = if yusub_src.is_file() {
+        format!("Some({:?})", push_z(&read(&yusub_src)))
     } else {
-        codegen.push_str("pub static YUSUB_Z: &[u8] = &[];\n");
-    }
+        "None".to_string()
+    };
 
     let assets_root = root.join("localization/assets");
     let mut assets: Vec<(String, PathBuf)> = Vec::new();
     collect_files(&assets_root, &assets_root, &mut assets);
     assets.sort_by(|a, b| a.0.cmp(&b.0));
     println!("cargo:rerun-if-changed={}", assets_root.display());
-    codegen.push_str("pub static ASSETS: &[(&str, &[u8])] = &[\n");
+    let mut asset_entries: Vec<(String, (usize, usize))> = Vec::new();
     for (rel, path) in &assets {
         if !rel.to_ascii_lowercase().ends_with(".png") || rel.starts_with("pointers/") {
             continue;
         }
-        let zpath = compress_to(&out_dir, &format!("asset_{}", assets_hash(rel)), path);
-        codegen.push_str(&format!(
-            "    ({rel:?}, include_bytes!({})),\n",
-            rust_string_literal(&zpath)
-        ));
+        asset_entries.push((rel.clone(), push_z(&read(path))));
     }
-    codegen.push_str("];\n");
 
     let subtitles_root = root.join("localization/subtitles");
     let mut subtitles: Vec<(String, PathBuf)> = Vec::new();
     collect_files(&subtitles_root, &subtitles_root, &mut subtitles);
     subtitles.sort_by(|a, b| a.0.cmp(&b.0));
     println!("cargo:rerun-if-changed={}", subtitles_root.display());
-    codegen.push_str("pub static SUBTITLES: &[(&str, &[u8])] = &[\n");
+    let mut subtitle_entries: Vec<(String, (usize, usize))> = Vec::new();
     for (rel, path) in &subtitles {
         if !rel.to_ascii_lowercase().ends_with(".ass") {
             continue;
         }
-        let zpath = compress_to(&out_dir, &format!("sub_{}", assets_hash(rel)), path);
-        codegen.push_str(&format!(
-            "    ({rel:?}, include_bytes!({})),\n",
-            rust_string_literal(&zpath)
-        ));
+        subtitle_entries.push((rel.clone(), push_z(&read(path))));
+    }
+
+    let pack_path = out_dir.join("localization_pack.bin");
+    fs::write(&pack_path, &pack).expect("write localization_pack.bin");
+
+    let mut codegen = String::new();
+    codegen.push_str(&format!(
+        "pub static POINTER_NORMAL_Z: (usize, usize) = {pointer_normal:?};\n"
+    ));
+    codegen.push_str(&format!(
+        "pub static POINTER_CLICK_Z: (usize, usize) = {pointer_click:?};\n"
+    ));
+    codegen.push_str(&format!("pub static FONTS_Z: [(usize, usize); 3] = {fonts_z:?};\n"));
+    codegen.push_str(&format!("pub static YUSUB_Z: Option<(usize, usize)> = {yusub_z};\n"));
+    codegen.push_str("pub static ASSETS: &[(&str, (usize, usize))] = &[\n");
+    for (rel, range) in &asset_entries {
+        codegen.push_str(&format!("    ({rel:?}, {range:?}),\n"));
     }
     codegen.push_str("];\n");
+    codegen.push_str("pub static SUBTITLES: &[(&str, (usize, usize))] = &[\n");
+    for (rel, range) in &subtitle_entries {
+        codegen.push_str(&format!("    ({rel:?}, {range:?}),\n"));
+    }
+    codegen.push_str("];\n");
+
+    let universal = std::env::var_os("EUPHORIA_MACOS_UNIVERSAL").is_some_and(|value| value == "1");
+    let target_arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
+    if !universal || target_arch == "aarch64" {
+        codegen.push_str(&format!("const PACK_LEN: usize = {};\n", pack.len()));
+        codegen.push_str(
+            "#[used]\n\
+             #[unsafe(link_section = \"__DATA_CONST,__yulocal\")]\n\
+             static LOCALIZATION_PACK: [u8; PACK_LEN] = *include_bytes!(concat!(env!(\"OUT_DIR\"), \"/localization_pack.bin\"));\n\
+             fn read_pack_range(offset: usize, len: usize) -> Result<Vec<u8>, String> {\n\
+             \x20   let end = offset.checked_add(len).ok_or(\"pack range overflow\")?;\n\
+             \x20   LOCALIZATION_PACK\n\
+             \x20       .get(offset..end)\n\
+             \x20       .map(<[u8]>::to_vec)\n\
+             \x20       .ok_or_else(|| \"embedded localization pack range out of bounds\".to_string())\n\
+             }\n",
+        );
+    } else {
+        codegen.push_str(
+            "fn read_pack_range(offset: usize, len: usize) -> Result<Vec<u8>, String> {\n\
+             \x20   crate::embedded_pack::read_shared_pack_range(offset, len)\n\
+             }\n",
+        );
+    }
 
     fs::write(out_dir.join("embedded_assets.rs"), codegen).expect("write embedded_assets.rs");
 }
 
-fn rust_string_literal(path: impl AsRef<Path>) -> String {
-    format!("{:?}", path.as_ref().to_string_lossy().replace('\\', "/"))
-}
-
-fn assets_hash(s: &str) -> u64 {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in s.as_bytes() {
-        h ^= u64::from(*b);
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    h
+fn read(path: &Path) -> Vec<u8> {
+    fs::read(path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
 }
 
 fn collect_files(base: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) {
@@ -155,16 +183,8 @@ fn collect_files(base: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) {
     }
 }
 
-fn compress_to(out_dir: &Path, name: &str, src: &Path) -> PathBuf {
-    let data = fs::read(src).unwrap_or_else(|e| panic!("read {}: {e}", src.display()));
-    compress_bytes_to(out_dir, name, &data)
-}
-
-fn compress_bytes_to(out_dir: &Path, name: &str, data: &[u8]) -> PathBuf {
-    let dst = out_dir.join(format!("{name}.z"));
+fn compress_bytes(data: &[u8]) -> Vec<u8> {
     let mut enc = ZlibEncoder::new(Vec::new(), Compression::best());
     enc.write_all(data).unwrap();
-    let compressed = enc.finish().unwrap();
-    fs::write(&dst, &compressed).unwrap();
-    dst
+    enc.finish().unwrap()
 }

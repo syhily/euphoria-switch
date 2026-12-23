@@ -164,7 +164,7 @@ build_slice() {
     fi
 
     log "cargo build --release --target $target"
-    cargo build --release --manifest-path "$MACOS_DIR/Cargo.toml" \
+    EUPHORIA_MACOS_UNIVERSAL=1 cargo build --release --manifest-path "$MACOS_DIR/Cargo.toml" \
         --target "$target" --bin "$CARGO_BIN" --locked
 
     local bin="$WORKSPACE_TARGET/$target/release/$CARGO_BIN"
@@ -183,6 +183,35 @@ lipo -create \
     "$WORKSPACE_TARGET/$TARGET_ARM/release/$CARGO_BIN" \
     -output "$UNIVERSAL_BIN"
 lipo -info "$UNIVERSAL_BIN"
+
+python3 - "$UNIVERSAL_BIN" <<'PY'
+import struct, sys
+data = open(sys.argv[1], "rb").read()
+magic, nfat = struct.unpack_from(">II", data, 0)
+assert magic == 0xCAFEBABE, f"not a fat binary: {magic:#x}"
+sizes = {}
+for i in range(nfat):
+    cputype, _, aoff, _, _ = struct.unpack_from(">IIIII", data, 8 + 20 * i)
+    ncmds = struct.unpack_from("<I", data, aoff + 16)[0]
+    pos = aoff + 32
+    found = 0
+    for _ in range(ncmds):
+        cmd, cmdsize = struct.unpack_from("<II", data, pos)
+        if cmd == 0x19:
+            nsects = struct.unpack_from("<I", data, pos + 64)[0]
+            sp = pos + 72
+            for _ in range(nsects):
+                name = data[sp:sp + 16].split(b"\0")[0]
+                if name == b"__yulocal":
+                    _, ssize = struct.unpack_from("<QQ", data, sp + 32)
+                    found = max(found, ssize)
+                sp += 80
+        pos += cmdsize
+    sizes[cputype] = found
+assert sizes.get(0x01000007, 0) == 0, f"x86_64 must not embed localization pack: {sizes}"
+assert sizes.get(0x0100000C, 0) > 0, f"arm64 must embed localization pack: {sizes}"
+print(f"[build-macos] shared localization pack embedded once: {sizes[0x0100000C] / 1024 / 1024:.1f} MiB")
+PY
 
 BUNDLE=${EUPHORIA_MACOS_BUNDLE_GAME:-1}
 case "$BUNDLE" in

@@ -27,7 +27,9 @@ use crate::window::WINDOW_TITLE;
 
 include!(concat!(env!("OUT_DIR"), "/embedded_assets.rs"));
 
-const EMBEDDED_FONTS_Z: [&[u8]; 3] = [MISANS_Z, OPPOSANS_Z, OPPOSERIF_Z];
+fn pack_z(range: (usize, usize)) -> Result<Vec<u8>, String> {
+    read_pack_range(range.0, range.1).and_then(|z| decompress_z(&z))
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct RunOptions {
@@ -402,12 +404,12 @@ fn decompress_z(bytes: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 pub fn embedded_font_bytes() -> Result<Vec<Arc<Vec<u8>>>, String> {
-    EMBEDDED_FONTS_Z.iter().map(|z| decompress_z(z).map(Arc::new)).collect()
+    FONTS_Z.iter().map(|&range| pack_z(range).map(Arc::new)).collect()
 }
 
 pub fn install_builtin_cursors(window: &mut MacWindow) {
-    let normal = decompress_z(POINTER_NORMAL_Z).ok();
-    let click = decompress_z(POINTER_CLICK_Z).ok();
+    let normal = pack_z(POINTER_NORMAL_Z).ok();
+    let click = pack_z(POINTER_CLICK_Z).ok();
     if normal.is_none() || click.is_none() {
         log::warn!("failed to decompress embedded pointer cursors");
     }
@@ -417,8 +419,8 @@ pub fn install_builtin_cursors(window: &mut MacWindow) {
 pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, String> {
     let project = Project::discover(&dirs.data_root, None).map_err(|error| format!("project discover: {error}"))?;
 
-    for (rel, z) in ASSETS {
-        let bytes = decompress_z(z)?;
+    for (rel, range) in ASSETS {
+        let bytes = pack_z(*range)?;
         let key = rel.replace('/', "\\");
         project
             .overlay()
@@ -431,18 +433,17 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
         return Err(format!("expected 3 embedded fonts, decoded {}", fonts.len()));
     }
 
-    let yusub = if YUSUB_Z.is_empty() {
-        None
-    } else {
-        Some(decompress_z(YUSUB_Z)?)
+    let yusub = match YUSUB_Z {
+        Some(range) => Some(pack_z(range)?),
+        None => None,
     };
     let font = FontChoice::HostFont(0);
 
     let subtitle_files: Vec<(Vec<u8>, Vec<u8>)> = SUBTITLES
         .iter()
-        .map(|(rel, z)| {
+        .map(|(rel, range)| {
             let name = rel.as_bytes().to_vec();
-            Ok((name, decompress_z(z)?))
+            Ok((name, pack_z(*range)?))
         })
         .collect::<Result<Vec<_>, String>>()?;
     let subtitle_refs: Vec<(&[u8], &[u8])> = subtitle_files
