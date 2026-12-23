@@ -81,7 +81,7 @@ impl Vm {
         let Some(table) = self.translation.as_ref() else {
             return false;
         };
-        if table.word_count() == 0 && table.scenario_count() == 0 {
+        if table.word_count() == 0 && table.scenario_count() == 0 && table.speaker_name_prefixes().is_empty() {
             return false;
         }
         self.find_label_target(b"es.TX.CHARNAME.CHK")

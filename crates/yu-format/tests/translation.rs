@@ -91,3 +91,26 @@ fn aot_roundtrip_preserves_all_tables_and_tunnel() {
     bad_magic[0] = b'X';
     assert!(Yusub::from_bytes(&bad_magic).is_err());
 }
+
+#[test]
+fn speaker_name_prefixes_sort_and_roundtrip_through_yusub() {
+    use yu_format::translation::yusub::Yusub;
+
+    let mut table = TranslationTable::default();
+    assert!(table.is_empty());
+    table.insert_speaker_name_prefix(b"short:".to_vec(), b"S:".to_vec());
+    table.insert_speaker_name_prefix(b"much-longer:".to_vec(), b"L:".to_vec());
+    table.insert_speaker_name_prefix(b"same:".to_vec(), b"same:".to_vec());
+    assert_eq!(table.speaker_name_prefixes().len(), 2);
+    assert!(!table.is_empty());
+
+    let encoded = Yusub { table, tunnel: None }.to_bytes().unwrap();
+    let decoded = Yusub::from_bytes(&encoded).unwrap();
+    assert_eq!(
+        decoded.table.speaker_name_prefixes(),
+        &[
+            (b"much-longer:".to_vec(), b"L:".to_vec()),
+            (b"short:".to_vec(), b"S:".to_vec()),
+        ]
+    );
+}

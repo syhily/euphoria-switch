@@ -61,12 +61,17 @@ pub struct TranslationTable {
     pub(in crate::translation) calls: BTreeMap<(u32, u32), Vec<CallArg>>,
     pub(in crate::translation) literals: BTreeMap<(u32, u32, u16), Vec<LiteralSegment>>,
     pub(in crate::translation) literal_sites: BTreeSet<(u32, u32)>,
+    pub(in crate::translation) speaker_name_prefixes: Vec<(Vec<u8>, Vec<u8>)>,
 }
 
 impl TranslationTable {
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.words.is_empty() && self.scenarios.is_empty() && self.calls.is_empty() && self.literals.is_empty()
+        self.words.is_empty()
+            && self.scenarios.is_empty()
+            && self.calls.is_empty()
+            && self.literals.is_empty()
+            && self.speaker_name_prefixes.is_empty()
     }
 
     #[must_use]
@@ -160,5 +165,27 @@ impl TranslationTable {
         let entries = self.calls.get(&(script_id, pc))?;
         let entry = entries.iter().find(|entry| entry.arg == arg)?;
         Some(entry.bytes.as_slice())
+    }
+
+    pub fn insert_speaker_name_prefix(&mut self, match_prefix: Vec<u8>, display_prefix: Vec<u8>) {
+        if match_prefix.is_empty() || match_prefix == display_prefix {
+            return;
+        }
+        if let Some(entry) = self
+            .speaker_name_prefixes
+            .iter_mut()
+            .find(|(existing, _)| *existing == match_prefix)
+        {
+            entry.1 = display_prefix;
+        } else {
+            self.speaker_name_prefixes.push((match_prefix, display_prefix));
+            self.speaker_name_prefixes
+                .sort_by(|(a, _), (b, _)| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
+        }
+    }
+
+    #[must_use]
+    pub fn speaker_name_prefixes(&self) -> &[(Vec<u8>, Vec<u8>)] {
+        &self.speaker_name_prefixes
     }
 }

@@ -53,7 +53,15 @@ pub fn compile(
 
     let mut report = TranslationReport::default();
     let mut pending = Vec::new();
-    read_characters(document, schema, &mut pending, &mut report, true_names)?;
+    let mut speaker_pairs = Vec::new();
+    read_characters(
+        document,
+        schema,
+        &mut pending,
+        &mut speaker_pairs,
+        &mut report,
+        true_names,
+    )?;
     read_choices(document, &mut pending, &mut report)?;
     read_literals(document, &mut pending)?;
     read_text(document, &mut pending, &mut report)?;
@@ -155,6 +163,15 @@ pub fn compile(
         table.insert_scenario(&file, line, units);
         report.scenario_lines += 1;
         report.scenario_units += unit_count;
+    }
+    let mut seen_prefixes = std::collections::BTreeSet::new();
+    for (match_text, display_text) in speaker_pairs {
+        if !seen_prefixes.insert((match_text.clone(), display_text.clone())) {
+            continue;
+        }
+        let match_bytes = encode_text(&match_text, tunnel.as_ref(), "character prefix match", &mut report)?;
+        let display_bytes = encode_text(&display_text, tunnel.as_ref(), "character prefix display", &mut report)?;
+        table.insert_speaker_name_prefix(match_bytes, display_bytes);
     }
     report.call_sites = table.call_count();
     Ok(LoadedTranslation { table, tunnel, report })

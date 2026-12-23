@@ -11,7 +11,7 @@
 
 | 绑定 ID | 核对要求 |
 | --- | --- |
-| names | 台词前缀与角色表的 `match_translation` 逐字一致。两段式保留 `显示名／真名`，如 `？？？／惠辅：“……”`。`name_translation` 对应名牌显示串。 |
+| names | 台词前缀与角色表的 `match_translation` 逐字一致。两段式保留 `显示名／真名`，如 `？？？／惠辅：“……”`。`name_translation` 对应不剧透显示名；运行时 VM 在 `WORD` 行首把 `match_translation：…` 改写为 `name_translation：…` 后直接排进正文（最终屏幕与回放均显示为 `人名：“对话内容”`，如 `？？？：“……”`；身份揭晓后剧本行首已是单段 `真名：“……”`，原样保留），不再切到独立 `NAMEW` 名牌层。 |
 | choices | 非省略号选项按「同一场号 `script_id` ＋ 完全相同的日文文本」与同场 `literals` 中的字面量（匹配文本）配成绑定组，由 `bindings.rs` 强制校验：每个非省略号选项必须存在匹配 literal，且组内所有 key 的 `translation` 一字不差（引擎对 `choices` 走 `GOSUB` 的 `translate_call_arg` 替换宏调用参数，对 `literals` 走 `rewrite_payload` 替换指令窗口内的字符串字面量；两处文本独立写入，因此由绑定组强制保证中文一致）。原文全是 `…` 的纯省略号选项不进入绑定组，不要求对应 literal，单独审校省略号长度和语气。选项后的正文复述句若只是口吻展开（如选项“想移开视线……”后接正文“我想把脸转开……”），不强行拉成逐字相同，按逐场判例处理。 |
 
 <!-- yu:end -->

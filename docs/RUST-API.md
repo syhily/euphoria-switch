@@ -218,13 +218,24 @@ precondition, or behavior contract changes.
     `Yusub` live in `yu_format::translation` (the `yu_vm::translation` module is removed;
     callers match `Option<Value::Str>` at `GOSUB` via `lookup_call_arg`).
   - `to_bytes()` writes a fixed `0` codec id header word plus sorted word, call, literal, and scenario
-    sections and a shared byte pool with a tunnel digest; `from_bytes(bytes)` validates magic, version,
-    the zero codec id, ranges, UTF-8 file names, unit kinds, codepoints, and tunnel digest, returning
-    `Err(Diag)` (`fmt.magic`) on malformed input rather than panicking.
-  - While `BootConfig::translation` holds a `TranslationTable` with non-zero `word_count()` or
-    `scenario_count()`, `GOSUB` to the label `es.TX.CHARNAME.CHK` (interpreter `op_gosub`, compiled
+    sections, an optional trailing speaker-name prefix section (`u32` count + `(match_off, match_len,
+    display_off, display_len)` records into the shared pool, skipped on read when absent), and a shared
+    byte pool with a tunnel digest; `from_bytes(bytes)` validates magic, version, the zero codec id,
+    ranges, UTF-8 file names, unit kinds, codepoints, and tunnel digest, returning `Err(Diag)`
+    (`fmt.magic`) on malformed input rather than panicking.
+  - `TranslationTable::speaker_name_prefixes()` holds `(match_prefix, display_prefix)` byte pairs built
+    by `yu_translate::compile` from two-part character registrations (`match_translation` containing
+    `／` with a non-spoiler `name_translation`, plus each `mark_map` mark) when `true_names` is `false`
+    (`display_prefix` uses `name_translation`; when `true_names` is `true`, `display_prefix` uses the
+    right segment). Pairs are sorted longest `match_prefix` first. When `self.text.bytes` is empty (start
+    of a text page), `op_word` replaces a translated `WORD` payload's leading `match_prefix` with
+    `display_prefix`, turning a spoiler-masked line such as `？？？／惠辅：“……”` into `？？？：“……”` while
+    keeping the `：“…”` flow; revealed single-part lines (`惠辅：“……”`) pass through unchanged.
+  - While `BootConfig::translation` holds a `TranslationTable` with non-zero `word_count()`,
+    `scenario_count()`, or non-empty `speaker_name_prefixes()`, `GOSUB` to the label `es.TX.CHARNAME.CHK`
+    (interpreter `op_gosub`, compiled
     `Plan::Gosub`, and AOT `call` alike) returns immediately without pushing a call frame, keeping the
-    full translated line (`speaker：…`) in the message text flow instead of splitting the speaker onto
+    full translated line (`speaker：“…”`) in the message text flow instead of splitting the speaker onto
     the separate `NAMEW` layer. Untranslated runs and literal-only tables skip nothing.
 - `EngineOptions::yusub: Option<Vec<u8>>` is the only runtime translation input: boot decodes it
     via `Yusub::from_bytes` and applies its `TunnelTable` (defaulting to CP932 with no tunnel

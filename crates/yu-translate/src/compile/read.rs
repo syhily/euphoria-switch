@@ -12,9 +12,23 @@ pub(super) fn read_characters(
     document: &Value,
     schema: &str,
     pending: &mut Vec<Pending>,
+    speaker_pairs: &mut Vec<(String, String)>,
     report: &mut TranslationReport,
     true_names: bool,
 ) -> Result<(), Diag> {
+    let marks: Vec<String> = document
+        .get("meta")
+        .and_then(|m| m.get("text_pipeline"))
+        .and_then(|p| p.get("mark_map"))
+        .and_then(Value::as_object)
+        .map(|map| {
+            let mut out: Vec<String> = map.values().filter_map(Value::as_str).map(str::to_string).collect();
+            out.sort();
+            out.dedup();
+            out
+        })
+        .filter(|m| !m.is_empty())
+        .unwrap_or_else(|| vec!["：".to_string()]);
     let Some(items) = document.get("characters").and_then(Value::as_array) else {
         return Ok(());
     };
@@ -67,8 +81,16 @@ pub(super) fn read_characters(
             pending.push(Pending {
                 origin: format!("character {key} name"),
                 target: PendingTarget::Call { script_id, pc, arg: 1 },
-                text: shown,
+                text: shown.clone(),
             });
+        }
+        if !display_empty && !shown.is_empty() {
+            let (_, right) = split_name_segments(display_raw);
+            if !right.trim().is_empty() && shown != display_raw {
+                for mark in &marks {
+                    speaker_pairs.push((format!("{display_raw}{mark}"), format!("{shown}{mark}")));
+                }
+            }
         }
         report.characters += 1;
     }

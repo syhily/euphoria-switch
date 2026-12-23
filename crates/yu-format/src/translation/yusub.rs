@@ -76,6 +76,10 @@ impl<'a> Reader<'a> {
     fn count(&mut self) -> Result<usize, Diag> {
         usize::try_from(self.u32()?).map_err(|_| bad("count exceeds usize"))
     }
+
+    fn remaining(&self) -> usize {
+        self.bytes.len().saturating_sub(self.pos)
+    }
 }
 
 fn bad(detail: &str) -> Diag {
@@ -173,6 +177,19 @@ impl Yusub {
             }
         }
 
+        body.u32(
+            u32::try_from(self.table.speaker_name_prefixes.len())
+                .map_err(|_| bad("speaker prefix count exceeds u32"))?,
+        );
+        for (match_prefix, display_prefix) in &self.table.speaker_name_prefixes {
+            let (moff, mlen) = pool.push(match_prefix)?;
+            let (doff, dlen) = pool.push(display_prefix)?;
+            body.u32(moff);
+            body.u32(mlen);
+            body.u32(doff);
+            body.u32(dlen);
+        }
+
         let pool_offset = u32::try_from(HEADER_BYTES + body.out.len()).map_err(|_| bad("data exceeds u32"))?;
         let mut w = Writer { out: Vec::new() };
         w.out.extend_from_slice(MAGIC);
@@ -246,6 +263,7 @@ impl Yusub {
             calls: Default::default(),
             literals: Default::default(),
             literal_sites: Default::default(),
+            speaker_name_prefixes: Default::default(),
         };
 
         for _ in 0..word_count {
@@ -320,6 +338,20 @@ impl Yusub {
                 });
             }
             table.insert_scenario(&file, line, units);
+        }
+
+        if r.remaining() > 0 {
+            let speaker_count = r.count()?;
+            if speaker_count > r.remaining() / 16 {
+                return Err(bad("speaker prefix count exceeds data"));
+            }
+            for _ in 0..speaker_count {
+                let moff = r.u32()?;
+                let mlen = r.u32()?;
+                let doff = r.u32()?;
+                let dlen = r.u32()?;
+                table.insert_speaker_name_prefix(pool_slice(moff, mlen)?, pool_slice(doff, dlen)?);
+            }
         }
 
         Ok(Self { table, tunnel })

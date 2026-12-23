@@ -167,3 +167,49 @@ fn yusub_roundtrip_preserves_compiled_translation_and_tunnel() {
     assert_eq!(invalid, 0);
     assert_eq!(chars.into_iter().collect::<String>(), "？？？");
 }
+
+#[test]
+fn two_part_speaker_prefixes_compile_with_mark_and_true_name_mode() {
+    let document: Value = json::parse(
+        r#"{"schema":"yuris-translate-2",
+            "meta":{"text_pipeline":{"mark_map":{"「":"：","『":"：","（":"（"}}},
+            "characters":[
+                {"key":"character:t:1","script_id":121,"pc":4,
+                 "match_translation":"？？？／恵輔","name_translation":"？？？"},
+                {"key":"character:t:2","script_id":121,"pc":5,
+                 "match_translation":"恵輔","name_translation":"恵輔"}
+            ]}"#,
+    )
+    .unwrap();
+    let source = yu_vfs::MemSource::new();
+
+    let hidden = compile(&document, "test", &source, [0; 4], false).unwrap();
+    assert_eq!(
+        hidden.table.speaker_name_prefixes(),
+        &[
+            (
+                yu_format::codec::encode("？？？／恵輔：", b"test").unwrap(),
+                yu_format::codec::encode("？？？：", b"test").unwrap(),
+            ),
+            (
+                yu_format::codec::encode("？？？／恵輔（", b"test").unwrap(),
+                yu_format::codec::encode("？？？（", b"test").unwrap(),
+            ),
+        ]
+    );
+
+    let revealed = compile(&document, "test", &source, [0; 4], true).unwrap();
+    assert_eq!(
+        revealed.table.speaker_name_prefixes(),
+        &[
+            (
+                yu_format::codec::encode("？？？／恵輔：", b"test").unwrap(),
+                yu_format::codec::encode("恵輔：", b"test").unwrap(),
+            ),
+            (
+                yu_format::codec::encode("？？？／恵輔（", b"test").unwrap(),
+                yu_format::codec::encode("恵輔（", b"test").unwrap(),
+            ),
+        ]
+    );
+}

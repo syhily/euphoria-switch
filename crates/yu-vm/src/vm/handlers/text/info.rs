@@ -11,6 +11,18 @@ use crate::vm::Vm;
 use crate::vm::VmError;
 use crate::vm::handlers::char_ops::into_str_bytes;
 
+fn apply_speaker_name_prefix(prefixes: &[(Vec<u8>, Vec<u8>)], raw: Vec<u8>) -> Vec<u8> {
+    for (match_prefix, display_prefix) in prefixes {
+        if let Some(rest) = raw.strip_prefix(match_prefix.as_slice()) {
+            let mut out = Vec::with_capacity(display_prefix.len() + rest.len());
+            out.extend_from_slice(display_prefix);
+            out.extend_from_slice(rest);
+            return out;
+        }
+    }
+    raw
+}
+
 impl Vm {
     pub(crate) fn op_textinfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
@@ -105,10 +117,14 @@ impl Vm {
             return Err(diag::fatal(code::rt::CMD_WINDOWS, Boundary::Script, "WORD missing text window").into());
         };
 
-        let translated = self
-            .translation
-            .as_mut()
-            .and_then(|table| table.lookup_word(st.script_id, cmd.pc));
+        let translated = self.translation.as_ref().and_then(|table| {
+            let raw = table.lookup_word(st.script_id, cmd.pc)?;
+            if self.text.bytes.is_empty() {
+                Some(apply_speaker_name_prefix(table.speaker_name_prefixes(), raw))
+            } else {
+                Some(raw)
+            }
+        });
         let payload = translated.unwrap_or_else(|| w.payload.clone());
         if self.text.bytes.len() + payload.len() > 0x1ffe {
             self.report(diag::recoverable(
