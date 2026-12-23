@@ -160,6 +160,10 @@ pub(super) fn call(vm: &mut Vm, st: &mut ExecState, id: usize, pc: u32, index: u
     let table = vm.compiled[id].as_ref()?;
     let plan = table.calls[index];
     let target = plan.target;
+    if vm.skip_charname_split_gosub(target.script_id, target.pc) {
+        st.pc = pc + 1;
+        return None;
+    }
     vm.compiled
         .get(target.script_id as usize)?
         .as_ref()?

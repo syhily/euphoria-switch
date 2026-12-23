@@ -341,13 +341,13 @@ impl WgpuRenderer {
         if let Some(buffer) = vertex_buffer {
             render_pass.set_vertex_buffer(0, buffer.slice(..));
         }
-        let mut current_pipeline: Option<(BlendMode, u8)> = None;
+        let mut current_pipeline: Option<(BlendMode, bool, u8)> = None;
         let mut current_bind = None;
         while index < pass.draws.len() && pass.draws[index].exact.is_none() {
             let draw = &pass.draws[index];
             let (pipeline, pipe_kind) = match &draw.kind {
-                passes::DrawKind::Quad => (pipelines.pipeline(draw.blend, false), 0u8),
-                passes::DrawKind::GroupQuad => (pipelines.pipeline(draw.blend, true), 4u8),
+                passes::DrawKind::Quad => (pipelines.pipeline(draw.blend, draw.pixel_alpha), 0u8),
+                passes::DrawKind::GroupQuad => (pipelines.pipeline(draw.blend, draw.pixel_alpha), 4u8),
                 passes::DrawKind::Aux { pipeline, .. } => match pipeline {
                     passes::AuxPipeline::LayerMerge => (pipelines.layer_merge_pipeline(), 10),
                     passes::AuxPipeline::Composite => (pipelines.composite_pipeline(), 6),
@@ -364,7 +364,7 @@ impl WgpuRenderer {
                     if pipe_kind == 0 { "" } else { "surface write" }
                 ))
             })?;
-            let key = (draw.blend, pipe_kind);
+            let key = (draw.blend, draw.pixel_alpha, pipe_kind);
             if current_pipeline != Some(key) {
                 render_pass.set_pipeline(pipeline);
                 current_pipeline = Some(key);
@@ -406,6 +406,7 @@ impl WgpuRenderer {
                     );
                     if same_kind
                         && next.blend == draw.blend
+                        && next.pixel_alpha == draw.pixel_alpha
                         && next.texture_id == draw.texture_id
                         && next.filter == draw.filter
                     {

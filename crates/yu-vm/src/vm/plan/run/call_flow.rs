@@ -78,6 +78,9 @@ impl Vm {
                     .as_ref()
                     .expect("script compiled")
                     .calls[call_idx as usize];
+                if self.skip_charname_split_gosub(plan.target.script_id, plan.target.pc) {
+                    return Ok(Some(StepOutcome::Continue));
+                }
                 let mut frame = st.alloc_frame(st.script_id, st.pc, st.base_a);
                 if plan.args_len > 0 {
                     let start = plan.args_start as usize;

@@ -55,6 +55,7 @@ impl SurfaceWrites<'_> {
         };
         pass.draws.push(Draw {
             blend: BlendMode::Normal,
+            pixel_alpha: false,
             texture_id: target.id,
             filter: FilterKind::Point,
             kind: DrawKind::Aux {

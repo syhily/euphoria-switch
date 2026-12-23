@@ -186,7 +186,7 @@ impl GpuContext {
 #[derive(Clone)]
 pub(crate) struct PrecompiledEntry {
     pub base: wgpu::ShaderModule,
-    pub key_suffix: Option<(u32, bool)>,
+    pub key_suffix: Option<u32>,
     pub entry_name: String,
     pub module: wgpu::ShaderModule,
 }
@@ -196,12 +196,7 @@ impl GpuContext {
         self.create_shader_module_inner(label, wgsl, None)
     }
 
-    fn create_shader_module_inner(
-        &self,
-        label: &str,
-        wgsl: &str,
-        key_suffix: Option<(u32, bool)>,
-    ) -> wgpu::ShaderModule {
+    fn create_shader_module_inner(&self, label: &str, wgsl: &str, key_suffix: Option<u32>) -> wgpu::ShaderModule {
         let base = self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(label),
             source: wgpu::ShaderSource::Wgsl(wgsl.into()),
@@ -209,15 +204,13 @@ impl GpuContext {
         if let Some(dir) = self.dxil_dir.as_ref().filter(|_| self.backend == wgpu::Backend::Dx12) {
             let hash = crate::metal_precompiled::fnv1a_hex(wgsl);
             let stem = match key_suffix {
-                Some((src_mode, opaque_tex)) => format!("{hash}_src{src_mode}_op{}", u8::from(opaque_tex)),
+                Some(src_mode) => format!("{hash}_src{src_mode}"),
                 None => hash.clone(),
             };
             let mut stems = vec![(stem, key_suffix)];
             if key_suffix.is_none() && label.contains("quad") {
-                for mode in [0u32, 1, 2] {
-                    for opaque in [false, true] {
-                        stems.push((format!("{hash}_src{mode}_op{}", u8::from(opaque)), Some((mode, opaque))));
-                    }
+                for mode in crate::wgpu::pipelines::QUAD_SRC_MODES {
+                    stems.push((format!("{hash}_src{mode}"), Some(mode)));
                 }
             }
             for (stem, ks) in stems {
@@ -259,15 +252,13 @@ impl GpuContext {
         if let Some(dir) = self.metallib_dir.as_ref() {
             let hash = crate::metal_precompiled::fnv1a_hex(wgsl);
             let stem = match key_suffix {
-                Some((src_mode, opaque_tex)) => format!("{hash}_src{src_mode}_op{}", u8::from(opaque_tex)),
+                Some(src_mode) => format!("{hash}_src{src_mode}"),
                 None => hash.clone(),
             };
             let mut stems = vec![(stem, key_suffix)];
             if key_suffix.is_none() && label.contains("quad") {
-                for mode in [0u32, 1, 2] {
-                    for opaque in [false, true] {
-                        stems.push((format!("{hash}_src{mode}_op{}", u8::from(opaque)), Some((mode, opaque))));
-                    }
+                for mode in crate::wgpu::pipelines::QUAD_SRC_MODES {
+                    stems.push((format!("{hash}_src{mode}"), Some(mode)));
                 }
             }
             for (stem, ks) in stems {
@@ -315,12 +306,7 @@ impl GpuContext {
         entry_point: &str,
         constants: &[(&str, f64)],
     ) -> wgpu::ShaderModule {
-        let src_mode = constants.iter().find(|(k, _)| *k == "SRC_MODE").map(|(_, v)| *v as u32);
-        let opaque_tex = constants
-            .iter()
-            .find(|(k, _)| *k == "OPAQUE_TEX")
-            .map(|(_, v)| *v as u32 != 0);
-        let key_suffix = src_mode.map(|mode| (mode, opaque_tex.unwrap_or(false)));
+        let key_suffix = constants.iter().find(|(k, _)| *k == "SRC_MODE").map(|(_, v)| *v as u32);
         if self.precompiled_disabled.load(Ordering::Relaxed) {
             return module.clone();
         }

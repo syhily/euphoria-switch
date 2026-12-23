@@ -80,6 +80,7 @@ pub(crate) struct ExactDrawParams {
 #[derive(Clone, Debug)]
 pub(crate) struct Draw {
     pub blend: BlendMode,
+    pub pixel_alpha: bool,
     pub texture_id: u64,
     pub filter: FilterKind,
     pub kind: DrawKind,

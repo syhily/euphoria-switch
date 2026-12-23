@@ -12,8 +12,6 @@ struct VsOut {
 
 override SRC_MODE: u32 = 0u;
 
-override OPAQUE_TEX: u32 = 0u;
-
 @vertex
 fn vs_main(in: VsIn) -> VsOut {
     return VsOut(vec4<f32>(in.position, 0.0, 1.0), in.uv, in.alpha);
@@ -25,43 +23,44 @@ fn vs_main(in: VsIn) -> VsOut {
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let texel = textureSample(src_texture, src_sampler, in.uv);
-    let texel_a = select(texel.a, 1.0, OPAQUE_TEX == 1u);
-    let layer_alpha = select(in.alpha, fract(in.alpha), SRC_MODE == 3u);
-    let layer8 = round(layer_alpha * 255.0);
-    let texel8 = round(texel_a * 255.0);
-    let src8 = round(texel8 * layer8 / 255.0);
-    let frag = src8 / 255.0;
+    let w_layer = clamp(in.alpha, 0.0, 1.0);
+    let w_pa = min((texel.a + 1.0 / 256.0) * w_layer, 1.0);
     if (SRC_MODE == 0u) {
-        return vec4<f32>(texel.rgb, frag);
+        return vec4<f32>(texel.rgb, w_layer);
+    }
+    if (SRC_MODE == 1u) {
+        return vec4<f32>(texel.rgb, w_pa);
+    }
+    if (SRC_MODE == 2u) {
+        let s_eff = min(texel.rgb * (w_pa + 1.0 / 255.0), vec3<f32>(1.0));
+        return vec4<f32>(s_eff, w_pa);
     }
     if (SRC_MODE == 3u) {
-        let width = u32(floor(in.alpha));
-        let x = u32(in.clip.x);
-        let y = u32(in.clip.y);
-        let scalar = width % 2u == 1u
-            && ((y % 2u == 1u && x == 0u) || (y % 2u == 0u && x == width - 1u));
-        let sa = u32(texel8);
-        if (scalar) {
-            let eff = select(((sa * u32(layer8)) >> 8u & 0xffu) + 1u, sa + 1u, layer8 == 255.0);
-            return vec4<f32>(texel.rgb * (f32(eff) / 256.0), f32(eff) / 256.0);
-        }
-        if (layer8 == 255.0) {
-            return vec4<f32>(
-                floor(texel.rgb * 255.0 * f32(sa + 1u) / 256.0) / 255.0,
-                f32(sa) / 256.0,
-            );
-        }
-        let eff = (u32(layer8) * sa) >> 8u;
-        return vec4<f32>(
-            floor(texel.rgb * 255.0 * f32(eff + 1u) / 256.0) / 255.0,
-            f32(eff) / 256.0,
-        );
+        return vec4<f32>(max(texel.rgb - (1.0 - w_layer), vec3<f32>(0.0)), w_layer);
     }
-    var stage8 = texel.rgb;
-    if (SRC_MODE == 1u) {
-        stage8 = round(texel.rgb * src8);
-    } else {
-        stage8 = round(texel.rgb * src8 + (1.0 - frag) * 255.0);
+    if (SRC_MODE == 4u) {
+        return vec4<f32>(max(texel.rgb - (1.0 - w_pa), vec3<f32>(0.0)), w_pa);
     }
-    return vec4<f32>(stage8 / 255.0, frag);
+    if (SRC_MODE == 5u) {
+        return vec4<f32>(texel.rgb * w_layer + (1.0 - w_layer), 1.0);
+    }
+    if (SRC_MODE == 6u) {
+        return vec4<f32>(texel.rgb * w_layer, w_layer);
+    }
+    if (SRC_MODE == 7u) {
+        return vec4<f32>(texel.rgb * w_pa, w_pa);
+    }
+    if (SRC_MODE == 8u) {
+        return vec4<f32>(texel.rgb * w_layer, w_layer);
+    }
+    if (SRC_MODE == 9u) {
+        return vec4<f32>(texel.rgb * w_pa, w_pa);
+    }
+    if (SRC_MODE == 10u) {
+        return vec4<f32>(vec3<f32>(1.0) - (vec3<f32>(1.0) - texel.rgb) * w_layer, w_layer);
+    }
+    if (SRC_MODE == 11u) {
+        return vec4<f32>(vec3<f32>(1.0) - (vec3<f32>(1.0) - texel.rgb) * w_pa, w_pa);
+    }
+    return vec4<f32>(texel.rgb * w_pa + (1.0 - w_pa), 1.0);
 }

@@ -1864,7 +1864,6 @@ dependencies = [
  "log",
  "naga",
  "pollster",
- "raw-window-handle",
  "rustc-hash 2.1.5",
  "rusty_png",
  "wgpu",

@@ -10,16 +10,17 @@ impl PipelineCache {
         self.pipelines.len()
     }
 
-    pub fn pipeline(&self, mode: BlendMode, opaque_tex: bool) -> Option<&wgpu::RenderPipeline> {
-        self.pipelines.get(&(mode, opaque_tex))
+    pub fn pipeline(&self, mode: BlendMode, pixel_alpha: bool) -> Option<&wgpu::RenderPipeline> {
+        let (mode, pixel_alpha) = crate::wgpu::pipelines::quad_blend_key(mode, pixel_alpha);
+        self.pipelines.get(&(mode, pixel_alpha, false))
     }
 
     pub fn bind_group(&self, texture_id: u64, filter: FilterKind) -> Option<&wgpu::BindGroup> {
         self.bind_groups.get(&(texture_id, filter))
     }
 
-    pub fn ensure_pipeline(&mut self, ctx: &GpuContext, mode: BlendMode, opaque_tex: bool) -> Result<bool, Diag> {
-        self.ensure_pipeline_inner(ctx, mode, opaque_tex)
+    pub fn ensure_pipeline(&mut self, ctx: &GpuContext, mode: BlendMode, pixel_alpha: bool) -> Result<bool, Diag> {
+        self.ensure_pipeline_inner(ctx, mode, pixel_alpha)
     }
 
     pub fn forget_texture(&mut self, texture_id: u64) {

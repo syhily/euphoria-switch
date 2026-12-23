@@ -84,10 +84,12 @@ build_freetype_static() {
     fi
     log "building static FreeType for $arch (deployment target $deployment)"
     rm -rf "$dest" "$BUILD_ROOT/freetype-cmake-$arch"
-    cmake -S "$FREETYPE_SRC" -B "$BUILD_ROOT/freetype-cmake-$arch" \
+    cmake -Wno-author -Wno-deprecated \
+        -S "$FREETYPE_SRC" -B "$BUILD_ROOT/freetype-cmake-$arch" \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_OSX_ARCHITECTURES="$arch" \
         -DCMAKE_OSX_DEPLOYMENT_TARGET="$deployment" \
+        -DCMAKE_C_FLAGS="-Wno-macro-redefined" \
         -DBUILD_SHARED_LIBS=OFF \
         -DFT_DISABLE_ZLIB=TRUE \
         -DFT_DISABLE_BZIP2=TRUE \

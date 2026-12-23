@@ -77,11 +77,25 @@ impl Vm {
         Ok(true)
     }
 
+    pub(crate) fn skip_charname_split_gosub(&self, script_id: u32, pc: u32) -> bool {
+        let Some(table) = self.translation.as_ref() else {
+            return false;
+        };
+        if table.word_count() == 0 && table.scenario_count() == 0 {
+            return false;
+        }
+        self.find_label_target(b"es.TX.CHARNAME.CHK")
+            .is_some_and(|target| target.script_id == script_id && target.pc == pc)
+    }
+
     pub(crate) fn op_gosub(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.is_empty() {
             return Err(windows_error(cmd, "at least one # label window is required").into());
         }
         let label = self.label_from_window(st, cmd, 0)?;
+        if self.skip_charname_split_gosub(label.script_id, label.pc) {
+            return Ok(StepOutcome::Continue);
+        }
 
         if st.frames.len() > GOSUB_MAX_CALLS {
             return Err(crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into());

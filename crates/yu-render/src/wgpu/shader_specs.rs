@@ -1,11 +1,9 @@
 use naga::back::PipelineConstants;
 use wgpu::BindGroupLayoutEntry;
-use yu_gfx::BlendMode;
 use yu_shader::pipeline::StageBuildOptions;
 
 use crate::wgpu::layout_entries;
-use crate::wgpu::pipelines::blend_state;
-use crate::wgpu::pipelines::src_mode;
+use crate::wgpu::pipelines::QUAD_SRC_MODES;
 
 const PRESENT_WGSL: &str = include_str!("shaders/present.wgsl");
 const TEXT_GLYPH_WGSL: &str = include_str!("shaders/text_glyph.wgsl");
@@ -54,75 +52,26 @@ fn render_program(
 
 pub fn pipeline_programs() -> Vec<PipelineProgram> {
     let mut programs = Vec::new();
-    let mut seen_quad = std::collections::BTreeSet::new();
-    for mode in BlendMode::ALL {
-        for opaque_tex in [false, true] {
-            let Some(sm) = src_mode(mode) else { continue };
-            if blend_state(mode).is_none() {
-                continue;
-            }
-            let constants: PipelineConstants = [
-                ("SRC_MODE".to_string(), f64::from(sm)),
-                ("OPAQUE_TEX".to_string(), if opaque_tex { 1.0 } else { 0.0 }),
-            ]
-            .into_iter()
-            .collect();
-            let key = format!("{sm}:{opaque_tex}");
-            if seen_quad.insert(key) {
-                programs.push(PipelineProgram {
-                    name: "quad",
-                    wgsl: crate::wgpu::shaders::QUAD,
-                    groups: quad_layout(),
-                    stages: vec![
-                        StageProgram {
-                            stage: naga::ShaderStage::Vertex,
-                            entry_point: "vs_main",
-                            constants: constants.clone(),
-                        },
-                        StageProgram {
-                            stage: naga::ShaderStage::Fragment,
-                            entry_point: "fs_main",
-                            constants,
-                        },
-                    ],
-                });
-            }
-        }
+    for sm in QUAD_SRC_MODES {
+        let constants: PipelineConstants = [("SRC_MODE".to_string(), f64::from(sm))].into_iter().collect();
+        programs.push(PipelineProgram {
+            name: "quad",
+            wgsl: crate::wgpu::shaders::QUAD,
+            groups: quad_layout(),
+            stages: vec![
+                StageProgram {
+                    stage: naga::ShaderStage::Vertex,
+                    entry_point: "vs_main",
+                    constants: constants.clone(),
+                },
+                StageProgram {
+                    stage: naga::ShaderStage::Fragment,
+                    entry_point: "fs_main",
+                    constants,
+                },
+            ],
+        });
     }
-    programs.push(PipelineProgram {
-        name: "quad normal pixel",
-        wgsl: crate::wgpu::shaders::QUAD,
-        groups: quad_layout(),
-        stages: vec![
-            StageProgram {
-                stage: naga::ShaderStage::Vertex,
-                entry_point: "vs_main",
-                constants: PipelineConstants::from_iter([("SRC_MODE".to_string(), 3.0)]),
-            },
-            StageProgram {
-                stage: naga::ShaderStage::Fragment,
-                entry_point: "fs_main",
-                constants: PipelineConstants::from_iter([("SRC_MODE".to_string(), 3.0)]),
-            },
-        ],
-    });
-    programs.push(PipelineProgram {
-        name: "quad merge2",
-        wgsl: crate::wgpu::shaders::QUAD,
-        groups: quad_layout(),
-        stages: vec![
-            StageProgram {
-                stage: naga::ShaderStage::Vertex,
-                entry_point: "vs_main",
-                constants: PipelineConstants::from_iter([("SRC_MODE".to_string(), 0.0)]),
-            },
-            StageProgram {
-                stage: naga::ShaderStage::Fragment,
-                entry_point: "fs_main",
-                constants: PipelineConstants::from_iter([("SRC_MODE".to_string(), 0.0)]),
-            },
-        ],
-    });
     programs.push(render_program(
         "paint",
         crate::wgpu::shaders::PAINT,
@@ -147,47 +96,6 @@ pub fn pipeline_programs() -> Vec<PipelineProgram> {
         vec![layout_entries::lerp_entries()],
         "fs_main",
     ));
-    programs.push(render_program(
-        "transition psc",
-        crate::wgpu::shaders::TRANSITION_PSC,
-        vec![layout_entries::transition_entries()],
-        "fs_main",
-    ));
-    let trans_groups = vec![layout_entries::transition_entries()];
-    programs.push(PipelineProgram {
-        name: "transition mask normal pass 0",
-        wgsl: crate::wgpu::shaders::TRANSITION_MASK_NORMAL,
-        groups: trans_groups.clone(),
-        stages: vec![
-            StageProgram {
-                stage: naga::ShaderStage::Vertex,
-                entry_point: "vs_main",
-                constants: PipelineConstants::new(),
-            },
-            StageProgram {
-                stage: naga::ShaderStage::Fragment,
-                entry_point: "fs_main",
-                constants: PipelineConstants::new(),
-            },
-        ],
-    });
-    programs.push(PipelineProgram {
-        name: "transition mask normal pass 1",
-        wgsl: crate::wgpu::shaders::TRANSITION_MASK_NORMAL,
-        groups: trans_groups,
-        stages: vec![
-            StageProgram {
-                stage: naga::ShaderStage::Vertex,
-                entry_point: "vs_main",
-                constants: PipelineConstants::new(),
-            },
-            StageProgram {
-                stage: naga::ShaderStage::Fragment,
-                entry_point: "fs_add",
-                constants: PipelineConstants::new(),
-            },
-        ],
-    });
     programs.push(render_program(
         "transition anchored",
         crate::wgpu::shaders::TRANSITION,
@@ -224,16 +132,6 @@ pub fn pipeline_programs() -> Vec<PipelineProgram> {
         vec![layout_entries::quad_entries()],
         "fs_main",
     ));
-    programs.push(PipelineProgram {
-        name: "exact compose",
-        wgsl: crate::wgpu::shaders::exact_compose_wgsl(),
-        groups: vec![layout_entries::exact_composite_entries()],
-        stages: vec![StageProgram {
-            stage: naga::ShaderStage::Compute,
-            entry_point: "exact_compose_main",
-            constants: PipelineConstants::new(),
-        }],
-    });
     programs.push(PipelineProgram {
         name: "text glyph",
         wgsl: TEXT_GLYPH_WGSL,

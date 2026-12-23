@@ -32,12 +32,16 @@ impl PipelineCache {
         warm!("scale bicubic", self.ensure_scale_pipeline(ctx, ScaleFilter::Bicubic));
         warm!("paint rgba", self.ensure_paint_pipeline(ctx, false));
         warm!("paint alpha", self.ensure_paint_pipeline(ctx, true));
+        let mut seen = std::collections::BTreeSet::new();
         for mode in yu_gfx::BlendMode::ALL {
-            if src_mode(mode).is_some() && blend_state(mode).is_some() {
-                warm!(format!("blend {mode:?}"), self.ensure_pipeline_inner(ctx, mode, false));
+            for pixel_alpha in [false, true] {
+                let sm = src_mode(mode, pixel_alpha);
+                if !seen.insert((sm, format!("{:?}", blend_state(mode, pixel_alpha)))) {
+                    continue;
+                }
                 warm!(
-                    format!("blend {mode:?} opaque"),
-                    self.ensure_pipeline_inner(ctx, mode, true)
+                    format!("blend {mode:?} pixel_alpha={pixel_alpha}"),
+                    self.ensure_pipeline_inner(ctx, mode, pixel_alpha)
                 );
             }
         }
@@ -142,26 +146,17 @@ impl PipelineCache {
         &mut self,
         ctx: &GpuContext,
         mode: BlendMode,
-        opaque_tex: bool,
+        pixel_alpha: bool,
     ) -> Result<bool, Diag> {
-        if self.pipelines.contains_key(&(mode, opaque_tex)) {
+        let (key_mode, key_pa) = crate::wgpu::pipelines::quad_blend_key(mode, pixel_alpha);
+        if self.pipelines.contains_key(&(key_mode, key_pa, false)) {
             return Ok(true);
         }
-        let Some(blend) = blend_state(mode) else {
-            return Ok(false);
-        };
-        let Some(src_mode) = src_mode(mode) else {
-            return Ok(false);
-        };
-
-        let label = if opaque_tex {
-            format!("yu-backend-wgpu group-opaque blend {}", mode.name())
-        } else {
-            format!("yu-backend-wgpu blend {}", mode.name())
-        };
+        let blend = blend_state(mode, pixel_alpha);
+        let src_mode = src_mode(mode, pixel_alpha);
+        let label = format!("yu-backend-wgpu blend {} pixel_alpha={pixel_alpha}", mode.name());
         let src_const = f64::from(src_mode);
-        let op_const = if opaque_tex { 1.0 } else { 0.0 };
-        let constants = [("SRC_MODE", src_const), ("OPAQUE_TEX", op_const)];
+        let constants = [("SRC_MODE", src_const)];
         let pipeline = ctx.checked(code::TARGET, "render pipeline", || {
             crate::wgpu::pipelines::layout::quad_render_pipeline(
                 ctx,
@@ -173,7 +168,7 @@ impl PipelineCache {
                 wgpu::ColorWrites::ALL,
             )
         })?;
-        self.pipelines.insert((mode, opaque_tex), pipeline);
+        self.pipelines.insert((key_mode, key_pa, false), pipeline);
         self.total_pipelines_created += 1;
         Ok(true)
     }

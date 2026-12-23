@@ -106,22 +106,14 @@ fn shipped_compute_shaders_fit_selected_queue_scratch_budget() {
         }
         buffers.push(bytes);
     }
-    assert_eq!(compute_costs.len(), 2);
+    assert_eq!(compute_costs.len(), 1, "only the text_glyph compute stage ships");
 
     let max_from_files = max_compute_scratch_in_dksh_files(buffers.iter().map(Vec::as_slice));
-    assert_eq!(max_from_files, compute_costs.iter().copied().max().unwrap());
+    assert_eq!(max_from_files, compute_costs[0]);
     let budget = select_queue_per_warp_scratch(&[max_from_files.min(MAX_PER_WARP_SCRATCH_BYTES)]);
-    assert!(budget % 512 == 0);
-    assert!(budget <= MAX_PER_WARP_SCRATCH_BYTES);
-    for c in compute_costs.iter().copied() {
-        assert!(c <= MAX_PER_WARP_SCRATCH_BYTES);
-        assert!(
-            scratch_within_budget(c, budget),
-            "compute shader {c} fits budget {budget}"
-        );
-    }
-    assert_eq!(compute_costs.iter().min().copied(), Some(2048));
-    assert!(scratch_within_budget(2048, budget));
+    assert!((MIN_PER_WARP_SCRATCH_BYTES..=MAX_PER_WARP_SCRATCH_BYTES).contains(&budget));
+    assert_eq!(budget % 512, 0);
+    assert!(scratch_within_budget(MIN_PER_WARP_SCRATCH_BYTES, budget));
 }
 
 #[test]

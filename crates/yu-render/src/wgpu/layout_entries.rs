@@ -117,7 +117,7 @@ pub fn text_glyph_entries() -> Vec<BindGroupLayoutEntry> {
             0,
             c,
             BindingType::StorageTexture {
-                access: wgpu::StorageTextureAccess::WriteOnly,
+                access: wgpu::StorageTextureAccess::ReadWrite,
                 format: wgpu::TextureFormat::Rgba8Unorm,
                 view_dimension: wgpu::TextureViewDimension::D2,
             },
@@ -154,16 +154,6 @@ pub fn text_glyph_entries() -> Vec<BindGroupLayoutEntry> {
 
 pub fn transform_entries() -> Vec<BindGroupLayoutEntry> {
     vec![texture_entry_unfilterable(0), uniform_entry(1)]
-}
-
-pub fn transition_entries() -> Vec<BindGroupLayoutEntry> {
-    vec![
-        texture_entry(0),
-        sampler_entry(1),
-        texture_entry(2),
-        sampler_entry(3),
-        uniform_entry(4),
-    ]
 }
 
 pub fn exact_composite_entries() -> Vec<BindGroupLayoutEntry> {

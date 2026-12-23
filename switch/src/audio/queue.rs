@@ -161,20 +161,30 @@ impl AudioQueue {
     }
 
     pub(crate) fn clear(&mut self) {
+        if self.started {
+            // SAFETY: stops playback before flushing so hardware stops reading pending buffers immediately.
+            unsafe {
+                audoutStopAudioOut();
+            }
+        }
         self.collect_released();
         // SAFETY: flushes queued audout buffers so they become reclaimable via audoutGetReleasedAudioOutBuffer.
         unsafe {
             audoutFlushAudioOutBuffers(ptr::null_mut());
         }
-        for _ in 0..32 {
+        for _ in 0..50 {
             self.collect_released();
             if self.slots.iter().all(|slot| !slot.queued) {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
-        for slot in &mut self.slots {
-            slot.queued = false;
+        if self.started {
+            // SAFETY: restarts playback of any future buffers; buffers still owned by audout keep queued=true and are
+            // not reused.
+            unsafe {
+                audoutStartAudioOut();
+            }
         }
     }
 
@@ -267,7 +277,11 @@ impl Drop for AudioQueue {
         }
         let layout = Layout::from_size_align(SLOT_BYTES, ALIGNMENT).unwrap_or(Layout::new::<u8>());
         for slot in self.slots.drain(..) {
-            deallocate_slot(slot, layout);
+            // Slots still queued belong to audout until hardware release; Slot has no Drop, so dropping
+            // the struct without deallocate_slot leaves the raw PCM allocation untouched.
+            if !slot.queued {
+                deallocate_slot(slot, layout);
+            }
         }
         // SAFETY: releases the reference acquired by audoutInitialize in open().
         unsafe { audoutExit() };

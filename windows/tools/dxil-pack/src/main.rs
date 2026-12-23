@@ -106,9 +106,6 @@ fn bg_for(label: &str) -> BgEntries {
             ]
         }
         "transition" => vec![tex(0, f), tex(1, f), tex(2, f), tex(3, f), uni(4, f)],
-        "transition_psc" | "transition_mask_normal" => {
-            vec![tex_f(0, f), samp(1, f), tex_f(2, f), samp(3, f), uni(4, f)]
-        }
         "scale_psb" | "scale_psa" => vec![tex_f(0, f), samp(1, f), uni(2, f)],
         "exact_compose" => vec![
             sto_tex(0, c, StorageTextureAccess::WriteOnly),
@@ -429,13 +426,10 @@ fn main() {
         label: "quad",
         wgsl: quad_wgsl,
     };
-    for src_mode in [0u32, 1, 2] {
-        for opaque_tex in [false, true] {
-            let constants = [
-                ("SRC_MODE", f64::from(src_mode)),
-                ("OPAQUE_TEX", if opaque_tex { 1.0 } else { 0.0 }),
-            ];
-            let stem = format!("{quad_key}_src{src_mode}_op{}", u8::from(opaque_tex));
+    for src_mode in 0u32..13 {
+        {
+            let constants = [("SRC_MODE", f64::from(src_mode))];
+            let stem = format!("{quad_key}_src{src_mode}");
             let entries = compile_module(
                 &stem,
                 &quad_src,

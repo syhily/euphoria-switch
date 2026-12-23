@@ -132,12 +132,12 @@ impl Planner<'_> {
             uv,
             exact_style,
         } = params;
-        let opaque_tex = matches!(kind, DrawKind::GroupQuad);
+        let pixel_alpha = exact_style.is_some_and(|es| es.pixel_alpha);
         let exact_style = if self.exact_compute { exact_style } else { None };
         let ready = if exact_style.is_some() {
             true
         } else {
-            self.pipelines.ensure_pipeline(self.ctx, blend, opaque_tex)?
+            self.pipelines.ensure_pipeline(self.ctx, blend, pixel_alpha)?
         };
         if !ready {
             return Err(Diag::fatal(code::TARGET, yu_diag::Boundary::Platform)
@@ -197,6 +197,7 @@ impl Planner<'_> {
             });
             out.draws.push(Draw {
                 blend,
+                pixel_alpha,
                 texture_id,
                 filter,
                 kind,

@@ -724,13 +724,10 @@ fn main() {
 
     let quad_wgsl = read_wgsl("quad.wgsl");
     let quad_key = fnv1a_hex(&quad_wgsl);
-    for src_mode in [0u32, 1, 2] {
-        for opaque_tex in [false, true] {
-            let constants = [
-                ("SRC_MODE", f64::from(src_mode)),
-                ("OPAQUE_TEX", if opaque_tex { 1.0 } else { 0.0 }),
-            ];
-            let name = format!("{quad_key}_src{src_mode}_op{}", u8::from(opaque_tex));
+    for src_mode in 0u32..13 {
+        {
+            let constants = [("SRC_MODE", f64::from(src_mode))];
+            let name = format!("{quad_key}_src{src_mode}");
             let quad_src = ShaderSource {
                 label: "quad",
                 wgsl: quad_wgsl.clone(),
@@ -911,22 +908,6 @@ mod tests {
     }
 
     #[test]
-    fn hides_override_constants_folded_out_of_fragment() {
-        let wgsl = include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../../crates/yu-render/src/wgpu/shaders/quad.wgsl"
-        ));
-        let source = emit_msl(
-            wgsl,
-            naga::ShaderStage::Fragment,
-            "fs_main",
-            &[("SRC_MODE", 0.0), ("OPAQUE_TEX", 1.0)],
-        );
-        assert!(!source.contains("SRC_MODE"), "{source}");
-        assert!(!source.contains("OPAQUE_TEX"), "{source}");
-    }
-
-    #[test]
     fn hides_constants_unused_by_selected_entry_point() {
         let wgsl = include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -937,6 +918,18 @@ mod tests {
 
         let fs_source = emit_msl(wgsl, naga::ShaderStage::Fragment, "fs_main", &[]);
         assert!(fs_source.contains("PERM"), "{fs_source}");
+    }
+
+    #[test]
+    fn folds_quad_src_mode_variants_into_distinct_fragment_sources() {
+        let wgsl = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../crates/yu-render/src/wgpu/shaders/quad.wgsl"
+        ));
+        let s2 = emit_msl(wgsl, naga::ShaderStage::Fragment, "fs_main", &[("SRC_MODE", 3.0)]);
+        let s3 = emit_msl(wgsl, naga::ShaderStage::Fragment, "fs_main", &[("SRC_MODE", 4.0)]);
+        assert_ne!(s2, s3);
+        assert!(!s2.contains("SRC_MODE"), "{s2}");
     }
 
     #[test]

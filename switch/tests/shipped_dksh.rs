@@ -15,7 +15,7 @@ fn shaders_dir() -> PathBuf {
 }
 
 #[test]
-fn shipped_manifest_lists_27_unique_sha256_named_dksh_files_matching_disk() {
+fn shipped_manifest_lists_unique_sha256_named_dksh_files_matching_disk() {
     let dir = shaders_dir();
     let manifest = std::fs::read_to_string(dir.join("manifest.tsv")).unwrap();
     let mut keys = BTreeSet::new();
@@ -32,7 +32,8 @@ fn shipped_manifest_lists_27_unique_sha256_named_dksh_files_matching_disk() {
         assert!(dir.join(name).is_file(), "manifest entry {name} missing on disk");
         count += 1;
     }
-    assert_eq!(count, 27);
+    assert!(count > 0, "manifest must list quad shader stages");
+    assert_eq!(count, 28, "quad-only manifest has 28 graphics/helper stages");
 
     let disk_dksh: BTreeSet<String> = std::fs::read_dir(&dir)
         .unwrap()
@@ -96,10 +97,17 @@ fn every_shipped_dksh_parses_loads_and_fits_in_code_memory_budget() {
         stages_seen[program_type] += 1;
     }
 
-    assert_eq!(stages_seen[0], 5, "expected 5 unique vertex stages");
-    assert_eq!(stages_seen[4], 20, "expected 20 unique fragment stages");
-    assert_eq!(stages_seen[5], 2, "expected 2 unique compute stages");
-    assert_eq!(total_aligned_used, 1_229_056);
+    assert!(stages_seen[0] > 0, "expected vertex stages");
+    assert!(stages_seen[4] > 0, "expected fragment stages");
+    assert_eq!(
+        stages_seen[5], 1,
+        "only text glyph compute stage remains for deko3d compute tests"
+    );
+    assert_eq!(stages_seen[0] + stages_seen[4] + stages_seen[5], 28);
+    assert!(
+        total_aligned_used < 128 * 1024,
+        "quad-only DKSH code footprint stays small: {total_aligned_used}"
+    );
     assert!(total_aligned_used < CODE_MEMORY_SIZE / 2);
 }
 

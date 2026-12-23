@@ -14,7 +14,11 @@ commit is `LIBUAM_COMMIT` in `switch/uam/Dockerfile`.
 ## The committed set
 
 `switch/shaders/manifest.tsv` has one line per stage mapping `SHA-256(generated GLSL)` (the stage `key`)
-to `<key>.dksh`: **27 stages**, backed by 27 distinct `.dksh` files. At runtime on Horizon, the `deko3d`
+to `<key>.dksh`. Horizon composites with fragment quad pipelines (`RenderTuning::exact_compute = false`
+and `text_gpu = false` in `yu_host::create_engine_configured`), so the manifest contains only the quad
+graphics stages, their helper fragment shaders, and the small `text_glyph` compute stage (kept for deko3d
+compute pipeline coverage); the 1.1 MiB `exact_compose` compute kernel and unused transition compute-era
+shaders are not shipped. At runtime on Horizon, the `deko3d`
 module of `euphoria-switch` (`switch/src/deko3d.rs`, `switch/src/deko3d/`) builds the GLSL for each
 pipeline stage (`yu_shader::pipeline::build_stage`), hashes it,
 looks the hash up in `romfs:/shaders/manifest.tsv`, and loads the `.dksh` file; on a miss it returns a
@@ -32,28 +36,23 @@ Error: "switch/shaders is out of date: 1 missing stage(s) (<key>) and 1 stale st
 ```
 
 A stage is one entry point of one pipeline variant. `pipeline_programs()` in
-`crates/yu-render/src/wgpu/shader_specs.rs` enumerates the variants and their override constants
-(e.g. `SRC_MODE` and `OPAQUE_TEX` for `quad`, `SRC_MODE = 3` pixel variant, and the `SRC_MODE = 0` merge2
-variant), and `collect_program_stages()` deduplicates them by GLSL hash. Per-stage GLSL generation lives
-in `crates/yu-shader/src/pipeline.rs` (`build_stage`).
+`crates/yu-render/src/wgpu/shader_specs.rs` enumerates the precompiled variants and their override
+constants (`SRC_MODE` in `crates/yu-render/src/wgpu/pipelines.rs` `QUAD_SRC_MODES` for `quad`), and
+`collect_program_stages()` deduplicates them by GLSL hash. Per-stage GLSL generation lives in
+`crates/yu-shader/src/pipeline.rs` (`build_stage`).
 
-Shader sources sit in `crates/yu-render/src/wgpu/shaders/`. Fourteen are standalone WGSL files included by
-`shaders.rs` (`quad`, `transition_psc`, `transition_mask_normal`, `scale_psb`,
-`scale_psa`, `paint`, `lerp`, `transition`, `merge`, `composite`, `transform`, `resample` — 12 in
-`shaders.rs`) and `shader_specs.rs` (`present.wgsl` as `PRESENT_WGSL`, `text_glyph.wgsl` as `TEXT_GLYPH_WGSL`
-— 2 in `shader_specs.rs`), plus one compute program `"exact compose"` whose WGSL is concatenated by
-`crates/yu-render/build.rs` from three fragments in the same directory
-(`exact_compose_head.wgsl` + `exact_qword_kernels.wgsl` + `exact_compose_tail.wgsl`) into
-`OUT_DIR/exact_compose.wgsl`, compiled with `naga` and run by the single entry point `exact_compose_main`.
-After deduplicating stages by GLSL hash (`collect_program_stages`), the 23 `pipeline_programs()` entries
-yield **27 unique stages**: 5 vertex + 20 fragment (the graphics programs' stages; `quad` expands to 8
-programs including the `quad normal pixel` `SRC_MODE = 3` variant and the `quad merge2` `SRC_MODE = 0`
-variant) plus the 2 compute stages (`exact compose` `exact_compose_main` and `text glyph` `main`).
-`engine_row_lib.wgsl` and `engine_row_dispatch.wgsl` are separate row-kernel reference fragments not
-linked into `exact_compose.wgsl`; they are concatenated after `engine_row_wgsl_test.wgsl` by
+Shader sources sit in `crates/yu-render/src/wgpu/shaders/`: ten standalone WGSL files included by
+`shaders.rs` (`quad`, `scale_psb`, `scale_psa`, `paint`, `lerp`, `transition`, `merge`, `composite`,
+`transform`, `resample`) plus `present.wgsl` (`PRESENT_WGSL`) and `text_glyph.wgsl` (`TEXT_GLYPH_WGSL`)
+in `shader_specs.rs`. `quad.wgsl` expands to its `QUAD_SRC_MODES` entries; its vertex stage has no
+override-dependent code, so naga override processing folds all vertex variants to one GLSL hash.
+`pipeline_programs()` therefore yields 28 unique stages (`quad` vertex and fragment stages for the 12
+`QUAD_SRC_MODES` entries, the helper graphics stages, and the 1 `text_glyph` compute stage), totaling
+about 144 KiB of DKSH files. The `exact_compose` compute WGSL is still concatenated by
+`crates/yu-render/build.rs` for desktop (`exact_compute = true`), but is not part of the Switch DKSH set.
+`engine_row_lib.wgsl` and `engine_row_dispatch.wgsl` are separate row-kernel reference fragments used by
 `crates/yu-render/tests/wgpu/engine_row_wgsl.rs` for GPU row-kernel vector tests. Regenerate after editing
-any `.wgsl` file (including the three `exact_compose_*` and `exact_qword_kernels.wgsl` fragments),
-`crates/yu-render/build.rs`, `shader_specs.rs`,
+any shipped `.wgsl` file, `shader_specs.rs`, `pipelines.rs` (`src_mode`/`QUAD_SRC_MODES`),
 `crates/yu-shader/src/lib.rs` or `pipeline.rs`, the `naga` version, or `LIBUAM_COMMIT`.
 
 ## Regenerating the set
@@ -75,7 +74,7 @@ removes the container. Inside the container:
    `LIBUAM_DIR=/opt/libuam/dist/usr`.
 3. `switch/uam/build.sh` runs
    `cargo run --locked --release --quiet -p yu-render --features shader-compiler --bin shader-dksh -- <tmpdir>`
-   with `LIBUAM_DIR` pointing at the libuam install prefix. `shader-dksh` compiles all 27 stages in one
+   with `LIBUAM_DIR` pointing at the libuam install prefix. `shader-dksh` compiles all stages in one
    process through the C API and writes `<key>.dksh` plus `manifest.tsv` (`<key>\t<key>.dksh`); the script
    deletes old `switch/shaders/*.dksh` and `manifest.tsv` and copies in the fresh files. `LIBUAM_REPO` and
    `LIBUAM_COMMIT` environment variables are forwarded as `--build-arg` to `docker build`.
@@ -105,18 +104,17 @@ is not usable here: without the SwitchWakerHD patches its scheduler reads uninit
 
 Install the NSP on a Switch and exercise, in order:
 
-1. Boot / title screen — `quad` (`vs_main`/`fs_main`) blend variants (`SRC_MODE` variants, `OPAQUE_TEX`
-   `0`/`1`, plus `SRC_MODE = 3` and `SRC_MODE = 0` variants) and `present` (`present.wgsl`).
-2. Dialogue advance with text — `text_glyph` compute stage (`main`) and `quad` overlay passes.
-3. CG / gallery and image scaling — `scale_psa`, `scale_psb`, `resample` (and scene blending through the
-   `exact compose` compute stage `exact_compose_main`, which handles scene `MODE` `0..18` layer draws).
-4. Transition effects — `transition` (`fs_main`), `transition_psc` (`fs_main`), `transition_mask_normal`
-   (`fs_main` pass 0 and `fs_add` pass 1), and `lerp`. Note that `transition_psc` and
-   `transition_mask_normal` stay in the manifest and their pipelines can still be created, even though
-   scene `Op::Transition` layer composition runs through `exact compose`.
-5. Save / load (thumbnail capture) and CGACT filters — `composite`, `merge` (layer merge), `paint`,
+1. Boot / title screen — `quad` (`vs_main`/`fs_main`) blend variants (`QUAD_SRC_MODES` `SRC_MODE`
+   variants) and `present` (`present.wgsl`).
+2. Settings font dropdown hover — `quad` `Subtract` `SRC_MODE` (`3` or `4`, normal alpha blend of
+   `max(src - (1 - w), 0)`) plus text preview passes.
+3. Dialogue advance with text — `quad` overlay passes (CPU text composition on Horizon; `text_glyph`
+   compute stage is shipped for deko3d compute compatibility but not used by default).
+4. CG / gallery and image scaling — `scale_psa`, `scale_psb`, `resample`, and `quad` `Multiply`/`Screen`/
+   `Exclusion` variants over multi-layer screens.
+5. Transition effects — `transition` (`fs_main`) and `lerp`.
+6. Save / load (thumbnail capture) and CGACT filters — `composite`, `merge` (layer merge), `paint`,
    `transform`.
-6. Settings / menu screens with overlays — `quad` variants and `exact compose` over multi-layer screens.
 
 Afterward inspect `sdmc:/switch/euphoria/error.txt` for `precompiled DKSH ... missing` (the message
 contains the 64-hex-character stage hash key, not the GLSL text). An absent `error.txt` and no crash mean

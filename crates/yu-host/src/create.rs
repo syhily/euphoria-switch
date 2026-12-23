@@ -62,6 +62,8 @@ pub fn create_engine_configured(
         prefetch_mb: config.prefetch_mb.unwrap_or(192),
         asset_cache_mb: config.asset_cache_mb.unwrap_or(384),
         snapshot_defer: true,
+        text_gpu: !cfg!(target_os = "horizon"),
+        exact_compute: !cfg!(target_os = "horizon"),
         ..yu_render::core::RenderTuning::default()
     };
     let font_bytes = config.font_bytes.clone();

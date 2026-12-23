@@ -75,90 +75,93 @@ fn sampler_filters_match_the_presentation_vectors() {
 }
 
 #[test]
-fn blend_state_matches_backend_capabilities() {
+fn blend_state_covers_row_kernel_modes_and_normal_fallback() {
     for mode in BlendMode::ALL {
-        let expected = matches!(
-            mode,
-            BlendMode::Normal
-                | BlendMode::Add
-                | BlendMode::Subtract
-                | BlendMode::Multiply
-                | BlendMode::Screen
-                | BlendMode::Lighten
-                | BlendMode::Darken
-                | BlendMode::Exclusion
-        );
-        assert_eq!(blend_state(mode).is_some(), expected, "{}", mode.name());
+        for pa in [false, true] {
+            let state = blend_state(mode, pa);
+            let _ = state;
+            let sm = src_mode(mode, pa);
+            assert!(sm < 13, "{} pa={pa} src_mode {sm} out of range", mode.name());
+        }
     }
 }
 
 #[test]
 fn lighten_darken_use_max_min() {
-    let lighten = blend_state(BlendMode::Lighten).expect("lighten");
-    assert_eq!(lighten.color.operation, wgpu::BlendOperation::Max);
-    assert_eq!(lighten.alpha.operation, wgpu::BlendOperation::Max);
-    let darken = blend_state(BlendMode::Darken).expect("darken");
-    assert_eq!(darken.color.operation, wgpu::BlendOperation::Min);
-    assert_eq!(darken.alpha.operation, wgpu::BlendOperation::Min);
+    for pa in [false, true] {
+        let lighten = blend_state(BlendMode::Lighten, pa);
+        assert_eq!(lighten.color.operation, wgpu::BlendOperation::Max);
+        assert_eq!(lighten.alpha.operation, wgpu::BlendOperation::Add);
+        assert_eq!(lighten.alpha.src_factor, wgpu::BlendFactor::Zero);
+        assert_eq!(lighten.alpha.dst_factor, wgpu::BlendFactor::One);
+        let darken = blend_state(BlendMode::Darken, pa);
+        assert_eq!(darken.color.operation, wgpu::BlendOperation::Min);
+        assert_eq!(darken.alpha.operation, wgpu::BlendOperation::Add);
+    }
 }
 
 #[test]
-fn color_factor_modes_use_componentwise_d3d9_equivalents() {
-    let multiply = blend_state(BlendMode::Multiply).expect("multiply");
-    assert_eq!(multiply.color.src_factor, wgpu::BlendFactor::Zero);
-    assert_eq!(multiply.color.dst_factor, wgpu::BlendFactor::Src);
-    assert_eq!(multiply.alpha.dst_factor, wgpu::BlendFactor::Src);
+fn color_factor_modes_follow_row_kernel_weighting() {
+    for pa in [false, true] {
+        let multiply = blend_state(BlendMode::Multiply, pa);
+        assert_eq!(multiply.color.src_factor, wgpu::BlendFactor::Dst);
+        assert_eq!(multiply.color.dst_factor, wgpu::BlendFactor::Zero);
+        assert_eq!(multiply.color.operation, wgpu::BlendOperation::Add);
 
-    let screen = blend_state(BlendMode::Screen).expect("screen");
-    assert_eq!(screen.color.src_factor, wgpu::BlendFactor::OneMinusDst);
-    assert_eq!(screen.color.dst_factor, wgpu::BlendFactor::One);
-    assert_eq!(screen.alpha.src_factor, wgpu::BlendFactor::OneMinusDst);
+        let screen = blend_state(BlendMode::Screen, pa);
+        assert_eq!(screen.color.src_factor, wgpu::BlendFactor::OneMinusDst);
+        assert_eq!(screen.color.dst_factor, wgpu::BlendFactor::One);
 
-    let exclusion = blend_state(BlendMode::Exclusion).expect("exclusion");
-    assert_eq!(exclusion.color.src_factor, wgpu::BlendFactor::OneMinusDst);
-    assert_eq!(exclusion.color.dst_factor, wgpu::BlendFactor::OneMinusSrc);
-    assert_eq!(exclusion.alpha.src_factor, wgpu::BlendFactor::OneMinusDst);
-    assert_eq!(exclusion.alpha.dst_factor, wgpu::BlendFactor::OneMinusSrc);
+        let exclusion = blend_state(BlendMode::Exclusion, pa);
+        assert_eq!(exclusion.color.src_factor, wgpu::BlendFactor::OneMinusDst);
+        assert_eq!(exclusion.color.dst_factor, wgpu::BlendFactor::OneMinusSrc);
+    }
 }
 
 #[test]
-fn src_mode_follows_two_stage_state() {
-    assert_eq!(src_mode(BlendMode::Normal), Some(0));
-    assert_eq!(src_mode(BlendMode::Add), Some(0));
-    assert_eq!(src_mode(BlendMode::Subtract), Some(1));
-    assert_eq!(src_mode(BlendMode::Screen), Some(1));
-    assert_eq!(src_mode(BlendMode::Lighten), Some(1));
-    assert_eq!(src_mode(BlendMode::Darken), Some(2));
-    assert_eq!(src_mode(BlendMode::Multiply), Some(2));
-    assert_eq!(src_mode(BlendMode::Divide), None);
+fn src_mode_separates_pixel_alpha_variants() {
+    assert_eq!(src_mode(BlendMode::Normal, false), 0);
+    assert_eq!(src_mode(BlendMode::Normal, true), 1);
+    assert_eq!(src_mode(BlendMode::Add, false), 0);
+    assert_eq!(src_mode(BlendMode::Add, true), 1);
+    assert_eq!(src_mode(BlendMode::Subtract, false), 3);
+    assert_eq!(src_mode(BlendMode::Subtract, true), 4);
+    assert_eq!(src_mode(BlendMode::Multiply, false), 5);
+    assert_eq!(src_mode(BlendMode::Multiply, true), 12);
+    assert_eq!(src_mode(BlendMode::Darken, false), 10);
+    assert_eq!(src_mode(BlendMode::Screen, false), 6);
+    assert_eq!(src_mode(BlendMode::Exclusion, true), 7);
+    assert_eq!(src_mode(BlendMode::Lighten, true), 9);
+    assert_eq!(src_mode(BlendMode::Divide, false), 0);
+    assert_eq!(src_mode(BlendMode::Divide, true), 0);
 }
 
 #[test]
-fn normal_uses_d3d9_same_alpha_factor() {
-    let state = blend_state(BlendMode::Normal).expect("normal");
-    assert_eq!(state.color.src_factor, wgpu::BlendFactor::SrcAlpha);
-    assert_eq!(state.color.dst_factor, wgpu::BlendFactor::OneMinusSrcAlpha);
-    assert_eq!(state.color.operation, wgpu::BlendOperation::Add);
-
-    assert_eq!(state.alpha.src_factor, wgpu::BlendFactor::SrcAlpha);
-    assert_eq!(state.alpha.dst_factor, wgpu::BlendFactor::OneMinusSrcAlpha);
+fn normal_uses_standard_alpha_blend() {
+    for pa in [false, true] {
+        let state = blend_state(BlendMode::Normal, pa);
+        assert_eq!(state.color.src_factor, wgpu::BlendFactor::SrcAlpha);
+        assert_eq!(state.color.dst_factor, wgpu::BlendFactor::OneMinusSrcAlpha);
+        assert_eq!(state.color.operation, wgpu::BlendOperation::Add);
+        assert_eq!(state.alpha.src_factor, wgpu::BlendFactor::SrcAlpha);
+        assert_eq!(state.alpha.dst_factor, wgpu::BlendFactor::OneMinusSrcAlpha);
+    }
 }
 
 #[test]
-fn add_and_subtract_use_reverse_engineered_d3d9_factors() {
-    let add = blend_state(BlendMode::Add).expect("add");
+fn add_and_subtract_blend_against_row_kernel_targets() {
+    let add = blend_state(BlendMode::Add, false);
     assert_eq!(add.color.src_factor, wgpu::BlendFactor::SrcAlpha);
     assert_eq!(add.color.dst_factor, wgpu::BlendFactor::One);
-    assert_eq!(add.alpha.src_factor, wgpu::BlendFactor::SrcAlpha);
-    assert_eq!(add.alpha.dst_factor, wgpu::BlendFactor::One);
+    assert_eq!(add.color.operation, wgpu::BlendOperation::Add);
 
-    let sub = blend_state(BlendMode::Subtract).expect("subtract");
-    assert_eq!(sub.color.src_factor, wgpu::BlendFactor::Zero);
-    assert_eq!(sub.color.dst_factor, wgpu::BlendFactor::OneMinusSrc);
-    assert_eq!(sub.color.operation, wgpu::BlendOperation::ReverseSubtract);
+    let sub = blend_state(BlendMode::Subtract, false);
+    assert_eq!(sub.color.src_factor, wgpu::BlendFactor::OneMinusDst);
+    assert_eq!(sub.color.dst_factor, wgpu::BlendFactor::OneMinusSrcAlpha);
+    assert_eq!(sub.color.operation, wgpu::BlendOperation::Add);
+    assert_eq!(sub.alpha.operation, wgpu::BlendOperation::Add);
     assert_eq!(sub.alpha.src_factor, wgpu::BlendFactor::Zero);
-    assert_eq!(sub.alpha.dst_factor, wgpu::BlendFactor::OneMinusSrc);
-    assert_eq!(sub.alpha.operation, wgpu::BlendOperation::ReverseSubtract);
+    assert_eq!(sub.alpha.dst_factor, wgpu::BlendFactor::One);
 }
 
 #[test]

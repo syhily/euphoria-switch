@@ -229,6 +229,11 @@ precondition, or behavior contract changes.
     sections and a shared byte pool with a tunnel digest; `from_bytes(bytes)` validates magic, version,
     the zero codec id, ranges, UTF-8 file names, unit kinds, codepoints, and tunnel digest, returning
     `Err(Diag)` (`fmt.magic`) on malformed input rather than panicking.
+  - While `BootConfig::translation` holds a `TranslationTable` with non-zero `word_count()` or
+    `scenario_count()`, `GOSUB` to the label `es.TX.CHARNAME.CHK` (interpreter `op_gosub`, compiled
+    `Plan::Gosub`, and AOT `call` alike) returns immediately without pushing a call frame, keeping the
+    full translated line (`speaker：…`) in the message text flow instead of splitting the speaker onto
+    the separate `NAMEW` layer. Untranslated runs and literal-only tables skip nothing.
 - `EngineOptions::yusub: Option<Vec<u8>>` is the only runtime translation input: boot decodes it
     via `Yusub::from_bytes` and applies its `TunnelTable` (defaulting to CP932 with no tunnel
     when absent), without reading `translate.json` or scanning game scripts. The runtime third-
@@ -275,9 +280,16 @@ precondition, or behavior contract changes.
     present signals a fence after each `dkQueuePresentImage` and waits on the previous frame's fence
     (one frame in flight) to bound GPU queue depth.
   - `RenderTuning::exact_compute` (default `true`) controls the compute `exact_compose` scene compositor.
-    `create_engine_configured` leaves it enabled on all platforms including Horizon. When `false`,
+    `create_engine_configured` sets it to `false` (and `text_gpu` to `false`) on Horizon so the Switch
+    runtime uses deko3d fragment quad passes and CPU text composition, and `true` on desktop. When `false`,
     scene layers are planned as fragment quad passes and deferred frozen composites materialize on the
-    CPU via `FrozenAsset::pixels()`, and `ExactComposer` is not constructed.
+    CPU via `FrozenAsset::pixels()`, and `ExactComposer` is not constructed. Quad blend pipelines are keyed
+    by `(BlendMode, pixel_alpha)` (`blend_state`/`src_mode` in `crates/yu-render/src/wgpu/pipelines.rs`):
+    `pixel_alpha` matches `SoftRenderer`'s `job67` weighting, `Subtract` approximates `max(src - dst, 0)`
+    via `max(src - (1 - w), 0)` blended with `(OneMinusDst, OneMinusSrcAlpha, Add)` (exact for white
+    highlight bars and preserving dst alpha), `Multiply`/`Screen`/`Exclusion` follow row-kernel linear
+    interpolation, and modes outside `engine_effective`'s eight fixed states fall back to `Normal` quad
+    blending instead of failing pipeline creation.
 - `logger`: `FileLogger` (`log::Log` implementation, thread-safe via `Mutex<File>`) appends flushed lines
   `[LEVEL][target] message` to its file, creates parent directories on `create`, and respects its level
   filter. `init_default()` sets the global logger once and sets `LevelFilter::Off` if creation or
