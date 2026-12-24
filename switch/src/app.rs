@@ -37,6 +37,7 @@ fn create_switch_engine(data_root: &Path, save_root: &Path) -> Result<Engine, St
         asset_cache_mb: Some(128),
         yusub: crate::yusub_bytes(),
         prefer_cpu: true,
+        font_fallback: false,
         host_fonts_only: true,
     };
     let engine = yu_host::create_engine_configured(data_root, save_root, yu_engine::host_clock::local_now(), &config)?;

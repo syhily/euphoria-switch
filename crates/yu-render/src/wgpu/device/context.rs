@@ -199,6 +199,7 @@ impl GpuContext {
     }
 
     fn create_shader_module_inner(&self, label: &str, wgsl: &str, key_suffix: Option<u32>) -> wgpu::ShaderModule {
+        let _ = key_suffix;
         let base = self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(label),
             source: wgpu::ShaderSource::Wgsl(wgsl.into()),

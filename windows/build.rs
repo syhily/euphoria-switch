@@ -180,6 +180,7 @@ fn main() {
     ));
 
     fs::write(out_dir.join("embedded_assets.rs"), codegen).expect("write embedded_assets.rs");
+    build_av_link_stubs();
 }
 
 fn rust_string_literal(path: impl AsRef<Path>) -> String {
@@ -222,4 +223,65 @@ fn compress_bytes_to(out_dir: &Path, name: &str, data: &[u8]) -> PathBuf {
     let compressed = enc.finish().unwrap();
     fs::write(&dst, &compressed).unwrap();
     dst
+}
+
+fn build_av_link_stubs() {
+    let syms = [
+        "av_channel_layout_default",
+        "av_channel_layout_uninit",
+        "av_dict_free",
+        "av_dict_set",
+        "av_find_best_stream",
+        "av_frame_alloc",
+        "av_frame_free",
+        "av_frame_get_buffer",
+        "av_frame_move_ref",
+        "av_frame_unref",
+        "av_free",
+        "av_freep",
+        "av_log_set_level",
+        "av_malloc",
+        "av_opt_set_chlayout",
+        "av_opt_set_int",
+        "av_opt_set_sample_fmt",
+        "av_packet_alloc",
+        "av_packet_free",
+        "av_packet_unref",
+        "av_read_frame",
+        "av_seek_frame",
+        "avcodec_alloc_context3",
+        "avcodec_find_decoder",
+        "avcodec_flush_buffers",
+        "avcodec_free_context",
+        "avcodec_open2",
+        "avcodec_parameters_to_context",
+        "avcodec_receive_frame",
+        "avcodec_send_packet",
+        "avformat_alloc_context",
+        "avformat_close_input",
+        "avformat_find_stream_info",
+        "avformat_open_input",
+        "avio_alloc_context",
+        "avio_context_free",
+        "swr_alloc",
+        "swr_convert",
+        "swr_free",
+        "swr_get_out_samples",
+        "swr_init",
+        "sws_freeContext",
+        "sws_getCachedContext",
+        "sws_scale",
+    ];
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        let mut src = String::new();
+        for sym in syms {
+            src.push_str(&format!("long long {sym}() {{ return 0; }}\n"));
+        }
+        let out_dir = std::env::var("OUT_DIR").unwrap();
+        let dir = PathBuf::from(out_dir).join("av-stubs");
+        fs::create_dir_all(&dir).unwrap();
+        let c_path = dir.join("stubs.c");
+        fs::write(&c_path, src).unwrap();
+        cc::Build::new().file(&c_path).compile("yu_av_link_stubs");
+    }
 }

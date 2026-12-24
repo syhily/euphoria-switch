@@ -143,6 +143,7 @@ fn backends_name(backends: wgpu::Backends) -> &'static str {
     }
 }
 
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 pub(crate) fn fnv1a_hex(text: &str) -> String {
     let mut hash: u64 = 0xcbf29ce484222325;
     for byte in text.as_bytes() {

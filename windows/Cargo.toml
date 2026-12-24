@@ -23,6 +23,7 @@ bundled-freetype-test = ["dep:freetype-sys"]
 
 [build-dependencies]
 flate2 = "1"
+cc = "1"
 
 [dependencies]
 yu-engine = { path = "../crates/yu-engine" }
