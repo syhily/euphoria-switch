@@ -101,10 +101,15 @@ Switch composites on the CPU via `SoftRenderer` (`prefer_cpu: true` in `switch/s
   decoded in `switch/src/gamepad.rs`, polled via `InputDevices::poll()` in `switch/src/display.rs`. Audio
   (`switch/src/audio/output.rs`, `audio/queue.rs`) uses libnx `audout` FFI (`AudioOut` PCM16, 48 kHz, 2 channels);
   no SDL2 or C sources are built.
-- `switch/src/app.rs` passes embedded fonts (`host_fonts` in `switch/src/lib.rs`: `OPPOSans.ttf`, `MiSans.ttf`,
-  `OPPOSerif.ttf` via `include_bytes!`, ~79 MiB uncompressed) and cache budgets into
-  `yu_host::create_engine_configured`. Fonts are embedded on Horizon rather than duplicated into
-  `romfs/fonts/` so startup does not read ~79 MiB of TTFs into heap memory.
+- `switch/build.rs` compresses `OPPOSans.ttf`, `MiSans.ttf`, and `OPPOSerif.ttf` with zlib into `OUT_DIR`;
+  `host_fonts` in `switch/src/lib.rs` decompresses them once into a cached `OnceLock` of `Arc<Vec<u8>>` and
+  passes them (`host_fonts_only: true`) into `yu_host::create_engine_configured`. Compressing shrinks the
+  NSO `.rodata` section loaded by the system loader, and caching avoids re-copying ~79 MiB per engine build.
+- `switch/src/app.rs` creates `DkPresenter` before mounting saves/RomFS or building the engine and immediately
+  presents `localization/assets/cgsys/splash.png` (`splash_surface()`, center-cropped to 1024×768, embedded via
+  `include_bytes!`). In the main loop, `SplashGate` (`switch/src/app_flow.rs`) keeps presenting the splash
+  (without cursor) while game frames are still black, then hands over to `engine.last_surface` on the first
+  non-black frame (or after the frame cap).
 - Horizon-only modules in `switch` (`app`, `display`, `dk_present::{gpu,ffi}`, libnx FFI in `horizon/`) are
   gated on `target_os = "horizon"`. Pure logic (`horizon::{focus,pad,touch,swkbd,swkbd_abi}` types,
   `display_flow`, `app_flow`, `dialogs`, `dk_present::{dksh,geometry}`) runs on host targets:

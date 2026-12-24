@@ -44,12 +44,25 @@ pub const fn exception_kind_label(error_desc: u32) -> &'static str {
     }
 }
 
+fn host_fonts_cached() -> &'static Vec<std::sync::Arc<Vec<u8>>> {
+    static FONTS: std::sync::OnceLock<Vec<std::sync::Arc<Vec<u8>>>> = std::sync::OnceLock::new();
+    FONTS.get_or_init(|| {
+        mod embedded {
+            include!(concat!(env!("OUT_DIR"), "/font_z_meta.rs"));
+        }
+        let compressed = [embedded::OPPOSANS_Z, embedded::MISANS_Z, embedded::OPPOSERIF_Z];
+        compressed
+            .into_iter()
+            .map(|z| {
+                let bytes = yu_host::create::decompress_z(z).expect("embedded host font zlib decompress");
+                std::sync::Arc::new(bytes)
+            })
+            .collect()
+    })
+}
+
 pub fn host_fonts() -> Vec<std::sync::Arc<Vec<u8>>> {
-    vec![
-        std::sync::Arc::new(include_bytes!("../../localization/fonts/OPPOSans.ttf").to_vec()),
-        std::sync::Arc::new(include_bytes!("../../localization/fonts/MiSans.ttf").to_vec()),
-        std::sync::Arc::new(include_bytes!("../../localization/fonts/OPPOSerif.ttf").to_vec()),
-    ]
+    host_fonts_cached().clone()
 }
 
 pub const HOST_ASSETS: [(&[u8], &[u8]); 3] = [
@@ -75,6 +88,21 @@ pub fn install_host_assets(project: &yu_engine::project::Project) -> Result<(), 
             .map_err(|error| format!("overlay insert {} failed: {error}", String::from_utf8_lossy(path)))?;
     }
     Ok(())
+}
+
+pub fn splash_surface() -> Result<yu_render::core::Surface, String> {
+    let (width, height, rgba) =
+        yu_render::core::png::decode(include_bytes!("../../localization/assets/cgsys/splash.png"))?;
+    let tex = yu_render::core::texture::Texture { width, height, rgba };
+    let (dw, dh): (u32, u32) = (1024, 768);
+    let crop_h = (i64::from(height) * i64::from(dw) / i64::from(dh)).min(i64::from(height));
+    let y0 = (i64::from(height) - crop_h) / 2;
+    let scaled = yu_render::core::scale_region(&tex, dw, dh, Some((0, y0, i64::from(dw) - 1, y0 + crop_h - 1)), true);
+    Ok(yu_render::core::Surface {
+        width: scaled.width,
+        height: scaled.height,
+        rgba: scaled.rgba,
+    })
 }
 
 pub fn yusub_bytes() -> Option<Vec<u8>> {

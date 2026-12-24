@@ -118,6 +118,9 @@ impl SaveFs for NativeSaveFs {
     }
 
     fn create_dir_all(&self, path: &Path) -> io::Result<()> {
+        if path.is_dir() {
+            return Ok(());
+        }
         std::fs::create_dir_all(path)?;
         commit_save_device()
     }

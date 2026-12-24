@@ -30,6 +30,13 @@ pub struct DirSource {
 
 impl DirSource {
     pub fn open(root: impl AsRef<Path>) -> Result<Self, Diag> {
+        Self::open_with_filter(root, &|_: &Path, _: bool| false)
+    }
+
+    pub fn open_with_filter<F>(root: impl AsRef<Path>, exclude: &F) -> Result<Self, Diag>
+    where
+        F: Fn(&Path, bool) -> bool,
+    {
         let root = root.as_ref().to_path_buf();
         let meta = fs::symlink_metadata(&root).map_err(|e| io_error(&root, e))?;
         if !meta.is_dir() {
@@ -43,7 +50,7 @@ impl DirSource {
             tree: DirTree::new(),
             skipped: Vec::new(),
         };
-        source.walk(&root)?;
+        source.walk(&root, exclude)?;
         Ok(source)
     }
 
@@ -55,7 +62,10 @@ impl DirSource {
         &self.skipped
     }
 
-    fn walk(&mut self, dir: &Path) -> Result<(), Diag> {
+    fn walk<F>(&mut self, dir: &Path, exclude: &F) -> Result<(), Diag>
+    where
+        F: Fn(&Path, bool) -> bool,
+    {
         let mut entries: Vec<_> = fs::read_dir(dir)
             .map_err(|e| io_error(dir, e))?
             .collect::<Result<Vec<_>, _>>()
@@ -64,32 +74,42 @@ impl DirSource {
 
         for entry in entries {
             let path = entry.path();
-            let meta = fs::symlink_metadata(&path).map_err(|e| io_error(&path, e))?;
+            let entry_type = entry.file_type().map_err(|e| io_error(&path, e))?;
             let rel = match path.strip_prefix(&self.root) {
-                Ok(rel) => rel,
+                Ok(rel) => rel.to_path_buf(),
                 Err(_) => {
                     return Err(Diag::fatal(code::vfs::IO, Boundary::Data)
                         .at_data(path_bytes(&path), 0)
                         .with_detail("walked path escaped the DirSource root"));
                 }
             };
-            let Some(raw_key) = self.relative_key(rel) else {
+            if exclude(rel.as_path(), entry_type.is_dir()) {
+                continue;
+            }
+            let Some(raw_key) = self.relative_key(&rel) else {
                 continue;
             };
 
-            let file_type = meta.file_type();
-            if file_type.is_symlink() {
+            if entry_type.is_symlink() {
                 self.skipped.push(DirSkip {
                     path: rel.to_string_lossy().into_owned(),
                     reason: "symlink",
                 });
                 continue;
             }
-            if file_type.is_dir() {
+            if entry_type.is_dir() {
                 let key = LookupKey::new(&raw_key)?;
                 self.tree.insert_dir(&key)?;
-                self.walk(&path)?;
-            } else if file_type.is_file() {
+                self.walk(&path, exclude)?;
+            } else if entry_type.is_file() {
+                let meta = fs::symlink_metadata(&path).map_err(|e| io_error(&path, e))?;
+                if meta.file_type().is_symlink() {
+                    self.skipped.push(DirSkip {
+                        path: rel.to_string_lossy().into_owned(),
+                        reason: "symlink",
+                    });
+                    continue;
+                }
                 let key = LookupKey::new(&raw_key)?;
                 let size = meta.len();
                 self.tree.insert_file(&key, size)?;

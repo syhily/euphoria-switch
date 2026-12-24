@@ -132,8 +132,6 @@ pub fn create_engine_configured(
     local_time: Option<yu_model::clock::HostLocalTime>,
     config: &EngineFactoryConfig,
 ) -> Result<Engine, String> {
-    std::fs::create_dir_all(save_root)
-        .map_err(|error| format!("failed to create the save directory {}: {error}", save_root.display()))?;
     let project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
     let tuning = yu_render::core::RenderTuning {
         prefetch: true,

@@ -6,7 +6,7 @@ mod load;
 mod movie;
 mod paths;
 mod prefetch;
-mod preload;
+pub(crate) mod preload;
 mod store;
 
 pub use decode::decode_asset;

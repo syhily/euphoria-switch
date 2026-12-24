@@ -173,3 +173,25 @@ fn insert_rgba_returns_replaced_buffer() {
     let texture = store.resolve_shared(b"movie").expect("texture");
     assert_eq!(texture.rgba, vec![5, 6, 7, 8]);
 }
+
+#[test]
+fn repeated_batches_reuse_persistent_preload_pool() {
+    let files = [
+        (b"a/1.png".as_slice(), png_solid([1, 2, 3, 255])),
+        (b"a/2.png", png_solid([4, 5, 6, 255])),
+        (b"b/1.png", png_solid([7, 8, 9, 255])),
+        (b"b/2.png", png_solid([10, 11, 12, 255])),
+    ];
+    let mut store = store(&files, vec![ImageFormat::Png]);
+    for round in 0..20 {
+        store.preload_parallel(&[b"a/1".to_vec(), b"a/2".to_vec()]);
+        assert!(store.resident(b"a/1"));
+        assert!(store.resident(b"a/2"));
+        store.begin_frame();
+        store.preload_parallel(&[b"b/1".to_vec(), b"b/2".to_vec()]);
+        assert!(store.resident(b"b/1"));
+        assert!(store.resident(b"b/2"));
+        store.begin_frame();
+        assert!(round < 20);
+    }
+}

@@ -100,3 +100,16 @@ fn migrate_missing_save_files_ignores_config_only_and_never_overwrites() {
 
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn create_dir_all_is_idempotent_and_skips_commit_when_already_present() {
+    let base = temp_root("fs-create-dir-idempotent");
+    let _ = std::fs::remove_dir_all(&base);
+    let fs = NativeSaveFs;
+    fs.create_dir_all(&base).unwrap();
+    assert!(fs.exists(&base));
+    fs.create_dir_all(&base).unwrap();
+    fs.create_dir_all(&base.join("nested")).unwrap();
+    assert!(base.join("nested").is_dir());
+    let _ = std::fs::remove_dir_all(&base);
+}

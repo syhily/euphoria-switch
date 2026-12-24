@@ -11,6 +11,7 @@ use crate::SWITCH_LEGACY_SAVE_ROOT;
 use crate::SWITCH_ROMFS_DATA_ROOT;
 use crate::SWITCH_SAVE_ROOT;
 use crate::app_flow::LoopAction;
+use crate::app_flow::SplashGate;
 use crate::audio::Audio;
 use crate::display::Display;
 use crate::dk_present::CursorArgs;
@@ -48,6 +49,16 @@ fn create_switch_engine(data_root: &Path, save_root: &Path) -> Result<Engine, St
 pub fn run() -> Result<(), String> {
     crate::horizon::install_exception_handler();
 
+    let mut presenter = DkPresenter::new((1024, 768))?;
+    let splash = crate::splash_surface().ok();
+    if let Some(surface) = splash.as_ref()
+        && let Err(error) = presenter.present(surface, None, true)
+    {
+        log::warn!("splash present failed: {error}");
+    }
+    let mut splash_gate = SplashGate::new(splash.is_some());
+    log::info!("deko3d presenter initialized and splash presented");
+
     let (system_save, save_root): (Option<yu_save::SystemSave>, &str) = match yu_save::SystemSave::mount() {
         Ok(save) => (Some(save), SWITCH_SAVE_ROOT),
         Err(error) => {
@@ -69,12 +80,10 @@ pub fn run() -> Result<(), String> {
     let mut engine = create_switch_engine(Path::new(data_root), Path::new(save_root))?;
     let vp = engine.viewport();
     log::info!(
-        "engine created (viewport {}x{}); opening deko3d presenter",
+        "engine created (viewport {}x{}); entering main loop",
         vp.width,
         vp.height
     );
-    let mut presenter = DkPresenter::new((vp.width.max(1), vp.height.max(1)))?;
-    log::info!("deko3d presenter initialized; entering main loop");
 
     let audio = Audio::new()?;
     engine.attach_audio(Box::new(audio));
@@ -113,9 +122,19 @@ pub fn run() -> Result<(), String> {
             x: cursor.0,
             y: cursor.1,
         });
+        let was_holding_splash = splash_gate.holding();
+        let holding_splash = splash_gate.observe(engine.last_surface.as_deref());
         let mut presented_now = false;
-        if let Some(surface) = engine.last_surface.as_deref() {
-            match presenter.present(surface, overlay, frame_out.report.rendered) {
+        if holding_splash {
+            if let Some(splash) = splash.as_ref()
+                && let Err(error) = presenter.present(splash, None, false)
+            {
+                log::warn!("splash present failed: {error}");
+                splash_gate.force_release();
+            }
+        } else if let Some(surface) = engine.last_surface.as_deref() {
+            let scene_changed = frame_out.report.rendered || was_holding_splash;
+            match presenter.present(surface, overlay, scene_changed) {
                 Ok(written) => presented_now = written,
                 Err(error) => log::warn!("present failed: {error}"),
             }

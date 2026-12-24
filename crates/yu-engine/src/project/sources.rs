@@ -1,10 +1,22 @@
+use std::path::Path;
+use std::sync::Arc;
+
 use yu_vfs::DataSource;
 use yu_vfs::DirSource;
 use yu_vfs::Mount;
 
 use crate::Failure;
 use crate::project::Project;
+use crate::project::ProjectDirSources;
 use crate::project::open_ypf;
+
+fn exclude_packed_archives(path: &Path, _is_dir: bool) -> bool {
+    path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("ypf"))
+}
+
+fn map_dir_open(dir: &Path, error: yu_diag::Diag) -> Failure {
+    Failure::runtime(format!("failed to open {}: {error}", dir.display()))
+}
 
 impl Project {
     pub(crate) fn push_sources(&self, mount: &mut Mount) -> Result<(), Failure> {
@@ -46,22 +58,59 @@ impl Project {
         Ok(())
     }
 
+    fn dir_sources(&self) -> Result<Arc<ProjectDirSources>, Failure> {
+        let mut guard = self.dir_cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(cached) = guard.as_ref() {
+            return Ok(Arc::clone(cached));
+        }
+        let loose = self
+            .loose
+            .as_ref()
+            .filter(|dir| dir.is_dir())
+            .map(|dir| {
+                DirSource::open_with_filter(dir, &exclude_packed_archives)
+                    .map(Arc::new)
+                    .map_err(|error| map_dir_open(dir, error))
+            })
+            .transpose()?;
+        let resources = self
+            .resources
+            .as_ref()
+            .map(|dir| {
+                DirSource::open(dir)
+                    .map(Arc::new)
+                    .map_err(|error| map_dir_open(dir, error))
+            })
+            .transpose()?;
+        let aux_dir = if self.aux_root.is_dir() {
+            Some(&self.aux_root)
+        } else {
+            None
+        };
+        let aux = aux_dir
+            .map(|dir| {
+                DirSource::open_with_filter(dir, &exclude_packed_archives)
+                    .map(Arc::new)
+                    .map_err(|error| map_dir_open(dir, error))
+            })
+            .transpose()?;
+        let sources = Arc::new(ProjectDirSources { loose, resources, aux });
+        *guard = Some(Arc::clone(&sources));
+        Ok(sources)
+    }
+
     pub(crate) fn push_loose(&self, mount: &mut Mount) -> Result<(), Failure> {
-        if let Some(dir) = &self.loose
-            && dir.is_dir()
-        {
-            mount.push(Box::new(DirSource::open(dir).map_err(|d| {
-                Failure::runtime(format!("failed to open {}: {d}", dir.display()))
-            })?));
+        let sources = self.dir_sources()?;
+        if let Some(loose) = &sources.loose {
+            mount.push_shared(Arc::clone(loose) as Arc<dyn DataSource>);
         }
         Ok(())
     }
 
     pub(crate) fn push_resources(&self, mount: &mut Mount) -> Result<(), Failure> {
-        if let Some(dir) = &self.resources {
-            mount.push(Box::new(DirSource::open(dir).map_err(|d| {
-                Failure::runtime(format!("failed to open {}: {d}", dir.display()))
-            })?));
+        let sources = self.dir_sources()?;
+        if let Some(resources) = &sources.resources {
+            mount.push_shared(Arc::clone(resources) as Arc<dyn DataSource>);
         }
         Ok(())
     }
@@ -99,9 +148,11 @@ impl Project {
     }
 
     pub(crate) fn open_aux(&self) -> Result<Box<dyn DataSource>, Failure> {
-        Ok(Box::new(DirSource::open(&self.aux_root).map_err(|d| {
-            Failure::runtime(format!("failed to open {}: {d}", self.aux_root.display()))
-        })?))
+        let sources = self.dir_sources()?;
+        match &sources.aux {
+            Some(aux) => Ok(Box::new(Arc::clone(aux))),
+            None => Ok(Box::new(yu_vfs::MemSource::new())),
+        }
     }
 
     pub fn mount(&self) -> Result<Mount, Failure> {

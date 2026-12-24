@@ -60,3 +60,32 @@ fn non_ascii_names_are_folded_to_codec_bytes() {
     }
     fs::remove_dir_all(&root).ok();
 }
+
+#[test]
+fn open_with_filter_skips_excluded_dirs_and_archive_files() {
+    let root = temp_root("dir-filter");
+    fs::create_dir_all(root.join("pac")).unwrap();
+    fs::create_dir_all(root.join("cg")).unwrap();
+    fs::write(root.join("pac/data.ypf"), b"archive-bytes").unwrap();
+    fs::write(root.join("pac/keep.dat"), b"cfg").unwrap();
+    fs::write(root.join("cg/skip.ypf"), b"loose-archive").unwrap();
+    fs::write(root.join("cg/ok.png"), b"png").unwrap();
+
+    let src = DirSource::open_with_filter(&root, &|rel: &std::path::Path, _is_dir: bool| {
+        rel.starts_with("pac") || rel.extension().is_some_and(|ext| ext == "ypf")
+    })
+    .unwrap();
+
+    assert!(!src.exists(&LookupKey::new(b"pac/keep.dat").unwrap()));
+    assert!(!src.exists(&LookupKey::new(b"pac/data.ypf").unwrap()));
+    assert!(!src.exists(&LookupKey::new(b"cg/skip.ypf").unwrap()));
+    assert!(src.exists(&LookupKey::new(b"cg/ok.png").unwrap()));
+    let root_names: Vec<Vec<u8>> = src
+        .list(&LookupKey::root())
+        .unwrap()
+        .into_iter()
+        .map(|e| e.name)
+        .collect();
+    assert_eq!(root_names, vec![b"cg".to_vec()]);
+    fs::remove_dir_all(&root).ok();
+}

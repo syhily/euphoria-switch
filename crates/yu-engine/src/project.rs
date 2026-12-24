@@ -32,7 +32,14 @@ pub struct Project {
     pub(crate) resources: Option<PathBuf>,
     pub(crate) overlay: yu_vfs::SharedMem,
     pub(crate) pack_cache: std::sync::Arc<std::sync::Mutex<Option<PackCacheEntry>>>,
+    pub(crate) dir_cache: std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<ProjectDirSources>>>>,
     pub(crate) mount_cache: std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<yu_vfs::Mount>>>>,
+}
+
+pub(crate) struct ProjectDirSources {
+    pub(crate) loose: Option<std::sync::Arc<yu_vfs::DirSource>>,
+    pub(crate) resources: Option<std::sync::Arc<yu_vfs::DirSource>>,
+    pub(crate) aux: Option<std::sync::Arc<yu_vfs::DirSource>>,
 }
 
 pub(crate) struct PackCacheEntry {
