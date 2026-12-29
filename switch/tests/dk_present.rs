@@ -1,5 +1,9 @@
 #![allow(clippy::unwrap_used)]
 
+#[cfg(all(feature = "gpu", not(feature = "gpu-probe"), not(target_os = "horizon")))]
+#[path = "dk_present/scene_gpu.rs"]
+mod scene_gpu;
+
 use euphoria_switch::cursor_overlay::CursorGeometry;
 use euphoria_switch::cursor_overlay::SWITCH_ARROW_BASE_HEIGHT;
 use euphoria_switch::cursor_overlay::overlay_viewport;

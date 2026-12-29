@@ -14,10 +14,47 @@ path = "src/main.rs"
 name = "euphoria_switch"
 path = "src/lib.rs"
 
+[[test]]
+name = "deko3d_flow"
+path = "tests/deko3d_flow/main.rs"
+required-features = ["gpu"]
+
+[[test]]
+name = "deko3d"
+path = "tests/deko3d/main.rs"
+required-features = ["gpu"]
+
+[[test]]
+name = "conv"
+required-features = ["gpu"]
+
+[[test]]
+name = "dksh"
+required-features = ["gpu"]
+
+[[test]]
+name = "ring"
+required-features = ["gpu"]
+
+[[test]]
+name = "slots"
+required-features = ["gpu"]
+
 [features]
+default = ["gpu"]
+gpu = ["dep:arrayvec", "dep:naga", "dep:parking_lot", "dep:raw-window-handle", "dep:wgpu", "dep:wgpu-hal", "dep:wgpu-types", "dep:yu-shader", "dep:yu-vfs", "yu-host/wgpu-backend", "yu-engine/wgpu-backend", "yu-render/backend-wgpu"]
 gpu-probe = ["yu-render/exact-kernels"]
 
 [dependencies]
+arrayvec = { version = "0.7", default-features = false, optional = true }
+naga = { version = "31", features = ["glsl-out"], optional = true }
+parking_lot = { version = "0.12", optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+wgpu = { version = "31", default-features = false, features = ["std", "wgsl"], optional = true }
+wgpu-hal = { version = "31", default-features = false, optional = true }
+wgpu-types = { version = "31", default-features = false, optional = true }
+yu-shader = { path = "../crates/yu-shader", optional = true }
+yu-vfs = { path = "../crates/yu-vfs", optional = true }
 log.workspace = true
 yu-engine = { path = "../crates/yu-engine", default-features = false }
 yu-format = { path = "../crates/yu-format" }

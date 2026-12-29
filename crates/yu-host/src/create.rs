@@ -16,6 +16,8 @@ pub struct EngineFactoryConfig {
     pub asset_cache_mb: Option<usize>,
     pub yusub: Option<Vec<u8>>,
     pub prefer_cpu: bool,
+    #[cfg(feature = "wgpu-backend")]
+    pub gpu_context: Option<yu_render::wgpu::GpuContext>,
     pub font_fallback: bool,
     pub host_fonts_only: bool,
 }
@@ -139,12 +141,18 @@ pub fn create_engine_configured(
         asset_cache_mb: config.asset_cache_mb.unwrap_or(384),
         snapshot_defer: true,
         font_fallback: config.font_fallback,
+        text_gpu: !cfg!(target_os = "horizon"),
         ..yu_render::core::RenderTuning::default()
     };
     let font = yu_engine::engine::preferred_host_font_choice(&config.font_bytes);
-    let backend = select_backend(config.prefer_cpu, false);
+    #[cfg(feature = "wgpu-backend")]
+    let backend = select_backend(config.prefer_cpu, config.gpu_context.is_some());
+    #[cfg(not(feature = "wgpu-backend"))]
+    let backend = Backend::Soft;
     let options = EngineOptions {
         backend,
+        #[cfg(feature = "wgpu-backend")]
+        gpu_context: config.gpu_context.clone(),
         save_root: Some(save_root.to_path_buf()),
         path_overrides: yu_engine::host_paths::HostPathOverrides::for_game(data_root, save_root),
         font_bytes: config.font_bytes.clone(),

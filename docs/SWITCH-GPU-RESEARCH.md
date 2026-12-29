@@ -17,7 +17,10 @@ output. Require a working on-device exact draw and pixel comparison before integ
 The historical measurements and design notes below refer to `3d0ec2c6`. The new compositor uses six entry
 points and an additional storage buffer for tile prefixes. The shared [dispatch](../crates/yu-render/src/core/exact.rs)
 selects an independent-pixel pass or a sequence of stateful passes. The [Switch probe](BUILD.md#exact-gpu-probe)
-uses the same dispatch, uniforms and WGSL as the desktop compositor. Switch gameplay still uses `SoftRenderer`.
+uses the same dispatch, uniforms and WGSL as the desktop compositor. The submitted hardware log ended with
+`PASS all exact kernels` for the direct deko3d probe. The integrated build now runs `WgpuRenderer` for gameplay;
+its separate [scene validation](BUILD.md#gpu-rendering-and-presentation) exercises the wgpu HAL on hardware.
+The historical observations in the remaining sections describe the pre-integration baseline.
 
 | Entry | devkitPro uam code bytes | GPRs | Scratch bytes/warp |
 | --- | ---: | ---: | ---: |

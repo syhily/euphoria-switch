@@ -1,7 +1,8 @@
 # Assessment: Removing `std` and Building a Runtime on libnx / aarch64-switch-rs
 
-Assessment date: 2026-12-16; paths and baseline refreshed against the workspace on 2026-12-24 (Switch
-rendering baseline corrected to CPU `SoftRenderer` + deko3d presenter; recommendation unchanged).
+Assessment date: 2026-12-16, refreshed 2026-12-24. The scope and estimates below cover the Switch
+`--no-default-features` software variant. The default GPU build additionally requires wgpu, Naga, pollster,
+`yu-shader`, and the `switch/src/deko3d/` HAL. See [BUILD.md](BUILD.md#gpu-rendering-and-presentation).
 
 ## 1. Conclusion
 
@@ -17,16 +18,14 @@ PoC (§4) before touching production crates.
 | Can `nx` directly replace the platform runtime? | Only at high risk. `nx` gives a CPU framebuffer (`nx::gpu` `CanvasManager`/`BufferedCanvas`) and raw service IPC, but no deko3d/wgpu backend, no high-level audio mixer wrapper, and no ready-made SaveData wrapper. |
 | Full-conversion cost estimate | ~10–18 person-weeks for Route B1 (pure `nx`), or 8–14 person-weeks for Route B2 (`no_std` over libnx/newlib FFI), after a 1–2 week PoC. Poor return if the goal is only dropping the `libc` patch. |
 
-## 2. Current baseline and `std` footprint
+## 2. Software baseline and `std` footprint
 
-The Switch target today:
+The software-only Switch variant used for this estimate:
 
 - Custom target `switch/aarch64-nintendo-switch-newlib.json` linked against devkitA64 newlib, libnx, deko3d,
   and zlib; `nightly-2026-11-25` with `-Zbuild-std=std,panic_abort` and `syhily/rust-libc` branch `switch`.
-- Rendering is **CPU `SoftRenderer` only** on Switch (`yu-render` with `features = ["backend-soft"]`,
-  `prefer_cpu: true` in `switch/src/app.rs`): `wgpu`, `naga`, and `pollster` are optional `backend-wgpu`
-  dependencies not enabled on Switch. `switch` has no `wgpu-hal` module and no `switch/src/gpu.rs`;
-  presentation goes through `switch/src/dk_present/` (`libdeko3d.a` FFI, `uam`-compiled DKSH present shaders
+- Rendering uses CPU `SoftRenderer` in this variant. Presentation goes through
+  `switch/src/dk_present/` (`libdeko3d.a` FFI, `uam`-compiled DKSH present shaders
   embedded via `include_bytes!`). Audio uses libnx `audout` directly (`switch/src/audio/output.rs`,
   `audio/queue.rs`); input uses libnx directly. There are no project-owned `.c` sources in `crates/` or `switch/`.
 - Platform glue in `switch/src/horizon/` (`romfs.rs` `RomFs`; `random.rs` custom `getrandom` 0.2/0.3 and
@@ -55,7 +54,7 @@ Third-party `std` dependencies on Switch (`switch/` runtime graph only):
 
 | Dependency | Where used | `no_std` status / work required |
 | --- | --- | --- |
-| `image` 0.25 (`bmp`,`gif`,`jpeg`,`webp`, no default features) and `rusty_png` 0.3 | Image decoding in `yu-render` (`switch/build.rs` also uses `rusty_png` as a host build-dep, which can keep `std`) | Uses `std`. Medium–large: pure-Rust `no_std` decoders or FFI boundary. `wgpu`/`naga`/`pollster` are not in Switch's graph (`backend-wgpu` off). |
+| `image` 0.25 (`bmp`,`gif`,`jpeg`,`webp`, no default features) and `rusty_png` 0.3 | Image decoding in `yu-render` (`switch/build.rs` also uses `rusty_png` as a host build-dep, which can keep `std`) | Uses `std`. Medium–large: pure-Rust `no_std` decoders or FFI boundary. The software variant excludes `wgpu`/`naga`/`pollster` (`backend-wgpu` off). |
 | `freetype-rs` 0.38 + C FreeType, `fontdb` 0.24 (`std`,`fs`), `ttf-parser` 0.25 (`std`) | Font loading/rasterization in `yu-font` | `fontdb` uses `std`/`fs` (replace with `no_std` `ttf-parser` index — `ttf-parser` already a dep); FreeType is C (keep via FFI or pure-Rust rasterizer). Medium–large. |
 | `hound` 3, `lewton` 0.10, `opus-pure` 0.2.5 (`default-features = false`) | WAV / Vorbis / Opus in `yu-sound` | Use `std::io`. Medium: hand-write WAV; fork/replace Vorbis/Opus. |
 | `southstar-codecs` (`1.0.5` manifest, `default-features = false`; PLM video in `yu-engine/src/movie/plm*.rs`) | PLM video decoding | Check locked features (`std` use in locked version); fork or FFI boundary. Medium. |
@@ -145,7 +144,7 @@ Gaps for this engine:
 4. **Phase 3 — platform host and entry (3–5 weeks)**
    - Port `yu-host` helpers (`create.rs`, `cursor.rs`, `cursor_sync.rs`, `emergency.rs`, `input.rs`,
      `pointer.rs`, `viewport.rs`, `button.rs`) and `yu-engine` boot/subtitle/capture paths to the FS/thread
-     traits (no `wgpu` work needed unless desktop backends are also targeted).
+     traits (GPU builds also need the wgpu runtime and deko3d HAL).
    - Replace Switch entry (`switch/src/main.rs`), panic/exception reporting (`switch/src/lib.rs`,
      `horizon/exception.rs`), `audout` audio wiring (`switch/src/audio/`), input/display (`display.rs`,
      `display_flow.rs`, `horizon/pad.rs`/`touch.rs`), and `dk_present` memblock/queue glue with `no_std`

@@ -9,6 +9,8 @@ use yu_render::core::Surface;
 use crate::cursor_baked;
 use crate::cursor_overlay::CursorGeometry;
 use crate::cursor_overlay::overlay_viewport;
+use crate::dk_present::CursorArgs;
+use crate::dk_present::CursorKind;
 use crate::dk_present::dksh::parse_dksh_header;
 use crate::dk_present::ffi;
 use crate::dk_present::geometry::QuadRect;
@@ -39,19 +41,6 @@ const HAND_RGBA_RAW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/hand.rgba
 unsafe extern "C" {
     fn nwindowGetDefault() -> *mut c_void;
     fn nwindowGetDimensions(win: *mut c_void, w: *mut u32, h: *mut u32) -> i32;
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CursorKind {
-    Arrow,
-    Hand,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CursorArgs {
-    pub kind: CursorKind,
-    pub x: i64,
-    pub y: i64,
 }
 
 #[derive(Clone, Copy, PartialEq)]

@@ -57,8 +57,8 @@ Build variables:
      `APP_VERSION`, title ID `05E0F0A100000000`); `elf2nso` and `npdmtool` populate `exefs/`;
      `localization/icon.jpg` becomes the control icon.
    - RomFS staging: `LICENSE`/`NOTICE`/`licenses/` → `licenses/`; `localization/assets/` → `game/resources/`;
-     `localization/subtitles/` → `game/subtitles/` (the two `.dksh` present shaders are embedded via
-     `include_bytes!`, not staged in RomFS). With `EUPHORIA_BUNDLE_GAME=1`, `game/pac/` (excluding `.DS_Store`,
+     `localization/subtitles/` → `game/subtitles/` (DKSH modules are embedded in the executable).
+     With `EUPHORIA_BUNDLE_GAME=1`, `game/pac/` (excluding `.DS_Store`,
      `*.bak`) and `game/yscfg.dat`/`yssfs.dat` (if present) go to `game/`.
    - `hacbrewpack` builds under `target/nsp/out/`; moved to `dist/switch/Euphoria.HD-<version>[-headless]-Switch.nsp`.
 
@@ -67,11 +67,35 @@ Build variables:
 and installs the pinned nightly with `rust-src`. `build-switch.sh` mounts the repo at `/work` and keeps the
 cargo registry cache in `target/cargo-home`.
 
-## Software rendering and presentation
+## GPU rendering and presentation
 
-Switch composites on the CPU via `SoftRenderer` (`prefer_cpu: true` in `switch/src/app.rs` →
-`yu_host::create_engine_configured` selects `Backend::Soft`, no `WgpuRenderer`) and presents via deko3d
-(`switch/src/dk_present.rs`, `switch/src/dk_present/`):
+The default Switch build uses `WgpuRenderer` with the deko3d HAL. The desktop and Switch hosts share the
+scene planner, exact compute kernels, snapshots and `WindowPresenter`. Switch rasterizes text on the CPU
+and uploads it for composition. The `gpu` feature embeds the `shader-dksh` manifest and stages from
+`YU_DKSH_DIR` at build time. `build-switch.sh` generates this directory with devkitPro `uam` before building
+for Horizon. Manual cross-builds must generate the pack as described below and export `YU_DKSH_DIR`.
+
+```bash
+EUPHORIA_BUNDLE_GAME=0 bash tools/build/build-switch.sh
+EUPHORIA_SWITCH_RENDERER=soft EUPHORIA_BUNDLE_GAME=0 bash tools/build/build-switch.sh
+EUPHORIA_SWITCH_RENDERER=gpu-probe EUPHORIA_BUNDLE_GAME=0 bash tools/build/build-switch.sh
+```
+
+The second command builds a separate `-soft.nsp` with `--no-default-features`. The third builds `-gpu-probe.nsp`,
+which runs the native offscreen exact-kernel probe that already passed on hardware. All renderer variants share a
+single title ID. To verify the full GPU path on hardware, create an empty `sdmc:/switch/euphoria/gpu-check`
+file before launching the **default** package. The six reference scenes (`copy`, `lookup`, `mask`, `mask-carry`,
+`alpha-carry`, `screen`) then go through `WgpuRenderer` and its normal texture bindings, dispatch, synchronization
+and readback, compared byte-for-byte with the CPU reference. Check `sdmc:/switch/euphoria/gpu-scene.log` for
+`PASS wgpu scene vectors`, `engine ready: wgpu exact` and `first game frame submitted`. Remove `gpu-check`
+after testing. On failure the log records `FAIL ...` (or the name of the last vector reached) alongside any deko3d
+debug callback messages; keep it together with `sdmc:/switch/euphoria/error.txt` and fall back with the `-soft.nsp`
+above. Once the self-check passes, verify title, settings, dialogue, transitions, CG gallery, thumbnails, load,
+dock/undock resolution changes and suspend/resume on the same build.
+
+### Software and native probe variants
+
+The software variants use `SoftRenderer` and the direct deko3d `DkPresenter` (`switch/src/dk_present/`):
 
 - `switch/build.rs` runs devkitPro `uam` (override path with `UAM`) on `switch/shaders/present.vert` and
   `present.frag` and embeds the `.dksh` modules via `include_bytes!`. `libdeko3d.a` is linked with `libnx`
@@ -130,11 +154,9 @@ carry and Screen. Each dispatch sequence has a two-second fence wait. Inspect
   `host_fonts` in `switch/src/lib.rs` decompresses them once into a cached `OnceLock` of `Arc<Vec<u8>>` and
   passes them (`host_fonts_only: true`) into `yu_host::create_engine_configured`. Compressing shrinks the
   NSO `.rodata` section loaded by the system loader, and caching avoids re-copying ~79 MiB per engine build.
-- `switch/src/app.rs` creates `DkPresenter` before mounting saves/RomFS or building the engine and immediately
-  presents `localization/assets/cgsys/splash.png` (`splash_surface()`, center-cropped to 1024×768, embedded via
-  `include_bytes!`). In the main loop, `SplashGate` (`switch/src/app_flow.rs`) keeps presenting the splash
-  (without cursor) while game frames are still black, then hands over to `engine.last_surface` on the first
-  non-black frame (or after the frame cap).
+- `switch/src/app.rs` presents the embedded `localization/assets/cgsys/splash.png` before mounting saves/RomFS.
+  `SplashGate` holds it while game frames are black. GPU mode checks rendered screen textures during startup,
+  then presents the live GPU target. Software mode checks and presents `engine.last_surface`.
 - Horizon-only modules in `switch` (`app`, `display`, `dk_present::{gpu,ffi}`, libnx FFI in `horizon/`) are
   gated on `target_os = "horizon"`. Pure logic (`horizon::{focus,pad,touch,swkbd,swkbd_abi}` types,
   `display_flow`, `app_flow`, `dialogs`, `dk_present::{dksh,geometry}`) runs on host targets:

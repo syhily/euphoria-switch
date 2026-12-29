@@ -37,11 +37,11 @@ Third-party components
   (`licenses/libnx-License.txt`, `licenses/nx-hbloader-License.txt`); the terms follow below.
   The custom application icon is original project artwork.
 - deko3d: `libdeko3d.a` from devkitPro's `deko3d` package (v0.5.0) is linked
-  into the Switch binary as the display frontend; zlib license. Its notice is
-  in `licenses/deko3d-License.txt` and reproduced below. The two present
-  shaders under `switch/shaders/` are compiled at build time by devkitPro's
-  `uam` tool into DKSH modules embedded in the executable; `uam` is not linked
-  or shipped.
+  into the Switch binary for GPU rendering and presentation; zlib license.
+  Its notice is in `licenses/deko3d-License.txt` and reproduced below.
+  devkitPro's `uam` tool compiles the shared renderer shaders (or the two
+  standalone presentation shaders for software builds) into embedded DKSH
+  modules at build time; `uam` is not linked or shipped.
 - Fonts: MiSans VF is covered by `MiSans-License.pdf`; OPPO Sans 4.0 and OPPO
   Serif SC by `OPPOSans-License.txt`.
 - Localization: the bundled Simplified Chinese localization is based on the

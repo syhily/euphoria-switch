@@ -129,17 +129,20 @@ Normal and target dependencies between workspace `yu-*` crates are acyclic (dev-
 
 The Switch package `euphoria-switch` is its own single-member workspace in `switch/` (own `Cargo.lock`;
 `[patch.crates-io]` points `libc` to `syhily/rust-libc` branch `switch`). It depends on `yu-engine` and
-`yu-host` with `default-features = false` (no `wgpu-backend`), `yu-format`, `yu-gfx`, `yu-render`
-(`backend-soft` plus `exact-kernels` for the optional [GPU probe](BUILD.md#exact-gpu-probe), no `wgpu`),
-`yu-save`, `yu-sound`, and `yu-vm`. Pure logic (`display_flow`,
+`yu-host` with `wgpu-backend` via Switch's default `gpu` feature, `yu-format`, `yu-gfx`, `yu-render`,
+`yu-save`, `yu-sound`, and `yu-vm`. The GPU build also uses `yu-shader`, `yu-vfs` and wgpu 31 with
+`switch/src/deko3d.rs` as its HAL. Software builds use `--no-default-features`; the optional native
+[GPU probe](BUILD.md#exact-gpu-probe) adds `yu-render/exact-kernels`. Pure logic (`display_flow`,
 `dialogs`, `app_flow`, `gamepad`, `dk_present::{dksh,geometry}`, and
 `horizon::{focus,pad,touch,swkbd,swkbd_abi}` types) compiles on hosts; libnx FFI (`horizon` `platform`
 modules, `InputDevices::new`, `dk_present::{gpu,ffi}`) is gated on `cfg(target_os = "horizon")`.
 
 ## Switch smoke
 
-Build the NSP ([BUILD.md](BUILD.md)) and verify on console: boot, CPU-composited scene, pointer, audio,
-save/load. Switch host-runnable tests:
+Build the NSP ([BUILD.md](BUILD.md)) and verify on console: boot, exact GPU scenes, pointer, audio and save/load.
+`deko3d_flow` runs the wgpu HAL with mock C calls. Set `YU_DKSH_DIR` for real stage files; otherwise the mock
+uses synthetic headers matching the current GLSL keys. `scene_gpu` checks real GPU pixels on a desktop adapter.
+Switch host-runnable tests:
 
 ```bash
 cargo test --manifest-path switch/Cargo.toml --tests --locked --no-fail-fast

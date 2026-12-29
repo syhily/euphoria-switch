@@ -155,14 +155,14 @@ version 1):
   its own GOSUB frame (not `call_task_at_label`); `false` if missing/unselectable or write fails.
 - `yu-engine` and `yu-host` expose feature `wgpu-backend` (enabled by default; enables
   `yu-render/backend-wgpu`, `Engine::wgpu_renderer[_mut]`, `EngineOptions::gpu_context`, `Backend::Wgpu`).
-  Switch depends on both with `default-features = false`, so no `wgpu`/`naga`/`yu-shader` crates enter its
-  normal dependency graph. `WgpuRenderer` is constructed only from an existing `GpuContext` via
+  Switch enables the backend via its default `gpu` feature. `--no-default-features` selects CPU composition.
+  `WgpuRenderer` is constructed only from an existing `GpuContext` via
   `new_with_context[_and_tuning]` (`GpuBackend` and `new_with_options*` constructors were removed).
 - `yu_host::create_engine(data_root, save_root)` and
   `yu_host::create_engine_configured(data_root, save_root, local_time, &EngineFactoryConfig)` build a
-  `Project` engine; `EngineFactoryConfig::prefer_cpu` (`true` on Switch) forces `Backend::Soft`, otherwise
-  `Backend::Wgpu` is used only when `wgpu-backend` is enabled and a `GpuContext` is present
-  (`EmbeddedEngineSpec::gpu_context`). Desktop hosts share `EmbeddedEngineSpec` (overlay `assets`, decoded
+  `Project` engine; `EngineFactoryConfig::prefer_cpu` forces `Backend::Soft`. With `wgpu-backend` and
+  `EngineFactoryConfig::gpu_context` supplied, the Switch GPU path selects `Backend::Wgpu` and keeps exact
+  composition enabled. Desktop hosts share `EmbeddedEngineSpec` (overlay `assets`, decoded
   `fonts`, `subtitles`, `yusub`, `RenderTuning` knobs) and `yu_host::create::decompress_z`; startup mounts
   are shared via `Project::shared_mount()` (`Arc<Mount>`), and auxiliary `TextureStore`s disable prefetch
   threads. Prefix checkpoint reuse in `SoftRenderer` is always enabled (`set_prefix_cache_enabled` removed).
@@ -193,7 +193,21 @@ version 1):
 - `dk_present::dksh::parse_dksh_header(bytes) -> Result<DkshHeader, DkshError>` checks 24-byte header
   (`magic = 0x48534b44`, `control_sz`/`code_sz` multiples of 256, `num_programs >= 1`), program header table
   fitting inside `control_sz`, and `control_sz + code_sz <= bytes.len()`. `DkshError: Display + Error`.
-- Horizon `DkPresenter` (`cfg(target_os = "horizon")`): `new((scene_w, scene_h))` creates deko3d device/
+- `deko3d::Instance::into_wgpu()` registers the deko3d HAL in a dedicated instance using the GL backend slot.
+  Horizon embeds trusted DKSH from `YU_DKSH_DIR` (compiled and budget-checked by `shader-dksh` with devkitPro `uam`);
+  runtime stages match generated GLSL keys. The deko3d adapter supports the project's WGSL pipelines and rejects
+  missing or over-budget binaries. Buffer copy offset/pitch alignment is 256 bytes and `DkCopyBuf` strides are bytes.
+  Command recording contract: every `end_encoding` returns a `CommandBuffer` owning an independent `Recording`
+  (`DkCmdBuf` plus its command memblocks, never rewound or reused by the encoder). The queue retains `Arc<Recording>`
+  under its submission fence until `dkFenceWait` completes or after `dkQueueWaitIdle`; discarded encodings and encoders
+  dropped without submission release their unsubmitted recording directly. `Recording` holds `Weak<Shared>` and
+  `Shared::drop` waits for queue idle and drops retained recordings before destroying device blocks. `scene::ScenePresenter`
+  presents `WgpuRenderer::screen_target()` through `WindowPresenter::present_with_overlay` (premultiplied RGBA overlay).
+  `present` returns `false` on acquire timeout/occlusion without clearing the dirty flag, so the next `present` call
+  retries. `scene::verify_compositor` compares six pre-presentation readbacks with CPU row streams. Full wgpu rendering
+  on Switch hardware is not yet verified by a device run; on-device verification completed so far covers the native
+  offscreen exact-kernel probe (`gpu-probe`), not `WgpuRenderer` through this HAL.
+- Horizon `DkPresenter` (software and native probe builds): `new((scene_w, scene_h))` creates deko3d device/
   graphics queue, embedded DKSH shaders, linear sampler, default-`nwindow` swapchain, and `FRAME_SLOTS` (3)
   slots of `(cmd buf, scene texture, staging memblock, fence)`. `present(surface, cursor: Option<CursorArgs>,
   scene_changed: bool) -> Result<bool, String>` → `Ok(true)` if drawn/presented, `Ok(false)` if window size,

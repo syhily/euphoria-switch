@@ -1,0 +1,215 @@
+use std::ptr::NonNull;
+use std::rc::Rc;
+
+use euphoria_switch::app_flow::SplashGate;
+use euphoria_switch::dk_present::CursorArgs;
+use euphoria_switch::dk_present::CursorKind;
+use euphoria_switch::scene::ScenePresenter;
+use raw_window_handle::AndroidDisplayHandle;
+use raw_window_handle::AndroidNdkWindowHandle;
+use raw_window_handle::RawDisplayHandle;
+use raw_window_handle::RawWindowHandle;
+use yu_gfx::BlendMode;
+use yu_gfx::Clear;
+use yu_gfx::CompositorFrame;
+use yu_gfx::Layer;
+use yu_gfx::LayerId;
+use yu_gfx::MaskTransform;
+use yu_gfx::Op;
+use yu_gfx::Pass;
+use yu_gfx::PassTarget;
+use yu_gfx::TextureRef;
+use yu_gfx::TransitionDraw;
+use yu_gfx::Viewport;
+use yu_render::core::RenderTuning;
+use yu_render::core::Surface;
+use yu_render::core::TextureStore;
+use yu_render::wgpu::DeviceOptions;
+use yu_render::wgpu::GpuContext;
+use yu_render::wgpu::WgpuRenderer;
+use yu_vfs::MemSource;
+
+use super::suite::assert_no_leaks;
+use super::suite::instance;
+use super::suite::serial_lock;
+use super::suite::state;
+
+#[test]
+fn streaming_scene_uses_exact_dksh_then_presents_without_cpu_round_trip() {
+    let _guard = serial_lock();
+    state().lock().fence_done_times = u32::MAX;
+    let ctx = GpuContext::new(&DeviceOptions {
+        backends: Some(wgpu::Backends::GL),
+        instance: Some(instance().into_wgpu()),
+        ..Default::default()
+    })
+    .unwrap();
+    let target = wgpu::SurfaceTargetUnsafe::RawHandle {
+        raw_display_handle: Some(RawDisplayHandle::Android(AndroidDisplayHandle::new())),
+        raw_window_handle: RawWindowHandle::AndroidNdk(AndroidNdkWindowHandle::new(NonNull::dangling())),
+    };
+    // SAFETY: Only the mock deko3d instance sees the opaque window token and it never dereferences it.
+    let surface = unsafe { ctx.instance.create_surface_unsafe(target) }.unwrap();
+    let mut presenter = ScenePresenter::new(ctx.clone(), surface, (1280, 720)).unwrap();
+    assert!(presenter.splash(&Surface::new(8, 8, [1, 2, 3, 255])).unwrap());
+    let (w, h) = (1024, 768);
+    let mut store = TextureStore::new(Box::new(MemSource::new()), vec![]);
+    for key in [b"bg", b"fg", b"mk"] {
+        store.insert_rgba(key, w, h, [80, 90, 100, 255].repeat((w * h) as usize));
+    }
+    let mut renderer = WgpuRenderer::new_with_context_and_tuning(
+        store,
+        ctx.clone(),
+        RenderTuning {
+            exact_compute: true,
+            text_gpu: false,
+            snapshot_defer: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let layer = |key: &str, blend, alpha_aware| {
+        Rc::new(Layer {
+            id: LayerId::new(key),
+            texture: TextureRef::Asset(key.as_bytes().to_vec().into()),
+            blend,
+            alpha_aware,
+            ..Default::default()
+        })
+    };
+    let bg = layer("bg", BlendMode::Normal, false);
+    let fg = layer("fg", BlendMode::Normal, true);
+    let screen = layer("fg", BlendMode::Screen, false);
+    let mask = |alpha| {
+        Op::Transition(TransitionDraw {
+            layer: Rc::new(Layer { alpha, ..(*bg).clone() }),
+            from: bg.texture.clone(),
+            to: Some(TextureRef::Asset(b"mk".to_vec().into())),
+            to_base: None,
+            fade: 0.0,
+            t: 128,
+            ta: 2,
+            tid: None,
+            from_layer: None,
+            to_layer: None,
+            mask_transform: MaskTransform {
+                reverse: false,
+                flip_h: false,
+                flip_v: false,
+            },
+        })
+    };
+    let mut frame = CompositorFrame::new(1, Viewport::new(w, h));
+    frame.passes.push(Pass {
+        target: PassTarget::Screen,
+        clear: Some(Clear::default_black()),
+        ops: vec![
+            Op::Layer(bg.clone()),
+            Op::Layer(fg.clone()),
+            Op::Layer(screen.clone()),
+            mask(128),
+            mask(256),
+        ],
+    });
+    frame.layers = vec![bg, fg, screen];
+    let result = renderer.render_frame_streaming(&frame).unwrap();
+    assert_eq!(result.stats.readback_bytes, 0);
+    assert_eq!(result.report.skipped_ops_total, 0);
+    let mut gate = SplashGate::new(false);
+    let cursor = Some(CursorArgs {
+        kind: CursorKind::Arrow,
+        x: 0,
+        y: 767,
+    });
+    assert!(
+        presenter
+            .present(&renderer, None, (1280, 720), true, &mut gate)
+            .unwrap()
+    );
+    assert!(
+        !presenter
+            .present(&renderer, None, (1280, 720), false, &mut gate)
+            .unwrap()
+    );
+    assert!(
+        presenter
+            .present(&renderer, cursor, (1280, 720), false, &mut gate)
+            .unwrap()
+    );
+    assert!(
+        presenter
+            .present(&renderer, cursor, (1920, 1080), false, &mut gate)
+            .unwrap()
+    );
+    presenter.resume();
+    assert!(
+        presenter
+            .present(&renderer, cursor, (1920, 1080), false, &mut gate)
+            .unwrap()
+    );
+    {
+        let g = state().lock();
+        assert_eq!(g.present_calls.len(), 5);
+        assert_eq!(g.dispatches.len(), 13, "{:?}", g.dispatches);
+        assert_eq!(g.shader_init_calls, 33);
+        assert_eq!(g.readbacks, 0);
+        assert!(g.dispatch_barriers.windows(2).all(|b| b[0] < b[1]));
+        assert!(!g.compute_uniforms.is_empty());
+        assert!(
+            g.compute_uniforms
+                .iter()
+                .all(|&(slot, addr, bytes)| slot == 0 && addr % 256 == 0 && bytes == 96)
+        );
+        assert!(g.compute_uniforms.windows(2).any(|pair| pair[0].1 + 256 == pair[1].1));
+        assert!(!g.compute_storage.is_empty());
+        assert!(
+            g.compute_storage
+                .iter()
+                .all(|&(slot, addr, bytes)| slot == 0 && addr % 32 == 0 && bytes >= 405504)
+        );
+        assert!(g.image_handles.len() >= 2 && !g.sampled_handles.is_empty());
+        assert!(
+            g.image_handles
+                .iter()
+                .all(|id| *id > 0 && !g.sampled_handles.contains(id))
+        );
+        assert!(g.sampled_handles.iter().all(|id| *id > 0));
+    }
+    drop(renderer);
+    drop(presenter);
+    drop(ctx);
+    assert_no_leaks();
+}
+
+#[test]
+fn host_factory_ticks_with_the_injected_switch_context() {
+    let _guard = serial_lock();
+    state().lock().fence_done_times = u32::MAX;
+    let ctx = GpuContext::new(&DeviceOptions {
+        backends: Some(wgpu::Backends::GL),
+        instance: Some(instance().into_wgpu()),
+        ..Default::default()
+    })
+    .unwrap();
+    let root =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/yu-switch-gpu-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    yu_test_support::synthetic::write_engine_fixture(&root).unwrap();
+    let config = yu_host::EngineFactoryConfig {
+        gpu_context: Some(ctx),
+        prefetch_mb: Some(64),
+        asset_cache_mb: Some(128),
+        ..Default::default()
+    };
+    let mut engine = yu_host::create_engine_configured(&root, &root.join("save"), None, &config).unwrap();
+    let frame = engine.tick_realtime().unwrap();
+    assert!(frame.report.rendered);
+    let renderer = engine.wgpu_renderer().unwrap();
+    assert!(renderer.screen_target().is_some());
+    assert!(renderer.tuning.exact_compute);
+    assert_eq!(renderer.tuning.asset_cache_mb, 128);
+    drop(engine);
+    drop(config);
+    std::fs::remove_dir_all(root).unwrap();
+    assert_no_leaks();
+}

@@ -16,9 +16,12 @@ use crate::audio::Audio;
 use crate::display::Display;
 use crate::dk_present::CursorArgs;
 use crate::dk_present::CursorKind;
+#[cfg(any(not(feature = "gpu"), feature = "gpu-probe"))]
 use crate::dk_present::DkPresenter;
 use crate::host_fonts;
 use crate::install_host_assets;
+#[cfg(all(feature = "gpu", not(feature = "gpu-probe")))]
+use crate::scene::ScenePresenter;
 
 fn migrate_legacy_saves(save: &yu_save::SystemSave) {
     match yu_save::migrate_missing_save_files(Path::new(SWITCH_SAVE_ROOT), Path::new(SWITCH_LEGACY_SAVE_ROOT)) {
@@ -31,13 +34,21 @@ fn migrate_legacy_saves(save: &yu_save::SystemSave) {
     }
 }
 
-fn create_switch_engine(data_root: &Path, save_root: &Path) -> Result<Engine, String> {
+fn create_switch_engine(
+    data_root: &Path,
+    save_root: &Path,
+    #[cfg(all(feature = "gpu", not(feature = "gpu-probe")))] ctx: &yu_render::wgpu::GpuContext,
+) -> Result<Engine, String> {
     let config = yu_host::EngineFactoryConfig {
         font_bytes: host_fonts(),
         prefetch_mb: Some(64),
         asset_cache_mb: Some(128),
         yusub: crate::yusub_bytes(),
-        prefer_cpu: true,
+        prefer_cpu: cfg!(any(not(feature = "gpu"), feature = "gpu-probe")),
+        #[cfg(all(feature = "gpu", not(feature = "gpu-probe")))]
+        gpu_context: Some(ctx.clone()),
+        #[cfg(all(feature = "gpu", feature = "gpu-probe"))]
+        gpu_context: None,
         font_fallback: false,
         host_fonts_only: true,
     };
@@ -51,16 +62,43 @@ pub fn run() -> Result<(), String> {
 
     #[cfg(feature = "gpu-probe")]
     DkPresenter::probe_start()?;
+    #[cfg(any(not(feature = "gpu"), feature = "gpu-probe"))]
     let mut presenter = DkPresenter::new((1024, 768))?;
     #[cfg(feature = "gpu-probe")]
     presenter.probe_exact()?;
+    #[cfg(all(feature = "gpu", not(feature = "gpu-probe")))]
+    let mut presenter = {
+        crate::scene::start_log();
+        let presenter = ScenePresenter::open()?;
+        crate::scene::checkpoint("presenter ready");
+        presenter
+    };
     let splash = crate::splash_surface().ok();
-    if let Some(surface) = splash.as_ref()
-        && let Err(error) = presenter.present(surface, None, true)
+    let shown = if let Some(surface) = splash.as_ref() {
+        #[cfg(any(not(feature = "gpu"), feature = "gpu-probe"))]
+        let result = presenter.present(surface, None, true);
+        #[cfg(all(feature = "gpu", not(feature = "gpu-probe")))]
+        let result = presenter.splash(surface);
+        result.unwrap_or_else(|error| {
+            log::warn!("splash present failed: {error}");
+            false
+        })
+    } else {
+        false
+    };
+    let mut splash_gate = SplashGate::new(shown);
+    #[cfg(all(feature = "gpu", not(feature = "gpu-probe")))]
     {
-        log::warn!("splash present failed: {error}");
+        drop(splash);
+        if Path::new("sdmc:/switch/euphoria/gpu-check").exists() {
+            crate::scene::checkpoint("checking wgpu scenes");
+            if let Err(error) = crate::scene::verify_compositor(&presenter.ctx, crate::scene::checkpoint) {
+                crate::scene::checkpoint(&format!("FAIL {error}"));
+                return Err(error);
+            }
+        }
+        crate::scene::checkpoint("creating game engine");
     }
-    let mut splash_gate = SplashGate::new(splash.is_some());
     log::info!("deko3d presenter initialized and splash presented");
 
     let (system_save, save_root): (Option<yu_save::SystemSave>, &str) = match yu_save::SystemSave::mount() {
@@ -81,7 +119,17 @@ pub fn run() -> Result<(), String> {
         SWITCH_DATA_ROOT
     };
     let mut display = Display::new(1280, 720)?;
-    let mut engine = create_switch_engine(Path::new(data_root), Path::new(save_root))?;
+    let mut engine = create_switch_engine(
+        Path::new(data_root),
+        Path::new(save_root),
+        #[cfg(all(feature = "gpu", not(feature = "gpu-probe")))]
+        &presenter.ctx,
+    )?;
+    #[cfg(all(feature = "gpu", not(feature = "gpu-probe")))]
+    let mut first_present = {
+        crate::scene::checkpoint("engine ready: wgpu exact");
+        true
+    };
     let vp = engine.viewport();
     log::info!(
         "engine created (viewport {}x{}); entering main loop",
@@ -104,6 +152,8 @@ pub fn run() -> Result<(), String> {
                 break;
             }
             LoopAction::Sleep(duration) => {
+                #[cfg(all(feature = "gpu", not(feature = "gpu-probe")))]
+                presenter.resume();
                 std::thread::sleep(duration);
                 continue;
             }
@@ -126,22 +176,40 @@ pub fn run() -> Result<(), String> {
             x: cursor.0,
             y: cursor.1,
         });
-        let was_holding_splash = splash_gate.holding();
-        let holding_splash = splash_gate.observe(engine.last_surface.as_deref());
-        let mut presented_now = false;
-        if holding_splash {
-            if let Some(splash) = splash.as_ref()
-                && let Err(error) = presenter.present(splash, None, false)
-            {
-                log::warn!("splash present failed: {error}");
-                splash_gate.force_release();
+        #[cfg(all(feature = "gpu", not(feature = "gpu-probe")))]
+        let presented_now = presenter.present(
+            engine.wgpu_renderer().ok_or("Switch GPU renderer missing")?,
+            overlay,
+            crate::dk_present::window_size(),
+            frame_out.report.rendered,
+            &mut splash_gate,
+        )?;
+        #[cfg(any(not(feature = "gpu"), feature = "gpu-probe"))]
+        let presented_now = {
+            let was_holding = splash_gate.holding();
+            if splash_gate.observe(engine.last_surface.as_deref()) {
+                if let Some(splash) = splash.as_ref()
+                    && let Err(error) = presenter.present(splash, None, false)
+                {
+                    log::warn!("splash present failed: {error}");
+                    splash_gate.force_release();
+                }
+                false
+            } else if let Some(surface) = engine.last_surface.as_deref() {
+                presenter
+                    .present(surface, overlay, frame_out.report.rendered || was_holding)
+                    .unwrap_or_else(|error| {
+                        log::warn!("present failed: {error}");
+                        false
+                    })
+            } else {
+                false
             }
-        } else if let Some(surface) = engine.last_surface.as_deref() {
-            let scene_changed = frame_out.report.rendered || was_holding_splash;
-            match presenter.present(surface, overlay, scene_changed) {
-                Ok(written) => presented_now = written,
-                Err(error) => log::warn!("present failed: {error}"),
-            }
+        };
+        #[cfg(all(feature = "gpu", not(feature = "gpu-probe")))]
+        if presented_now && first_present {
+            first_present = false;
+            crate::scene::checkpoint("first game frame submitted");
         }
         if !presented_now {
             std::thread::sleep(Duration::from_millis(1));

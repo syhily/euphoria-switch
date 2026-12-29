@@ -208,6 +208,9 @@ jobs:
           export ROOT="$GITHUB_WORKSPACE"
           . tools/build/env-switch.sh
           export CARGO_TARGET_DIR=/tmp/switch-target
+          export YU_DKSH_DIR="$CARGO_TARGET_DIR/shaders"
+          UAM=/opt/devkitpro/tools/bin/uam cargo run --locked -p yu-render --features backend-wgpu --bin shader-dksh -- "$YU_DKSH_DIR"
+          cargo test --locked --manifest-path switch/Cargo.toml --test deko3d_flow
           export YU_AOT_RS="$GITHUB_WORKSPACE/target/yu-native.rs"
           cargo clippy --manifest-path switch/Cargo.toml --locked --target "$TARGET_SPEC" $BUILD_STD --workspace --all-targets -- -D warnings
           cargo test --manifest-path switch/Cargo.toml --locked --target "$TARGET_SPEC" $BUILD_STD --no-run --tests

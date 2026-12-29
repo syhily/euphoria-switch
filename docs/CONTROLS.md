@@ -2,8 +2,8 @@
 
 On Horizon the port reads controller and touchscreen directly via libnx (`switch/src/horizon/`, wrapped by
 `InputDevices` in `pad.rs`/`touch.rs`) with no SDL window, joystick, or audio subsystem; audio uses libnx
-`audout` (`switch/src/audio/output.rs`, `queue.rs`). Presentation (`switch/src/dk_present.rs`) draws the
-CPU-composited scene on a deko3d swapchain (3 backbuffers, swap interval 1) into `fit_viewport`'s 4:3 rect
+`audout` (`switch/src/audio/output.rs`, `queue.rs`). Presentation (`switch/src/scene.rs`, or `dk_present.rs`
+for software builds) draws the scene on a deko3d swapchain (3 backbuffers, swap interval 1) into the 4:3 rect
 and redraws only when scene or letterbox/cursor parameters changed (idle loop sleeps 1 ms).
 
 Polling chain each frame:
@@ -120,7 +120,7 @@ Script hotkeys driven by pulses (verified in `es_gamemain.yst` and `normal_runti
 `TouchScreen::poll` reads `touches[0]` from `hidGetTouchScreenStates(&mut state, 1)` when sample count and
 `state.count` are nonzero. `DisplayFlow::push_touch_events` drives `TouchSession::step` (`switch/src/viewport.rs`)
 using `Viewport::new(screen, game)` from `yu_host::viewport::fit_viewport` (the same letterbox rect drawn by
-`DkPresenter`, e.g. `(x=160, y=0, w=960, h=720)` on 1280×720 for a 1024×768 game viewport) and
+both presenters, e.g. `(x=160, y=0, w=960, h=720)` on 1280×720 for a 1024×768 game viewport) and
 `engine.viewport()` logical size:
 
 - Inside content: emits kind `2` `YuEvent::cursor(gx, gy)` and kind `1` `button(13, true)` (`MOUSE_L`) on
@@ -131,7 +131,7 @@ using `Viewport::new(screen, game)` from `yu_host::viewport::fit_viewport` (the 
 
 ## Pointer artwork and auto-hide
 
-`DkPresenter` draws the pointer after the scene quad with a linear sampler and premultiplied blending.
+Both presenters draw the pointer after the scene quad with a linear sampler and premultiplied blending.
 Height scales with output height (`pointer_height`, `base_height` 44.0 arrow / 48.0 hand, clamped
 `20.0..=56.0` px). Artwork: `localization/assets/pointers/pointer.png` (hotspot `(4, 4)`, 46×48) and
 `hand.png` (hotspot `(9, 9)`, 64×64), baked row-padded RGBA by `switch/build.rs` into `cursor_baked` constants.

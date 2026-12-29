@@ -49,13 +49,15 @@ impl SplashGate {
     }
 
     pub fn observe(&mut self, surface: Option<&Surface>) -> bool {
+        self.observe_visible(self.holding && surface.is_some_and(surface_has_visible_content))
+    }
+
+    pub fn observe_visible(&mut self, visible: bool) -> bool {
         if !self.holding {
             return false;
         }
         self.frames = self.frames.saturating_add(1);
-        if (self.frames >= SPLASH_MIN_HOLD_FRAMES && surface.is_some_and(surface_has_visible_content))
-            || self.frames >= SPLASH_MAX_HOLD_FRAMES
-        {
+        if (self.frames >= SPLASH_MIN_HOLD_FRAMES && visible) || self.frames >= SPLASH_MAX_HOLD_FRAMES {
             self.holding = false;
         }
         self.holding

@@ -94,31 +94,7 @@ impl WindowPresenter {
             immediate_size: 0,
         });
         let shader = ctx.create_shader_module("window present shader", PRESENT_WGSL);
-        let pipeline = ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("window present pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    blend: Some(wgpu::BlendState::REPLACE),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipeline = Self::pipeline(ctx, &pipeline_layout, &shader, format, wgpu::BlendState::REPLACE);
         let sampler = ctx.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("window present sampler"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -127,7 +103,6 @@ impl WindowPresenter {
             address_mode_v: wgpu::AddressMode::ClampToEdge,
             ..Default::default()
         });
-
         Ok(Self {
             surface,
             config,
@@ -140,6 +115,60 @@ impl WindowPresenter {
             cpu_texture: None,
             cpu_bind_group: None,
         })
+    }
+
+    fn pipeline(
+        ctx: &GpuContext,
+        layout: &wgpu::PipelineLayout,
+        shader: &wgpu::ShaderModule,
+        format: wgpu::TextureFormat,
+        blend: wgpu::BlendState,
+    ) -> wgpu::RenderPipeline {
+        ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("window present pipeline"),
+            layout: Some(layout),
+            vertex: wgpu::VertexState {
+                module: shader,
+                entry_point: Some("vs_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                buffers: &[],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: shader,
+                entry_point: Some("fs_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: Some(blend),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
+    }
+
+    pub fn overlay_pipeline(&self, ctx: &GpuContext) -> wgpu::RenderPipeline {
+        let layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("window overlay layout"),
+            bind_group_layouts: &[Some(&self.bind_group_layout)],
+            immediate_size: 0,
+        });
+        let shader = ctx.create_shader_module("window overlay shader", PRESENT_WGSL);
+        Self::pipeline(
+            ctx,
+            &layout,
+            &shader,
+            self.config.format,
+            wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING,
+        )
+    }
+
+    pub fn overlay_binding(&self, ctx: &GpuContext, texture: &wgpu::Texture) -> wgpu::BindGroup {
+        self.make_bind_group(ctx, texture, "window overlay")
     }
 
     pub fn resize(&mut self, device: &wgpu::Device, width: u32, height: u32) {
@@ -342,7 +371,7 @@ impl WindowPresenter {
         self.present_with_overlay(ctx, screen, content_changed, None)
     }
 
-    pub(crate) fn present_with_overlay(
+    pub fn present_with_overlay(
         &mut self,
         ctx: &GpuContext,
         screen: Option<(u64, u32, u32, &wgpu::Texture)>,

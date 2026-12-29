@@ -21,12 +21,20 @@ fn main() {
         println!("cargo:rustc-link-search=native={devkitpro}/libnx/lib");
         println!("cargo:rustc-link-lib=static=deko3d");
         println!("cargo:rustc-link-lib=dylib=nx");
-        if env::var_os("CARGO_FEATURE_GPU_PROBE").is_some() {
+        let probe = env::var_os("CARGO_FEATURE_GPU_PROBE").is_some();
+        let gpu = env::var_os("CARGO_FEATURE_GPU").is_some();
+        if probe || gpu {
             println!("cargo:rerun-if-env-changed=YU_DKSH_DIR");
-            let dir = PathBuf::from(env::var_os("YU_DKSH_DIR").expect("gpu-probe needs YU_DKSH_DIR from shader-dksh"));
+            let dir = PathBuf::from(env::var_os("YU_DKSH_DIR").expect("set YU_DKSH_DIR to the shader-dksh output"));
             let dir = dir.canonicalize().expect("resolve shader-dksh output");
             println!("cargo:rerun-if-changed={}", dir.display());
             println!("cargo:rustc-env=YU_DKSH_DIR={}", dir.display());
+            if gpu {
+                embed_shaders(&dir, &out);
+            }
+        }
+        if gpu && !probe {
+            return;
         }
         compile_present_shaders(
             &manifest.join("shaders"),
@@ -34,6 +42,35 @@ fn main() {
             &PathBuf::from(devkitpro).join("tools/bin/uam"),
         );
     }
+}
+
+fn embed_shaders(dir: &Path, out: &Path) {
+    let manifest = fs::read_to_string(dir.join("manifest.tsv")).expect("shader-dksh manifest");
+    let mut keys = std::collections::BTreeSet::new();
+    let mut pack = String::from("&[\n");
+    let mut used = 0usize;
+    for line in manifest.lines() {
+        let (key, name) = line.split_once('\t').expect("shader-dksh manifest row");
+        assert!(key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()) && keys.insert(key));
+        assert_eq!(name, format!("{key}.dksh"));
+        let path = dir.join(name);
+        let bytes = fs::read(&path).expect("read compiled DKSH");
+        let word = |i: usize| u32::from_le_bytes(bytes[i..i + 4].try_into().expect("four-byte DKSH field")) as usize;
+        assert!(bytes.len() >= 88 && word(0) == 0x48534b44 && word(4) == 24 && word(16) == 24 && word(20) == 1);
+        assert!(word(8) == 256 && word(12).is_multiple_of(256) && word(8) + word(12) == bytes.len());
+        assert!(
+            (1..=255).contains(&word(32)) && word(44) <= 4096,
+            "over-budget shader {name}"
+        );
+        used += word(12);
+        pack.push_str(&format!("({key:?}, include_bytes!({path:?})),\n"));
+    }
+    assert!(
+        !keys.is_empty() && used + 1024 <= 512 * 1024,
+        "invalid DKSH code budget {used}"
+    );
+    pack.push(']');
+    fs::write(out.join("shader_pack.rs"), pack).expect("write embedded shader pack");
 }
 
 fn compile_present_shaders(shaders_dir: &Path, out: &Path, default_uam: &Path) {

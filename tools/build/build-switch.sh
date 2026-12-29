@@ -34,6 +34,7 @@ if [[ "${1:-}" != "--in-container" ]]; then
         -e "EUPHORIA_BUNDLE_GAME=$BUNDLE" \
         -e "EUPHORIA_AOT=${EUPHORIA_AOT:-auto}" \
         -e "EUPHORIA_GPU_PROBE=${EUPHORIA_GPU_PROBE:-0}" \
+        -e "EUPHORIA_SWITCH_RENDERER=${EUPHORIA_SWITCH_RENDERER:-gpu}" \
         -v "$KEYSET:/run/euphoria-switch/prod.keys:ro" \
         -v "$ROOT:/work" \
         -w /work \
@@ -64,13 +65,24 @@ mkdir -p "$DIST"
 
 
 unset YU_AOT_RS
-if [[ ${EUPHORIA_GPU_PROBE:-0} == 1 ]]; then
-    NSP_FILE="${NSP_FILE%.nsp}-gpu-probe.nsp"
-    export YU_DKSH_DIR="$ROOT/target/switch-probe-shaders"
-    UAM="${UAM:-$TOOLS/uam}" cargo run --manifest-path "$ROOT/Cargo.toml" --locked -p yu-render \
-        --features backend-wgpu --bin shader-dksh -- "$YU_DKSH_DIR"
-    set -- --features gpu-probe "$@"
-fi
+RENDERER=${EUPHORIA_SWITCH_RENDERER:-gpu}
+if [[ ${EUPHORIA_GPU_PROBE:-0} == 1 ]]; then RENDERER=gpu-probe; fi
+case "$RENDERER" in
+    gpu|gpu-probe)
+        export YU_DKSH_DIR="$ROOT/target/switch-${RENDERER}-shaders"
+        UAM="${UAM:-$TOOLS/uam}" cargo run --manifest-path "$ROOT/Cargo.toml" --locked -p yu-render \
+            --features backend-wgpu --bin shader-dksh -- "$YU_DKSH_DIR"
+        if [[ $RENDERER == gpu-probe ]]; then
+            NSP_FILE="${NSP_FILE%.nsp}-gpu-probe.nsp"
+            set -- --no-default-features --features gpu-probe "$@"
+        fi
+        ;;
+    soft)
+        NSP_FILE="${NSP_FILE%.nsp}-soft.nsp"
+        set -- --no-default-features "$@"
+        ;;
+    *) die "EUPHORIA_SWITCH_RENDERER must be gpu, gpu-probe or soft" ;;
+esac
 AOT=${EUPHORIA_AOT:-auto}
 case "$AOT" in
     auto) if [[ -f "$ROOT/game/pac/bn.ypf" ]]; then AOT=1; else AOT=0; fi ;;
