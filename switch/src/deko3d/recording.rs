@@ -16,9 +16,24 @@ pub(crate) struct DummyTarget {
 }
 
 #[derive(Debug)]
+struct CallbackData {
+    shared: Weak<Shared>,
+    blocks: Vec<ffi::DkMemBlock>,
+}
+
+impl Drop for CallbackData {
+    fn drop(&mut self) {
+        for block in self.blocks.drain(..) {
+            // SAFETY: Each block was allocated by add_memory into this CallbackData and is destroyed once here.
+            unsafe { ffi::dkMemBlockDestroy(block) };
+        }
+    }
+}
+
+#[derive(Debug)]
 pub(crate) struct Recording {
     pub(crate) cmd: ffi::DkCmdBuf,
-    pub(crate) blocks: Vec<ffi::DkMemBlock>,
+    _callback_data: Box<CallbackData>,
     pub(crate) dummy_targets: Vec<DummyTarget>,
     pub(crate) list: ffi::DkCmdList,
     pub(crate) entries: u32,
@@ -33,9 +48,14 @@ unsafe impl Sync for Recording {}
 
 impl Recording {
     pub(crate) fn new(shared: Arc<Shared>) -> Result<Box<Self>, hal::DeviceError> {
+        let mut callback_data = Box::new(CallbackData {
+            shared: Arc::downgrade(&shared),
+            blocks: Vec::new(),
+        });
+        let user = core::ptr::from_mut::<CallbackData>(&mut callback_data).cast::<c_void>();
         let mut value = Box::new(Self {
             cmd: core::ptr::null_mut(),
-            blocks: Vec::new(),
+            _callback_data: callback_data,
             dummy_targets: Vec::new(),
             list: 0,
             entries: 0,
@@ -43,9 +63,9 @@ impl Recording {
             shared: Arc::downgrade(&shared),
         });
         let mut maker = ffi::DkCmdBufMaker::defaults(shared.device);
-        maker.userData = core::ptr::from_mut::<Self>(&mut value).cast::<c_void>();
+        maker.userData = user;
         maker.cbAddMem = Some(add_memory);
-        // SAFETY: value remains at its current Box address until drop calls dkCmdBufDestroy.
+        // SAFETY: userData targets the heap-stable Box<CallbackData> retained for the whole Recording lifetime.
         value.cmd = unsafe { ffi::dkCmdBufCreate(&maker) };
         if value.cmd.is_null() {
             return Err(hal::DeviceError::OutOfMemory);
@@ -56,13 +76,9 @@ impl Recording {
 
 impl Drop for Recording {
     fn drop(&mut self) {
-        // SAFETY: Recording owns this command buffer and backing memory blocks and is no longer referenced by the
-        // queue.
+        // SAFETY: cmd is destroyed before field drop frees CallbackData blocks and dummy image blocks.
         unsafe {
             ffi::dkCmdBufDestroy(self.cmd);
-            for block in self.blocks.drain(..) {
-                ffi::dkMemBlockDestroy(block);
-            }
             for dummy in self.dummy_targets.drain(..) {
                 ffi::dkMemBlockDestroy(dummy.memory);
             }
@@ -71,16 +87,17 @@ impl Drop for Recording {
 }
 
 unsafe extern "C" fn add_memory(user: *mut c_void, cmd: ffi::DkCmdBuf, min_size: usize) {
-    // SAFETY: userData is the Box<Recording> allocation retained by its owner until Recording::drop.
-    let recording = unsafe { &mut *user.cast::<Recording>() };
-    let Some(shared) = recording.shared.upgrade() else {
+    // SAFETY: userData points to the heap-stable CallbackData owned by the Recording issuing this
+    // synchronous command-buffer request; no other reference to it is live during recording.
+    let data = unsafe { &mut *user.cast::<CallbackData>() };
+    let Some(shared) = data.shared.upgrade() else {
         command_oom()
     };
     let Ok(size) = u32::try_from(min_size) else {
         command_oom()
     };
     let size = size.next_multiple_of(ffi::DK_MEMBLOCK_ALIGNMENT).max(256 * 1024);
-    // SAFETY: recording holds a live device and requests deko3d command memory access flags.
+    // SAFETY: data holds a live device reference and requests deko3d command memory access flags.
     let Some(block) = (unsafe {
         crate::deko3d::mem_block(
             shared.device,
@@ -90,9 +107,9 @@ unsafe extern "C" fn add_memory(user: *mut c_void, cmd: ffi::DkCmdBuf, min_size:
     }) else {
         command_oom()
     };
-    recording.blocks.push(block);
-    // SAFETY: block is owned by recording and covers at least min_size command bytes.
-    // SAFETY: cmd is the live handle supplied by deko3d for this callback; block covers at least min_size bytes.
+    data.blocks.push(block);
+    // SAFETY: block is owned by data and covers at least min_size command bytes; cmd is the live handle
+    // supplied by deko3d for this callback.
     unsafe { ffi::dkCmdBufAddMemory(cmd, block, 0, size) };
 }
 

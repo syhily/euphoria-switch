@@ -37,8 +37,8 @@ fn create_switch_engine(
 ) -> Result<Engine, String> {
     let config = yu_host::EngineFactoryConfig {
         font_bytes: host_fonts(),
-        prefetch_mb: Some(64),
-        asset_cache_mb: Some(128),
+        prefetch_mb: Some(24),
+        asset_cache_mb: Some(64),
         yusub: crate::yusub_bytes(),
         gpu_context: Some(ctx.clone()),
         font_fallback: false,

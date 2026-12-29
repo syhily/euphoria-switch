@@ -184,18 +184,13 @@ impl TargetSet {
     }
 
     pub(crate) fn allocated_bytes(&self) -> usize {
+        let mut seen = BTreeSet::new();
         let mut total = 0usize;
-        for target in self
-            .screen
-            .iter()
-            .chain(self.offscreen.values())
-            .chain(self.scale.iter())
-        {
-            total += (target.width as usize) * (target.height as usize) * 4;
-        }
-        for target in self.snapshots.values() {
-            total += target.bytes();
-        }
+        self.visit_textures(&mut |id, bytes| {
+            if seen.insert(id) {
+                total = total.saturating_add(bytes);
+            }
+        });
         total
     }
 

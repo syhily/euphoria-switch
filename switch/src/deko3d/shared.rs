@@ -206,6 +206,7 @@ impl Drop for Shared {
             dkMemBlockDestroy(self.placeholder_mem);
             dkDeviceDestroy(self.device);
         }
+        crate::deko3d::allocator::log_summary();
         log::warn!("deko3d: device destroyed");
     }
 }

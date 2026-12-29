@@ -95,6 +95,7 @@ impl ScenePresenter {
         let ctx = GpuContext::new(&yu_render::wgpu::DeviceOptions {
             backends: Some(wgpu::Backends::GL),
             instance: Some(crate::deko3d::Instance::embedded().into_wgpu()),
+            limits: crate::deko3d::device_limits(),
             error_file: Some(crate::SWITCH_ERROR_FILE.into()),
             ..Default::default()
         })

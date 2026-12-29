@@ -12,10 +12,12 @@ use core::ffi::c_void;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
+use euphoria_switch::deko3d::ffi::DkAllocFunc;
 use euphoria_switch::deko3d::ffi::DkBarrier;
 use euphoria_switch::deko3d::ffi::DkBlendState;
 use euphoria_switch::deko3d::ffi::DkBufExtents;
 use euphoria_switch::deko3d::ffi::DkCmdBuf;
+use euphoria_switch::deko3d::ffi::DkCmdBufAddMemFunc;
 use euphoria_switch::deko3d::ffi::DkCmdBufMaker;
 use euphoria_switch::deko3d::ffi::DkCmdList;
 use euphoria_switch::deko3d::ffi::DkColorState;
@@ -26,6 +28,7 @@ use euphoria_switch::deko3d::ffi::DkDevice;
 use euphoria_switch::deko3d::ffi::DkDeviceMaker;
 use euphoria_switch::deko3d::ffi::DkFace;
 use euphoria_switch::deko3d::ffi::DkFence;
+use euphoria_switch::deko3d::ffi::DkFreeFunc;
 use euphoria_switch::deko3d::ffi::DkGpuAddr;
 use euphoria_switch::deko3d::ffi::DkIdxFormat;
 use euphoria_switch::deko3d::ffi::DkImage;
@@ -82,6 +85,12 @@ pub(super) struct MockState {
     double_destroy: bool,
     next_key: usize,
     next_gpu: u64,
+
+    device_alloc: DkAllocFunc,
+    device_free: DkFreeFunc,
+    device_user: usize,
+    cmd_callbacks: BTreeMap<usize, (usize, DkCmdBufAddMemFunc)>,
+    last_finished_cmd: usize,
 
     fail_device_create: bool,
     fail_queue_create: bool,
@@ -379,7 +388,9 @@ pub unsafe extern "C" fn dkCmdBufCreate(maker: *const DkCmdBufMaker) -> DkCmdBuf
         }));
         g.live_cmdbufs += 1;
         // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
-        (unsafe { (*maker).userData }, unsafe { (*maker).cbAddMem }, ptr)
+        let (user, cb_add) = unsafe { ((*maker).userData, (*maker).cbAddMem) };
+        g.cmd_callbacks.insert(ptr as usize, (user as usize, cb_add));
+        (user, cb_add, ptr)
     };
     if let Some(cb_add) = cb_add {
         // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
@@ -392,7 +403,10 @@ pub unsafe extern "C" fn dkCmdBufCreate(maker: *const DkCmdBufMaker) -> DkCmdBuf
 #[allow(non_snake_case, unused_variables)]
 pub unsafe extern "C" fn dkCmdBufDestroy(obj: DkCmdBuf) {
     if !obj.is_null() {
-        state().lock().live_cmdbufs -= 1;
+        let mut g = state().lock();
+        g.live_cmdbufs -= 1;
+        g.cmd_callbacks.remove(&(obj as usize));
+        drop(g);
         // SAFETY: Mock command buffers come from Box::into_raw and are destroyed once by Recording::drop.
         unsafe {
             drop(Box::from_raw(obj as *mut CmdBufObj));
@@ -452,6 +466,7 @@ pub unsafe extern "C" fn dkCmdBufFinishList(obj: DkCmdBuf) -> DkCmdList {
     let mut g = state().lock();
     g.next_key += 1;
     let key = g.next_key;
+    g.last_finished_cmd = obj as usize;
     g.finished_lists.push(key);
     // SAFETY: obj is a live mock command buffer exclusively used by its owning Recording.
     // SAFETY: obj is a live mock command buffer exclusively used by its owning Recording.
@@ -526,7 +541,11 @@ pub unsafe extern "C" fn dkDeviceCreate(maker: *const DkDeviceMaker) -> DkDevice
         return core::ptr::null_mut();
     }
     g.live_devices += 1;
-    let _ = &*g;
+    // SAFETY: maker is non-null for the duration of dkDeviceCreate; callbacks are copied out.
+    let (alloc, free, user) = unsafe { ((*maker).cbAlloc, (*maker).cbFree, (*maker).userData) };
+    g.device_alloc = alloc;
+    g.device_free = free;
+    g.device_user = user as usize;
     drop(g);
     Box::into_raw(Box::new(())) as DkDevice
 }
@@ -1525,5 +1544,255 @@ fn queue_and_dummy_rt_public_trait_fault_paths_surface_errors_without_leaks() {
     }
     drop(queue);
     drop(dev);
+    assert_no_leaks();
+}
+
+#[test]
+fn device_cb_alloc_free_aligns_and_reports_out_of_memory_without_corruption() {
+    let _guard = serial_lock();
+    // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
+    let open = unsafe { public_open() }.expect("open");
+    let (alloc, free, user) = {
+        let g = state().lock();
+        (g.device_alloc, g.device_free, g.device_user as *mut c_void)
+    };
+    let alloc = alloc.expect("deko3d device registers custom cbAlloc");
+    let free = free.expect("deko3d device registers custom cbFree");
+
+    // SAFETY: callbacks are live device maker function pointers; ptr is checked per call and freed once.
+    unsafe {
+        for (size, align) in [(1usize, 1usize), (17, 16), (12345, 4096), (65537, 256), (100000, 64)] {
+            let mut ptr: *mut c_void = core::ptr::null_mut();
+            let rc = alloc(user, align, size, &mut ptr);
+            assert_eq!(rc, DkResult::DkResult_Success);
+            assert!(!ptr.is_null());
+            assert_eq!((ptr as usize) % align, 0, "allocation alignment mismatch");
+            std::ptr::write_bytes(ptr.cast::<u8>(), 0x5a, size);
+            free(user, ptr);
+        }
+
+        free(user, core::ptr::null_mut());
+
+        let mut failed: *mut c_void = core::ptr::null_mut();
+        assert_eq!(
+            alloc(user, 4096, usize::MAX - 8, &mut failed),
+            DkResult::DkResult_OutOfMemory
+        );
+        assert!(failed.is_null(), "failed allocation must leave null out pointer");
+        assert!(
+            !std::path::Path::new("sdmc:").exists(),
+            "host tests must not create sdmc paths"
+        );
+
+        let mut after: *mut c_void = core::ptr::null_mut();
+        assert_eq!(alloc(user, 4096, 8192, &mut after), DkResult::DkResult_Success);
+        assert!(!after.is_null());
+        assert_eq!((after as usize) % 4096, 0);
+        free(user, after);
+    }
+
+    drop(open.queue);
+    drop(open.device);
+    assert_no_leaks();
+}
+
+fn invoke_recorded_add_mem(cmd: DkCmdBuf, min_size: usize) {
+    let entry = {
+        let g = state().lock();
+        g.cmd_callbacks.get(&(cmd as usize)).copied()
+    };
+    let (user, cb) = entry.expect("mock command buffer callback recorded");
+    let cb = cb.expect("cbAddMem installed on Recording cmdbuf");
+    // SAFETY: user is the callback pointer registered for this live command buffer and its owner is alive.
+    unsafe { cb(user as *mut c_void, cmd, min_size) };
+}
+
+fn buffer_desc(label: &'static str, size: u64) -> hal::BufferDescriptor<'static> {
+    hal::BufferDescriptor {
+        label: Some(label),
+        size,
+        usage: wgt::BufferUses::MAP_WRITE | wgt::BufferUses::COPY_SRC,
+        memory_flags: wgpu_hal::MemoryFlags::TRANSIENT,
+    }
+}
+
+#[test]
+fn pooled_buffers_reuse_chunks_trim_idle_slabs_and_do_not_overlap() {
+    let _guard = serial_lock();
+    // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
+    let open = unsafe { public_open() }.expect("open");
+    let dev = open.device;
+    let queue = open.queue;
+
+    // SAFETY: buffers are created/destroyed through the public HAL device contract and only mapped while owned.
+    unsafe {
+        use hal::Device as _;
+
+        let startup_calls = state().lock().mem_block_calls.len();
+        let small_a = dev.create_buffer(&buffer_desc("small-a", 256)).unwrap().0;
+        let small_slabs: Vec<u32> = state().lock().mem_block_calls[startup_calls..].to_vec();
+        assert!(!small_slabs.is_empty());
+        assert!(
+            small_slabs.iter().all(|&size| size <= 64 * 1024),
+            "256-byte chunk must come from a small slab, not a 4 MiB slab: {small_slabs:?}"
+        );
+        dev.destroy_buffer(small_a);
+
+        let calls_after_free = state().lock().mem_block_calls.len();
+        let small_b = dev.create_buffer(&buffer_desc("small-b", 256)).unwrap().0;
+        assert_eq!(
+            state().lock().mem_block_calls.len(),
+            calls_after_free,
+            "freed small chunk is reused without a new memblock"
+        );
+        dev.destroy_buffer(small_b);
+
+        let size = 300_000u64;
+        let mut bufs = Vec::new();
+        for _ in 0..24 {
+            bufs.push(dev.create_buffer(&buffer_desc("sub", size)).unwrap().0);
+        }
+        for (index, buf) in bufs.iter().enumerate() {
+            let mapping = dev.map_buffer(buf, 0..size).unwrap();
+            let slice = core::slice::from_raw_parts_mut(mapping.ptr.as_ptr(), size as usize);
+            for byte in slice.iter_mut().step_by(997) {
+                *byte = (index + 1) as u8;
+            }
+            slice[0] = (index + 1) as u8;
+            slice[size as usize - 1] = (index + 1) as u8;
+            dev.unmap_buffer(buf);
+        }
+        for (index, buf) in bufs.iter().enumerate() {
+            let mapping = dev.map_buffer(buf, 0..size).unwrap();
+            let slice = core::slice::from_raw_parts(mapping.ptr.as_ptr(), size as usize);
+            for offset in (0..size as usize).step_by(997) {
+                assert_eq!(slice[offset], (index + 1) as u8, "overlapping pooled suballocation");
+            }
+            assert_eq!(slice[0], (index + 1) as u8);
+            assert_eq!(slice[size as usize - 1], (index + 1) as u8);
+            dev.unmap_buffer(buf);
+        }
+        for buf in bufs {
+            dev.destroy_buffer(buf);
+        }
+
+        drop(dev);
+        drop(queue);
+    }
+    assert_no_leaks();
+}
+
+#[test]
+fn pooled_large_slabs_reuse_and_trim_to_idle_budget() {
+    let _guard = serial_lock();
+    // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
+    let open = unsafe { public_open() }.expect("open");
+    let dev = open.device;
+    let queue = open.queue;
+
+    // SAFETY: buffers are created and destroyed through the public HAL device contract.
+    unsafe {
+        use hal::Device as _;
+
+        let destroyed_before = state().lock().destroyed_blocks.len();
+        let startup_blocks = state().lock().live_blocks.len();
+        let mut large = Vec::new();
+        for _ in 0..24 {
+            large.push(dev.create_buffer(&buffer_desc("large", 4 * 1024 * 1024)).unwrap().0);
+        }
+        assert_eq!(state().lock().live_blocks.len(), startup_blocks + 24);
+        for buf in large {
+            dev.destroy_buffer(buf);
+        }
+        {
+            let g = state().lock();
+            let idle_slabs_kept = g.live_blocks.len() - startup_blocks;
+            assert_eq!(
+                idle_slabs_kept, 8,
+                "idle slabs trimmed down to the 32 MiB budget of eight 4 MiB slabs"
+            );
+            assert_eq!(
+                g.destroyed_blocks.len() - destroyed_before,
+                16,
+                "16 excess idle slabs returned to the heap before device drop"
+            );
+        }
+
+        let calls_after_trim = state().lock().mem_block_calls.len();
+        for _ in 0..4 {
+            let b = dev
+                .create_buffer(&buffer_desc("reuse-large", 4 * 1024 * 1024))
+                .unwrap()
+                .0;
+            dev.destroy_buffer(b);
+        }
+        assert_eq!(
+            state().lock().mem_block_calls.len(),
+            calls_after_trim,
+            "retained idle slabs are reused for large buffers"
+        );
+
+        drop(dev);
+        drop(queue);
+    }
+    assert_no_leaks();
+}
+
+#[test]
+fn finished_command_buffer_userdata_remains_valid_for_late_add_mem() {
+    let _guard = serial_lock();
+    // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
+    let open = unsafe { public_open() }.expect("open");
+    let dev = open.device;
+    let queue = open.queue;
+
+    // SAFETY: encoder and command buffer are used through the public HAL command lifecycle.
+    unsafe {
+        use hal::CommandEncoder as _;
+        use hal::Device as _;
+
+        let buf = dev.create_buffer(&buffer_desc("holder", 8192)).unwrap().0;
+        let baseline_live = state().lock().live_blocks.len();
+        let mut enc = dev
+            .create_command_encoder(&hal::CommandEncoderDescriptor {
+                label: Some("cmd"),
+                queue: &queue,
+            })
+            .unwrap();
+        enc.begin_encoding(Some("main")).unwrap();
+        enc.clear_buffer(&buf, 0..1024);
+        let cmd = enc.end_encoding().unwrap();
+
+        let cmd_ptr = state().lock().last_finished_cmd as DkCmdBuf;
+        assert!(!cmd_ptr.is_null());
+        assert!(state().lock().cmd_callbacks.contains_key(&(cmd_ptr as usize)));
+
+        let before_late = state().lock().live_blocks.len();
+        invoke_recorded_add_mem(cmd_ptr, 65536);
+        assert_eq!(
+            state().lock().live_blocks.len(),
+            before_late + 1,
+            "late cbAddMem allocates a fresh 256 KiB command block"
+        );
+        assert_eq!(state().lock().mem_block_calls.last().copied(), Some(256 * 1024));
+
+        drop(cmd);
+        assert_eq!(
+            state().lock().live_blocks.len(),
+            before_late - 1,
+            "drop(CommandBuffer) frees both its initial and late command blocks from the same Recording"
+        );
+        assert!(!state().lock().cmd_callbacks.contains_key(&(cmd_ptr as usize)));
+
+        drop(enc);
+        assert_eq!(
+            state().lock().live_blocks.len(),
+            baseline_live,
+            "encoder replacement recording frees its own block on drop"
+        );
+        dev.destroy_buffer(buf);
+        drop(queue);
+        drop(dev);
+    }
     assert_no_leaks();
 }

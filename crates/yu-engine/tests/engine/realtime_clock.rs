@@ -73,7 +73,7 @@ fn counting_engine(skip: bool, tag: &str) -> (Engine, Arc<AtomicUsize>, PathBuf)
         render: true,
         ..EngineOptions::default()
     };
-    let tuning = opts.tuning.clone();
+    let tuning = opts.tuning;
     let renders = Arc::new(AtomicUsize::new(0));
     let counter = Arc::clone(&renders);
     let mut engine = Engine::with_renderer(project, opts, move |store| CountingRenderer {
@@ -137,8 +137,15 @@ fn fps_skip_catches_up_logic_ticks_at_half_rate_rendering() {
         engine.tick_realtime_at(t0 + Duration::from_millis(50 * i)).unwrap();
     }
 
-    assert_eq!(engine.frame - frame0, 60, "20 outer ticks at 50ms must run 60 logic ticks at 60Hz target");
-    assert!(renders.load(Ordering::SeqCst) - render0 <= 20, "logic-only catch-up ticks must not render");
+    assert_eq!(
+        engine.frame - frame0,
+        60,
+        "20 outer ticks at 50ms must run 60 logic ticks at 60Hz target"
+    );
+    assert!(
+        renders.load(Ordering::SeqCst) - render0 <= 20,
+        "logic-only catch-up ticks must not render"
+    );
     assert!(engine.vm.as_ref().unwrap().fps_skip());
     let _ = std::fs::remove_dir_all(root);
 }
@@ -172,7 +179,9 @@ fn fps_skip_stall_is_capped_without_followup_burst() {
     assert_eq!(after_stall, 8);
 
     let before_next = engine.frame;
-    engine.tick_realtime_at(t0 + Duration::from_secs(10) + Duration::from_millis(1)).unwrap();
+    engine
+        .tick_realtime_at(t0 + Duration::from_secs(10) + Duration::from_millis(1))
+        .unwrap();
     assert!(engine.frame - before_next <= 2);
     let _ = std::fs::remove_dir_all(root);
 }

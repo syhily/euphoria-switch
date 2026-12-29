@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use wgpu_hal as hal;
 
 use crate::deko3d::ffi::DK_MEMBLOCK_ALIGNMENT;
@@ -38,9 +40,11 @@ impl Buffer {
         let size = desc.size.max(1);
         let (memory, gpu, cpu) = match Pool::class(size) {
             Some(class) => {
-                let chunk =
-                    // SAFETY: The device is retained and the pool lock grants exclusive access to this allocation class.
-                    unsafe { shared.buffers.lock().take(shared.device, class) }.ok_or(hal::DeviceError::OutOfMemory)?;
+                let chunk = shared
+                    .buffers
+                    .lock()
+                    .take(shared.device, class)
+                    .ok_or(hal::DeviceError::OutOfMemory)?;
                 (Memory::Pooled { class, chunk }, chunk.gpu, chunk.cpu)
             }
             None => {
@@ -93,60 +97,129 @@ const BUFFER_MEMORY: u32 = DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCach
 pub(crate) struct Chunk {
     gpu: DkGpuAddr,
     cpu: *mut u8,
+    slab: u64,
+}
+
+#[derive(Debug)]
+struct Slab {
+    block: DkMemBlock,
+    size: usize,
+    used: usize,
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct Pool {
-    blocks: std::vec::Vec<DkMemBlock>,
+    slabs: BTreeMap<u64, Slab>,
     free: [std::vec::Vec<Chunk>; CLASSES],
+    next_slab: u64,
+    idle_slab_bytes: usize,
 }
 
 const MIN_CHUNK_LOG2: u32 = 8;
-const CLASSES: usize = 13;
-const POOL_BLOCK: u32 = 4 << 20;
+const MAX_CHUNK_LOG2: u32 = 25;
+const CLASSES: usize = 18;
+const MIN_SLAB_BYTES: u64 = 64 * 1024;
+const MAX_SLAB_BYTES: u64 = 4 * 1024 * 1024;
+const SLAB_TARGET_CHUNKS: u64 = 4;
+const POOL_IDLE_BUDGET: usize = 32 * 1024 * 1024;
 
-// SAFETY: The pool owns device-scoped allocations and is only accessed under its device mutex.
+const _: () = assert!(CLASSES as u32 == MAX_CHUNK_LOG2 - MIN_CHUNK_LOG2 + 1);
+
+// SAFETY: The pool owns device-scoped slabs and is only accessed under its device mutex.
 unsafe impl Send for Pool {}
 
 impl Pool {
     fn class(size: u64) -> Option<usize> {
-        let bits = size.next_power_of_two().trailing_zeros().max(MIN_CHUNK_LOG2);
+        let rounded = size.max(1).checked_next_power_of_two()?;
+        let bits = rounded.trailing_zeros().max(MIN_CHUNK_LOG2);
         let class = (bits - MIN_CHUNK_LOG2) as usize;
         (class < CLASSES).then_some(class)
     }
 
-    unsafe fn take(&mut self, device: DkDevice, class: usize) -> Option<Chunk> {
-        if self.free[class].is_empty() {
-            // SAFETY: The pooled block is page aligned and uses uncached CPU access.
-            let block = unsafe { crate::deko3d::mem_block(device, POOL_BLOCK, BUFFER_MEMORY) }?;
-            // SAFETY: The new uncached block is owned by this pool.
-            let (gpu, cpu) = unsafe { (dkMemBlockGetGpuAddr(block), dkMemBlockGetCpuAddr(block).cast::<u8>()) };
-            if cpu.is_null() {
-                // SAFETY: No suballocation from this block has been issued.
-                unsafe { dkMemBlockDestroy(block) };
-                return None;
-            }
-            self.blocks.push(block);
-            let size = 1u32 << (class as u32 + MIN_CHUNK_LOG2);
-            for offset in (0..POOL_BLOCK).step_by(size as usize).rev() {
-                self.free[class].push(Chunk {
-                    gpu: gpu + offset as u64,
-                    // SAFETY: The block is CPU mapped and offset is strictly below its allocation size.
-                    cpu: unsafe { cpu.add(offset as usize) },
-                });
+    fn slab_size(class: usize) -> usize {
+        let chunk = 1u64 << (class as u32 + MIN_CHUNK_LOG2);
+        let want = (chunk * SLAB_TARGET_CHUNKS).clamp(MIN_SLAB_BYTES, MAX_SLAB_BYTES);
+        ((want / chunk).max(1) * chunk) as usize
+    }
+
+    fn take(&mut self, device: DkDevice, class: usize) -> Option<Chunk> {
+        while let Some(chunk) = self.free[class].pop() {
+            if let Some(slab) = self.slabs.get_mut(&chunk.slab) {
+                if slab.used == 0 {
+                    self.idle_slab_bytes = self.idle_slab_bytes.saturating_sub(slab.size);
+                }
+                slab.used += 1;
+                return Some(chunk);
             }
         }
-        self.free[class].pop()
+
+        let size = Self::slab_size(class);
+        // SAFETY: size is a positive multiple of DK_MEMBLOCK_ALIGNMENT and device is live.
+        let block = unsafe { crate::deko3d::mem_block(device, size as u32, BUFFER_MEMORY) }?;
+        // SAFETY: block is a live CpuUncached memblock and both queries return its mapping.
+        let (gpu, cpu) = unsafe { (dkMemBlockGetGpuAddr(block), dkMemBlockGetCpuAddr(block).cast::<u8>()) };
+        if cpu.is_null() {
+            // SAFETY: No chunk of this slab was issued.
+            unsafe { dkMemBlockDestroy(block) };
+            return None;
+        }
+        let chunk_size = 1usize << (class as u32 + MIN_CHUNK_LOG2);
+        let count = size / chunk_size;
+        let slab_id = self.next_slab;
+        self.next_slab = self.next_slab.wrapping_add(1);
+        for index in (1..count).rev() {
+            let offset = index * chunk_size;
+            // SAFETY: offset is strictly below slab size and cpu maps size bytes.
+            let chunk_cpu = unsafe { cpu.add(offset) };
+            self.free[class].push(Chunk {
+                gpu: gpu + offset as u64,
+                cpu: chunk_cpu,
+                slab: slab_id,
+            });
+        }
+        self.slabs.insert(slab_id, Slab { block, size, used: 1 });
+        Some(Chunk {
+            gpu,
+            cpu,
+            slab: slab_id,
+        })
     }
 
     fn give(&mut self, class: usize, chunk: Chunk) {
+        let Some(slab) = self.slabs.get_mut(&chunk.slab) else {
+            return;
+        };
+        let was_empty_after = slab.used == 1;
+        slab.used = slab.used.saturating_sub(1);
         self.free[class].push(chunk);
+        if was_empty_after && slab.used == 0 {
+            self.idle_slab_bytes = self.idle_slab_bytes.saturating_add(slab.size);
+            self.trim_idle();
+        }
+    }
+
+    fn trim_idle(&mut self) {
+        while self.idle_slab_bytes > POOL_IDLE_BUDGET {
+            let victim = self.slabs.iter().find(|(_, slab)| slab.used == 0).map(|(&id, _)| id);
+            let Some(id) = victim else {
+                break;
+            };
+            if let Some(slab) = self.slabs.remove(&id) {
+                self.idle_slab_bytes = self.idle_slab_bytes.saturating_sub(slab.size);
+                // SAFETY: slab.used == 0 means all its chunks were returned after GPU completion.
+                unsafe { dkMemBlockDestroy(slab.block) };
+            }
+        }
     }
 
     pub(crate) unsafe fn destroy(&mut self) {
-        for block in self.blocks.drain(..) {
+        for (_, slab) in std::mem::take(&mut self.slabs) {
             // SAFETY: The queue is idle and all pooled suballocations have been retired.
-            unsafe { dkMemBlockDestroy(block) };
+            unsafe { dkMemBlockDestroy(slab.block) };
         }
+        for list in &mut self.free {
+            list.clear();
+        }
+        self.idle_slab_bytes = 0;
     }
 }

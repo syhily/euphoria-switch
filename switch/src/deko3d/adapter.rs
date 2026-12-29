@@ -68,8 +68,8 @@ pub(crate) const FEATURES: wgt::Features = wgt::Features::DEPTH32FLOAT_STENCIL8
     .union(wgt::Features::RG11B10UFLOAT_RENDERABLE)
     .union(wgt::Features::DEPTH_CLIP_CONTROL);
 
-pub(crate) fn capabilities() -> hal::Capabilities {
-    let limits = wgt::Limits {
+pub(crate) fn limits() -> wgt::Limits {
+    wgt::Limits {
         max_texture_dimension_1d: 16384,
         max_texture_dimension_2d: 16384,
         max_texture_dimension_3d: 2048,
@@ -87,7 +87,11 @@ pub(crate) fn capabilities() -> hal::Capabilities {
         min_uniform_buffer_offset_alignment: 256,
         min_storage_buffer_offset_alignment: 32,
         ..wgt::Limits::default()
-    };
+    }
+}
+
+pub(crate) fn capabilities() -> hal::Capabilities {
+    let limits = limits();
     let mut downlevel = wgt::DownlevelCapabilities::default();
     downlevel.flags.remove(wgt::DownlevelFlags::INDIRECT_EXECUTION);
     hal::Capabilities {
@@ -116,6 +120,7 @@ impl Adapter {
         unsafe {
             let mut dm = DkDeviceMaker::defaults();
             dm.cbDebug = Some(debug_callback);
+            crate::deko3d::allocator::configure(&mut dm);
             let device = dkDeviceCreate(&dm);
             if device.is_null() {
                 return Err(hal::DeviceError::Lost);

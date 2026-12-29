@@ -1,4 +1,5 @@
 mod adapter;
+mod allocator;
 mod budget;
 mod buffer;
 mod command;
@@ -27,6 +28,8 @@ pub(crate) use adapter::Adapter;
 use adapter::FEATURES;
 use adapter::adapter_info;
 use adapter::capabilities;
+#[cfg(target_os = "horizon")]
+pub(crate) use adapter::limits as device_limits;
 pub use buffer::Buffer;
 pub use command::CommandEncoder;
 pub use device::Device;
