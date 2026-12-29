@@ -10,6 +10,7 @@ use renderer_init::init_renderer_and_fonts;
 use yu_model::input::InputTimeline;
 
 use crate::CliResult;
+use crate::Failure;
 use crate::engine::Engine;
 use crate::engine::EngineOptions;
 use crate::engine::FrameReport;
@@ -36,6 +37,11 @@ impl Engine {
     }
 
     fn start_with(project: Project, opts: EngineOptions, custom: Option<CustomRendererFactory>) -> CliResult<Self> {
+        if !opts.tuning.exact_compute {
+            return Err(Failure::runtime(
+                "wgpu quad compositor is disabled in yu-engine: RenderTuning.exact_compute must be true",
+            ));
+        }
         let boot_started = Instant::now();
         let mount = project.shared_mount()?;
         let boot_bundle = crate::engine::boot::boot(&project, &opts)?;

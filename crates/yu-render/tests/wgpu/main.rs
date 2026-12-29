@@ -8,7 +8,6 @@ mod filter_exactness;
 mod frozen_gpu_composite;
 mod param_cache;
 mod pipelines;
-mod quad_composite;
 mod readback;
 mod recycled_copy;
 mod support;
