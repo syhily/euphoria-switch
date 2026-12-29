@@ -8,6 +8,7 @@ MANIFESTS=(
   Cargo.toml
   macos/Cargo.toml
   windows/Cargo.toml
+  linux/Cargo.toml
   switch/Cargo.toml
   macos/tools/metallib-pack/Cargo.toml
   windows/tools/dxil-pack/Cargo.toml
@@ -100,6 +101,26 @@ clippy_windows() {
     "$@" -- -D warnings
 }
 
+clippy_linux() {
+  cargo clippy --manifest-path linux/Cargo.toml --all-targets --locked "$@" -- -D warnings
+}
+
+clippy_linux_cross() {
+  shift
+  local targets=("$@")
+  if [[ ${#targets[@]} -eq 0 ]]; then
+    targets=(x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu loongarch64-unknown-linux-gnu)
+  fi
+  command -v zig >/dev/null 2>&1 || { echo "zig is required for clippy-linux-cross" >&2; exit 1; }
+  for target in "${targets[@]}"; do
+    (
+      source linux/tools/cross-env.sh
+      setup_linux_cross_env "$target"
+      cargo clippy --manifest-path linux/Cargo.toml --target "$target" --all-targets --locked -- -D warnings
+    )
+  done
+}
+
 mode=${1:-all}
 case "$mode" in
   fmt)
@@ -121,6 +142,8 @@ case "$mode" in
     clippy_root "$@"
     if [[ "$HOST_OS" == "Darwin" ]]; then
       clippy_macos "$@"
+    elif [[ "$HOST_OS" == "Linux" ]]; then
+      clippy_linux "$@"
     elif [[ "$HOST_OS" == "MINGW"* || "$HOST_OS" == "MSYS"* || "$HOST_OS" == "CYGWIN"* ]]; then
       clippy_windows "$@"
     fi
@@ -137,18 +160,27 @@ case "$mode" in
     shift
     clippy_windows "$@"
     ;;
+  clippy-linux)
+    shift
+    clippy_linux "$@"
+    ;;
+  clippy-linux-cross)
+    clippy_linux_cross "$@"
+    ;;
   all)
     "$0" fmt
     "$0" style
     "$0" clippy-root
     if [[ "$HOST_OS" == "Darwin" ]]; then
       clippy_macos
+    elif [[ "$HOST_OS" == "Linux" ]]; then
+      clippy_linux
     elif [[ "$HOST_OS" == "MINGW"* || "$HOST_OS" == "MSYS"* || "$HOST_OS" == "CYGWIN"* ]]; then
       clippy_windows
     fi
     ;;
   *)
-    printf 'usage: %s [fmt|style|clippy-root|clippy-local|clippy-macos|clippy-macos-cross|clippy-windows|all]\n' "$0" >&2
+    printf 'usage: %s [fmt|style|clippy-root|clippy-local|clippy-macos|clippy-macos-cross|clippy-windows|clippy-linux|clippy-linux-cross|all]\n' "$0" >&2
     exit 2
     ;;
 esac

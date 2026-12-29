@@ -133,6 +133,81 @@ jobs:
           $env:CFLAGS = "-I" + $zlib.FullName
           cargo test --manifest-path windows/Cargo.toml --locked --features bundled-freetype-test --no-fail-fast
 
+  linux-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfreetype-dev pkg-config
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install nightly-2026-11-25 --profile minimal --component clippy --target x86_64-unknown-linux-gnu,aarch64-unknown-linux-gnu,loongarch64-unknown-linux-gnu
+          rustup default nightly-2026-11-25
+      - name: Cache cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-linux-check-cargo-${{ hashFiles('linux/Cargo.lock') }}
+      - name: Clippy Linux package on host
+        run: bash tools/rust-lints.sh clippy-linux
+      - name: Test Linux package on host (headless logic, fonts, dialogs, paths)
+        run: cargo test --manifest-path linux/Cargo.toml --tests --locked --no-fail-fast
+      - name: Install zig 0.17.1 for cross links
+        run: |
+          curl -fsSL https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz -o /tmp/zig.tar.xz
+          sudo tar -xf /tmp/zig.tar.xz -C /opt
+          echo "/opt/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
+      - name: Cross clippy for x86_64, ARM64, and LoongArch64
+        run: bash tools/rust-lints.sh clippy-linux-cross
+
+  linux-cross-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64, loongarch64]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfreetype-dev pkg-config cmake xz-utils
+      - name: Install Rust toolchain and target
+        run: |
+          case "${{ matrix.arch }}" in
+            x64) TARGET=x86_64-unknown-linux-gnu ;;
+            arm64) TARGET=aarch64-unknown-linux-gnu ;;
+            loongarch64) TARGET=loongarch64-unknown-linux-gnu ;;
+          esac
+          rustup toolchain install nightly-2026-11-25 --profile minimal --target "$TARGET"
+          rustup default nightly-2026-11-25
+      - name: Install zig 0.17.1
+        run: |
+          curl -fsSL https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz -o /tmp/zig.tar.xz
+          sudo tar -xf /tmp/zig.tar.xz -C /opt
+          echo "/opt/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
+      - name: Cache cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-linux-cross-${{ matrix.arch }}-${{ hashFiles('linux/Cargo.lock') }}
+      - name: Build game-free Linux tarball
+        run: ./tools/build/build-linux.sh --arch "${{ matrix.arch }}"
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Euphoria.HD-Linux-${{ matrix.arch }}
+          path: dist/linux/Euphoria.HD-*-Linux-*.tar.gz
+          if-no-files-found: error
+
   macos-check:
     runs-on: ubuntu-latest
     timeout-minutes: 45

@@ -26,7 +26,7 @@ in the report.
 
 ## Repository layout and checks
 
-`crates/` is the root Cargo workspace (`yu-*` crates); `macos/`, `windows/`, and `switch/` are separate
+`crates/` is the root Cargo workspace (`yu-*` crates); `macos/`, `windows/`, `linux/`, and `switch/` are separate
 Cargo workspaces sharing root `rustfmt.toml` and `[workspace.lints]` via `tools/rust-lints.sh`.
 
 Before moving Rust modules/tests, changing `yu-*` dependencies, or running AOT/GPU/game-data tests, read
@@ -35,7 +35,7 @@ Before moving Rust modules/tests, changing `yu-*` dependencies, or running AOT/G
 Required checks before finishing (must exit 0; preserve `cargo test`'s exit code when piping):
 
 - `bash tools/rust-lints.sh all` — fmt, style, root clippy + `yu-render` feature matrix, and host
-  desktop crate clippy (`macos/` on macOS, `windows/` on Windows).
+  desktop crate clippy (`macos/` on macOS, `linux/` on Linux, `windows/` on Windows).
 - `cargo test --workspace --tests --locked --no-fail-fast` — `--tests` runs `tests/` targets and skips
   doctests.
 - For exact compositor changes, run `YU_REQUIRE_GPU=1 bash tools/run-tests.sh gpu`. For the Switch HAL,

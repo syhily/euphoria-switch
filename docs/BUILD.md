@@ -8,6 +8,7 @@
 | `./tools/build/build-switch.sh --in-container` | Runs the Switch build and packaging directly in a devkitPro shell; extra args are forwarded to `cargo build`. |
 | `./tools/build/build-windows.sh` | Cross-builds `windows/` and packages `dist/windows/` (`--arch x86_64` default, or `--arch arm64`; also `EUPHORIA_WINDOWS_ARCH`). |
 | `./tools/build/build-macos.sh` | Builds the Universal (`x86_64` + `arm64`) binary from `macos/` and packages DMGs into `dist/macos/` (override dir with `EUPHORIA_MACOS_DIST`). |
+| `./tools/build/build-linux.sh` | Builds `linux/` for three architectures (`--arch x64\|arm64\|loongarch64\|all`, default `all`; also `EUPHORIA_LINUX_ARCH`) via zig cc and packages game-free `tar.gz` into `dist/linux/` (override with `EUPHORIA_LINUX_DIST`). |
 | `./tools/build/review.sh` | Builds `yu-translate` into `target/fast/` when stale and runs `yu-translate review`. |
 
 All packages are named `Euphoria.HD-<version>-<platform>` (or `-headless` / `-<arch>` variants) from the
@@ -19,6 +20,7 @@ and used for package names, NACP/PE/`Info.plist` versions, and `CARGO_PKG_VERSIO
 | Switch | `EUPHORIA_BUNDLE_GAME` (`auto`) | `switch/Euphoria.HD-<version>-Switch.nsp` or `...-Switch-headless.nsp` | `euphoria-switch.nsp` + `dist/switch/euphoria-switch.nacp`. `1` embeds `game/pac` + `ys*.dat` (requires `game/pac`), `0` omits them (copy `game/` to `sdmc:/switch/euphoria/game/` on SD), `auto` bundles when `game/pac` exists. |
 | Windows x86_64 / arm64 | `--arch` / `EUPHORIA_WINDOWS_ARCH` (`x86_64`) | `windows/Euphoria.HD-<version>-Windows-x86_64.zip` or `...-Windows-arm64.zip` (staged under `windows/Euphoria.HD-Windows-<arch>/`) | `Euphoria HD.exe` (PE version info: `CompanyName` `CLOCKUP`, `ProductName`/`FileDescription` `Euphoria HD`, versions `<version>`) + `licenses/` + ARM64 `dxcompiler.dll`/`dxil.dll` on arm64 (reuses x86_64 DXIL modules). x86_64 uses `x86_64-pc-windows-gnu`, arm64 uses `aarch64-pc-windows-gnullvm`, both zig/lld. |
 | macOS Universal | `EUPHORIA_MACOS_BUNDLE_GAME` (`1`) | `macos/Euphoria.HD-<version>-macOS-universal.dmg` (full) and `...-macOS-universal-headless.dmg` (always built) | `Euphoria HD.app` (`Contents/MacOS/Euphoria HD`, `Info.plist` `CFBundleName`/`CFBundleDisplayName` `Euphoria HD`, `CFBundleShortVersionString`/`CFBundleVersion` `<version>`, `NSHumanReadableCopyright` `Copyright © CLOCKUP`). Full bundles `game/pac`, `yscfg.dat`, `yssfs.dat`. Headless has no `Contents/Resources/game`: first launch prompts (`NSAlert`/`NSOpenPanel`) for game folder and saves it to `~/Library/Application Support/Euphoria HD/game_dir.txt` (`--data <dir>` or `EUPHORIA_DATA_DIR` overrides). |
+| Linux x86_64 / arm64 / loongarch64 | never bundles game data | `linux/Euphoria.HD-<version>-Linux-x86_64.tar.gz`, `...-Linux-arm64.tar.gz`, `...-Linux-loongarch64.tar.gz` (staged under `linux/Euphoria.HD-Linux-<arch>/`) | `Euphoria_HD` ELF + `licenses/` + `Euphoria_HD.desktop` + `icon.jpg` + `README-Linux.txt`. Never includes `game/` (script and tar verifier reject `.ypf` and `game/`/`pac/` directories). First launch without `--data` / `EUPHORIA_DATA_DIR` runs an in-app confirm dialog then a folder picker (`kdialog` on KDE Plasma, `zenity` on GNOME/Ubuntu, tried in order on binary-spawn failure only) and saves the chosen path to `$XDG_DATA_HOME/euphoria/game_dir.txt` (default `~/.local/share/euphoria/game_dir.txt`; `EUPHORIA_LINUX_SUPPORT_DIR` overrides the support dir). Saves default to `$XDG_DATA_HOME/euphoria/save` (`--save` overrides). |
 
 Build variables:
 
@@ -29,12 +31,24 @@ Build variables:
   `EUPHORIA_MACOS_AOT` (`0|1|auto`, default `auto`) and `EUPHORIA_MACOS_PRECOMPILE_SHADERS` (`0|1`, default
   `1`) control AOT and `.metallib` precompilation. Windows also uses `EUPHORIA_WINDOWS_AOT` (default `auto`)
   and `EUPHORIA_WINDOWS_DXIL` (default `auto`; non-`0` requires Docker to precompile D3D12 DXIL).
+  Linux uses `EUPHORIA_LINUX_AOT` (`0|1|auto`, default `auto`), `EUPHORIA_LINUX_ARCH` (default `all`),
+  and `EUPHORIA_LINUX_DIST` (default `dist/linux`).
 - All platforms embed precompiled translations (`yusub`) built from `localization/translate/` when
   `game/pac/bn.ypf` exists at build time: `yu-yusub` via `YU_YUSUB` on Switch, or `yu-yusub` + compression via
   `macos/build.rs` (bundled with fonts, UI overlays, cursors, and subtitles into `__DATA_CONST,__yulocal`; on
   Universal builds `EUPHORIA_MACOS_UNIVERSAL=1` links that section only into the `arm64` slice and `x86_64` reads
   from it inside the shared executable) and `windows/build.rs` (`YUSUB_Z` on Windows). Hosts load no
   `translate.json` at runtime.
+- Linux packages embed fonts, UI overlays, cursors, subtitles and `yusub` (`target/linux-build/localization.yusub`
+  cache, compressed by `linux/build.rs`) into `Euphoria_HD` via ordinary `static` slices; they never embed `game/`
+  or precompiled SPIR-V shaders (wgpu compiles WGSL at runtime on the Vulkan backend). Linux cross builds link
+  static `libfreetype.a` (built per target from `freetype-sys` CMake sources with PNG/ZLIB/BZIP2 disabled) and
+  static zlib (`LIBZ_SYS_STATIC=1`); audio loads `libasound.so.2` at runtime via `libloading`, so cross builds
+  need no target C sysroot. Cross glibc baselines: glibc 2.35 for x86_64/aarch64 and glibc 2.36 for LoongArch64
+  (`loongarch64-unknown-linux-gnu` uses the new-world ABI and `ld-linux-loongarch-lp64d.so.1`). Runtime needs
+  Vulkan (`vulkan` wgpu feature), Wayland or X11, and optionally `libasound.so.2` (PipeWire-ALSA or PulseAudio).
+  Both Ubuntu (GNOME/Kubuntu) and AOSC OS (KDE Plasma X11 or Wayland) run the same binary; AOSC's rolling glibc
+  runs binaries built against the older Ubuntu-compatible baseline.
 - Host helper bins (`yu-aot`, `yu-yusub`) build from the root `Cargo.toml` workspace; the Switch executable
   builds from `switch/Cargo.toml` (`[patch.crates-io]` points `libc` to `syhily/rust-libc` branch `switch`).
 

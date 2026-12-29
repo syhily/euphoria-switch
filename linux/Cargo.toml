@@ -1,0 +1,74 @@
+[workspace]
+resolver = "3"
+members = ["."]
+
+[package]
+name = "euphoria-linux"
+version = "2.2.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+build = "build.rs"
+
+[lib]
+name = "euphoria_linux"
+path = "src/lib.rs"
+
+[[bin]]
+name = "Euphoria_HD"
+path = "src/main.rs"
+
+[dependencies]
+freetype-rs = "0.38"
+ksni = { version = "0.4", features = ["blocking"] }
+libloading = "0.8"
+log = "0.4"
+raw-window-handle = "0.6"
+wgpu = { version = "31", default-features = false, features = ["std", "vulkan", "wgsl"] }
+winit = "0.30"
+yu-engine = { path = "../crates/yu-engine" }
+yu-format = { path = "../crates/yu-format" }
+yu-gfx = { path = "../crates/yu-gfx" }
+yu-host = { path = "../crates/yu-host" }
+yu-model = { path = "../crates/yu-model" }
+yu-render = { path = "../crates/yu-render", features = ["backend-wgpu"] }
+yu-sound = { path = "../crates/yu-sound" }
+yu-vm = { path = "../crates/yu-vm" }
+
+[build-dependencies]
+flate2 = "1"
+
+[lints]
+workspace = true
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+strip = true
+
+[workspace.lints.rust]
+unreachable_pub = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(yu_aot)", "cfg(webgl)"] }
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+approx_constant = "allow"
+excessive_precision = "allow"
+chunks_exact_to_as_chunks = "allow"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+manual_is_variant_and = "deny"
+no_effect_underscore_binding = "deny"
+checked_conversions = "deny"
+undocumented_unsafe_blocks = "deny"
+too_many_arguments = "deny"
+assigning_clones = "deny"
+redundant_clone = "deny"
+map_unwrap_or = "deny"
+ref_as_ptr = "deny"
+or_fun_call = "deny"
+unwrap_used = "deny"
+unnecessary_semicolon = "deny"

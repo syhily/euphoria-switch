@@ -20,12 +20,14 @@ tools/run-tests.sh           # [default|gpu|aot]
   --test wgpu --locked -- --test-threads=4`; `aot` builds `target/aot-fixture-game` via `yu-test-support`'s
   `aot-fixture` bin, generates `target/yu-native.rs` via `yu-vm`'s `yu-aot` bin, runs clippy on
   `yu-vm`/`yu-model`/`yu-engine` and `yu-vm` tests with `YU_AOT_RS` set.
-- `bash tools/rust-lints.sh all` runs `fmt` (root plus `macos/`, `windows/`, `switch/`,
+- `bash tools/rust-lints.sh all` runs `fmt` (root plus `macos/`, `windows/`, `linux/`, `switch/`,
   `macos/tools/metallib-pack/`, `windows/tools/dxil-pack/`), `style` (`tools/euphoria_rust_style_check.py`),
   root clippy (`--workspace --all-targets --locked -- -D warnings`), the `backend-wgpu` off/on
-  feature combinations of `yu-render`, and host desktop clippy (`macos/` on macOS, `windows/` with the
-  `freetype` link override on Windows). Other modes: `fmt`, `style`, `clippy-root`, `clippy-local`,
-  `clippy-macos`, `clippy-macos-cross` (Linux→macOS cross via zig), `clippy-windows`.
+  feature combinations of `yu-render`, and host desktop clippy (`macos/` on macOS, `linux/` on Linux,
+  `windows/` with the `freetype` link override on Windows). Other modes: `fmt`, `style`, `clippy-root`,
+  `clippy-local`, `clippy-macos`, `clippy-macos-cross` (Linux→macOS cross via zig), `clippy-windows`,
+  `clippy-linux`, `clippy-linux-cross` (cross-clippy for `x86_64`, `aarch64`, and `loongarch64`
+  `-unknown-linux-gnu` via zig cc and CMake static freetype, using `linux/tools/cross-env.sh`).
 
 Sample-, AOT-, and backend-gated tests:
 
@@ -71,10 +73,13 @@ change, `python3 tools/euphoria_rust_style_check.py --check` on staged `.rs` fil
 4. `super` hygiene: no `super::` paths outside `tests/` or `#[cfg(test)] mod` blocks, and no `super::super::`
    anywhere (`pub(super)` and Objective-C `super(...)` calls are exempt).
 
-Root `[workspace.lints]` is mirrored into `macos/Cargo.toml`, `windows/Cargo.toml`, and
+Root `[workspace.lints]` is mirrored into `macos/Cargo.toml`, `windows/Cargo.toml`, `linux/Cargo.toml`, and
 `switch/Cargo.toml` (`[lints] workspace = true`); those packages keep separate workspaces/lockfiles because
-CI runners cannot link all three target SDKs in one build, but clippy always runs from the root so it uses
+CI runners cannot link all target SDKs in one build, but clippy always runs from the root so it uses
 the root `clippy.toml`. CI jobs: `host`, `aot`, `macos-check` (`clippy-macos-cross` on Linux),
+`linux-check` (host clippy and headless tests on Ubuntu plus `clippy-linux-cross` for x86_64, aarch64,
+and loongarch64), `linux-cross-build` (matrix `x64`/`arm64`/`loongarch64` running `build-linux.sh` and
+uploading game-free `tar.gz` artifacts),
 `windows-check` (clippy with `target.x86_64-pc-windows-msvc.freetype.rustc-link-lib=["freetype"]` plus
 `cargo test --features bundled-freetype-test` with `CFLAGS` pointing at libz-sys zlib headers),
 `switch-cross-check` (devkitPro Horizon clippy with synthetic `YU_AOT_RS`, test ELF `--no-run` link,
@@ -128,6 +133,15 @@ Normal and target dependencies between workspace `yu-*` crates are acyclic (dev-
 | 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu` (also via feature `wgpu-backend`), `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`), `yu-test-support` (`yu-diag`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `test-support`, `yu-vfs`; dev-dependency-only test fixtures and reference compositor, owns `aot-fixture` bin) |
 | 6 | `yu-host` (`yu-engine`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu` via feature `wgpu-backend`, `yu-sound`, `yu-vfs`; platform-neutral helpers) |
 | 7 | `yu-devtools` (`yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`; `yu-unpack` in `yu_devtools::unpack`) |
+
+The Linux package `euphoria-linux` lives in its own single-member workspace in `linux/` (like `macos/` and
+`windows/`). It depends on `yu-engine`, `yu-host`, `yu-render` (`backend-wgpu`), `yu-sound`, `yu-format`,
+`yu-gfx`, `yu-model`, `yu-vm`, `yu-font` indirectly, `wgpu` with `vulkan`, and `winit` with Wayland and X11.
+`winit` handles both X11 and Wayland sessions (covering KDE Plasma X11/Wayland, GNOME/Ubuntu, and AOSC OS).
+Engine dialogs and text input use an in-process modal winit window rendered through `WindowPresenter` with
+embedded fonts and winit `Ime` events, so no Qt, GTK, or external `zenity` is required during gameplay.
+Folder selection shells out to `kdialog` then `zenity` only when the previous binary fails to spawn (a
+non-zero exit code from a spawned picker is treated as user cancel and never opens a second picker).
 
 The Switch package `euphoria-switch` is its own single-member workspace in `switch/` (own `Cargo.lock`;
 `[patch.crates-io]` points `libc` to `syhily/rust-libc` branch `switch`). It depends on `yu-engine` and
