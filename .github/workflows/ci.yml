@@ -103,7 +103,7 @@ jobs:
       - name: Test yu-render wgpu backend on Lavapipe
         env:
           YU_REQUIRE_GPU: "1"
-        run: cargo test -p yu-render --features backend-wgpu --profile fast --locked --test wgpu -- --test-threads=2
+        run: cargo test -p yu-render --features backend-wgpu,backend-soft --profile fast --locked --test wgpu -- --test-threads=2
 
   windows-check:
     runs-on: windows-latest

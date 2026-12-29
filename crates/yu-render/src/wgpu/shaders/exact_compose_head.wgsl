@@ -26,7 +26,6 @@ struct ExactParams {
 };
 
 @group(0) @binding(0) var out_tex: texture_storage_2d<rgba8unorm, write>;
-@group(0) @binding(8) var dst_tex: texture_2d<f32>;
 @group(0) @binding(1) var src_tex: texture_2d<f32>;
 @group(0) @binding(2) var mask_tex: texture_2d<f32>;
 @group(0) @binding(3) var<uniform> u: ExactParams;
@@ -34,304 +33,105 @@ struct ExactParams {
 @group(0) @binding(5) var tbl1: texture_2d<u32>;
 @group(0) @binding(6) var tbl2: texture_2d<u32>;
 @group(0) @binding(7) var tbl3: texture_2d<u32>;
+@group(0) @binding(8) var dst_tex: texture_2d<f32>;
+@group(0) @binding(9) var<storage, read_write> prefixes: array<vec4u>;
 
-struct Pair64 {
-    lo: u32,
-    hi: u32,
+fn rgba(v: vec4f) -> vec4u {
+    return vec4u(round(v * 255.0));
 }
 
-fn mul_u32_wide(a: u32, b: u32) -> Pair64 {
-    let a0 = a & 0xffffu;
-    let a1 = a >> 16u;
-    let b0 = b & 0xffffu;
-    let b1 = b >> 16u;
-    let p0 = a0 * b0;
-    let p1 = a0 * b1;
-    let p2 = a1 * b0;
-    let p3 = a1 * b1;
-    let mid = (p0 >> 16u) + (p1 & 0xffffu) + (p2 & 0xffffu);
-    let lo = (p0 & 0xffffu) | ((mid & 0xffffu) << 16u);
-    let hi = p3 + (p1 >> 16u) + (p2 >> 16u) + (mid >> 16u);
-    return Pair64(lo, hi);
+fn store_pixel(p: vec2i, color: vec4u) {
+    textureStore(out_tex, p, vec4f(color & vec4u(255)) / 255.0);
 }
 
-fn add_pair_pair(a: Pair64, b: Pair64) -> Pair64 {
-    let lo = a.lo + b.lo;
-    let carry = select(0u, 1u, lo < a.lo);
-    return Pair64(lo, a.hi + b.hi + carry);
+fn local_position(p: vec2i) -> vec2f {
+    let d = vec2f(p) + 0.5 - vec2f(u.left, u.top);
+    return select(d, -d, (vec2u(u.flags) & vec2u(4, 8)) != vec2u(0));
 }
 
-fn add_pair_u32(a: Pair64, b: u32) -> Pair64 {
-    let lo = a.lo + b;
-    let carry = select(0u, 1u, lo < a.lo);
-    return Pair64(lo, a.hi + carry);
+fn axis_quotient(n: vec2u, d: vec2u) -> vec2u {
+    let estimate = vec2u(vec2f(n) / vec2f(d));
+    let lower = estimate - select(vec2u(0), vec2u(1), estimate * d > n);
+    return lower + select(vec2u(0), vec2u(1), n - lower * d >= d);
 }
 
-fn mul_pair_u32(p: Pair64, m: u32) -> Pair64 {
-    let hi_part = mul_u32_wide(p.hi, m);
-    let lo_part = mul_u32_wide(p.lo, m);
-    return Pair64(lo_part.lo, lo_part.hi + hi_part.lo);
+fn fixed_axis(pos: vec2u, src: vec2u, dst: vec2u) -> vec2u {
+    let n = (pos * 2u + 1u) * src;
+    let whole = axis_quotient(n, dst);
+    let q = whole * 32768u + axis_quotient((n - whole * dst) * 32768u, dst);
+    return min(max(q, vec2u(32768)) - 32768u, (src - 1u) * 65536u);
 }
 
-fn axis_sample_i(dx: u32, dest_len: u32, src_len: u32) -> array<u32, 2> {
-    let a = 2u * dx + 1u;
-    let small = a * src_len;
-    let q0 = small / dest_len;
-    let rem = small % dest_len;
-    let q = q0 * 32768u + (rem * 32768u) / dest_len;
-    if (q <= 32768u) {
-        return array<u32, 2>(0u, 0u);
-    }
-    let t16 = q - 32768u;
-    let index = t16 >> 16u;
-    if (index >= src_len) {
-        return array<u32, 2>(src_len - 1u, 0u);
-    }
-    return array<u32, 2>(index, t16 & 0xffffu);
+fn bilinear16(a: vec4u, b: vec4u, c: vec4u, d: vec4u, f: vec2u) -> vec4u {
+    let top = a * (65536u - f.x) + b * f.x;
+    let bottom = c * (65536u - f.x) + d * f.x;
+    let lo = (top & vec4u(65535)) * (65536u - f.y) + (bottom & vec4u(65535)) * f.y;
+    let hi = (top >> vec4u(16)) * (65536u - f.y) + (bottom >> vec4u(16)) * f.y;
+    return (hi + (lo >> vec4u(16)) + 32768u) >> vec4u(16);
 }
 
-fn mix4_linear(c00: array<u32, 4>, c10: array<u32, 4>, c01: array<u32, 4>, c11: array<u32, 4>, fx: u32, fy: u32) -> array<u32, 4> {
-    let wx0 = 65536u - fx;
-    let wy0 = 65536u - fy;
-    let wx1 = fx;
-    let wy1 = fy;
-    let w00 = mul_u32_wide(wx0, wy0);
-    let w10 = mul_u32_wide(wx1, wy0);
-    let w01 = mul_u32_wide(wx0, wy1);
-    let w11 = mul_u32_wide(wx1, wy1);
-    var out: array<u32, 4>;
-    for (var c = 0u; c < 4u; c++) {
-        var sum = Pair64(0u, 0u);
-        sum = add_pair_pair(sum, mul_pair_u32(w00, c00[c]));
-        sum = add_pair_pair(sum, mul_pair_u32(w10, c10[c]));
-        sum = add_pair_pair(sum, mul_pair_u32(w01, c01[c]));
-        sum = add_pair_pair(sum, mul_pair_u32(w11, c11[c]));
-        sum = add_pair_u32(sum, 2147483648u);
-        out[c] = min(sum.hi, 255u);
-    }
-    return out;
-}
-
-fn mix_subpixel_f32(c00: array<u32, 4>, c10: array<u32, 4>, c01: array<u32, 4>, c11: array<u32, 4>, fx: f32, fy: f32) -> array<u32, 4> {
-    var out: array<u32, 4>;
-    let w00 = (1.0 - fx) * (1.0 - fy);
-    let w10 = fx * (1.0 - fy);
-    let w01 = (1.0 - fx) * fy;
-    let w11 = fx * fy;
-    for (var c = 0u; c < 4u; c++) {
-        let v = f32(c00[c]) * w00 + f32(c10[c]) * w10 + f32(c01[c]) * w01 + f32(c11[c]) * w11;
-        out[c] = u32(clamp(round(v), 0.0, 255.0));
-    }
-    return out;
-}
-
-fn read_src_rgba(x: i32, y: i32) -> array<u32, 4> {
-    let cx = clamp(x, 0, i32(u.src_tex_w) - 1);
-    let cy = clamp(y, 0, i32(u.src_tex_h) - 1);
-    let v = textureLoad(src_tex, vec2<i32>(cx, cy), 0);
-    return array<u32, 4>(
-        u32(round(v.x * 255.0)),
-        u32(round(v.y * 255.0)),
-        u32(round(v.z * 255.0)),
-        u32(round(v.w * 255.0)),
-    );
-}
-
-fn read_mask_rgba(x: i32, y: i32) -> array<u32, 4> {
-    if (u.mask_tex_w == 0u || u.mask_tex_h == 0u) {
-        return array<u32, 4>(0u, 0u, 0u, 255u);
-    }
-    let cx = clamp(x, 0, i32(u.mask_tex_w) - 1);
-    let cy = clamp(y, 0, i32(u.mask_tex_h) - 1);
-    let v = textureLoad(mask_tex, vec2<i32>(cx, cy), 0);
-    return array<u32, 4>(
-        u32(round(v.x * 255.0)),
-        u32(round(v.y * 255.0)),
-        u32(round(v.z * 255.0)),
-        u32(round(v.w * 255.0)),
-    );
-}
-
-fn dim_abs_u(v: f32) -> u32 {
-    return u32(max(abs(v), 1.0));
-}
-
-fn sample_src_exact(dxf: f32, dyf: f32, integral: bool) -> array<u32, 4> {
-    let tw = u.src_tex_w;
-    let th = u.src_tex_h;
-    let dest_w_u = dim_abs_u(u.dest_w);
-    let dest_h_u = dim_abs_u(u.dest_h);
-    if (tw == 0u || th == 0u || u.dest_w == 0.0 || u.dest_h == 0.0) {
-        return array<u32, 4>(0u, 0u, 0u, 0u);
-    }
+fn sample_image(tex: texture_2d<f32>, pos: vec2f, size: vec2u, cropped: bool) -> vec4u {
+    let dest = vec2f(u.dest_w, u.dest_h);
+    let extent = vec2u(max(abs(dest), vec2f(1)));
     let linear = (u.flags & 16u) != 0u;
-    let full_uv = abs(u.uv0) < 1e-6 && abs(u.uv1) < 1e-6 && abs(u.uv2 - 1.0) < 1e-6 && abs(u.uv3 - 1.0) < 1e-6;
-    if (full_uv) {
-        if (integral) {
-            let dx = u32(max(dxf, 0.0));
-            let dy = u32(max(dyf, 0.0));
-            if (!linear) {
-                let sx = min(((2u * dx + 1u) * tw) / (2u * dest_w_u), tw - 1u);
-                let sy = min(((2u * dy + 1u) * th) / (2u * dest_h_u), th - 1u);
-                return read_src_rgba(i32(sx), i32(sy));
-            }
-            let ax = axis_sample_i(dx, dest_w_u, tw);
-            let ay = axis_sample_i(dy, dest_h_u, th);
-            let x0 = ax[0];
-            let y0 = ay[0];
-            let x1 = min(x0 + 1u, tw - 1u);
-            let y1 = min(y0 + 1u, th - 1u);
-            let c00 = read_src_rgba(i32(x0), i32(y0));
-            let c10 = read_src_rgba(i32(x1), i32(y0));
-            let c01 = read_src_rgba(i32(x0), i32(y1));
-            let c11 = read_src_rgba(i32(x1), i32(y1));
-            return mix4_linear(c00, c10, c01, c11, ax[1], ay[1]);
+    let integral = (u.flags & 512u) != 0u && !cropped;
+    let limit = size - 1u;
+    var base: vec2i;
+    var end = vec2i(limit);
+    var f = vec2f(0);
+    var fixed = vec2u(0);
+    if (integral) {
+        let xy = vec2u(max(pos, vec2f(0)));
+        if (all(size == extent)) {
+            return rgba(textureLoad(tex, vec2i(min(xy, limit)), 0));
         }
-        if (u.dest_w <= 0.0 || u.dest_h <= 0.0) {
-            return array<u32, 4>(0u, 0u, 0u, 0u);
-        }
-        let sx = dxf * f32(tw) / u.dest_w - 0.5;
-        let sy = dyf * f32(th) / u.dest_h - 0.5;
-        let max_x = f32(i32(tw) - 1);
-        let max_y = f32(i32(th) - 1);
         if (!linear) {
-            return read_src_rgba(i32(clamp(floor(sx + 0.5), 0.0, max_x)), i32(clamp(floor(sy + 0.5), 0.0, max_y)));
+            let nearest = axis_quotient((2u * xy + 1u) * size, 2u * extent);
+            return rgba(textureLoad(tex, vec2i(min(nearest, limit)), 0));
         }
-        let xf = clamp(sx, 0.0, max_x);
-        let yf = clamp(sy, 0.0, max_y);
-        let x0f = floor(xf);
-        let y0f = floor(yf);
-        let fx = xf - x0f;
-        let fy = yf - y0f;
-        let x0 = u32(x0f);
-        let y0 = u32(y0f);
-        let x1 = min(x0 + 1u, tw - 1u);
-        let y1 = min(y0 + 1u, th - 1u);
-        let c00 = read_src_rgba(i32(x0), i32(y0));
-        let c10 = read_src_rgba(i32(x1), i32(y0));
-        let c01 = read_src_rgba(i32(x0), i32(y1));
-        let c11 = read_src_rgba(i32(x1), i32(y1));
-        return mix_subpixel_f32(c00, c10, c01, c11, fx, fy);
-    }
-    let span_u = u.uv2 - u.uv0;
-    let span_v = u.uv3 - u.uv1;
-    let rel_x = dxf / u.dest_w;
-    let rel_y = dyf / u.dest_h;
-    let u_coord = (u.uv0 + rel_x * span_u) * f32(tw);
-    let v_coord = (u.uv1 + rel_y * span_v) * f32(th);
-    let u_min_px = min(u.uv0, u.uv2) * f32(tw);
-    let u_max_px = max(u.uv0, u.uv2) * f32(tw) - 1.0;
-    let v_min_px = min(u.uv1, u.uv3) * f32(th);
-    let v_max_px = max(u.uv1, u.uv3) * f32(th) - 1.0;
-    if (!linear) {
-        let px = i32(clamp(floor(u_coord), u_min_px, u_max_px));
-        let py = i32(clamp(floor(v_coord), v_min_px, v_max_px));
-        return read_src_rgba(px, py);
-    }
-    let uc = clamp(u_coord - 0.5, u_min_px, u_max_px);
-    let vc = clamp(v_coord - 0.5, v_min_px, v_max_px);
-    let x0f = floor(uc);
-    let y0f = floor(vc);
-    let fx = uc - x0f;
-    let fy = vc - y0f;
-    let x0 = i32(x0f);
-    let y0 = i32(y0f);
-    let x1 = min(x0 + 1, i32(u_max_px));
-    let y1 = min(y0 + 1, i32(v_max_px));
-    let c00 = read_src_rgba(x0, y0);
-    let c10 = read_src_rgba(x1, y0);
-    let c01 = read_src_rgba(x0, y1);
-    let c11 = read_src_rgba(x1, y1);
-    return mix_subpixel_f32(c00, c10, c01, c11, fx, fy);
-}
-
-fn sample_mask_exact(dxf: f32, dyf: f32, integral: bool) -> array<u32, 4> {
-    let mw = u.mask_tex_w;
-    let mh = u.mask_tex_h;
-    if (mw == 0u || mh == 0u) {
-        return array<u32, 4>(0u, 0u, 0u, 255u);
-    }
-    let linear = (u.flags & 16u) != 0u;
-    let mut_dxf = select(dxf, u.dest_w - dxf, (u.flags & 64u) != 0u);
-    let mut_dyf = select(dyf, u.dest_h - dyf, (u.flags & 128u) != 0u);
-    let dest_w_u = dim_abs_u(u.dest_w);
-    let dest_h_u = dim_abs_u(u.dest_h);
-    var out: array<u32, 4>;
-    if (integral && dest_w_u == mw && dest_h_u == mh) {
-        let mx = min(u32(max(mut_dxf, 0.0)), mw - 1u);
-        let my = min(u32(max(mut_dyf, 0.0)), mh - 1u);
-        out = read_mask_rgba(i32(mx), i32(my));
-    } else if (integral) {
-        let dx = u32(max(mut_dxf, 0.0));
-        let dy = u32(max(mut_dyf, 0.0));
-        if (!linear) {
-            let sx = min(((2u * dx + 1u) * mw) / (2u * dest_w_u), mw - 1u);
-            let sy = min(((2u * dy + 1u) * mh) / (2u * dest_h_u), mh - 1u);
-            out = read_mask_rgba(i32(sx), i32(sy));
-        } else {
-            let ax = axis_sample_i(dx, dest_w_u, mw);
-            let ay = axis_sample_i(dy, dest_h_u, mh);
-            let x0 = ax[0];
-            let y0 = ay[0];
-            let x1 = min(x0 + 1u, mw - 1u);
-            let y1 = min(y0 + 1u, mh - 1u);
-            let c00 = read_mask_rgba(i32(x0), i32(y0));
-            let c10 = read_mask_rgba(i32(x1), i32(y0));
-            let c01 = read_mask_rgba(i32(x0), i32(y1));
-            let c11 = read_mask_rgba(i32(x1), i32(y1));
-            out = mix4_linear(c00, c10, c01, c11, ax[1], ay[1]);
-        }
+        let coord = fixed_axis(xy, size, extent);
+        base = vec2i(coord >> vec2u(16));
+        fixed = coord & vec2u(65535);
     } else {
-        if (u.dest_w <= 0.0 || u.dest_h <= 0.0) {
-            out = array<u32, 4>(0u, 0u, 0u, 0u);
-        } else {
-            let sx = mut_dxf * f32(mw) / u.dest_w - 0.5;
-            let sy = mut_dyf * f32(mh) / u.dest_h - 0.5;
-            let max_x = f32(i32(mw) - 1);
-            let max_y = f32(i32(mh) - 1);
-            if (!linear) {
-                out = read_mask_rgba(i32(clamp(floor(sx + 0.5), 0.0, max_x)), i32(clamp(floor(sy + 0.5), 0.0, max_y)));
-            } else {
-                let xf = clamp(sx, 0.0, max_x);
-                let yf = clamp(sy, 0.0, max_y);
-                let x0f = floor(xf);
-                let y0f = floor(yf);
-                let fx = xf - x0f;
-                let fy = yf - y0f;
-                let x0 = u32(x0f);
-                let y0 = u32(y0f);
-                let x1 = min(x0 + 1u, mw - 1u);
-                let y1 = min(y0 + 1u, mh - 1u);
-                let c00 = read_mask_rgba(i32(x0), i32(y0));
-                let c10 = read_mask_rgba(i32(x1), i32(y0));
-                let c01 = read_mask_rgba(i32(x0), i32(y1));
-                let c11 = read_mask_rgba(i32(x1), i32(y1));
-                out = mix_subpixel_f32(c00, c10, c01, c11, fx, fy);
-            }
+        var coord = pos * vec2f(size) / dest;
+        var low = vec2f(0);
+        var high = vec2f(limit);
+        if (cropped) {
+            let uv_start = vec2f(u.uv0, u.uv1);
+            let uv_end = vec2f(u.uv2, u.uv3);
+            coord = (uv_start + pos / dest * (uv_end - uv_start)) * vec2f(size);
+            low = min(uv_start, uv_end) * vec2f(size);
+            high = max(uv_start, uv_end) * vec2f(size) - 1.0;
+            end = min(end, vec2i(high));
+        } else if (any(dest <= vec2f(0))) {
+            return vec4u(0);
         }
-    }
-    if ((u.flags & 32u) != 0u) {
-        for (var c = 0u; c < 3u; c++) {
-            out[c] = 255u - out[c];
+        if (!linear) {
+            return rgba(textureLoad(tex, vec2i(clamp(floor(coord), low, high)), 0));
         }
+        let uv = clamp(coord - 0.5, low, high);
+        base = vec2i(floor(uv));
+        f = fract(uv);
     }
-    return out;
+    let next = min(base + 1, end);
+    let a = rgba(textureLoad(tex, base, 0));
+    let b = rgba(textureLoad(tex, vec2i(next.x, base.y), 0));
+    let c = rgba(textureLoad(tex, vec2i(base.x, next.y), 0));
+    let d = rgba(textureLoad(tex, next, 0));
+    if (integral) { return bilinear16(a, b, c, d, fixed); }
+    let w = vec4f(1.0 - f.x, f.x, 1.0 - f.x, f.x) * vec4f(1.0 - f.y, 1.0 - f.y, f.y, f.y);
+    return vec4u(round(vec4f(a) * w.x + vec4f(b) * w.y + vec4f(c) * w.z + vec4f(d) * w.w));
 }
 
+fn source(p: vec2i) -> vec4u {
+    let uv = vec4f(u.uv0, u.uv1, u.uv2 - 1.0, u.uv3 - 1.0);
+    return sample_image(src_tex, local_position(p), vec2u(u.src_tex_w, u.src_tex_h), any(abs(uv) >= vec4f(1e-6)));
+}
 
-
-
-fn engine_table_lookup(mode: u32, d: u32, s: u32) -> u32 {
-    if (mode == 0u) { return s; }
-    if (mode == 1u) { return min(d + s, 255u); }
-    if (mode == 2u) { return select(s - d, 0u, s < d); }
-    if (mode >= 3u && mode <= 18u) {
-        let idx = s * 256u + d;
-        let coord = vec2<i32>(i32(idx & 255u), i32(idx >> 8u));
-        if (mode <= 6u) { return textureLoad(tbl0, coord, 0)[mode - 3u]; }
-        if (mode <= 10u) { return textureLoad(tbl1, coord, 0)[mode - 7u]; }
-        if (mode <= 14u) { return textureLoad(tbl2, coord, 0)[mode - 11u]; }
-        return textureLoad(tbl3, coord, 0)[mode - 15u];
-    }
-    return s;
+fn mask(p: vec2i) -> vec4u {
+    let pos = local_position(p);
+    let flip = (vec2u(u.flags) & vec2u(64, 128)) != vec2u(0);
+    let xy = select(pos, vec2f(u.dest_w, u.dest_h) - pos, flip);
+    let m = sample_image(mask_tex, xy, vec2u(u.mask_tex_w, u.mask_tex_h), false);
+    return select(m, vec4u(vec3u(255) - m.rgb, m.a), (u.flags & 32u) != 0u);
 }

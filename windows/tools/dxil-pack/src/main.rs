@@ -117,6 +117,15 @@ fn bg_for(label: &str) -> BgEntries {
             tex_u(6, c),
             tex_u(7, c),
             tex(8, c),
+            (
+                9,
+                c,
+                BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only: false },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+            ),
         ],
         "text_glyph" => vec![
             sto_tex(0, c, StorageTextureAccess::ReadWrite),

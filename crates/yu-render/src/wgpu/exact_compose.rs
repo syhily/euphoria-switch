@@ -1,3 +1,4 @@
+mod kernels;
 mod sequence;
 
 use std::collections::BTreeMap;
@@ -8,42 +9,14 @@ pub(crate) use sequence::exact_gpu_params;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 
+pub(crate) use crate::core::exact::ExactGpuParams;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
-use crate::wgpu::shaders::exact_compose_wgsl;
+use crate::wgpu::exact_compose::kernels::Kernels;
 
 const EXACT_UNIFORM_STRIDE: u64 = 256;
 const EXACT_UNIFORM_CAPACITY: u64 = 256 * 1024;
 const MAX_CACHED_BIND_GROUPS: usize = 256;
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
-pub(crate) struct ExactGpuParams {
-    pub dst_w: u32,
-    pub dst_h: u32,
-    pub src_tex_w: u32,
-    pub src_tex_h: u32,
-    pub mask_tex_w: u32,
-    pub mask_tex_h: u32,
-    pub clip_x0: i32,
-    pub clip_y0: i32,
-    pub clip_w: u32,
-    pub clip_h: u32,
-    pub layer_a: i32,
-    pub mode_code: u32,
-    pub flags: u32,
-    pub t: i32,
-    pub ta: i32,
-    pub pad0: u32,
-    pub left: f32,
-    pub top: f32,
-    pub dest_w: f32,
-    pub dest_h: f32,
-    pub uv0: f32,
-    pub uv1: f32,
-    pub uv2: f32,
-    pub uv3: f32,
-}
 
 struct CachedBindGroup {
     group: wgpu::BindGroup,
@@ -69,7 +42,8 @@ struct ScratchTex {
 pub(crate) struct ExactComposer {
     device: wgpu::Device,
     layout: wgpu::BindGroupLayout,
-    pipeline: wgpu::ComputePipeline,
+    kernels: Kernels,
+    prefixes: std::cell::RefCell<wgpu::Buffer>,
     uniform_buf: wgpu::Buffer,
     uniform_cap: u64,
     tbl_views: Vec<wgpu::TextureView>,
@@ -95,15 +69,7 @@ impl ExactComposer {
         });
 
         let scope = ctx.device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let shader = ctx.create_shader_module("yu-backend-wgpu exact compose", exact_compose_wgsl());
-        let pipeline = ctx.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("yu-backend-wgpu exact compose"),
-            layout: Some(&pipeline_layout),
-            module: &shader,
-            entry_point: Some("exact_compose_main"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            cache: None,
-        });
+        let kernels = Kernels::new(ctx, &pipeline_layout);
         if let Some(error) = pollster::block_on(scope.pop()) {
             return Err(Diag::fatal(code::TARGET, Boundary::Platform)
                 .with_detail(format!("exact compose pipeline creation failed: {error}")));
@@ -212,7 +178,8 @@ impl ExactComposer {
         Ok(Self {
             device: ctx.device.clone(),
             layout,
-            pipeline,
+            kernels,
+            prefixes: std::cell::RefCell::new(Self::prefix_buffer(&ctx.device, 16)),
             uniform_buf,
             uniform_cap,
             tbl_views,
@@ -258,7 +225,21 @@ impl ExactComposer {
         (tex, view, id | (1u64 << 63))
     }
 
+    fn prefix_buffer(device: &wgpu::Device, size: u64) -> wgpu::Buffer {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("yu-backend-wgpu exact tile prefixes"),
+            size,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
+        })
+    }
+
     fn ensure_scratch(&self, ctx: &GpuContext, width: u32, height: u32) -> (wgpu::Texture, wgpu::TextureView, u64) {
+        let bytes = ExactGpuParams::prefix_bytes(width, height);
+        if bytes > self.prefixes.borrow().size() {
+            self.prefixes.replace(Self::prefix_buffer(&ctx.device, bytes));
+            self.bind_groups.borrow_mut().clear();
+        }
         {
             let guard = self.scratch.borrow();
             if let Some(s) = guard.as_ref()
@@ -350,6 +331,10 @@ impl ExactComposer {
                     binding: 8,
                     resource: wgpu::BindingResource::TextureView(dst_view),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: self.prefixes.borrow().as_entire_binding(),
+                },
             ],
         });
         self.bind_groups.borrow_mut().insert(
@@ -422,15 +407,13 @@ impl ExactComposer {
         };
         let bg = self.get_bind_group(key, [&scratch_view, src_view, mask_view_ref, dst_view]);
 
-        let seg_workgroups = params.clip_w.div_ceil(8).div_ceil(64).max(1);
         {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("yu-backend-wgpu exact compose pass"),
                 timestamp_writes: None,
             });
-            pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &bg, &[uniform_offset as u32]);
-            pass.dispatch_workgroups(seg_workgroups, params.clip_h, 1);
+            self.kernels.dispatch(&mut pass, &params);
         }
 
         encoder.copy_texture_to_texture(

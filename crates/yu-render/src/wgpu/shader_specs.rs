@@ -133,6 +133,19 @@ pub fn pipeline_programs() -> Vec<PipelineProgram> {
         "fs_main",
     ));
     programs.push(PipelineProgram {
+        name: "exact compose",
+        wgsl: crate::wgpu::shaders::exact_compose_wgsl(),
+        groups: vec![layout_entries::exact_composite_entries()],
+        stages: crate::core::exact::ExactKernel::ALL
+            .into_iter()
+            .map(|kernel| StageProgram {
+                stage: naga::ShaderStage::Compute,
+                entry_point: kernel.entry(),
+                constants: PipelineConstants::new(),
+            })
+            .collect(),
+    });
+    programs.push(PipelineProgram {
         name: "text glyph",
         wgsl: TEXT_GLYPH_WGSL,
         groups: vec![layout_entries::text_glyph_entries()],

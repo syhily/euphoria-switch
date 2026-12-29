@@ -459,7 +459,7 @@ Not every historical reverse-engineering input lives inside the two `.exe` files
     `<pkg>/src/**/*.rs` files — so it works for `pub use` re-exports on `lib.rs` or `mod.rs` only when the
     module path matches a file or `mod.rs`, does not treat `Type::method` as an associated function, and
     does not resolve `.wgsl` module paths). Non-strict symbol matching searches `*.rs` and `*.py` files
-    plus `crates/**/*.wgsl` shader sources (so `qw_body_step` and other production WGSL function names
+    plus `crates/**/*.wgsl` shader sources (so `mask_transfer` and other production WGSL function names
     resolve). Top-level `docs/*.md` without `--reverse` scans every top-level Markdown file under `docs/`
     (such as `BUILD.md` and `DEVELOPMENT.md`).
 - **Cross-oracle method boundaries:** Wine is not Microsoft Windows, whole-exe startup in bare Wine

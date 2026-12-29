@@ -89,6 +89,31 @@ Switch composites on the CPU via `SoftRenderer` (`prefer_cpu: true` in `switch/s
   memblock, and `DkFence`. Slot reuse waits on its fence (`dkFenceWait`) then calls `dkCmdBufClear`. Window
   size is checked via `window_size()` (`nwindowGetDimensions`) each tick and rebuilds the swapchain on change.
 
+## Exact GPU probe
+
+Build an instrumented Switch package using the usual local packaging prerequisites:
+
+```bash
+EUPHORIA_GPU_PROBE=1 bash tools/build/build-switch.sh
+```
+
+The package name ends in `-gpu-probe.nsp` and uses the same title ID as the regular build.
+The container runs `shader-dksh` with devkitPro `uam` before the Horizon build. To audit shaders separately:
+
+```bash
+UAM=/opt/devkitpro/tools/bin/uam cargo run --locked -p yu-render --features backend-wgpu \
+    --bin shader-dksh -- target/switch-probe-shaders
+cargo test --locked --manifest-path switch/Cargo.toml --features gpu-probe --test dk_present
+```
+
+For a manual Horizon cross-build, export `YU_DKSH_DIR` pointing at that output and pass `--features gpu-probe`.
+The six exact stages have project budgets of 32 KiB code, 64 GPRs and 4 KiB scratch per warp each. The probe
+uses the desktop WGSL, parameter layout and dispatch order with native deko3d bindings. Before the splash,
+it compares six offscreen RGBA8 results against CPU row streams: copy, lookup, mask, mask carry, pixel-alpha
+carry and Screen. Each dispatch sequence has a two-second fence wait. Inspect
+`sdmc:/switch/euphoria/gpu-probe.log` for `PASS all exact kernels`; on failure collect the last marker and
+`error.txt`. After a pass, gameplay uses the software scene compositor described above.
+
 ## Switch host/libnx integration
 
 - `switch/src/horizon.rs` (`switch/src/horizon/`) holds libnx OS bindings (`RomFs` in `romfs.rs`,

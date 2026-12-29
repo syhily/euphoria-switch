@@ -33,6 +33,7 @@ if [[ "${1:-}" != "--in-container" ]]; then
         -e SWITCH_KEYSET=/run/euphoria-switch/prod.keys \
         -e "EUPHORIA_BUNDLE_GAME=$BUNDLE" \
         -e "EUPHORIA_AOT=${EUPHORIA_AOT:-auto}" \
+        -e "EUPHORIA_GPU_PROBE=${EUPHORIA_GPU_PROBE:-0}" \
         -v "$KEYSET:/run/euphoria-switch/prod.keys:ro" \
         -v "$ROOT:/work" \
         -w /work \
@@ -63,6 +64,13 @@ mkdir -p "$DIST"
 
 
 unset YU_AOT_RS
+if [[ ${EUPHORIA_GPU_PROBE:-0} == 1 ]]; then
+    NSP_FILE="${NSP_FILE%.nsp}-gpu-probe.nsp"
+    export YU_DKSH_DIR="$ROOT/target/switch-probe-shaders"
+    UAM="${UAM:-$TOOLS/uam}" cargo run --manifest-path "$ROOT/Cargo.toml" --locked -p yu-render \
+        --features backend-wgpu --bin shader-dksh -- "$YU_DKSH_DIR"
+    set -- --features gpu-probe "$@"
+fi
 AOT=${EUPHORIA_AOT:-auto}
 case "$AOT" in
     auto) if [[ -f "$ROOT/game/pac/bn.ypf" ]]; then AOT=1; else AOT=0; fi ;;

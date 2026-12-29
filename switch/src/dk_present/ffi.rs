@@ -373,6 +373,12 @@ pub const DkQueueFlags_EnableZcull: u32 = 0;
 
 pub const DkStageFlag_Vertex: u32 = 1 << 0;
 pub const DkStageFlag_Fragment: u32 = 1 << 4;
+#[cfg(feature = "gpu-probe")]
+pub const DkStage_Compute: DkStage = 5;
+#[cfg(feature = "gpu-probe")]
+pub const DkImageFlags_UsageLoadStore: u32 = 1 << 9;
+#[cfg(feature = "gpu-probe")]
+pub const DkImageFormat_RGBA8_Uint: DkImageFormat = 30;
 
 pub const DkStage_Vertex: DkStage = 0;
 pub const DkStage_Fragment: DkStage = 4;
@@ -579,6 +585,34 @@ unsafe extern "C" {
         dst_rect: *const DkImageRect,
         flags: u32,
     );
+    #[cfg(feature = "gpu-probe")]
+    pub fn dkCmdBufCopyImageToBuffer(
+        cmdbuf: DkCmdBuf,
+        view: *const DkImageView,
+        rect: *const DkImageRect,
+        dst: *const DkCopyBuf,
+        flags: u32,
+    );
+    #[cfg(feature = "gpu-probe")]
+    pub fn dkCmdBufBindUniformBuffers(
+        cmdbuf: DkCmdBuf,
+        stage: DkStage,
+        first: u32,
+        buffers: *const DkBufExtents,
+        count: u32,
+    );
+    #[cfg(feature = "gpu-probe")]
+    pub fn dkCmdBufBindStorageBuffers(
+        cmdbuf: DkCmdBuf,
+        stage: DkStage,
+        first: u32,
+        buffers: *const DkBufExtents,
+        count: u32,
+    );
+    #[cfg(feature = "gpu-probe")]
+    pub fn dkCmdBufBindImages(cmdbuf: DkCmdBuf, stage: DkStage, first: u32, handles: *const DkResHandle, count: u32);
+    #[cfg(feature = "gpu-probe")]
+    pub fn dkCmdBufDispatchCompute(cmdbuf: DkCmdBuf, x: u32, y: u32, z: u32);
     pub fn dkCmdBufBindImageDescriptorSet(cmdbuf: DkCmdBuf, set_addr: DkGpuAddr, num_descriptors: u32);
     pub fn dkCmdBufBindSamplerDescriptorSet(cmdbuf: DkCmdBuf, set_addr: DkGpuAddr, num_descriptors: u32);
     pub fn dkCmdBufBindTextures(

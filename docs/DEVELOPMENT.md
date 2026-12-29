@@ -16,7 +16,7 @@ tools/run-tests.sh           # [default|gpu|aot]
 ```
 
 - `tools/run-tests.sh` `default` runs `bash tools/rust-lints.sh all` plus `cargo test --workspace --tests
-  --profile fast --locked --no-fail-fast`; `gpu` runs `cargo test -p yu-render --features backend-wgpu
+  --profile fast --locked --no-fail-fast`; `gpu` runs `cargo test -p yu-render --features backend-wgpu,backend-soft
   --test wgpu --locked -- --test-threads=4`; `aot` builds `target/aot-fixture-game` via `yu-test-support`'s
   `aot-fixture` bin, generates `target/yu-native.rs` via `yu-vm`'s `yu-aot` bin, runs clippy on
   `yu-vm`/`yu-model`/`yu-engine` and `yu-vm` tests with `YU_AOT_RS` set.
@@ -28,6 +28,10 @@ tools/run-tests.sh           # [default|gpu|aot]
   `clippy-macos`, `clippy-macos-cross` (Linux→macOS cross via zig), `clippy-windows`.
 
 Sample-, AOT-, and backend-gated tests:
+
+- `YU_REQUIRE_GPU=1 bash tools/run-tests.sh gpu` requires an adapter for CPU/GPU differential tests.
+  `YU_TEST_METALLIB_DIR` points the macOS carry regression at the offline `metallib-pack` output.
+  See [Exact GPU probe](BUILD.md#exact-gpu-probe) for DKSH budgets and on-device comparisons.
 
 - `yu-engine` (`tests/movie/plm.rs`) and `yu-format` (`tests/movie/ymv.rs`) read `YURIS_SAMPLE_SDK0495` /
   `YURIS_SAMPLE_MOVIE_MP2` and skip unless set or `YURIS_REQUIRE_SAMPLES=1`; `YURIS_TEST_TMP` overrides the
@@ -126,7 +130,8 @@ Normal and target dependencies between workspace `yu-*` crates are acyclic (dev-
 The Switch package `euphoria-switch` is its own single-member workspace in `switch/` (own `Cargo.lock`;
 `[patch.crates-io]` points `libc` to `syhily/rust-libc` branch `switch`). It depends on `yu-engine` and
 `yu-host` with `default-features = false` (no `wgpu-backend`), `yu-format`, `yu-gfx`, `yu-render`
-(`backend-soft` only, no `wgpu`), `yu-save`, `yu-sound`, and `yu-vm`. Pure logic (`display_flow`,
+(`backend-soft` plus `exact-kernels` for the optional [GPU probe](BUILD.md#exact-gpu-probe), no `wgpu`),
+`yu-save`, `yu-sound`, and `yu-vm`. Pure logic (`display_flow`,
 `dialogs`, `app_flow`, `gamepad`, `dk_present::{dksh,geometry}`, and
 `horizon::{focus,pad,touch,swkbd,swkbd_abi}` types) compiles on hosts; libnx FFI (`horizon` `platform`
 modules, `InputDevices::new`, `dk_present::{gpu,ffi}`) is gated on `cfg(target_os = "horizon")`.

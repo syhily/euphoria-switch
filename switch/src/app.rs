@@ -49,7 +49,11 @@ fn create_switch_engine(data_root: &Path, save_root: &Path) -> Result<Engine, St
 pub fn run() -> Result<(), String> {
     crate::horizon::install_exception_handler();
 
+    #[cfg(feature = "gpu-probe")]
+    DkPresenter::probe_start()?;
     let mut presenter = DkPresenter::new((1024, 768))?;
+    #[cfg(feature = "gpu-probe")]
+    presenter.probe_exact()?;
     let splash = crate::splash_surface().ok();
     if let Some(surface) = splash.as_ref()
         && let Err(error) = presenter.present(surface, None, true)

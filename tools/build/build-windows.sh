@@ -251,8 +251,9 @@ ex = (
     + open(os.path.join(shader_dir, "exact_compose_tail.wgsl"), "rb").read() + b"\n"
 )
 eh = fnv1a(ex)
-if not os.path.isfile(os.path.join(dxil_dir, f"{eh}.entries")) or not os.path.isfile(os.path.join(dxil_dir, f"{eh}.exact_compose_main.dxil")):
-    missing.append("exact_compose")
+for ep in ("exact_compose_main", "exact_mask_main", "exact_tiles", "exact_rows", "exact_seeds", "exact_resolve"):
+    if not os.path.isfile(os.path.join(dxil_dir, f"{eh}.entries")) or not os.path.isfile(os.path.join(dxil_dir, f"{eh}.{ep}.dxil")):
+        missing.append(f"exact_compose:{ep}")
 
 if missing:
     raise SystemExit(f"offline DXIL coverage incomplete: {missing}")

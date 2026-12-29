@@ -60,7 +60,7 @@ Constants: `SRCBLEND=0x13`, `DESTBLEND=0x14`, `BLENDOP=0xab` (`ADD=1`, `SUBTRACT
 `INVDESTCOLOR=10`. Recorded fixed-function triples (`SRCBLEND, DESTBLEND, BLENDOP`):
 modes `0, 1, 2, 3, 5, 6, 7, 9` → `(5,6,1), (5,2,1), (1,4,3), (1,3,1), (10,2,1), (2,2,5), (2,2,4), (10,4,1)`.
 
-| `MODE` | Manual name | SRCBLEND | DESTBLEND | BLENDOP | D3D9 presenter colour result | Port `soft` / `exact_compute` and quad (`exact_compute=false`, Switch) handling (§8.3) |
+| `MODE` | Manual name | SRCBLEND | DESTBLEND | BLENDOP | D3D9 presenter colour result | Port `soft` / `exact_compute` and quad (`exact_compute=false`) handling (§8.3) |
 | --- | --- | --- | --- | --- | --- | --- |
 | 0 | Normal (`通常`) | SRCALPHA (5) | INVSRCALPHA (6) | ADD (1) | Standard alpha blend | Exact integer Normal row kernel (`blend_unmasked_engine_row` / `blend_masked_engine_row`); quad uses standard alpha blend (`SRC_MODE` 0/1) |
 | 1 | Add (`加算`) | SRCALPHA (5) | ONE (2) | ADD (1) | `dst + src·src_alpha` | Exact integer Add row kernel (`min(d+s,255)` scalar / MMX rule); quad uses `SrcAlpha`/`One` with `w` alpha (`SRC_MODE` 0/1) |
@@ -78,7 +78,7 @@ describe only the optional D3D9 `DXDRAW` presenter (`0x40d040`); normal scene co
 compositor (`0x421911` / `0x421ecd`), whose row kernels implement all 19 `MODE` codes `0..18` (§8.3.3).
 Port `soft` and `wgpu` scene layer compositing both execute those exact integer row kernels rather than
 the D3D9 fixed-function triples (`yu-render` `blend_state`/`src_mode` in `pipelines.rs` serve the fragment
-quad path when `RenderTuning::exact_compute = false`, which is enabled on Horizon).
+quad path when `RenderTuning::exact_compute = false`).
 
 When shader mode selected, `0x40d040` picks vertex/pixel shader variants by `mode` range switch (`2–3`,
 `4–7`, `8–15`, `16–31`, `32–63`, `64–127`, `128–255`). Each draw is
@@ -181,7 +181,7 @@ Evidence: `cpu_blend_grid.tsv` / `cpu_blend_rows.tsv` / `cpu_blend_capture.tsv` 
 Per row call `kernel(dst_row, src_row, A, w*4)` with slot `A>>8` and `A=0` scheduling no job. Evidence rows are BGRA
 memory bytes (4 bytes per pixel: B, G, R, A). The production port uses `crates/yu-gfx/src/surface/engine_row.rs` (`UnmaskedRowStream`/`MaskedRowStream`,
 operating on BGRA rows with `KernelBuild::Game` and `KernelBuild::Sdk` where selected) on `soft` `draw_image`
-and CPU-side row comparisons, and `qw_body_step` (`exact_qword_kernels.wgsl` + `exact_compose_tail.wgsl`) on
+and CPU-side row comparisons, and integer vector kernels (`exact_qword_kernels.wgsl` + `exact_compose_tail.wgsl`) on
 `wgpu` `ExactComposer`. `engine_row_lib.wgsl` and `engine_row_dispatch.wgsl` are test-only WGSL row-kernel
 fragments used with `engine_row_wgsl_test.wgsl` by `tests/wgpu/engine_row_wgsl.rs`. Legacy
 `kernels/row_kernel.rs` and `kernels/blend.rs` (`RowKernel`) remain only for reference/tests — no non-test
@@ -306,11 +306,11 @@ kernel semantics (§8.3.3, §8.3.4), so GPU layer output matches `soft` and the 
 
 | Item | Engine 0.474 (both builds unless noted) | Port status / contract |
 | --- | --- | --- |
-| Scene layer blend `MODE` 0–18 (`soft` and `wgpu`) | Integer row kernels of `job 0x65`/`0x66`/`0x67`/`0x68` above (`KernelBuild::Game` in port) | **Closed**: `soft` (`draw_image` → `UnmaskedRowStream` / `MaskedRowStream` in `engine_row.rs`) and `wgpu` (`ExactComposer` compute pass running `qw_body_step` in `exact_qword_kernels.wgsl` / `exact_compose_tail.wgsl` with `game = true`) both execute the game-build exact integer formulas with **0** pixel tolerance |
-| `wgpu` exact compositor implementation | Compositor CPU row kernels + linear/point sampling | Since `5a141520` (`ExactComposer` in `crates/yu-render/src/wgpu/exact_compose.rs`), `wgpu` runs **one parallel compute pipeline** (`exact_compose_main` in `exact_compose_tail.wgsl`, workgroup size 64). `crates/yu-render/build.rs` concatenates three fragments — `exact_compose_head.wgsl` + `exact_qword_kernels.wgsl` + `exact_compose_tail.wgsl` — into OUT_DIR/exact_compose.wgsl (the single `exact compose` compute stage of the 27-stage DKSH manifest); `engine_row_lib.wgsl` and `engine_row_dispatch.wgsl` are test-only reference WGSL concatenated after `engine_row_wgsl_test.wgsl` by `crates/yu-render/tests/wgpu/engine_row_wgsl.rs`. Each thread (`s = wid.x * 64u + tid`) handles `seg_q = 4u` body qwords (32 bytes, `seg_a = pro + s * 32`, `seg_b = min(body_end, seg_a + 32)`), preceded by `warm_q = 4u` warmup qwords (32 bytes) run into a register-local `Carry` (`mm1`, `mm3`, `l0`, `l2` in `exact_qword_kernels.wgsl`) so carry state converges without workgroup barriers or a serial prep_row_states pass. `Carry` starts zeroed; segment `s == 0` also writes the scalar prologue (`[0, pro)`) and tail (`[body_end, bc)`), and for `ry > 0` seeds `Carry` before its warmup by replaying the previous row's last 32 body bytes (or full preceding rows when `prev_body_end - prev_pro < 32`) when the row carries `mm1` (`masked_carry`) or `mm3` (`!masked && pixel_alpha && mode == 0 && full && game`). `qw_body_step` handles `mm1` for `masked && !pixel_alpha && mode == 0u && slot == 1` (running `qw_k402f40` with `Carry.mm1` when `ta != 256`, and `k4030_px_bgra` without advancing carry when `ta == 256`), `mm3` for unmasked `pixel_alpha && mode == 0u && full && game` (`qw_px_ge256_game` with `Carry.mm3`), and within-segment `Carry.l0`/`l2` for `mode == 5` Screen (`qw_screen_game`/`qw_screen_sdk`); non-carry per-pixel modes fall back to `blend_px`/`masked_general_px`/`scalar_byte_step` (`mask_lut_w` LUT weights). Output goes to one pooled write-only `Rgba8Unorm` storage scratch texture and copies the clipped rect back to `dst_tex` while reading initial `dst` pixels from `dst_tex` via `textureLoad` (`dst` never aliases `out_tex`); uniform params use a 256-byte-stride ring buffer (`EXACT_UNIFORM_STRIDE = 256`, pooled bind groups cached by `(dst, scratch, src, mask)` texture IDs up to `MAX_CACHED_BIND_GROUPS = 256`, `tbl0`–`tbl3` hold the 16 `cpu_blend_mode_tables.bin` tables as `Rgba8Uint` 256×256 textures for `MODE` 3–18). Layer draws do not use fixed-function `blend_state`. When `RenderTuning::exact_compute = false` (default on Horizon via `create_engine_configured`), layer draws use the fragment quad pipelines (`quad.wgsl` `SRC_MODE` variants and `blend_state`) instead of `exact compose`, so the Switch DKSH manifest (`pipeline_programs()`) omits `exact compose` and unused transition shaders |
+| Scene layer blend `MODE` 0–18 (`soft` and `wgpu`) | Integer row kernels of `job 0x65`/`0x66`/`0x67`/`0x68` above (`KernelBuild::Game` in port) | **Closed**: `soft` (`draw_image` → `UnmaskedRowStream` / `MaskedRowStream` in `engine_row.rs`) and `wgpu` (`ExactComposer` dispatching independent and stateful kernels in `exact_qword_kernels.wgsl` / `exact_compose_tail.wgsl`) both execute the game-build exact integer formulas with **0** pixel tolerance |
+| `wgpu` exact compositor implementation | Compositor CPU row kernels + linear/point sampling | `ExactGpuParams::dispatch` in `crates/yu-render/src/core/exact.rs` selects `exact_compose_main` or `exact_mask_main` for independent pixels. Stateful draws use `exact_tiles`, `exact_rows`, `exact_seeds` (cross-row `mm1` and `mm3` only) and `exact_resolve`. Screen tracks even/odd pixels separately and resets each row. The 96-byte uniform has a 256-byte stride; binding 9 stores 16 bytes per 32-pixel tile and per row. Source and output use separate textures. Four `Rgba8Uint` LUTs hold modes 3–18. `RenderTuning::exact_compute = false` selects the approximate quad path. Switch gameplay uses `SoftRenderer`; the optional hardware probe executes the shared kernels. |
 | GPU `MODE=2` Subtract | CPU `max(src−dst,0)` (unlike D3D9 presenter `dst*(1−src)`) | `soft` and `exact_compute=true` compute `max(src−dst,0)` exactly; quad (`exact_compute=false`) computes `max(src−(1−w),0)` with `(OneMinusDst, OneMinusSrcAlpha, Add)` (identical for white bars, never produces black bars) |
 | GPU `MODE=1` Add (`flag7e=1`) | Integer `0x65`/`0x67` Add kernels (not D3D9 `SrcAlpha/One/Add`) | Both `soft` and `wgpu` run the exact integer Add kernels |
-| `MEIDO`, `MID`, mask transitions | §7.10/§7.8/§8.4 integer formulas and LUT | Masked transitions on `soft` and `wgpu` use `mask_transition_lut` + exact masked row kernels (`MaskedRowStream` on CPU / `qw_body_step` and `masked_general_px` in `exact_compose_tail.wgsl`/`exact_qword_kernels.wgsl` on `wgpu`), and `MEIDO` uses `meido_channel` / `apply_meido` (`crates/yu-gfx/src/surface/glyph.rs`, `crates/yu-gfx/src/surface/cgact_filter.rs`; wgpu `transform.wgsl` mode 3 for filter passes, `§7.8`) |
+| `MEIDO`, `MID`, mask transitions | §7.10/§7.8/§8.4 integer formulas and LUT | Masked transitions on `soft` and `wgpu` use `mask_transition_lut` + exact masked row kernels (`MaskedRowStream` on CPU / `mask_transfer` and `masked` in `exact_compose_tail.wgsl`/`exact_qword_kernels.wgsl` on `wgpu`), and `MEIDO` uses `meido_channel` / `apply_meido` (`crates/yu-gfx/src/surface/glyph.rs`, `crates/yu-gfx/src/surface/cgact_filter.rs`; wgpu `transform.wgsl` mode 3 for filter passes, `§7.8`) |
 | Screen mapping | Windows `0x41127c` modes 0–3 | Switch contract `fit_viewport` (4:3 centered, linear); final screen alpha forced to `255` on both `soft` and `wgpu` (matching presenter opaque output) |
 | Transparent flag plumbing | `Layer::alpha_aware` (`flag7e`) and asset alpha channel | `pixel_alpha` in layer drawing matches `soft` (`layer.alpha_aware` or asset alpha channel); verified by `gpu_screen_blend_pixels` (`crates/yu-engine/tests/capture/screen_scale.rs`), `gpu_normal_mmx_matches_game_capture_within_fixed_pipeline_rounding` (0 tolerance despite the legacy test name), and `wgpu_exact_compositor_matches_soft_composited_frames` (19 `BlendMode::ALL` modes × 6 `layer_a` values `1,64,128,200,255,256` × 2 `pixel_alpha` states = **228** composited-frame cases vs `SoftRenderer`) plus `wgpu_exact_compositor_matches_soft_on_carry_and_subpixel_stress` (48 carry/subpixel stress scenarios including 12-layer carry stacks and masked transitions, in `crates/yu-render/tests/wgpu/exact_composite_test.rs`) |
 
@@ -467,12 +467,12 @@ Also `mid_sets_flag7e: 1` (`CG[MID]` sets `flag7e = 1` and copies mask bytes).
 Port `[P]`: `soft` `draw_image` uses `MaskedRowStream` (`crates/yu-render/src/soft/render/draw/image.rs`
 → `blend_masked_engine_row` with `MaskedRowParams::new(t, ta, layer_a, pixel_alpha, mode_code)`), which
 implements both job `0x66` and job `0x68` for all 19 `MODE` codes and preserves the `mm1` chain across
-rows. On `wgpu`, `exact_compose_main` runs `qw_body_step` from `exact_compose_tail.wgsl`, whose masked
-branch (`masked && !pixel_alpha && mode == 0u && slot == 1`) routes `ta != 256` through `qw_k402f40`
-(carrying `Carry.mm1` across qwords and segments; `Carry` mm1 is seeded at segment `s == 0` by replaying
-the previous row's last 32 body bytes, or full preceding rows if that body is shorter than 32 bytes) and
-routes `ta == 256` through `k4030_px_bgra` without modifying `Carry.mm1` (matching CPU `k_402f40_row`
-leaving `state.mm1` unchanged at `ta == 256`). Verified by
+rows. On `wgpu`, the masked slot-1 normal path without pixel alpha uses `exact_mask_main` at `ta == 256`.
+For other `ta` values, `mask_transfer` computes per-channel state functions for the first pixel of each pair.
+`exact_tiles` composes them over 32-pixel tiles, `exact_rows` computes exclusive tile prefixes, `exact_seeds`
+propagates the final state across rows, and `exact_resolve` writes both pixels of each pair and scalar tails.
+The test `masked_carry_survives_segments_rows_and_odd_tails` includes a persistent carry across 513 pixels.
+Verified by
 `masked_row_kernel_matches_p0_transition_mask_vectors_and_lut_samples`,
 `mask_transition_tid_ta_matches_0474_compositor_vectors`,
 `composite_masked_transition_matches_compositor_evidence`, `gpu_masked_transition_pixels`, and

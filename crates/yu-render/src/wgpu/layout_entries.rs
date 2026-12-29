@@ -194,6 +194,15 @@ pub fn exact_composite_entries() -> Vec<BindGroupLayoutEntry> {
         tex(6, wgpu::TextureSampleType::Uint),
         tex(7, wgpu::TextureSampleType::Uint),
         tex(8, wgpu::TextureSampleType::Float { filterable: false }),
+        entry(
+            9,
+            ShaderStages::COMPUTE,
+            BindingType::Buffer {
+                ty: BufferBindingType::Storage { read_only: false },
+                has_dynamic_offset: false,
+                min_binding_size: wgpu::BufferSize::new(16),
+            },
+        ),
     ]
 }
 

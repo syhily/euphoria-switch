@@ -191,10 +191,22 @@ fn wgpu_exact_compositor_matches_soft_composited_frames() {
         let mut wgpu_r = yu_render::wgpu::WgpuRenderer::new_with_context(store_w, ctx).unwrap();
         let gpu_out = wgpu_r.render_frame(&frame).expect("wgpu render frame");
 
-        assert_eq!(
-            soft_out.surface.rgba, gpu_out.surface.rgba,
-            "soft vs wgpu mismatch at case {idx}: mode={mode:?} A={layer_a} pa={pixel_alpha}"
-        );
+        assert_eq!(soft_out.surface.rgba.len(), gpu_out.surface.rgba.len());
+        for (pixel, (cpu, gpu)) in soft_out
+            .surface
+            .rgba
+            .chunks_exact(4)
+            .zip(gpu_out.surface.rgba.chunks_exact(4))
+            .enumerate()
+        {
+            assert_eq!(
+                cpu,
+                gpu,
+                "case {idx}: mode={mode:?} A={layer_a} pa={pixel_alpha} x={} y={}",
+                pixel % w as usize,
+                pixel / w as usize
+            );
+        }
         checked += 1;
     }
     assert_eq!(checked, cases.len());

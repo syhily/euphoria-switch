@@ -145,6 +145,15 @@ fn bg_for(label: &str) -> BgEntries {
                 tu(6),
                 tu(7),
                 tex(8, c),
+                (
+                    9,
+                    c,
+                    wgpu_types::BindingType::Buffer {
+                        ty: wgpu_types::BufferBindingType::Storage { read_only: false },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
             ]
         }
         _ => panic!("unknown bg layout for {label}"),

@@ -1,5 +1,7 @@
 pub mod dksh;
 pub mod geometry;
+#[cfg(feature = "gpu-probe")]
+pub mod vectors;
 
 #[cfg(target_os = "horizon")]
 pub mod ffi;

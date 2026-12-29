@@ -21,6 +21,13 @@ fn main() {
         println!("cargo:rustc-link-search=native={devkitpro}/libnx/lib");
         println!("cargo:rustc-link-lib=static=deko3d");
         println!("cargo:rustc-link-lib=dylib=nx");
+        if env::var_os("CARGO_FEATURE_GPU_PROBE").is_some() {
+            println!("cargo:rerun-if-env-changed=YU_DKSH_DIR");
+            let dir = PathBuf::from(env::var_os("YU_DKSH_DIR").expect("gpu-probe needs YU_DKSH_DIR from shader-dksh"));
+            let dir = dir.canonicalize().expect("resolve shader-dksh output");
+            println!("cargo:rerun-if-changed={}", dir.display());
+            println!("cargo:rustc-env=YU_DKSH_DIR={}", dir.display());
+        }
         compile_present_shaders(
             &manifest.join("shaders"),
             &out,

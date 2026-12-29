@@ -20,6 +20,28 @@ fn dksh_fixture(control_sz: u32, code_sz: u32) -> Vec<u8> {
     bytes
 }
 
+#[cfg(feature = "gpu-probe")]
+#[test]
+fn probe_vectors_cover_all_kernels_and_propagate_state() {
+    use euphoria_switch::dk_present::vectors;
+    use yu_render::core::exact::ExactKernel;
+
+    let mut seen = [false; ExactKernel::ALL.len()];
+    for vector in vectors::vectors() {
+        assert_eq!(vector.expected.len(), vectors::PIXELS * 4);
+        vector.params.dispatch(|kernel, x, y| {
+            assert!(x > 0 && y > 0);
+            seen[kernel as usize] = true;
+        });
+        if vector.name == "mask-carry" {
+            for pair in vector.expected.chunks_exact(8) {
+                assert_eq!((pair[0], pair[4]), (86, 85));
+            }
+        }
+    }
+    assert!(seen.into_iter().all(|value| value));
+}
+
 #[test]
 fn dksh_header_parses_valid_uam_layout() {
     let bytes = dksh_fixture(0x100, 0x200);

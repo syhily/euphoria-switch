@@ -38,7 +38,9 @@ Required checks before finishing (must exit 0; preserve `cargo test`'s exit code
   desktop crate clippy (`macos/` on macOS, `windows/` on Windows).
 - `cargo test --workspace --tests --locked --no-fail-fast` — `--tests` runs `tests/` targets and skips
   doctests.
-- Horizon-only code (`#[cfg(target_os = "horizon")]` in `switch/src/horizon/`, `switch/src/dk_present/gpu.rs`,
+- For exact compositor changes, run `YU_REQUIRE_GPU=1 bash tools/run-tests.sh gpu`. For the Switch
+  `gpu-probe` feature and its hardware acceptance log, see `docs/BUILD.md` (Exact GPU probe).
+- Horizon-only code (`#[cfg(target_os = "horizon")]` in `switch/src/horizon/`, `switch/src/dk_present/gpu{.rs,/}`,
   `switch/src/dk_present/ffi.rs`, `crates/yu-save/src/horizon.rs`) is not compiled by host checks. Cross-check
   in devkitPro when available, or state plainly in the report that it was only reviewed statically.
 

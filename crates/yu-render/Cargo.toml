@@ -7,6 +7,7 @@ description = "Renderer contracts shared by both backends, plus the deterministi
 
 [features]
 backend-soft = []
+exact-kernels = ["dep:bytemuck"]
 backend-wgpu = ["dep:wgpu", "dep:bytemuck", "dep:pollster", "dep:naga", "dep:yu-shader"]
 shader-compiler = ["backend-wgpu", "yu-shader/compiler"]
 
@@ -42,6 +43,11 @@ yu-test-support = { path = "../yu-test-support" }
 [lib]
 name = "yu_render"
 path = "src/lib.rs"
+
+[[bin]]
+name = "shader-dksh"
+path = "src/bin/shader_dksh.rs"
+required-features = ["backend-wgpu"]
 
 [lints]
 workspace = true

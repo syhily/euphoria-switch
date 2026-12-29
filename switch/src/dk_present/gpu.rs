@@ -1,3 +1,6 @@
+#[cfg(feature = "gpu-probe")]
+mod probe;
+
 use core::ffi::c_void;
 use core::ptr;
 
@@ -15,6 +18,12 @@ use crate::dk_present::geometry::premultiply_rgba;
 const FRAME_SLOTS: usize = 3;
 const SWAPCHAIN_IMAGES: usize = 3;
 const CMD_MEMBLOCK_SIZE: u32 = 1024 * 1024;
+const CODE_BYTES: u32 = if cfg!(feature = "gpu-probe") {
+    256 * 1024
+} else {
+    64 * 1024
+};
+const SCRATCH_BYTES: u32 = if cfg!(feature = "gpu-probe") { 4096 } else { 2048 };
 const DESC_POOL_BYTES: u32 = 4096;
 const NUM_IMAGE_DESCRIPTORS: u32 = 16;
 const NUM_SAMPLER_DESCRIPTORS: u32 = 4;
@@ -83,14 +92,24 @@ struct GpuImage {
 
 impl GpuImage {
     fn new_texture(device: ffi::DkDevice, width: u32, height: u32) -> Result<Self, String> {
+        Self::allocate(device, width, height, ffi::DkImageFormat_RGBA8_Unorm, 0)
+    }
+
+    fn allocate(
+        device: ffi::DkDevice,
+        width: u32,
+        height: u32,
+        format: ffi::DkImageFormat,
+        flags: u32,
+    ) -> Result<Self, String> {
         if width == 0 || height == 0 {
             return Err(format!("invalid scene texture size {width}x{height}"));
         }
         let lm = ffi::DkImageLayoutMaker {
             device,
             type_: ffi::DkImageType_2D,
-            flags: 0,
-            format: ffi::DkImageFormat_RGBA8_Unorm,
+            flags,
+            format,
             msMode: ffi::DkMsMode_1x,
             dimensions: [width, height, 1],
             mipLevels: 1,
@@ -411,7 +430,7 @@ impl DkPresenter {
             flags: ffi::DkQueueFlags_Graphics | ffi::DkQueueFlags_Compute | ffi::DkQueueFlags_MediumPrio,
             commandMemorySize: ffi::DK_QUEUE_MIN_CMDMEM_SIZE,
             flushThreshold: ffi::DK_QUEUE_MIN_CMDMEM_SIZE / 8,
-            perWarpScratchMemorySize: 4 * ffi::DK_PER_WARP_SCRATCH_MEM_ALIGNMENT,
+            perWarpScratchMemorySize: SCRATCH_BYTES.next_multiple_of(ffi::DK_PER_WARP_SCRATCH_MEM_ALIGNMENT),
             maxConcurrentComputeJobs: ffi::DK_DEFAULT_MAX_COMPUTE_CONCURRENT_JOBS,
         };
         // SAFETY: qm is a valid DkQueueMaker referencing the live device with queue memory bounds met
@@ -509,7 +528,7 @@ impl DkPresenter {
         unsafe {
             self.code_mem = create_mem_block(
                 self.device,
-                64 * 1024,
+                CODE_BYTES,
                 ffi::DkMemBlockFlags_CpuUncached | ffi::DkMemBlockFlags_GpuCached | ffi::DkMemBlockFlags_Code,
             )?;
             let mut used = 0u32;
@@ -1006,10 +1025,10 @@ unsafe fn load_shader(
         return Err(format!("{label}: unreasonable DKSH size {total}"));
     }
     let offset = align_up(*used, ffi::DK_SHADER_CODE_ALIGNMENT);
-    if u64::from(offset) + total + u64::from(ffi::DK_SHADER_CODE_UNUSABLE_SIZE) > 64 * 1024 {
-        return Err(format!("{label}: exceeds 64 KiB shader code memblock"));
+    if u64::from(offset) + total + u64::from(ffi::DK_SHADER_CODE_UNUSABLE_SIZE) > u64::from(CODE_BYTES) {
+        return Err(format!("{label}: exceeds {CODE_BYTES} byte shader code memblock"));
     }
-    // SAFETY: code_mem is a live Code-flagged DkMemBlock of 64 KiB; offset+total fit inside it with unusable tail
+    // SAFETY: code_mem is a live Code-flagged DkMemBlock; offset+total fit inside it with unusable tail
     // reserve.
     unsafe {
         let dst = ffi::dkMemBlockGetCpuAddr(code_mem).cast::<u8>();

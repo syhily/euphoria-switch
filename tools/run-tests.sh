@@ -12,7 +12,7 @@ case "$MODE" in
     cargo test --workspace --tests --profile fast --locked --no-fail-fast
     ;;
   gpu)
-    cargo test -p yu-render --features backend-wgpu --test wgpu --locked -- --test-threads=4
+    cargo test -p yu-render --features backend-wgpu,backend-soft --test wgpu --locked -- --test-threads=4
     ;;
   aot)
     FIXTURE_DIR="$ROOT/target/aot-fixture-game"

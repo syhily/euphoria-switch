@@ -449,7 +449,6 @@ impl ExactComposer {
                                 label: Some("yu-backend-wgpu exact sequence pass"),
                                 timestamp_writes: None,
                             });
-                            pass.set_pipeline(&self.pipeline);
                             for k in run_start..i {
                                 let params = draws[entries[k].0].0;
                                 let item = draws[entries[k].0].2;
@@ -474,9 +473,7 @@ impl ExactComposer {
                                     &bg,
                                     &[(base_offset + ((k - run_start) as u64) * EXACT_UNIFORM_STRIDE) as u32],
                                 );
-                                let seg_workgroups = params.clip_w.div_ceil(8).div_ceil(64).max(1);
-                                pass.dispatch_workgroups(seg_workgroups, params.clip_h, 1);
-                                draw_calls += 1;
+                                draw_calls += self.kernels.dispatch(&mut pass, &params);
                             }
                         }
                     }

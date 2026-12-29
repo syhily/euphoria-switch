@@ -1,4 +1,6 @@
 pub mod cache;
+#[cfg(any(feature = "backend-wgpu", feature = "exact-kernels"))]
+pub mod exact;
 pub mod png;
 pub mod report;
 pub mod scale;
