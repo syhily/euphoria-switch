@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 pub mod evidence;
+pub mod pack;
 pub mod soft;
 pub mod synthetic;
 mod synthetic_tables;

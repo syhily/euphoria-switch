@@ -8,10 +8,14 @@ use yu_vfs::Mount;
 use crate::Failure;
 use crate::project::Project;
 use crate::project::ProjectDirSources;
+use crate::project::has_ypf_magic;
+use crate::project::is_ypf_name;
 use crate::project::open_ypf;
 
-fn exclude_packed_archives(path: &Path, _is_dir: bool) -> bool {
-    path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("ypf"))
+fn open_dir(dir: &Path) -> Result<DirSource, yu_diag::Diag> {
+    DirSource::open_with_filter(dir, &|rel: &Path, _is_dir: bool| {
+        is_ypf_name(rel) && has_ypf_magic(&dir.join(rel))
+    })
 }
 
 fn map_dir_open(dir: &Path, error: yu_diag::Diag) -> Failure {
@@ -67,11 +71,7 @@ impl Project {
             .loose
             .as_ref()
             .filter(|dir| dir.is_dir())
-            .map(|dir| {
-                DirSource::open_with_filter(dir, &exclude_packed_archives)
-                    .map(Arc::new)
-                    .map_err(|error| map_dir_open(dir, error))
-            })
+            .map(|dir| open_dir(dir).map(Arc::new).map_err(|error| map_dir_open(dir, error)))
             .transpose()?;
         let resources = self
             .resources
@@ -88,11 +88,7 @@ impl Project {
             None
         };
         let aux = aux_dir
-            .map(|dir| {
-                DirSource::open_with_filter(dir, &exclude_packed_archives)
-                    .map(Arc::new)
-                    .map_err(|error| map_dir_open(dir, error))
-            })
+            .map(|dir| open_dir(dir).map(Arc::new).map_err(|error| map_dir_open(dir, error)))
             .transpose()?;
         let sources = Arc::new(ProjectDirSources { loose, resources, aux });
         *guard = Some(Arc::clone(&sources));
