@@ -40,6 +40,7 @@ fn create_switch_engine(
         prefetch_mb: Some(24),
         asset_cache_mb: Some(64),
         yusub: crate::yusub_bytes(),
+        subtitles: crate::host_subtitles(),
         gpu_context: Some(ctx.clone()),
         font_fallback: false,
         host_fonts_only: true,

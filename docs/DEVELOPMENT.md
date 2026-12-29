@@ -27,7 +27,7 @@ tools/run-tests.sh           # [default|gpu|aot]
   `windows/` with the `freetype` link override on Windows). Other modes: `fmt`, `style`, `clippy-root`,
   `clippy-local`, `clippy-macos`, `clippy-macos-cross` (Linux→macOS cross via zig), `clippy-windows`,
   `clippy-linux`, `clippy-linux-cross` (cross-clippy for `x86_64`, `aarch64`, and `loongarch64`
-  `-unknown-linux-gnu` via zig cc and CMake static freetype, using `linux/tools/cross-env.sh`).
+  `-unknown-linux-gnu` via zig cc static freetype, using `linux/tools/cross-env.sh`).
 
 Sample-, AOT-, and backend-gated tests:
 
@@ -136,7 +136,7 @@ Normal and target dependencies between workspace `yu-*` crates are acyclic (dev-
 
 The Linux package `euphoria-linux` lives in its own single-member workspace in `linux/` (like `macos/` and
 `windows/`). It depends on `yu-engine`, `yu-host`, `yu-render` (`backend-wgpu`), `yu-sound`, `yu-format`,
-`yu-gfx`, `yu-model`, `yu-vm`, `yu-font` indirectly, `wgpu` with `vulkan`, and `winit` with Wayland and X11.
+`yu-gfx`, `yu-vm`, `yu-font` via `yu-font` raster helpers, `wgpu` with `vulkan`, and `winit` with Wayland and X11.
 `winit` handles both X11 and Wayland sessions (covering KDE Plasma X11/Wayland, GNOME/Ubuntu, and AOSC OS).
 Engine dialogs and text input use an in-process modal winit window rendered through `WindowPresenter` with
 embedded fonts and winit `Ime` events, so no Qt, GTK, or external `zenity` is required during gameplay.

@@ -142,10 +142,12 @@ version 1):
 - Bin `yu-yusub` (`yu-translate --bin yu-yusub -- <GAME_DATA_ROOT> <TRANSLATE_DIR> <OUTPUT.yusub>`) runs
   `open_game_source` → `compile_dir(..., SCRIPT_KEY, false)` → `Yusub { table, tunnel }.to_bytes()` →
   roundtrip check with `Yusub::from_bytes`. Switch embeds `YU_YUSUB` (`yusub_bytes()`) via
-  `EngineFactoryConfig::yusub`. Windows embeds compressed `YUSUB_Z` via `windows/build.rs` when
-  `game/pac/bn.ypf` exists; macOS packs compressed `yusub` into `localization_pack.bin` inside section
-  `__DATA_CONST,__yulocal` via `macos/build.rs` (linked only into `arm64` when `EUPHORIA_MACOS_UNIVERSAL=1`,
-  with `x86_64` reading offsets from it via `euphoria_macos::embedded_pack::read_shared_pack_range`).
+  `EngineFactoryConfig::yusub` when set to an existing file (otherwise empty). Windows/Linux embed compressed
+  `YUSUB_Z` via `windows/build.rs`/`linux/build.rs` when `game/pac/bn.ypf` or local cache exists (otherwise
+  `&[]`); macOS packs compressed `yusub` into `localization_pack.bin` inside section `__DATA_CONST,__yulocal`
+  via `macos/build.rs` when present (linked only into `arm64` when `EUPHORIA_MACOS_UNIVERSAL=1`, with `x86_64`
+  reading offsets from it via `euphoria_macos::embedded_pack::read_shared_pack_range`). `yusub` is never
+  committed to git.
 - Bin `yu-aot` takes only `<game-dir> <output.rs>` using built-in `src/bin/aot/hot.tsv` (`include_str!`).
 
 ### `yu-host` and `yu-render`
@@ -163,8 +165,13 @@ version 1):
 - `yu_host::create_engine(data_root, save_root)` and
   `yu_host::create_engine_configured(data_root, save_root, local_time, &EngineFactoryConfig)` build a
   `Project` engine backed by `WgpuRenderer` (`EngineFactoryConfig::gpu_context` required when `wgpu-backend`
-  is enabled; `prefer_cpu`, `Backend` and `EngineOptions.backend` have been removed). Switch keeps exact
-  composition enabled with CPU-rasterized text. Desktop hosts share `EmbeddedEngineSpec` (overlay `assets`, decoded
+  is enabled; `prefer_cpu`, `Backend` and `EngineOptions.backend` have been removed; `subtitles` supplies
+  `(name, bytes)` `.ass` files parsed into `SubtitleStore` when non-empty). Switch keeps exact
+  composition enabled with CPU-rasterized text; Switch `install_host_assets` inserts `HOST_ASSETS` (the three
+  raw emergency PNGs) plus compressed non-pointer `localization/assets` PNGs from generated
+  `localization_pack.rs` into `project.overlay()`; `host_subtitles()` decompresses embedded
+  `localization/subtitles/*.ASS` into `EngineFactoryConfig::subtitles`. Desktop hosts share
+  `EmbeddedEngineSpec` (overlay `assets`, decoded
   `fonts`, `subtitles`, `yusub`, `RenderTuning` knobs) and `yu_host::create::decompress_z`; startup mounts
   are shared via `Project::shared_mount()` (`Arc<Mount>`), and auxiliary `TextureStore`s disable prefetch
   threads. Engines run through the `yu_render::driver::FrameRenderer` trait (implemented by `WgpuRenderer`);
@@ -189,9 +196,13 @@ version 1):
 
 ### `euphoria-switch` (`switch/`)
 
-- `HOST_ASSETS` and `install_host_assets(project) -> Result<(), String>`: embeds the three
-  `emergency/dummy{1,2,3}.png` images (`localization/assets/emergency/`) and inserts them into
-  `project.overlay()`; called from `create_switch_engine` in `switch/src/app.rs`.
+- `HOST_ASSETS`, `install_host_assets(project) -> Result<(), String>`, and
+  `host_subtitles() -> Vec<(Vec<u8>, Vec<u8>)>`:
+  `HOST_ASSETS` is the three raw `emergency/dummy{1,2,3}.png` images (`localization/assets/emergency/`);
+  `install_host_assets` inserts them plus all other non-pointer `localization/assets/**/*.png` (zlib-compressed
+  in generated `localization_pack.rs`, decompressed on install) into `project.overlay()`, and
+  `host_subtitles()` decompresses embedded `localization/subtitles/*.ASS`; both are called from
+  `create_switch_engine` in `switch/src/app.rs`.
 
 - `dk_present::geometry`: `QuadRect { x, y, w, h }` (`is_degenerate()` iff `w <= 0 || h <= 0`);
   `letterbox_rect(out_w, out_h, game_w, game_h)` → `yu_host::viewport::fit_viewport` (zero rect if any dim

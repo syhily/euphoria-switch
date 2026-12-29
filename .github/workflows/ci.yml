@@ -177,7 +177,7 @@ jobs:
       - name: Install system packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libfreetype-dev pkg-config cmake xz-utils
+          sudo apt-get install -y --no-install-recommends libfreetype-dev pkg-config xz-utils
       - name: Install Rust toolchain and target
         run: |
           case "${{ matrix.arch }}" in

@@ -14,6 +14,7 @@ pub struct EngineFactoryConfig {
     pub prefetch_mb: Option<usize>,
     pub asset_cache_mb: Option<usize>,
     pub yusub: Option<Vec<u8>>,
+    pub subtitles: Vec<(Vec<u8>, Vec<u8>)>,
     #[cfg(feature = "wgpu-backend")]
     pub gpu_context: Option<yu_render::wgpu::GpuContext>,
     pub font_fallback: bool,
@@ -130,7 +131,18 @@ pub fn create_engine_configured(
         ..yu_render::core::RenderTuning::default()
     };
     let font = yu_engine::engine::preferred_host_font_choice(&config.font_bytes);
+    let subtitle_store = if config.subtitles.is_empty() {
+        None
+    } else {
+        yu_engine::subtitles::SubtitleStore::from_files(
+            config
+                .subtitles
+                .iter()
+                .map(|(name, bytes)| (name.as_slice(), bytes.as_slice())),
+        )
+    };
     let options = EngineOptions {
+        subtitle_store,
         #[cfg(feature = "wgpu-backend")]
         gpu_context: config.gpu_context.clone(),
         save_root: Some(save_root.to_path_buf()),

@@ -152,3 +152,17 @@ fn parse_launch_args_handles_flags_and_help() {
     assert!(parse_launch_args([OsString::from("--data")]).is_err());
     assert!(parse_launch_args([OsString::from("--unknown")]).is_err());
 }
+
+#[test]
+fn write_spv_cache_writes_flat_safe_names() {
+    let tmp = std::env::temp_dir().join(format!("euphoria-spv-cache-test-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    let files = vec![
+        ("a.spv".to_string(), vec![1, 2, 3, 4]),
+        ("../escape.spv".to_string(), vec![9, 9, 9, 9]),
+    ];
+    let out = euphoria_linux::paths::write_spv_cache(&tmp, &files).unwrap();
+    assert_eq!(fs::read(out.join("a.spv")).unwrap(), vec![1, 2, 3, 4]);
+    assert!(!tmp.parent().unwrap().join("escape.spv").exists());
+    let _ = fs::remove_dir_all(&tmp);
+}

@@ -71,60 +71,11 @@ EOF
     chmod +x "$zig_cc" "$zig_ar" "$zig_ranlib"
 
     local ft_build="$build_root/freetype-$pkg_arch"
-    if [ ! -f "$ft_build/.stamp" ] || [ ! -f "$ft_build/lib/libfreetype.a" ]; then
-        (cd "$root/linux" && cargo fetch --manifest-path Cargo.toml >/dev/null 2>&1 || true)
-        local cargo_home="${CARGO_HOME:-$HOME/.cargo}"
-        local ft_src
-        ft_src=$(python3 - "$cargo_home" "$root" <<'PYEOF'
-import glob, sys
-roots = [sys.argv[1], sys.argv[2] + "/target/cargo-home"]
-found = []
-for r in roots:
-    found.extend(glob.glob(r + "/registry/src/*/freetype-sys-0.23.*/freetype2"))
-print(sorted(found)[-1] if found else "")
-PYEOF
-)
-        [ -n "$ft_src" ] && [ -f "$ft_src/CMakeLists.txt" ] || {
-            printf '[cross-env] error: freetype-sys sources not found for freetype build\n' >&2
-            return 1
-        }
-
-        local ft_cmake_dir="$build_root/ft-cmake-$pkg_arch"
-        local ft_src_copy="$build_root/ft-src-$pkg_arch"
-        rm -rf "$ft_cmake_dir" "$ft_build" "$ft_src_copy"
-        mkdir -p "$ft_src_copy"
-        cp -R "$ft_src/." "$ft_src_copy/"
-        python3 - "$ft_src_copy/CMakeLists.txt" <<'PYEOF'
-import sys
-p = sys.argv[1]
-s = open(p).read()
-import re
-s = re.sub(r"cmake_minimum_required\(VERSION [^\)]*\)", "cmake_minimum_required(VERSION 3.10...3.10)", s, count=1)
-open(p, "w").write(s)
-PYEOF
-        cmake -S "$ft_src_copy" -B "$ft_cmake_dir" \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_COMPILER="$zig_cc" \
-            -DCMAKE_AR="$zig_ar" \
-            -DCMAKE_RANLIB="$zig_ranlib" \
-            -DCMAKE_SYSTEM_NAME=Linux \
-            -DCMAKE_SYSTEM_PROCESSOR="$cmake_processor" \
-            -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
-            -DBUILD_SHARED_LIBS=OFF \
-            -DFT_DISABLE_ZLIB=TRUE \
-            -DFT_DISABLE_BZIP2=TRUE \
-            -DFT_DISABLE_PNG=TRUE \
-            -DFT_DISABLE_HARFBUZZ=TRUE \
-            -DFT_DISABLE_BROTLI=TRUE \
-            -DCMAKE_INSTALL_PREFIX="$ft_build" >/dev/null
-        cmake --build "$ft_cmake_dir" -j "${CMAKE_BUILD_PARALLEL_LEVEL:-8}" >/dev/null
-        cmake --install "$ft_cmake_dir" >/dev/null
-        [ -f "$ft_build/lib/libfreetype.a" ] || {
-            printf '[cross-env] error: static FreeType build failed for %s\n' "$target" >&2
-            return 1
-        }
-        touch "$ft_build/.stamp"
+    if [ ! -f "$ft_build/lib/libfreetype.a" ]; then
+        rm -rf "$ft_build"
     fi
+    (cd "$root/linux" && cargo fetch --manifest-path Cargo.toml >/dev/null 2>&1 || true)
+    bash "$root/tools/build/static-freetype.sh" "$target" "$zig_target" "$ft_build" >/dev/null
 
     local pc_dir="$ft_build/lib/pkgconfig"
     if [ ! -d "$pc_dir" ] && [ -d "$ft_build/lib64/pkgconfig" ]; then

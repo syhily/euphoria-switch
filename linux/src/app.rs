@@ -361,7 +361,7 @@ pub fn run(options: RunOptions) -> Result<(), String> {
     let mut dirs = HostDirs::resolve(&options.launch).inspect_err(|error| report_startup_error(error))?;
     write_boot_marker(&dirs, "01 window created");
 
-    let ctx = GpuContext::new(&DeviceOptions {
+    let mut ctx = GpuContext::new(&DeviceOptions {
         backends: Some(wgpu::Backends::VULKAN),
         error_file: Some(dirs.support_dir.join("error.txt")),
         ..DeviceOptions::default()
@@ -372,6 +372,22 @@ pub fn run(options: RunOptions) -> Result<(), String> {
         msg
     })?;
     log::info!("Vulkan adapter: {}", ctx.adapter_info.name);
+    if std::env::var_os("YU_SPV_DIR").is_none() && !SPV_FILES.is_empty() {
+        let decoded = SPV_FILES
+            .iter()
+            .map(|(rel, z)| Ok(((*rel).to_string(), pack_z(z)?)))
+            .collect::<Result<Vec<_>, String>>();
+        match decoded {
+            Ok(files) => match crate::paths::write_spv_cache(&dirs.support_dir, &files) {
+                Ok(dir) => {
+                    log::info!("using packaged SPIR-V shaders from {}", dir.display());
+                    ctx.spv_dir = Some(dir);
+                }
+                Err(error) => log::warn!("failed to extract precompiled SPIR-V shaders: {error}"),
+            },
+            Err(error) => log::warn!("failed to decompress precompiled SPIR-V shaders: {error}"),
+        }
+    }
     write_boot_marker(&dirs, "02 Vulkan device created");
 
     let presenter = LinuxPresenter::new(&ctx, &window, shell_window.backing_size())?;

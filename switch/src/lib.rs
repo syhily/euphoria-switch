@@ -90,7 +90,35 @@ pub fn install_host_assets(project: &yu_engine::project::Project) -> Result<(), 
             .insert(path, bytes.to_vec())
             .map_err(|error| format!("overlay insert {} failed: {error}", String::from_utf8_lossy(path)))?;
     }
+    for (path, compressed) in embedded_pack_assets() {
+        let bytes =
+            yu_host::create::decompress_z(compressed).map_err(|error| format!("pack asset decompress: {error}"))?;
+        project
+            .overlay()
+            .insert(path, bytes)
+            .map_err(|error| format!("overlay insert {} failed: {error}", String::from_utf8_lossy(path)))?;
+    }
     Ok(())
+}
+
+mod localization_pack {
+    include!(concat!(env!("OUT_DIR"), "/localization_pack.rs"));
+}
+
+fn embedded_pack_assets() -> &'static [(&'static [u8], &'static [u8])] {
+    localization_pack::PACK_ASSETS_Z
+}
+
+pub fn host_subtitles() -> Vec<(Vec<u8>, Vec<u8>)> {
+    localization_pack::SUBTITLES_Z
+        .iter()
+        .map(|(name, compressed)| {
+            (
+                name.to_vec(),
+                yu_host::create::decompress_z(compressed).expect("embedded subtitle zlib decompress"),
+            )
+        })
+        .collect()
 }
 
 pub fn splash_surface() -> Result<yu_render::core::Surface, String> {

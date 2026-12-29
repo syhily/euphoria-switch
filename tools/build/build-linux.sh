@@ -31,7 +31,7 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
-for cmd in rustup cargo zig cmake python3 tar; do
+for cmd in rustup cargo zig python3 tar; do
     command -v "$cmd" >/dev/null 2>&1 || { printf '[build-linux] error: required command not found: %s\n' "$cmd" >&2; exit 1; }
 done
 
@@ -80,8 +80,6 @@ if [ -f "$ROOT/game/pac/bn.ypf" ]; then
         cargo run --locked --release --quiet -p yu-translate --bin yu-yusub -- \
         "$ROOT/game" "$RES_ROOT/translate" "$BUILD_ROOT/localization.building.yusub")
     mv "$BUILD_ROOT/localization.building.yusub" "$YUSUB_FILE"
-else
-    log "no game/pac/bn.ypf on build host: localization.yusub omitted (game data is never bundled)"
 fi
 
 AOT="${EUPHORIA_LINUX_AOT:-auto}"
@@ -104,6 +102,32 @@ fi
 WORKSPACE_TARGET="${CARGO_TARGET_DIR:-$LINUX_DIR/target}"
 export RUSTUP_TOOLCHAIN="$TOOLCHAIN"
 export CARGO_NET_GIT_FETCH_WITH_CLI=true
+
+log "generating SPIR-V shader pack on host at packaging time"
+SPV_DIR="$BUILD_ROOT/spv"
+SPV_TOOL_TARGET="$BUILD_ROOT/spv-pack-target"
+(cd "$ROOT" && env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_ALLOW_CROSS -u FREETYPE2_STATIC -u RUSTFLAGS \
+    CARGO_TARGET_DIR="$SPV_TOOL_TARGET" \
+    cargo run --release --locked --manifest-path "$LINUX_DIR/tools/spv-pack/Cargo.toml" --quiet -- \
+    "$ROOT/crates/yu-render/src/wgpu/shaders" "$SPV_DIR")
+python3 - "$SPV_DIR" <<'PY'
+import glob, os, sys
+d = sys.argv[1]
+manifests = glob.glob(d + "/*.entries")
+assert manifests, "no SPIR-V .entries manifests generated"
+listed = 0
+for m in manifests:
+    stem = os.path.basename(m)[: -len(".entries")]
+    lines = [l.split()[0] for l in open(m).read().splitlines() if l.strip()]
+    assert lines, f"empty manifest {m}"
+    for entry in lines:
+        f = os.path.join(d, f"{stem}.{entry}.spv")
+        assert os.path.isfile(f) and os.path.getsize(f) > 16, f"missing module {f}"
+        listed += 1
+spv = glob.glob(d + "/*.spv")
+assert len(spv) == listed, f"SPIR-V file count {len(spv)} != manifest rows {listed}"
+print(f"[build-linux] packaging-time SPIR-V pack verified: {len(spv)} modules across {len(manifests)} manifests")
+PY
 
 for target in "${TARGETS[@]}"; do
     (

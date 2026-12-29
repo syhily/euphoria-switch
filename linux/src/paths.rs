@@ -240,3 +240,19 @@ impl HostDirs {
         }
     }
 }
+
+pub fn write_spv_cache(dir: &Path, files: &[(String, Vec<u8>)]) -> std::io::Result<PathBuf> {
+    let spv_dir = dir.join("spv");
+    fs::create_dir_all(&spv_dir)?;
+    for (name, bytes) in files {
+        let rel = Path::new(name);
+        let Some(fname) = rel.file_name() else {
+            continue;
+        };
+        if rel.components().count() != 1 {
+            continue;
+        }
+        fs::write(spv_dir.join(fname), bytes)?;
+    }
+    Ok(spv_dir)
+}

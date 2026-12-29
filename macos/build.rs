@@ -34,6 +34,12 @@ fn main() {
         let status = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
             .current_dir(&root)
             .env("CARGO_TARGET_DIR", &tool_target)
+            .env_remove("RUSTFLAGS")
+            .env_remove("CARGO_ENCODED_RUSTFLAGS")
+            .env_remove("CARGO_BUILD_TARGET")
+            .env_remove("PKG_CONFIG_LIBDIR")
+            .env_remove("PKG_CONFIG_PATH")
+            .env_remove("FREETYPE2_STATIC")
             .args([
                 "run",
                 "--locked",

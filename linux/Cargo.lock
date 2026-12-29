@@ -515,7 +515,6 @@ dependencies = [
  "yu-format",
  "yu-gfx",
  "yu-host",
- "yu-model",
  "yu-render",
  "yu-sound",
  "yu-vm",

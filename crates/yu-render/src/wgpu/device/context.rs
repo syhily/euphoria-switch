@@ -4,6 +4,7 @@ use std::sync::atomic::Ordering;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 
+use crate::precompiled::Format;
 use crate::wgpu::device::AdapterSummary;
 use crate::wgpu::device::DeviceOptions;
 use crate::wgpu::device::backend_name;
@@ -22,8 +23,8 @@ pub struct GpuContext {
     pub backend: wgpu::Backend,
     pub text_storage: bool,
     pub metallib_dir: Option<std::path::PathBuf>,
-    #[cfg(target_os = "windows")]
     pub dxil_dir: Option<std::path::PathBuf>,
+    pub spv_dir: Option<std::path::PathBuf>,
     pub(crate) precompiled_disabled: std::sync::Arc<AtomicBool>,
     pub(crate) precompiled_modules: std::sync::Arc<std::sync::Mutex<Vec<PrecompiledEntry>>>,
     pub error_file: Option<std::path::PathBuf>,
@@ -121,8 +122,8 @@ impl GpuContext {
             backend: info.backend,
             text_storage,
             metallib_dir: None,
-            #[cfg(target_os = "windows")]
             dxil_dir: None,
+            spv_dir: std::env::var_os("YU_SPV_DIR").map(std::path::PathBuf::from),
             precompiled_disabled: std::sync::Arc::new(AtomicBool::new(false)),
             precompiled_modules: std::sync::Arc::new(std::sync::Mutex::new(Vec::new())),
             error_file: options.error_file.clone(),
@@ -199,106 +200,27 @@ impl GpuContext {
     }
 
     fn create_shader_module_inner(&self, label: &str, wgsl: &str, key_suffix: Option<u32>) -> wgpu::ShaderModule {
-        let _ = key_suffix;
         let base = self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(label),
             source: wgpu::ShaderSource::Wgsl(wgsl.into()),
         });
-        #[cfg(target_os = "windows")]
-        if let Some(dir) = self.dxil_dir.as_ref().filter(|_| self.backend == wgpu::Backend::Dx12) {
-            let hash = crate::wgpu::device::fnv1a_hex(wgsl);
-            let stem = match key_suffix {
-                Some(src_mode) => format!("{hash}_src{src_mode}"),
-                None => hash.clone(),
-            };
-            let mut stems = vec![(stem, key_suffix)];
-            if key_suffix.is_none() && label.contains("quad") {
-                for mode in crate::wgpu::pipelines::QUAD_SRC_MODES {
-                    stems.push((format!("{hash}_src{mode}"), Some(mode)));
-                }
-            }
-            for (stem, ks) in stems {
-                if let Ok(list) = std::fs::read_to_string(dir.join(format!("{stem}.entries"))) {
-                    let mut collected = Vec::new();
-                    for line in list.lines().map(str::trim).filter(|l| !l.is_empty()) {
-                        let parts: Vec<&str> = line.split_whitespace().collect();
-                        let Some(name) = parts.first().copied() else { continue };
-                        let wg = if parts.len() >= 4 {
-                            (
-                                parts[1].parse::<u32>().unwrap_or(1),
-                                parts[2].parse::<u32>().unwrap_or(1),
-                                parts[3].parse::<u32>().unwrap_or(1),
-                            )
-                        } else {
-                            (1, 1, 1)
-                        };
-                        if let Some(module) =
-                            crate::dxil_precompiled::load_entry_module(&self.device, dir, label, &stem, name, wg)
-                        {
-                            collected.push((name.to_string(), module));
-                        }
-                    }
-                    if !collected.is_empty() {
-                        log::debug!(target: "yu-render", "loaded precompiled DXIL shader {stem} ({})", collected.len());
-                        let mut guard = self.precompiled_modules.lock().unwrap_or_else(|e| e.into_inner());
-                        for (entry_name, module) in collected {
-                            guard.push(PrecompiledEntry {
-                                base: base.clone(),
-                                key_suffix: ks,
-                                entry_name,
-                                module,
-                            });
-                        }
-                    }
-                }
-            }
-        }
-        #[cfg(target_os = "macos")]
-        if let Some(dir) = self.metallib_dir.as_ref() {
-            let hash = crate::wgpu::device::fnv1a_hex(wgsl);
-            let stem = match key_suffix {
-                Some(src_mode) => format!("{hash}_src{src_mode}"),
-                None => hash.clone(),
-            };
-            let mut stems = vec![(stem, key_suffix)];
-            if key_suffix.is_none() && label.contains("quad") {
-                for mode in crate::wgpu::pipelines::QUAD_SRC_MODES {
-                    stems.push((format!("{hash}_src{mode}"), Some(mode)));
-                }
-            }
-            for (stem, ks) in stems {
-                if let Ok(list) = std::fs::read_to_string(dir.join(format!("{stem}.entries"))) {
-                    let mut collected = Vec::new();
-                    for line in list.lines().map(str::trim).filter(|l| !l.is_empty()) {
-                        let parts: Vec<&str> = line.split_whitespace().collect();
-                        let Some(name) = parts.first().copied() else { continue };
-                        let wg = if parts.len() >= 4 {
-                            (
-                                parts[1].parse::<u32>().unwrap_or(1),
-                                parts[2].parse::<u32>().unwrap_or(1),
-                                parts[3].parse::<u32>().unwrap_or(1),
-                            )
-                        } else {
-                            (1, 1, 1)
-                        };
-                        if let Some(module) =
-                            crate::metal_precompiled::load_entry_module(&self.device, dir, label, &stem, name, wg)
-                        {
-                            collected.push((name.to_string(), module));
-                        }
-                    }
-                    if !collected.is_empty() {
-                        log::debug!(target: "yu-render", "loaded precompiled Metal shader {stem} ({})", collected.len());
-                        let mut guard = self.precompiled_modules.lock().unwrap_or_else(|e| e.into_inner());
-                        for (entry_name, module) in collected {
-                            guard.push(PrecompiledEntry {
-                                base: base.clone(),
-                                key_suffix: ks,
-                                entry_name,
-                                module,
-                            });
-                        }
-                    }
+        let target = match self.backend {
+            wgpu::Backend::Dx12 => self.dxil_dir.clone().map(|dir| (dir, Format::Dxil)),
+            wgpu::Backend::Metal => self.metallib_dir.clone().map(|dir| (dir, Format::Metallib)),
+            wgpu::Backend::Vulkan => self.spv_dir.clone().map(|dir| (dir, Format::Spirv)),
+            _ => None,
+        };
+        if let Some((dir, format)) = target {
+            let entries = crate::precompiled::load_entries(&self.device, &dir, format, label, wgsl, key_suffix);
+            if !entries.is_empty() {
+                let mut guard = self.precompiled_modules.lock().unwrap_or_else(|e| e.into_inner());
+                for (entry_name, ks, module) in entries {
+                    guard.push(PrecompiledEntry {
+                        base: base.clone(),
+                        key_suffix: ks,
+                        entry_name,
+                        module,
+                    });
                 }
             }
         }

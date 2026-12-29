@@ -29,21 +29,35 @@ Build variables:
   `0` interpreter-only, `auto` default when `bn.ypf` exists). On macOS `EUPHORIA_MACOS_BUNDLE_GAME` accepts
   `1`/`0`/`auto` (`auto` builds full DMG when `game/pac` exists); `EUPHORIA_MACOS_DMG=0` skips DMGs,
   `EUPHORIA_MACOS_AOT` (`0|1|auto`, default `auto`) and `EUPHORIA_MACOS_PRECOMPILE_SHADERS` (`0|1`, default
-  `1`) control AOT and `.metallib` precompilation. Windows also uses `EUPHORIA_WINDOWS_AOT` (default `auto`)
-  and `EUPHORIA_WINDOWS_DXIL` (default `auto`; non-`0` requires Docker to precompile D3D12 DXIL).
+  `1`) control AOT and `.metallib` precompilation. Windows also uses `EUPHORIA_WINDOWS_AOT` (default `auto`),
+  and `EUPHORIA_WINDOWS_DXIL` (default `auto`; non-`0` compiles DXIL via `dxil-pack` and Docker `dxc` at
+  packaging time).
   Linux uses `EUPHORIA_LINUX_AOT` (`0|1|auto`, default `auto`), `EUPHORIA_LINUX_ARCH` (default `all`),
-  and `EUPHORIA_LINUX_DIST` (default `dist/linux`).
-- All platforms embed precompiled translations (`yusub`) built from `localization/translate/` when
-  `game/pac/bn.ypf` exists at build time: `yu-yusub` via `YU_YUSUB` on Switch, or `yu-yusub` + compression via
-  `macos/build.rs` (bundled with fonts, UI overlays, cursors, and subtitles into `__DATA_CONST,__yulocal`; on
-  Universal builds `EUPHORIA_MACOS_UNIVERSAL=1` links that section only into the `arm64` slice and `x86_64` reads
-  from it inside the shared executable) and `windows/build.rs` (`YUSUB_Z` on Windows). Hosts load no
-  `translate.json` at runtime.
-- Linux packages embed fonts, UI overlays, cursors, subtitles and `yusub` (`target/linux-build/localization.yusub`
-  cache, compressed by `linux/build.rs`) into `Euphoria_HD` via ordinary `static` slices; they never embed `game/`
-  or precompiled SPIR-V shaders (wgpu compiles WGSL at runtime on the Vulkan backend). Linux cross builds link
-  static `libfreetype.a` (built per target from `freetype-sys` CMake sources with PNG/ZLIB/BZIP2 disabled) and
-  static zlib (`LIBZ_SYS_STATIC=1`); audio loads `libasound.so.2` at runtime via `libloading`, so cross builds
+  and `EUPHORIA_LINUX_DIST` (default `dist/linux`). Switch always compiles DKSH via `uam` during
+  `build-switch.sh` packaging.
+- Platforms embed precompiled `yusub` translation metadata only when it is available locally: with
+  `game/pac/bn.ypf` present, packaging scripts / `build.rs` build `localization.yusub` from `game/` and
+  `localization/translate/` via `yu-yusub` (or reuse the local `target/*/localization.yusub` cache).
+  `yusub` is a build artifact and is never committed to git (to avoid binary history bloat on translation
+  edits). Without `game/` and a local cache, hosts embed an empty/absent `yusub` (`None` or `&[]`).
+  `yusub` packaging path: `YU_YUSUB` on Switch (`switch/build.rs` embeds bytes), `macos/build.rs` /
+  `windows/build.rs` / `linux/build.rs` (zlib-compressed `YUSUB_Z` static). Hosts load no `translate.json`
+  at runtime.
+- All platforms also bundle localization assets and subtitles from the repo (independent of `game/`): every
+  non-pointer `localization/assets/**/*.png` (`cg/`, `cgsys/`, `emergency/`) is embedded by `build.rs` and
+  inserted into `project.overlay()` at startup (Switch also keeps its raw `HOST_ASSETS` emergency entries,
+  bakes the remaining 367 non-pointer PNGs into `localization_pack.rs`, and loads `host_subtitles()` through
+  `EngineFactoryConfig::subtitles`), and all `localization/subtitles/*.ASS` files are embedded into
+  `SUBTITLES`/`SUBTITLES_Z` for `SubtitleStore`.
+- Linux packages also embed fonts, UI overlays, cursors, local `yusub` (`YUSUB_Z` when built from `game/` or
+  local cache, empty otherwise) and Vulkan SPIR-V (`target/linux-build/spv` → `SPV_FILES`)
+  into `Euphoria_HD` via ordinary `static` slices (SPIR-V is built at packaging time by `build-linux.sh`
+  running `spv-pack` into `target/linux-build/spv`); they never embed `game/`. At startup Linux extracts
+  `SPV_FILES` to `$XDG_DATA_HOME/euphoria/spv` and sets `GpuContext::spv_dir` (skipped when `YU_SPV_DIR`
+  is set), where `yu-render` loads `.spv` through Vulkan `create_shader_module_passthrough` with an
+  automatic WGSL fallback if a pipeline fails. Linux cross builds link static `libfreetype.a` (compiled
+  per target by `tools/build/static-freetype.sh` via zig cc from `freetype-sys` C sources, PNG disabled)
+  and static zlib (`LIBZ_SYS_STATIC=1`); audio loads `libasound.so.2` at runtime via `libloading`, so cross builds
   need no target C sysroot. Cross glibc baselines: glibc 2.35 for x86_64/aarch64 and glibc 2.36 for LoongArch64
   (`loongarch64-unknown-linux-gnu` uses the new-world ABI and `ld-linux-loongarch-lp64d.so.1`). Runtime needs
   Vulkan (`vulkan` wgpu feature), Wayland or X11, and optionally `libasound.so.2` (PipeWire-ALSA or PulseAudio).
@@ -94,8 +108,9 @@ target (normal frames do no CPU readback). `switch/build.rs` embeds the `shader-
 EUPHORIA_BUNDLE_GAME=0 bash tools/build/build-switch.sh
 ```
 
-Manual Horizon cross-builds must run `shader-dksh` with `uam` first and export `YU_DKSH_DIR` pointing at that
-output directory. `libdeko3d.a` is linked statically with `libnx` dynamically (`static=deko3d`, `dylib=nx`).
+Manual Horizon cross-builds run `shader-dksh` with `uam` (or `build-switch.sh --in-container`) and export
+`YU_DKSH_DIR` pointing at that output directory. `libdeko3d.a` is linked statically with `libnx`
+dynamically (`static=deko3d`, `dylib=nx`).
 The GPU screen target is presented onto the default `nwindow` swapchain (`Rgba8Unorm`, FIFO, up to 3 backbuffers)
 through `WindowPresenter::present_with_overlay`, scaling the game viewport into the letterbox rect.
 
@@ -147,3 +162,18 @@ in both profiles. Runtime `FileLogger` (`switch/src/logger.rs`) is debug-only: r
 append `switch.log` (`debug_logging_enabled()` is `false`, `log` built with `release_max_level_off`); debug
 builds append to `sdmc:/switch/euphoria/switch.log` (override `EUPHORIA_SWITCH_LOG`). See
 [CONFIGURATION.md](CONFIGURATION.md) for details.
+
+## Packaging-time shader builds
+
+Shader binaries are never committed to source. Each packaging script compiles its own platform shaders
+into build outputs during packaging:
+
+| Platform | Packaging step | Output used |
+| --- | --- | --- |
+| macOS | `build-macos.sh` (`EUPHORIA_MACOS_PRECOMPILE_SHADERS=1` default) runs `macos/tools/metallib-pack` via `xcrun metal`/`metallib` | `.metallib` + `.entries` copied to `Contents/Resources/metallib`, loaded via Metal `create_shader_module_passthrough`. Set `EUPHORIA_MACOS_PRECOMPILE_SHADERS=0` to skip precompiled shaders (WGSL runtime compilation). |
+| Windows | `build-windows.sh` (`EUPHORIA_WINDOWS_DXIL` default `auto`) runs `windows/tools/dxil-pack` then official `dxc` 1.8.2502 in Docker and verifies manifest coverage | `.dxil` + `.entries` in `target/windows-build/dxil`, embedded by `windows/build.rs` and loaded via DX12 passthrough. `EUPHORIA_WINDOWS_DXIL=0` falls back to runtime WGSL. |
+| Switch | `build-switch.sh` runs `shader-dksh` with devkitPro `uam` into `target/switch-gpu-shaders` | `manifest.tsv` + `.dksh` modules embedded by `switch/build.rs` from `YU_DKSH_DIR`. |
+| Linux | `build-linux.sh` runs `linux/tools/spv-pack` (naga `wgsl-in` + `spv-out` with wgpu Vulkan `binding_map` remapping, `lang_version (1,3)`, flags `LABEL_VARYINGS | FORCE_POINT_SIZE`) | `target/linux-build/spv/*.spv` + `.entries`, embedded by `linux/build.rs` into `Euphoria_HD` and loaded via Vulkan passthrough with WGSL fallback. `GpuContext` also honors `YU_SPV_DIR` for tests. |
+
+SPIR-V `spv-pack` is standalone source code in `linux/tools/spv-pack/` (no shader outputs committed); plain
+`cargo build` without `build-linux.sh` simply embeds no SPIR-V pack and compiles WGSL at runtime.

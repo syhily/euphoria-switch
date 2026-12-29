@@ -64,7 +64,7 @@ WORKSPACE_TARGET="${CARGO_TARGET_DIR:-$DEFAULT_WORKSPACE_TARGET}"
 log() { printf '[build-windows] %s\n' "$*"; }
 die() { printf '[build-windows] error: %s\n' "$*" >&2; exit 1; }
 
-for cmd in rustup cargo cmake zig python3 sips; do
+for cmd in rustup cargo cmake zig python3; do
     command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
 done
 
@@ -179,7 +179,8 @@ mkdir -p "$DXC_WIN_DIR"
 if [ ! -f "$DXC_WIN_DIR/bin/x64/dxcompiler.dll" ] || [ ! -f "$DXC_WIN_DIR/bin/x64/dxil.dll" ] || [ ! -f "$DXC_WIN_DIR/bin/arm64/dxcompiler.dll" ] || [ ! -f "$DXC_WIN_DIR/bin/arm64/dxil.dll" ]; then
     log "downloading Microsoft DirectXShaderCompiler v1.8.2502 (dxcompiler.dll / dxil.dll for Windows x64 and arm64)"
     mkdir -p "$BUILD_ROOT/dxc-download"
-    if curl -fL --retry 2 -s -o "$BUILD_ROOT/dxc-download/dxc-1.8.2502-win.zip"         "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2502/dxc_2025_02_20.zip"; then
+    if curl -fL --retry 2 -s -o "$BUILD_ROOT/dxc-download/dxc-1.8.2502-win.zip" \
+        "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2502/dxc_2025_02_20.zip"; then
         python3 - "$BUILD_ROOT/dxc-download/dxc-1.8.2502-win.zip" "$DXC_WIN_DIR" <<'PYEOF'
 import sys, zipfile
 z = zipfile.ZipFile(sys.argv[1])
@@ -190,28 +191,36 @@ PYEOF
     fi
 fi
 
+rm -rf "$DXIL_DIR"
+mkdir -p "$DXIL_DIR"
 if [ "${EUPHORIA_WINDOWS_DXIL:-auto}" != "0" ] && command -v docker >/dev/null 2>&1; then
     DXC_LINUX_DIR="$BUILD_ROOT/dxc-linux-v1.8.2502"
     if [ ! -x "$DXC_LINUX_DIR/bin/dxc" ]; then
         log "downloading Microsoft DirectXShaderCompiler v1.8.2502 (Linux dxc for offline DXIL build)"
         mkdir -p "$BUILD_ROOT/dxc-download"
-        curl -fL --retry 2 -s -o "$BUILD_ROOT/dxc-download/dxc-1.8.2502-linux.tar.gz"             "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2502/linux_dxc_2025_02_20.x86_64.tar.gz"             && rm -rf "$DXC_LINUX_DIR" && mkdir -p "$DXC_LINUX_DIR"             && tar -xzf "$BUILD_ROOT/dxc-download/dxc-1.8.2502-linux.tar.gz" -C "$DXC_LINUX_DIR"             || log "warning: failed to download/extract Linux dxc; DX12 will compile shaders at runtime"
+        curl -fL --retry 2 -s -o "$BUILD_ROOT/dxc-download/dxc-1.8.2502-linux.tar.gz" \
+            "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2502/linux_dxc_2025_02_20.x86_64.tar.gz" \
+            && rm -rf "$DXC_LINUX_DIR" && mkdir -p "$DXC_LINUX_DIR" && tar -xzf "$BUILD_ROOT/dxc-download/dxc-1.8.2502-linux.tar.gz" -C "$DXC_LINUX_DIR" \
+            || log "warning: failed to download/extract Linux dxc; DX12 will compile shaders at runtime"
     fi
     if [ -x "$DXC_LINUX_DIR/bin/dxc" ]; then
         log "generating HLSL from WGSL for offline DXIL compilation"
-        (cd "$WIN_DIR/tools/dxil-pack" &&             CARGO_TARGET_DIR="$BUILD_ROOT/dxil-pack-target" cargo run --release --quiet --             "$ROOT/crates/yu-render/src/wgpu/shaders" "$DXIL_DIR")
+        (cd "$WIN_DIR/tools/dxil-pack" && \
+            CARGO_TARGET_DIR="$BUILD_ROOT/dxil-pack-target" cargo run --release --quiet -- \
+            "$ROOT/crates/yu-render/src/wgpu/shaders" "$DXIL_DIR")
         rm -f "$DXIL_DIR"/*.dxil
         log "compiling DXIL via pinned dxc v1.8.2502 in Docker"
         if docker run --rm --platform linux/amd64 -v "$DXIL_DIR:/work" -v "$DXC_LINUX_DIR:/dxc:ro" ubuntu:latest bash -c '
 set -e
 cd /work
+export LD_LIBRARY_PATH=/dxc/lib:${LD_LIBRARY_PATH:-}
 while IFS=$(printf "\t") read -r rel entry prof id; do
   [ -n "$id" ] || continue
   /dxc/bin/dxc -T "$prof" -E "$entry" -HV 2018 -no-warnings -validator-version 1.8 "/work/$rel" -Fo "/work/$id.dxil" >/dev/null 2>&1 || exit 1
 done < build-list.txt
 '; then
             DXIL_COUNT=$(find "$DXIL_DIR" -maxdepth 1 -name '*.dxil' | wc -l | tr -d ' ')
-            log "precompiled $DXIL_COUNT DXIL shader modules"
+            log "precompiled $DXIL_COUNT DXIL shader modules at packaging time"
             python3 - "$DXIL_DIR" "$ROOT/crates/yu-render/src/wgpu/shaders" <<'PYEOF'
 import os, sys
 
@@ -257,19 +266,17 @@ for ep in ("exact_compose_main", "exact_mask_main", "exact_tiles", "exact_rows",
 
 if missing:
     raise SystemExit(f"offline DXIL coverage incomplete: {missing}")
-print("offline DXIL manifest verified (quad 13 src modes + 10 base shaders + exact_compose)")
+print("offline DXIL manifest verified")
 PYEOF
         else
             rm -f "$DXIL_DIR"/*.dxil "$DXIL_DIR"/*.entries
-            die "offline DXIL compilation via Docker dxc failed (Windows requires precompiled D3D12 shaders)"
+            die "offline DXIL compilation via Docker dxc failed (set EUPHORIA_WINDOWS_DXIL=0 for runtime WGSL compilation)"
         fi
-    else
-        die "Linux dxc not available for offline DXIL build (Windows requires precompiled D3D12 shaders)"
     fi
+    rm -rf "$DXIL_DIR/hlsl" "$DXIL_DIR/build-list.txt"
 else
-    die "Docker with EUPHORIA_WINDOWS_DXIL is required to build Windows precompiled D3D12 shaders"
+    log "EUPHORIA_WINDOWS_DXIL=0 or Docker unavailable: DX12 will compile WGSL shaders at runtime"
 fi
-rm -rf "$DXIL_DIR/hlsl"
 
 log "cross-compiling Euphoria HD.exe ($TARGET)"
 cargo build --release --manifest-path "$WIN_DIR/Cargo.toml" --target "$TARGET" --bin Euphoria_HD

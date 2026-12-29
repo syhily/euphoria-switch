@@ -13,6 +13,7 @@ fn main() {
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
     bake_fonts(&manifest.join("../localization/fonts"), &out);
     bake_pointers(&manifest.join("../localization/assets/pointers"), &out);
+    bake_localization_pack(&manifest, &out);
     bake_yusub(&out);
     println!("cargo:rerun-if-env-changed=DEVKITPRO");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("horizon") {
@@ -97,6 +98,91 @@ fn bake_fonts(fonts_dir: &Path, out: &Path) {
         ));
     }
     fs::write(out.join("font_z_meta.rs"), meta).expect("write font zlib metadata");
+}
+
+fn bake_localization_pack(manifest: &Path, out: &Path) {
+    let assets_root = manifest.join("../localization/assets");
+    let mut assets = Vec::new();
+    collect_files(&assets_root, &assets_root, &mut assets);
+    assets.sort_by(|a, b| a.0.cmp(&b.0));
+    println!("cargo:rerun-if-changed={}", assets_root.display());
+
+    let pack_dir = out.join("localization_pack");
+    fs::create_dir_all(&pack_dir).expect("create localization pack dir");
+
+    let mut meta = String::from("pub(crate) static PACK_ASSETS_Z: &[(&[u8], &[u8])] = &[\n");
+    for (rel, path) in &assets {
+        if !rel.to_ascii_lowercase().ends_with(".png")
+            || rel.starts_with("pointers/")
+            || matches!(
+                rel.as_str(),
+                "emergency/dummy1.png" | "emergency/dummy2.png" | "emergency/dummy3.png"
+            )
+        {
+            continue;
+        }
+        let name = format!("asset_{:016x}.z", assets_hash(rel));
+        compress_file_to(path, &pack_dir.join(&name));
+        meta.push_str(&format!(
+            "    (b{rel:?}, include_bytes!(concat!(env!(\"OUT_DIR\"), \"/localization_pack/{name}\"))),\n"
+        ));
+    }
+    meta.push_str("];\n\n");
+
+    let subtitles_root = manifest.join("../localization/subtitles");
+    let mut subtitles = Vec::new();
+    collect_files(&subtitles_root, &subtitles_root, &mut subtitles);
+    subtitles.sort_by(|a, b| a.0.cmp(&b.0));
+    println!("cargo:rerun-if-changed={}", subtitles_root.display());
+    meta.push_str("pub(crate) static SUBTITLES_Z: &[(&[u8], &[u8])] = &[\n");
+    for (rel, path) in &subtitles {
+        if !rel.to_ascii_lowercase().ends_with(".ass") {
+            continue;
+        }
+        let name = format!("sub_{:016x}.z", assets_hash(rel));
+        compress_file_to(path, &pack_dir.join(&name));
+        meta.push_str(&format!(
+            "    (b{rel:?}, include_bytes!(concat!(env!(\"OUT_DIR\"), \"/localization_pack/{name}\"))),\n"
+        ));
+    }
+    meta.push_str("];\n");
+    fs::write(out.join("localization_pack.rs"), meta).expect("write localization pack metadata");
+}
+
+fn assets_hash(value: &str) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for byte in value.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+fn collect_files(base: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.filter_map(Result::ok) {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_files(base, &path, out);
+        } else if path.is_file() {
+            let rel = path
+                .strip_prefix(base)
+                .expect("asset path under base")
+                .to_string_lossy()
+                .replace('\\', "/");
+            out.push((rel, path));
+        }
+    }
+}
+
+fn compress_file_to(source: &Path, dest: &Path) {
+    let raw = fs::read(source).unwrap_or_else(|error| panic!("read {}: {error}", source.display()));
+    let mut enc = ZlibEncoder::new(Vec::new(), Compression::best());
+    enc.write_all(&raw).expect("compress localization entry");
+    let compressed = enc.finish().expect("finish localization entry zlib");
+    fs::write(dest, compressed).unwrap_or_else(|error| panic!("write {}: {error}", dest.display()));
 }
 
 fn bake_pointers(manifest: &Path, out: &Path) {

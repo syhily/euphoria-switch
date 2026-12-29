@@ -39,6 +39,8 @@ fn main() {
             .env_remove("PKG_CONFIG_PATH")
             .env_remove("PKG_CONFIG_ALLOW_CROSS")
             .env_remove("FREETYPE2_STATIC")
+            .env_remove("RUSTFLAGS")
+            .env_remove("CARGO_BUILD_TARGET")
             .env_remove("YU_AOT_RS")
             .args([
                 "run",
@@ -127,6 +129,22 @@ fn main() {
             continue;
         }
         let zpath = compress_to(&out_dir, &format!("sub_{}", assets_hash(rel)), path);
+        codegen.push_str(&format!(
+            "    ({rel:?}, include_bytes!({})),\n",
+            rust_string_literal(&zpath)
+        ));
+    }
+    codegen.push_str("];\n");
+
+    let spv_root = root.join("target/linux-build/spv");
+    let mut spv_files: Vec<(String, PathBuf)> = Vec::new();
+    collect_files(&spv_root, &spv_root, &mut spv_files);
+    spv_files.retain(|(rel, _)| rel.ends_with(".spv") || rel.ends_with(".entries"));
+    spv_files.sort_by(|a, b| a.0.cmp(&b.0));
+    println!("cargo:rerun-if-changed={}", spv_root.display());
+    codegen.push_str("pub static SPV_FILES: &[(&str, &[u8])] = &[\n");
+    for (rel, path) in &spv_files {
+        let zpath = compress_to(&out_dir, &format!("spv_{}", assets_hash(rel)), path);
         codegen.push_str(&format!(
             "    ({rel:?}, include_bytes!({})),\n",
             rust_string_literal(&zpath)
