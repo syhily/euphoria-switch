@@ -7,13 +7,13 @@ use yu_gfx::surface::Texture as RenderTexture;
 use yu_model::event::VmEvent;
 use yu_model::value::Value;
 use yu_render::core::TextureStore;
-use yu_render::soft::SoftRenderer;
 use yu_test_support::evidence;
 use yu_test_support::evidence::get;
 use yu_test_support::evidence::int;
 use yu_test_support::evidence::ints;
 use yu_test_support::evidence::nested_u8;
 use yu_test_support::repo_str;
+use yu_test_support::soft::SoftRenderer;
 use yu_vfs::MemSource;
 
 fn arg(table: &yu_gfx::ParamTable, cmd: &str, name: &str, value: Value) -> yu_model::event::ArgValue {

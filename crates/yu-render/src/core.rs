@@ -1,10 +1,13 @@
 pub mod cache;
-#[cfg(any(feature = "backend-wgpu", feature = "exact-kernels"))]
+pub mod drawable;
+#[cfg(feature = "backend-wgpu")]
 pub mod exact;
 pub mod png;
 pub mod report;
 pub mod scale;
 pub mod surface;
+#[cfg(feature = "test-support")]
+pub mod test_support;
 pub mod text;
 pub mod texture;
 pub mod tuning;
@@ -14,7 +17,8 @@ pub use cache::ImageOpSig;
 pub use cache::ImageSource;
 pub use cache::SizeKey;
 pub use cache::SizeSource;
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+pub use drawable::frame_has_drawable_output;
+#[cfg(feature = "backend-wgpu")]
 pub(crate) use report::IntoSkip;
 pub use report::RenderPhases;
 pub use report::RenderReport;

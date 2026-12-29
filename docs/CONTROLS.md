@@ -2,9 +2,13 @@
 
 On Horizon the port reads controller and touchscreen directly via libnx (`switch/src/horizon/`, wrapped by
 `InputDevices` in `pad.rs`/`touch.rs`) with no SDL window, joystick, or audio subsystem; audio uses libnx
-`audout` (`switch/src/audio/output.rs`, `queue.rs`). Presentation (`switch/src/scene.rs`, or `dk_present.rs`
-for software builds) draws the scene on a deko3d swapchain (3 backbuffers, swap interval 1) into the 4:3 rect
-and redraws only when scene or letterbox/cursor parameters changed (idle loop sleeps 1 ms).
+`audout` (`switch/src/audio/output.rs`, `queue.rs`). Presentation (`switch/src/scene.rs` `ScenePresenter`)
+composites `WgpuRenderer::screen_target()` and the cursor overlay onto the GPU deko3d swapchain (`WindowPresenter`,
+up to 3 backbuffers, FIFO) into the 4:3 letterbox rect and redraws only when scene or cursor parameters changed.
+The main loop targets `app_flow::FRAME_INTERVAL` (16.67 ms, ~60 Hz) via `next_frame_delay`: idle ticks sleep the
+remaining budget to reach a steady 60 Hz input/pointer cadence, while ticks already paced by VSync present block
+sleep `0` so they are never double-throttled to 30 Hz. Pointer integration uses real measured `dt` (capped at
+0.05 s) so cursor speed stays constant across slow or dropped scene frames.
 
 Polling chain each frame:
 
@@ -104,12 +108,18 @@ Script hotkeys driven by pulses (verified in `es_gamemain.yst` and `normal_runti
 
 ## Sticks and pointer movement
 
-- **Left stick** (`axis_events`): emits `(5, x)` and `(6, -y)` (libnx stick Y positive up, negated to screen
-  Y down). Values with `|raw| < 8000` (after `i16` clamp) become `0.0`, else `raw / 32768.0` (negative) or
-  `raw / 32767.0` (non-negative). Stored in `pointer_stick`; `PointerMotion::step` steps with elapsed time
-  (`dt` capped at `0.05` s): release/reversal resets `held`, speed ramps from precise (`96 px/s` floor,
-  `900*c^3`) to cruise (`POINTER_MAX_SPEED` `1200 px/s` at full deflection) via smoothstep over ~0.45 s, and
-  `advance_pointer_axis` accumulates subpixel remainders clamped to `0..=width-1`/`0..=height-1`.
+- **Left stick** (`switch/src/pointer.rs` `StickPointer`, `axis_events`): `axis_events` emits `(5, x)` and
+  `(6, -y)` (libnx stick Y positive up, negated to screen Y down) after only a tiny per-axis noise floor
+  (`|raw| < 900` → `0.0`, else `raw / 32768.0` (negative) or `raw / 32767.0` (non-negative)), so diagonal stick
+  angles are not distorted by a square deadzone. `StickPointer` applies a 2D radial deadzone with hysteresis
+  (`ENTER_DEADZONE = 0.14`, `RELEASE_DEADZONE = 0.09`): a resting stick starts moving at radius `0.14` and keeps
+  moving down to `0.09` before stopping cleanly, eliminating boundary chatter. Deflection magnitude maps
+  directly to speed with no hold-time ramp: for `t = (magnitude - 0.09) / (0.95 - 0.09)` clamped to `[0, 1]` and
+  `OUTER_SATURATION = 0.95`, `speed = 36 + (1350 - 36) * (0.25*t + 0.75*t²)` logical px/s (36 px/s just past
+  release threshold, ~175 px/s around 30% deflection, 1350 px/s at full tilt). `dt` is capped at `0.05` s.
+  `advance_pointer_axis` accumulates subpixel remainders for the integer engine cursor
+  (`0..=width-1`/`0..=height-1`), while `DisplayFlow::cursor_overlay_position` and `overlay_viewport_subpixel`
+  pass the exact fractional position to the GPU cursor overlay so slow motion draws without 1-pixel stair-stepping.
 - **Right stick up/down** (kind `7` `scroll_y = -sticks[1].y`): `wheel_direction` returns `-1` for
   `scroll_y < -0.35` (`wheel_button` → `MOUSE_U`, counter code `5`), `1` for `scroll_y > 0.35` (`MOUSE_D`,
   counter code `6`), `0` inside `WHEEL_DEADZONE` (`0.35`). `update_scroll` presses on entry/direction change,
@@ -120,7 +130,7 @@ Script hotkeys driven by pulses (verified in `es_gamemain.yst` and `normal_runti
 `TouchScreen::poll` reads `touches[0]` from `hidGetTouchScreenStates(&mut state, 1)` when sample count and
 `state.count` are nonzero. `DisplayFlow::push_touch_events` drives `TouchSession::step` (`switch/src/viewport.rs`)
 using `Viewport::new(screen, game)` from `yu_host::viewport::fit_viewport` (the same letterbox rect drawn by
-both presenters, e.g. `(x=160, y=0, w=960, h=720)` on 1280×720 for a 1024×768 game viewport) and
+the presenter, e.g. `(x=160, y=0, w=960, h=720)` on 1280×720 for a 1024×768 game viewport) and
 `engine.viewport()` logical size:
 
 - Inside content: emits kind `2` `YuEvent::cursor(gx, gy)` and kind `1` `button(13, true)` (`MOUSE_L`) on
@@ -131,7 +141,7 @@ both presenters, e.g. `(x=160, y=0, w=960, h=720)` on 1280×720 for a 1024×768 
 
 ## Pointer artwork and auto-hide
 
-Both presenters draw the pointer after the scene quad with a linear sampler and premultiplied blending.
+`ScenePresenter` draws the pointer after the scene quad with a linear sampler and premultiplied blending.
 Height scales with output height (`pointer_height`, `base_height` 44.0 arrow / 48.0 hand, clamped
 `20.0..=56.0` px). Artwork: `localization/assets/pointers/pointer.png` (hotspot `(4, 4)`, 46×48) and
 `hand.png` (hotspot `(9, 9)`, 64×64), baked row-padded RGBA by `switch/build.rs` into `cursor_baked` constants.
@@ -184,10 +194,23 @@ Hold L (slot `9` → code `15` → `button_names(15)` = `["KEY_CTRL"]` → `set_
    `scheduler.text_waiting()`, passing `RevealInput { click, skip }` to `TextState::advance_reveal`.
    Default `skip_buttons` include `17` (`KEY_CTRL`); `text_skip_requested` tests `counter > 0` (excluding
    `0`/`0x3ff`), so holding advances every frame and releasing (`counter` negative) stops immediately.
-2. Script `_KEY_CTRL` checks: bound in `crates/yu-model/src/input/binding.rs` via `vm.input().counter("KEY_CTRL")`
-   (`> 0` while held); UI shows `GAMEMAIN.TIP.CTRLSKIP` in story mode.
+2. Game native Ctrl-skip: `ES.GAMEMAIN.BTDEF` (script 106) registers the virtual offscreen button
+   `TIP.CTRLSKIP` with `es.BT.KEY.S.SET "CTRL"` (`_strtocode("CTRL")` → script code `0x1ed`, mapped by
+   `es.BT.KEYCHECK` to input code `17`). While held, its `.ON` label (`ES.GAMEMAIN.TIP.CTRLSKIP.ON`) sets
+   `@0x0464 = 1` each frame and clears it after the loop pass; `es.TX.Main.104` consumes `@0x0464` by setting
+   the force-output flag `@0x0462 = 1`, and `es.WA.SET` / text wait loops treat `@0x0464 > 0` like skip mode.
+   This path also drives the `GAMEMAIN.TIP.CTRLSKIP` UI state and is why L fast-forward stops at choices.
 
-Verified by `l_hold_key_ctrl_advances_story_text` (`crates/yu-devtools/tests/normal_runtime_parity/controls.rs`).
+Because the script fast-forward loops yield on frame-counted `WAIT` and poll once per scheduler pass,
+their wall-clock speed depends on VM logic ticks per second, not rendered frames per second. The game sets
+`FPS SET=60 SKIP=1` at startup (`Vm::fps_skip()` persistent flag, separate from the one-shot `skip` render
+flag consumed by `take_skip()`). While `fps_skip` is enabled, `Engine::tick_realtime_at` accumulates elapsed
+wall time and runs the owed 60 Hz logic steps (`1..=8` per outer call) before doing the final render: intermediate
+logic-only steps call `tick_logic_step` without GPU rendering or presentation, so slow Switch frames skip
+presents (dirty stays false, `WindowPresenter` returns early) and Switch's per-iteration sleep keeps each
+outer iteration at ~16.67 ms instead of letting `WAIT` counters stretch with render time. Fixed `Engine::tick()`
+and non-`FPS[SKIP]` callers keep one logic step per call.
+
 Scripts can disable keyboard input (`INPUT KEY=0`), which also gates `KEY_CTRL`.
 
 ## Text input and engine dialogs

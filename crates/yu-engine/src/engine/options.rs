@@ -1,15 +1,12 @@
 mod backend;
-mod renderer;
 mod report;
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 pub use backend::AudioOut;
-pub use backend::Backend;
 pub use backend::FontChoice;
 pub use backend::Lifecycle;
-pub(super) use renderer::Renderer;
 pub(super) use report::FrameDiagTotal;
 pub use report::FrameReport;
 pub(super) use report::MovieAudioDelta;
@@ -38,7 +35,6 @@ pub fn connect_command_text(state: &mut GfxState, composer: Rc<RefCell<yu_render
 
 #[derive(Clone, Debug)]
 pub struct EngineOptions {
-    pub backend: Backend,
     pub local_time: Option<yu_model::clock::HostLocalTime>,
     pub save_root: Option<std::path::PathBuf>,
     #[cfg(feature = "wgpu-backend")]
@@ -59,7 +55,6 @@ impl Default for EngineOptions {
         Self {
             render: true,
             tuning: yu_render::core::RenderTuning::default(),
-            backend: Backend::Soft,
             local_time: None,
             save_root: None,
             #[cfg(feature = "wgpu-backend")]

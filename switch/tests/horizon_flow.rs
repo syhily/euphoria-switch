@@ -30,11 +30,14 @@ fn synth_engine(case: &str) -> (std::path::PathBuf, yu_engine::engine::Engine) {
     yu_test_support::synthetic::write_engine_fixture(&root).unwrap();
     let project = yu_engine::project::Project::discover(&root, None).unwrap();
     let opts = yu_engine::engine::EngineOptions {
-        backend: yu_engine::engine::Backend::Soft,
         render: true,
         ..Default::default()
     };
-    let engine = yu_engine::engine::Engine::new(project, opts).unwrap();
+    let tuning = opts.tuning;
+    let engine = yu_engine::engine::Engine::with_renderer(project, opts, move |store| {
+        yu_test_support::soft::SoftRenderer::new_with_tuning(store, tuning)
+    })
+    .unwrap();
     (root, engine)
 }
 

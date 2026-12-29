@@ -3,7 +3,6 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::Command;
 
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
@@ -21,26 +20,12 @@ fn main() {
         println!("cargo:rustc-link-search=native={devkitpro}/libnx/lib");
         println!("cargo:rustc-link-lib=static=deko3d");
         println!("cargo:rustc-link-lib=dylib=nx");
-        let probe = env::var_os("CARGO_FEATURE_GPU_PROBE").is_some();
-        let gpu = env::var_os("CARGO_FEATURE_GPU").is_some();
-        if probe || gpu {
-            println!("cargo:rerun-if-env-changed=YU_DKSH_DIR");
-            let dir = PathBuf::from(env::var_os("YU_DKSH_DIR").expect("set YU_DKSH_DIR to the shader-dksh output"));
-            let dir = dir.canonicalize().expect("resolve shader-dksh output");
-            println!("cargo:rerun-if-changed={}", dir.display());
-            println!("cargo:rustc-env=YU_DKSH_DIR={}", dir.display());
-            if gpu {
-                embed_shaders(&dir, &out);
-            }
-        }
-        if gpu && !probe {
-            return;
-        }
-        compile_present_shaders(
-            &manifest.join("shaders"),
-            &out,
-            &PathBuf::from(devkitpro).join("tools/bin/uam"),
-        );
+        println!("cargo:rerun-if-env-changed=YU_DKSH_DIR");
+        let dir = PathBuf::from(env::var_os("YU_DKSH_DIR").expect("set YU_DKSH_DIR to the shader-dksh output"));
+        let dir = dir.canonicalize().expect("resolve shader-dksh output");
+        println!("cargo:rerun-if-changed={}", dir.display());
+        println!("cargo:rustc-env=YU_DKSH_DIR={}", dir.display());
+        embed_shaders(&dir, &out);
     }
 }
 
@@ -71,38 +56,6 @@ fn embed_shaders(dir: &Path, out: &Path) {
     );
     pack.push(']');
     fs::write(out.join("shader_pack.rs"), pack).expect("write embedded shader pack");
-}
-
-fn compile_present_shaders(shaders_dir: &Path, out: &Path, default_uam: &Path) {
-    println!("cargo:rerun-if-env-changed=UAM");
-    let uam = env::var_os("UAM").map_or_else(
-        || {
-            if default_uam.is_file() {
-                default_uam.to_path_buf()
-            } else {
-                PathBuf::from("uam")
-            }
-        },
-        PathBuf::from,
-    );
-    for (file, stage) in [("present.vert", "vert"), ("present.frag", "frag")] {
-        let src = shaders_dir.join(file);
-        println!("cargo:rerun-if-changed={}", src.display());
-        let dst = out.join(format!("{file}.dksh"));
-        let status = Command::new(&uam)
-            .arg("-s")
-            .arg(stage)
-            .arg("-o")
-            .arg(&dst)
-            .arg(&src)
-            .status()
-            .unwrap_or_else(|error| panic!("failed to run uam for {file}: {error}"));
-        assert!(
-            status.success(),
-            "uam failed to compile {} with {status}",
-            src.display()
-        );
-    }
 }
 
 fn bake_yusub(out: &Path) {

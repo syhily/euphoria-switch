@@ -2,7 +2,6 @@
 
 use std::path::Path;
 
-use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;
 use yu_engine::engine::FontChoice;
@@ -54,7 +53,6 @@ fn main() {
         .map(|name| std::sync::Arc::new(std::fs::read(format!("localization/fonts/{name}")).expect("font")))
         .collect();
     let options = EngineOptions {
-        backend: Backend::Wgpu,
         gpu_context: Some(context),
         font_bytes: fonts,
         font: FontChoice::HostFont(0),

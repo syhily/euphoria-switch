@@ -17,50 +17,28 @@ path = "src/lib.rs"
 [[test]]
 name = "deko3d_flow"
 path = "tests/deko3d_flow/main.rs"
-required-features = ["gpu"]
 
 [[test]]
 name = "deko3d"
 path = "tests/deko3d/main.rs"
-required-features = ["gpu"]
 
-[[test]]
-name = "conv"
-required-features = ["gpu"]
-
-[[test]]
-name = "dksh"
-required-features = ["gpu"]
-
-[[test]]
-name = "ring"
-required-features = ["gpu"]
-
-[[test]]
-name = "slots"
-required-features = ["gpu"]
-
-[features]
-default = ["gpu"]
-gpu = ["dep:arrayvec", "dep:naga", "dep:parking_lot", "dep:raw-window-handle", "dep:wgpu", "dep:wgpu-hal", "dep:wgpu-types", "dep:yu-shader", "dep:yu-vfs", "yu-host/wgpu-backend", "yu-engine/wgpu-backend", "yu-render/backend-wgpu"]
-gpu-probe = ["yu-render/exact-kernels"]
 
 [dependencies]
-arrayvec = { version = "0.7", default-features = false, optional = true }
-naga = { version = "31", features = ["glsl-out"], optional = true }
-parking_lot = { version = "0.12", optional = true }
-raw-window-handle = { version = "0.6", optional = true }
-wgpu = { version = "31", default-features = false, features = ["std", "wgsl"], optional = true }
-wgpu-hal = { version = "31", default-features = false, optional = true }
-wgpu-types = { version = "31", default-features = false, optional = true }
-yu-shader = { path = "../crates/yu-shader", optional = true }
-yu-vfs = { path = "../crates/yu-vfs", optional = true }
+arrayvec = { version = "0.7", default-features = false, }
+naga = { version = "31", features = ["glsl-out"], }
+parking_lot = { version = "0.12", }
+raw-window-handle = { version = "0.6", }
+wgpu = { version = "31", default-features = false, features = ["std", "wgsl"], }
+wgpu-hal = { version = "31", default-features = false, }
+wgpu-types = { version = "31", default-features = false, }
+yu-shader = { path = "../crates/yu-shader", }
+yu-vfs = { path = "../crates/yu-vfs", }
 log.workspace = true
-yu-engine = { path = "../crates/yu-engine", default-features = false }
+yu-engine = { path = "../crates/yu-engine", default-features = false, features = ["wgpu-backend"] }
 yu-format = { path = "../crates/yu-format" }
 yu-gfx = { path = "../crates/yu-gfx" }
-yu-host = { path = "../crates/yu-host", default-features = false }
-yu-render = { path = "../crates/yu-render", features = ["backend-soft"] }
+yu-host = { path = "../crates/yu-host", default-features = false, features = ["wgpu-backend"] }
+yu-render = { path = "../crates/yu-render", default-features = false, features = ["backend-wgpu"] }
 yu-save = { path = "../crates/yu-save" }
 yu-sound = { path = "../crates/yu-sound" }
 yu-vm = { path = "../crates/yu-vm" }

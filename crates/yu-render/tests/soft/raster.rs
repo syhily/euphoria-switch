@@ -1,5 +1,5 @@
-use yu_render::soft::imagefilters::RasterAxis;
-use yu_render::soft::imagefilters::apply_raster;
+use yu_test_support::soft::imagefilters::RasterAxis;
+use yu_test_support::soft::imagefilters::apply_raster;
 
 use crate::support::grid;
 use crate::support::px_at;

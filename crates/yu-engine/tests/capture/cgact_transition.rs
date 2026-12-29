@@ -4,9 +4,9 @@ use yu_gfx::SizeU32;
 use yu_gfx::Viewport;
 use yu_model::event::VmEvent;
 use yu_model::value::Value;
-use yu_render::soft::SoftRenderer;
-use yu_render::soft::TextureStore;
 use yu_test_support::repo_str;
+use yu_test_support::soft::SoftRenderer;
+use yu_test_support::soft::TextureStore;
 use yu_vfs::MemSource;
 
 use crate::arg;

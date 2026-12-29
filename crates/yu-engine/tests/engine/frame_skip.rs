@@ -1,4 +1,3 @@
-use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;
 use yu_engine::project::Project;
@@ -12,11 +11,14 @@ fn skip_reuses_output_and_preserves_the_dirty_frame() {
     yu_test_support::synthetic::write_engine_fixture(&root).unwrap();
     let project = Project::discover(&root, None).unwrap();
     let opts = EngineOptions {
-        backend: Backend::Soft,
         render: true,
         ..EngineOptions::default()
     };
-    let mut engine = Engine::new(project, opts).unwrap();
+    let tuning = opts.tuning;
+    let mut engine = Engine::with_renderer(project, opts, move |store| {
+        yu_test_support::soft::SoftRenderer::new_with_tuning(store, tuning)
+    })
+    .unwrap();
     engine.tick().unwrap();
     let before_frame = engine.last_frame.as_ref().unwrap().frame;
     let before_surface = engine.last_surface.clone().unwrap();
@@ -108,11 +110,14 @@ fn decoder_table_engine_boot_matches_evidence() {
     assert!(root.join("yscfg.dat").is_file(), "expected local game data in game/");
     let project = Project::discover(&root, None).unwrap();
     let opts = EngineOptions {
-        backend: Backend::Soft,
         render: false,
         ..EngineOptions::default()
     };
-    let engine = Engine::new(project, opts).unwrap();
+    let tuning = opts.tuning;
+    let engine = Engine::with_renderer(project, opts, move |store| {
+        yu_test_support::soft::SoftRenderer::new_with_tuning(store, tuning)
+    })
+    .unwrap();
     let table = engine.vm.as_ref().unwrap().tables().boot.yscm.format.clone();
     let expected_error = |kind: i64, below: bool| -> Option<i64> {
         match kind {

@@ -57,7 +57,7 @@ impl Vm {
 
     pub(crate) fn op_fps(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let mut fps = self.fps();
-        let mut skip = self.skip();
+        let mut skip = self.fps_skip();
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;

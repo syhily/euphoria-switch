@@ -16,13 +16,13 @@ tools/run-tests.sh           # [default|gpu|aot]
 ```
 
 - `tools/run-tests.sh` `default` runs `bash tools/rust-lints.sh all` plus `cargo test --workspace --tests
-  --profile fast --locked --no-fail-fast`; `gpu` runs `cargo test -p yu-render --features backend-wgpu,backend-soft
+  --profile fast --locked --no-fail-fast`; `gpu` runs `cargo test -p yu-render --features backend-wgpu
   --test wgpu --locked -- --test-threads=4`; `aot` builds `target/aot-fixture-game` via `yu-test-support`'s
   `aot-fixture` bin, generates `target/yu-native.rs` via `yu-vm`'s `yu-aot` bin, runs clippy on
   `yu-vm`/`yu-model`/`yu-engine` and `yu-vm` tests with `YU_AOT_RS` set.
 - `bash tools/rust-lints.sh all` runs `fmt` (root plus `macos/`, `windows/`, `switch/`,
   `macos/tools/metallib-pack/`, `windows/tools/dxil-pack/`), `style` (`tools/euphoria_rust_style_check.py`),
-  root clippy (`--workspace --all-targets --locked -- -D warnings`), the four `backend-soft`/`backend-wgpu`
+  root clippy (`--workspace --all-targets --locked -- -D warnings`), the `backend-wgpu` off/on
   feature combinations of `yu-render`, and host desktop clippy (`macos/` on macOS, `windows/` with the
   `freetype` link override on Windows). Other modes: `fmt`, `style`, `clippy-root`, `clippy-local`,
   `clippy-macos`, `clippy-macos-cross` (Linux→macOS cross via zig), `clippy-windows`.
@@ -31,7 +31,7 @@ Sample-, AOT-, and backend-gated tests:
 
 - `YU_REQUIRE_GPU=1 bash tools/run-tests.sh gpu` requires an adapter for CPU/GPU differential tests.
   `YU_TEST_METALLIB_DIR` points the macOS carry regression at the offline `metallib-pack` output.
-  See [Exact GPU probe](BUILD.md#exact-gpu-probe) for DKSH budgets and on-device comparisons.
+  Switch embeds the 34-stage `shader-dksh` pack; see [GPU rendering](BUILD.md#gpu-rendering-and-presentation).
 
 - `yu-engine` (`tests/movie/plm.rs`) and `yu-format` (`tests/movie/ymv.rs`) read `YURIS_SAMPLE_SDK0495` /
   `YURIS_SAMPLE_MOVIE_MP2` and skip unless set or `YURIS_REQUIRE_SAMPLES=1`; `YURIS_TEST_TMP` overrides the
@@ -91,7 +91,9 @@ explicit `[[test]]` paths. Never run package tests with `--lib` alone (it skips 
 Every test target compiles against the library without `cfg(test)`. Exercise private/`pub(crate)` internals
 through public APIs, shared test-tree fixtures (`support.rs`/`fixtures.rs` submodules or `pub(crate) use`
 in `main.rs`), or `yu-test-support` — never widen visibility to `pub` or add `#[doc(hidden)] pub` solely for
-tests. `yu-test-support` (used as a `dev-dependency`, and owner of the `aot-fixture` bin) provides
+tests. `yu-test-support` (used as a `dev-dependency`, and owner of the `aot-fixture` bin) also hosts
+`yu_test_support::soft`, the reference CPU compositor used only as a test/reverse oracle (not linked into
+production binaries). It provides
 `evidence!`, `evidence_json!`, `repo_str!`, `repo_bytes!`, `repo_json!`, row/JSON decoders under
 `yu_test_support::evidence`, `synthetic` AOT fixtures, and `game_root(repo)`; all macros resolve from
 `CARGO_MANIFEST_DIR`.
@@ -103,7 +105,7 @@ Module and path conventions (`mod`/`use` header order, no-glob, and `super` rule
   multi-dozen-line constant/code tables out of inline `mod` blocks into child files (`error.rs` declaring
   `pub mod code;` with `error/code.rs`). Per-format siblings sit under namespace modules
   (`yu-format/src/{script,image,movie,save}.rs`). Soft size guideline: ~450 lines in `src`, ~500 in `tests`.
-  FFI bindings live in dedicated modules (e.g. `switch/src/dk_present/ffi.rs`).
+  FFI bindings live in dedicated modules (e.g. `switch/src/deko3d/ffi.rs`).
 - Import explicit items (`use crate::state::GfxState;`, `use Enum::Variant;`); write `use crate::error;`
   (not `::{self}`); re-export modules with `pub use crate::core::png;` rather than glob re-exports.
   Non-test code (`src/`, `build.rs`, `src/bin/`) writes `crate::...` paths (`super::` allowed only in
@@ -121,21 +123,20 @@ Normal and target dependencies between workspace `yu-*` crates are acyclic (dev-
 | 0 | `yu-diag` (`Diag` records; none), `yu-shader` (GLSL generation and libuam bindings; none) |
 | 1 | `yu-font` (`yu-diag`), `yu-format` (`yu-diag`) |
 | 2 | `yu-model` (`yu-diag`, `yu-format`), `yu-vfs` (`yu-diag`, `yu-format`) |
-| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`; Horizon `save` commit via libnx FFI in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-format`, `yu-model`), `yu-test-support` (`yu-format`, `yu-model`, `yu-vfs`; owns `aot-fixture` bin), `yu-translate` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bins `yu-translate`, `yu-yusub`) |
+| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`; Horizon `save` commit via libnx FFI in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-format`, `yu-model`), `yu-translate` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bins `yu-translate`, `yu-yusub`) |
 | 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bin `yu-aot`) |
-| 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-soft` plus `backend-wgpu` via feature `wgpu-backend`, `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`) |
-| 6 | `yu-host` (`yu-engine`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-soft` plus `backend-wgpu` via feature `wgpu-backend`, `yu-sound`, `yu-vfs`; platform-neutral helpers) |
+| 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu` (also via feature `wgpu-backend`), `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`), `yu-test-support` (`yu-diag`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `test-support`, `yu-vfs`; dev-dependency-only test fixtures and reference compositor, owns `aot-fixture` bin) |
+| 6 | `yu-host` (`yu-engine`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu` via feature `wgpu-backend`, `yu-sound`, `yu-vfs`; platform-neutral helpers) |
 | 7 | `yu-devtools` (`yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`; `yu-unpack` in `yu_devtools::unpack`) |
 
 The Switch package `euphoria-switch` is its own single-member workspace in `switch/` (own `Cargo.lock`;
 `[patch.crates-io]` points `libc` to `syhily/rust-libc` branch `switch`). It depends on `yu-engine` and
-`yu-host` with `wgpu-backend` via Switch's default `gpu` feature, `yu-format`, `yu-gfx`, `yu-render`,
-`yu-save`, `yu-sound`, and `yu-vm`. The GPU build also uses `yu-shader`, `yu-vfs` and wgpu 31 with
-`switch/src/deko3d.rs` as its HAL. Software builds use `--no-default-features`; the optional native
-[GPU probe](BUILD.md#exact-gpu-probe) adds `yu-render/exact-kernels`. Pure logic (`display_flow`,
-`dialogs`, `app_flow`, `gamepad`, `dk_present::{dksh,geometry}`, and
+`yu-host` with `wgpu-backend`, `yu-format`, `yu-gfx`, `yu-render` with `backend-wgpu`, `yu-save`, `yu-sound`,
+and `yu-vm`, plus `yu-shader`, `yu-vfs` and wgpu 31 with `switch/src/deko3d.rs` as its HAL. The package has no
+Cargo features. Pure logic (`display_flow`, `pointer`, `dialogs`, `app_flow`, `gamepad`,
+`dk_present::{dksh,geometry,vectors}`, `scene::verify_compositor` and
 `horizon::{focus,pad,touch,swkbd,swkbd_abi}` types) compiles on hosts; libnx FFI (`horizon` `platform`
-modules, `InputDevices::new`, `dk_present::{gpu,ffi}`) is gated on `cfg(target_os = "horizon")`.
+modules, `InputDevices::new`, `dk_present::window`) is gated on `cfg(target_os = "horizon")`.
 
 ## Switch smoke
 

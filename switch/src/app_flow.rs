@@ -4,6 +4,7 @@ use yu_engine::engine::Engine;
 use yu_render::core::Surface;
 
 pub const SUSPENDED_POLL_INTERVAL: Duration = Duration::from_millis(50);
+pub const FRAME_INTERVAL: Duration = Duration::from_nanos(16_666_667);
 pub const SPLASH_BRIGHT_PIXEL_THRESHOLD: u8 = 8;
 pub const SPLASH_LIT_FRACTION_THRESHOLD: f32 = 0.005;
 pub const SPLASH_MIN_HOLD_FRAMES: u64 = 3;
@@ -73,6 +74,10 @@ pub enum LoopAction {
     Tick,
     Sleep(Duration),
     Break,
+}
+
+pub fn next_frame_delay(work_elapsed: Duration, frame_interval: Duration) -> Duration {
+    frame_interval.saturating_sub(work_elapsed)
 }
 
 pub fn pre_tick(engine: &mut Engine, display_suspended: bool, quit_requested: bool) -> LoopAction {

@@ -1,17 +1,17 @@
 use yu_gfx::surface::glyph::apply_meido;
-use yu_render::soft::imageop::apply_resize;
-use yu_render::soft::imageop::apply_reverse;
-use yu_render::soft::imageop::blend_transition;
-use yu_render::soft::texture::Texture;
 use yu_test_support::evidence;
+use yu_test_support::soft::imageop::apply_resize;
+use yu_test_support::soft::imageop::apply_reverse;
+use yu_test_support::soft::imageop::blend_transition;
+use yu_test_support::soft::texture::Texture;
 
 #[test]
 fn cgact_matrix_vectors_match_the_handler() {
-    use yu_render::soft::imagefilters::apply_akarusa;
-    use yu_render::soft::imagefilters::apply_saido;
     use yu_test_support::evidence::get;
     use yu_test_support::evidence::int;
     use yu_test_support::evidence::nested_u8;
+    use yu_test_support::soft::imagefilters::apply_akarusa;
+    use yu_test_support::soft::imagefilters::apply_saido;
 
     let evidence = evidence!("cgact_matrix_vectors.flat.tsv");
     let pixels = |rgba: &[u8]| -> Vec<[u8; 4]> { rgba.chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]).collect() };

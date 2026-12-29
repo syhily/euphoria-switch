@@ -13,7 +13,7 @@ use crate::cursor_baked;
 use crate::cursor_overlay::CursorGeometry;
 use crate::cursor_overlay::SWITCH_ARROW_BASE_HEIGHT;
 use crate::cursor_overlay::SWITCH_HAND_BASE_HEIGHT;
-use crate::cursor_overlay::overlay_viewport;
+use crate::cursor_overlay::overlay_viewport_subpixel;
 use crate::dk_present::CursorArgs;
 use crate::dk_present::CursorKind;
 use crate::dk_present::geometry::premultiply_rgba;
@@ -184,7 +184,12 @@ impl ScenePresenter {
             PresentOverlay {
                 pipeline: &self.pointer_pipeline,
                 bind_group: &pointer.group,
-                viewport: Some(overlay_viewport(pointer.geometry, output, (width, height), (c.x, c.y))),
+                viewport: Some(overlay_viewport_subpixel(
+                    pointer.geometry,
+                    output,
+                    (width, height),
+                    (c.x, c.y),
+                )),
             }
         });
         let written = self

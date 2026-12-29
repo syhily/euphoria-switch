@@ -77,6 +77,10 @@ impl Vm {
         self.skip
     }
 
+    pub fn fps_skip(&self) -> bool {
+        self.fps_skip
+    }
+
     pub fn take_skip(&mut self) -> bool {
         take_skip_flag(&mut self.skip)
     }

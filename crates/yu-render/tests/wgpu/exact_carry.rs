@@ -1,4 +1,4 @@
-#![cfg(feature = "backend-soft")]
+#![cfg(feature = "backend-wgpu")]
 
 use std::rc::Rc;
 
@@ -15,8 +15,8 @@ use yu_gfx::TextureRef;
 use yu_gfx::TransitionDraw;
 use yu_gfx::Viewport;
 use yu_render::core::TextureStore;
-use yu_render::soft::SoftRenderer;
 use yu_render::wgpu::WgpuRenderer;
+use yu_test_support::soft::SoftRenderer;
 use yu_vfs::MemSource;
 
 fn texture(name: &[u8]) -> TextureRef {

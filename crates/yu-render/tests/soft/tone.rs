@@ -1,13 +1,13 @@
-use yu_render::soft::imagefilters::apply_akarusa;
-use yu_render::soft::imagefilters::apply_blur;
-use yu_render::soft::imagefilters::apply_blur_h;
-use yu_render::soft::imagefilters::apply_blur_v;
-use yu_render::soft::imagefilters::apply_mono;
-use yu_render::soft::imagefilters::apply_mosaic;
-use yu_render::soft::imagefilters::apply_saido;
-use yu_render::soft::imagefilters::apply_sepia;
-use yu_render::soft::texture::Texture;
 use yu_test_support::evidence;
+use yu_test_support::soft::imagefilters::apply_akarusa;
+use yu_test_support::soft::imagefilters::apply_blur;
+use yu_test_support::soft::imagefilters::apply_blur_h;
+use yu_test_support::soft::imagefilters::apply_blur_v;
+use yu_test_support::soft::imagefilters::apply_mono;
+use yu_test_support::soft::imagefilters::apply_mosaic;
+use yu_test_support::soft::imagefilters::apply_saido;
+use yu_test_support::soft::imagefilters::apply_sepia;
+use yu_test_support::soft::texture::Texture;
 
 use crate::support::solid;
 

@@ -10,7 +10,7 @@ use crate::core::texture::Entry;
 use crate::core::texture::Texture;
 use crate::core::texture::TextureStore;
 use crate::core::texture::code;
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 use crate::core::texture::live_asset_keys;
 #[cfg(feature = "backend-wgpu")]
 use crate::core::texture::trim_bounds_of;
@@ -21,7 +21,7 @@ impl TextureStore {
         self.begin_frame_inner(None);
     }
 
-    #[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+    #[cfg(feature = "backend-wgpu")]
     pub(crate) fn begin_frame_for(&mut self, frame: &yu_gfx::CompositorFrame) {
         if self.budget_bytes != 0 && self.resident_bytes > self.budget_bytes {
             let live = live_asset_keys(frame);

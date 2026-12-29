@@ -1,17 +1,18 @@
 use std::time::Instant;
 
 use yu_render::core::TextureStore;
-use yu_render::soft::SoftRenderer;
+#[cfg(feature = "wgpu-backend")]
+use yu_render::driver::FrameRenderer;
 #[cfg(feature = "wgpu-backend")]
 use yu_render::wgpu::WgpuRenderer;
 
 use crate::CliResult;
 use crate::Failure;
-use crate::engine::Backend;
 use crate::engine::EngineOptions;
 use crate::engine::FontChoice;
-use crate::engine::Renderer;
 use crate::project::Project;
+
+pub(crate) type CustomRendererFactory = Box<dyn FnOnce(TextureStore) -> Box<dyn FrameRenderer>>;
 
 pub(crate) struct RendererInitAssets<'a> {
     pub boot_ms: f64,
@@ -27,7 +28,8 @@ pub(crate) fn init_renderer_and_fonts(
     _project: &Project,
     opts: &EngineOptions,
     params: RendererInitAssets<'_>,
-) -> CliResult<Renderer> {
+    custom: Option<CustomRendererFactory>,
+) -> CliResult<Box<dyn FrameRenderer>> {
     let RendererInitAssets {
         boot_ms,
         boot_started,
@@ -40,27 +42,30 @@ pub(crate) fn init_renderer_and_fonts(
     let renderer_started = Instant::now();
     let mut store = TextureStore::new_with_tuning(Box::new(mount), probe_order, opts.tuning);
     store.set_resident_assets(state.borrow().resident_assets());
-    let mut renderer = match opts.backend {
-        Backend::Soft => Renderer::Soft(Box::new(SoftRenderer::new_with_tuning(store, opts.tuning))),
+    let mut renderer: Box<dyn FrameRenderer> = if let Some(make) = custom {
+        make(store)
+    } else {
         #[cfg(feature = "wgpu-backend")]
-        Backend::Wgpu => {
+        {
             let context = opts
                 .gpu_context
                 .clone()
                 .ok_or_else(|| Failure::runtime("wgpu backend requires gpu_context"))?;
             let wgpu = WgpuRenderer::new_with_context_and_tuning(store, context, opts.tuning)
-                .map_err(|d| Failure::runtime(format!("wgpu init failed: {d}; try switching to CPU composition")))?;
-            Renderer::Wgpu(Box::new(wgpu))
+                .map_err(|d| Failure::runtime(format!("wgpu init failed: {d}")))?;
+            Box::new(wgpu)
+        }
+        #[cfg(not(feature = "wgpu-backend"))]
+        {
+            return Err(Failure::runtime("wgpu-backend feature is disabled"));
         }
     };
     if let Some(bridge) = capture_bridge.as_mut() {
-        match &renderer {
-            #[cfg(feature = "wgpu-backend")]
-            Renderer::Wgpu(renderer) => {
-                bridge.set_source(renderer.snapshot_source());
-                bridge.set_eager(false);
-            }
-            Renderer::Soft(_) => bridge.set_eager(true),
+        if let Some(source) = renderer.snapshot_source() {
+            bridge.set_source(source);
+            bridge.set_eager(false);
+        } else {
+            bridge.set_eager(true);
         }
     }
     if tunnel.is_some() {

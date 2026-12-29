@@ -3,7 +3,6 @@ use std::path::Path;
 use std::sync::Arc;
 
 use flate2::read::ZlibDecoder;
-use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;
 use yu_engine::engine::FontChoice;
@@ -15,7 +14,6 @@ pub struct EngineFactoryConfig {
     pub prefetch_mb: Option<usize>,
     pub asset_cache_mb: Option<usize>,
     pub yusub: Option<Vec<u8>>,
-    pub prefer_cpu: bool,
     #[cfg(feature = "wgpu-backend")]
     pub gpu_context: Option<yu_render::wgpu::GpuContext>,
     pub font_fallback: bool,
@@ -85,9 +83,7 @@ impl EmbeddedEngineSpec {
             font_fallback: self.font_fallback,
             ..yu_render::core::RenderTuning::default()
         };
-        let backend = select_backend(false, self.has_gpu());
         let options = EngineOptions {
-            backend,
             render: true,
             font_bytes: self.fonts,
             font,
@@ -105,17 +101,6 @@ impl EmbeddedEngineSpec {
         let mut engine = Engine::new(project, options).map_err(|e| format!("engine init: {e}"))?;
         prewarm_engine_assets(&mut engine)?;
         Ok(engine)
-    }
-
-    fn has_gpu(&self) -> bool {
-        #[cfg(feature = "wgpu-backend")]
-        {
-            self.gpu_context.is_some()
-        }
-        #[cfg(not(feature = "wgpu-backend"))]
-        {
-            false
-        }
     }
 }
 
@@ -145,12 +130,7 @@ pub fn create_engine_configured(
         ..yu_render::core::RenderTuning::default()
     };
     let font = yu_engine::engine::preferred_host_font_choice(&config.font_bytes);
-    #[cfg(feature = "wgpu-backend")]
-    let backend = select_backend(config.prefer_cpu, config.gpu_context.is_some());
-    #[cfg(not(feature = "wgpu-backend"))]
-    let backend = Backend::Soft;
     let options = EngineOptions {
-        backend,
         #[cfg(feature = "wgpu-backend")]
         gpu_context: config.gpu_context.clone(),
         save_root: Some(save_root.to_path_buf()),
@@ -167,22 +147,6 @@ pub fn create_engine_configured(
     let mut engine = Engine::new(project, options).map_err(|error| error.to_string())?;
     prewarm_engine_assets(&mut engine)?;
     Ok(engine)
-}
-
-fn select_backend(prefer_cpu: bool, has_gpu_context: bool) -> Backend {
-    #[cfg(feature = "wgpu-backend")]
-    {
-        if prefer_cpu || !has_gpu_context {
-            Backend::Soft
-        } else {
-            Backend::Wgpu
-        }
-    }
-    #[cfg(not(feature = "wgpu-backend"))]
-    {
-        let _ = (prefer_cpu, has_gpu_context);
-        Backend::Soft
-    }
 }
 
 pub fn prewarm_engine_assets(engine: &mut Engine) -> Result<(), String> {

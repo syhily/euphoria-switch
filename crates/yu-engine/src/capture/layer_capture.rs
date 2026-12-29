@@ -4,10 +4,10 @@ use yu_gfx::LayerCapture;
 use yu_gfx::SizeU32;
 use yu_gfx::TextureRef;
 use yu_model::event::CapturedImage;
-use yu_render::soft::Surface;
-use yu_render::soft::Texture;
-use yu_render::soft::png;
-use yu_render::soft::scale_region_display;
+use yu_render::core::Surface;
+use yu_render::core::Texture;
+use yu_render::core::png;
+use yu_render::core::scale_region_display;
 
 use crate::capture::GfxCapture;
 use crate::capture::intended_size;
@@ -15,7 +15,7 @@ use crate::capture::synthetic_key;
 
 impl LayerCapture for GfxCapture {
     fn capture(&mut self, state: &GfxState, id: &[u8]) -> Result<Option<CapturedImage>, Diag> {
-        self.soft.textures_mut().begin_frame();
+        self.textures_mut().begin_frame();
         let parsed = yu_gfx::path::normalize(id, None, false);
         let Some(layer) = state.layer(&parsed.path) else {
             return Ok(None);
@@ -45,14 +45,13 @@ impl LayerCapture for GfxCapture {
                 }
                 mirror.map(|mirror| mirror.to_surface())
             }
-            TextureRef::Asset(key) => self.soft.textures_mut().resolve(key).ok().map(|texture| Surface {
+            TextureRef::Asset(key) => self.textures_mut().resolve(key).ok().map(|texture| Surface {
                 width: texture.width,
                 height: texture.height,
                 rgba: texture.rgba.clone(),
             }),
             TextureRef::Movie { asset, frame } => {
-                self.soft
-                    .textures_mut()
+                self.textures_mut()
                     .resolve_movie(asset, *frame)
                     .ok()
                     .map(|texture| Surface {

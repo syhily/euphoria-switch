@@ -1,4 +1,4 @@
-#![cfg(all(feature = "backend-wgpu", feature = "backend-soft"))]
+#![cfg(feature = "backend-wgpu")]
 
 use std::sync::Arc;
 
@@ -13,7 +13,7 @@ use yu_gfx::state::config::GfxConfig;
 use yu_gfx::table::ParamTable;
 use yu_model::tables::YscmTable;
 use yu_render::core::TextureStore;
-use yu_render::soft::render::SoftRenderer;
+use yu_test_support::soft::render::SoftRenderer;
 use yu_vfs::MemSource;
 
 fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {

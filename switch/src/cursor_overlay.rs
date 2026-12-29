@@ -1,5 +1,4 @@
-use yu_host::viewport::PointerRectParams;
-use yu_host::viewport::pointer_rect;
+use yu_host::viewport::fit_viewport;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CursorGeometry {
@@ -22,16 +21,27 @@ pub fn overlay_viewport(
     game: (u32, u32),
     cursor: (i64, i64),
 ) -> (f32, f32, f32, f32) {
-    let (x, y, w, h) = pointer_rect(PointerRectParams {
-        output_w: output.0,
-        output_h: output.1,
-        game_w: game.0,
-        game_h: game.1,
-        cursor,
-        src_w: geometry.src_w,
-        src_h: geometry.src_h,
-        height: pointer_height(output.1, geometry.base_height),
-        hotspot: geometry.hotspot,
-    });
-    (x, y, w, h)
+    overlay_viewport_subpixel(geometry, output, game, (cursor.0 as f32, cursor.1 as f32))
+}
+
+pub fn overlay_viewport_subpixel(
+    geometry: CursorGeometry,
+    output: (u32, u32),
+    game: (u32, u32),
+    cursor: (f32, f32),
+) -> (f32, f32, f32, f32) {
+    let viewport = fit_viewport(output.0, output.1, game.0.max(1), game.1.max(1));
+    let origin_x = (viewport.0 + cursor.0 * viewport.2 / game.0.saturating_sub(1).max(1) as f32)
+        .clamp(0.0, output.0.saturating_sub(1) as f32);
+    let origin_y = (viewport.1 + cursor.1 * viewport.3 / game.1.saturating_sub(1).max(1) as f32)
+        .clamp(0.0, output.1.saturating_sub(1) as f32);
+    let height = pointer_height(output.1, geometry.base_height);
+    let width = height * geometry.src_w as f32 / geometry.src_h as f32;
+    let icon_scale = height / geometry.src_h as f32;
+    (
+        origin_x - geometry.hotspot.0 * icon_scale,
+        origin_y - geometry.hotspot.1 * icon_scale,
+        width,
+        height,
+    )
 }

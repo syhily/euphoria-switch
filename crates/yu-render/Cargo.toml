@@ -3,11 +3,10 @@ name = "yu-render"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Renderer contracts shared by both backends, plus the deterministic soft backend and the wgpu backend"
+description = "Renderer contracts and shared core resources, plus the wgpu backend"
 
 [features]
-backend-soft = []
-exact-kernels = ["dep:bytemuck"]
+test-support = ["backend-wgpu"]
 backend-wgpu = ["dep:wgpu", "dep:bytemuck", "dep:pollster", "dep:naga", "dep:yu-shader"]
 shader-compiler = ["backend-wgpu", "yu-shader/compiler"]
 

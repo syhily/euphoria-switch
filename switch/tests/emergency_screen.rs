@@ -54,20 +54,25 @@ impl Rig {
         );
         let save_root = root.join(format!("target/switch-emergency-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&save_root);
-        let engine = yu_host::create_engine_configured(
-            &game,
-            &save_root,
-            yu_engine::host_clock::local_now(),
-            &yu_host::EngineFactoryConfig {
-                font_bytes: euphoria_switch::host_fonts(),
-                prefetch_mb: Some(64),
-                asset_cache_mb: Some(128),
-                yusub: euphoria_switch::yusub_bytes(),
-                prefer_cpu: true,
-                host_fonts_only: true,
-                ..yu_host::EngineFactoryConfig::default()
+        let font_bytes = euphoria_switch::host_fonts();
+        let options = yu_engine::engine::EngineOptions {
+            font: yu_engine::engine::preferred_host_font_choice(&font_bytes),
+            font_bytes,
+            host_fonts_only: true,
+            yusub: euphoria_switch::yusub_bytes(),
+            tuning: yu_render::core::RenderTuning {
+                prefetch_mb: 64,
+                asset_cache_mb: 128,
+                ..Default::default()
             },
-        )
+            save_root: Some(save_root.clone()),
+            ..Default::default()
+        };
+        let tuning = options.tuning;
+        let project = yu_engine::project::Project::discover(&game, None).unwrap();
+        let engine = yu_engine::engine::Engine::with_renderer(project, options, move |store| {
+            yu_test_support::soft::SoftRenderer::new_with_tuning(store, tuning)
+        })
         .unwrap();
         install_host_assets(engine.project()).unwrap();
 

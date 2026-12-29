@@ -28,7 +28,7 @@ cc = "1"
 [dependencies]
 yu-engine = { path = "../crates/yu-engine" }
 yu-host = { path = "../crates/yu-host" }
-yu-render = { path = "../crates/yu-render", features = ["backend-wgpu", "backend-soft"] }
+yu-render = { path = "../crates/yu-render", features = ["backend-wgpu"] }
 yu-sound = { path = "../crates/yu-sound" }
 yu-font = { path = "../crates/yu-font" }
 yu-format = { path = "../crates/yu-format" }
@@ -60,6 +60,7 @@ windows-sys = { version = "0.59", features = [
 
 [dev-dependencies]
 yu-model = { path = "../crates/yu-model" }
+yu-test-support = { path = "../crates/yu-test-support" }
 
 [lints]
 workspace = true

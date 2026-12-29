@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::time::Instant;
 
+use renderer_init::CustomRendererFactory;
 use renderer_init::init_renderer_and_fonts;
 use yu_model::input::InputTimeline;
 
@@ -20,6 +21,21 @@ use crate::project::Project;
 
 impl Engine {
     pub fn new(project: Project, opts: EngineOptions) -> CliResult<Self> {
+        Self::start_with(project, opts, None)
+    }
+
+    pub fn with_renderer<R>(
+        project: Project,
+        opts: EngineOptions,
+        make: impl FnOnce(yu_render::core::TextureStore) -> R + 'static,
+    ) -> CliResult<Self>
+    where
+        R: yu_render::driver::FrameRenderer + 'static,
+    {
+        Self::start_with(project, opts, Some(Box::new(move |store| Box::new(make(store)))))
+    }
+
+    fn start_with(project: Project, opts: EngineOptions, custom: Option<CustomRendererFactory>) -> CliResult<Self> {
         let boot_started = Instant::now();
         let mount = project.shared_mount()?;
         let boot_bundle = crate::engine::boot::boot(&project, &opts)?;
@@ -47,6 +63,7 @@ impl Engine {
                 capture_bridge: &mut capture_bridge,
                 tunnel: &tunnel,
             },
+            custom,
         )?;
         crate::engine::font::apply_default_font_script_aliases(&mut vm, &opts);
         let command_text = Rc::new(RefCell::new(yu_render::core::TextComposer::new()));

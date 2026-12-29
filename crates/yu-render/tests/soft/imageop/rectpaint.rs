@@ -1,8 +1,8 @@
 use yu_gfx::ImageAction;
-use yu_render::soft::imageop::apply_rect_paint;
-use yu_render::soft::imageop::apply_resize;
-use yu_render::soft::texture::Texture;
 use yu_test_support::evidence;
+use yu_test_support::soft::imageop::apply_rect_paint;
+use yu_test_support::soft::imageop::apply_resize;
+use yu_test_support::soft::texture::Texture;
 
 use crate::imageop::support::tex;
 

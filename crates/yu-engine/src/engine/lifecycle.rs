@@ -9,7 +9,6 @@ use crate::engine::Engine;
 use crate::engine::FrameReport;
 use crate::engine::Lifecycle;
 use crate::engine::RealtimeClock;
-use crate::engine::Renderer;
 use crate::engine::boot::BootBundle;
 use crate::engine::boot::boot;
 use crate::engine::connect_command_text;
@@ -246,13 +245,11 @@ impl Engine {
         self.save_host = save_host;
         self.capture_bridge = capture_bridge;
         if let Some(bridge) = self.capture_bridge.as_mut() {
-            match &self.renderer {
-                #[cfg(feature = "wgpu-backend")]
-                Renderer::Wgpu(renderer) => {
-                    bridge.set_source(renderer.snapshot_source());
-                    bridge.set_eager(false);
-                }
-                Renderer::Soft(_) => bridge.set_eager(true),
+            if let Some(source) = self.renderer.snapshot_source() {
+                bridge.set_source(source);
+                bridge.set_eager(false);
+            } else {
+                bridge.set_eager(true);
             }
         }
         if let (Some(audio), Some(sound)) = (&mut self.audio, &self.sound) {

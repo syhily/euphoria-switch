@@ -18,14 +18,14 @@ impl Display {
         })
     }
 
-    #[cfg(target_os = "horizon")]
-    #[cfg(target_os = "horizon")]
     pub(crate) fn cursor_position(&self) -> (i64, i64) {
         self.flow.cursor_position()
     }
 
-    #[cfg(target_os = "horizon")]
-    #[cfg(target_os = "horizon")]
+    pub(crate) fn cursor_overlay_position(&self) -> (f32, f32) {
+        self.flow.cursor_overlay_position()
+    }
+
     pub(crate) fn quit_requested(&self) -> bool {
         self.flow.quit_requested()
     }
@@ -34,7 +34,6 @@ impl Display {
         self.flow.suspended()
     }
 
-    #[cfg(target_os = "horizon")]
     #[cfg(target_os = "horizon")]
     pub(crate) fn follow_engine_cursor(&mut self, engine_cursor: (i64, i64)) {
         self.flow.follow_engine_cursor(engine_cursor);

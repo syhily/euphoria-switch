@@ -1644,11 +1644,11 @@ dependencies = [
 
 [[package]]
 name = "yu-diag"
-version = "2.1.0"
+version = "2.2.0"
 
 [[package]]
 name = "yu-engine"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "log",
  "sha2",
@@ -1668,7 +1668,7 @@ dependencies = [
 
 [[package]]
 name = "yu-font"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "encoding_rs",
  "fontdb",
@@ -1680,7 +1680,7 @@ dependencies = [
 
 [[package]]
 name = "yu-format"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "encoding_rs",
  "flate2",
@@ -1689,7 +1689,7 @@ dependencies = [
 
 [[package]]
 name = "yu-gfx"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "rustc-hash 2.1.5",
  "smallvec",
@@ -1700,7 +1700,7 @@ dependencies = [
 
 [[package]]
 name = "yu-host"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "flate2",
  "log",
@@ -1715,7 +1715,7 @@ dependencies = [
 
 [[package]]
 name = "yu-model"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "rustc-hash 2.1.5",
  "sha2",
@@ -1726,7 +1726,7 @@ dependencies = [
 
 [[package]]
 name = "yu-render"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "bytemuck",
  "image",
@@ -1746,7 +1746,7 @@ dependencies = [
 
 [[package]]
 name = "yu-save"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "yu-diag",
  "yu-format",
@@ -1755,7 +1755,7 @@ dependencies = [
 
 [[package]]
 name = "yu-shader"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "naga",
  "sha2",
@@ -1764,7 +1764,7 @@ dependencies = [
 
 [[package]]
 name = "yu-sound"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "hound",
  "lewton",
@@ -1777,7 +1777,7 @@ dependencies = [
 
 [[package]]
 name = "yu-vfs"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "flate2",
  "libc",
@@ -1788,7 +1788,7 @@ dependencies = [
 
 [[package]]
 name = "yu-vm"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "rustc-hash 2.1.5",
  "smallvec",

@@ -69,74 +69,35 @@ cargo registry cache in `target/cargo-home`.
 
 ## GPU rendering and presentation
 
-The default Switch build uses `WgpuRenderer` with the deko3d HAL. The desktop and Switch hosts share the
-scene planner, exact compute kernels, snapshots and `WindowPresenter`. Switch rasterizes text on the CPU
-and uploads it for composition. The `gpu` feature embeds the `shader-dksh` manifest and stages from
-`YU_DKSH_DIR` at build time. `build-switch.sh` generates this directory with devkitPro `uam` before building
-for Horizon. Manual cross-builds must generate the pack as described below and export `YU_DKSH_DIR`.
+Switch always uses `WgpuRenderer` with the deko3d HAL (`switch/src/deko3d.rs`); there are no Cargo features or
+renderer variants on the Switch package. Desktop (macOS Metal / Windows DX12) and Switch share the scene
+planner, exact compute kernels, snapshots and `WindowPresenter`. Switch rasterizes text on the CPU and
+uploads it for composition, then composites the cursor with premultiplied alpha directly from the GPU screen
+target (normal frames do no CPU readback). `switch/build.rs` embeds the `shader-dksh` pack from `YU_DKSH_DIR`;
+`build-switch.sh` generates it with devkitPro `uam` into `target/switch-gpu-shaders` before the Horizon build.
 
 ```bash
 EUPHORIA_BUNDLE_GAME=0 bash tools/build/build-switch.sh
-EUPHORIA_SWITCH_RENDERER=soft EUPHORIA_BUNDLE_GAME=0 bash tools/build/build-switch.sh
-EUPHORIA_SWITCH_RENDERER=gpu-probe EUPHORIA_BUNDLE_GAME=0 bash tools/build/build-switch.sh
 ```
 
-The second command builds a separate `-soft.nsp` with `--no-default-features`. The third builds `-gpu-probe.nsp`,
-which runs the native offscreen exact-kernel probe that already passed on hardware. All renderer variants share a
-single title ID. To verify the full GPU path on hardware, create an empty `sdmc:/switch/euphoria/gpu-check`
-file before launching the **default** package. The six reference scenes (`copy`, `lookup`, `mask`, `mask-carry`,
-`alpha-carry`, `screen`) then go through `WgpuRenderer` and its normal texture bindings, dispatch, synchronization
-and readback, compared byte-for-byte with the CPU reference. Check `sdmc:/switch/euphoria/gpu-scene.log` for
-`PASS wgpu scene vectors`, `engine ready: wgpu exact` and `first game frame submitted`. Remove `gpu-check`
-after testing. On failure the log records `FAIL ...` (or the name of the last vector reached) alongside any deko3d
-debug callback messages; keep it together with `sdmc:/switch/euphoria/error.txt` and fall back with the `-soft.nsp`
-above. Once the self-check passes, verify title, settings, dialogue, transitions, CG gallery, thumbnails, load,
-dock/undock resolution changes and suspend/resume on the same build.
+Manual Horizon cross-builds must run `shader-dksh` with `uam` first and export `YU_DKSH_DIR` pointing at that
+output directory. `libdeko3d.a` is linked statically with `libnx` dynamically (`static=deko3d`, `dylib=nx`).
+The GPU screen target is presented onto the default `nwindow` swapchain (`Rgba8Unorm`, FIFO, up to 3 backbuffers)
+through `WindowPresenter::present_with_overlay`, scaling the game viewport into the letterbox rect.
 
-### Software and native probe variants
+An optional built-in self-check verifies `WgpuRenderer` through the HAL on device: create an empty
+`sdmc:/switch/euphoria/gpu-check` file before launching. The six reference scenes (`copy`, `lookup`, `mask`,
+`mask-carry`, `alpha-carry`, `screen`) run through `WgpuRenderer` and their screen target readbacks are compared
+byte-for-byte with the CPU reference. Check `sdmc:/switch/euphoria/gpu-scene.log` for `PASS wgpu scene vectors`,
+`engine ready: wgpu exact` and `first game frame submitted`, then remove `gpu-check`. On failure the log records
+`FAIL ...` (or the last vector reached) and deko3d debug messages; collect it with
+`sdmc:/switch/euphoria/error.txt`.
 
-The software variants use `SoftRenderer` and the direct deko3d `DkPresenter` (`switch/src/dk_present/`):
-
-- `switch/build.rs` runs devkitPro `uam` (override path with `UAM`) on `switch/shaders/present.vert` and
-  `present.frag` and embeds the `.dksh` modules via `include_bytes!`. `libdeko3d.a` is linked with `libnx`
-  (`static=deko3d`, `dylib=nx` on Horizon); no wgpu or Rust HAL is linked on Switch.
-- The `RGBA8_Unorm` `engine.last_surface` uploads through a linear staging `DkMemBlock` and
-  `dkCmdBufCopyBufferToImage` into a per-slot `DkImage` sampled with `DkFilter_Linear` (mip none,
-  `ClampToEdge`) via `textureLod` in `present.frag`.
-- Swapchain on default `nwindow`: `DkImageFormat_RGBA8_Unorm`, 3 backbuffers, `DkImageFlags_UsageRender |
-  DkImageFlags_UsagePresent | DkImageFlags_HwCompression`, swap interval 1. Each frame clears to opaque black
-  and draws the scene quad into `fit_viewport`'s 4:3 letterbox rect (e.g. 960×720 centered on 1280×720).
-  Vertex shader derives clip positions/UVs from `gl_VertexID` (3-vertex triangle strip, no vertex buffers).
-- Baked arrow/hand cursor textures are premultiplied once on CPU at startup and drawn as a second quad with
-  premultiplied blending (`One` / `InvSrcAlpha`).
-- Three frame slots each own a `DkCmdBuf` (1 MiB `CpuUncached | GpuCached` memblock), scene texture, staging
-  memblock, and `DkFence`. Slot reuse waits on its fence (`dkFenceWait`) then calls `dkCmdBufClear`. Window
-  size is checked via `window_size()` (`nwindowGetDimensions`) each tick and rebuilds the swapchain on change.
-
-## Exact GPU probe
-
-Build an instrumented Switch package using the usual local packaging prerequisites:
+To audit shaders separately on a machine with `uam` available:
 
 ```bash
-EUPHORIA_GPU_PROBE=1 bash tools/build/build-switch.sh
+UAM=/opt/devkitpro/tools/bin/uam cargo run --locked -p yu-render --features backend-wgpu     --bin shader-dksh -- target/switch-gpu-shaders
 ```
-
-The package name ends in `-gpu-probe.nsp` and uses the same title ID as the regular build.
-The container runs `shader-dksh` with devkitPro `uam` before the Horizon build. To audit shaders separately:
-
-```bash
-UAM=/opt/devkitpro/tools/bin/uam cargo run --locked -p yu-render --features backend-wgpu \
-    --bin shader-dksh -- target/switch-probe-shaders
-cargo test --locked --manifest-path switch/Cargo.toml --features gpu-probe --test dk_present
-```
-
-For a manual Horizon cross-build, export `YU_DKSH_DIR` pointing at that output and pass `--features gpu-probe`.
-The six exact stages have project budgets of 32 KiB code, 64 GPRs and 4 KiB scratch per warp each. The probe
-uses the desktop WGSL, parameter layout and dispatch order with native deko3d bindings. Before the splash,
-it compares six offscreen RGBA8 results against CPU row streams: copy, lookup, mask, mask carry, pixel-alpha
-carry and Screen. Each dispatch sequence has a two-second fence wait. Inspect
-`sdmc:/switch/euphoria/gpu-probe.log` for `PASS all exact kernels`; on failure collect the last marker and
-`error.txt`. After a pass, gameplay uses the software scene compositor described above.
 
 ## Switch host/libnx integration
 
@@ -155,9 +116,9 @@ carry and Screen. Each dispatch sequence has a two-second fence wait. Inspect
   passes them (`host_fonts_only: true`) into `yu_host::create_engine_configured`. Compressing shrinks the
   NSO `.rodata` section loaded by the system loader, and caching avoids re-copying ~79 MiB per engine build.
 - `switch/src/app.rs` presents the embedded `localization/assets/cgsys/splash.png` before mounting saves/RomFS.
-  `SplashGate` holds it while game frames are black. GPU mode checks rendered screen textures during startup,
-  then presents the live GPU target. Software mode checks and presents `engine.last_surface`.
-- Horizon-only modules in `switch` (`app`, `display`, `dk_present::{gpu,ffi}`, libnx FFI in `horizon/`) are
+  `SplashGate` holds it while game frames are black. Startup checks rendered GPU screen textures for visible
+  content, then presents the live GPU target through `ScenePresenter`.
+- Horizon-only modules in `switch` (`app`, `display`, `dk_present::window`, libnx FFI in `horizon/`) are
   gated on `target_os = "horizon"`. Pure logic (`horizon::{focus,pad,touch,swkbd,swkbd_abi}` types,
   `display_flow`, `app_flow`, `dialogs`, `dk_present::{dksh,geometry}`) runs on host targets:
   `cargo test --manifest-path switch/Cargo.toml --tests --locked --no-fail-fast` (Linux needs

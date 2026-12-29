@@ -16,13 +16,6 @@ pub trait AudioOut {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Backend {
-    Soft,
-    #[cfg(feature = "wgpu-backend")]
-    Wgpu,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lifecycle {
     Running,
     Finished,

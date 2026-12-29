@@ -1,11 +1,11 @@
-use yu_render::soft::texture::Texture;
 use yu_test_support::evidence;
+use yu_test_support::soft::texture::Texture;
 
 #[test]
 fn reachability_vectors_match_the_kernels() {
-    use yu_render::soft::imagefilters::apply_saido;
     use yu_test_support::evidence::get;
     use yu_test_support::evidence::nested_u8;
+    use yu_test_support::soft::imagefilters::apply_saido;
 
     let evidence = evidence!("reachability_vectors.flat.tsv");
     let to_rgba = |bgra: &[u8]| -> Vec<u8> {

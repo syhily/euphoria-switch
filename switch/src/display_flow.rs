@@ -6,7 +6,6 @@ use yu_gfx::PassTarget;
 use yu_host::button::trigger_game_button;
 use yu_host::config_visible;
 use yu_host::cursor_sync::sync_cursor_state;
-use yu_host::input::PointerMotion;
 #[cfg(target_os = "horizon")]
 use yu_host::input::adopt_engine_cursor;
 use yu_host::input::advance_pointer_axis;
@@ -24,6 +23,7 @@ use crate::input::YuEvent;
 use crate::input::button_actions;
 use crate::input::pad_button_code;
 use crate::input::right_stick_x_direction;
+use crate::pointer::StickPointer;
 use crate::viewport::TouchSession;
 
 pub struct DisplayFlow {
@@ -34,7 +34,7 @@ pub struct DisplayFlow {
     sent_cursor: Option<(i64, i64)>,
     pointer_subpixel: (f32, f32),
     pointer_stick: (f32, f32),
-    motion: PointerMotion,
+    motion: StickPointer,
     scroll_y: f32,
     scroll_direction: i8,
     scroll_repeat: Instant,
@@ -59,7 +59,7 @@ impl DisplayFlow {
             sent_cursor: None,
             pointer_subpixel: (0.0, 0.0),
             pointer_stick: (0.0, 0.0),
-            motion: PointerMotion::default(),
+            motion: StickPointer::default(),
             scroll_y: 0.0,
             scroll_direction: 0,
             scroll_repeat: Instant::now(),
@@ -78,6 +78,13 @@ impl DisplayFlow {
     #[cfg(target_os = "horizon")]
     pub(crate) fn cursor_position(&self) -> (i64, i64) {
         self.cursor
+    }
+
+    pub fn cursor_overlay_position(&self) -> (f32, f32) {
+        (
+            self.cursor.0 as f32 + self.pointer_subpixel.0,
+            self.cursor.1 as f32 + self.pointer_subpixel.1,
+        )
     }
 
     #[cfg(target_os = "horizon")]
@@ -156,8 +163,9 @@ impl DisplayFlow {
         self.scroll_direction = 0;
         self.stick_x = 0.0;
         self.stick_x_direction = 0;
-        self.motion = PointerMotion::default();
+        self.motion = StickPointer::default();
         self.pointer_subpixel = (0.0, 0.0);
+        self.pointer_updated = Instant::now();
         self.cancel_pending = false;
         self.b_as_backspace = false;
         if self.touch.reset() {
@@ -177,7 +185,7 @@ impl DisplayFlow {
                     (event.x.round() as i64).clamp(0, self.width as i64 - 1),
                     (event.y.round() as i64).clamp(0, self.height as i64 - 1),
                 );
-                self.motion = PointerMotion::default();
+                self.motion = StickPointer::default();
                 self.pointer_subpixel = (0.0, 0.0);
                 self.sync_cursor(engine);
             }

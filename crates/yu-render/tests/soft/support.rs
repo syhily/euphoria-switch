@@ -1,5 +1,5 @@
 use yu_gfx::BlendMode;
-use yu_render::soft::texture::Texture;
+use yu_test_support::soft::texture::Texture;
 
 pub(crate) fn solid(w: u32, h: u32, px: [u8; 4]) -> Texture {
     Texture {

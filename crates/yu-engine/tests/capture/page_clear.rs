@@ -6,8 +6,8 @@ use yu_gfx::LayerCapture;
 use yu_gfx::TextureRef;
 use yu_gfx::Viewport;
 use yu_model::value::Value;
-use yu_render::soft::SoftRenderer;
-use yu_render::soft::Surface;
+use yu_test_support::soft::SoftRenderer;
+use yu_test_support::soft::Surface;
 use yu_vfs::SharedMem;
 
 use crate::arg;

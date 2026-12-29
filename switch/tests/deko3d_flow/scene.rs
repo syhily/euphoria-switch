@@ -118,8 +118,8 @@ fn streaming_scene_uses_exact_dksh_then_presents_without_cpu_round_trip() {
     let mut gate = SplashGate::new(false);
     let cursor = Some(CursorArgs {
         kind: CursorKind::Arrow,
-        x: 0,
-        y: 767,
+        x: 0.0,
+        y: 767.0,
     });
     assert!(
         presenter

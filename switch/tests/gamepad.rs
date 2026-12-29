@@ -33,7 +33,7 @@ fn right_stick_x_is_sampled_on_axis_8_with_deadzone_and_sign() {
     assert_eq!(axes[3].0, 8);
     assert!(axes[3].1 < -0.4);
 
-    let centered = axis_events(&[sticks[0], HidAnalogStickState { x: 4000, y: 0 }]);
+    let centered = axis_events(&[sticks[0], HidAnalogStickState { x: 500, y: 0 }]);
     assert_eq!(centered[3], (8, 0.0));
 }
 
@@ -114,20 +114,24 @@ fn stick_full_deflection_including_negative_32768_does_not_overflow_or_panic() {
 }
 
 #[test]
-fn pointer_stick_deadzone_and_wheel_deadzone_share_legacy_threshold() {
+fn axis_events_apply_small_noise_floor_without_square_deadzone() {
     let inside = axis_events(&[
-        HidAnalogStickState { x: 7999, y: -7999 },
-        HidAnalogStickState::default(),
+        HidAnalogStickState { x: 899, y: -899 },
+        HidAnalogStickState { x: 500, y: -500 },
     ]);
     assert_eq!(inside[0].1, 0.0);
     assert_eq!(inside[1].1, 0.0);
+    assert_eq!(inside[2].1, 0.0);
+    assert_eq!(inside[3].1, 0.0);
 
-    let at_edge = axis_events(&[
-        HidAnalogStickState { x: 8000, y: -8000 },
-        HidAnalogStickState::default(),
+    let above = axis_events(&[
+        HidAnalogStickState { x: 900, y: -900 },
+        HidAnalogStickState { x: 3500, y: 0 },
     ]);
-    assert!((at_edge[0].1 - 8000.0 / 32767.0).abs() < 1e-6);
-    assert!((at_edge[1].1 - 8000.0 / 32767.0).abs() < 1e-6);
+    assert!((above[0].1 - 900.0 / 32767.0).abs() < 1e-6);
+    assert_eq!(above[1].0, 6);
+    assert!((above[1].1 - 900.0 / 32767.0).abs() < 1e-6);
+    assert!((above[3].1 - 3500.0 / 32767.0).abs() < 1e-6);
 
     let full = axis_events(&[
         HidAnalogStickState { x: 32767, y: -32768 },
@@ -135,19 +139,6 @@ fn pointer_stick_deadzone_and_wheel_deadzone_share_legacy_threshold() {
     ]);
     assert_eq!(full[0].1, 1.0);
     assert!((full[1].1 - 1.0).abs() < 1e-4);
-
-    let right_centered = axis_events(&[
-        HidAnalogStickState::default(),
-        HidAnalogStickState { x: 7999, y: -7999 },
-    ]);
-    assert_eq!(right_centered[2].1, 0.0);
-    assert_eq!(right_centered[3].1, 0.0);
-    let right_on = axis_events(&[
-        HidAnalogStickState::default(),
-        HidAnalogStickState { x: 8000, y: -8000 },
-    ]);
-    assert!((right_on[2].1 - (8000.0 / 32767.0)).abs() < 1e-6);
-    assert!((right_on[3].1 - (8000.0 / 32767.0)).abs() < 1e-6);
 }
 
 #[test]

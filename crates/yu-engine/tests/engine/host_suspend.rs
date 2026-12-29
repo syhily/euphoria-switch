@@ -2,7 +2,6 @@ use std::sync::Arc;
 use std::sync::Mutex;
 
 use yu_engine::engine::AudioOut;
-use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;
 use yu_engine::project::Project;
@@ -31,11 +30,14 @@ fn host_suspension_releases_inputs_and_notifies_audio_out() {
     yu_test_support::synthetic::write_engine_fixture(&root).unwrap();
     let project = Project::discover(&root, None).unwrap();
     let opts = EngineOptions {
-        backend: Backend::Soft,
         render: false,
         ..EngineOptions::default()
     };
-    let mut engine = Engine::new(project, opts).unwrap();
+    let tuning = opts.tuning;
+    let mut engine = Engine::with_renderer(project, opts, move |store| {
+        yu_test_support::soft::SoftRenderer::new_with_tuning(store, tuning)
+    })
+    .unwrap();
     let calls = Arc::new(Mutex::new(Vec::new()));
     engine.attach_audio(Box::new(RecordingAudio {
         suspended: Arc::clone(&calls),

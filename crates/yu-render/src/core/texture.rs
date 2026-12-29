@@ -20,9 +20,9 @@ pub use store::TextureStore;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::Severity;
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 use yu_gfx::ImageTargetBase;
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 use yu_gfx::TextureRef;
 pub use yu_gfx::surface::Texture;
 use yu_vfs::LookupKey;
@@ -102,7 +102,7 @@ pub enum MovieSlot {
         detail: String,
     },
 }
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 fn live_asset_keys(frame: &yu_gfx::CompositorFrame) -> FxHashSet<&[u8]> {
     use yu_gfx::Op;
 
@@ -234,9 +234,9 @@ pub fn trim_bounds_of(tex: &Texture, mask: i64) -> Option<(u32, u32, u32, u32)> 
     }
     Some((left, top, left + new_w - 1, top + new_h - 1))
 }
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 pub(crate) type BaseTextureSpec<'a> = (&'a TextureRef, Option<[u8; 4]>, Option<(u32, u32)>);
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 pub(crate) fn select_base_texture<'a>(
     layer: Option<&'a yu_gfx::Layer>,
     fallback: Option<&'a TextureRef>,

@@ -25,14 +25,12 @@ pub use font::preferred_host_font_choice;
 pub use input::expire_input_pulses;
 pub use input::write_input_timeline;
 pub use options::AudioOut;
-pub use options::Backend;
 pub use options::EngineOptions;
 pub use options::FontChoice;
 use options::FrameDiagTotal;
 pub use options::FrameReport;
 pub use options::Lifecycle;
 pub use options::RenderedFrame;
-use options::Renderer;
 pub use options::connect_command_text;
 pub use options::text_paint;
 use yu_gfx::CompositorFrame;
@@ -40,6 +38,7 @@ use yu_gfx::GfxState;
 use yu_gfx::Viewport;
 use yu_model::input::InputTimeline;
 use yu_render::core::Surface;
+use yu_render::driver::FrameRenderer;
 use yu_save::SaveHost;
 use yu_sound::SoundState;
 use yu_vm::Vm;
@@ -73,7 +72,7 @@ pub struct Engine {
     pub(crate) movie_audio_silent_warned: bool,
     pub(crate) movie_clock: Option<(f64, u64, f64)>,
     pub(crate) clock: RealtimeClock,
-    pub(crate) renderer: Renderer,
+    pub(crate) renderer: Box<dyn FrameRenderer>,
     pub(crate) last_render_out: RenderOutputCache,
     pub(crate) prefetch_scripts: Vec<u32>,
     pub(crate) prefetch_scripts_scratch: Vec<u32>,

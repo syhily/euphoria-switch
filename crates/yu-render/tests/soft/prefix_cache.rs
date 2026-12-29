@@ -14,7 +14,7 @@ use yu_gfx::TextureRef;
 use yu_gfx::Viewport;
 use yu_render::core::RenderTuning;
 use yu_render::core::TextureStore;
-use yu_render::soft::SoftRenderer;
+use yu_test_support::soft::SoftRenderer;
 use yu_vfs::MemSource;
 
 fn make_renderer() -> SoftRenderer {

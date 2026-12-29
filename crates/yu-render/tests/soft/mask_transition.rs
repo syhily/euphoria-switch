@@ -1,11 +1,11 @@
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;
 use yu_render::core::Surface;
-use yu_render::soft::render::DrawImageStyle;
-use yu_render::soft::render::ImageRef;
-use yu_render::soft::render::TransitionMask;
-use yu_render::soft::render::draw_image;
 use yu_test_support::evidence;
+use yu_test_support::soft::render::DrawImageStyle;
+use yu_test_support::soft::render::ImageRef;
+use yu_test_support::soft::render::TransitionMask;
+use yu_test_support::soft::render::draw_image;
 
 #[test]
 fn mask_transition_tid_ta_matches_0474_compositor_vectors() {

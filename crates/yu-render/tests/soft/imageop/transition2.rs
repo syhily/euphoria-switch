@@ -1,8 +1,8 @@
-use yu_render::soft::imageop::Transition2Params;
-use yu_render::soft::imageop::transition2_into;
-use yu_render::soft::imageop::transition2_weight_table;
-use yu_render::soft::texture::Texture;
 use yu_test_support::evidence;
+use yu_test_support::soft::imageop::Transition2Params;
+use yu_test_support::soft::imageop::transition2_into;
+use yu_test_support::soft::imageop::transition2_weight_table;
+use yu_test_support::soft::texture::Texture;
 
 use crate::imageop::support::tex;
 use crate::support::solid;

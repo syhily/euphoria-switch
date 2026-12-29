@@ -18,7 +18,7 @@ impl TextureStore {
     pub fn has_alpha_channel(&self, key: &[u8]) -> bool {
         self.resident_assets.has_alpha_channel(key)
     }
-    #[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+    #[cfg(feature = "backend-wgpu")]
     pub(crate) fn resolved_alpha_channel(&mut self, key: &[u8]) -> bool {
         if self.resident_assets.has_alpha_channel(key) {
             return true;

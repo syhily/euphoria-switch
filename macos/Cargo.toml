@@ -27,7 +27,7 @@ test = false
 flate2 = "1"
 yu-engine = { path = "../crates/yu-engine" }
 yu-host = { path = "../crates/yu-host" }
-yu-render = { path = "../crates/yu-render", features = ["backend-wgpu", "backend-soft"] }
+yu-render = { path = "../crates/yu-render", features = ["backend-wgpu"] }
 yu-sound = { path = "../crates/yu-sound" }
 yu-format = { path = "../crates/yu-format" }
 yu-gfx = { path = "../crates/yu-gfx" }

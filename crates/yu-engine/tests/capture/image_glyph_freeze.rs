@@ -8,7 +8,7 @@ use yu_gfx::TextureRef;
 use yu_gfx::Viewport;
 use yu_model::event::VmEvent;
 use yu_model::value::Value;
-use yu_render::soft::TextureStore;
+use yu_test_support::soft::TextureStore;
 use yu_vfs::SharedMem;
 
 use crate::arg;
@@ -33,7 +33,7 @@ pub(super) fn frozen_image_glyph(
         None
     } else {
         let source = cold_glyph_source(b"glyph.png", pixels);
-        assert_eq!(source.0.borrow().soft.textures().decoded_count(), 0);
+        assert_eq!(source.0.borrow().textures().decoded_count(), 0);
         source.connect_glyph_loader(&mut gfx);
         Some(source)
     };
@@ -110,7 +110,7 @@ pub(super) fn frozen_image_glyph(
         )),
     );
     if let Some(source) = &cold {
-        assert_eq!(source.0.borrow().soft.textures().decoded_count(), 1);
+        assert_eq!(source.0.borrow().textures().decoded_count(), 1);
     }
     assert!(gfx.copies().is_empty() && gfx.images().is_empty());
     store.insert_rgba(b"glyph", 2, 2, OTHER.repeat(4));

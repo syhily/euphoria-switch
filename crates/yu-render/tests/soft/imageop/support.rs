@@ -1,4 +1,4 @@
-use yu_render::soft::texture::Texture;
+use yu_test_support::soft::texture::Texture;
 
 pub(super) fn tex(w: u32, h: u32, px: [u8; 4]) -> Texture {
     Texture {

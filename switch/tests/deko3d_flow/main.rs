@@ -1,4 +1,3 @@
-#![cfg(all(feature = "gpu", not(feature = "gpu-probe")))]
 #![allow(clippy::unwrap_used)]
 
 #[cfg(not(target_os = "horizon"))]

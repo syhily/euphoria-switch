@@ -68,6 +68,7 @@ impl Vm {
     pub fn set_fps(&mut self, fps: u32, skip: bool) {
         self.fps = fps;
         self.skip = skip;
+        self.fps_skip = skip;
     }
 
     pub(crate) fn frame(&self) -> u64 {

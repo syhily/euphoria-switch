@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use yu_gfx::CompositorFrame;
-use yu_render::soft::Surface;
-use yu_render::soft::TextureStore;
 use yu_test_support::repo_str;
+use yu_test_support::soft::Surface;
+use yu_test_support::soft::TextureStore;
 use yu_vfs::MemSource;
 
 use crate::screen_crop::patch_frame;

@@ -16,10 +16,10 @@ output. Require a working on-device exact draw and pixel comparison before integ
 
 The historical measurements and design notes below refer to `3d0ec2c6`. The new compositor uses six entry
 points and an additional storage buffer for tile prefixes. The shared [dispatch](../crates/yu-render/src/core/exact.rs)
-selects an independent-pixel pass or a sequence of stateful passes. The [Switch probe](BUILD.md#exact-gpu-probe)
-uses the same dispatch, uniforms and WGSL as the desktop compositor. The submitted hardware log ended with
-`PASS all exact kernels` for the direct deko3d probe. The integrated build now runs `WgpuRenderer` for gameplay;
-its separate [scene validation](BUILD.md#gpu-rendering-and-presentation) exercises the wgpu HAL on hardware.
+selects an independent-pixel pass or a sequence of stateful passes. The integrated Switch build now runs
+`WgpuRenderer` for gameplay (confirmed working on hardware); the standalone `gpu-probe` and `soft` build
+variants were removed once the unified renderer was verified on console. Historical [scene validation](BUILD.md#gpu-rendering-and-presentation)
+and probe notes below describe pre-integration baselines.
 The historical observations in the remaining sections describe the pre-integration baseline.
 
 | Entry | devkitPro uam code bytes | GPRs | Scratch bytes/warp |
@@ -181,11 +181,12 @@ at least 6,656 B/warp and check effective allocation.
 
 ```bash
 cargo test --locked -p yu-render --features backend-wgpu --test shader_manifest
-YU_REQUIRE_GPU=1 cargo test -p yu-render --features backend-wgpu,backend-soft --test wgpu --locked -- --test-threads=4
+YU_REQUIRE_GPU=1 cargo test -p yu-render --features backend-wgpu --test wgpu --locked -- --test-threads=4
 ```
 
-The manifest test and all 40 GPU suite tests passed on an AMD Radeon Pro Vega 56 (Metal). Both features matter:
-[the differential test](../crates/yu-render/tests/wgpu/exact_composite_test.rs#L1-L200) requires both. It compares
+The manifest test and all 40 GPU suite tests passed on an AMD Radeon Pro Vega 56 (Metal). The reference `SoftRenderer`
+now lives in `yu-test-support` (`yu_test_support::soft`); [the differential test](../crates/yu-render/tests/wgpu/exact_composite_test.rs#L1-L200)
+uses that test oracle (`backend-wgpu` plus dev-dependencies). It compares
 all RGBA bytes for 19 modes x 6 alpha levels x 2 pixel-alpha settings. A temporary replay of the same seeded
 97 x 53 frames with `exact_compute`, `text_gpu` and `pipeline_prewarm` off counted each case's maximum absolute
 RGB channel difference against soft rendering:

@@ -154,18 +154,26 @@ version 1):
   (`@0x512`/`@0x50b`) on the enabled slot named `button_name` so `SYSTEM` (`es.BT.GOSUB.EXEC`) runs `.ON` on
   its own GOSUB frame (not `call_task_at_label`); `false` if missing/unselectable or write fails.
 - `yu-engine` and `yu-host` expose feature `wgpu-backend` (enabled by default; enables
-  `yu-render/backend-wgpu`, `Engine::wgpu_renderer[_mut]`, `EngineOptions::gpu_context`, `Backend::Wgpu`).
-  Switch enables the backend via its default `gpu` feature. `--no-default-features` selects CPU composition.
+  `yu-render/backend-wgpu`, `Engine::wgpu_renderer[_mut]` and `EngineOptions::gpu_context`). Switch enables
+  `wgpu-backend` and `yu-render/backend-wgpu` unconditionally and has no Cargo features. `yu-render` has only the
+  `backend-wgpu` GPU backend feature (plus `shader-compiler` and the dev-test `test-support` feature); its
+  `backend-soft` feature was removed.
   `WgpuRenderer` is constructed only from an existing `GpuContext` via
   `new_with_context[_and_tuning]` (`GpuBackend` and `new_with_options*` constructors were removed).
 - `yu_host::create_engine(data_root, save_root)` and
   `yu_host::create_engine_configured(data_root, save_root, local_time, &EngineFactoryConfig)` build a
-  `Project` engine; `EngineFactoryConfig::prefer_cpu` forces `Backend::Soft`. With `wgpu-backend` and
-  `EngineFactoryConfig::gpu_context` supplied, the Switch GPU path selects `Backend::Wgpu` and keeps exact
-  composition enabled. Desktop hosts share `EmbeddedEngineSpec` (overlay `assets`, decoded
+  `Project` engine backed by `WgpuRenderer` (`EngineFactoryConfig::gpu_context` required when `wgpu-backend`
+  is enabled; `prefer_cpu`, `Backend` and `EngineOptions.backend` have been removed). Switch keeps exact
+  composition enabled with CPU-rasterized text. Desktop hosts share `EmbeddedEngineSpec` (overlay `assets`, decoded
   `fonts`, `subtitles`, `yusub`, `RenderTuning` knobs) and `yu_host::create::decompress_z`; startup mounts
   are shared via `Project::shared_mount()` (`Arc<Mount>`), and auxiliary `TextureStore`s disable prefetch
-  threads. Prefix checkpoint reuse in `SoftRenderer` is always enabled (`set_prefix_cache_enabled` removed).
+  threads. Engines run through the `yu_render::driver::FrameRenderer` trait (implemented by `WgpuRenderer`);
+  `Engine::with_renderer(project, opts, make)` injects a renderer from a `TextureStore` factory. The CPU
+  `SoftRenderer` implementation and its `imageop`/`imagefilters` helpers live only in the test-only crate
+  `yu-test-support` (`yu_test_support::soft`, used via `dev-dependencies`) as the reverse-reference compositor
+  oracle and implement `FrameRenderer` for `Engine::with_renderer`; `yu-render` has no `backend-soft` feature or
+  `soft` module. `yu-render`'s `test-support` feature (`test_support` wrappers) exposes only the internal helpers
+  needed by that reference oracle and implies `backend-wgpu`.
 - `pointer_hand`/`pointer_hand_for` (`yu_host::cursor`): hand if `input_settings().cursor == 11`, or `== 0`
   and `pointer_is_hand` finds a visible `.BTN.` layer containing the cursor (`rect_contains`); else arrow.
   Hit testing uses `engine.cursor()`.
@@ -204,34 +212,31 @@ version 1):
   `Shared::drop` waits for queue idle and drops retained recordings before destroying device blocks. `scene::ScenePresenter`
   presents `WgpuRenderer::screen_target()` through `WindowPresenter::present_with_overlay` (premultiplied RGBA overlay).
   `present` returns `false` on acquire timeout/occlusion without clearing the dirty flag, so the next `present` call
-  retries. `scene::verify_compositor` compares six pre-presentation readbacks with CPU row streams. Full wgpu rendering
-  on Switch hardware is not yet verified by a device run; on-device verification completed so far covers the native
-  offscreen exact-kernel probe (`gpu-probe`), not `WgpuRenderer` through this HAL.
-- Horizon `DkPresenter` (software and native probe builds): `new((scene_w, scene_h))` creates deko3d device/
-  graphics queue, embedded DKSH shaders, linear sampler, default-`nwindow` swapchain, and `FRAME_SLOTS` (3)
-  slots of `(cmd buf, scene texture, staging memblock, fence)`. `present(surface, cursor: Option<CursorArgs>,
-  scene_changed: bool) -> Result<bool, String>` → `Ok(true)` if drawn/presented, `Ok(false)` if window size,
-  scene viewport, upload epoch, and cursor overlay are unchanged; rebuilds swapchain on `window_size()`
-  change and scene textures on `surface` size change. `app::run` calls `present` every tick (not gated on
-  frame report fields) so pointer movement presents.
+  retries. `scene::verify_compositor` compares six pre-presentation readbacks with CPU row streams. The integrated
+  Switch `WgpuRenderer` + deko3d HAL build has run on Switch hardware (verified via `gpu-scene.log` self-check and
+  gameplay); the earlier standalone `DkPresenter`/`gpu-probe`/software build paths have been removed.
 - Cursor (`cursor_baked` re-exports `OUT_DIR/pointer_meta.rs` `ARROW_SRC_W`/`ARROW_SRC_H`/`ARROW_ROW_BYTES`/
-  `ARROW_HOTSPOT_X`/`ARROW_HOTSPOT_Y` and `HAND_*`):
+  `ARROW_HOTSPOT_X`/`ARROW_HOTSPOT_Y` and `HAND_*`; `dk_present::CursorArgs { kind, x: f32, y: f32 }` carries
+  logical coordinates):
   - `SWITCH_ARROW_BASE_HEIGHT = 44.0`, `SWITCH_HAND_BASE_HEIGHT = 48.0`; `pointer_height(output_height,
-    base_height)` scales by `output_height / 720` clamped to `[20.0, 56.0]`. `overlay_viewport` →
-    `yu_host::viewport::pointer_rect` (`origin - hotspot * scale`, sprite rect unclamped); `DkPresenter`
-    clips with `DkScissor`.
+    base_height)` scales by `output_height / 720` clamped to `[20.0, 56.0]`. `overlay_viewport` and
+    `overlay_viewport_subpixel` use the `fit_viewport` letterbox origin (`origin - hotspot * scale`, origin
+    clamped to `0..=output-1`, sprite rect unclamped) and agree for integer cursor positions.
 - `display_flow::DisplayFlow` (`new(width, height)` centers pointer):
   - `apply_snapshot(snapshot, screen, engine)` applies `InputSnapshot` against `engine.viewport()` and the
     `(width, height)` letterbox; `snapshot.quit` sets `quit_requested()`. On `suspended`: sets `suspended`,
     releases pointer/button controls, dispatches nothing.
-  - `gamepad::axis_events`: all four stick axes deadzone `|raw| < 8000` to `0.0` else `raw/32768.0` (neg) or
+  - `gamepad::axis_events`: per-axis noise floor `|raw| < 900` → `0.0` else `raw/32768.0` (neg) or
     `raw/32767.0` (non-neg); kind `5` = left `x`, kind `6` = left `-y`, kind `7` = right `-y` (scroll), kind
     `8` = right `x` (`dispatch` handles `5..=7` via `apply_axis_event` into `pointer_stick`/`scroll_y`, and
     stores kind `8` directly in `stick_x`).
-  - Pointer motion (`yu_host::input::PointerMotion` stepped with measured `dt`, capped at `0.05` s):
-    release/reversal resets `held`; `t = (held + dt*0.5 - 0.10) / 0.35` smoothstep ramps from
-    `min(900*c^3, 96 px/s)` to `POINTER_MAX_SPEED` (`1200 px/s`) over ~0.45 s; `advance_pointer_axis` keeps
-    subpixel remainders and clamps to `0..=width-1`/`0..=height-1`.
+  - Pointer motion (`pointer::StickPointer` stepped with measured `dt` capped to `0..=0.05` s): 2D radial
+    hysteresis (`ENTER_DEADZONE = 0.14`, `RELEASE_DEADZONE = 0.09`), non-finite stick resets to inactive;
+    `t = (|s| - 0.09)/(0.95 - 0.09)` clamped to `[0, 1]`, speed `36 + 1314*(0.25*t + 0.75*t²)` px/s
+    (`MAX_SPEED = 1350`, `OUTER_SATURATION = 0.95`); no time-based ramp. `advance_pointer_axis` keeps
+    subpixel remainders for the integer engine cursor; `DisplayFlow::cursor_overlay_position() -> (f32, f32)`
+    returns `integer + remainder` for drawing. `app_flow::next_frame_delay(work_elapsed, frame_interval)`
+    returns `frame_interval.saturating_sub(work_elapsed)` (`FRAME_INTERVAL` ≈ 16.67 ms).
 - Host-testable Horizon modules: `horizon::{focus,pad,touch,swkbd,swkbd_abi}` compile on non-Horizon; libnx FFI
   (`FocusMonitor`, `LibnxPadIo`, `LibnxTouchIo`, `LibnxSwkbdApi`, `show_text_keyboard`, `InputDevices::new`,
   `horizon/*/platform.rs`) is `#[cfg(target_os = "horizon")]`.

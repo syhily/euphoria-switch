@@ -32,15 +32,15 @@ impl TestRig {
         let save_root = root.join(format!("target/switch-input-e2e-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&save_root);
         std::fs::create_dir_all(&save_root).unwrap();
-        let engine = yu_host::create_engine_configured(
-            &game,
-            &save_root,
-            yu_engine::host_clock::local_now(),
-            &yu_host::EngineFactoryConfig {
-                prefer_cpu: true,
-                ..Default::default()
-            },
-        )
+        let options = yu_engine::engine::EngineOptions {
+            save_root: Some(save_root.clone()),
+            ..Default::default()
+        };
+        let tuning = options.tuning;
+        let project = yu_engine::project::Project::discover(&game, None).unwrap();
+        let engine = yu_engine::engine::Engine::with_renderer(project, options, move |store| {
+            yu_test_support::soft::SoftRenderer::new_with_tuning(store, tuning)
+        })
         .unwrap();
         let (tx, rx) = std::sync::mpsc::channel::<u64>();
         struct ChanPadIo(std::sync::mpsc::Receiver<u64>, u64);

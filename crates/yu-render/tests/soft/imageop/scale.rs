@@ -1,5 +1,5 @@
 use yu_render::core::scale_region;
-use yu_render::soft::texture::Texture;
+use yu_test_support::soft::texture::Texture;
 
 #[test]
 fn nearest_maps_with_integer_division() {

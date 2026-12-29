@@ -13,7 +13,7 @@ use yu_gfx::TextureRef;
 use yu_gfx::Viewport;
 use yu_render::core::RenderTuning;
 use yu_render::core::TextureStore;
-use yu_render::soft::render::SoftRenderer;
+use yu_test_support::soft::render::SoftRenderer;
 use yu_vfs::MemSource;
 
 #[test]

@@ -1,0 +1,156 @@
+mod copy;
+mod draw;
+mod image_op;
+mod lifecycle;
+mod sample;
+mod text;
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+pub use draw::DirectNormalDraw;
+pub use draw::DrawImageStyle;
+pub use draw::FlipMode;
+pub use draw::Snapshot;
+pub use draw::draw_direct_normal;
+pub use draw::draw_image;
+pub use image_op::ImageRef;
+pub use image_op::TransitionMask;
+use lifecycle::RenderState;
+pub use lifecycle::SoftRenderer;
+pub use lifecycle::frame_has_drawable_output;
+pub use sample::sample;
+use yu_gfx::CompositorFrame;
+use yu_gfx::CopyId;
+use yu_gfx::Layer;
+use yu_gfx::LayerId;
+use yu_gfx::TextureRef;
+use yu_render::core::RenderReport;
+use yu_render::core::SOLID_BLACK_PX;
+use yu_render::core::SOLID_EMPTY;
+use yu_render::core::Surface;
+use yu_render::core::test_support::op_kind;
+use yu_render::core::test_support::op_target;
+use yu_render::core::test_support::status_reason;
+use yu_render::core::test_support::texture_target_bytes;
+
+use crate::soft::texture::Texture;
+use crate::soft::texture::TextureStore;
+
+#[derive(Clone, Debug)]
+pub struct RenderOutput {
+    pub surface: Arc<Surface>,
+    pub report: RenderReport,
+}
+
+impl std::ops::Deref for Snapshot {
+    type Target = Surface;
+    fn deref(&self) -> &Surface {
+        self.resolve()
+    }
+}
+
+pub(crate) type Snapshots = BTreeMap<CopyId, Snapshot>;
+
+fn solid_fill_texture(layer: Option<&Layer>) -> Texture {
+    solid_fill_texture_with(
+        layer.and_then(|layer| layer.fill),
+        layer
+            .and_then(|layer| layer.image_size())
+            .map(|size| (size.width, size.height)),
+    )
+}
+
+fn solid_fill_texture_with(fill: Option<[u8; 4]>, size: Option<(u32, u32)>) -> Texture {
+    let px = fill.unwrap_or(SOLID_EMPTY);
+    match size {
+        Some((width, height)) if width > 0 && height > 0 => Texture {
+            width,
+            height,
+            rgba: px.repeat((width as usize) * (height as usize)),
+        },
+        _ => Texture {
+            width: 1,
+            height: 1,
+            rgba: px.to_vec(),
+        },
+    }
+}
+
+pub(crate) enum SharedSourceImage {
+    Texture(std::rc::Rc<Texture>),
+    Surface(Arc<Surface>),
+}
+
+impl SharedSourceImage {
+    pub(crate) fn image(&self) -> ImageRef<'_> {
+        match self {
+            Self::Texture(t) => ImageRef::from_texture(t),
+            Self::Surface(s) => ImageRef::from_surface(s),
+        }
+    }
+}
+
+pub(super) fn resolve_source_with_override<'a>(
+    textures: &'a mut TextureStore,
+    snapshots: &'a Snapshots,
+    st: &'a RenderState,
+    layer: Option<&LayerId>,
+    fill: Option<[u8; 4]>,
+    texture: &'a TextureRef,
+) -> Result<SharedSourceImage, String> {
+    if let Some(id) = layer
+        && let Some(owned) = st.texture_overrides.get(id)
+    {
+        return Ok(SharedSourceImage::Texture(std::rc::Rc::clone(owned)));
+    }
+    resolve_source(textures, snapshots, st, fill, texture)
+}
+
+fn resolve_source(
+    textures: &mut TextureStore,
+    snapshots: &Snapshots,
+    st: &RenderState,
+    fill: Option<[u8; 4]>,
+    texture: &TextureRef,
+) -> Result<SharedSourceImage, String> {
+    match texture {
+        TextureRef::Asset(key) => textures
+            .resolve_shared(key)
+            .map(SharedSourceImage::Texture)
+            .map_err(|diag| diag.code.to_string()),
+        TextureRef::Movie { asset, frame } => textures
+            .resolve_movie_shared(asset, *frame)
+            .map(SharedSourceImage::Texture)
+            .map_err(|diag| diag.code.to_string()),
+        TextureRef::SolidBlack1x1 => Ok(SharedSourceImage::Texture(std::rc::Rc::new(Texture {
+            width: 1,
+            height: 1,
+            rgba: fill.unwrap_or(SOLID_BLACK_PX).to_vec(),
+        }))),
+        TextureRef::Snapshot(copy_id) => snapshots
+            .get(copy_id)
+            .map(|surface| SharedSourceImage::Surface(Arc::clone(surface.resolve())))
+            .ok_or_else(|| "snapshot.unsupported".to_string()),
+        TextureRef::Offscreen(id) => st
+            .offscreens
+            .get(id)
+            .map(|surface| SharedSourceImage::Surface(Arc::clone(surface)))
+            .ok_or_else(|| "offscreen.missing".to_string()),
+        TextureRef::None => Err("texture.none".to_string()),
+    }
+}
+
+fn group_surface_size(frame: &CompositorFrame, id: &LayerId) -> (u32, u32) {
+    frame
+        .layers
+        .iter()
+        .find(|layer| &layer.id == id)
+        .and_then(|layer| layer.group_size())
+        .map_or((0, 0), |size| (size.width, size.height))
+}
+
+fn scaled_dims(layer: &Layer, width: u32, height: u32) -> (f64, f64) {
+    let (sx, sy) = layer.affine_scale();
+    (f64::from(width) * sx, f64::from(height) * sy)
+}

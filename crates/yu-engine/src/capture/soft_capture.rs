@@ -7,10 +7,9 @@ use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 use yu_gfx::GfxState;
 use yu_gfx::Op;
-use yu_render::soft::SoftRenderer;
-use yu_render::soft::Surface;
-use yu_render::soft::Texture;
-use yu_render::soft::TextureStore;
+use yu_render::core::Surface;
+use yu_render::core::Texture;
+use yu_render::core::TextureStore;
 use yu_vfs::SharedMem;
 
 use crate::capture::MirrorPixels;
@@ -18,7 +17,7 @@ use crate::capture::TextureRef;
 use crate::capture::crop_mirror_region;
 
 pub struct GfxCapture {
-    pub soft: SoftRenderer,
+    pub(crate) textures: TextureStore,
     pub(crate) last_screen: Option<Arc<Surface>>,
     pub(crate) overlay: SharedMem,
     pub(crate) seen: BTreeSet<CopyId>,
@@ -32,7 +31,7 @@ pub struct GfxCapture {
 impl GfxCapture {
     pub fn new(textures: TextureStore, overlay: SharedMem) -> Self {
         Self {
-            soft: SoftRenderer::new(textures),
+            textures,
             last_screen: None,
             overlay,
             seen: BTreeSet::new(),
@@ -95,8 +94,6 @@ impl GfxCapture {
         self.wanted.retain(|id| live.contains(id));
     }
 
-    #[cfg(feature = "wgpu-backend")]
-    #[cfg(feature = "wgpu-backend")]
     pub(crate) fn insert_mirror(&mut self, id: CopyId, width: u32, height: u32, rgba: Vec<u8>) {
         self.wanted.remove(&id);
         self.pixels
@@ -110,6 +107,14 @@ impl GfxCapture {
 }
 
 impl GfxCapture {
+    pub fn textures(&self) -> &TextureStore {
+        &self.textures
+    }
+
+    pub fn textures_mut(&mut self) -> &mut TextureStore {
+        &mut self.textures
+    }
+
     pub fn set_source(&mut self, source: Box<dyn yu_render::core::SnapshotSource>) {
         self.source = Some(source);
     }
@@ -176,14 +181,12 @@ impl GfxCapture {
                     current = *prev;
                 }
                 TextureRef::Asset(key) => {
-                    base = Some(MirrorPixels::Texture(
-                        self.soft.textures_mut().resolve_shared(key).ok()?,
-                    ));
+                    base = Some(MirrorPixels::Texture(self.textures.resolve_shared(key).ok()?));
                     break;
                 }
                 TextureRef::Movie { asset, frame } => {
                     base = Some(MirrorPixels::Texture(
-                        self.soft.textures_mut().resolve_movie_shared(asset, *frame).ok()?,
+                        self.textures.resolve_movie_shared(asset, *frame).ok()?,
                     ));
                     break;
                 }

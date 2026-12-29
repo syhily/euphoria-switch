@@ -1,11 +1,11 @@
-use yu_render::soft::imageop::Transition2Params;
-use yu_render::soft::imageop::blend_transition;
-use yu_render::soft::imageop::transition_pixel;
-use yu_render::soft::imageop::transition2_into;
-use yu_render::soft::imageop::transition2_pixel;
-use yu_render::soft::imageop::transition2_weight_table;
-use yu_render::soft::texture::Texture;
 use yu_test_support::repo_str;
+use yu_test_support::soft::imageop::Transition2Params;
+use yu_test_support::soft::imageop::blend_transition;
+use yu_test_support::soft::imageop::transition_pixel;
+use yu_test_support::soft::imageop::transition2_into;
+use yu_test_support::soft::imageop::transition2_pixel;
+use yu_test_support::soft::imageop::transition2_weight_table;
+use yu_test_support::soft::texture::Texture;
 
 use crate::imageop::support::solid;
 use crate::imageop::support::tex;

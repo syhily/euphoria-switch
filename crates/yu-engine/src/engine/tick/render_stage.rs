@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use yu_gfx::TextureRef;
-use yu_render::soft::frame_has_drawable_output;
+use yu_render::core::frame_has_drawable_output;
 
 use crate::Failure;
 use crate::engine::Engine;
@@ -80,9 +80,13 @@ impl Engine {
         }
         let render_started = Instant::now();
         let (surface, report, rendered_now) = if will_render {
-            let (surface, report) = self.renderer.render(&frame)?;
-            self.last_render_out = Some((Arc::clone(&surface), Arc::clone(&report)));
-            (surface, report, true)
+            let out = self
+                .renderer
+                .render(&frame)
+                .map_err(|d| Failure::runtime(format!("render failed: {d}")))?;
+            let report = Arc::new(out.report);
+            self.last_render_out = Some((Arc::clone(&out.surface), Arc::clone(&report)));
+            (out.surface, report, true)
         } else {
             self.last_render_out
                 .as_ref()
@@ -90,14 +94,9 @@ impl Engine {
                 .ok_or_else(|| Failure::runtime("no cached render output"))?
         };
         if let Some(state) = &self.state {
-            #[cfg(feature = "wgpu-backend")]
-            if rendered_now && matches!(self.renderer, crate::engine::Renderer::Wgpu(_)) {
+            if rendered_now && self.renderer.as_wgpu().is_some() {
                 state.borrow().commit_baked(&report.failed_targets);
             } else if !skip_frame {
-                state.borrow().discard_baked();
-            }
-            #[cfg(not(feature = "wgpu-backend"))]
-            if !skip_frame {
                 state.borrow().discard_baked();
             }
         }

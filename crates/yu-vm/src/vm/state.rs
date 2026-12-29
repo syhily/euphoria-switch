@@ -51,6 +51,7 @@ pub struct Vm {
     pub(super) frame_ms: u32,
     pub(super) fps: u32,
     pub(super) skip: bool,
+    pub(super) fps_skip: bool,
     pub(super) sys_count: u16,
     pub(super) text_total: i64,
     pub(super) screen: (u32, u32),

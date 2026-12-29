@@ -11,7 +11,7 @@ pub struct SkippedOp {
     pub count: u32,
 }
 
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 pub(crate) fn code_diag(code: &'static str) -> Diag {
     Diag::recoverable(code, yu_diag::Boundary::Domain)
 }
@@ -21,19 +21,19 @@ pub(crate) fn detail_diag(code: &'static str, detail: impl Into<String>) -> Diag
     Diag::recoverable(code, yu_diag::Boundary::Domain).with_detail(detail)
 }
 
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 pub(crate) struct SkipReason {
     pub(crate) code: String,
     pub(crate) detail: String,
     pub(crate) diag: Option<Diag>,
 }
 
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 pub(crate) trait IntoSkip {
     fn into_skip(self) -> SkipReason;
 }
 
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 impl IntoSkip for Diag {
     fn into_skip(self) -> SkipReason {
         SkipReason {
@@ -44,7 +44,7 @@ impl IntoSkip for Diag {
     }
 }
 
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 impl IntoSkip for &Diag {
     fn into_skip(self) -> SkipReason {
         SkipReason {
@@ -55,7 +55,7 @@ impl IntoSkip for &Diag {
     }
 }
 
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 impl IntoSkip for &str {
     fn into_skip(self) -> SkipReason {
         SkipReason {
@@ -66,7 +66,7 @@ impl IntoSkip for &str {
     }
 }
 
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 impl IntoSkip for String {
     fn into_skip(self) -> SkipReason {
         SkipReason {
@@ -142,7 +142,7 @@ pub struct RenderReport {
     pub color_space: &'static str,
 }
 
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 pub(crate) fn status_reason(op: &yu_gfx::Op) -> Option<&'static str> {
     match op.status() {
         yu_gfx::OpStatus::Executable => None,
@@ -150,7 +150,7 @@ pub(crate) fn status_reason(op: &yu_gfx::Op) -> Option<&'static str> {
     }
 }
 
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 pub(crate) fn op_kind(op: &yu_gfx::Op) -> &'static str {
     match op {
         yu_gfx::Op::Layer(_) => "layer",
@@ -162,7 +162,7 @@ pub(crate) fn op_kind(op: &yu_gfx::Op) -> &'static str {
     }
 }
 
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 pub(crate) fn op_target(op: &yu_gfx::Op) -> String {
     match op {
         yu_gfx::Op::Layer(layer) => layer.id.display(),
@@ -174,7 +174,7 @@ pub(crate) fn op_target(op: &yu_gfx::Op) -> String {
     }
 }
 
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 pub(crate) fn texture_target_bytes(op: &yu_gfx::Op) -> Option<&[u8]> {
     match op {
         yu_gfx::Op::Copy(copy) => Some(copy.dest.as_bytes()),

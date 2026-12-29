@@ -1,8 +1,9 @@
 # Assessment: Removing `std` and Building a Runtime on libnx / aarch64-switch-rs
 
-Assessment date: 2026-12-16, refreshed 2026-12-24. The scope and estimates below cover the Switch
-`--no-default-features` software variant. The default GPU build additionally requires wgpu, Naga, pollster,
-`yu-shader`, and the `switch/src/deko3d/` HAL. See [BUILD.md](BUILD.md#gpu-rendering-and-presentation).
+Assessment date: 2026-12-16, refreshed 2026-12-24. Scope and estimates below used the then-existing Switch
+software variant as baseline (that variant and `DkPresenter` were removed on 2026-12-29 once unified GPU
+rendering was verified on hardware). Current Switch builds only the GPU path with wgpu, Naga, pollster,
+`yu-shader`, `WindowPresenter` and the `switch/src/deko3d/` HAL. See [BUILD.md](BUILD.md#gpu-rendering-and-presentation).
 
 ## 1. Conclusion
 
@@ -20,7 +21,7 @@ PoC (§4) before touching production crates.
 
 ## 2. Software baseline and `std` footprint
 
-The software-only Switch variant used for this estimate:
+The historical software-only Switch variant used for this estimate (no longer a build target):
 
 - Custom target `switch/aarch64-nintendo-switch-newlib.json` linked against devkitA64 newlib, libnx, deko3d,
   and zlib; `nightly-2026-11-25` with `-Zbuild-std=std,panic_abort` and `syhily/rust-libc` branch `switch`.
@@ -54,7 +55,7 @@ Third-party `std` dependencies on Switch (`switch/` runtime graph only):
 
 | Dependency | Where used | `no_std` status / work required |
 | --- | --- | --- |
-| `image` 0.25 (`bmp`,`gif`,`jpeg`,`webp`, no default features) and `rusty_png` 0.3 | Image decoding in `yu-render` (`switch/build.rs` also uses `rusty_png` as a host build-dep, which can keep `std`) | Uses `std`. Medium–large: pure-Rust `no_std` decoders or FFI boundary. The software variant excludes `wgpu`/`naga`/`pollster` (`backend-wgpu` off). |
+| `image` 0.25 (`bmp`,`gif`,`jpeg`,`webp`, no default features) and `rusty_png` 0.3 | Image decoding in `yu-render` (`switch/build.rs` also uses `rusty_png` as a host build-dep, which can keep `std`) | Uses `std`. Medium–large: pure-Rust `no_std` decoders or FFI boundary. Current Switch GPU builds also link `wgpu`/`naga`/`pollster`. |
 | `freetype-rs` 0.38 + C FreeType, `fontdb` 0.24 (`std`,`fs`), `ttf-parser` 0.25 (`std`) | Font loading/rasterization in `yu-font` | `fontdb` uses `std`/`fs` (replace with `no_std` `ttf-parser` index — `ttf-parser` already a dep); FreeType is C (keep via FFI or pure-Rust rasterizer). Medium–large. |
 | `hound` 3, `lewton` 0.10, `opus-pure` 0.2.5 (`default-features = false`) | WAV / Vorbis / Opus in `yu-sound` | Use `std::io`. Medium: hand-write WAV; fork/replace Vorbis/Opus. |
 | `southstar-codecs` (`1.0.5` manifest, `default-features = false`; PLM video in `yu-engine/src/movie/plm*.rs`) | PLM video decoding | Check locked features (`std` use in locked version); fork or FFI boundary. Medium. |
@@ -78,7 +79,7 @@ Gaps for this engine:
 
 | Gap | Impact | Detail |
 | --- | --- | --- |
-| No deko3d integration | Highest risk | `nx::gpu` is a CPU canvas, not deko3d command queues/pipelines/shader resources. Current Switch presenter (`DkPresenter`) calls deko3d directly, which links libnx/newlib — must bridge or port presentation onto `nx` nv/vi. |
+| No deko3d integration | Highest risk | `nx::gpu` is a CPU canvas, not deko3d command queues/pipelines/shader resources. Switch rendering uses `libdeko3d.a` via the wgpu HAL (`switch/src/deko3d/`), which links libnx/newlib — must bridge or port presentation onto `nx` nv/vi. |
 | Unproven libnx/newlib coexistence | High | `nx` has its own `rrt0`, service state, allocator, and threads; deko3d and C libraries sit on libnx/newlib. Startup/service/symbol conflicts need a PoC. |
 | Low-level audio IPC only | Medium–high | `nx::service::audio` exposes raw `IAudioOut` calls (`append_buffer`, `get_released_buffers`, `register_buffer_event`) with no queue wrapper or event-wait loop like `switch/src/audio/queue.rs`. |
 | Filesystem API is not `std::fs` | Medium | No `Path`/`PathBuf` or `std::io::{Read, Seek}`; `yu-engine`/`yu-vfs`/`yu-save` file call sites must move to a custom FS trait. |
@@ -115,7 +116,7 @@ Gaps for this engine:
 | Estimated effort | ~0 | 10–18 person-weeks | 8–14 person-weeks |
 | Removes `libc` crate patch | No | Yes | Yes |
 | Removes C newlib dependency | No | Yes | No |
-| Reuses current Soft + deko3d presenter and libnx `audout`/FreeType | Yes | Requires bridging/porting libnx pieces | Yes (via FFI) |
+| Reuses current `std` runtime, deko3d HAL and libnx `audout`/FreeType | Yes | Requires bridging/porting libnx pieces | Yes (via FFI) |
 | Platform API maturity | High | Low–medium (`nx` 0.6.0 gaps) | High (mature C SDK) |
 | Recommendation | **Default** | Only for explicit pure-Rust investment | First choice if `no_std` is mandatory |
 
@@ -147,7 +148,7 @@ Gaps for this engine:
      traits (GPU builds also need the wgpu runtime and deko3d HAL).
    - Replace Switch entry (`switch/src/main.rs`), panic/exception reporting (`switch/src/lib.rs`,
      `horizon/exception.rs`), `audout` audio wiring (`switch/src/audio/`), input/display (`display.rs`,
-     `display_flow.rs`, `horizon/pad.rs`/`touch.rs`), and `dk_present` memblock/queue glue with `no_std`
+     `display_flow.rs`, `horizon/pad.rs`/`touch.rs`), and the `switch/src/deko3d/` HAL with `no_std`
      equivalents; adapt `crates/yu-save/src/horizon.rs`.
    - Verify ELF→NSO/NSP, RomFS, NPDM permissions, and system SaveData mount match current output.
 5. **Phase 4 — integration and regression (2–4 weeks)**

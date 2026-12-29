@@ -4,7 +4,6 @@ pub mod app_flow;
 pub mod audio;
 pub mod cursor_baked;
 pub mod cursor_overlay;
-#[cfg(all(feature = "gpu", not(feature = "gpu-probe")))]
 pub mod deko3d;
 pub mod dialogs;
 #[cfg(target_os = "horizon")]
@@ -15,7 +14,7 @@ pub mod gamepad;
 pub mod horizon;
 pub mod input;
 pub mod logger;
-#[cfg(all(feature = "gpu", not(feature = "gpu-probe")))]
+pub mod pointer;
 pub mod scene;
 pub mod viewport;
 

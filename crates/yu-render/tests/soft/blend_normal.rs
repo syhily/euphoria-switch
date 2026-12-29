@@ -3,13 +3,13 @@ use yu_gfx::FilterMode;
 use yu_gfx::surface::composite::blend_pixel;
 use yu_gfx::surface::kernels::RowKernel;
 use yu_render::core::Surface;
-use yu_render::soft::render::DirectNormalDraw;
-use yu_render::soft::render::DrawImageStyle;
-use yu_render::soft::render::ImageRef;
-use yu_render::soft::render::draw_direct_normal;
-use yu_render::soft::render::draw_image;
 use yu_test_support::evidence;
 use yu_test_support::repo_str;
+use yu_test_support::soft::render::DirectNormalDraw;
+use yu_test_support::soft::render::DrawImageStyle;
+use yu_test_support::soft::render::ImageRef;
+use yu_test_support::soft::render::draw_direct_normal;
+use yu_test_support::soft::render::draw_image;
 
 #[test]
 fn blend_normal_uses_source_alpha_squared_for_alpha_channel() {
@@ -41,7 +41,7 @@ fn direct_normal_matches_row_kernel() {
                         pixel_alpha,
                         clip: (0, 0, 1, 1),
                     },
-                    yu_render::soft::render::FlipMode::None,
+                    yu_test_support::soft::render::FlipMode::None,
                 );
                 let mut kernel = RowKernel::new(BlendMode::Normal, layer_a, pixel_alpha, 0, 1);
                 assert_eq!(surface.rgba, kernel.blend(dst, src), "A={layer_a}");

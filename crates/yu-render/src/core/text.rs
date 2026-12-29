@@ -143,7 +143,7 @@ pub struct ComposedLayer {
     pub prev_hash: Option<u64>,
 }
 
-#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+#[cfg(feature = "backend-wgpu")]
 pub(crate) fn text_images_for_draws(
     textures: &mut crate::core::TextureStore,
     draws: &[&yu_gfx::TextDraw],

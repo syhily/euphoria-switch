@@ -5,7 +5,6 @@ use yu_render::wgpu::WgpuRenderer;
 use crate::engine::Engine;
 use crate::engine::FrameReport;
 #[cfg(feature = "wgpu-backend")]
-use crate::engine::Renderer;
 use crate::project::Project;
 
 impl Engine {
@@ -19,18 +18,12 @@ impl Engine {
 
     #[cfg(feature = "wgpu-backend")]
     pub fn wgpu_renderer(&self) -> Option<&WgpuRenderer> {
-        match &self.renderer {
-            Renderer::Wgpu(renderer) => Some(renderer),
-            Renderer::Soft(_) => None,
-        }
+        self.renderer.as_wgpu()
     }
 
     #[cfg(feature = "wgpu-backend")]
     pub fn wgpu_renderer_mut(&mut self) -> Option<&mut WgpuRenderer> {
-        match &mut self.renderer {
-            Renderer::Wgpu(renderer) => Some(renderer),
-            Renderer::Soft(_) => None,
-        }
+        self.renderer.as_wgpu_mut()
     }
 
     pub fn project(&self) -> &Project {

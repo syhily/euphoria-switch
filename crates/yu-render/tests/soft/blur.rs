@@ -1,18 +1,18 @@
 use yu_gfx::surface::merge::apply_merge_at_layers;
-use yu_render::soft::imagefilters::RasterAxis;
-use yu_render::soft::imagefilters::apply_akarusa;
-use yu_render::soft::imagefilters::apply_bitwise;
-use yu_render::soft::imagefilters::apply_bitwise_at;
-use yu_render::soft::imagefilters::apply_blur;
-use yu_render::soft::imagefilters::apply_blur_alpha_mask;
-use yu_render::soft::imagefilters::apply_blur_h;
-use yu_render::soft::imagefilters::apply_diffusion;
-use yu_render::soft::imagefilters::apply_merge;
-use yu_render::soft::imagefilters::apply_mosaic;
-use yu_render::soft::imagefilters::apply_raster;
-use yu_render::soft::imagefilters::apply_rotation;
-use yu_render::soft::imagefilters::apply_whirlpool;
-use yu_render::soft::texture::Texture;
+use yu_test_support::soft::imagefilters::RasterAxis;
+use yu_test_support::soft::imagefilters::apply_akarusa;
+use yu_test_support::soft::imagefilters::apply_bitwise;
+use yu_test_support::soft::imagefilters::apply_bitwise_at;
+use yu_test_support::soft::imagefilters::apply_blur;
+use yu_test_support::soft::imagefilters::apply_blur_alpha_mask;
+use yu_test_support::soft::imagefilters::apply_blur_h;
+use yu_test_support::soft::imagefilters::apply_diffusion;
+use yu_test_support::soft::imagefilters::apply_merge;
+use yu_test_support::soft::imagefilters::apply_mosaic;
+use yu_test_support::soft::imagefilters::apply_raster;
+use yu_test_support::soft::imagefilters::apply_rotation;
+use yu_test_support::soft::imagefilters::apply_whirlpool;
+use yu_test_support::soft::texture::Texture;
 
 use crate::support::solid;
 

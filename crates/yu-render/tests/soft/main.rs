@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used)]
-#![cfg(feature = "backend-soft")]
+#![cfg(feature = "backend-wgpu")]
 mod blend_normal;
 mod blend_pixel;
 mod blur;

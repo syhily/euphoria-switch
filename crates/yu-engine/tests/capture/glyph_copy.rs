@@ -9,10 +9,10 @@ use yu_gfx::Viewport;
 use yu_model::event::CapturedImage;
 use yu_model::event::VmEvent;
 use yu_model::value::Value;
-use yu_render::soft::SoftRenderer;
-use yu_render::soft::Surface;
-use yu_render::soft::Texture;
 use yu_test_support::repo_bytes;
+use yu_test_support::soft::SoftRenderer;
+use yu_test_support::soft::Surface;
+use yu_test_support::soft::Texture;
 use yu_vfs::SharedMem;
 
 use crate::arg;

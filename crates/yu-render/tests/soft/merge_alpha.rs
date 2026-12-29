@@ -1,10 +1,10 @@
-use yu_render::soft::imagefilters::RasterAxis;
-use yu_render::soft::imagefilters::apply_diffusion;
-use yu_render::soft::imagefilters::apply_merge;
-use yu_render::soft::imagefilters::apply_merge_layers;
-use yu_render::soft::imagefilters::apply_raster;
-use yu_render::soft::imagefilters::apply_whirlpool;
-use yu_render::soft::texture::Texture;
+use yu_test_support::soft::imagefilters::RasterAxis;
+use yu_test_support::soft::imagefilters::apply_diffusion;
+use yu_test_support::soft::imagefilters::apply_merge;
+use yu_test_support::soft::imagefilters::apply_merge_layers;
+use yu_test_support::soft::imagefilters::apply_raster;
+use yu_test_support::soft::imagefilters::apply_whirlpool;
+use yu_test_support::soft::texture::Texture;
 
 use crate::support::grid;
 use crate::support::merge_reference;

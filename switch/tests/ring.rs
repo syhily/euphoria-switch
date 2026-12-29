@@ -1,4 +1,3 @@
-#![cfg(all(feature = "gpu", not(feature = "gpu-probe")))]
 #![allow(clippy::unwrap_used)]
 
 use euphoria_switch::deko3d::ring::FLUSH_ENTRIES;

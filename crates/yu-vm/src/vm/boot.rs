@@ -141,6 +141,7 @@ impl Vm {
             frame_ms: cfg.frame_ms,
             fps: cfg.fps,
             skip: false,
+            fps_skip: false,
             sys_count,
             text_total,
             screen,

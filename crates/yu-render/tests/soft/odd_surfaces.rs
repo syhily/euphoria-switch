@@ -7,13 +7,13 @@ use yu_gfx::surface::composite::blend_pixel_shader;
 use yu_gfx::surface::composite::layer_alpha;
 use yu_render::core::Surface;
 use yu_render::core::blit;
-use yu_render::soft::render::DrawImageStyle;
-use yu_render::soft::render::ImageRef;
-use yu_render::soft::render::draw_image;
-use yu_render::soft::render::sample;
-use yu_render::soft::texture::Texture;
 use yu_test_support::evidence;
 use yu_test_support::repo_str;
+use yu_test_support::soft::render::DrawImageStyle;
+use yu_test_support::soft::render::ImageRef;
+use yu_test_support::soft::render::draw_image;
+use yu_test_support::soft::render::sample;
+use yu_test_support::soft::texture::Texture;
 
 #[test]
 fn odd_and_1d_surfaces_match_game_build_compositor_vectors() {

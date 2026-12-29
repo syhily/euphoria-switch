@@ -3,8 +3,6 @@ use yu_render::core::png;
 use crate::CliResult;
 use crate::Failure;
 use crate::engine::Engine;
-#[cfg(feature = "wgpu-backend")]
-use crate::engine::Renderer;
 
 impl Engine {
     pub fn write_png(&self, path: &std::path::Path) -> CliResult<usize> {
@@ -29,7 +27,7 @@ impl Engine {
             .map_err(|e| Failure::runtime(format!("failed to create {}: {e}", out_dir.display())))?;
         let mut failures: Vec<String> = Vec::new();
         let count = {
-            let Renderer::Wgpu(renderer) = &mut self.renderer else {
+            let Some(renderer) = self.renderer.as_wgpu_mut() else {
                 return Err(Failure::runtime("layer export supports the wgpu backend only"));
             };
             renderer

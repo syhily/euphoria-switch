@@ -1,7 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
 use euphoria_windows as _;
-use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;
 use yu_engine::engine::Lifecycle;
@@ -22,13 +21,16 @@ fn boot(name: &str) -> Engine {
         )
     });
     let opts = EngineOptions {
-        backend: Backend::Soft,
         render: false,
         save_root: Some(root.join(format!("target/bt-save-{name}-{}", std::process::id()))),
         yusub: Some(yusub),
         ..EngineOptions::default()
     };
-    let mut e = Engine::new(proj, opts).unwrap();
+    let tuning = opts.tuning;
+    let mut e = Engine::with_renderer(proj, opts, move |store| {
+        yu_test_support::soft::SoftRenderer::new_with_tuning(store, tuning)
+    })
+    .unwrap();
     reach_story(&mut e);
     e
 }

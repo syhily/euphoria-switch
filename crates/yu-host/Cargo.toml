@@ -17,7 +17,7 @@ log.workspace = true
 yu-engine = { path = "../yu-engine", default-features = false }
 yu-font = { path = "../yu-font" }
 yu-model = { path = "../yu-model" }
-yu-render = { path = "../yu-render", default-features = false, features = ["backend-soft"] }
+yu-render = { path = "../yu-render", default-features = false, features = ["backend-wgpu"] }
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }

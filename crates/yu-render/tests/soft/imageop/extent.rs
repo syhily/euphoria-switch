@@ -1,8 +1,8 @@
 use yu_gfx::surface::glyph::apply_meido;
-use yu_render::soft::imageop::apply_resize;
-use yu_render::soft::imageop::apply_trim;
-use yu_render::soft::texture::Texture;
 use yu_test_support::evidence;
+use yu_test_support::soft::imageop::apply_resize;
+use yu_test_support::soft::imageop::apply_trim;
+use yu_test_support::soft::texture::Texture;
 
 pub(super) fn tex(w: u32, h: u32) -> Texture {
     let mut rgba = Vec::with_capacity((w * h * 4) as usize);

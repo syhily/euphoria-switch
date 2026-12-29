@@ -46,12 +46,16 @@ fn default_fontinfo_name_matches_opposans() {
     let _ = std::fs::remove_dir_all(&saves);
     std::fs::create_dir_all(&saves).unwrap();
 
+    let Ok(gpu_context) = yu_render::wgpu::GpuContext::new(&yu_render::wgpu::DeviceOptions::default()) else {
+        eprintln!("skipping: GPU adapter unavailable");
+        return;
+    };
     let config = EngineFactoryConfig {
         font_bytes: host_fonts(),
         prefetch_mb: Some(64),
         asset_cache_mb: Some(128),
         yusub: None,
-        prefer_cpu: true,
+        gpu_context: Some(gpu_context),
         host_fonts_only: true,
         ..Default::default()
     };

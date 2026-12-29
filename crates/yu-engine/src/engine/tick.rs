@@ -10,12 +10,11 @@ use crate::Failure;
 use crate::engine::Engine;
 use crate::engine::FrameReport;
 use crate::engine::RenderedFrame;
-use crate::engine::Renderer;
 use crate::engine::SOUND_DIAG_CAP;
 use crate::engine::expire_input_pulses;
 use crate::engine::write_input_timeline;
 
-struct PumpOutcome {
+pub(crate) struct PumpOutcome {
     commands_pumped: u64,
     pump_ms: f64,
     main_finished: bool,
@@ -31,7 +30,7 @@ impl Engine {
         self.tick_inner(now_ms, 0)
     }
 
-    pub(crate) fn tick_inner(&mut self, now_ms: u32, _audio_delta_ms: u32) -> CliResult<RenderedFrame> {
+    pub(crate) fn tick_logic_step(&mut self, now_ms: u32) -> CliResult<PumpOutcome> {
         if self.vm.is_none() {
             return Err(Failure::runtime("engine not started"));
         }
@@ -42,7 +41,7 @@ impl Engine {
         let pump = self.pump_vm(now_ms, tick_started)?;
         self.prefetch_active_scripts(false);
         self.main_finished |= pump.main_finished;
-        if let Some(exit) = pump.program_exit {
+        if let Some(exit) = &pump.program_exit {
             self.main_finished = true;
             self.restart_requested = exit.restart;
             self.exited = true;
@@ -50,10 +49,16 @@ impl Engine {
 
         self.drain_sound_diags();
         self.frame = self.frame.saturating_add(1);
+        self.sync_tick_input();
+        Ok(pump)
+    }
+
+    pub(crate) fn tick_inner(&mut self, now_ms: u32, _audio_delta_ms: u32) -> CliResult<RenderedFrame> {
+        let tick_started = Instant::now();
+        let pump = self.tick_logic_step(now_ms)?;
 
         let skip_frame = self.vm.as_mut().expect("vm checked above").take_skip();
         let text_frame = self.collect_text_frame();
-        self.sync_tick_input();
         self.run_tick_preloads();
 
         self.sync_movie_overlay(u64::from(now_ms));
@@ -227,33 +232,29 @@ impl Engine {
     }
 
     fn observe_capture(&mut self, frame: &yu_gfx::CompositorFrame, surface: &Arc<yu_render::core::Surface>) {
-        #[cfg(feature = "wgpu-backend")]
-        if let Renderer::Wgpu(renderer) = &self.renderer {
-            renderer.refresh_snapshot_registry();
-        }
+        self.renderer.refresh_snapshot_registry();
         if let Some(bridge) = &self.capture_bridge {
             bridge.set_last_screen(Some(Arc::clone(surface)));
         }
         if let Some(bridge) = &self.capture_bridge {
             let fresh = bridge.0.borrow_mut().observe(frame);
             if !fresh.is_empty() {
-                match &mut self.renderer {
-                    #[cfg(feature = "wgpu-backend")]
-                    Renderer::Wgpu(renderer) => {
-                        for id in fresh {
-                            if let Some(surface) = renderer.read_snapshot(id) {
-                                bridge
-                                    .0
-                                    .borrow_mut()
-                                    .insert_mirror(id, surface.width, surface.height, surface.rgba);
-                            }
+                if self.renderer.as_wgpu().is_some() {
+                    for id in fresh {
+                        if let Some(surface) = self.renderer.read_snapshot(id) {
+                            bridge
+                                .0
+                                .borrow_mut()
+                                .insert_mirror(id, surface.width, surface.height, surface.rgba);
                         }
                     }
-                    Renderer::Soft(soft) => {
-                        for id in fresh {
-                            if let Some(surface) = soft.snapshot_surface_arc(id) {
-                                bridge.0.borrow_mut().insert_mirror_surface(id, surface);
-                            }
+                } else {
+                    for id in fresh {
+                        if let Some(surface) = self.renderer.read_snapshot(id) {
+                            bridge
+                                .0
+                                .borrow_mut()
+                                .insert_mirror_surface(id, std::sync::Arc::new(surface));
                         }
                     }
                 }

@@ -237,7 +237,7 @@ fn subtitle_overlay_keeps_background_pixels_under_transparent_texels() {
     use yu_gfx::table::ParamTable;
     use yu_model::tables::YscmTable;
     use yu_render::core::TextureStore;
-    use yu_render::soft::render::SoftRenderer;
+    use yu_test_support::soft::render::SoftRenderer;
     use yu_vfs::MemSource;
 
     let table = yu_format::script::yscm::CommandTable {
@@ -305,7 +305,6 @@ fn playing_bgm_op_outside_movie_never_spawns_subtitle_layer() {
     use std::sync::Mutex;
 
     use yu_engine::engine::AudioOut;
-    use yu_engine::engine::Backend;
     use yu_engine::engine::Engine;
     use yu_engine::engine::EngineOptions;
     use yu_engine::project::Project;
@@ -339,7 +338,6 @@ fn playing_bgm_op_outside_movie_never_spawns_subtitle_layer() {
         SubtitleStore::from_files([(&b"OP.ASS"[..], &ass_op[..]), (&b"KAN_COMENT.ASS"[..], &ass_voice[..])]).unwrap();
 
     let opts = EngineOptions {
-        backend: Backend::Soft,
         render: true,
         subtitle_store: Some(store),
         font_bytes: vec![std::sync::Arc::new(
@@ -348,7 +346,11 @@ fn playing_bgm_op_outside_movie_never_spawns_subtitle_layer() {
         ..EngineOptions::default()
     };
     let project = Project::discover(&root, None).unwrap();
-    let mut engine = Engine::new(project, opts).unwrap();
+    let tuning = opts.tuning;
+    let mut engine = Engine::with_renderer(project, opts, move |store| {
+        yu_test_support::soft::SoftRenderer::new_with_tuning(store, tuning)
+    })
+    .unwrap();
     let handle_slot = Arc::new(Mutex::new(None));
     engine.attach_audio(Box::new(Handle(Arc::clone(&handle_slot))));
     let sound = handle_slot

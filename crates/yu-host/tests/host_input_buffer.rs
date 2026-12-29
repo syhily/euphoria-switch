@@ -1,6 +1,5 @@
 #![allow(clippy::unwrap_used)]
 
-use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;
 use yu_host::input::HostInputBuffer;
@@ -11,13 +10,16 @@ fn fixture_engine(tag: &str) -> Engine {
     yu_test_support::synthetic::write_engine_fixture(&root).unwrap();
     let project = yu_engine::project::Project::discover(&root, None).unwrap();
     let mut opts = EngineOptions {
-        backend: Backend::Soft,
         render: false,
         warm_text: false,
         ..EngineOptions::default()
     };
     opts.tuning.prefetch = false;
-    Engine::new(project, opts).unwrap()
+    let tuning = opts.tuning;
+    Engine::with_renderer(project, opts, move |store| {
+        yu_test_support::soft::SoftRenderer::new_with_tuning(store, tuning)
+    })
+    .unwrap()
 }
 
 #[test]

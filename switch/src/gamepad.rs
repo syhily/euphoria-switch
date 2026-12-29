@@ -35,6 +35,8 @@ pub fn button_transitions(held: u64, previous: u64) -> Vec<(u8, bool)> {
     buttons
 }
 
+const STICK_NOISE_FLOOR: u32 = 900;
+
 pub fn axis_events(sticks: &[HidAnalogStickState; 2]) -> Vec<(u8, f32)> {
     let mut axes = Vec::with_capacity(4);
     for (axis, raw) in [
@@ -44,7 +46,7 @@ pub fn axis_events(sticks: &[HidAnalogStickState; 2]) -> Vec<(u8, f32)> {
         (8u8, sticks[1].x),
     ] {
         let clamped = raw.clamp(-32768, 32767);
-        if clamped.unsigned_abs() >= 8000 {
+        if clamped.unsigned_abs() >= STICK_NOISE_FLOOR {
             let denom = if clamped < 0 { 32768.0 } else { 32767.0 };
             axes.push((axis, clamped as f32 / denom));
         } else {

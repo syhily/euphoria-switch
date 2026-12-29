@@ -13,9 +13,9 @@ use yu_gfx::LayerCapture;
 use yu_gfx::SizeU32;
 use yu_gfx::TextureRef;
 use yu_model::event::CapturedImage;
+use yu_render::core::Surface;
+use yu_render::core::Texture;
 use yu_render::core::surface::BlitRect;
-use yu_render::soft::Surface;
-use yu_render::soft::Texture;
 
 #[derive(Clone)]
 pub enum MirrorPixels {
@@ -70,7 +70,7 @@ impl SharedCapture {
         let capture = self.clone();
         state.set_glyph_loader(move |key| {
             let mut capture = capture.0.try_borrow_mut().ok()?;
-            let store = capture.soft.textures_mut();
+            let store = capture.textures_mut();
             if !store.cached(key) {
                 store.begin_frame();
             }

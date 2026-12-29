@@ -11,7 +11,7 @@ use yu_model::event::Domain;
 use yu_model::event::VmEvent;
 use yu_model::tables::YscmTable;
 use yu_model::value::Value;
-use yu_render::soft::Surface;
+use yu_test_support::soft::Surface;
 
 pub(crate) struct FakeSource {
     pub(crate) calls: Rc<RefCell<u32>>,
