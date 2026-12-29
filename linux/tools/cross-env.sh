@@ -52,7 +52,7 @@ set -euo pipefail
 args=()
 for arg in "\$@"; do
     case "\$arg" in
-        --target=*) ;;
+        --target=*|-Wl,--no-rosegment|--no-rosegment|-Wl,-O1) ;;
         *) args+=("\$arg") ;;
     esac
 done
