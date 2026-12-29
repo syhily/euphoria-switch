@@ -195,3 +195,72 @@ fn repeated_batches_reuse_persistent_preload_pool() {
         assert!(round < 20);
     }
 }
+
+struct SlowMixSource {
+    inner: yu_vfs::MemSource,
+    slow_name: Vec<u8>,
+}
+
+impl yu_vfs::DataSource for SlowMixSource {
+    fn open(&self, path: &yu_vfs::LookupKey) -> Result<Vec<u8>, yu_diag::Diag> {
+        if path.as_bytes().ends_with(&self.slow_name) {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+        }
+        self.inner.open(path)
+    }
+
+    fn exists(&self, path: &yu_vfs::LookupKey) -> bool {
+        self.inner.exists(path)
+    }
+
+    fn list(&self, path: &yu_vfs::LookupKey) -> Result<Vec<yu_vfs::Entry>, yu_diag::Diag> {
+        self.inner.list(path)
+    }
+
+    fn source_name(&self) -> &str {
+        "slow-mix"
+    }
+}
+
+#[test]
+fn parallel_preload_staggered_workers_never_mix_keys_across_jobs() {
+    let mut mem = yu_vfs::MemSource::new();
+    let mut expected: Vec<(Vec<u8>, [u8; 4])> = Vec::new();
+    let mut keys: Vec<Vec<u8>> = Vec::new();
+    for i in 0..16u8 {
+        let color = [
+            i.wrapping_mul(17).wrapping_add(5),
+            220u8.wrapping_sub(i * 7),
+            i.wrapping_mul(31).wrapping_add(11),
+            255,
+        ];
+        let rel = format!("pkg/c{i:02}.png");
+        let lookup = format!("pkg/c{i:02}");
+        mem.insert(rel.as_bytes(), png_solid_size(32, 32, color)).unwrap();
+        expected.push((lookup.as_bytes().to_vec(), color));
+        keys.push(lookup.into_bytes());
+    }
+    let slow_name = b"c03.png".to_vec();
+    let mut store = TextureStore::new_with_tuning(
+        Box::new(SlowMixSource { inner: mem, slow_name }),
+        vec![ImageFormat::Png],
+        yu_render::core::RenderTuning {
+            prefetch: true,
+            prefetch_mb: 8,
+            asset_cache_mb: 32,
+            ..Default::default()
+        },
+    );
+    store.preload_parallel(&keys);
+    store.preload_parallel(&keys[..8]);
+
+    for (key, rgba) in &expected {
+        let tex = store.resolve(key).expect("preloaded asset resolves");
+        assert_eq!(
+            &tex.rgba[..4],
+            rgba.as_slice(),
+            "asset {:?} received wrong pixels",
+            String::from_utf8_lossy(key)
+        );
+    }
+}

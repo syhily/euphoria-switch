@@ -66,7 +66,7 @@ impl PipelineCache {
                 }),
                 cache: None,
             })
-        })?;
+        })??;
         self.layer_merge_pipeline = Some(pipeline);
         self.total_pipelines_created += 1;
         Ok(())
@@ -87,7 +87,7 @@ impl PipelineCache {
                 &self.composite_shader,
                 &self.composite_pipeline_layout,
             )
-        })?;
+        })??;
         self.composite_pipeline = Some(pipeline);
         self.total_pipelines_created += 1;
         Ok(())
@@ -108,7 +108,7 @@ impl PipelineCache {
                 &self.anchor_transition_shader,
                 &self.anchor_transition_pipeline_layout,
             )
-        })?;
+        })??;
         self.anchor_transition_pipeline = Some(pipeline);
         self.total_pipelines_created += 1;
         Ok(())

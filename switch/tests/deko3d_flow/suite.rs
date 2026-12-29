@@ -90,6 +90,8 @@ pub(super) struct MockState {
     device_free: DkFreeFunc,
     device_user: usize,
     cmd_callbacks: BTreeMap<usize, (usize, DkCmdBufAddMemFunc)>,
+    total_cmd_create: usize,
+    barrier_log: Vec<(DkBarrier, u32)>,
     last_finished_cmd: usize,
 
     fail_device_create: bool,
@@ -162,7 +164,9 @@ pub unsafe extern "C" fn dkCmdBufAddMemory(obj: DkCmdBuf, mem: DkMemBlock, _offs
 #[unsafe(no_mangle)]
 #[allow(non_snake_case, unused_variables)]
 pub unsafe extern "C" fn dkCmdBufBarrier(obj: DkCmdBuf, mode: DkBarrier, invalidateFlags: u32) {
-    state().lock().barrier_calls += 1;
+    let mut g = state().lock();
+    g.barrier_calls += 1;
+    g.barrier_log.push((mode, invalidateFlags));
 }
 
 #[unsafe(no_mangle)]
@@ -387,6 +391,7 @@ pub unsafe extern "C" fn dkCmdBufCreate(maker: *const DkCmdBufMaker) -> DkCmdBuf
             open_blocks: Vec::new(),
         }));
         g.live_cmdbufs += 1;
+        g.total_cmd_create += 1;
         // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
         let (user, cb_add) = unsafe { ((*maker).userData, (*maker).cbAddMem) };
         g.cmd_callbacks.insert(ptr as usize, (user as usize, cb_add));
@@ -1791,6 +1796,135 @@ fn finished_command_buffer_userdata_remains_valid_for_late_add_mem() {
             "encoder replacement recording frees its own block on drop"
         );
         dev.destroy_buffer(buf);
+        drop(queue);
+        drop(dev);
+    }
+    assert_no_leaks();
+}
+
+#[test]
+fn command_encoder_discard_and_reset_reuse_backing_cmdbuf_without_churn() {
+    let _guard = serial_lock();
+    // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
+    let open = unsafe { public_open() }.expect("open");
+    let dev = open.device;
+    let queue = open.queue;
+
+    // SAFETY: encoder and buffer are used through the public HAL command lifecycle.
+    unsafe {
+        use hal::CommandEncoder as _;
+        use hal::Device as _;
+
+        let buf = dev.create_buffer(&buffer_desc("enc-buf", 8192)).unwrap().0;
+        let mut enc = dev
+            .create_command_encoder(&hal::CommandEncoderDescriptor {
+                label: Some("reuser"),
+                queue: &queue,
+            })
+            .unwrap();
+        let base_creates = state().lock().total_cmd_create;
+
+        for _ in 0..10 {
+            enc.begin_encoding(Some("a")).unwrap();
+            enc.clear_buffer(&buf, 0..64);
+            enc.discard_encoding();
+            enc.begin_encoding(Some("b")).unwrap();
+            enc.clear_buffer(&buf, 0..64);
+            enc.reset_all(std::iter::empty());
+        }
+        assert_eq!(
+            state().lock().total_cmd_create,
+            base_creates,
+            "discard_encoding and reset_all must reuse existing command buffer without new allocations"
+        );
+
+        enc.begin_encoding(Some("final")).unwrap();
+        enc.clear_buffer(&buf, 0..64);
+        let cmd = enc.end_encoding().unwrap();
+        assert_eq!(
+            state().lock().total_cmd_create,
+            base_creates,
+            "end_encoding allocates no replacement cmdbuf until next begin_encoding"
+        );
+
+        drop(cmd);
+        drop(enc);
+        dev.destroy_buffer(buf);
+        drop(queue);
+        drop(dev);
+    }
+    assert_no_leaks();
+}
+
+#[test]
+fn targeted_graphics_barriers_coalesce_without_l2_sysmem_flush() {
+    let _guard = serial_lock();
+    // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
+    let open = unsafe { public_open() }.expect("open");
+    let dev = open.device;
+    let queue = open.queue;
+
+    // SAFETY: texture and encoder barriers use valid public HAL state transitions.
+    unsafe {
+        use hal::CommandEncoder as _;
+        use hal::Device as _;
+
+        let tex = dev
+            .create_texture(&texture_desc(
+                wgt::TextureUses::COLOR_TARGET | wgt::TextureUses::RESOURCE,
+            ))
+            .unwrap();
+        let base_barriers = state().lock().barrier_log.len();
+        let mut enc = dev
+            .create_command_encoder(&hal::CommandEncoderDescriptor {
+                label: Some("barriers"),
+                queue: &queue,
+            })
+            .unwrap();
+        enc.begin_encoding(Some("bp")).unwrap();
+        let barriers = [
+            hal::TextureBarrier {
+                texture: &tex,
+                usage: hal::StateTransition {
+                    from: wgt::TextureUses::COLOR_TARGET,
+                    to: wgt::TextureUses::RESOURCE,
+                },
+                queue_family_ownership_transfer: None,
+                range: wgt::ImageSubresourceRange::default(),
+            },
+            hal::TextureBarrier {
+                texture: &tex,
+                usage: hal::StateTransition {
+                    from: wgt::TextureUses::COLOR_TARGET,
+                    to: wgt::TextureUses::RESOURCE,
+                },
+                queue_family_ownership_transfer: None,
+                range: wgt::ImageSubresourceRange::default(),
+            },
+        ];
+        enc.transition_textures(barriers.into_iter());
+        let cmd = enc.end_encoding().unwrap();
+
+        let log = state().lock().barrier_log[base_barriers..].to_vec();
+        assert!(!log.is_empty(), "end_encoding flushes merged pending barrier");
+        assert!(
+            log.iter()
+                .all(|(_, flags)| flags & euphoria_switch::deko3d::ffi::DkInvalidateFlags_L2Cache == 0),
+            "graphics texture transitions must not flush/invalidate L2 sysmem: {log:?}"
+        );
+        assert!(
+            log.iter().all(|(mode, _)| *mode != DkBarrier::DkBarrier_Full),
+            "graphics texture transitions should avoid DkBarrier_Full GPFIFO splits: {log:?}"
+        );
+        assert!(
+            log.iter().any(|(mode, flags)| *mode == DkBarrier::DkBarrier_Fragments
+                && flags & euphoria_switch::deko3d::ffi::DkInvalidateFlags_Image != 0),
+            "expected coalesced Fragments image-invalidate barrier, got {log:?}"
+        );
+
+        drop(cmd);
+        drop(enc);
+        dev.destroy_texture(tex);
         drop(queue);
         drop(dev);
     }

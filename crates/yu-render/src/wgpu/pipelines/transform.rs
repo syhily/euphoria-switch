@@ -20,7 +20,7 @@ impl PipelineCache {
                 &self.transform_shader,
                 &self.transform_pipeline_layout,
             )
-        })?;
+        })??;
         self.transform_pipeline = Some(pipeline);
         self.total_pipelines_created += 1;
         Ok(())

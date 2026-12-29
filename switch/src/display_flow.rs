@@ -47,6 +47,8 @@ pub struct DisplayFlow {
     suspended: bool,
     b_as_backspace: bool,
     shortcut_gate: ShortcutGate,
+    events: Vec<YuEvent>,
+    active_axes: u8,
 }
 
 impl DisplayFlow {
@@ -72,6 +74,8 @@ impl DisplayFlow {
             suspended: false,
             b_as_backspace: false,
             shortcut_gate: ShortcutGate::default(),
+            events: Vec::new(),
+            active_axes: 0,
         }
     }
 
@@ -128,17 +132,28 @@ impl DisplayFlow {
         }
         self.suspended = false;
 
-        let mut events = Vec::with_capacity(snapshot.buttons.len() + snapshot.axes.len() + 4);
+        let mut events = std::mem::take(&mut self.events);
+        events.clear();
         for (button_index, pressed) in snapshot.buttons {
             events.push(YuEvent::pad_button(button_index, pressed));
         }
         for (axis, value) in snapshot.axes {
-            events.push(YuEvent::axis(axis, value));
+            let bit = 1u8 << axis.min(7);
+            let was_active = self.active_axes & bit != 0;
+            if value == 0.0 {
+                self.active_axes &= !bit;
+            } else {
+                self.active_axes |= bit;
+            }
+            if value != 0.0 || was_active {
+                events.push(YuEvent::axis(axis, value));
+            }
         }
         self.push_touch_events(snapshot.touch, screen, &mut events);
         for event in &events {
             self.dispatch(event, engine);
         }
+        self.events = events;
         self.move_pointer(engine);
         self.update_scroll(engine);
         self.update_stick_x(engine);

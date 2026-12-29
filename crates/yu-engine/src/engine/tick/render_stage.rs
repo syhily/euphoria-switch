@@ -49,12 +49,16 @@ impl Engine {
         self.last_frame_build_ms = build_started.elapsed().as_secs_f64() * 1000.0;
         let tick_ms = tick_started.elapsed().as_secs_f64() * 1000.0;
         let drawable = frame_has_drawable_output(&frame);
-        let unchanged = self
-            .last_frame
-            .as_ref()
-            .is_some_and(|previous| frame.same_output(previous));
-        let will_render = ((self.opts.render && !unchanged) || self.last_render_out.is_none())
-            && (!skip_frame || self.last_render_out.is_none());
+        let will_render = if self.last_render_out.is_none() {
+            true
+        } else {
+            !skip_frame
+                && self.opts.render
+                && !self
+                    .last_frame
+                    .as_ref()
+                    .is_some_and(|previous| frame.same_output(previous))
+        };
         if will_render {
             let mut missing_assets: Vec<Vec<u8>> = Vec::new();
             {
@@ -80,13 +84,21 @@ impl Engine {
         }
         let render_started = Instant::now();
         let (surface, report, rendered_now) = if will_render {
-            let out = self
-                .renderer
-                .render(&frame)
-                .map_err(|d| Failure::runtime(format!("render failed: {d}")))?;
-            let report = Arc::new(out.report);
-            self.last_render_out = Some((Arc::clone(&out.surface), Arc::clone(&report)));
-            (out.surface, report, true)
+            match self.renderer.render(&frame) {
+                Ok(out) => {
+                    let report = Arc::new(out.report);
+                    self.last_render_out = Some((Arc::clone(&out.surface), Arc::clone(&report)));
+                    (out.surface, report, true)
+                }
+                Err(diag) if diag.severity == yu_diag::Severity::Recoverable && self.last_render_out.is_some() => {
+                    log::warn!(target: "yu-render", "recoverable render error; keeping previous frame: {diag}");
+                    self.last_render_out
+                        .as_ref()
+                        .map(|(surface, report)| (Arc::clone(surface), Arc::clone(report), false))
+                        .ok_or_else(|| Failure::runtime("cached render output missing"))?
+                }
+                Err(diag) => return Err(Failure::runtime(format!("render failed: {diag}"))),
+            }
         } else {
             self.last_render_out
                 .as_ref()
@@ -96,7 +108,7 @@ impl Engine {
         if let Some(state) = &self.state {
             if rendered_now && self.renderer.as_wgpu().is_some() {
                 state.borrow().commit_baked(&report.failed_targets);
-            } else if !skip_frame {
+            } else {
                 state.borrow().discard_baked();
             }
         }

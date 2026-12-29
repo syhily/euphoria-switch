@@ -199,3 +199,32 @@ fn fixed_tick_keeps_single_logic_step_with_persistent_fps_skip() {
     assert!(engine.vm.as_ref().unwrap().fps_skip());
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn fps_skip_below_outer_rate_keeps_target_pacing_and_skips_idle_outer_frames() {
+    let (mut engine, _, root) = counting_engine(true, "low-fps");
+    engine.vm.as_mut().unwrap().set_fps(30, true);
+    engine.vm.as_mut().unwrap().take_skip();
+    engine.reset_realtime_clock();
+    let frame0 = engine.frame;
+    let t0 = Instant::now();
+    let mut non_rendered = 0u32;
+
+    for i in 1..=60u64 {
+        let out = engine.tick_realtime_at(t0 + Duration::from_micros(i * 16_667)).unwrap();
+        if !out.report.rendered {
+            non_rendered += 1;
+        }
+    }
+
+    let logic_steps = engine.frame - frame0;
+    assert!(
+        (25..=35).contains(&logic_steps),
+        "30Hz target at 60Hz outer rate should run ~30 logic steps, got {logic_steps}"
+    );
+    assert!(
+        non_rendered >= 20,
+        "outer frames without a due logic step must skip logic/render, got {non_rendered}"
+    );
+    let _ = std::fs::remove_dir_all(root);
+}

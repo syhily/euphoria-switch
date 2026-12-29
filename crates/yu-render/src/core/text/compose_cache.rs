@@ -242,20 +242,16 @@ impl TextComposer {
             return;
         }
         let mut ranked: Vec<(u64, LayerId)> = Vec::with_capacity(self.compose_cache.len());
-        while self.compose_cache.len() > COMPOSE_CACHE_MAX_ENTRIES || self.cache_bytes > COMPOSE_CACHE_BUDGET_BYTES {
-            ranked.clear();
-            for (id, entry) in &self.compose_cache {
-                ranked.push((entry.last_use, id.clone()));
-            }
-            if ranked.is_empty() {
+        for (id, entry) in &self.compose_cache {
+            ranked.push((entry.last_use, id.clone()));
+        }
+        ranked.sort_unstable_by_key(|(last_use, _)| *last_use);
+        for (_, id) in ranked {
+            if self.compose_cache.len() <= COMPOSE_CACHE_MAX_ENTRIES && self.cache_bytes <= COMPOSE_CACHE_BUDGET_BYTES {
                 break;
             }
-            let drop_n = (ranked.len() / 8).max(1);
-            ranked.sort_unstable_by_key(|(last_use, _)| *last_use);
-            for (_, id) in ranked.iter().take(drop_n) {
-                if let Some(entry) = self.compose_cache.remove(id) {
-                    self.cache_bytes = self.cache_bytes.saturating_sub(entry.bytes);
-                }
+            if let Some(entry) = self.compose_cache.remove(&id) {
+                self.cache_bytes = self.cache_bytes.saturating_sub(entry.bytes);
             }
         }
     }

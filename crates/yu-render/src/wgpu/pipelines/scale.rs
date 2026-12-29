@@ -54,7 +54,7 @@ impl PipelineCache {
                 }),
                 cache: None,
             })
-        })?;
+        })??;
         self.scale_pipelines[variant.index()] = Some(pipeline);
         self.total_pipelines_created += 1;
         Ok(())
@@ -136,7 +136,7 @@ impl PipelineCache {
                 &self.resample_shader,
                 &self.resample_pipeline_layout,
             )
-        })?;
+        })??;
         self.resample_pipeline = Some(pipeline);
         self.total_pipelines_created += 1;
         Ok(())

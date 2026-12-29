@@ -13,7 +13,7 @@ use crate::core::texture::Texture;
 use crate::core::tuning::RenderTuning;
 
 #[cfg(feature = "backend-wgpu")]
-type TrimBounds = FxHashMap<Vec<u8>, FxHashMap<i64, Option<(u32, u32, u32, u32)>>>;
+type TrimBounds = FxHashMap<Vec<u8>, FxHashMap<i64, (u64, Option<(u32, u32, u32, u32)>)>>;
 pub struct TextureStore {
     pub(super) source: std::sync::Arc<dyn DataSource>,
     pub(super) probe_order: Vec<ImageFormat>,
@@ -36,6 +36,7 @@ pub struct TextureStore {
     pub(super) movies: FxHashMap<Vec<u8>, MovieSlot>,
     pub prefetch: Option<PrefetchWorker>,
     pub(super) preload_pool: Option<crate::core::texture::preload::PreloadWorkerPool>,
+    pub(super) pending_preloads: FxHashMap<u64, (Vec<u8>, Vec<u8>, yu_vfs::LookupKey)>,
     pub(super) tuning: RenderTuning,
     pub(super) prefetch_pool: FxHashMap<Vec<u8>, Prefetched>,
     pub(super) prefetch_bytes: usize,
@@ -66,6 +67,11 @@ impl TextureStore {
         } else {
             None
         };
+        let preload_pool = if cfg!(target_os = "horizon") && tuning.prefetch {
+            crate::core::texture::preload::PreloadWorkerPool::spawn(std::sync::Arc::clone(&source), tuning).ok()
+        } else {
+            None
+        };
         Self {
             source,
             probe_order,
@@ -87,7 +93,8 @@ impl TextureStore {
             movie_keeper: FxHashMap::default(),
             movies: FxHashMap::default(),
             prefetch,
-            preload_pool: None,
+            preload_pool,
+            pending_preloads: FxHashMap::default(),
             tuning,
             prefetch_pool: FxHashMap::default(),
             prefetch_bytes: 0,

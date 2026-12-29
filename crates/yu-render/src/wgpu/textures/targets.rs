@@ -142,8 +142,20 @@ impl TargetSet {
             .get(id)
             .is_some_and(|t| t.width == width && t.height == height);
         if !reusable {
-            if !self.budget_ok(width, height) {
-                return Err(Diag::fatal(code::TARGET, yu_diag::Boundary::Platform)
+            let bytes = (width as usize).saturating_mul(height as usize).saturating_mul(4);
+            if bytes > MAX_TARGET_BYTES {
+                return Err(Diag::recoverable(code::TARGET, yu_diag::Boundary::Platform)
+                    .with_detail("group offscreen target exceeds single-target byte budget"));
+            }
+            let mut over = !self.budget_ok(Some(id), width, height);
+            if over {
+                for surfaces in self.snapshot_surfaces.values_mut() {
+                    surfaces.drop_pool();
+                }
+                over = !self.budget_ok(Some(id), width, height);
+            }
+            if over {
+                return Err(Diag::recoverable(code::TARGET, yu_diag::Boundary::Platform)
                     .with_detail("group offscreen target over budget"));
             }
             if let Some(old) = self.offscreen.remove(id) {
@@ -194,9 +206,13 @@ impl TargetSet {
         total
     }
 
-    pub(super) fn budget_ok(&self, width: u32, height: u32) -> bool {
-        let bytes = (width as usize) * (height as usize) * 4;
-        bytes <= MAX_TARGET_BYTES && self.allocated_bytes() + bytes <= MAX_TOTAL_TARGET_BYTES
+    fn budget_ok(&self, replacing: Option<&LayerId>, width: u32, height: u32) -> bool {
+        let bytes = (width as usize).saturating_mul(height as usize).saturating_mul(4);
+        let old_bytes = replacing.and_then(|id| self.offscreen.get(id)).map_or(0, |t| {
+            (t.width as usize).saturating_mul(t.height as usize).saturating_mul(4)
+        });
+        let base = self.allocated_bytes().saturating_sub(old_bytes);
+        bytes <= MAX_TARGET_BYTES && base.saturating_add(bytes) <= MAX_TOTAL_TARGET_BYTES
     }
 }
 

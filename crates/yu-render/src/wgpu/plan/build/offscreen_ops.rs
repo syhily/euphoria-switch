@@ -39,7 +39,13 @@ pub(crate) fn plan_offscreen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Dia
             }
             continue;
         }
-        targets.ensure_offscreen(ctx, id, width, height, pipelines)?;
+        if let Err(diag) = targets.ensure_offscreen(ctx, id, width, height, pipelines) {
+            for op in &pass.ops {
+                acc.ops_total += 1;
+                acc.skip(op, &diag);
+            }
+            continue;
+        }
         let mut planned = PlannedPass {
             target: Some(PlannedTarget::Offscreen(id.clone())),
             clear: clear_color(pass.clear.unwrap_or(Clear::explicit([0, 0, 0, 0]))),

@@ -155,9 +155,11 @@ pub fn run() -> Result<(), String> {
             first_present = false;
             crate::scene::checkpoint("first game frame submitted");
         }
-        let delay = crate::app_flow::next_frame_delay(tick_start.elapsed(), crate::app_flow::FRAME_INTERVAL);
-        if !delay.is_zero() {
-            std::thread::sleep(delay);
+        if !presented_now {
+            let delay = crate::app_flow::next_frame_delay(tick_start.elapsed(), crate::app_flow::FRAME_INTERVAL);
+            if !delay.is_zero() {
+                std::thread::sleep(delay);
+            }
         }
     }
     emergency_escape.finish(&mut engine);

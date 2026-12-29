@@ -167,7 +167,7 @@ impl PipelineCache {
                 Some(blend),
                 wgpu::ColorWrites::ALL,
             )
-        })?;
+        })??;
         self.pipelines.insert((key_mode, key_pa, false), pipeline);
         self.total_pipelines_created += 1;
         Ok(true)

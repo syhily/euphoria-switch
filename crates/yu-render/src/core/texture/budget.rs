@@ -77,23 +77,6 @@ impl TextureStore {
         }
     }
 
-    pub(super) fn budget_victim(&self, skip_fresh: bool, live: &FxHashSet<&[u8]>) -> Option<CacheKey> {
-        self.cache
-            .iter()
-            .filter(|(_, entry)| entry.bytes > 0)
-            .filter(|(key, _)| !(skip_fresh && self.fresh.contains(&key[..])))
-            .filter(|(key, _)| !live.contains(&key[..]))
-            .filter(|(_, entry)| {
-                entry
-                    .cached
-                    .result
-                    .as_ref()
-                    .is_ok_and(|texture| std::rc::Rc::strong_count(texture) == 1)
-            })
-            .min_by(|(ka, a), (kb, b)| a.used.cmp(&b.used).then_with(|| ka.cmp(kb)))
-            .map(|(key, _)| key.clone())
-    }
-
     pub(super) fn enforce_budget(&mut self, skip_fresh: bool, live: &FxHashSet<&[u8]>) {
         self.enforce_failed_cap();
         if self.budget_bytes == 0 {
@@ -103,19 +86,26 @@ impl TextureStore {
             self.budget_warned = false;
             return;
         }
-        while self.resident_bytes > self.budget_bytes {
-            let Some(key) = self.budget_victim(skip_fresh, live) else {
-                if !self.budget_warned {
-                    self.budget_warned = true;
-                    log::warn!(
-                        target: "yu-render",
-                        "[asset] cache over budget ({}B > {}B); live surfaces still reference the remainder",
-                        self.resident_bytes,
-                        self.budget_bytes
-                    );
-                }
+        let mut candidates: Vec<(u64, CacheKey)> = self
+            .cache
+            .iter()
+            .filter(|(key, entry)| {
+                entry.bytes > 0
+                    && !(skip_fresh && self.fresh.contains(&key[..]))
+                    && !live.contains(&key[..])
+                    && entry
+                        .cached
+                        .result
+                        .as_ref()
+                        .is_ok_and(|texture| std::rc::Rc::strong_count(texture) == 1)
+            })
+            .map(|(key, entry)| (entry.used, key.clone()))
+            .collect();
+        candidates.sort_unstable_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        for (_, key) in candidates {
+            if self.resident_bytes <= self.budget_bytes {
                 break;
-            };
+            }
             self.fresh.remove(&key);
             if let Some(entry) = self.cache.remove(&key) {
                 self.resident_assets.forget(&key);
@@ -123,9 +113,19 @@ impl TextureStore {
                 if entry.bytes == 0 {
                     self.failed_entries = self.failed_entries.saturating_sub(1);
                 }
-
                 self.evicted_keys.push(key.to_vec());
             }
+        }
+        if self.resident_bytes <= self.budget_bytes {
+            self.budget_warned = false;
+        } else if !self.budget_warned {
+            self.budget_warned = true;
+            log::warn!(
+                target: "yu-render",
+                "[asset] cache over budget ({}B > {}B); live surfaces still reference the remainder",
+                self.resident_bytes,
+                self.budget_bytes
+            );
         }
     }
 }

@@ -8,7 +8,7 @@ pub const FRAME_INTERVAL: Duration = Duration::from_nanos(16_666_667);
 pub const SPLASH_BRIGHT_PIXEL_THRESHOLD: u8 = 8;
 pub const SPLASH_LIT_FRACTION_THRESHOLD: f32 = 0.005;
 pub const SPLASH_MIN_HOLD_FRAMES: u64 = 3;
-pub const SPLASH_MAX_HOLD_FRAMES: u64 = 900;
+pub const SPLASH_MAX_HOLD_FRAMES: u64 = 30;
 
 #[must_use]
 pub fn surface_has_visible_content(surface: &Surface) -> bool {

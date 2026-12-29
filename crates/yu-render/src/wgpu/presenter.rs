@@ -94,7 +94,7 @@ impl WindowPresenter {
             immediate_size: 0,
         });
         let shader = ctx.create_shader_module("window present shader", PRESENT_WGSL);
-        let pipeline = Self::pipeline(ctx, &pipeline_layout, &shader, format, wgpu::BlendState::REPLACE);
+        let pipeline = Self::pipeline(ctx, &pipeline_layout, &shader, format, wgpu::BlendState::REPLACE)?;
         let sampler = ctx.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("window present sampler"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -123,7 +123,7 @@ impl WindowPresenter {
         shader: &wgpu::ShaderModule,
         format: wgpu::TextureFormat,
         blend: wgpu::BlendState,
-    ) -> wgpu::RenderPipeline {
+    ) -> Result<wgpu::RenderPipeline, String> {
         ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("window present pipeline"),
             layout: Some(layout),
@@ -149,9 +149,10 @@ impl WindowPresenter {
             multiview_mask: None,
             cache: None,
         })
+        .map_err(|error| error.to_string())
     }
 
-    pub fn overlay_pipeline(&self, ctx: &GpuContext) -> wgpu::RenderPipeline {
+    pub fn overlay_pipeline(&self, ctx: &GpuContext) -> Result<wgpu::RenderPipeline, String> {
         let layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("window overlay layout"),
             bind_group_layouts: &[Some(&self.bind_group_layout)],
@@ -274,11 +275,17 @@ impl WindowPresenter {
                     wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
                         Ok(Some(frame))
                     }
-                    other => Err(format!("surface texture reacquire failed: {other:?}")),
+                    other => {
+                        log::warn!(target: "yu-render", "surface reacquire deferred: {other:?}");
+                        Ok(None)
+                    }
                 }
             }
             wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => Ok(None),
-            other => Err(format!("surface texture acquire failed: {other:?}")),
+            other => {
+                log::warn!(target: "yu-render", "surface acquire deferred: {other:?}");
+                Ok(None)
+            }
         }
     }
 

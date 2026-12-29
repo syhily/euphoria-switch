@@ -66,15 +66,28 @@ impl Engine {
 
         let step_us = 1_000_000u64 / u64::from(fps);
         self.clock.logic_carry_us = self.clock.logic_carry_us.saturating_add(delta_us);
-        let mut steps = (self.clock.logic_carry_us / step_us).min(u64::from(MAX_LOGIC_STEPS_PER_TICK)) as u32;
-        if steps == 0 {
-            steps = 1;
+        let raw_steps = self.clock.logic_carry_us / step_us;
+        if raw_steps == 0 {
+            self.timeline.prune_before(self.frame);
+            if let (Some(surface), Some(_)) = (self.last_surface.as_ref(), self.last_render_out.as_ref()) {
+                let mut report = self.last_report.clone();
+                report.rendered = false;
+                report.clock_ms = now_ms;
+                return Ok(RenderedFrame {
+                    surface: std::sync::Arc::clone(surface),
+                    report,
+                });
+            }
+            self.clock.logic_carry_us = 0;
+            let result = self.tick_inner(now_ms, delta_ms);
+            self.timeline.prune_before(self.frame);
+            return result;
         }
-        self.clock.logic_carry_us = self
-            .clock
-            .logic_carry_us
-            .saturating_sub(u64::from(steps) * step_us)
-            .min(step_us);
+        let steps = raw_steps.min(u64::from(MAX_LOGIC_STEPS_PER_TICK)) as u32;
+        self.clock.logic_carry_us = self.clock.logic_carry_us.saturating_sub(u64::from(steps) * step_us);
+        if raw_steps > u64::from(MAX_LOGIC_STEPS_PER_TICK) {
+            self.clock.logic_carry_us = self.clock.logic_carry_us.min(step_us);
+        }
 
         let mut i = 0u32;
         while i + 1 < steps {

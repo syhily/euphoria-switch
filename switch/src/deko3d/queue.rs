@@ -118,15 +118,14 @@ impl hal::Queue for Queue {
         let slot = texture.slot.ok_or(hal::SurfaceError::Other("not a surface texture"))?;
         {
             let mut q = c._shared.lock_queue();
-            let mut done = Box::<DkFence>::default();
-            // SAFETY: The slot is acquired on this live swapchain. The ledger retains the fence until completion.
-            unsafe {
-                dkQueuePresentImage(c.queue, c.dk, slot);
-                dkQueueSignalFence(c.queue, &mut *done, true);
-                dkQueueFlush(c.queue);
+            q.reclaim();
+            // SAFETY: Queue and slot belong to the live locked swapchain; skip present when channel is broken.
+            if unsafe { dkQueueIsInErrorState(c.queue) } {
+                return Err(hal::SurfaceError::Lost);
             }
-            q.add(2 * FLUSH_ENTRIES);
-            q.fenced(done);
+            // SAFETY: dkQueuePresentImage internally signals and flushes its own completion fence before enqueueing.
+            unsafe { dkQueuePresentImage(c.queue, c.dk, slot) };
+            q.add(FLUSH_ENTRIES);
         }
         let mut acquired_slot = surface.acquired_slot.lock();
         if acquired_slot.as_ref() == Some(&slot) {

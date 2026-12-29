@@ -19,6 +19,7 @@ impl Engine {
         let probe_opus = false;
         let handle = std::thread::Builder::new()
             .name("yu-sound-prewarm".to_string())
+            .stack_size(1024 * 1024)
             .spawn(move || {
                 let mut worker = SoundState::new(Box::new(VfsSoundLoader {
                     source: Box::new(source),
@@ -33,6 +34,7 @@ impl Engine {
             })
             .map_err(|error| format!("failed to start sound prewarm: {error}"))?;
         self.sound_prewarm = Some(handle);
+        self.finish_sound_prewarm();
         Ok(())
     }
 

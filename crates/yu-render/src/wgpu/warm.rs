@@ -43,21 +43,24 @@ impl WgpuRenderer {
         if self.tuning.warm_upload_budget_us == 0 || !self.prefetch_enabled() {
             return;
         }
+        let mut known: rustc_hash::FxHashSet<&[u8]> = rustc_hash::FxHashSet::default();
+        for existing in self.warm_uploads.iter().chain(self.warm_requests.as_slice().iter()) {
+            known.insert(existing.as_slice());
+        }
         let mut fresh: Vec<Vec<u8>> = Vec::new();
         for key in keys {
-            if self.gpu_textures.asset_id(key).is_some() {
+            if self.gpu_textures.asset_id(key).is_some() || known.contains(key.as_slice()) {
                 continue;
             }
-            if self.warm_uploads.iter().any(|k| k == key) || self.warm_requests.as_slice().iter().any(|k| k == key) {
-                continue;
-            }
+            known.insert(key.as_slice());
             fresh.push(key.clone());
         }
         if fresh.is_empty() {
             return;
         }
-        let remaining: Vec<Vec<u8>> = self.warm_requests.as_slice().to_vec();
-        self.warm_requests = remaining.into_iter().chain(fresh).collect::<Vec<_>>().into_iter();
+        let mut queue: Vec<Vec<u8>> = self.warm_requests.by_ref().collect();
+        queue.extend(fresh);
+        self.warm_requests = queue.into_iter();
     }
 
     pub(super) fn refill_warm_requests(&mut self) {

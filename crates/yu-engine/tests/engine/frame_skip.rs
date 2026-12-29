@@ -197,3 +197,114 @@ fn decoder_table_engine_boot_matches_evidence() {
     assert_eq!(range_keywords, 195);
     assert_eq!(range_checks, 360);
 }
+
+struct FlakyRenderer {
+    inner: yu_test_support::soft::SoftRenderer,
+    fail_once: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl yu_render::driver::FrameRenderer for FlakyRenderer {
+    fn text_composer(&mut self) -> &mut yu_render::core::TextComposer {
+        self.inner.text_composer()
+    }
+
+    fn reset(&mut self) {
+        self.inner.reset();
+    }
+
+    fn preload_assets(&mut self, keys: &[Vec<u8>]) -> (u64, u64) {
+        self.inner.preload_assets(keys)
+    }
+
+    fn asset_cached(&self, key: &[u8]) -> bool {
+        self.inner.asset_cached(key)
+    }
+
+    fn prefetch_assets(&mut self, keys: &[Vec<u8>]) -> u64 {
+        self.inner.prefetch_assets(keys)
+    }
+
+    fn prefetch_enabled(&self) -> bool {
+        self.inner.prefetch_enabled()
+    }
+
+    fn warm_text(&mut self) {
+        self.inner.warm_text();
+    }
+
+    fn textures_mut(&mut self) -> &mut yu_render::core::TextureStore {
+        self.inner.textures_mut()
+    }
+
+    fn render(
+        &mut self,
+        frame: &yu_gfx::CompositorFrame,
+    ) -> Result<yu_render::driver::FrameRenderOutput, yu_diag::Diag> {
+        if self.fail_once.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            return Err(
+                yu_diag::Diag::recoverable("test.render.recoverable", yu_diag::Boundary::Domain)
+                    .with_detail("injected recoverable render failure"),
+            );
+        }
+        self.inner.render(frame)
+    }
+}
+
+#[test]
+fn recoverable_render_failure_reuses_previous_frame_and_retries_dirty_state() {
+    let root = std::env::temp_dir().join(format!("yu-recoverable-render-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    yu_test_support::synthetic::write_engine_fixture(&root).unwrap();
+    let project = yu_engine::project::Project::discover(&root, None).unwrap();
+    let fail_once = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = std::sync::Arc::clone(&fail_once);
+    let options = yu_engine::engine::EngineOptions {
+        render: true,
+        ..Default::default()
+    };
+    let tuning = options.tuning;
+    let mut engine = yu_engine::engine::Engine::with_renderer(project, options, move |store| FlakyRenderer {
+        inner: yu_test_support::soft::SoftRenderer::new_with_tuning(store, tuning),
+        fail_once: flag,
+    })
+    .unwrap();
+    engine.tick().unwrap();
+
+    let make_dirty = |engine: &mut yu_engine::engine::Engine, alpha: i64| {
+        let cg_args = [
+            yu_model::event::ArgValue::new(0, yu_model::value::Value::Str(b"RECOVER_TEST".to_vec())),
+            yu_model::event::ArgValue::new(5, yu_model::value::Value::Int(alpha)),
+            yu_model::event::ArgValue::new(29, yu_model::value::Value::Str(Vec::new())),
+            yu_model::event::ArgValue::new(6, yu_model::value::Value::Int(1)),
+            yu_model::event::ArgValue::new(7, yu_model::value::Value::Int(1)),
+            yu_model::event::ArgValue::new(1, yu_model::value::Value::Int(1)),
+        ];
+        engine.state.as_ref().unwrap().borrow_mut().apply_cg_parts(
+            b"RECOVER_TEST",
+            None,
+            &cg_args,
+            engine.frame,
+            None,
+            None,
+        );
+    };
+    make_dirty(&mut engine, 1);
+    let first = engine.tick().unwrap();
+    assert!(first.report.rendered);
+
+    make_dirty(&mut engine, 2);
+    fail_once.store(true, std::sync::atomic::Ordering::SeqCst);
+    let fallback = engine.tick().unwrap();
+    assert!(
+        !fallback.report.rendered,
+        "recoverable failure reuses cached render output without claiming a new render"
+    );
+
+    let retried = engine.tick().unwrap();
+    assert!(
+        retried.report.rendered,
+        "unrendered dirty frame remains dirty and renders on the following tick"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -40,6 +40,7 @@ impl TextureStore {
         self.frame_load_attempts.clear();
 
         self.drain_prefetch();
+        self.harvest_preloads();
         if self.budget_bytes != 0 && self.resident_bytes > self.budget_bytes {
             let empty = FxHashSet::default();
             self.enforce_budget(true, live.unwrap_or(&empty));
@@ -63,14 +64,28 @@ impl TextureStore {
 
     #[cfg(feature = "backend-wgpu")]
     pub(crate) fn trim_bounds(&mut self, key: &[u8], mask: i64) -> Option<(u32, u32, u32, u32)> {
-        if let Some(hit) = self.trim_bounds.get(key).and_then(|by_mask| by_mask.get(&mask)) {
+        let mask = mask & 0xf;
+        let generation = self.generation(key).unwrap_or(0);
+        if let Some((cached_gen, hit)) = self.trim_bounds.get(key).and_then(|by_mask| by_mask.get(&mask))
+            && *cached_gen == generation
+        {
             return *hit;
         }
         let bounds = match self.resolve(key) {
             Ok(tex) => trim_bounds_of(tex, mask),
             Err(_) => None,
         };
-        self.trim_bounds.entry(key.to_vec()).or_default().insert(mask, bounds);
+        let actual_gen = self.generation(key).unwrap_or(generation);
+        self.trim_bounds
+            .entry(key.to_vec())
+            .or_default()
+            .insert(mask, (actual_gen, bounds));
+        if self.trim_bounds.len() > 512 {
+            self.trim_bounds.retain(|k, _| self.cache.contains_key(k.as_slice()));
+            if self.trim_bounds.len() > 512 {
+                self.trim_bounds.clear();
+            }
+        }
         bounds
     }
 

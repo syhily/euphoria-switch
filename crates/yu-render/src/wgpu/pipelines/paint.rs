@@ -46,7 +46,7 @@ impl PipelineCache {
                 }),
                 cache: None,
             })
-        })?;
+        })??;
         self.paint_pipelines[index] = Some(pipeline);
         self.total_pipelines_created += 1;
         Ok(())

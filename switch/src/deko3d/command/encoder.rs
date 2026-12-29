@@ -90,6 +90,7 @@ use crate::deko3d::recording::DummyTarget;
 
 impl CommandEncoder {
     fn dummy_target_view(&mut self, width: u32, height: u32) -> DeviceResult<DkImageView> {
+        self.ensure_owner();
         let (width, height) = (width.max(64), height.max(64));
         if let Some(dummy) = self
             .recording()
@@ -135,13 +136,16 @@ impl hal::CommandEncoder for CommandEncoder {
     type A = Api;
 
     unsafe fn begin_encoding(&mut self, _label: hal::Label) -> DeviceResult<()> {
+        self.ensure_owner();
+        self.state = Default::default();
+        self.pending_barrier = None;
         Ok(())
     }
     unsafe fn discard_encoding(&mut self) {
-        drop(self.finish());
+        self.reset_recording();
     }
     unsafe fn end_encoding(&mut self) -> DeviceResult<CommandBuffer> {
-        if self.barrier_pending {
+        if self.pending_barrier.is_some() {
             self.cmd();
         }
         Ok(CommandBuffer {
@@ -149,7 +153,7 @@ impl hal::CommandEncoder for CommandEncoder {
         })
     }
     unsafe fn reset_all<I>(&mut self, _command_buffers: I) {
-        drop(self.finish());
+        self.reset_recording();
     }
 
     unsafe fn transition_buffers<'a, T>(&mut self, barriers: T)
@@ -173,7 +177,10 @@ impl hal::CommandEncoder for CommandEncoder {
                 )
             };
         } else if needs_barrier {
-            self.barrier();
+            self.barrier_with(
+                crate::deko3d::ffi::DkBarrier::DkBarrier_Primitives,
+                crate::deko3d::ffi::DkInvalidateFlags_Shader,
+            );
         }
     }
 
@@ -183,7 +190,14 @@ impl hal::CommandEncoder for CommandEncoder {
     {
         for barrier in barriers {
             if texture_needs_barrier(&barrier.usage) {
-                self.barrier();
+                if self.state.compute {
+                    self.barrier_with(
+                        crate::deko3d::ffi::DkBarrier::DkBarrier_Full,
+                        crate::deko3d::ffi::DkInvalidateFlags_Image | crate::deko3d::ffi::DkInvalidateFlags_Shader,
+                    );
+                } else {
+                    self.barrier();
+                }
             }
         }
     }
@@ -303,6 +317,13 @@ impl hal::CommandEncoder for CommandEncoder {
         &mut self,
         desc: &hal::RenderPassDescriptor<Resource, TextureView>,
     ) -> DeviceResult<()> {
+        if self.state.compute {
+            self.barrier_with(
+                crate::deko3d::ffi::DkBarrier::DkBarrier_Full,
+                crate::deko3d::ffi::DkInvalidateFlags_Image | crate::deko3d::ffi::DkInvalidateFlags_Shader,
+            );
+            self.state.compute = false;
+        }
         let dummy = if desc.color_attachments.iter().any(Option::is_none) {
             Some(self.dummy_target_view(desc.extent.width, desc.extent.height)?)
         } else {
@@ -443,10 +464,13 @@ impl hal::CommandEncoder for CommandEncoder {
         group: &BindGroup,
         dynamic_offsets: &[wgt::DynamicOffset],
     ) {
-        let c = self.cmd();
+        let has_buffers = group
+            .resources
+            .iter()
+            .any(|r| matches!(r.kind, Kind::Uniform { .. } | Kind::Storage { .. }));
+        let cmd_opt = if has_buffers { Some(self.cmd()) } else { None };
         let group_layout = &layout.groups[index as usize];
         let mut offsets = dynamic_offsets.iter();
-        let mut textures = false;
         for r in group.resources.iter() {
             let slot = (group_layout.slots[r.binding as usize] + r.array_index) as u32;
             let dynamic_offset = |dynamic: bool, d: &mut core::slice::Iter<'_, u32>| {
@@ -459,42 +483,50 @@ impl hal::CommandEncoder for CommandEncoder {
             match r.kind {
                 Kind::Uniform { gpu, size, dynamic } => {
                     let gpu = gpu + dynamic_offset(dynamic, &mut offsets);
-                    for &stage in self.stages() {
-                        let extents = DkBufExtents { addr: gpu, size };
-                        // SAFETY: c is a live command buffer handle and extents is a valid stack DkBufExtents.
-                        unsafe { dkCmdBufBindUniformBuffers(c, stage, slot, &extents, 1) };
+                    if let Some(c) = cmd_opt {
+                        for &stage in self.stages() {
+                            let extents = DkBufExtents { addr: gpu, size };
+                            // SAFETY: c is a live command buffer handle and extents is a valid stack DkBufExtents.
+                            unsafe { dkCmdBufBindUniformBuffers(c, stage, slot, &extents, 1) };
+                        }
                     }
                 }
                 Kind::Storage { gpu, size, dynamic } => {
                     let gpu = gpu + dynamic_offset(dynamic, &mut offsets);
-                    for &stage in self.stages() {
-                        let extents = DkBufExtents { addr: gpu, size };
-                        // SAFETY: c is a live command buffer handle and extents is a valid stack DkBufExtents.
-                        unsafe { dkCmdBufBindStorageBuffers(c, stage, slot, &extents, 1) };
+                    if let Some(c) = cmd_opt {
+                        for &stage in self.stages() {
+                            let extents = DkBufExtents { addr: gpu, size };
+                            // SAFETY: c is a live command buffer handle and extents is a valid stack DkBufExtents.
+                            unsafe { dkCmdBufBindStorageBuffers(c, stage, slot, &extents, 1) };
+                        }
                     }
                 }
                 Kind::SampledTexture { descriptor } => {
-                    textures = true;
-                    if let Some(t) = self.state.textures.get_mut(slot as usize) {
+                    if let Some(t) = self.state.textures.get_mut(slot as usize)
+                        && *t != Some(descriptor)
+                    {
                         *t = Some(descriptor);
+                        self.state.textures_dirty = true;
                     }
                 }
                 Kind::StorageImage { descriptor } => {
-                    textures = true;
-                    if let Some(t) = self.state.images.get_mut(slot as usize) {
+                    if let Some(t) = self.state.images.get_mut(slot as usize)
+                        && *t != Some(descriptor)
+                    {
                         *t = Some(descriptor);
+                        self.state.textures_dirty = true;
                     }
                 }
                 Kind::BoundSampler { descriptor } => {
-                    textures = true;
-                    if let Some(t) = self.state.samplers.get_mut(slot as usize) {
+                    if let Some(t) = self.state.samplers.get_mut(slot as usize)
+                        && *t != Some(descriptor)
+                    {
                         *t = Some(descriptor);
+                        self.state.textures_dirty = true;
                     }
                 }
             }
         }
-
-        self.state.textures_dirty |= textures;
     }
     unsafe fn set_immediates(&mut self, layout: &PipelineLayout, offset_bytes: u32, data: &[u32]) {
         let c = self.cmd();
@@ -558,7 +590,8 @@ impl hal::CommandEncoder for CommandEncoder {
         e.first_instance = p.first_instance;
         e.first_instance_written = None;
         e.stencil = p.stencil;
-        e.textures_dirty = true;
+        e.textures_dirty |= e.sampling != p.sampling;
+        e.sampling = p.sampling.clone();
     }
 
     unsafe fn set_index_buffer<'a>(
@@ -737,11 +770,21 @@ impl hal::CommandEncoder for CommandEncoder {
     ) {
     }
 
-    unsafe fn begin_compute_pass(&mut self, desc: &hal::ComputePassDescriptor<Resource>) {
+    unsafe fn begin_compute_pass(&mut self, _desc: &hal::ComputePassDescriptor<Resource>) {
+        if !self.state.compute {
+            self.barrier_with(
+                crate::deko3d::ffi::DkBarrier::DkBarrier_Full,
+                crate::deko3d::ffi::DkInvalidateFlags_Image | crate::deko3d::ffi::DkInvalidateFlags_Shader,
+            );
+        }
         self.state.compute = true;
         self.state.textures_dirty = true;
     }
     unsafe fn end_compute_pass(&mut self) {
+        self.barrier_with(
+            crate::deko3d::ffi::DkBarrier::DkBarrier_Full,
+            crate::deko3d::ffi::DkInvalidateFlags_Image | crate::deko3d::ffi::DkInvalidateFlags_Shader,
+        );
         self.state.compute = false;
         self.state.textures_dirty = true;
     }
@@ -754,8 +797,8 @@ impl hal::CommandEncoder for CommandEncoder {
         if p.push_constants {
             self.bind_push_constants();
         }
+        self.state.textures_dirty |= self.state.sampling != p.sampling;
         self.state.sampling = p.sampling.clone();
-        self.state.textures_dirty = true;
     }
 
     unsafe fn dispatch_workgroups(&mut self, count: [u32; 3]) {
@@ -763,7 +806,10 @@ impl hal::CommandEncoder for CommandEncoder {
         let c = self.cmd();
         // SAFETY: wgpu validates workgroup counts and retains the bound resources until submission completes.
         unsafe { dkCmdBufDispatchCompute(c, count[0], count[1], count[2]) };
-        self.barrier();
+        self.barrier_with(
+            crate::deko3d::ffi::DkBarrier::DkBarrier_Full,
+            crate::deko3d::ffi::DkInvalidateFlags_Image | crate::deko3d::ffi::DkInvalidateFlags_Shader,
+        );
     }
     unsafe fn dispatch_workgroups_indirect(&mut self, buffer: &Buffer, offset: wgt::BufferAddress) {
         self.bind_textures();
@@ -771,7 +817,10 @@ impl hal::CommandEncoder for CommandEncoder {
         self.indirect();
         // SAFETY: wgpu-hal requires a live indirect buffer with a valid aligned dispatch range.
         unsafe { dkCmdBufDispatchComputeIndirect(c, buffer.gpu + offset) };
-        self.barrier();
+        self.barrier_with(
+            crate::deko3d::ffi::DkBarrier::DkBarrier_Full,
+            crate::deko3d::ffi::DkInvalidateFlags_Image | crate::deko3d::ffi::DkInvalidateFlags_Shader,
+        );
     }
 
     unsafe fn begin_ray_tracing_pass(&mut self, _desc: &hal::RayTracingPassDescriptor) {}

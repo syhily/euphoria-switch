@@ -6,12 +6,10 @@ use std::collections::BTreeMap;
 pub(crate) use sequence::ExactBatchItem;
 pub(crate) use sequence::ExactSequenceSurface;
 pub(crate) use sequence::exact_gpu_params;
-use yu_diag::Boundary;
 use yu_diag::Diag;
 
 pub(crate) use crate::core::exact::ExactGpuParams;
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::device::code;
 use crate::wgpu::exact_compose::kernels::Kernels;
 
 const EXACT_UNIFORM_STRIDE: u64 = 256;
@@ -68,12 +66,7 @@ impl ExactComposer {
             immediate_size: 0,
         });
 
-        let scope = ctx.device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let kernels = Kernels::new(ctx, &pipeline_layout);
-        if let Some(error) = pollster::block_on(scope.pop()) {
-            return Err(Diag::fatal(code::TARGET, Boundary::Platform)
-                .with_detail(format!("exact compose pipeline creation failed: {error}")));
-        }
+        let kernels = Kernels::new(ctx, &pipeline_layout)?;
 
         let uniform_cap = ctx
             .device

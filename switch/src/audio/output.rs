@@ -83,6 +83,7 @@ impl AudioOut for Audio {
 fn spawn_mixer(mixer: Mixer) -> Result<JoinHandle<()>, String> {
     std::thread::Builder::new()
         .name("yu-audio-mix".to_string())
+        .stack_size(512 * 1024)
         .spawn(move || {
             let Mixer {
                 mut queue,
@@ -95,6 +96,7 @@ fn spawn_mixer(mixer: Mixer) -> Result<JoinHandle<()>, String> {
             let mut samples = [0i16; TARGET_FRAMES * CHANNELS];
             let mut tracker = PumpTracker::default();
             let mut paused = false;
+            let mut idle_cleared = false;
             while running.load(Ordering::Acquire) {
                 if suspended.load(Ordering::Acquire) {
                     if !paused {
@@ -113,12 +115,16 @@ fn spawn_mixer(mixer: Mixer) -> Result<JoinHandle<()>, String> {
                 }
                 let state = slot.lock().unwrap_or_else(|error| error.into_inner()).clone();
                 let Some(state) = state else {
-                    queue.clear();
-                    latency_ms.store(0, Ordering::Release);
-                    tracker.reset();
+                    if !idle_cleared {
+                        queue.clear();
+                        latency_ms.store(0, Ordering::Release);
+                        tracker.reset();
+                        idle_cleared = true;
+                    }
                     std::thread::sleep(Duration::from_millis(5));
                     continue;
                 };
+                idle_cleared = false;
                 let mut guard = yu_sound::SoundState::lock(&state);
                 let action = tracker.plan(
                     Arc::as_ptr(&state) as usize,

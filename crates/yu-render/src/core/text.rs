@@ -118,8 +118,17 @@ enum CachedKind {
     },
 }
 
+#[cfg(target_os = "horizon")]
+const COMPOSE_CACHE_BUDGET_BYTES: u64 = 48 * 1024 * 1024;
+#[cfg(not(target_os = "horizon"))]
 const COMPOSE_CACHE_BUDGET_BYTES: u64 = 256 * 1024 * 1024;
+#[cfg(target_os = "horizon")]
+const COMPOSE_CACHE_MAX_ENTRIES: usize = 1024;
+#[cfg(not(target_os = "horizon"))]
 const COMPOSE_CACHE_MAX_ENTRIES: usize = 8192;
+#[cfg(target_os = "horizon")]
+const DECODE_CACHE_MAX_ENTRIES: usize = 1024;
+#[cfg(not(target_os = "horizon"))]
 const DECODE_CACHE_MAX_ENTRIES: usize = 4096;
 
 pub(crate) struct DecodedDisplay {

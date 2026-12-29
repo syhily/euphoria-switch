@@ -84,6 +84,13 @@ const MAX_TOTAL_TARGET_BYTES: usize = 192 * 1024 * 1024;
 const MAX_TOTAL_TARGET_BYTES: usize = 2 * 1024 * 1024 * 1024;
 
 fn create_target(ctx: &GpuContext, width: u32, height: u32, what: &'static str) -> Result<RenderTarget, Diag> {
+    let bytes = (width as usize).saturating_mul(height as usize).saturating_mul(4);
+    if width == 0 || height == 0 || bytes > MAX_TARGET_BYTES {
+        return Err(
+            Diag::recoverable(crate::wgpu::device::code::TARGET, yu_diag::Boundary::Platform)
+                .with_detail(format!("{what} size {width}x{height} exceeds per-target budget")),
+        );
+    }
     ctx.check_dimensions(width, height, what)?;
     let descriptor = wgpu::TextureDescriptor {
         texture_binding_view_dimension: None,

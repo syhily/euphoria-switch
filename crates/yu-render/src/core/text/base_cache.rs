@@ -5,7 +5,13 @@ use yu_gfx::LayerId;
 use crate::core::text::TextComposer;
 use crate::core::texture::Texture;
 
+#[cfg(target_os = "horizon")]
+const BASE_CACHE_BUDGET_BYTES: u64 = 12 * 1024 * 1024;
+#[cfg(not(target_os = "horizon"))]
 const BASE_CACHE_BUDGET_BYTES: u64 = 64 * 1024 * 1024;
+#[cfg(target_os = "horizon")]
+const BASE_CACHE_MAX_ENTRIES: usize = 24;
+#[cfg(not(target_os = "horizon"))]
 const BASE_CACHE_MAX_ENTRIES: usize = 32;
 
 pub(super) struct BaseCacheEntry {

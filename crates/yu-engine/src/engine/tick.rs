@@ -47,7 +47,6 @@ impl Engine {
             self.exited = true;
         }
 
-        self.drain_sound_diags();
         self.frame = self.frame.saturating_add(1);
         self.sync_tick_input();
         Ok(pump)
@@ -56,6 +55,7 @@ impl Engine {
     pub(crate) fn tick_inner(&mut self, now_ms: u32, _audio_delta_ms: u32) -> CliResult<RenderedFrame> {
         let tick_started = Instant::now();
         let pump = self.tick_logic_step(now_ms)?;
+        self.drain_sound_diags();
 
         let skip_frame = self.vm.as_mut().expect("vm checked above").take_skip();
         let text_frame = self.collect_text_frame();
@@ -89,7 +89,7 @@ impl Engine {
             commands: u32::try_from(pump.commands_pumped).unwrap_or(u32::MAX),
         };
         self.accumulate_frame_diags(&frame);
-        if !skip_frame || rendered_now {
+        if rendered_now {
             self.last_frame = Some(frame);
         }
         self.last_surface = Some(Arc::clone(&surface));

@@ -324,56 +324,111 @@ impl GpuContext {
         module.clone()
     }
 
-    pub(crate) fn create_render_pipeline(&self, orig: &wgpu::RenderPipelineDescriptor<'_>) -> wgpu::RenderPipeline {
+    fn with_pipeline_scopes<T>(&self, f: impl FnOnce() -> T) -> (T, Option<wgpu::Error>) {
+        let oom = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+        let internal = self.device.push_error_scope(wgpu::ErrorFilter::Internal);
+        let validation = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let value = f();
+        let validation_error = pollster::block_on(validation.pop());
+        let internal_error = pollster::block_on(internal.pop());
+        let oom_error = pollster::block_on(oom.pop());
+        (value, validation_error.or(internal_error).or(oom_error))
+    }
+
+    pub(crate) fn is_precompiled_only(&self) -> bool {
+        self.adapter_info.driver == "deko3d"
+    }
+
+    pub(crate) fn create_render_pipeline(
+        &self,
+        orig: &wgpu::RenderPipelineDescriptor<'_>,
+    ) -> Result<wgpu::RenderPipeline, Diag> {
         self.with_remap_render(orig, |mapped| {
+            let (pipeline, error) = self.with_pipeline_scopes(|| self.device.create_render_pipeline(mapped));
+            let Some(first_error) = error else {
+                return Ok(pipeline);
+            };
             let precompiled = mapped.vertex.module != orig.vertex.module
                 || orig
                     .fragment
                     .as_ref()
                     .zip(mapped.fragment.as_ref())
                     .is_some_and(|(o, m)| m.module != o.module);
-            let result = with_expected_precompiled_panic(|| {
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    self.device.create_render_pipeline(mapped)
-                }))
-            });
-            match result {
-                Ok(pipeline) => pipeline,
-                Err(_payload) if precompiled => {
-                    self.precompiled_disabled.store(true, Ordering::Relaxed);
-                    log::error!(
+            let label = orig.label.unwrap_or("render pipeline");
+            if precompiled {
+                if self.is_precompiled_only() {
+                    log::warn!(
                         target: "yu-render",
-                        "precompiled shader pipeline failed; disabling precompiled shaders and retrying WGSL: {:?}",
-                        orig.label
+                        "precompiled render pipeline failed ({label}); trying original module without disabling precompiled set: {first_error}"
                     );
-                    self.device.create_render_pipeline(orig)
+                    let (fallback, fallback_error) = self
+                        .with_pipeline_scopes(|| with_expected_precompiled_panic(|| self.device.create_render_pipeline(orig)));
+                    if fallback_error.is_none() {
+                        return Ok(fallback);
+                    }
+                    let fallback_detail = fallback_error.map_or_else(String::new, |e| e.to_string());
+                    return Err(Diag::recoverable(code::TARGET, Boundary::Platform).with_detail(format!(
+                        "{label}: precompiled pipeline failed ({first_error}); fallback failed ({fallback_detail})"
+                    )));
                 }
-                Err(payload) => std::panic::resume_unwind(payload),
+                self.precompiled_disabled.store(true, Ordering::Relaxed);
+                log::error!(
+                    target: "yu-render",
+                    "precompiled shader pipeline failed; disabling precompiled shaders and retrying WGSL: {label} ({first_error})"
+                );
+                let (fallback, fallback_error) = self
+                    .with_pipeline_scopes(|| with_expected_precompiled_panic(|| self.device.create_render_pipeline(orig)));
+                if let Some(fallback_error) = fallback_error {
+                    return Err(Diag::recoverable(code::TARGET, Boundary::Platform)
+                        .with_detail(format!("{label}: {fallback_error}")));
+                }
+                return Ok(fallback);
             }
+            Err(Diag::recoverable(code::TARGET, Boundary::Platform).with_detail(format!("{label}: {first_error}")))
         })
     }
 
-    pub fn create_compute_pipeline(&self, orig: &wgpu::ComputePipelineDescriptor<'_>) -> wgpu::ComputePipeline {
+    pub fn create_compute_pipeline(
+        &self,
+        orig: &wgpu::ComputePipelineDescriptor<'_>,
+    ) -> Result<wgpu::ComputePipeline, Diag> {
         self.with_remap_compute(orig, |mapped| {
+            let (pipeline, error) = self.with_pipeline_scopes(|| self.device.create_compute_pipeline(mapped));
+            let Some(first_error) = error else {
+                return Ok(pipeline);
+            };
             let precompiled = mapped.module != orig.module;
-            let result = with_expected_precompiled_panic(|| {
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    self.device.create_compute_pipeline(mapped)
-                }))
-            });
-            match result {
-                Ok(pipeline) => pipeline,
-                Err(_payload) if precompiled => {
-                    self.precompiled_disabled.store(true, Ordering::Relaxed);
-                    log::error!(
+            let label = orig.label.unwrap_or("compute pipeline");
+            if precompiled {
+                if self.is_precompiled_only() {
+                    log::warn!(
                         target: "yu-render",
-                        "precompiled compute pipeline failed; disabling precompiled shaders and retrying WGSL: {:?}",
-                        orig.label
+                        "precompiled compute pipeline failed ({label}); trying original module without disabling precompiled set: {first_error}"
                     );
-                    self.device.create_compute_pipeline(orig)
+                    let (fallback, fallback_error) = self
+                        .with_pipeline_scopes(|| with_expected_precompiled_panic(|| self.device.create_compute_pipeline(orig)));
+                    if fallback_error.is_none() {
+                        return Ok(fallback);
+                    }
+                    let fallback_detail = fallback_error.map_or_else(String::new, |e| e.to_string());
+                    return Err(Diag::recoverable(code::TARGET, Boundary::Platform).with_detail(format!(
+                        "{label}: precompiled pipeline failed ({first_error}); fallback failed ({fallback_detail})"
+                    )));
                 }
-                Err(payload) => std::panic::resume_unwind(payload),
+                self.precompiled_disabled.store(true, Ordering::Relaxed);
+                log::error!(
+                    target: "yu-render",
+                    "precompiled compute pipeline failed; disabling precompiled shaders and retrying WGSL: {label} ({first_error})"
+                );
+                let (fallback, fallback_error) = self
+                    .with_pipeline_scopes(|| with_expected_precompiled_panic(|| self.device.create_compute_pipeline(orig)));
+                if let Some(fallback_error) = fallback_error {
+                    return Err(Diag::recoverable(code::TARGET, Boundary::Platform)
+                        .with_detail(format!("{label}: {fallback_error}")));
+                }
+                return Ok(fallback);
             }
+            Err(Diag::recoverable(code::TARGET, Boundary::Platform).with_detail(format!("{label}: {first_error}")))
         })
     }
 

@@ -8,7 +8,7 @@ pub(super) fn fullscreen_pipeline(
     label: &str,
     shader: &wgpu::ShaderModule,
     layout: &wgpu::PipelineLayout,
-) -> wgpu::RenderPipeline {
+) -> Result<wgpu::RenderPipeline, yu_diag::Diag> {
     ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         multiview_mask: None,
         label: Some(label),
@@ -106,7 +106,7 @@ pub(super) fn quad_render_pipeline(
     constants: &[(&str, f64)],
     blend: Option<wgpu::BlendState>,
     write_mask: wgpu::ColorWrites,
-) -> wgpu::RenderPipeline {
+) -> Result<wgpu::RenderPipeline, yu_diag::Diag> {
     ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         multiview_mask: None,
         label: Some(label),

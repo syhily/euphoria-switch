@@ -262,29 +262,39 @@ impl AudioQueue {
 impl Drop for AudioQueue {
     fn drop(&mut self) {
         if self.started {
-            // SAFETY: stops device and flushes pending buffers before reclaiming memory.
-            unsafe {
-                audoutStopAudioOut();
-                audoutFlushAudioOutBuffers(ptr::null_mut());
-            }
+            // SAFETY: stops device before flushing so hardware stops reading pending buffers.
+            unsafe { audoutStopAudioOut() };
         }
-        for _ in 0..64 {
+        // SAFETY: flush asks audout to return all queued buffers to the released list.
+        unsafe { audoutFlushAudioOutBuffers(ptr::null_mut()) };
+        let mut waits = 0u32;
+        let mut exited = false;
+        while !self.slots.iter().all(|slot| !slot.queued) {
             self.collect_released();
             if self.slots.iter().all(|slot| !slot.queued) {
                 break;
             }
+            if waits >= 500 {
+                // SAFETY: closing the audout session releases service ownership of any unreleased buffers.
+                unsafe { audoutExit() };
+                exited = true;
+                break;
+            }
+            if waits % 32 == 31 {
+                // SAFETY: repeated flush requests recovery of buffers still held by the service.
+                unsafe { audoutFlushAudioOutBuffers(ptr::null_mut()) };
+            }
+            waits += 1;
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
         let layout = Layout::from_size_align(SLOT_BYTES, ALIGNMENT).unwrap_or(Layout::new::<u8>());
         for slot in self.slots.drain(..) {
-            // Slots still queued belong to audout until hardware release; Slot has no Drop, so dropping
-            // the struct without deallocate_slot leaves the raw PCM allocation untouched.
-            if !slot.queued {
-                deallocate_slot(slot, layout);
-            }
+            deallocate_slot(slot, layout);
         }
-        // SAFETY: releases the reference acquired by audoutInitialize in open().
-        unsafe { audoutExit() };
+        if !exited {
+            // SAFETY: releases the reference acquired by audoutInitialize in open().
+            unsafe { audoutExit() };
+        }
     }
 }
 

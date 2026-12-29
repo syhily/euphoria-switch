@@ -48,6 +48,7 @@ use crate::deko3d::ffi::dkImageLayoutInitialize;
 use crate::deko3d::ffi::dkMemBlockDestroy;
 use crate::deko3d::ffi::dkQueueAcquireImage;
 use crate::deko3d::ffi::dkQueueFlush;
+use crate::deko3d::ffi::dkQueueIsInErrorState;
 use crate::deko3d::ffi::dkQueuePresentImage;
 use crate::deko3d::ffi::dkQueueSubmitCommands;
 use crate::deko3d::ffi::dkQueueWaitIdle;
@@ -232,15 +233,14 @@ impl hal::Surface for Surface {
         }
         let slot = {
             let mut q = c._shared.lock_queue();
+            q.reclaim();
             q.add(FLUSH_ENTRIES);
             // SAFETY: The locked swapchain and queue belong to the same live device.
             unsafe { dkQueueAcquireImage(c.queue, c.dk) }
         };
         if slot < 0 || slot as usize >= c.images.len() {
-            return Err(match timeout {
-                Some(t) if t.is_zero() => hal::SurfaceError::Timeout,
-                _ => hal::SurfaceError::Outdated,
-            });
+            let _ = timeout;
+            return Err(hal::SurfaceError::Timeout);
         }
         *acquired_slot = Some(slot);
         Ok(hal::AcquiredSurfaceTexture {
@@ -271,9 +271,14 @@ impl hal::Surface for Surface {
             let mut q = c._shared.lock_queue();
             q.add(FLUSH_ENTRIES);
             // SAFETY: The discarded slot is still acquired and belongs to this locked swapchain.
-            unsafe {
-                dkQueuePresentImage(c.queue, c.dk, slot);
-                dkQueueFlush(c.queue);
+            // A queue in error state rejects present with a fatal deko3d error; just release local ownership.
+            let present_queue = unsafe { !dkQueueIsInErrorState(c.queue) };
+            if present_queue {
+                // SAFETY: present_queue confirms the locked swapchain's queue is live and not in error state.
+                unsafe {
+                    dkQueuePresentImage(c.queue, c.dk, slot);
+                    dkQueueFlush(c.queue);
+                }
             }
             *acquired_slot = None;
         }

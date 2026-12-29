@@ -63,7 +63,6 @@ pub(super) const TEXT_GPU_MAX_ENTRIES: usize = 32;
 
 impl TextGpuRenderer {
     pub(crate) fn new(ctx: &GpuContext) -> Result<Self, Diag> {
-        let error_scope = ctx.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let shader = ctx.create_shader_module("yu-backend-wgpu text glyph", include_str!("shaders/text_glyph.wgsl"));
         let layout = crate::wgpu::layout_entries::create_layout(
             &ctx.device,
@@ -75,20 +74,19 @@ impl TextGpuRenderer {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let pipeline = ctx.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("yu-backend-wgpu text glyph pipeline"),
-            layout: Some(&pipeline_layout),
-            module: &shader,
-            entry_point: Some("main"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            cache: None,
-        });
-        if let Some(error) = pollster::block_on(error_scope.pop()) {
-            return Err(
-                Diag::fatal(crate::wgpu::device::code::TARGET, yu_diag::Boundary::Platform)
-                    .with_detail(format!("GPU text pipeline creation failed: {error}")),
-            );
-        }
+        let pipeline = ctx
+            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("yu-backend-wgpu text glyph pipeline"),
+                layout: Some(&pipeline_layout),
+                module: &shader,
+                entry_point: Some("main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                cache: None,
+            })
+            .map_err(|error| {
+                Diag::recoverable(crate::wgpu::device::code::TARGET, yu_diag::Boundary::Platform)
+                    .with_detail(format!("GPU text pipeline creation failed: {error}"))
+            })?;
         Ok(Self {
             pipeline,
             layout,

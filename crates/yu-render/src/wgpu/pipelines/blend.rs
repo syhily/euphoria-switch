@@ -39,7 +39,7 @@ impl PipelineCache {
                 }),
                 cache: None,
             })
-        })?;
+        })??;
         self.lerp_pipeline = Some(pipeline);
         self.total_pipelines_created += 1;
         Ok(())

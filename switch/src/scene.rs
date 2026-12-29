@@ -86,6 +86,7 @@ pub struct ScenePresenter {
     previous: Option<CursorArgs>,
     visible: bool,
     dirty: bool,
+    splash_checks: u32,
     pub ctx: GpuContext,
 }
 
@@ -106,7 +107,9 @@ impl ScenePresenter {
 
     pub fn new(ctx: GpuContext, surface: wgpu::Surface<'static>, output: (u32, u32)) -> Result<Self, String> {
         let window = WindowPresenter::new(&ctx, surface, output, "Switch deko3d", 2)?;
-        let pointer_pipeline = window.overlay_pipeline(&ctx);
+        let pointer_pipeline = window
+            .overlay_pipeline(&ctx)
+            .map_err(|error| format!("pointer pipeline: {error}"))?;
         let arrow = Pointer::new(
             &ctx,
             &window,
@@ -139,6 +142,7 @@ impl ScenePresenter {
             previous: None,
             visible: false,
             dirty: true,
+            splash_checks: 0,
             ctx,
         })
     }
@@ -165,7 +169,8 @@ impl ScenePresenter {
             return Ok(false);
         };
         if gate.holding() {
-            if rendered && !self.visible {
+            if rendered && !self.visible && self.splash_checks < 4 {
+                self.splash_checks += 1;
                 let surface = yu_render::wgpu::readback::read_texture(&self.ctx, texture, width, height)
                     .map_err(|e| format!("Switch first frame: {e}"))?;
                 self.visible = surface_has_visible_content(&surface);

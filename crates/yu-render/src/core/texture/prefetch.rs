@@ -43,6 +43,7 @@ impl TextureStore {
             let done_tx = done_tx.clone();
             let handle = std::thread::Builder::new()
                 .name(format!("yu-asset-prefetch-{index}"))
+                .stack_size(1024 * 1024)
                 .spawn(move || {
                     while let Ok(job) = job_rx.recv() {
                         let outcome = match source.open(&job.lookup) {
@@ -200,15 +201,19 @@ impl TextureStore {
     }
 
     pub(crate) fn evict_prefetch(&mut self) {
-        while self.prefetch_bytes > self.prefetch_budget_bytes {
-            let Some(key) = self
-                .prefetch_pool
-                .iter()
-                .min_by(|(ka, a), (kb, b)| a.used.cmp(&b.used).then_with(|| ka.cmp(kb)))
-                .map(|(key, _)| key.clone())
-            else {
+        if self.prefetch_bytes <= self.prefetch_budget_bytes {
+            return;
+        }
+        let mut candidates: Vec<(u64, Vec<u8>)> = self
+            .prefetch_pool
+            .iter()
+            .map(|(key, entry)| (entry.used, key.clone()))
+            .collect();
+        candidates.sort_unstable_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        for (_, key) in candidates {
+            if self.prefetch_bytes <= self.prefetch_budget_bytes {
                 break;
-            };
+            }
             if let Some(entry) = self.prefetch_pool.remove(&key) {
                 self.prefetch_bytes = self.prefetch_bytes.saturating_sub(entry.tex.rgba.len());
                 self.prefetch_dropped += 1;

@@ -53,9 +53,10 @@ pub(crate) struct DrawState {
 
 pub struct CommandEncoder {
     owner: Option<Box<Recording>>,
+    shared: std::sync::Weak<Shared>,
     pub(crate) addrs: DeviceAddrs,
     pub(crate) state: DrawState,
-    pub(crate) barrier_pending: bool,
+    pub(crate) pending_barrier: Option<(ffi::DkBarrier, u32)>,
 }
 
 // SAFETY: Box<Recording> keeps its allocation address fixed while deko3d owns userData.
@@ -72,10 +73,11 @@ impl std::fmt::Debug for CommandEncoder {
 impl CommandEncoder {
     pub(crate) fn new(shared: Arc<Shared>, addrs: DeviceAddrs) -> Result<Self, hal::DeviceError> {
         Ok(Self {
-            owner: Some(Recording::new(shared)?),
+            owner: Some(Recording::new(shared.clone())?),
+            shared: std::sync::Arc::downgrade(&shared),
             addrs,
             state: DrawState::default(),
-            barrier_pending: false,
+            pending_barrier: None,
         })
     }
 
@@ -90,7 +92,21 @@ impl CommandEncoder {
         self.owner.as_deref_mut().expect("active recording")
     }
 
+    pub(crate) fn ensure_owner(&mut self) {
+        if self.owner.is_some() {
+            return;
+        }
+        let Some(shared) = self.shared.upgrade() else {
+            command_failure("deko3d: shared device dropped during command encoding");
+        };
+        match Recording::new(shared) {
+            Ok(recording) => self.owner = Some(recording),
+            Err(_) => command_failure("deko3d: command buffer allocation failed"),
+        }
+    }
+
     pub(crate) fn cmd(&mut self) -> DkCmdBuf {
+        self.ensure_owner();
         let c = self.recording().cmd;
         let first = !self.recording().has_commands;
         {
@@ -106,36 +122,48 @@ impl CommandEncoder {
                 ffi::dkCmdBufBarrier(c, ffi::DkBarrier::DkBarrier_None, ffi::DkInvalidateFlags_Descriptors);
             }
         }
-        if self.barrier_pending {
-            self.barrier_pending = false;
-            // SAFETY: c is the active command handle and barriers use deko3d's full-cache invalidation contract.
-            unsafe {
-                ffi::dkCmdBufBarrier(
-                    c,
-                    ffi::DkBarrier::DkBarrier_Full,
-                    ffi::DkInvalidateFlags_Image | ffi::DkInvalidateFlags_Shader | ffi::DkInvalidateFlags_L2Cache,
-                )
-            };
+        if let Some((mode, invalidate)) = self.pending_barrier.take() {
+            // SAFETY: c is the active command handle and barrier flags were merged by hazard kind.
+            unsafe { ffi::dkCmdBufBarrier(c, mode, invalidate) };
         }
         c
     }
 
     pub(crate) fn finish(&mut self) -> Arc<Recording> {
-        let shared = self.owner_shared();
         let mut old = self.owner.take().expect("active recording");
         // SAFETY: Sign off the active control list before transferring its Recording to the queue or dropping it.
         old.list = unsafe { ffi::dkCmdBufFinishList(old.cmd) };
-        self.owner = Recording::new(shared).ok();
-        if self.owner.is_none() {
-            command_failure("deko3d: command buffer allocation failed");
-        }
         self.state = DrawState::default();
-        self.barrier_pending = false;
+        self.pending_barrier = None;
         Arc::new(*old)
     }
 
+    pub(crate) fn reset_recording(&mut self) {
+        if let Some(rec) = self.owner.as_deref_mut() {
+            // SAFETY: cmd belongs to an unsubmitted Recording, so resetting its cursors is GPU-safe.
+            unsafe { ffi::dkCmdBufClear(rec.cmd) };
+            rec.list = 0;
+            rec.entries = 0;
+            rec.has_commands = false;
+        }
+        self.state = DrawState::default();
+        self.pending_barrier = None;
+    }
+
     pub(crate) fn barrier(&mut self) {
-        self.barrier_pending = true;
+        self.barrier_with(ffi::DkBarrier::DkBarrier_Fragments, ffi::DkInvalidateFlags_Image);
+    }
+
+    pub(crate) fn barrier_with(&mut self, mode: ffi::DkBarrier, invalidate: u32) {
+        match self.pending_barrier.as_mut() {
+            Some((pending_mode, pending_flags)) => {
+                *pending_flags |= invalidate;
+                if barrier_rank(mode) > barrier_rank(*pending_mode) {
+                    *pending_mode = mode;
+                }
+            }
+            None => self.pending_barrier = Some((mode, invalidate)),
+        }
     }
     pub(crate) fn stages(&self) -> &'static [DkStage] {
         if self.state.compute {
@@ -150,6 +178,9 @@ impl CommandEncoder {
             return;
         }
         self.state.textures_dirty = false;
+        if self.state.sampling.textures.is_empty() && self.state.sampling.images.is_empty() {
+            return;
+        }
         let c = self.cmd();
         let textures = self.state.textures;
         let samplers = self.state.samplers;
@@ -157,18 +188,54 @@ impl CommandEncoder {
         let mut sampling = self.state.sampling.clone();
         sampling.textures.sort_unstable();
         sampling.images.sort_unstable();
+        let mut handles = std::vec::Vec::with_capacity(8);
         for &stage in self.stages() {
+            let mut run_unit: Option<u32> = None;
             for &(unit, t, m) in &sampling.textures {
-                let image = textures.get(t as usize).copied().flatten().unwrap_or(0);
-                let sampler = m.and_then(|m| samplers.get(m as usize).copied().flatten()).unwrap_or(0);
-                let handle = make_texture_handle(image, sampler);
-                // SAFETY: unit is below 32 and handle encodes one live texture descriptor pair.
-                unsafe { dkCmdBufBindTextures(c, stage, unit as u32, &handle, 1) };
+                let unit_u32 = u32::from(unit);
+                if run_unit.is_some_and(|first| first + handles.len() as u32 != unit_u32) {
+                    if let Some(first) = run_unit {
+                        // SAFETY: handles are contiguous starting at first and valid for this stage.
+                        unsafe { dkCmdBufBindTextures(c, stage, first, handles.as_ptr(), handles.len() as u32) };
+                    }
+                    handles.clear();
+                    run_unit = None;
+                }
+                if run_unit.is_none() {
+                    run_unit = Some(unit_u32);
+                }
+                let image = textures.get(usize::from(t)).copied().flatten().unwrap_or(0);
+                let sampler = m
+                    .and_then(|m| samplers.get(usize::from(m)).copied().flatten())
+                    .unwrap_or(0);
+                handles.push(make_texture_handle(image, sampler));
             }
+            if let Some(first) = run_unit {
+                // SAFETY: trailing contiguous texture handle run for this stage.
+                unsafe { dkCmdBufBindTextures(c, stage, first, handles.as_ptr(), handles.len() as u32) };
+            }
+
+            handles.clear();
+            let mut image_run: Option<u32> = None;
             for &i in &sampling.images {
-                let handle = make_image_handle(images.get(i as usize).copied().flatten().unwrap_or(0));
-                // SAFETY: i is below 8 and handle encodes one live image descriptor.
-                unsafe { dkCmdBufBindImages(c, stage, i as u32, &handle, 1) };
+                let unit_u32 = u32::from(i);
+                if image_run.is_some_and(|first| first + handles.len() as u32 != unit_u32) {
+                    if let Some(first) = image_run {
+                        // SAFETY: contiguous image handle run for this stage.
+                        unsafe { dkCmdBufBindImages(c, stage, first, handles.as_ptr(), handles.len() as u32) };
+                    }
+                    handles.clear();
+                    image_run = None;
+                }
+                if image_run.is_none() {
+                    image_run = Some(unit_u32);
+                }
+                let descriptor = images.get(usize::from(i)).copied().flatten().unwrap_or(0);
+                handles.push(make_image_handle(descriptor));
+            }
+            if let Some(first) = image_run {
+                // SAFETY: trailing contiguous image handle run for this stage.
+                unsafe { dkCmdBufBindImages(c, stage, first, handles.as_ptr(), handles.len() as u32) };
             }
         }
     }
@@ -193,6 +260,15 @@ impl CommandEncoder {
             // SAFETY: The reserved UBO range backs immediate constants for every bound stage.
             unsafe { dkCmdBufBindUniformBuffers(c, stage, PUSH_CONSTANT_SLOT, &extents, 1) };
         }
+    }
+}
+
+fn barrier_rank(mode: ffi::DkBarrier) -> u8 {
+    match mode {
+        ffi::DkBarrier::DkBarrier_Full => 4,
+        ffi::DkBarrier::DkBarrier_Primitives => 3,
+        ffi::DkBarrier::DkBarrier_Tiles | ffi::DkBarrier::DkBarrier_Fragments => 2,
+        _ => 0,
     }
 }
 
