@@ -85,8 +85,12 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
 - Fixed boot/runtime policy (`EngineOptions::yusub: Option<Vec<u8>>` via `Yusub::from_bytes` is the only
   translation input; `tunnel: None` = plain CP932): script key is fixed `yu_format::key::SCRIPT_KEY` =
   `[0x78, 0x1b, 0x73, 0x30]`; `math3d_position_scale` fixed `1.28`; icons embedded; video only
-  `plm::PlmMovieHost` via `crate::movie::build_movie_host()`; bundled assets via `Project::overlay()`
-  `SharedMem` (mount order: pack, loose, resources, `overlay`); VM events emitted directly via `emit`
+  `plm::PlmMovieHost` via `crate::movie::build_movie_host()` (MPEG-1 video; MP2 audio through pl_mpeg; MPEG-1
+  Layer III audio through `southstar_codecs::minimp3` after `yu_format::movie::mpeg` extracts the audio
+  elementary stream; `MovieHost::open_owned` hands the movie bytes to the backend by ownership); bundled assets
+  via `Project::overlay()` `SharedMem` (mount order: pack, loose, resources, `overlay`; loose directory sources
+  hide only files carrying the `YPF\0` magic, so non-YPF `.ypf` files such as the `pac/*.ypf` MPEG-PS movies
+  stay readable as loose files); VM events emitted directly via `emit`
   (only `FrameStart`, `FrameEnd`, `Text`, `DomainCall` variants). Removed and absent:
   `translate.json` loading/script scans, `yu_engine::patch`/`PatchSelection`/`PatchKind`/hook.ini/`codecs.json`/
   `sjis_ext.bin`/UIF/`TextTransform` patch layer, `Project::patch_root`/`patch_root` args, `SourceOrder`,

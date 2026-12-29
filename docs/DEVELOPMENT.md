@@ -37,7 +37,9 @@ Sample-, AOT-, and backend-gated tests:
 
 - `yu-engine` (`tests/movie/plm.rs`) and `yu-format` (`tests/movie/ymv.rs`) read `YURIS_SAMPLE_SDK0495` /
   `YURIS_SAMPLE_MOVIE_MP2` and skip unless set or `YURIS_REQUIRE_SAMPLES=1`; `YURIS_TEST_TMP` overrides the
-  temp root; `yu-test-support::game_root` honors `YU_SMOKE_GAME`.
+  temp root; `yu-test-support::game_root` honors `YU_SMOKE_GAME`. The MP3-in-MPEG-PS path runs on the checked-in
+  `crates/yu-engine/tests/movie/fixtures/mp3_track.bin` (`yu-engine` playback and `yu-format` `tests/movie/mpeg.rs`
+  packet walking), and the real `pac/*.ypf` movies are exercised when `game/pac/true_end.ypf` is present.
 - AOT tests in `yu-vm` (and some `yu-model`) compile only when `YU_AOT_RS` points to a `yu-aot` `.rs` output
   with a sibling `.yuir`, enabling `cfg(yu_aot)` in `crates/yu-vm/build.rs` and `crates/yu-model/build.rs`:
 

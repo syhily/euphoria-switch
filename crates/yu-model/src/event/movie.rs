@@ -43,6 +43,10 @@ pub struct MovieAudioInfo {
 pub trait MovieHost {
     fn open(&mut self, file: &[u8], bytes: &[u8]) -> Result<(), Diag>;
 
+    fn open_owned(&mut self, file: &[u8], bytes: Vec<u8>) -> Result<(), Diag> {
+        self.open(file, &bytes)
+    }
+
     fn set_playing(&mut self, playing: bool) -> Result<(), Diag>;
 
     fn set_volume(&mut self, volume: i64);

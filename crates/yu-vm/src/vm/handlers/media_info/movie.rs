@@ -82,7 +82,7 @@ impl Vm {
                         if self.movie_host.is_some() {
                             let bytes = self.open_asset(file);
                             let result = match (self.movie_host.as_mut(), bytes) {
-                                (Some(host), Some(bytes)) => host.open(file, &bytes),
+                                (Some(host), Some(bytes)) => host.open_owned(file, bytes),
                                 _ => Err(diag::recoverable(
                                     code::rt::MOVIE_FILE,
                                     Boundary::Script,

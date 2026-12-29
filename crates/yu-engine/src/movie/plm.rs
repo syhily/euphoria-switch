@@ -1,4 +1,5 @@
 mod decode;
+mod mp3;
 mod playback;
 
 use southstar_codecs::plmpeg::Plm;
@@ -21,6 +22,7 @@ pub struct PlmMovieHost {
     pub(super) audio_time: f64,
     pub(super) audio_out: Vec<i16>,
     pub(super) audio_packets: u64,
+    mp3: Option<mp3::Mp3Track>,
 }
 
 impl Default for PlmMovieHost {
@@ -49,6 +51,7 @@ impl PlmMovieHost {
             audio_time: 0.0,
             audio_out: Vec::new(),
             audio_packets: 0,
+            mp3: None,
         }
     }
 

@@ -3,6 +3,7 @@ mod fileinfo_relation;
 mod if_break;
 mod image_extension;
 mod math3d;
+mod movie_file;
 mod remaining_commands;
 mod system_screen;
 mod variables;

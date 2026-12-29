@@ -89,14 +89,23 @@ impl PlmMovieHost {
     }
 
     pub(super) fn pump_audio(&mut self, target: f64) {
-        if !self.has_audio || self.audio_rate == 0 {
+        if !self.has_audio {
+            return;
+        }
+        let lead = 0.20;
+        if let Some(mp3) = self.mp3.as_mut() {
+            let packets = mp3.pump(target + lead, &mut self.audio_out, &mut self.audio_time);
+            self.audio_rate = mp3.rate();
+            self.audio_packets += u64::from(packets);
+            return;
+        }
+        if self.audio_rate == 0 {
             return;
         }
         let Some(mut plm) = self.plm.take() else {
             return;
         };
         let rate = f64::from(self.audio_rate);
-        let lead = 0.20;
         let mut packets = 0u32;
         while packets < 32 && self.audio_time <= target + lead {
             let Some(samples) = plm.decode_audio() else {

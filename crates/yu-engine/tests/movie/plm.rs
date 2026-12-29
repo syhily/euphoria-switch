@@ -92,3 +92,75 @@ fn decodes_mp2_audio_track() {
     host.close();
     assert!(!host.has_audio());
 }
+
+const MP3_FIXTURE: &[u8] = include_bytes!("fixtures/mp3_track.bin");
+
+fn pump_seconds(host: &mut PlmMovieHost, ticks: u64) -> (usize, bool, u32) {
+    let mut frames = 0usize;
+    let mut nonzero = false;
+    for tick in 0..ticks {
+        let _ = host.frame(tick * 16);
+        let mut pcm = Vec::new();
+        if let Some(info) = host.take_audio(&mut pcm) {
+            frames += pcm.len() / usize::from(info.channels);
+            nonzero |= pcm.iter().any(|s| *s != 0);
+        }
+    }
+    (frames, nonzero, host.audio_rate())
+}
+
+#[test]
+fn decodes_mp3_audio_track() {
+    let mut host = PlmMovieHost::new();
+    host.open(b"mp3_track.bin", MP3_FIXTURE).expect("open");
+    assert_eq!(host.media_size(), Some((160, 120)));
+    assert!(host.has_audio(), "a Layer III track must count as audio");
+    assert_eq!(
+        host.audio_rate(),
+        0,
+        "the rate is unknown until the first MP3 frame decodes"
+    );
+    host.set_playing(true).expect("play");
+
+    let (frames, nonzero, rate) = pump_seconds(&mut host, 90);
+    assert!(host.audio_packets() > 0, "should decode at least one MP3 frame");
+    assert_eq!(rate, 48_000);
+    assert!(
+        frames > 20_000,
+        "1.5s of pumping should deliver >0.4s of audio, got {frames} frames"
+    );
+    assert!(nonzero, "audio samples must not be all zero");
+
+    let frame = host.frame(500).expect("video frame");
+    assert_eq!((frame.width, frame.height), (160, 120));
+
+    host.close();
+    assert!(!host.has_audio());
+    assert_eq!(host.audio_rate(), 0);
+}
+
+#[test]
+fn real_game_movies_open_with_audio() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap();
+    let game = yu_test_support::game_root(&root);
+    if !game.join("pac/true_end.ypf").is_file() {
+        eprintln!("skipping: game/pac movies not present");
+        return;
+    }
+    for name in ["op", "fake", "normal_bad", "normal_good", "special_bad", "true_end"] {
+        let bytes = std::fs::read(game.join(format!("pac/{name}.ypf"))).expect("read movie");
+        let mut host = PlmMovieHost::new();
+        host.open(name.as_bytes(), &bytes)
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(host.media_size(), Some((1024, 768)), "{name}");
+        assert!(host.has_audio(), "{name}: audio track");
+        host.set_playing(true).expect("play");
+
+        let (frames, nonzero, rate) = pump_seconds(&mut host, 90);
+        assert_eq!(rate, 48_000, "{name}");
+        assert!(frames > 20_000 && nonzero, "{name}: {frames} frames");
+    }
+}
