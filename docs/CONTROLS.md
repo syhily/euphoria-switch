@@ -131,7 +131,8 @@ Script hotkeys driven by pulses (verified in `es_gamemain.yst` and `normal_runti
 `state.count` are nonzero. `DisplayFlow::push_touch_events` drives `TouchSession::step` (`switch/src/viewport.rs`)
 using `Viewport::new(screen, game)` from `yu_host::viewport::fit_viewport` (the same letterbox rect drawn by
 the presenter, e.g. `(x=160, y=0, w=960, h=720)` on 1280×720 for a 1024×768 game viewport) and
-`engine.viewport()` logical size:
+`engine.viewport()` live logical size (tracks `GfxState` viewport changes such as `SYSTEM[SX/SY]`
+wide-screen switches between 1024×768 and 1280×768, matching the compositor/presenter frame size):
 
 - Inside content: emits kind `2` `YuEvent::cursor(gx, gy)` and kind `1` `button(13, true)` (`MOUSE_L`) on
   finger down, cursor moves while dragging.

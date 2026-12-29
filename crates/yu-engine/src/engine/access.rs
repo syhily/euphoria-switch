@@ -9,7 +9,10 @@ use crate::project::Project;
 
 impl Engine {
     pub fn viewport(&self) -> Viewport {
-        self.viewport
+        self.state
+            .as_ref()
+            .and_then(|state| state.try_borrow().ok())
+            .map_or(self.viewport, |state| state.config.viewport)
     }
 
     pub fn identity(&self) -> &crate::identity::Identity {

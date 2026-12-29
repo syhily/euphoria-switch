@@ -341,6 +341,59 @@ fn display_flow_dispatches_pad_touch_and_focus_events_into_real_engine() {
 }
 
 #[test]
+fn display_flow_touch_matches_cursor_hotspot_in_wide_viewport() {
+    use euphoria_switch::cursor_overlay::CursorGeometry;
+    use euphoria_switch::cursor_overlay::SWITCH_ARROW_BASE_HEIGHT;
+    use euphoria_switch::cursor_overlay::overlay_viewport;
+
+    let (root, mut engine) = synth_engine("display-flow-wide");
+    for _ in 0..60 {
+        engine.tick().unwrap();
+    }
+    let wide = yu_gfx::Viewport::new(1280, 768);
+    engine.state.as_ref().unwrap().borrow_mut().set_viewport(wide);
+    engine.tick().unwrap();
+    assert_eq!(engine.viewport(), wide);
+
+    let mut flow = DisplayFlow::new(1024, 768);
+    let touch = (1200.0_f32, 650.0_f32);
+    flow.apply_snapshot(
+        euphoria_switch::horizon::pad::InputSnapshot {
+            buttons: Vec::new(),
+            axes: Vec::new(),
+            touch: Some(touch),
+            quit: false,
+            suspended: false,
+        },
+        (1280, 720),
+        &mut engine,
+    );
+
+    let (cx, cy) = engine.cursor();
+    let vp = engine.viewport();
+    assert_eq!((vp.width, vp.height), (1280, 768));
+    let geometry = CursorGeometry {
+        src_w: 46,
+        src_h: 48,
+        base_height: SWITCH_ARROW_BASE_HEIGHT,
+        hotspot: (4.0, 4.0),
+    };
+    let rect = overlay_viewport(geometry, (1280, 720), (vp.width, vp.height), (cx, cy));
+    let icon_scale = rect.3 / geometry.src_h as f32;
+    let hotspot_screen = (
+        rect.0 + geometry.hotspot.0 * icon_scale,
+        rect.1 + geometry.hotspot.1 * icon_scale,
+    );
+    assert!(
+        (hotspot_screen.0 - touch.0).abs() < 1.5 && (hotspot_screen.1 - touch.1).abs() < 1.5,
+        "cursor hotspot {hotspot_screen:?} should coincide with touch {touch:?}"
+    );
+    assert!(cx > 1100, "wide right-edge touch should map past x=1024, got {cx}");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn switch_input_distribution_drives_synthetic_engine_labels_and_hotkeys() {
     use euphoria_switch::input::CODE_ENTER;
     use euphoria_switch::input::CODE_QUICK_SAVE;

@@ -89,6 +89,7 @@ impl Engine {
             commands: u32::try_from(pump.commands_pumped).unwrap_or(u32::MAX),
         };
         self.accumulate_frame_diags(&frame);
+        self.viewport = frame.viewport;
         if rendered_now {
             self.last_frame = Some(frame);
         }
