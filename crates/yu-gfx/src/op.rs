@@ -95,6 +95,12 @@ impl CopySource {
             Self::Layer(id) | Self::Group(id) | Self::Screen(id) => Some(id),
         }
     }
+
+    pub(crate) fn layer_mut(&mut self) -> Option<&mut LayerId> {
+        match self {
+            Self::Layer(id) | Self::Group(id) | Self::Screen(id) => Some(id),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

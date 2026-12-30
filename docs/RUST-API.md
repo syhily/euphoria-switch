@@ -68,6 +68,36 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
 
 - `CAMOUFLAGE_ASSETS` (`yu_gfx::CAMOUFLAGE_ASSETS`): three `(script_cp932_path, ascii_asset_key)` pairs
   mapping `CG FILE="緊急回避用ダミー画像/dummy{1,2,3}"` to `emergency/dummy{1,2,3}` in `take_file`.
+- `CGACT[SWAP/SWAP2]` swaps layer identities, not just attributes: besides `Layer` fields and text draws, the
+  name-keyed records of each layer's processing history are exchanged between the two names (`image_log`
+  sources/targets, `copy_log` sources/destinations, glyph chains, image/copy counters, `layer_tail`,
+  `image_results`, baked and pending baked images, pending copy owners, frozen-pixel owners). Pixels recorded
+  before the swap therefore follow the layer object they belong to; the tree structure and the automatic text
+  target stay with the name. `yu-gfx/tests/state/swap_bindings.rs` pins the log rebinding and
+  `yu-engine/tests/capture/swap_bindings.rs` pins the pixels on the soft and wgpu renderers.
+- Command-time pixel catch-up (`yu_gfx::state::{CatchUpBudget, CatchUpStats, FallbackReason}`): CGACT executes on
+  the CPU first (`update_surface`) and only logs an `ImageOp` for GPU replay when that path refuses, so
+  `SAVE[ID]` and `CGINFO[ONMOUSE*/COLOR]` could read the unprocessed base of a logged layer.
+  `GfxState::processed_layer_pixels(&self, &LayerId) -> Option<Rc<Texture>>` replays a pending layer's logged
+  ops (`image_log` entries whose target is the layer and whose `target_base` matches its current texture, in
+  `seq` order) onto its base with the same production kernels the CPU-first path uses, recursing into sources
+  at `seq < consumer.seq`; it returns `None` without touching anything when the layer has nothing pending
+  (`layer_needs_catch_up`). Kernels: merge/merge2 (plain), size/size2/size4, resize, rotation, mask, and the
+  `exact_cgact_filter_op` set; TRANSITION/TRANSITION2, XOR/AND, DIFFUSION, WHIRLPOOL, ROTATION2, BLUR5/6 and
+  SIZE3/5 fall back with `FallbackReason::NoKernel` (their kernels live in `yu_gfx::surface::{transition,noise}`
+  and `merge::apply_bitwise_at` but are wired into neither catch-up nor the CPU-first path). Screen, group,
+  offscreen and movie sources return `None` (`SnapshotSource`/`ExternalSource`) so the previous-frame canvas
+  path stays. Budgets (`GfxConfig::catch_up`, `GfxState::set_catch_up_budget`; defaults 1,000,000 canvas pixels,
+  4,000,000 accumulated pixel-ops per catch-up across layers, depth 4) exceeding → `None` plus one
+  `gfx.catchup.fallback` diagnostic per layer and reason, flushed into `diagnostics()` on the next event.
+  Image-log truncation and baked-log compaction mark the affected layers (`HistoryLost`); CGEND, `CG[FILE]`,
+  `LOAD[ID]` and SWAP move or drop the per-layer tokens. Two-level cache: image entries keyed by (layer, base
+  texture, last op seq) hold `Rc<FrozenSurface>`; text entries keyed by (image stamp, `text_draws` revision,
+  auto-text `rev`) repaint only the text on a copy, so auto-text reveal never replays image ops; 16 entries /
+  32 MiB per level, oldest stamp evicted. `GfxState::catch_up_stats()` (`attempts`, `image_cache_hits`,
+  `text_cache_hits`, `pixel_ops`, `fallbacks[reason]`) is cumulative; `FrameReport::catch_up` and
+  `Engine::catch_up_stats()` carry the per-frame delta. `yu-gfx/tests/catch_up_bench.rs` is an `#[ignore]`d
+  calibration benchmark.
 
 ### `yu-engine`
 
@@ -82,6 +112,17 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   previous surface is reused, `FrameReport::rendered` is false and `last_frame` is left untouched so the frame
   stays dirty and renders on the next non-skip tick. `Engine::script_fps_skip() -> Option<(u32, bool)>`
   exposes `FPS[SET]`/`FPS[SKIP]` read-only for host pacing. Fixed `Engine::tick()` keeps a fixed 16 ms clock.
+- `TASK[RESTART]` requests an extra logical frame (`Effect::RequestExtraFrame`, visible as
+  `ChainReport::logical_frames == 2` for that tick) whenever the slot is present; the value is evaluated and
+  ignored, so `RESTART=0` also requests it (`crates/yu-vm/tests/vm/handlers/task_restart.rs`).
+- `GfxState::set_text_rasterizer` takes `FnMut(TextPaintRequest<'_>) -> Option<TextPaint>` where the request is
+  `Draw(&TextDraw)` (manual `CGACT[TEXT]`) or `Layout(&TextLayoutFrame)` (auto text); `connect_command_text`
+  answers both from the shared `TextComposer` (`collect_glyphs`, `paint_layout`).
+- The ONMOUSE/COLOR `StoreSampler` and the `GfxCapture` used by `SAVE[ID]`/`LOAD[ID]` share one auxiliary
+  `TextureStore` (`RenderTuning { prefetch: false, prefetch_mb: 0, asset_cache_mb: min(16, ..) }`) through
+  `Rc<RefCell<TextureStore>>`; `GfxCapture::new(store, overlay)` wraps an owned store for callers that build
+  one, `GfxCapture::with_store(handle, overlay)` takes the shared handle and `textures()`/`textures_mut()`
+  return `Ref`/`RefMut` of it. The renderer keeps its own store.
 - `Engine::ui_screen_state() -> Option<&ScreenState>` (`yu_vm::screen_state::ScreenState`) tracks `base`
   (`Title` on `ES.TITLE.LOOP`, `GameMain` on `ES.GAMEMAIN.LOOP`) and `overlay` (`Menu`/`Config`/`FontSelect`/
   `Save`/`Load`/`QuickSave`/`QuickLoad`/`PrevSelect`/`Log`/... on `*.LOOP`, cleared on `es.S.RETURN*`, expired

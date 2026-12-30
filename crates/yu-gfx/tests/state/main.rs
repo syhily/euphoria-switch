@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod alpha_zero_leaf;
+mod catch_up;
 mod cgact_filter_bake;
 mod cgact_prebound_parity;
 mod cgact_vectors;
@@ -33,6 +34,7 @@ mod size4;
 mod snapshot_index;
 mod subtitle_overlay;
 mod support;
+mod swap_bindings;
 mod transition_skip;
 mod unsized_set;
 mod window;

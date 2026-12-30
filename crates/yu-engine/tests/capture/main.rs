@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod blend_pixels;
+mod catch_up_save;
 mod cgact_filters;
 mod cgact_rotation;
 mod cgact_transition;
@@ -27,6 +28,7 @@ mod screen_group_ops;
 mod screen_scale;
 mod solid_canvas;
 mod support;
+mod swap_bindings;
 
 pub(crate) use support::FakeSource;
 pub(crate) use support::ScreenSource;

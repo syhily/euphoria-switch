@@ -1,0 +1,170 @@
+use std::rc::Rc;
+
+use yu_gfx::frame::Viewport;
+use yu_gfx::layer::LayerId;
+use yu_gfx::layer::SizeU32;
+use yu_gfx::layer::TextureRef;
+use yu_gfx::op::CopyKind;
+use yu_gfx::op::CopySource;
+use yu_gfx::state::GfxState;
+use yu_gfx::state::config::GfxConfig;
+use yu_gfx::table::ParamTable;
+use yu_model::event::ArgValue;
+use yu_model::event::Domain;
+use yu_model::event::VmEvent;
+use yu_model::tables::YscmTable;
+use yu_model::value::Value;
+
+const KW_NAMES: [&str; 63] = [
+    "ID",
+    "ID2",
+    "ID3",
+    "ID4",
+    "Z2",
+    "SET",
+    "SET2",
+    "SETSTR",
+    "X",
+    "Y",
+    "X2",
+    "Y2",
+    "SX",
+    "SY",
+    "FX",
+    "FY",
+    "FX2",
+    "FY2",
+    "FSX",
+    "FSY",
+    "SIZE",
+    "SIZE2",
+    "SIZE3",
+    "SIZE4",
+    "SIZE5",
+    "ROTATION",
+    "ROTATION2",
+    "SAIDO",
+    "MEIDO",
+    "SEPIA",
+    "MERGE",
+    "MERGE2",
+    "TRANSITION",
+    "TRANSITION2",
+    "XOR",
+    "AND",
+    "TRIM",
+    "RESIZE",
+    "AKARUSA",
+    "MONO",
+    "VERTICAL",
+    "HORIZONTAL",
+    "MOSAIC",
+    "BLUR",
+    "BLUR2",
+    "BLUR3",
+    "BLUR4",
+    "DIFFUSION",
+    "RASTER",
+    "RASTER2",
+    "RASTER3",
+    "REVERSE",
+    "RECTPAINT",
+    "RECTPAINT2",
+    "RECTPAINT3",
+    "WHIRLPOOL",
+    "BNO",
+    "TEXT",
+    "COPY",
+    "COPY2",
+    "SWAP",
+    "SWAP2",
+    "TEXCOPY",
+];
+
+fn full_table() -> ParamTable {
+    ParamTable::new(
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
+            version: 474,
+            commands: vec![yu_format::script::yscm::Command {
+                name: "CGACT".into(),
+                argc: KW_NAMES.len() as u8,
+                args: KW_NAMES
+                    .iter()
+                    .enumerate()
+                    .map(|(i, n)| yu_format::script::yscm::Arg {
+                        name: (*n).into(),
+                        flag: u8::from(matches!(i, 0..=3 | 7)),
+                        kind: 0,
+                    })
+                    .collect(),
+            }],
+            messages: Vec::new(),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
+        })
+        .unwrap(),
+    )
+}
+
+fn publish_layer(state: &mut GfxState, name: &str) -> LayerId {
+    let id = LayerId::new(format!(":/W0/{name}").into_bytes());
+    let key: Rc<[u8]> = Rc::from(format!("{name}.png").into_bytes());
+    state.create_image(
+        &id,
+        TextureRef::Asset(std::sync::Arc::from(&key[..])),
+        Some(SizeU32 { width: 1, height: 1 }),
+    );
+    let node = state.nodes.get_mut(&id).unwrap();
+    Rc::make_mut(&mut node.layer).z = 10;
+    id
+}
+
+fn act(state: &mut GfxState, args: &[(&str, Value)]) {
+    let table = full_table();
+    let slot = |n: &str| table.params("CGACT").unwrap().iter().position(|p| p.name == n).unwrap() as u8;
+    let args: Vec<ArgValue> = args.iter().map(|(k, v)| ArgValue::new(slot(k), v.clone())).collect();
+    state.on_event(&VmEvent::DomainCall {
+        frame: 1,
+        domain: Domain::Graphics,
+        name: "CGACT".into(),
+        args,
+        script: None,
+        pc: None,
+    });
+}
+
+#[test]
+fn swap_renames_recorded_image_and_copy_bindings() {
+    let mut state = GfxState::new(full_table(), GfxConfig::new(Viewport::new(64, 64)));
+    let a = publish_layer(&mut state, "A");
+    let b = publish_layer(&mut state, "B");
+    let c = publish_layer(&mut state, "C");
+    let name = |id: &LayerId| Value::Str(id.display().into_bytes());
+    act(
+        &mut state,
+        &[("ID", name(&a)), ("ID2", name(&b)), ("MERGE", Value::Int(1))],
+    );
+    act(
+        &mut state,
+        &[("ID", name(&a)), ("ID2", name(&c)), ("COPY2", Value::Int(1))],
+    );
+    act(
+        &mut state,
+        &[("ID", name(&a)), ("ID2", name(&b)), ("SWAP", Value::Int(1))],
+    );
+
+    let images = state.images();
+    assert_eq!(images.len(), 1, "the merge stays a replay op");
+    assert_eq!(images[0].target.as_ref(), Some(&a), "the merged layer now answers to A");
+    assert_eq!(images[0].source, b, "the merge source now answers to B");
+
+    let copies = state.copies();
+    assert_eq!(copies.len(), 1);
+    assert_eq!(copies[0].dest, c);
+    assert_eq!(
+        copies[0].source,
+        CopySource::Layer(b),
+        "the copied layer now answers to B"
+    );
+    assert_eq!(copies[0].kind, CopyKind::Copy2);
+    assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
+}

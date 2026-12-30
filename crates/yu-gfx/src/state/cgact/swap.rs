@@ -155,5 +155,99 @@ impl GfxState {
         if texts_changed {
             self.bump_text_draws();
         }
+        self.swap_layer_bindings(source, dest);
+    }
+}
+
+trait NameEntries<V> {
+    fn take_entry(&mut self, key: &LayerId) -> Option<V>;
+
+    fn put_entry(&mut self, key: LayerId, value: V);
+}
+
+impl<V> NameEntries<V> for std::collections::BTreeMap<LayerId, V> {
+    fn take_entry(&mut self, key: &LayerId) -> Option<V> {
+        self.remove(key)
+    }
+
+    fn put_entry(&mut self, key: LayerId, value: V) {
+        self.insert(key, value);
+    }
+}
+
+impl<V> NameEntries<V> for rustc_hash::FxHashMap<LayerId, V> {
+    fn take_entry(&mut self, key: &LayerId) -> Option<V> {
+        self.remove(key)
+    }
+
+    fn put_entry(&mut self, key: LayerId, value: V) {
+        self.insert(key, value);
+    }
+}
+
+fn swap_entries<V>(map: &mut impl NameEntries<V>, a: &LayerId, b: &LayerId) {
+    let a_value = map.take_entry(a);
+    let b_value = map.take_entry(b);
+    if let Some(value) = a_value {
+        map.put_entry(b.clone(), value);
+    }
+    if let Some(value) = b_value {
+        map.put_entry(a.clone(), value);
+    }
+}
+
+fn renamed(id: &LayerId, a: &LayerId, b: &LayerId) -> LayerId {
+    if id == a {
+        b.clone()
+    } else if id == b {
+        a.clone()
+    } else {
+        id.clone()
+    }
+}
+
+impl GfxState {
+    // The engine swaps layer identities: pixels and their processing history stay with
+    // the layer object, so every name-keyed record of that history moves with the name.
+    fn swap_layer_bindings(&mut self, a: &LayerId, b: &LayerId) {
+        for op in &mut self.image_log {
+            op.source = renamed(&op.source, a, b);
+            op.source2 = op.source2.as_ref().map(|id| renamed(id, a, b));
+            op.source3 = op.source3.as_ref().map(|id| renamed(id, a, b));
+            op.target = op.target.as_ref().map(|id| renamed(id, a, b));
+            for draw in &mut op.texts {
+                draw.target = renamed(&draw.target, a, b);
+            }
+        }
+        for op in &mut self.copy_log {
+            op.dest = renamed(&op.dest, a, b);
+            if let Some(id) = op.source.layer_mut() {
+                *id = renamed(id, a, b);
+            }
+            for draw in &mut op.texts {
+                draw.target = renamed(&draw.target, a, b);
+            }
+        }
+        for owner in self.pending_copies.borrow_mut().values_mut() {
+            *owner = renamed(owner, a, b);
+        }
+        swap_entries(&mut self.glyph_chains, a, b);
+        swap_entries(&mut self.image_target_counts, a, b);
+        swap_entries(&mut self.image_source_counts, a, b);
+        swap_entries(&mut self.image_source2_3_counts, a, b);
+        swap_entries(&mut self.copy_dest_counts, a, b);
+        swap_entries(&mut self.layer_tail, a, b);
+        swap_entries(&mut self.pixel_last_seq, a, b);
+        let a_lost = self.pixel_history_lost.remove(a);
+        let b_lost = self.pixel_history_lost.remove(b);
+        if a_lost {
+            self.pixel_history_lost.insert(b.clone());
+        }
+        if b_lost {
+            self.pixel_history_lost.insert(a.clone());
+        }
+        swap_entries(&mut self.image_results, a, b);
+        swap_entries(&mut *self.baked_images.borrow_mut(), a, b);
+        swap_entries(&mut *self.pending_baked.borrow_mut(), a, b);
     }
 }
