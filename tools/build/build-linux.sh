@@ -108,10 +108,10 @@ SPV_DIR="$BUILD_ROOT/spv"
 SPV_TOOL_TARGET="$BUILD_ROOT/spv-pack-target"
 (cd "$ROOT" && env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_ALLOW_CROSS -u FREETYPE2_STATIC -u RUSTFLAGS \
     CARGO_TARGET_DIR="$SPV_TOOL_TARGET" \
-    cargo run --release --locked --manifest-path "$LINUX_DIR/tools/spv-pack/Cargo.toml" --quiet -- \
-    "$SPV_DIR")
+    cargo run --release --locked -p yu-shader --features codegen --bin shader-pack --quiet -- \
+    spv "$SPV_DIR")
 (cd "$ROOT" && CARGO_TARGET_DIR="$SPV_TOOL_TARGET" \
-    cargo run --release --locked -p yu-render --features shader-plan --bin shader-plan --quiet -- \
+    cargo run --release --locked -p yu-shader --features codegen --bin shader-plan --quiet -- \
     --verify "$SPV_DIR" --target spv --expect-binaries)
 
 for target in "${TARGETS[@]}"; do

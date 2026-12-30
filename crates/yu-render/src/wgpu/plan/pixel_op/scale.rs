@@ -1,6 +1,7 @@
 use yu_diag::Diag;
 use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
+use yu_shader::plan::Program;
 
 use crate::core::report::code_diag;
 use crate::wgpu::LayerSurfaces;
@@ -8,6 +9,7 @@ use crate::wgpu::PipelineCache;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::AuxPipeline;
 use crate::wgpu::passes::SurfaceWrites;
+use crate::wgpu::pipelines::RenderKey;
 use crate::wgpu::pipelines::ResampleBindGroupRequest;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::surfaces::Content;
@@ -168,7 +170,7 @@ fn emit_scale(params: EmitScaleParams<'_, '_>) -> Result<bool, Diag> {
         map_table,
     } = params;
     let out = surfaces.acquire(ctx, dst.0, dst.1, "scaled surface")?;
-    pipelines.ensure_resample_pipeline(ctx)?;
+    pipelines.ensure_render(ctx, RenderKey::Program(Program::Resample))?;
     let bind = pipelines.create_resample_bind_group(
         ctx,
         ResampleBindGroupRequest {

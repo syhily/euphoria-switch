@@ -1111,7 +1111,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 "#;
         let wgsl_for_mod = yu_shader::shaders::EXACT_COMPOSE;
-        let exact_entries = yu_render::wgpu::layout_entries::exact_composite_entries();
+        let exact_entries = yu_shader::layouts::exact_composite_entries();
         let (pipe, pl, bgl, module) = create_cs_module_and_pipeline(
             &dev,
             wgsl_for_mod,

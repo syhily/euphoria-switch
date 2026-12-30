@@ -1,11 +1,12 @@
-mod blend;
 mod build;
 mod cache;
 mod composite;
 mod group_cache;
 mod layout;
+mod lerp;
 mod paint;
 mod param_groups;
+mod program;
 mod scale;
 mod transform;
 
@@ -16,26 +17,27 @@ pub(crate) use composite::CompositeBindParams;
 pub(crate) use composite::LayerMergeBindParams;
 pub(crate) use group_cache::BoundedGroupCache;
 pub(crate) use param_groups::ParamGroupCache;
-pub(crate) use param_groups::ParamKind;
-pub(crate) use param_groups::create_group;
-pub(crate) use param_groups::create_uniform_buffer;
 pub use scale::ResampleBindGroupRequest;
 use yu_diag::Diag;
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;
 pub use yu_shader::plan::CONSTANT_SRC_MODE;
 pub use yu_shader::plan::GLYPH_SRC_MODE;
+use yu_shader::plan::Program;
 pub use yu_shader::plan::QUAD_SRC_MODES;
 
 use crate::wgpu::ScaleFilter;
 use crate::wgpu::device::GpuContext;
+use crate::wgpu::pipelines::program::ProgramResources;
 
 pub const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum FilterKind {
     Point = 0,
     Linear = 1,
 }
+
 impl FilterKind {
     pub const fn from_mode(mode: FilterMode) -> Self {
         match mode {
@@ -44,6 +46,7 @@ impl FilterKind {
         }
     }
 }
+
 pub(crate) fn quad_blend_key(mode: BlendMode, pixel_alpha: bool) -> (BlendMode, bool) {
     match mode {
         BlendMode::Normal
@@ -57,6 +60,7 @@ pub(crate) fn quad_blend_key(mode: BlendMode, pixel_alpha: bool) -> (BlendMode, 
         _ => (BlendMode::Normal, false),
     }
 }
+
 pub fn blend_state(mode: BlendMode, pixel_alpha: bool) -> wgpu::BlendState {
     pub(crate) use wgpu::BlendComponent;
     pub(crate) use wgpu::BlendFactor;
@@ -114,6 +118,7 @@ pub fn blend_state(mode: BlendMode, pixel_alpha: bool) -> wgpu::BlendState {
         ),
     }
 }
+
 pub fn src_mode(mode: BlendMode, pixel_alpha: bool) -> u32 {
     let (mode, pixel_alpha) = quad_blend_key(mode, pixel_alpha);
     match (mode, pixel_alpha) {
@@ -134,6 +139,7 @@ pub fn src_mode(mode: BlendMode, pixel_alpha: bool) -> u32 {
         _ => 0,
     }
 }
+
 pub fn glyph_over_blend_state() -> wgpu::BlendState {
     pub(crate) use wgpu::BlendComponent;
     pub(crate) use wgpu::BlendFactor;
@@ -153,6 +159,7 @@ pub fn glyph_over_blend_state() -> wgpu::BlendState {
         alpha: color(BlendFactor::One, BlendFactor::OneMinusSrcAlpha, BlendOperation::Add),
     }
 }
+
 pub fn constant_blend_state() -> wgpu::BlendState {
     pub(crate) use wgpu::BlendComponent;
     pub(crate) use wgpu::BlendFactor;
@@ -172,109 +179,116 @@ pub fn constant_blend_state() -> wgpu::BlendState {
         alpha: color(BlendFactor::One, BlendFactor::OneMinusConstant, BlendOperation::Add),
     }
 }
-const PAINT_SHADER: &str = crate::wgpu::shaders::PAINT;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) enum ScaleVariant {
-    PsB,
-    PsA,
+pub(crate) enum RenderKey {
+    Quad(BlendMode, bool),
+    ConstantBlend,
+    Glyph { over: bool, mask: bool },
+    Paint { alpha_only: bool },
+    Program(Program),
 }
-impl ScaleVariant {
-    pub(crate) const fn from_filter(filter: ScaleFilter) -> Self {
-        match filter {
-            ScaleFilter::Sharp => Self::PsB,
-            ScaleFilter::Bicubic => Self::PsA,
+
+impl RenderKey {
+    pub(crate) fn program(self) -> Program {
+        match self {
+            Self::Quad(..) | Self::ConstantBlend | Self::Glyph { mask: false, .. } => Program::Quad,
+            Self::Glyph { mask: true, .. } => Program::GlyphMask,
+            Self::Paint { .. } => Program::Paint,
+            Self::Program(program) => program,
         }
     }
 
-    const fn index(self) -> usize {
+    fn canonical(self) -> Self {
         match self {
-            Self::PsB => 0,
-            Self::PsA => 1,
+            Self::Quad(mode, pixel_alpha) => {
+                let (mode, pixel_alpha) = quad_blend_key(mode, pixel_alpha);
+                Self::Quad(mode, pixel_alpha)
+            }
+            Self::ConstantBlend | Self::Glyph { .. } | Self::Paint { .. } | Self::Program(_) => self,
         }
     }
 
-    const fn label(self) -> &'static str {
+    fn src_mode(self) -> Option<u32> {
         match self {
-            Self::PsB => "scale psB",
-            Self::PsA => "scale psA",
+            Self::Quad(mode, pixel_alpha) => Some(src_mode(mode, pixel_alpha)),
+            Self::ConstantBlend => Some(CONSTANT_SRC_MODE),
+            Self::Glyph { mask: false, .. } => Some(GLYPH_SRC_MODE),
+            Self::Glyph { mask: true, .. } | Self::Paint { .. } | Self::Program(_) => None,
+        }
+    }
+
+    fn blend(self) -> Option<wgpu::BlendState> {
+        match self {
+            Self::Quad(mode, pixel_alpha) => Some(blend_state(mode, pixel_alpha)),
+            Self::ConstantBlend => Some(constant_blend_state()),
+            Self::Glyph { over: true, .. } => Some(glyph_over_blend_state()),
+            Self::Glyph { over: false, .. } => Some(wgpu::BlendState::REPLACE),
+            Self::Paint { .. } | Self::Program(_) => None,
+        }
+    }
+
+    fn write_mask(self) -> wgpu::ColorWrites {
+        match self {
+            Self::Paint { alpha_only: true } => wgpu::ColorWrites::ALPHA,
+            Self::Quad(..)
+            | Self::ConstantBlend
+            | Self::Glyph { .. }
+            | Self::Paint { alpha_only: false }
+            | Self::Program(_) => wgpu::ColorWrites::ALL,
+        }
+    }
+
+    pub(crate) fn label(self) -> String {
+        let name = match self {
+            Self::Quad(mode, pixel_alpha) => {
+                return format!("yu-backend-wgpu blend {} pixel_alpha={pixel_alpha}", mode.name());
+            }
+            Self::ConstantBlend => "blend constant layer alpha".to_owned(),
+            Self::Glyph {
+                over: true,
+                mask: false,
+            } => "glyph over".to_owned(),
+            Self::Glyph {
+                over: false,
+                mask: false,
+            } => "glyph replace".to_owned(),
+            Self::Glyph { over: true, mask: true } => "glyph mask over".to_owned(),
+            Self::Glyph {
+                over: false,
+                mask: true,
+            } => "glyph mask replace".to_owned(),
+            Self::Paint { alpha_only: true } => "paint alpha".to_owned(),
+            Self::Paint { alpha_only: false } => "paint rgba".to_owned(),
+            Self::Program(program) => yu_shader::plan::program_spec(program).name.to_owned(),
+        };
+        format!("yu-backend-wgpu {name}")
+    }
+}
+
+impl ScaleFilter {
+    pub(crate) const fn program(self) -> Program {
+        match self {
+            Self::Sharp => Program::ScalePsB,
+            Self::Bicubic => Program::ScalePsA,
         }
     }
 }
+
 pub struct PipelineCache {
-    quad_shader: wgpu::ShaderModule,
-    bind_group_layout: wgpu::BindGroupLayout,
-    layout: wgpu::PipelineLayout,
+    programs: BTreeMap<Program, ProgramResources>,
     samplers: [wgpu::Sampler; 2],
-    pipelines: BTreeMap<(BlendMode, bool, bool), wgpu::RenderPipeline>,
-    constant_pipeline: Option<wgpu::RenderPipeline>,
-    glyph_over_pipeline: Option<wgpu::RenderPipeline>,
-    glyph_replace_pipeline: Option<wgpu::RenderPipeline>,
-    glyph_mask_shader: wgpu::ShaderModule,
-    glyph_mask_pipeline_layout: wgpu::PipelineLayout,
-    glyph_mask_tint_layout: wgpu::BindGroupLayout,
-    glyph_mask_over_pipeline: Option<wgpu::RenderPipeline>,
-    glyph_mask_replace_pipeline: Option<wgpu::RenderPipeline>,
+    renders: BTreeMap<RenderKey, wgpu::RenderPipeline>,
     tint_bind_groups: BTreeMap<[u8; 3], wgpu::BindGroup>,
     bind_groups: BoundedGroupCache<(u64, FilterKind)>,
     param_groups: ParamGroupCache,
-    scale_layout: wgpu::BindGroupLayout,
-    scale_pipeline_layout: wgpu::PipelineLayout,
-    scale_shaders: [wgpu::ShaderModule; 2],
-    scale_pipelines: [Option<wgpu::RenderPipeline>; 2],
-    scale_groups: BoundedGroupCache<(u64, ScaleVariant, [u32; 4])>,
-    paint_layout: wgpu::BindGroupLayout,
-    paint_pipeline_layout: wgpu::PipelineLayout,
-    paint_shader: wgpu::ShaderModule,
-    paint_pipelines: [Option<wgpu::RenderPipeline>; 2],
-    lerp_shader: wgpu::ShaderModule,
-    lerp_layout: wgpu::BindGroupLayout,
-    lerp_pipeline_layout: wgpu::PipelineLayout,
-    lerp_pipeline: Option<wgpu::RenderPipeline>,
-    layer_merge_shader: wgpu::ShaderModule,
-    layer_merge_layout: wgpu::BindGroupLayout,
-    layer_merge_pipeline_layout: wgpu::PipelineLayout,
-    layer_merge_pipeline: Option<wgpu::RenderPipeline>,
+    scale_groups: BoundedGroupCache<(u64, Program, [u32; 4])>,
     paint_groups: BoundedGroupCache<(bool, [u32; 4])>,
-    composite_shader: wgpu::ShaderModule,
-    composite_layout: wgpu::BindGroupLayout,
-    composite_pipeline_layout: wgpu::PipelineLayout,
-    composite_pipeline: Option<wgpu::RenderPipeline>,
-    transform_shader: wgpu::ShaderModule,
-    transform_layout: wgpu::BindGroupLayout,
-    transform_pipeline_layout: wgpu::PipelineLayout,
-    transform_pipeline: Option<wgpu::RenderPipeline>,
-    resample_shader: wgpu::ShaderModule,
-    resample_layout: wgpu::BindGroupLayout,
-    resample_pipeline_layout: wgpu::PipelineLayout,
-    resample_pipeline: Option<wgpu::RenderPipeline>,
-    anchor_transition_shader: wgpu::ShaderModule,
-    anchor_transition_layout: wgpu::BindGroupLayout,
-    anchor_transition_pipeline_layout: wgpu::PipelineLayout,
-    anchor_transition_pipeline: Option<wgpu::RenderPipeline>,
     pub total_pipelines_created: u64,
     pub total_bind_groups_created: u64,
 }
+
 impl PipelineCache {
-    pub(crate) fn constant_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
-        self.constant_pipeline.as_ref()
-    }
-
-    pub(crate) fn glyph_over_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
-        self.glyph_over_pipeline.as_ref()
-    }
-
-    pub(crate) fn glyph_replace_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
-        self.glyph_replace_pipeline.as_ref()
-    }
-
-    pub(crate) fn glyph_mask_over_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
-        self.glyph_mask_over_pipeline.as_ref()
-    }
-
-    pub(crate) fn glyph_mask_replace_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
-        self.glyph_mask_replace_pipeline.as_ref()
-    }
-
     pub(crate) fn tint_bind_group(&self, tint: [u8; 3]) -> Option<&wgpu::BindGroup> {
         self.tint_bind_groups.get(&tint)
     }
@@ -294,7 +308,7 @@ impl PipelineCache {
         ctx.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&data));
         let bind_group = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("yu-backend-wgpu glyph tint"),
-            layout: &self.glyph_mask_tint_layout,
+            layout: self.group_layout(Program::GlyphMask, 1)?,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
                 resource: buffer.as_entire_binding(),

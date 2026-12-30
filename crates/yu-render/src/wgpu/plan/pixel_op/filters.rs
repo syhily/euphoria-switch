@@ -3,8 +3,10 @@ use yu_gfx::ImageAction;
 use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
+use yu_shader::plan::Program;
 
 use crate::wgpu::passes::AuxPipeline;
+use crate::wgpu::pipelines::RenderKey;
 use crate::wgpu::plan::image::SourceContext;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::image::materialize;
@@ -109,7 +111,7 @@ pub(crate) fn apply_filters_op(
         }
         let (x1, y1) = (i64::from(width) - 1, i64::from(height) - 1);
         let rows = (y1 + 1) / 2;
-        pipelines.ensure_transform_pipeline(ctx)?;
+        pipelines.ensure_render(ctx, RenderKey::Program(Program::Transform))?;
         let mut current = base.tex.clone();
         for it in 0..passes {
             let nx = (x1 - it + 1) / 2;
@@ -153,7 +155,7 @@ pub(crate) fn apply_filters_op(
         let mode_name = image.action.name();
         let horizontal_only = mode_name == "blur2";
         let vertical_only = mode_name == "blur3";
-        pipelines.ensure_transform_pipeline(ctx)?;
+        pipelines.ensure_render(ctx, RenderKey::Program(Program::Transform))?;
         let out = surfaces.acquire(ctx, width, height, "blur vertical")?;
         if horizontal_only {
             let bind_x = pipelines.create_transform_bind_group(
@@ -212,7 +214,7 @@ pub(crate) fn apply_filters_op(
         let set = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0) as i32;
         let set2 = image.set2.as_ref().and_then(|v| v.as_int()).unwrap_or(0) as i32;
         let out = surfaces.acquire(ctx, width, height, "filter surface")?;
-        pipelines.ensure_transform_pipeline(ctx)?;
+        pipelines.ensure_render(ctx, RenderKey::Program(Program::Transform))?;
 
         let n = if mode == 19 {
             let hyp = (f64::from(width)).powi(2) + (f64::from(height)).powi(2);

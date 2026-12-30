@@ -19,6 +19,7 @@ use crate::wgpu::passes::SurfaceWrites;
 use crate::wgpu::passes::live_snapshots;
 use crate::wgpu::passes::push_quad;
 use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::pipelines::RenderKey;
 use crate::wgpu::plan::PlanReads;
 use crate::wgpu::plan::copy::crop_texture;
 use crate::wgpu::surfaces::LayerSurfaces;
@@ -215,7 +216,8 @@ impl FrozenPreparer<'_, '_> {
                 let padding = fill.padding.map(|v| f32::from(v) / 255.0);
                 pass.clear_colors.push((out.id, padding));
             }
-            self.pipelines.ensure_paint_pipeline(self.ctx, false)?;
+            self.pipelines
+                .ensure_render(self.ctx, RenderKey::Paint { alpha_only: false })?;
             self.pipelines.ensure_paint_bind_group(self.ctx, false, color)?;
             let first_vertex = self.writes.vertices.len() as u32;
             push_quad(
@@ -293,7 +295,8 @@ impl FrozenPreparer<'_, '_> {
             let cw = fc.covered.width.min(width);
             let ch = fc.covered.height.min(height);
             if cw > 0 && ch > 0 {
-                self.pipelines.ensure_paint_pipeline(self.ctx, false)?;
+                self.pipelines
+                    .ensure_render(self.ctx, RenderKey::Paint { alpha_only: false })?;
                 self.pipelines.ensure_paint_bind_group(self.ctx, false, rgba)?;
                 let first_vertex = self.writes.vertices.len() as u32;
                 push_quad(
@@ -469,7 +472,8 @@ impl FrozenPreparer<'_, '_> {
             if w == 0 || h == 0 {
                 continue;
             }
-            self.pipelines.ensure_paint_pipeline(self.ctx, alpha_only)?;
+            self.pipelines
+                .ensure_render(self.ctx, RenderKey::Paint { alpha_only })?;
             let color_f = rgba.map(|v| f32::from(v) / 255.0);
             self.pipelines.ensure_paint_bind_group(self.ctx, alpha_only, color_f)?;
             let first_vertex = self.writes.vertices.len() as u32;

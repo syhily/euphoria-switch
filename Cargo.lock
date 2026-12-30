@@ -2109,6 +2109,7 @@ dependencies = [
  "naga",
  "sha2",
  "wgpu-types",
+ "yu-shader",
 ]
 
 [[package]]

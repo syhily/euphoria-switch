@@ -7,6 +7,7 @@ use crate::wgpu::ScaleFilter;
 use crate::wgpu::WgpuRenderer;
 use crate::wgpu::device;
 use crate::wgpu::passes;
+use crate::wgpu::pipelines::RenderKey;
 
 pub(crate) struct CommandPassEncodeCtx<'p> {
     pub encoder: &'p mut wgpu::CommandEncoder,
@@ -46,7 +47,8 @@ impl WgpuRenderer {
         let source_height = screen.height;
         let source_view = screen.view.clone();
 
-        self.pipelines.ensure_scale_pipeline(&self.ctx, filter)?;
+        let key = RenderKey::Program(filter.program());
+        self.pipelines.ensure_render(&self.ctx, key)?;
 
         let param = match filter {
             ScaleFilter::Sharp => [1.25, 1.25],
@@ -63,7 +65,7 @@ impl WgpuRenderer {
         self.targets
             .ensure_scale(&self.ctx, output.width, output.height, &mut self.pipelines)?;
 
-        let pipeline = self.pipelines.scale_pipeline(filter).ok_or_else(|| {
+        let pipeline = self.pipelines.render(key).ok_or_else(|| {
             Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                 .with_detail("missing the display scale pipeline")
         })?;
@@ -199,9 +201,13 @@ fn encode_command_pass(
             return Err(Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                 .with_detail(format!("fill target {} missing", paint.target_id)));
         };
-        let pipeline = pipelines.paint_pipeline(paint.alpha_only).ok_or_else(|| {
-            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform).with_detail("fill pipeline missing")
-        })?;
+        let pipeline = pipelines
+            .render(RenderKey::Paint {
+                alpha_only: paint.alpha_only,
+            })
+            .ok_or_else(|| {
+                Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform).with_detail("fill pipeline missing")
+            })?;
         let bind = pipelines
             .paint_bind_group(paint.alpha_only, paint.color)
             .ok_or_else(|| {

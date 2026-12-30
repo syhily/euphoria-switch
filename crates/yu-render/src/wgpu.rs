@@ -3,14 +3,12 @@
 mod context;
 pub mod device;
 mod exact_compose;
-pub mod layout_entries;
 pub mod passes;
 pub mod pipelines;
 pub(crate) mod plan;
 pub mod presenter;
 pub mod readback;
 mod render;
-pub mod shaders;
 pub mod surfaces;
 pub mod text_gpu;
 pub mod textures;

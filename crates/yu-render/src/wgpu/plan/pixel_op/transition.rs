@@ -3,10 +3,12 @@ use yu_gfx::ImageAction;
 use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
+use yu_shader::plan::Program;
 
 use crate::core::report::code_diag;
 use crate::wgpu::passes::AuxPipeline;
 use crate::wgpu::pipelines::AnchorTransitionParams;
+use crate::wgpu::pipelines::RenderKey;
 use crate::wgpu::plan::image::SourceContext;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::image::materialize;
@@ -85,7 +87,7 @@ pub(crate) fn apply_transition_ops(
             let set = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0).clamp(0, 256) as i32;
             let set2 = image.set2.as_ref().and_then(|v| v.as_int()).unwrap_or(0).clamp(0, 256) as i32;
             let out = surfaces.acquire(ctx, base.width, base.height, "transition anchored surface")?;
-            pipelines.ensure_anchor_transition_pipeline(ctx)?;
+            pipelines.ensure_render(ctx, RenderKey::Program(Program::Transition))?;
             let bind = pipelines.create_anchor_transition_bind_group(
                 ctx,
                 &base.tex.view,
@@ -150,7 +152,7 @@ pub(crate) fn apply_transition_ops(
             }
             let out = surfaces.acquire(ctx, target_size.0, target_size.1, "transition surface")?;
 
-            pipelines.ensure_lerp_pipeline(ctx)?;
+            pipelines.ensure_render(ctx, RenderKey::Program(Program::Lerp))?;
             let bind = pipelines.create_lerp_bind_group(
                 ctx,
                 &source.tex.view,

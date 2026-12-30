@@ -5,6 +5,7 @@ use crate::wgpu::WgpuRenderer;
 use crate::wgpu::device;
 use crate::wgpu::passes;
 use crate::wgpu::passes::PlannedTarget;
+use crate::wgpu::pipelines::RenderKey;
 use crate::wgpu::render::encode::CommandPassEncodeCtx;
 use crate::wgpu::render::encode::encode_command_pass;
 use crate::wgpu::render::encode::exact_batch_item;
@@ -341,41 +342,36 @@ impl WgpuRenderer {
         if let Some(buffer) = vertex_buffer {
             render_pass.set_vertex_buffer(0, buffer.slice(..));
         }
-        let mut current_pipeline: Option<(BlendMode, bool, bool, u8)> = None;
+        let mut current_pipeline: Option<(BlendMode, bool, bool, RenderKey)> = None;
         let mut current_bind = None;
         let mut current_constant: Option<f32> = None;
         let mut current_tint: Option<[u8; 3]> = None;
         while index < pass.draws.len() && pass.draws[index].exact.is_none() {
             let draw = &pass.draws[index];
-            let (pipeline, pipe_kind) = match &draw.kind {
-                passes::DrawKind::Quad if draw.constant_blend => (pipelines.constant_pipeline(), 12u8),
-                passes::DrawKind::Quad => (pipelines.pipeline(draw.blend, draw.pixel_alpha), 0u8),
-                passes::DrawKind::GroupQuad if draw.constant_blend => (pipelines.constant_pipeline(), 12u8),
-                passes::DrawKind::GroupQuad => (pipelines.pipeline(draw.blend, draw.pixel_alpha), 4u8),
-                passes::DrawKind::Glyph { over: true } => (pipelines.glyph_over_pipeline(), 13u8),
-                passes::DrawKind::Glyph { over: false } => (pipelines.glyph_replace_pipeline(), 14u8),
-                passes::DrawKind::GlyphMask { over: true, .. } => (pipelines.glyph_mask_over_pipeline(), 15u8),
-                passes::DrawKind::GlyphMask { over: false, .. } => (pipelines.glyph_mask_replace_pipeline(), 16u8),
-                passes::DrawKind::Aux { pipeline, .. } => match pipeline {
-                    passes::AuxPipeline::LayerMerge => (pipelines.layer_merge_pipeline(), 10),
-                    passes::AuxPipeline::Composite => (pipelines.composite_pipeline(), 6),
-                    passes::AuxPipeline::Lerp => (pipelines.lerp_pipeline(), 7),
-                    passes::AuxPipeline::Transition => (pipelines.anchor_transition_pipeline(), 11),
-                    passes::AuxPipeline::Transform => (pipelines.transform_pipeline(), 8),
-                    passes::AuxPipeline::Resample => (pipelines.resample_pipeline(), 9),
+            let key = match &draw.kind {
+                passes::DrawKind::Quad | passes::DrawKind::GroupQuad if draw.constant_blend => RenderKey::ConstantBlend,
+                passes::DrawKind::Quad | passes::DrawKind::GroupQuad => RenderKey::Quad(draw.blend, draw.pixel_alpha),
+                passes::DrawKind::Glyph { over } => RenderKey::Glyph {
+                    over: *over,
+                    mask: false,
                 },
+                passes::DrawKind::GlyphMask { over, .. } => RenderKey::Glyph {
+                    over: *over,
+                    mask: true,
+                },
+                passes::DrawKind::Aux { pipeline, .. } => RenderKey::Program(pipeline.program()),
             };
-            let pipeline = pipeline.ok_or_else(|| {
+            let pipeline = pipelines.render(key).ok_or_else(|| {
                 Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform).with_detail(format!(
                     "missing the {} pipeline for blend {}",
-                    draw.blend.name(),
-                    if pipe_kind == 0 { "" } else { "surface write" }
+                    key.label(),
+                    draw.blend.name()
                 ))
             })?;
-            let key = (draw.blend, draw.pixel_alpha, draw.constant_blend, pipe_kind);
-            if current_pipeline != Some(key) {
+            let switch = (draw.blend, draw.pixel_alpha, draw.constant_blend, key);
+            if current_pipeline != Some(switch) {
                 render_pass.set_pipeline(pipeline);
-                current_pipeline = Some(key);
+                current_pipeline = Some(switch);
             }
             if draw.constant_blend && current_constant != Some(draw.alpha) {
                 let alpha = f64::from(draw.alpha);

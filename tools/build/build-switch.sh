@@ -63,10 +63,10 @@ mkdir -p "$DIST"
 
 unset YU_AOT_RS
 export YU_DKSH_DIR="$ROOT/target/switch-gpu-shaders"
-UAM="${UAM:-$TOOLS/uam}" cargo run --manifest-path "$ROOT/Cargo.toml" --locked -p yu-render \
-    --features backend-wgpu --bin shader-dksh -- "$YU_DKSH_DIR"
-cargo run --manifest-path "$ROOT/Cargo.toml" --locked -p yu-render \
-    --features shader-plan --bin shader-plan --quiet -- --verify "$YU_DKSH_DIR" --target dksh
+UAM="${UAM:-$TOOLS/uam}" cargo run --manifest-path "$ROOT/Cargo.toml" --locked -p yu-shader \
+    --features codegen --bin shader-pack -- dksh "$YU_DKSH_DIR"
+cargo run --manifest-path "$ROOT/Cargo.toml" --locked -p yu-shader \
+    --features codegen --bin shader-plan --quiet -- --verify "$YU_DKSH_DIR" --target dksh
 
 AOT=${EUPHORIA_AOT:-auto}
 case "$AOT" in

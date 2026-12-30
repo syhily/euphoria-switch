@@ -170,9 +170,11 @@ version 1):
 - `yu-engine` and `yu-host` expose feature `wgpu-backend` (enabled by default; enables
   `yu-render/backend-wgpu`, `Engine::wgpu_renderer[_mut]` and `EngineOptions::gpu_context`). Switch enables
   `wgpu-backend` and `yu-render/backend-wgpu` unconditionally and has no Cargo features. `yu-render` has only the
-  `backend-wgpu` GPU backend feature (plus `shader-plan` for the `shader-plan` bin, `shader-compiler` and the
-  dev-test `test-support` feature); its
-  `backend-soft` feature was removed.
+  `backend-wgpu` GPU backend feature (plus the dev-test `test-support` feature) and no bins; its
+  `backend-soft` feature was removed. `yu-shader` has no runtime features: `codegen-spirv`, `codegen-msl` and
+  `codegen-hlsl` turn on the matching naga backend for host validation, `codegen` enables all three and the two
+  offline bins `shader-plan` (`--print`, `--check`, `--verify <dir> --target <dksh|metallib|dxil|spv|all>`) and
+  `shader-pack` (`<dksh|msl|hlsl|spv> <out-dir>`).
   `WgpuRenderer` is constructed only from an existing `GpuContext` via
   `new_with_context[_and_tuning]` (`GpuBackend` and `new_with_options*` constructors were removed).
 - `yu_host::create_engine(data_root, save_root)` and
@@ -247,7 +249,7 @@ version 1):
   (`magic = 0x48534b44`, `control_sz`/`code_sz` multiples of 256, `num_programs >= 1`), program header table
   fitting inside `control_sz`, and `control_sz + code_sz <= bytes.len()`. `DkshError: Display + Error`.
 - `deko3d::Instance::into_wgpu()` registers the deko3d HAL in a dedicated instance using the GL backend slot.
-  Horizon embeds trusted DKSH from `YU_DKSH_DIR` (compiled and budget-checked by `shader-dksh` with devkitPro `uam`);
+  Horizon embeds trusted DKSH from `YU_DKSH_DIR` (compiled and budget-checked by `shader-pack dksh` with devkitPro `uam`);
   runtime stages match generated GLSL keys. The deko3d adapter supports the project's WGSL pipelines and rejects
   missing or over-budget binaries. Buffer copy offset/pitch alignment is 256 bytes and `DkCopyBuf` strides are bytes.
   Command recording contract: every `end_encoding` returns a `CommandBuffer` owning an independent `Recording`

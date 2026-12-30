@@ -205,11 +205,10 @@ if [ "${EUPHORIA_WINDOWS_DXIL:-auto}" != "0" ] && command -v docker >/dev/null 2
     fi
     if [ -x "$DXC_LINUX_DIR/bin/dxc" ]; then
         log "generating HLSL from WGSL for offline DXIL compilation"
-        (cd "$WIN_DIR/tools/dxil-pack" && \
-            CARGO_TARGET_DIR="$BUILD_ROOT/dxil-pack-target" cargo run --release --quiet -- \
-            "$DXIL_DIR")
-        (cd "$ROOT" && CARGO_TARGET_DIR="$BUILD_ROOT/dxil-pack-target" cargo run --release --locked -p yu-render \
-            --features shader-plan --bin shader-plan --quiet -- --verify "$DXIL_DIR" --target dxil) || die "offline DXIL manifest incomplete"
+        (cd "$ROOT" && CARGO_TARGET_DIR="$BUILD_ROOT/dxil-pack-target" cargo run --release --locked -p yu-shader \
+            --features codegen --bin shader-pack --quiet -- hlsl "$DXIL_DIR")
+        (cd "$ROOT" && CARGO_TARGET_DIR="$BUILD_ROOT/dxil-pack-target" cargo run --release --locked -p yu-shader \
+            --features codegen --bin shader-plan --quiet -- --verify "$DXIL_DIR" --target dxil) || die "offline DXIL manifest incomplete"
         rm -f "$DXIL_DIR"/*.dxil
         log "compiling DXIL via pinned dxc v1.8.2502 in Docker"
         if docker run --rm --platform linux/amd64 -v "$DXIL_DIR:/work" -v "$DXC_LINUX_DIR:/dxc:ro" ubuntu:latest bash -c '
@@ -223,8 +222,8 @@ done < build-list.txt
 '; then
             DXIL_COUNT=$(find "$DXIL_DIR" -maxdepth 1 -name '*.dxil' | wc -l | tr -d ' ')
             log "precompiled $DXIL_COUNT DXIL shader modules at packaging time"
-            (cd "$ROOT" && CARGO_TARGET_DIR="$BUILD_ROOT/dxil-pack-target" cargo run --release --locked -p yu-render \
-                --features shader-plan --bin shader-plan --quiet -- \
+            (cd "$ROOT" && CARGO_TARGET_DIR="$BUILD_ROOT/dxil-pack-target" cargo run --release --locked -p yu-shader \
+                --features codegen --bin shader-plan --quiet -- \
                 --verify "$DXIL_DIR" --target dxil --expect-binaries) || die "offline DXIL coverage incomplete"
         else
             rm -f "$DXIL_DIR"/*.dxil "$DXIL_DIR"/*.entries

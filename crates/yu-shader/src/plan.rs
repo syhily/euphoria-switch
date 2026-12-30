@@ -1,7 +1,12 @@
+mod deko3d;
 mod validate;
 
 use std::sync::OnceLock;
 
+pub use deko3d::DEKO3D_LAST_TEXTURE_UNIT;
+pub use deko3d::Deko3dStage;
+pub use deko3d::deko3d_glsl;
+pub use deko3d::deko3d_pack;
 use naga::ShaderStage;
 use naga::back::PipelineConstants;
 use naga::valid::Capabilities;
@@ -15,15 +20,9 @@ use wgpu_types::BindGroupLayoutEntry;
 use wgpu_types::ShaderStages;
 
 use crate::layouts;
-use crate::pipeline::StageBuildOptions;
-use crate::pipeline::StageOutput;
-use crate::pipeline::StageSampling;
-use crate::pipeline::group_slots;
-use crate::pipeline::layout_binding_map;
 use crate::pipeline::needs_override_processing;
 use crate::shaders;
 
-pub const DEKO3D_LAST_TEXTURE_UNIT: u8 = 31;
 pub const CONSTANT_SRC_MODE: u32 = 13;
 pub const GLYPH_SRC_MODE: u32 = 14;
 pub const QUAD_SRC_MODES: [u32; 14] = [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, CONSTANT_SRC_MODE, GLYPH_SRC_MODE];
@@ -317,13 +316,28 @@ pub fn stage(
         variant.program == program
             && variant.stage == stage
             && variant.entry == entry
-            && variant.constants.len() == constants.len()
-            && variant
-                .constants
-                .iter()
-                .zip(constants)
-                .all(|((name, value), (other_name, other_value))| name == other_name && value == other_value)
+            && same_constants(variant.constants, constants)
     })
+}
+
+pub fn render_stage(program: Program, stage: ShaderStage, src_mode: Option<u32>) -> Option<&'static StageVariant> {
+    stages().iter().find(|variant| {
+        variant.program == program
+            && variant.stage == stage
+            && match (src_mode, variant.constants) {
+                (None, []) => true,
+                (Some(mode), [(_, value)]) => *value == f64::from(mode),
+                _ => false,
+            }
+    })
+}
+
+fn same_constants(left: &[(&str, f64)], right: &[(&str, f64)]) -> bool {
+    left.len() == right.len()
+        && left
+            .iter()
+            .zip(right)
+            .all(|((name, value), (other_name, other_value))| name == other_name && value == other_value)
 }
 
 pub fn fnv1a_hex(text: &str) -> String {
@@ -411,38 +425,6 @@ pub fn specialize<'a>(
         std::borrow::Cow::Owned(specialized.into_owned()),
         std::borrow::Cow::Owned(specialized_info.into_owned()),
     ))
-}
-
-pub fn deko3d_glsl(variant: &StageVariant, sampling: &mut StageSampling) -> Result<StageOutput, String> {
-    let spec = program_spec(variant.program);
-    let (module, info) = parse(variant.program)?;
-    let groups = (spec.groups)();
-    let slots: Vec<Box<[u8]>> = groups.iter().map(|group| group_slots(Some(group))).collect();
-    let binding_map = layout_binding_map(
-        groups
-            .iter()
-            .enumerate()
-            .map(|(index, group)| (index as u32, group.as_slice())),
-    );
-    let constants: PipelineConstants = variant
-        .constants
-        .iter()
-        .map(|(name, value)| ((*name).to_string(), *value))
-        .collect();
-    crate::pipeline::build_stage(
-        &module,
-        &info,
-        variant.stage,
-        StageBuildOptions {
-            entry_point: variant.entry,
-            constants: &constants,
-            slots: &slots,
-            base_binding_map: &binding_map,
-            zero_initialize_workgroup_memory: true,
-            last_unit: DEKO3D_LAST_TEXTURE_UNIT,
-            sampling,
-        },
-    )
 }
 
 pub fn stage_name(stage: ShaderStage) -> wgpu_types::ShaderStages {

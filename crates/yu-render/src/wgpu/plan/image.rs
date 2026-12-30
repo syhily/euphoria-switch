@@ -7,6 +7,7 @@ pub(super) use resolve::resolve_source;
 pub(super) use resolve::resolve_target_base;
 use yu_diag::Diag;
 use yu_gfx::TextureRef;
+use yu_shader::plan::Program;
 
 use crate::core::report::detail_diag;
 use crate::wgpu::device::GpuContext;
@@ -16,6 +17,7 @@ use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::PlannedTarget;
 use crate::wgpu::passes::SurfaceWrites;
 use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::pipelines::RenderKey;
 use crate::wgpu::plan::content_region;
 use crate::wgpu::plan::fnv_bytes;
 use crate::wgpu::plan::fnv_mix;
@@ -69,7 +71,7 @@ pub(super) fn materialize(
     }
     let (x0, y0, x1, y1) = content_region(content);
     let target = surfaces.acquire(ctx, content.width, content.height, what)?;
-    pipelines.ensure_resample_pipeline(ctx)?;
+    pipelines.ensure_render(ctx, RenderKey::Program(Program::Resample))?;
     let bind = pipelines.create_resample_bind_group(
         ctx,
         crate::wgpu::pipelines::ResampleBindGroupRequest {

@@ -1,44 +1,43 @@
+use yu_diag::Boundary;
 use yu_diag::Diag;
-use yu_gfx::BlendMode;
+use yu_shader::plan::Program;
+use yu_shader::plan::program_spec;
 
-use crate::wgpu::device::GpuContext;
+use crate::wgpu::device::code;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::pipelines::RenderKey;
+use crate::wgpu::pipelines::program::ProgramResources;
 
 impl PipelineCache {
     pub(crate) fn pipelines(&self) -> usize {
-        self.pipelines.len()
-            + usize::from(self.constant_pipeline.is_some())
-            + usize::from(self.glyph_over_pipeline.is_some())
-            + usize::from(self.glyph_replace_pipeline.is_some())
-            + usize::from(self.glyph_mask_over_pipeline.is_some())
-            + usize::from(self.glyph_mask_replace_pipeline.is_some())
+        self.renders.len()
     }
 
-    pub(crate) fn pipeline(&self, mode: BlendMode, pixel_alpha: bool) -> Option<&wgpu::RenderPipeline> {
-        let (mode, pixel_alpha) = crate::wgpu::pipelines::quad_blend_key(mode, pixel_alpha);
-        self.pipelines.get(&(mode, pixel_alpha, false))
+    pub(crate) fn render(&self, key: RenderKey) -> Option<&wgpu::RenderPipeline> {
+        self.renders.get(&key.canonical())
+    }
+
+    pub(super) fn resources(&self, program: Program) -> Result<&ProgramResources, Diag> {
+        self.programs.get(&program).ok_or_else(|| {
+            Diag::fatal(code::TARGET, Boundary::Platform).with_detail(format!(
+                "the {} program has no pipeline resources",
+                program_spec(program).name
+            ))
+        })
+    }
+
+    pub(crate) fn group_layout(&self, program: Program, index: usize) -> Result<&wgpu::BindGroupLayout, Diag> {
+        self.resources(program)?.group_layouts.get(index).ok_or_else(|| {
+            Diag::fatal(code::TARGET, Boundary::Platform).with_detail(format!(
+                "the {} program has no bind group {index}",
+                program_spec(program).name
+            ))
+        })
     }
 
     pub(crate) fn bind_group(&self, texture_id: u64, filter: FilterKind) -> Option<&wgpu::BindGroup> {
         self.bind_groups.get(&(texture_id, filter))
-    }
-
-    pub(crate) fn ensure_pipeline(
-        &mut self,
-        ctx: &GpuContext,
-        mode: BlendMode,
-        pixel_alpha: bool,
-    ) -> Result<bool, Diag> {
-        self.ensure_pipeline_inner(ctx, mode, pixel_alpha)
-    }
-
-    pub(crate) fn ensure_constant_pipeline(&mut self, ctx: &GpuContext) -> Result<bool, Diag> {
-        self.ensure_constant_pipeline_inner(ctx)
-    }
-
-    pub(crate) fn ensure_glyph_pipelines(&mut self, ctx: &GpuContext) -> Result<bool, Diag> {
-        self.ensure_glyph_pipelines_inner(ctx)
     }
 
     pub(crate) fn forget_texture(&mut self, texture_id: u64) {

@@ -1,3 +1,10 @@
+#[cfg(feature = "codegen-hlsl")]
+pub mod hlsl;
+#[cfg(feature = "codegen-msl")]
+pub mod msl;
+#[cfg(feature = "codegen-spirv")]
+pub mod spirv;
+
 use naga::ShaderStage;
 use naga::back::PipelineConstants;
 use naga::valid::ModuleInfo;
@@ -42,6 +49,7 @@ pub fn constants(values: &[(&str, f64)]) -> PipelineConstants {
         .collect()
 }
 
+#[cfg_attr(not(feature = "codegen-msl"), allow(unused_variables))]
 pub fn check_codegen(
     target: Target,
     module: &naga::Module,
@@ -49,6 +57,7 @@ pub fn check_codegen(
     stage: ShaderStage,
     entry: &str,
     groups: &[Vec<BindGroupLayoutEntry>],
+    vertex_buffers: bool,
 ) -> Result<(), String> {
     match target {
         Target::Glsl => {
@@ -65,48 +74,11 @@ pub fn check_codegen(
             Ok(())
         }
         #[cfg(feature = "codegen-spirv")]
-        Target::Spirv => {
-            let options = naga::back::spv::Options::default();
-            let words = naga::back::spv::write_vec(module, info, &options, None)
-                .map_err(|error| format!("SPIR-V output for {entry} failed: {error}"))?;
-            if words.is_empty() {
-                return Err(format!("SPIR-V output for {entry} is empty"));
-            }
-            Ok(())
-        }
+        Target::Spirv => spirv::write(module, info, stage, entry).map(|_| ()),
         #[cfg(feature = "codegen-msl")]
-        Target::Msl => {
-            let options = naga::back::msl::Options {
-                lang_version: (2, 4),
-                ..Default::default()
-            };
-            let pipeline = naga::back::msl::PipelineOptions {
-                entry_point: None,
-                allow_and_force_point_size: false,
-                vertex_pulling_transform: false,
-                vertex_buffer_mappings: Vec::new(),
-                binding_array_length_map: Default::default(),
-            };
-            let (source, _) = naga::back::msl::write_string(module, info, &options, &pipeline)
-                .map_err(|error| format!("MSL output for {entry} failed: {error}"))?;
-            if source.trim().is_empty() {
-                return Err(format!("MSL output for {entry} is empty"));
-            }
-            Ok(())
-        }
+        Target::Msl => msl::write(module, info, stage, entry, groups, vertex_buffers).map(|_| ()),
         #[cfg(feature = "codegen-hlsl")]
-        Target::Hlsl => {
-            let options = naga::back::hlsl::Options::default();
-            let pipeline = naga::back::hlsl::PipelineOptions {
-                entry_point: None,
-                multisampled: false,
-            };
-            let mut writer = naga::back::hlsl::Writer::new(String::new(), &options, &pipeline);
-            writer
-                .write(module, info, None)
-                .map_err(|error| format!("HLSL output for {entry} failed: {error}"))?;
-            Ok(())
-        }
+        Target::Hlsl => hlsl::write(module, info, stage, entry, groups).map(|_| ()),
         #[allow(unreachable_patterns)]
         _ => Err(format!("{target:?} code generation is not compiled in")),
     }

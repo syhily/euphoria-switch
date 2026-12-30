@@ -3,11 +3,13 @@ use yu_gfx::ImageAction;
 use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
+use yu_shader::plan::Program;
 
 use crate::core::report::code_diag;
 use crate::wgpu::passes::AuxPipeline;
 use crate::wgpu::pipelines::CompositeBindParams;
 use crate::wgpu::pipelines::LayerMergeBindParams;
+use crate::wgpu::pipelines::RenderKey;
 use crate::wgpu::plan::image::BlitCopyRegion;
 use crate::wgpu::plan::image::SourceContext;
 use crate::wgpu::plan::image::finish_content;
@@ -97,7 +99,7 @@ pub(crate) fn apply_composite_op(
                         tex
                     }
                 };
-                pipelines.ensure_layer_merge_pipeline(ctx)?;
+                pipelines.ensure_render(ctx, RenderKey::Program(Program::Merge))?;
                 let bind = pipelines.create_layer_merge_bind_group(
                     ctx,
                     &out.view,
@@ -156,7 +158,7 @@ pub(crate) fn apply_composite_op(
             let dst_la = u32::try_from(image.target_alpha.clamp(0, 256)).unwrap_or(256);
 
             let (bind, pipeline) = if image.action == ImageAction::Merge {
-                pipelines.ensure_layer_merge_pipeline(ctx)?;
+                pipelines.ensure_render(ctx, RenderKey::Program(Program::Merge))?;
                 (
                     pipelines.create_layer_merge_bind_group(
                         ctx,
@@ -182,7 +184,7 @@ pub(crate) fn apply_composite_op(
                     ImageAction::Other("mask_alpha") => 3,
                     _ => 2,
                 };
-                pipelines.ensure_composite_pipeline(ctx)?;
+                pipelines.ensure_render(ctx, RenderKey::Program(Program::Composite))?;
                 let bg = pipelines.create_composite_bind_group(
                     ctx,
                     &lower.tex.view,

@@ -1,13 +1,13 @@
 use std::path::Path;
 
-pub fn generate(include: &Path) -> bindgen::Bindings {
+pub fn generate(devkitpro: &Path, switch_args: &[String]) -> bindgen::Bindings {
     crate::base()
-        .header(include.join("deko3d.h").to_string_lossy())
-        .clang_arg(format!("-I{}", include.display()))
-        .clang_arg("--target=aarch64-none-elf")
+        .header(devkitpro.join("libnx/include/deko3d.h").to_string_lossy())
+        .clang_args(switch_args)
         .allowlist_type("(Dk|tag_Dk).*")
         .allowlist_function("dk.*")
         .allowlist_var("(Dk|DK_).*")
+        .blocklist_var("DK_GPU_ADDR_INVALID")
         .merge_extern_blocks(true)
         .derive_default(false)
         .no_partialeq("Dk(DebugFunc|AllocFunc|FreeFunc|CmdBufAddMemFunc|DeviceMaker|CmdBufMaker)")

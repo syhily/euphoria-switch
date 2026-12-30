@@ -1,61 +1,14 @@
 use yu_diag::Diag;
+use yu_shader::plan::Program;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::pipelines::PipelineCache;
-use crate::wgpu::pipelines::TARGET_FORMAT;
-use crate::wgpu::pipelines::layout::primitive_state;
-use crate::wgpu::pipelines::layout::vertex_state;
 
 pub(super) const MAX_PAINT_GROUPS: usize = 512;
 
 impl PipelineCache {
-    pub(crate) fn ensure_paint_pipeline(&mut self, ctx: &GpuContext, alpha_only: bool) -> Result<(), Diag> {
-        let index = usize::from(alpha_only);
-        if self.paint_pipelines[index].is_some() {
-            return Ok(());
-        }
-        let label = if alpha_only {
-            "yu-backend-wgpu paint alpha"
-        } else {
-            "yu-backend-wgpu paint rgba"
-        };
-        let pipeline = ctx.checked(code::TARGET, "snapshot fill pipeline", || {
-            ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                multiview_mask: None,
-                label: Some(label),
-                layout: Some(&self.paint_pipeline_layout),
-                vertex: vertex_state(&self.paint_shader),
-                primitive: primitive_state(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &self.paint_shader,
-                    entry_point: Some("fs_main"),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: TARGET_FORMAT,
-                        blend: None,
-                        write_mask: if alpha_only {
-                            wgpu::ColorWrites::ALPHA
-                        } else {
-                            wgpu::ColorWrites::ALL
-                        },
-                    })],
-                }),
-                cache: None,
-            })
-        })??;
-        self.paint_pipelines[index] = Some(pipeline);
-        self.total_pipelines_created += 1;
-        Ok(())
-    }
-
-    pub(crate) fn paint_pipeline(&self, alpha_only: bool) -> Option<&wgpu::RenderPipeline> {
-        self.paint_pipelines[usize::from(alpha_only)].as_ref()
-    }
-
     pub(crate) fn ensure_paint_bind_group(
         &mut self,
         ctx: &GpuContext,
@@ -66,7 +19,6 @@ impl PipelineCache {
         if self.paint_groups.contains_key(&key) {
             return Ok(());
         }
-
         let uniform = wgpu::util::DeviceExt::create_buffer_init(
             &ctx.device,
             &wgpu::util::BufferInitDescriptor {
@@ -75,10 +27,11 @@ impl PipelineCache {
                 usage: wgpu::BufferUsages::UNIFORM,
             },
         );
+        let layout = self.group_layout(Program::Paint, 0)?;
         let group = ctx.checked(code::TARGET, "fill bind group", || {
             ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("yu-backend-wgpu paint bind group"),
-                layout: &self.paint_layout,
+                layout,
                 entries: &[wgpu::BindGroupEntry {
                     binding: 0,
                     resource: uniform.as_entire_binding(),
@@ -105,10 +58,11 @@ impl PipelineCache {
         if self.bind_groups.contains_key(&key) {
             return Ok(());
         }
+        let layout = self.group_layout(Program::Quad, 0)?;
         let bind_group = ctx.checked(code::TARGET, "bind group", || {
             ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("yu-backend-wgpu bind group"),
-                layout: &self.bind_group_layout,
+                layout,
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,

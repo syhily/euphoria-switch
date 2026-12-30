@@ -24,16 +24,16 @@ path = "tests/deko3d/main.rs"
 
 
 [dependencies]
-arrayvec = { version = "0.7", default-features = false, }
-naga = { version = "31", features = ["glsl-out"], }
-parking_lot = { version = "0.12", }
-raw-window-handle = { version = "0.6", }
-wgpu = { version = "31", default-features = false, features = ["std", "wgsl"], }
-wgpu-hal = { version = "31", default-features = false, }
-wgpu-types = { version = "31", default-features = false, }
-yu-shader = { path = "../crates/yu-shader", }
-yu-nx = { path = "../crates/yu-nx", }
-yu-vfs = { path = "../crates/yu-vfs", }
+arrayvec = { version = "0.7", default-features = false }
+naga = { version = "31", features = ["glsl-out"] }
+parking_lot = { version = "0.12" }
+raw-window-handle = { version = "0.6" }
+wgpu = { version = "31", default-features = false, features = ["std", "wgsl"] }
+wgpu-hal = { version = "31", default-features = false }
+wgpu-types = { version = "31", default-features = false }
+yu-shader = { path = "../crates/yu-shader" }
+yu-nx = { path = "../crates/yu-nx" }
+yu-vfs = { path = "../crates/yu-vfs" }
 log.workspace = true
 yu-engine = { path = "../crates/yu-engine", default-features = false, features = ["wgpu-backend"] }
 yu-format = { path = "../crates/yu-format" }

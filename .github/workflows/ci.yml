@@ -260,15 +260,13 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-bindings-${{ hashFiles('tools/bindings/Cargo.lock') }}
-      - name: Regenerate deko3d, libnx and ALSA bindings
+      - name: Regenerate the ALSA bindings from the host headers
         run: |
           cargo run --locked --manifest-path tools/bindings/Cargo.toml -- fetch
-          cargo run --locked --manifest-path tools/bindings/Cargo.toml -- deko3d
-          cargo run --locked --manifest-path tools/bindings/Cargo.toml -- libnx
           cargo run --locked --manifest-path tools/bindings/Cargo.toml -- alsa
-      - name: Committed bindings must match the pinned headers
+      - name: Committed ALSA bindings must match the pinned alsa-lib headers
         run: |
-          git diff --exit-code -- switch/src/deko3d/ffi/bindings.rs crates/yu-nx/src/bindings.rs linux/src/bindings.rs
+          git diff --exit-code -- linux/src/bindings.rs
 
   switch-cross-check:
     runs-on: ubuntu-latest
@@ -296,6 +294,24 @@ jobs:
           cargo run --locked -p yu-vm --bin yu-aot -- "$RUNNER_TEMP/aot-game" target/yu-native.rs
       - name: Build devkitPro cross image
         run: docker build -t euphoria-switch-devkit tools/build
+      - name: Regenerate deko3d and libnx bindings against the devkitPro headers
+        run: |
+          mkdir -p "$RUNNER_TEMP/cargo-home"
+          docker run --rm -i \
+            -e CARGO_HOME=/tmp/cargo-home \
+            -e CARGO_TARGET_DIR=/tmp/bindings-target \
+            -e CARGO_NET_GIT_FETCH_WITH_CLI=true \
+            -v "$RUNNER_TEMP/cargo-home:/tmp/cargo-home" \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            -w "$GITHUB_WORKSPACE" \
+            euphoria-switch-devkit bash -se <<'EOF'
+          set -e
+          cargo run --locked --manifest-path tools/bindings/Cargo.toml -- deko3d
+          cargo run --locked --manifest-path tools/bindings/Cargo.toml -- libnx
+          EOF
+      - name: Committed Switch bindings must match the devkitPro headers byte for byte
+        run: |
+          git diff --exit-code -- switch/src/deko3d/ffi/bindings.rs crates/yu-nx/src/bindings.rs
       - name: Cross check Switch Horizon targets
         run: |
           mkdir -p "$RUNNER_TEMP/cargo-home" "$RUNNER_TEMP/switch-target"
@@ -314,7 +330,7 @@ jobs:
           . tools/build/env-switch.sh
           export CARGO_TARGET_DIR=/tmp/switch-target
           export YU_DKSH_DIR="$CARGO_TARGET_DIR/shaders"
-          UAM=/opt/devkitpro/tools/bin/uam cargo run --locked -p yu-render --features backend-wgpu --bin shader-dksh -- "$YU_DKSH_DIR"
+          UAM=/opt/devkitpro/tools/bin/uam cargo run --locked -p yu-shader --features codegen --bin shader-pack -- dksh "$YU_DKSH_DIR"
           cargo test --locked --manifest-path switch/Cargo.toml --test deko3d_flow
           export YU_AOT_RS="$GITHUB_WORKSPACE/target/yu-native.rs"
           cargo clippy --manifest-path switch/Cargo.toml --locked --target "$TARGET_SPEC" $BUILD_STD --workspace --all-targets -- -D warnings

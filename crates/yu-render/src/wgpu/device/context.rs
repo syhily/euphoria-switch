@@ -195,23 +195,6 @@ pub(crate) struct PrecompiledEntry {
 }
 
 impl GpuContext {
-    pub fn create_shader_module(&self, label: &str, wgsl: &str) -> wgpu::ShaderModule {
-        let program = yu_shader::plan::programs()
-            .iter()
-            .find(|spec| spec.wgsl == wgsl)
-            .map(|spec| spec.program);
-        match program {
-            Some(program) => self.create_program_shader_module(program),
-            None => {
-                log::warn!(target: "yu-render", "shader module {label} is not part of the pipeline plan");
-                self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                    label: Some(label),
-                    source: wgpu::ShaderSource::Wgsl(wgsl.into()),
-                })
-            }
-        }
-    }
-
     pub fn create_program_shader_module(&self, program: yu_shader::plan::Program) -> wgpu::ShaderModule {
         let spec = yu_shader::plan::program_spec(program);
         let label = format!("yu-backend-wgpu {}", spec.name);

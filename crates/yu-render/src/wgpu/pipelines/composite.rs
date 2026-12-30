@@ -1,14 +1,8 @@
 use yu_diag::Diag;
+use yu_shader::plan::Program;
 
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::device::code;
-use crate::wgpu::pipelines::ParamKind;
 use crate::wgpu::pipelines::PipelineCache;
-use crate::wgpu::pipelines::TARGET_FORMAT;
-use crate::wgpu::pipelines::create_group;
-use crate::wgpu::pipelines::create_uniform_buffer;
-use crate::wgpu::pipelines::layout::fullscreen_pipeline;
-use crate::wgpu::pipelines::layout::primitive_state;
 
 pub(crate) struct LayerMergeBindParams {
     pub src_layer_alpha: u32,
@@ -36,88 +30,6 @@ pub(crate) struct AnchorTransitionParams {
 }
 
 impl PipelineCache {
-    pub(crate) fn ensure_layer_merge_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
-        if self.layer_merge_pipeline.is_some() {
-            return Ok(());
-        }
-        let pipeline = ctx.checked(code::TARGET, "merge pipeline", || {
-            ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                multiview_mask: None,
-                label: Some("yu-backend-wgpu merge"),
-                layout: Some(&self.layer_merge_pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: &self.layer_merge_shader,
-                    entry_point: Some("vs_main"),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    buffers: &[],
-                },
-                primitive: primitive_state(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &self.layer_merge_shader,
-                    entry_point: Some("fs_main"),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: TARGET_FORMAT,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                cache: None,
-            })
-        })??;
-        self.layer_merge_pipeline = Some(pipeline);
-        self.total_pipelines_created += 1;
-        Ok(())
-    }
-
-    pub(crate) fn layer_merge_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
-        self.layer_merge_pipeline.as_ref()
-    }
-
-    pub(crate) fn ensure_composite_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
-        if self.composite_pipeline.is_some() {
-            return Ok(());
-        }
-        let pipeline = ctx.checked(code::TARGET, "composite pipeline", || {
-            fullscreen_pipeline(
-                ctx,
-                "yu-backend-wgpu composite",
-                &self.composite_shader,
-                &self.composite_pipeline_layout,
-            )
-        })??;
-        self.composite_pipeline = Some(pipeline);
-        self.total_pipelines_created += 1;
-        Ok(())
-    }
-
-    pub(crate) fn composite_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
-        self.composite_pipeline.as_ref()
-    }
-
-    pub(crate) fn ensure_anchor_transition_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
-        if self.anchor_transition_pipeline.is_some() {
-            return Ok(());
-        }
-        let pipeline = ctx.checked(code::TARGET, "anchored transition pipeline", || {
-            fullscreen_pipeline(
-                ctx,
-                "yu-backend-wgpu transition anchored",
-                &self.anchor_transition_shader,
-                &self.anchor_transition_pipeline_layout,
-            )
-        })??;
-        self.anchor_transition_pipeline = Some(pipeline);
-        self.total_pipelines_created += 1;
-        Ok(())
-    }
-
-    pub(crate) fn anchor_transition_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
-        self.anchor_transition_pipeline.as_ref()
-    }
-
     pub(crate) fn create_anchor_transition_bind_group(
         &mut self,
         ctx: &GpuContext,
@@ -147,15 +59,7 @@ impl PipelineCache {
         ];
         let mut words = [0u32; 12];
         words[..8].copy_from_slice(&uniform);
-        if let Some(hit) = self.param_groups.get(ParamKind::AnchorTransition, 0, tex_ids, words) {
-            return Ok(hit);
-        }
-        let buffer = create_uniform_buffer(ctx, "yu-backend-wgpu transition anchored params", &uniform);
-        let group = create_group(ctx, &self.anchor_transition_layout, &[base, from, to, mask], &buffer)?;
-        self.param_groups
-            .insert(ParamKind::AnchorTransition, 0, tex_ids, words, group.clone());
-        self.total_bind_groups_created += 1;
-        Ok(group)
+        self.create_param_group(ctx, Program::Transition, tex_ids, words, &[base, from, to, mask])
     }
 
     pub(crate) fn create_composite_bind_group(
@@ -177,16 +81,13 @@ impl PipelineCache {
         let uniform = [mode, src_layer_alpha, dst_layer_alpha, dx as u32, dy as u32, 0, 0, 0];
         let mut words = [0u32; 12];
         words[..8].copy_from_slice(&uniform);
-        let ids = [lower_id, upper_id, 0, 0];
-        if let Some(hit) = self.param_groups.get(ParamKind::Composite, 0, ids, words) {
-            return Ok(hit);
-        }
-        let buffer = create_uniform_buffer(ctx, "yu-backend-wgpu composite uniform", &uniform);
-        let group = create_group(ctx, &self.composite_layout, &[lower, upper], &buffer)?;
-        self.param_groups
-            .insert(ParamKind::Composite, 0, ids, words, group.clone());
-        self.total_bind_groups_created += 1;
-        Ok(group)
+        self.create_param_group(
+            ctx,
+            Program::Composite,
+            [lower_id, upper_id, 0, 0],
+            words,
+            &[lower, upper],
+        )
     }
 
     pub(crate) fn create_layer_merge_bind_group(
@@ -217,15 +118,6 @@ impl PipelineCache {
         ];
         let mut words = [0u32; 12];
         words[..8].copy_from_slice(&uniform);
-        let ids = [lower_id, upper_id, 0, 0];
-        if let Some(hit) = self.param_groups.get(ParamKind::LayerMerge, 0, ids, words) {
-            return Ok(hit);
-        }
-        let buffer = create_uniform_buffer(ctx, "yu-backend-wgpu merge params", &uniform);
-        let group = create_group(ctx, &self.layer_merge_layout, &[lower, upper], &buffer)?;
-        self.param_groups
-            .insert(ParamKind::LayerMerge, 0, ids, words, group.clone());
-        self.total_bind_groups_created += 1;
-        Ok(group)
+        self.create_param_group(ctx, Program::Merge, [lower_id, upper_id, 0, 0], words, &[lower, upper])
     }
 }

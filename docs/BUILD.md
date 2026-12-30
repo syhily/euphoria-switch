@@ -30,7 +30,7 @@ Build variables:
   `1`/`0`/`auto` (`auto` builds full DMG when `game/pac` exists); `EUPHORIA_MACOS_DMG=0` skips DMGs,
   `EUPHORIA_MACOS_AOT` (`0|1|auto`, default `auto`) and `EUPHORIA_MACOS_PRECOMPILE_SHADERS` (`0|1`, default
   `1`) control AOT and `.metallib` precompilation. Windows also uses `EUPHORIA_WINDOWS_AOT` (default `auto`),
-  and `EUPHORIA_WINDOWS_DXIL` (default `auto`; non-`0` compiles DXIL via `dxil-pack` and Docker `dxc` at
+  and `EUPHORIA_WINDOWS_DXIL` (default `auto`; non-`0` compiles DXIL via `shader-pack hlsl` and Docker `dxc` at
   packaging time).
   Linux uses `EUPHORIA_LINUX_AOT` (`0|1|auto`, default `auto`), `EUPHORIA_LINUX_ARCH` (default `all`),
   and `EUPHORIA_LINUX_DIST` (default `dist/linux`). Switch always compiles DKSH via `uam` during
@@ -52,7 +52,7 @@ Build variables:
 - Linux packages also embed fonts, UI overlays, cursors, local `yusub` (`YUSUB_Z` when built from `game/` or
   local cache, empty otherwise) and Vulkan SPIR-V (`target/linux-build/spv` → `SPV_FILES`)
   into `Euphoria_HD` via ordinary `static` slices (SPIR-V is built at packaging time by `build-linux.sh`
-  running `spv-pack` into `target/linux-build/spv`); they never embed `game/`. At startup Linux extracts
+  running `shader-pack spv` into `target/linux-build/spv`); they never embed `game/`. At startup Linux extracts
   `SPV_FILES` to `$XDG_DATA_HOME/euphoria/spv` and sets `GpuContext::spv_dir` (skipped when `YU_SPV_DIR`
   is set), where `yu-render` loads `.spv` through Vulkan `create_shader_module_passthrough` with an
   automatic WGSL fallback if a pipeline fails. Linux cross builds link static `libfreetype.a` (compiled
@@ -121,7 +121,7 @@ text) when the window refreshes, so typewriter reveals find their glyphs ready a
 the workers while the main thread claims the remainder and waits. Rasterized coverage is cached per glyph shape
 (face, char, size, bold, italic, antialias), so colour and gradient variants never rerun FreeType. The cursor is
 composited with premultiplied alpha directly from the GPU screen target (normal frames do no CPU readback).
-`switch/build.rs` embeds the `shader-dksh` pack from `YU_DKSH_DIR`; `build-switch.sh` generates it with devkitPro
+`switch/build.rs` embeds the `shader-pack dksh` pack from `YU_DKSH_DIR`; `build-switch.sh` generates it with devkitPro
 `uam` into `target/switch-gpu-shaders` before the Horizon build.
 
 ### Pre-rendered glyph sheet
@@ -185,7 +185,7 @@ subset MiSans.
 EUPHORIA_BUNDLE_GAME=0 bash tools/build/build-switch.sh
 ```
 
-Manual Horizon cross-builds run `shader-dksh` with `uam` (or `build-switch.sh --in-container`) and export
+Manual Horizon cross-builds run `shader-pack dksh` with `uam` (or `build-switch.sh --in-container`) and export
 `YU_DKSH_DIR` pointing at that output directory. `libdeko3d.a` is linked statically with `libnx`
 dynamically (`static=deko3d`, `dylib=nx`).
 The GPU screen target is presented onto the default `nwindow` swapchain (`Rgba8Unorm`, FIFO, up to 3 backbuffers)
@@ -210,8 +210,8 @@ no CPU cache invalidate.
 To audit shaders separately on a machine with `uam` available:
 
 ```bash
-UAM=/opt/devkitpro/tools/bin/uam cargo run --locked -p yu-render --features backend-wgpu --bin shader-dksh -- target/switch-gpu-shaders
-cargo run --locked -p yu-render --features shader-plan --bin shader-plan -- --verify target/switch-gpu-shaders --target dksh
+UAM=/opt/devkitpro/tools/bin/uam cargo run --locked -p yu-shader --features codegen --bin shader-pack -- dksh target/switch-gpu-shaders
+cargo run --locked -p yu-shader --features codegen --bin shader-plan -- --verify target/switch-gpu-shaders --target dksh
 ```
 
 Every packaging script finishes its shader step with `shader-plan --verify`, which checks the generated pack against
@@ -266,10 +266,15 @@ result with `shader-plan --verify`:
 
 | Platform | Packaging step | Output used |
 | --- | --- | --- |
-| macOS | `build-macos.sh` (`EUPHORIA_MACOS_PRECOMPILE_SHADERS=1` default) runs `macos/tools/metallib-pack` via `xcrun metal`/`metallib` | `.metallib` + `.entries` copied to `Contents/Resources/metallib`, loaded via Metal `create_shader_module_passthrough`. Set `EUPHORIA_MACOS_PRECOMPILE_SHADERS=0` to skip precompiled shaders (WGSL runtime compilation). |
-| Windows | `build-windows.sh` (`EUPHORIA_WINDOWS_DXIL` default `auto`) runs `windows/tools/dxil-pack` then official `dxc` 1.8.2502 in Docker and verifies manifest coverage | `.dxil` + `.entries` in `target/windows-build/dxil`, embedded by `windows/build.rs` and loaded via DX12 passthrough. `EUPHORIA_WINDOWS_DXIL=0` falls back to runtime WGSL. |
-| Switch | `build-switch.sh` runs `shader-dksh` with devkitPro `uam` into `target/switch-gpu-shaders` | `manifest.tsv` + `.dksh` modules embedded by `switch/build.rs` from `YU_DKSH_DIR`. |
-| Linux | `build-linux.sh` runs `linux/tools/spv-pack` (naga `wgsl-in` + `spv-out` with wgpu Vulkan `binding_map` remapping, `lang_version (1,3)`, flags `LABEL_VARYINGS \| FORCE_POINT_SIZE`) | `target/linux-build/spv/*.spv` + `.entries`, embedded by `linux/build.rs` into `Euphoria_HD` and loaded via Vulkan passthrough with WGSL fallback. `GpuContext` also honors `YU_SPV_DIR` for tests. |
+| macOS | `build-macos.sh` (`EUPHORIA_MACOS_PRECOMPILE_SHADERS=1` default) runs `shader-pack msl` (`yu-shader`, feature `codegen`) via `xcrun metal`/`metallib` | `.metallib` + `.entries` copied to `Contents/Resources/metallib`, loaded via Metal `create_shader_module_passthrough`. Set `EUPHORIA_MACOS_PRECOMPILE_SHADERS=0` to skip precompiled shaders (WGSL runtime compilation). |
+| Windows | `build-windows.sh` (`EUPHORIA_WINDOWS_DXIL` default `auto`) runs `shader-pack hlsl` then official `dxc` 1.8.2502 in Docker and verifies manifest coverage | `.dxil` + `.entries` in `target/windows-build/dxil`, embedded by `windows/build.rs` and loaded via DX12 passthrough. `EUPHORIA_WINDOWS_DXIL=0` falls back to runtime WGSL. |
+| Switch | `build-switch.sh` runs `shader-pack dksh` with devkitPro `uam` into `target/switch-gpu-shaders` | `manifest.tsv` + `.dksh` modules embedded by `switch/build.rs` from `YU_DKSH_DIR`. |
+| Linux | `build-linux.sh` runs `shader-pack spv` (naga `wgsl-in` + `spv-out` with wgpu Vulkan `binding_map` remapping, `lang_version (1,3)`, flags `LABEL_VARYINGS \| FORCE_POINT_SIZE`) | `target/linux-build/spv/*.spv` + `.entries`, embedded by `linux/build.rs` into `Euphoria_HD` and loaded via Vulkan passthrough with WGSL fallback. `GpuContext` also honors `YU_SPV_DIR` for tests. |
 
-SPIR-V `spv-pack` is standalone source code in `linux/tools/spv-pack/` (no shader outputs committed); plain
-`cargo build` without `build-linux.sh` simply embeds no SPIR-V pack and compiles WGSL at runtime.
+Every pack comes from one bin of `yu-shader`:
+`cargo run -p yu-shader --features codegen --bin shader-pack -- <dksh|msl|hlsl|spv> <out-dir>`. The desktop targets
+generate their sources through `yu_shader::backend` (the same writers `shader-plan --check` validates with):
+`msl` runs `xcrun metal`/`metallib`, `hlsl` writes `build-list.txt` for the Docker `dxc` step, `spv` writes the
+SPIR-V modules, and `dksh` runs devkitPro `uam` over `plan::deko3d_pack()` with the DKSH budget checks. No shader
+outputs are committed; plain `cargo build` without the packaging scripts simply embeds no pack and compiles WGSL
+at runtime.

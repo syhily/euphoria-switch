@@ -1,68 +1,31 @@
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::pipelines::FilterKind;
-use crate::wgpu::pipelines::TARGET_FORMAT;
 use crate::wgpu::textures::Vertex;
 
-pub(super) fn fullscreen_pipeline(
-    ctx: &GpuContext,
-    label: &str,
-    shader: &wgpu::ShaderModule,
-    layout: &wgpu::PipelineLayout,
-) -> Result<wgpu::RenderPipeline, yu_diag::Diag> {
-    ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        multiview_mask: None,
-        label: Some(label),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module: shader,
-            entry_point: Some("vs_main"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: &[],
-        },
-        primitive: primitive_state(),
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        fragment: Some(wgpu::FragmentState {
-            module: shader,
-            entry_point: Some("fs_main"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: TARGET_FORMAT,
-                blend: None,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-        }),
-        cache: None,
-    })
-}
+const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 3] = [
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x2,
+        offset: 0,
+        shader_location: 0,
+    },
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x2,
+        offset: 8,
+        shader_location: 1,
+    },
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32,
+        offset: 16,
+        shader_location: 2,
+    },
+];
 
-pub(super) fn vertex_state(shader: &wgpu::ShaderModule) -> wgpu::VertexState<'_> {
-    wgpu::VertexState {
-        module: shader,
-        entry_point: Some("vs_main"),
-        compilation_options: wgpu::PipelineCompilationOptions::default(),
-        buffers: &[Some(wgpu::VertexBufferLayout {
-            array_stride: Vertex::SIZE,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &[
-                wgpu::VertexAttribute {
-                    format: wgpu::VertexFormat::Float32x2,
-                    offset: 0,
-                    shader_location: 0,
-                },
-                wgpu::VertexAttribute {
-                    format: wgpu::VertexFormat::Float32x2,
-                    offset: 8,
-                    shader_location: 1,
-                },
-                wgpu::VertexAttribute {
-                    format: wgpu::VertexFormat::Float32,
-                    offset: 16,
-                    shader_location: 2,
-                },
-            ],
-        })],
-    }
+pub(super) fn vertex_buffers() -> [Option<wgpu::VertexBufferLayout<'static>>; 1] {
+    [Some(wgpu::VertexBufferLayout {
+        array_stride: Vertex::SIZE,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &VERTEX_ATTRIBUTES,
+    })]
 }
 
 pub(super) fn primitive_state() -> wgpu::PrimitiveState {
@@ -95,67 +58,5 @@ pub(super) fn make_sampler(ctx: &GpuContext, kind: FilterKind) -> wgpu::Sampler 
         compare: None,
         anisotropy_clamp: 1,
         border_color: None,
-    })
-}
-
-pub(super) fn quad_render_pipeline(
-    ctx: &crate::wgpu::device::GpuContext,
-    label: &str,
-    layout: &wgpu::PipelineLayout,
-    shader: &wgpu::ShaderModule,
-    constants: &[(&str, f64)],
-    blend: Option<wgpu::BlendState>,
-    write_mask: wgpu::ColorWrites,
-) -> Result<wgpu::RenderPipeline, yu_diag::Diag> {
-    ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        multiview_mask: None,
-        label: Some(label),
-        layout: Some(layout),
-        vertex: wgpu::VertexState {
-            module: shader,
-            entry_point: Some("vs_main"),
-            compilation_options: wgpu::PipelineCompilationOptions {
-                constants,
-                ..Default::default()
-            },
-            buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: Vertex::SIZE,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &[
-                    wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Float32x2,
-                        offset: 0,
-                        shader_location: 0,
-                    },
-                    wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Float32x2,
-                        offset: 8,
-                        shader_location: 1,
-                    },
-                    wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Float32,
-                        offset: 16,
-                        shader_location: 2,
-                    },
-                ],
-            })],
-        },
-        primitive: primitive_state(),
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        fragment: Some(wgpu::FragmentState {
-            module: shader,
-            entry_point: Some("fs_main"),
-            compilation_options: wgpu::PipelineCompilationOptions {
-                constants,
-                ..Default::default()
-            },
-            targets: &[Some(wgpu::ColorTargetState {
-                format: TARGET_FORMAT,
-                blend,
-                write_mask,
-            })],
-        }),
-        cache: None,
     })
 }

@@ -10,9 +10,6 @@ MANIFESTS=(
   windows/Cargo.toml
   linux/Cargo.toml
   switch/Cargo.toml
-  macos/tools/metallib-pack/Cargo.toml
-  windows/tools/dxil-pack/Cargo.toml
-  linux/tools/spv-pack/Cargo.toml
   tools/bindings/Cargo.toml
 )
 
@@ -20,6 +17,7 @@ HOST_OS=$(uname -s)
 
 clippy_root() {
   cargo clippy --workspace --all-targets --locked "$@" -- -D warnings
+  cargo clippy -p yu-shader --all-targets --locked --features codegen -- -D warnings
 }
 
 clippy_yu_render_matrix() {

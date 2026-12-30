@@ -10,6 +10,7 @@ use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::PlannedTarget;
 use crate::wgpu::passes::QuadRectU32;
 use crate::wgpu::passes::push_quad;
+use crate::wgpu::pipelines::RenderKey;
 use crate::wgpu::plan::image::BlitCopyRegion;
 use crate::wgpu::plan::image::SourceContext;
 use crate::wgpu::plan::image::finish_content;
@@ -137,7 +138,7 @@ pub(crate) fn apply_rect_paint_ops(
                     writes.passes.push(pass);
                     surfaces.stats_mut().surface_passes += 1;
                 } else {
-                    pipelines.ensure_paint_pipeline(ctx, alpha_only)?;
+                    pipelines.ensure_render(ctx, RenderKey::Paint { alpha_only })?;
                     pipelines.ensure_paint_bind_group(ctx, alpha_only, color)?;
                     let first_vertex = writes.vertices.len() as u32;
                     push_quad(

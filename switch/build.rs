@@ -22,8 +22,8 @@ fn main() {
         println!("cargo:rustc-link-lib=static=deko3d");
         println!("cargo:rustc-link-lib=dylib=nx");
         println!("cargo:rerun-if-env-changed=YU_DKSH_DIR");
-        let dir = PathBuf::from(env::var_os("YU_DKSH_DIR").expect("set YU_DKSH_DIR to the shader-dksh output"));
-        let dir = dir.canonicalize().expect("resolve shader-dksh output");
+        let dir = PathBuf::from(env::var_os("YU_DKSH_DIR").expect("set YU_DKSH_DIR to the shader-pack dksh output"));
+        let dir = dir.canonicalize().expect("resolve shader-pack dksh output");
         println!("cargo:rerun-if-changed={}", dir.display());
         println!("cargo:rustc-env=YU_DKSH_DIR={}", dir.display());
         embed_shaders(&dir, &out);
@@ -31,7 +31,7 @@ fn main() {
 }
 
 fn embed_shaders(dir: &Path, out: &Path) {
-    let manifest = fs::read_to_string(dir.join("manifest.tsv")).expect("shader-dksh manifest");
+    let manifest = fs::read_to_string(dir.join("manifest.tsv")).expect("shader-pack dksh manifest");
     let mut keys = std::collections::BTreeSet::new();
     let mut pack = String::from("&[\n");
     let mut used = 0usize;
@@ -40,8 +40,8 @@ fn embed_shaders(dir: &Path, out: &Path) {
             continue;
         }
         let mut columns = line.split('\t');
-        let key = columns.next().expect("shader-dksh manifest key");
-        let name = columns.next().expect("shader-dksh manifest row");
+        let key = columns.next().expect("shader-pack dksh manifest key");
+        let name = columns.next().expect("shader-pack dksh manifest row");
         assert!(key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()) && keys.insert(key));
         assert_eq!(name, format!("{key}.dksh"));
         let path = dir.join(name);

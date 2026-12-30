@@ -3,7 +3,6 @@ use yu_gfx::BlendMode;
 use yu_gfx::TextureRef;
 
 use crate::core::report::code_diag;
-use crate::wgpu::device::code;
 use crate::wgpu::passes::Draw;
 use crate::wgpu::passes::DrawKind;
 use crate::wgpu::passes::PlannedPass;
@@ -11,6 +10,7 @@ use crate::wgpu::passes::planner::Planner;
 use crate::wgpu::passes::push_quad_uv;
 use crate::wgpu::passes::quads::QuadRectF;
 use crate::wgpu::pipelines::FilterKind;
+use crate::wgpu::pipelines::RenderKey;
 
 pub(crate) struct UvDrawDesc {
     pub x: f64,
@@ -200,16 +200,13 @@ impl Planner<'_> {
         } else {
             None
         };
-        let ready = if exact_style.is_some() {
-            true
-        } else if constant_blend {
-            self.pipelines.ensure_constant_pipeline(self.ctx)?
-        } else {
-            self.pipelines.ensure_pipeline(self.ctx, blend, pixel_alpha)?
-        };
-        if !ready {
-            return Err(Diag::fatal(code::TARGET, yu_diag::Boundary::Platform)
-                .with_detail(format!("no pipeline built for blend {}", blend.name())));
+        if exact_style.is_none() {
+            let key = if constant_blend {
+                RenderKey::ConstantBlend
+            } else {
+                RenderKey::Quad(blend, pixel_alpha)
+            };
+            self.pipelines.ensure_render(self.ctx, key)?;
         }
         self.pipelines.ensure_bind_group(self.ctx, texture_id, view, filter)?;
         if width != 0.0 && height != 0.0 {

@@ -56,11 +56,10 @@ pub(crate) struct ExactComposer {
 
 impl ExactComposer {
     pub(crate) fn new(ctx: &GpuContext, carry: ExactCarry) -> Result<Self, Diag> {
-        let layout = crate::wgpu::layout_entries::create_layout(
-            &ctx.device,
-            "yu-backend-wgpu exact composite layout",
-            &crate::wgpu::layout_entries::exact_composite_entries(),
-        );
+        let layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("yu-backend-wgpu exact composite layout"),
+            entries: &yu_shader::layouts::exact_composite_entries(),
+        });
         let pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("yu-backend-wgpu exact composite pipeline layout"),
             bind_group_layouts: &[Some(&layout)],

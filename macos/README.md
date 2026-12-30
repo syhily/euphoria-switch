@@ -34,7 +34,7 @@ Optional environment variables:
 - `EUPHORIA_MACOS_BUNDLE_GAME=0|1|auto` — also build the full DMG with embedded `game/` data (default `1`; `auto` bundles
   when `game/pac` exists). The headless DMG is always produced.
 - `EUPHORIA_MACOS_AOT=0|1|auto` — script AOT compilation (default `auto`, enabled when `game/pac/bn.ypf` exists)
-- `EUPHORIA_MACOS_PRECOMPILE_SHADERS=0|1` — precompile Metal `.metallib` libraries via `metallib-pack` (default `1`;
+- `EUPHORIA_MACOS_PRECOMPILE_SHADERS=0|1` — precompile Metal `.metallib` libraries via `shader-pack msl` (default `1`;
   missing shader entries fall back to runtime WGSL)
 - `EUPHORIA_MACOS_DIST=<dir>` — output directory (default `dist/macos`)
 

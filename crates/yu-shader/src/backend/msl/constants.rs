@@ -17,82 +17,6 @@ use naga::SampleLevel;
 use naga::Statement;
 use naga::valid::FunctionInfo;
 use naga::valid::ModuleInfo;
-use wgpu_types::BindGroupLayoutEntry;
-use wgpu_types::BindingType;
-use wgpu_types::ShaderStages;
-
-pub fn entry_point_resources(
-    groups: &[Vec<BindGroupLayoutEntry>],
-    stage: naga::ShaderStage,
-) -> naga::back::msl::EntryPointResources {
-    let wstage = match stage {
-        naga::ShaderStage::Vertex => ShaderStages::VERTEX,
-        naga::ShaderStage::Fragment => ShaderStages::FRAGMENT,
-        naga::ShaderStage::Compute => ShaderStages::COMPUTE,
-        _ => panic!("unsupported stage"),
-    };
-    let mut buffers: u8 = 0;
-    let mut textures: u8 = 0;
-    let mut samplers: u8 = 0;
-    let mut need_sizes = false;
-    let mut resources = naga::back::msl::BindingMap::default();
-    for (group, entries) in groups.iter().enumerate() {
-        for entry in entries {
-            if !entry.visibility.contains(wstage) {
-                continue;
-            }
-            let mut target = naga::back::msl::BindTarget::default();
-            match entry.ty {
-                BindingType::Buffer { .. } => {
-                    target.buffer = Some(buffers);
-                    buffers += 1;
-                    if let BindingType::Buffer {
-                        ty: wgpu_types::BufferBindingType::Storage { read_only },
-                        ..
-                    } = entry.ty
-                    {
-                        target.mutable = !read_only;
-                        need_sizes = true;
-                    }
-                }
-                BindingType::Sampler(_) => {
-                    target.sampler = Some(naga::back::msl::BindSamplerTarget::Resource(samplers));
-                    samplers += 1;
-                }
-                BindingType::Texture { .. } => {
-                    target.texture = Some(textures);
-                    textures += 1;
-                }
-                BindingType::StorageTexture { access, .. } => {
-                    target.texture = Some(textures);
-                    textures += 1;
-                    target.mutable = match access {
-                        wgpu_types::StorageTextureAccess::ReadOnly => false,
-                        _ => true,
-                    };
-                }
-                _ => panic!("unsupported binding type"),
-            }
-            resources.insert(
-                naga::ResourceBinding {
-                    group: group as u32,
-                    binding: entry.binding,
-                },
-                target,
-            );
-        }
-    }
-    let sizes_buffer = if need_sizes || stage == naga::ShaderStage::Vertex {
-        Some(buffers)
-    } else {
-        None
-    };
-    naga::back::msl::EntryPointResources {
-        sizes_buffer,
-        resources,
-        immediates_buffer: None,
-    }
-}
 
 fn push_opt(out: &mut Vec<Handle<Expression>>, handle: Option<Handle<Expression>>) {
     if let Some(handle) = handle {
@@ -503,19 +427,11 @@ fn trace_local(fun: &Function, roots: &[Handle<Expression>], used_consts: &mut H
     }
 }
 
-pub fn hide_unused_constants(module: &mut Module, info: &ModuleInfo, ep_index: usize) {
+pub fn hide_unused(module: &mut Module, info: &ModuleInfo, ep_index: usize) {
     let used = collect_constants_used_by_entry(module, info, ep_index);
     for (handle, constant) in module.constants.iter_mut() {
         if constant.name.is_some() && !used.contains(&handle) {
             constant.name = None;
         }
     }
-}
-
-pub fn entry_point_index(module: &Module, stage: naga::ShaderStage, name: &str) -> usize {
-    module
-        .entry_points
-        .iter()
-        .position(|ep| ep.stage == stage && ep.name == name)
-        .expect("entry point present in module")
 }

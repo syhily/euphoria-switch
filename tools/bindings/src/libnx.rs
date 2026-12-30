@@ -1,5 +1,3 @@
-use std::path::Path;
-
 const FUNCTIONS: &str = "audout(Initialize|Exit|OpenAudioOut|StartAudioOut|StopAudioOut|AppendAudioOutBuffer|GetReleasedAudioOutBuffer|FlushAudioOutBuffers)\
 |hid(InitializeTouchScreen|GetTouchScreenStates)\
 |pad(ConfigureInput|InitializeWithMask|Update)\
@@ -39,16 +37,14 @@ const HEADERS: &[&str] = &[
     "switch/arm/thread_context.h",
 ];
 
-pub fn generate(include: &Path) -> bindgen::Bindings {
+pub fn generate(switch_args: &[String]) -> bindgen::Bindings {
     let contents = HEADERS
         .iter()
         .map(|h| format!("#include \"{h}\"\n"))
         .collect::<String>();
     crate::base()
         .header_contents("yu_libnx.h", &contents)
-        .clang_arg(format!("-I{}", include.display()))
-        .clang_arg(format!("-I{}", crate::repo_root().join("tools/bindings/shim/libnx").display()))
-        .clang_arg("-D__SWITCH__")
+        .clang_args(switch_args)
         .allowlist_function(FUNCTIONS)
         .allowlist_type(TYPES)
         .allowlist_var("PAD_ANY_ID_MASK")

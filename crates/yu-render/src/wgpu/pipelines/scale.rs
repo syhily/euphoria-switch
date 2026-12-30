@@ -1,16 +1,14 @@
 use yu_diag::Diag;
+use yu_shader::plan::Program;
 
 use crate::wgpu::ScaleFilter;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::pipelines::PipelineCache;
-use crate::wgpu::pipelines::ScaleVariant;
-use crate::wgpu::pipelines::TARGET_FORMAT;
-use crate::wgpu::pipelines::layout::fullscreen_pipeline;
-use crate::wgpu::pipelines::layout::primitive_state;
 
 pub(super) const MAX_SCALE_GROUPS: usize = 1024;
+
 pub struct ResampleBindGroupRequest<'a> {
     pub view: &'a wgpu::TextureView,
     pub region: (i64, i64, i64, i64),
@@ -21,50 +19,6 @@ pub struct ResampleBindGroupRequest<'a> {
 }
 
 impl PipelineCache {
-    pub(crate) fn ensure_scale_pipeline(&mut self, ctx: &GpuContext, filter: ScaleFilter) -> Result<(), Diag> {
-        let variant = ScaleVariant::from_filter(filter);
-        if self.scale_pipelines[variant.index()].is_some() {
-            return Ok(());
-        }
-        let label = format!("yu-backend-wgpu {}", variant.label());
-        let shader = &self.scale_shaders[variant.index()];
-        let pipeline = ctx.checked(code::TARGET, "display scale pipeline", || {
-            ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                multiview_mask: None,
-                label: Some(&label),
-                layout: Some(&self.scale_pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: shader,
-                    entry_point: Some("vs_main"),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    buffers: &[],
-                },
-                primitive: primitive_state(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: shader,
-                    entry_point: Some("fs_main"),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: TARGET_FORMAT,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                cache: None,
-            })
-        })??;
-        self.scale_pipelines[variant.index()] = Some(pipeline);
-        self.total_pipelines_created += 1;
-        Ok(())
-    }
-
-    pub(crate) fn scale_pipeline(&self, filter: ScaleFilter) -> Option<&wgpu::RenderPipeline> {
-        let variant = ScaleVariant::from_filter(filter);
-        self.scale_pipelines[variant.index()].as_ref()
-    }
-
     pub(crate) fn ensure_scale_bind_group(
         &mut self,
         ctx: &GpuContext,
@@ -75,7 +29,7 @@ impl PipelineCache {
         param: [f32; 2],
     ) -> Result<(), Diag> {
         let uniform = [tex_size[0], tex_size[1], param[0], param[1]];
-        let key = (texture_id, ScaleVariant::from_filter(filter), uniform.map(f32::to_bits));
+        let key = (texture_id, filter.program(), uniform.map(f32::to_bits));
         if self.scale_groups.contains_key(&key) {
             return Ok(());
         }
@@ -87,10 +41,11 @@ impl PipelineCache {
                 usage: wgpu::BufferUsages::UNIFORM,
             },
         );
+        let layout = self.group_layout(filter.program(), 0)?;
         let group = ctx.checked(code::TARGET, "scale bind group", || {
             ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("yu-backend-wgpu scale bind group"),
-                layout: &self.scale_layout,
+                layout,
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,
@@ -107,7 +62,6 @@ impl PipelineCache {
                 ],
             })
         })?;
-
         self.scale_groups.insert(key, group);
         self.total_bind_groups_created += 1;
         Ok(())
@@ -122,28 +76,7 @@ impl PipelineCache {
     ) -> Option<&wgpu::BindGroup> {
         let uniform = [tex_size[0], tex_size[1], param[0], param[1]];
         self.scale_groups
-            .get(&(texture_id, ScaleVariant::from_filter(filter), uniform.map(f32::to_bits)))
-    }
-
-    pub(crate) fn ensure_resample_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
-        if self.resample_pipeline.is_some() {
-            return Ok(());
-        }
-        let pipeline = ctx.checked(code::TARGET, "resample pipeline", || {
-            fullscreen_pipeline(
-                ctx,
-                "yu-backend-wgpu resample",
-                &self.resample_shader,
-                &self.resample_pipeline_layout,
-            )
-        })??;
-        self.resample_pipeline = Some(pipeline);
-        self.total_pipelines_created += 1;
-        Ok(())
-    }
-
-    pub(crate) fn resample_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
-        self.resample_pipeline.as_ref()
+            .get(&(texture_id, filter.program(), uniform.map(f32::to_bits)))
     }
 
     pub(crate) fn create_resample_bind_group(
@@ -196,10 +129,11 @@ impl PipelineCache {
                 usage: wgpu::BufferUsages::STORAGE,
             },
         );
+        let layout = self.group_layout(Program::Resample, 0)?;
         let group = ctx.checked(code::TARGET, "resample bind group", || {
             ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("yu-backend-wgpu resample bind group"),
-                layout: &self.resample_layout,
+                layout,
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,

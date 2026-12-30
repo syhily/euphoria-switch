@@ -7,8 +7,11 @@ use bindgen::EnumVariation;
 use bindgen::RustEdition;
 use bindgen::RustTarget;
 
-const DEKO3D_TAG: &str = "v0.5.0";
-const LIBNX_TAG: &str = "v4.12.0";
+mod alsa;
+mod apple;
+mod deko3d;
+mod libnx;
+
 const ALSA_TAG: &str = "v1.2.16.1";
 
 fn repo_root() -> PathBuf {
@@ -18,47 +21,70 @@ fn repo_root() -> PathBuf {
         .expect("repo root")
 }
 
-fn headers_root() -> PathBuf {
+fn devkitpro() -> PathBuf {
+    let dir = env::var_os("DEVKITPRO").unwrap_or_else(|| {
+        panic!("set DEVKITPRO; the Switch bindings are generated inside the devkitPro image (tools/build)")
+    });
+    PathBuf::from(dir)
+}
+
+fn switch_clang_args(devkitpro: &Path) -> Vec<String> {
+    let devkita64 = devkitpro.join("devkitA64");
+    let newlib = devkita64.join("aarch64-none-elf/include");
+    assert!(newlib.join("stdint.h").is_file(), "missing {}", newlib.display());
+    let libnx = devkitpro.join("libnx/include");
+    assert!(libnx.join("deko3d.h").is_file(), "missing {}", libnx.display());
+    [
+        "--target=aarch64-none-elf".to_string(),
+        "-nostdinc".to_string(),
+        format!("-isystem{}", gcc_internal_include(&devkita64).display()),
+        format!("-isystem{}", newlib.display()),
+        format!("-isystem{}", libnx.display()),
+        "-D__SWITCH__".to_string(),
+    ]
+    .to_vec()
+}
+
+fn gcc_internal_include(devkita64: &Path) -> PathBuf {
+    let versions = fs::read_dir(devkita64.join("lib/gcc/aarch64-none-elf")).expect("devkitA64 gcc");
+    let includes: Vec<PathBuf> = versions
+        .filter_map(Result::ok)
+        .map(|entry| entry.path().join("include"))
+        .filter(|include| include.join("stddef.h").is_file())
+        .collect();
+    match includes.as_slice() {
+        [include] => include.clone(),
+        _ => panic!("expected one gcc include dir under {}", devkita64.display()),
+    }
+}
+
+fn alsa_include() -> PathBuf {
     if let Some(dir) = env::var_os("YU_BINDINGS_HEADERS") {
         return PathBuf::from(dir);
     }
-    if let Some(devkitpro) = env::var_os("DEVKITPRO") {
-        let root = PathBuf::from(devkitpro);
-        if root.join("deko3d/include/deko3d.h").is_file() && root.join("libnx/include/switch.h").is_file() {
-            return root;
-        }
-    }
-    repo_root().join("target/bindings-src")
+    repo_root().join("target/bindings-src/alsa-lib/include")
 }
 
-fn fetch(root: &Path) {
-    let sources = [
-        ("deko3d", "https://github.com/devkitPro/deko3d", DEKO3D_TAG),
-        ("libnx", "https://github.com/switchbrew/libnx", LIBNX_TAG),
-        ("alsa-lib", "https://github.com/alsa-project/alsa-lib", ALSA_TAG),
-    ];
-    fs::create_dir_all(root).expect("create headers root");
-    for (name, url, tag) in sources {
-        let dir = root.join(name);
-        if dir.join(".git").is_dir() {
-            eprintln!("{} already fetched", dir.display());
-            continue;
-        }
-        let status = std::process::Command::new("git")
-            .args(["clone", "--quiet", "--depth", "1", "--branch", tag, url])
-            .arg(&dir)
-            .status()
-            .expect("git");
-        assert!(status.success(), "git clone {name}");
+fn fetch() {
+    let dir = repo_root().join("target/bindings-src/alsa-lib");
+    if dir.join(".git").is_dir() {
+        eprintln!("{} already fetched", dir.display());
+        return;
     }
-}
-
-fn libnx_include(base: &Path) -> PathBuf {
-    let installed = base.join("libnx/include");
-    if installed.join("switch.h").is_file() {
-        return installed;
-    }
-    base.join("libnx/nx/include")
+    let status = std::process::Command::new("git")
+        .args([
+            "clone",
+            "--quiet",
+            "--depth",
+            "1",
+            "--branch",
+            ALSA_TAG,
+            "https://github.com/alsa-project/alsa-lib",
+        ])
+        .arg(&dir)
+        .status()
+        .expect("git");
+    assert!(status.success(), "git clone alsa-lib");
 }
 
 fn write(path: &Path, bindings: bindgen::Bindings) {
@@ -74,38 +100,6 @@ fn write(path: &Path, bindings: bindgen::Bindings) {
         .expect("rustfmt");
     assert!(status.success(), "rustfmt {}", path.display());
     println!("wrote {}", path.display());
-}
-
-mod alsa;
-mod apple;
-mod deko3d;
-mod libnx;
-
-fn main() {
-    let args: Vec<String> = env::args().collect();
-    let target = args.get(1).map(String::as_str);
-    let headers = headers_root();
-    let root = repo_root();
-    match target {
-        Some("fetch") => fetch(&headers),
-        Some("deko3d") => write(
-            &root.join("switch/src/deko3d/ffi/bindings.rs"),
-            deko3d::generate(&headers.join("deko3d/include")),
-        ),
-        Some("libnx") => write(
-            &root.join("crates/yu-nx/src/bindings.rs"),
-            libnx::generate(&libnx_include(&headers)),
-        ),
-        Some("apple") => write(&root.join("macos/src/bindings.rs"), apple::generate()),
-        Some("alsa") => write(
-            &root.join("linux/src/bindings.rs"),
-            alsa::generate(&headers.join("alsa-lib/include")),
-        ),
-        _ => {
-            eprintln!("usage: yu-bindgen <fetch|deko3d|libnx|apple|alsa>");
-            std::process::exit(2);
-        }
-    }
 }
 
 fn base() -> bindgen::Builder {
@@ -129,4 +123,32 @@ fn base() -> bindgen::Builder {
              clippy::undocumented_unsafe_blocks, clippy::useless_transmute)]",
         )
         .raw_line("#![allow(unused_unsafe)]")
+}
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    let root = repo_root();
+    match args.get(1).map(String::as_str) {
+        Some("fetch") => fetch(),
+        Some("deko3d") => {
+            let devkitpro = devkitpro();
+            write(
+                &root.join("switch/src/deko3d/ffi/bindings.rs"),
+                deko3d::generate(&devkitpro, &switch_clang_args(&devkitpro)),
+            );
+        }
+        Some("libnx") => {
+            let devkitpro = devkitpro();
+            write(
+                &root.join("crates/yu-nx/src/bindings.rs"),
+                libnx::generate(&switch_clang_args(&devkitpro)),
+            );
+        }
+        Some("apple") => write(&root.join("macos/src/bindings.rs"), apple::generate()),
+        Some("alsa") => write(&root.join("linux/src/bindings.rs"), alsa::generate(&alsa_include())),
+        _ => {
+            eprintln!("usage: yu-bindgen <fetch|deko3d|libnx|apple|alsa>");
+            std::process::exit(2);
+        }
+    }
 }

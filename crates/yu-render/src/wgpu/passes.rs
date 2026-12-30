@@ -19,6 +19,7 @@ use yu_gfx::CopyId;
 use yu_gfx::LayerId;
 use yu_gfx::Op;
 use yu_gfx::TextureRef;
+use yu_shader::plan::Program;
 
 use crate::core::TextPaintStats;
 use crate::core::report::op_kind;
@@ -81,6 +82,19 @@ pub(crate) enum AuxPipeline {
     Transition,
     Transform,
     Resample,
+}
+
+impl AuxPipeline {
+    pub(crate) const fn program(self) -> Program {
+        match self {
+            Self::LayerMerge => Program::Merge,
+            Self::Composite => Program::Composite,
+            Self::Lerp => Program::Lerp,
+            Self::Transition => Program::Transition,
+            Self::Transform => Program::Transform,
+            Self::Resample => Program::Resample,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

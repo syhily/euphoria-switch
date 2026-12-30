@@ -5,9 +5,6 @@ pub mod plan;
 pub mod shaders;
 mod shadows;
 
-#[cfg(feature = "compiler")]
-pub mod uam;
-
 pub const FIRST_INSTANCE_SLOT: u32 = 15;
 pub const PUSH_CONSTANT_SLOT: u32 = 14;
 

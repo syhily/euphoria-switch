@@ -3,7 +3,7 @@ name = "yu-shader"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Shader pipeline plan, layout and GLSL generation for the deko3d shader pipeline, and the dksh precompiler"
+description = "Shader pipeline plan, layouts and GLSL/MSL/HLSL/SPIR-V generation, plus the offline shader tools (shader-plan, shader-pack)"
 publish = false
 
 [dependencies]
@@ -11,12 +11,24 @@ naga = { workspace = true, features = ["glsl-out", "wgsl-in"] }
 sha2 = { workspace = true }
 wgpu-types = { workspace = true, default-features = false }
 
+[dev-dependencies]
+yu-shader = { path = ".", features = ["codegen"] }
+
 [features]
-compiler = []
 codegen-spirv = ["naga/spv-out"]
 codegen-msl = ["naga/msl-out"]
 codegen-hlsl = ["naga/hlsl-out"]
-codegen-check = ["codegen-spirv", "codegen-msl", "codegen-hlsl"]
+codegen = ["codegen-spirv", "codegen-msl", "codegen-hlsl"]
+
+[[bin]]
+name = "shader-plan"
+path = "src/bin/shader_plan.rs"
+required-features = ["codegen"]
+
+[[bin]]
+name = "shader-pack"
+path = "src/bin/shader_pack/main.rs"
+required-features = ["codegen"]
 
 [lints]
 workspace = true

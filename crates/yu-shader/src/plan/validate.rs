@@ -179,7 +179,8 @@ pub fn validate(variant: &StageVariant, targets: &[backend::Target]) -> Result<(
             return Err(errors);
         }
     };
-    let groups = (program_spec(variant.program).groups)();
+    let spec = program_spec(variant.program);
+    let groups = (spec.groups)();
     for target in targets.iter().filter(|target| target.enabled()) {
         if let Err(error) = backend::check_codegen(
             *target,
@@ -188,6 +189,7 @@ pub fn validate(variant: &StageVariant, targets: &[backend::Target]) -> Result<(
             variant.stage,
             variant.entry,
             &groups,
+            spec.vertex_buffers,
         ) {
             errors.push(error);
         }

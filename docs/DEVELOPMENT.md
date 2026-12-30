@@ -21,9 +21,10 @@ tools/run-tests.sh           # [default|gpu|aot]
   `aot-fixture` bin, generates `target/yu-native.rs` via `yu-vm`'s `yu-aot` bin, runs clippy on
   `yu-vm`/`yu-model`/`yu-engine` and `yu-vm` tests with `YU_AOT_RS` set.
 - `bash tools/rust-lints.sh all` runs `fmt` (root plus `macos/`, `windows/`, `linux/`, `switch/`,
-  `macos/tools/metallib-pack/`, `windows/tools/dxil-pack/`), `style` (`tools/euphoria_rust_style_check.py`),
-  root clippy (`--workspace --all-targets --locked -- -D warnings`), the `backend-wgpu` off/on
-  feature combinations of `yu-render`, and host desktop clippy (`macos/` on macOS, `linux/` on Linux,
+  `tools/bindings/`), `style` (`tools/euphoria_rust_style_check.py`), root clippy
+  (`--workspace --all-targets --locked -- -D warnings`), `yu-shader` with `codegen` (the only configuration
+  that compiles its two bins), the `backend-wgpu` off/on feature combinations of `yu-render`, and host desktop
+  clippy (`macos/` on macOS, `linux/` on Linux,
   `windows/` with the `freetype` link override on Windows). Other modes: `fmt`, `style`, `clippy-root`,
   `clippy-local`, `clippy-macos`, `clippy-macos-cross` (Linux→macOS cross via zig), `clippy-windows`,
   `clippy-linux`, `clippy-linux-cross` (cross-clippy for `x86_64`, `aarch64`, and `loongarch64`
@@ -32,8 +33,8 @@ tools/run-tests.sh           # [default|gpu|aot]
 Sample-, AOT-, and backend-gated tests:
 
 - `YU_REQUIRE_GPU=1 bash tools/run-tests.sh gpu` requires an adapter for CPU/GPU differential tests.
-  `YU_TEST_METALLIB_DIR` points the macOS carry regression at the offline `metallib-pack` output.
-  Switch embeds the `shader-dksh` pack enumerated by the shader pipeline plan
+  `YU_TEST_METALLIB_DIR` points the macOS carry regression at the offline `shader-pack msl` output.
+  Switch embeds the `shader-pack dksh` pack enumerated by the shader pipeline plan
   ([PIPELINE-RENDER.md](PIPELINE-RENDER.md)); see [GPU rendering](BUILD.md#gpu-rendering-and-presentation).
   `cargo test -p yu-render --test pipeline_plan` runs on every host without a GPU: it validates every planned
   stage on SPIR-V, MSL, HLSL and GLSL, checks that each entry only binds declared resources with compatible
@@ -82,14 +83,15 @@ change, `python3 tools/euphoria_rust_style_check.py --check` on staged `.rs` fil
 Root `[workspace.lints]` is mirrored into `macos/Cargo.toml`, `windows/Cargo.toml`, `linux/Cargo.toml`, and
 `switch/Cargo.toml` (`[lints] workspace = true`); those packages keep separate workspaces/lockfiles because
 CI runners cannot link all target SDKs in one build, but clippy always runs from the root so it uses
-the root `clippy.toml`. CI jobs: `host`, `aot`, `bindings-check` ([FFI bindings](#ffi-bindings)),
+the root `clippy.toml`. CI jobs: `host`, `aot`, `bindings-check` (ALSA bindings, [FFI bindings](#ffi-bindings)),
 `macos-check` (`clippy-macos-cross` on Linux), `linux-check` (host clippy and headless tests on Ubuntu plus
 `clippy-linux-cross` for x86_64, aarch64, and loongarch64), `linux-cross-build` (matrix
 `x64`/`arm64`/`loongarch64` running `build-linux.sh` and uploading game-free `tar.gz` artifacts),
 `windows-check` (clippy with `target.x86_64-pc-windows-msvc.freetype.rustc-link-lib=["freetype"]` plus
 `cargo test --features bundled-freetype-test` with `CFLAGS` pointing at libz-sys zlib headers),
-`switch-cross-check` (devkitPro Horizon clippy with synthetic `YU_AOT_RS`, test ELF `--no-run` link,
-release link, `elf2nso` NSO0 check, plus host Switch clippy/tests on Linux).
+`switch-cross-check` (deko3d/libnx bindings regenerated in the devkitPro image, devkitPro Horizon clippy with
+synthetic `YU_AOT_RS`, test ELF `--no-run` link, release link, `elf2nso` NSO0 check, plus host Switch
+clippy/tests on Linux).
 
 ## Code and test layout
 
@@ -132,7 +134,7 @@ Normal and target dependencies between workspace `yu-*` crates are acyclic (dev-
 
 | Layer | Crate and direct `yu-*` normal dependencies |
 | --- | --- |
-| 0 | `yu-diag` (`Diag` records; none), `yu-nx` (bindgen-generated libnx bindings, linked on Horizon; none), `yu-shader` (WGSL assets, pipeline plan, bind group layouts, GLSL generation and libuam bindings; none) |
+| 0 | `yu-diag` (`Diag` records; none), `yu-nx` (bindgen-generated libnx bindings, linked on Horizon; none), `yu-shader` (WGSL assets, pipeline plan, bind group layouts, GLSL/MSL/HLSL/SPIR-V generation, offline shader tools `shader-plan` and `shader-pack`; none) |
 | 1 | `yu-font` (`yu-diag`), `yu-format` (`yu-diag`) |
 | 2 | `yu-model` (`yu-diag`, `yu-format`), `yu-vfs` (`yu-diag`, `yu-format`) |
 | 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`, plus `yu-nx` on Horizon; `save` commit in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-format`, `yu-model`), `yu-translate` (`yu-diag`, `yu-font`, `yu-format`, `yu-model`, `yu-vfs`; bins `yu-translate`, `yu-yusub`, `yu-glyph-sheet`) |
@@ -163,28 +165,37 @@ modules, `InputDevices::new`, `dk_present::window`) is gated on `cfg(target_os =
 
 C library declarations come from [rust-bindgen](https://github.com/rust-lang/rust-bindgen); the output is
 committed as `bindings.rs` and never edited by hand. `tools/bindings` is a separate workspace that pins the
-bindgen version, the header revisions and the allowlists:
+bindgen version and the allowlists. Each target is generated against the headers it actually ships with:
 
 ```bash
-cargo run --locked --manifest-path tools/bindings/Cargo.toml -- fetch   # clone pinned headers into target/bindings-src
-cargo run --locked --manifest-path tools/bindings/Cargo.toml -- deko3d  # or: libnx, alsa, apple
+docker build -t euphoria-switch-devkit tools/build                      # devkitPro + libclang + rustfmt
+docker run --rm -v "$PWD:$PWD" -w "$PWD" euphoria-switch-devkit \
+  cargo run --locked --manifest-path tools/bindings/Cargo.toml -- deko3d # or: libnx
+cargo run --locked --manifest-path tools/bindings/Cargo.toml -- fetch    # clone alsa-lib v1.2.16.1 (needs libclang)
+cargo run --locked --manifest-path tools/bindings/Cargo.toml -- alsa
+cargo run --locked --manifest-path tools/bindings/Cargo.toml -- apple    # needs Xcode
 ```
 
-Set `DEVKITPRO` to generate from an installed devkitPro tree instead of the fetched checkouts (libclang is
-loaded through `LIBCLANG_PATH` when it is not in the default location).
-
-| Output | Headers | Notes |
+| Output | Headers clang sees | Notes |
 | --- | --- | --- |
-| `switch/src/deko3d/ffi/bindings.rs` | deko3d `v0.5.0` `include/deko3d.h` | Whole public API; C bitfields become `set_*`/`*()` accessors. `ffi/defaults.rs` translates the `DK_CONSTEXPR` helpers. |
-| `crates/yu-nx/src/bindings.rs` | libnx `v4.12.0` `nx/include` | Allowlisted functions and types shared by `euphoria-switch` and `yu-save`; `tools/bindings/shim/libnx` supplies the newlib `<sys/lock.h>` type names. |
-| `macos/src/bindings.rs` | Xcode SDK `AudioUnit` and `CoreGraphics` | Needs Xcode (`xcrun`); `macos/build.rs` links the three frameworks. |
-| `linux/src/bindings.rs` | alsa-lib `v1.2.16.1` `include` | bindgen dynamic loading: `Alsa::new("libasound.so.2")` resolves `snd_pcm_*` at runtime. |
+| `switch/src/deko3d/ffi/bindings.rs` | `$DEVKITPRO/libnx/include/deko3d.h` inside the devkitPro image | Whole public API; C bitfields become `set_*`/`*()` accessors. `ffi/defaults.rs` translates the `DK_CONSTEXPR` helpers. |
+| `crates/yu-nx/src/bindings.rs` | `$DEVKITPRO/libnx/include` inside the devkitPro image | Allowlisted functions and types shared by `euphoria-switch` and `yu-save`. |
+| `macos/src/bindings.rs` | Xcode SDK `AudioUnit` and `CoreGraphics` | `macos/build.rs` links the three frameworks. |
+| `linux/src/bindings.rs` | alsa-lib `v1.2.16.1` `include` on the host | bindgen dynamic loading: `Alsa::new("libasound.so.2")` resolves `snd_pcm_*` at runtime. |
 
-Regenerate after bumping a header revision and commit the result; the `bindings-check` CI job regenerates
-`deko3d`, `libnx` and `alsa` on Linux and fails on a diff. The Apple output needs the Xcode SDK and is
-regenerated locally. Declarations that no public header provides stay hand-written: libnx internals
-(`__libnx_exit`, `__nx_applet_exit_mode`, `__aarch64_read_tp`), linker `--wrap` pairs, the `uam` shader
-compiler API and exported callbacks. Win32 ACM calls use `windows-sys`.
+The Switch bindings are generated with the real Horizon toolchain headers: `--target=aarch64-none-elf`,
+`-nostdinc` and `-D__SWITCH__` (the flag `switchvars.sh` exports), with `-isystem` entries in the search
+order `aarch64-none-elf-gcc -E -Wp,-v` reports — the devkitA64 GCC internal `include` (its `stddef.h`,
+`stdalign.h` and `stdbool.h`; libclang adds no compiler headers of its own for a bare-metal target), then
+newlib under `devkitA64/aarch64-none-elf/include`, then `libnx/include`, where the `deko3d` package also
+installs `deko3d.h`. Clang therefore never sees the host libc, and the header revisions are whatever
+`devkitpro/devkita64` and the `deko3d` package pinned in `tools/build/Dockerfile` provide. Bump that image,
+regenerate, and commit the result. CI enforces byte-identical output: `switch-cross-check` regenerates
+`deko3d` and `libnx` inside the devkitPro image and `bindings-check` regenerates `alsa` on Ubuntu; both fail
+on a diff. The Apple output
+needs the Xcode SDK and is regenerated locally. Declarations that no public header provides stay
+hand-written: libnx internals (`__libnx_exit`, `__nx_applet_exit_mode`, `__aarch64_read_tp`), linker
+`--wrap` pairs and exported callbacks. Win32 ACM calls use `windows-sys`.
 
 ## Switch smoke
 

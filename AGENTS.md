@@ -46,8 +46,9 @@ Required checks before finishing (must exit 0; preserve `cargo test`'s exit code
   in devkitPro when available, or state plainly in the report that it was only reviewed statically.
 - FFI declarations are rust-bindgen output committed as `bindings.rs` (`switch/src/deko3d/ffi/`,
   `crates/yu-nx/`, `macos/src/`, `linux/src/`). Never edit or hand-write them: change the allowlists in
-  `tools/bindings/src/` and regenerate (`cargo run --locked --manifest-path tools/bindings/Cargo.toml -- fetch`,
-  then `-- deko3d|libnx|alsa|apple`); see `docs/DEVELOPMENT.md` ("FFI bindings").
+  `tools/bindings/src/` and regenerate (`deko3d`/`libnx` run inside the devkitPro image from `tools/build`,
+  `alsa` and `apple` on the host, all through `cargo run --locked --manifest-path tools/bindings/Cargo.toml --`);
+  CI requires byte-identical output. See `docs/DEVELOPMENT.md` ("FFI bindings").
 
 ## Rust 2024 hard rules
 

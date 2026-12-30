@@ -2,7 +2,7 @@ FROM devkitpro/devkita64:20260219
 
 RUN dkp-pacman --noconfirm -S --needed deko3d
 
-RUN apt-get update -qq && apt-get install -y --no-install-recommends libfreetype-dev pkg-config && rm -rf /var/lib/apt/lists/*
+RUN apt-get update -qq && apt-get install -y --no-install-recommends libfreetype-dev pkg-config libclang-dev && rm -rf /var/lib/apt/lists/*
 
 ENV RUSTUP_HOME=/opt/rustup \
     CARGO_HOME=/opt/cargo \
@@ -18,6 +18,6 @@ RUN git clone --filter=blob:none https://github.com/rlaphoenix/hacBrewPack.git /
 
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
     sh -s -- -y --profile minimal --default-toolchain none && \
-    rustup toolchain install nightly-2026-11-25 --profile minimal --component rust-src,clippy
+    rustup toolchain install nightly-2026-11-25 --profile minimal --component rust-src,clippy,rustfmt
 
 WORKDIR /work

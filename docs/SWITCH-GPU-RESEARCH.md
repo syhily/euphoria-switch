@@ -123,7 +123,7 @@ trace, clocks, output mode and cache state to measure these costs:
 
 `uam` compiles shaders. [The four lookup textures](../crates/yu-render/src/wgpu/exact_compose.rs#L124-L174)
 are uploaded separately: 4 x 256 x 256 x RGBA8Uint = 1 MiB. The
-[exact layout](../crates/yu-render/src/wgpu/layout_entries.rs#L159-L198) needs seven sampled textures, one write-only
+[exact layout](../crates/yu-shader/src/layouts.rs#L125-L173) needs seven sampled textures, one write-only
 RGBA8Unorm storage image and one 96-byte dynamic uniform binding. The
 [uniform ring](../crates/yu-render/src/wgpu/exact_compose.rs#L15-L16) uses a 256-byte stride. A 256 KiB ring
 allocation and the 64 KiB limit on one bound range are compatible. Verify dynamic offsets on hardware.
@@ -212,7 +212,8 @@ Use quad-only rendering to isolate graphics bring-up. Require exact output for t
    distinguish shader output from resource binding and synchronization issues. Compare before display scaling.
 2. **Restore a reproducible offline build.** Recover `e5b93cda:crates/yu-render/src/bin/shader_dksh{,_check}.rs`
    and `switch/uam/Dockerfile` as references. Keep [Naga and reflection](../crates/yu-shader/src/pipeline.rs#L191-L296)
-   and [host-only libuam](../crates/yu-shader/src/uam.rs#L33-L64). Extend the manifest with entry, overrides, stage,
+   (DKSH compilation itself runs through devkitPro's `uam` CLI from `yu-render`'s `shader-dksh` bin; the
+   host-only libuam bindings were removed as dead code). Extend the manifest with entry, overrides, stage,
    binding map, compiler revision, binary digest, GPRs, code and scratch. Check missing/stale entries, determinism,
    alignment and budgets in CI. Verify runtime lookup keys. The identical GLSL key above cannot identify
    the compiler output. `gh` returned 404 for `syhily/libuam` at the historical pin; recover the source and patch
