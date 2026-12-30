@@ -32,7 +32,6 @@ fn render_one(exact_compute: bool) -> Option<Vec<u8>> {
     let tuning = RenderTuning {
         exact_compute,
         pipeline_prewarm: false,
-        text_gpu: false,
         ..RenderTuning::default()
     };
     let mut renderer = WgpuRenderer::new_with_context_and_tuning(store, ctx, tuning).ok()?;

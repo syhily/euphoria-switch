@@ -188,7 +188,7 @@ The manifest test and all 40 GPU suite tests passed on an AMD Radeon Pro Vega 56
 now lives in `yu-test-support` (`yu_test_support::soft`); [the differential test](../crates/yu-render/tests/wgpu/exact_composite_test.rs#L1-L200)
 uses that test oracle (`backend-wgpu` plus dev-dependencies). It compares
 all RGBA bytes for 19 modes x 6 alpha levels x 2 pixel-alpha settings. A temporary replay of the same seeded
-97 x 53 frames with `exact_compute`, `text_gpu` and `pipeline_prewarm` off counted each case's maximum absolute
+97 x 53 frames with `exact_compute`, GPU text and `pipeline_prewarm` off counted each case's maximum absolute
 RGB channel difference against soft rendering:
 
 | Cases | Count | Any RGB difference | Maximum difference over 8 | Largest difference |

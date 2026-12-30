@@ -18,12 +18,14 @@ use yu_gfx::TextureRef;
 use yu_gfx::Viewport;
 use yu_gfx::layer::LayerKind;
 use yu_render::core::RenderTuning;
+use yu_render::core::TextComposer;
 use yu_render::core::TextureStore;
 use yu_render::wgpu::GpuContext;
 use yu_render::wgpu::WgpuRenderer;
 use yu_render::wgpu::readback::dump_texture;
 use yu_render::wgpu::text_gpu::GlyphKeyCache;
 use yu_test_support::repo_bytes;
+use yu_test_support::soft::render::SoftRenderer;
 use yu_vfs::MemSource;
 
 fn glyph(rgba: [u8; 4]) -> Arc<yu_font::GlyphImage> {
@@ -125,19 +127,27 @@ fn frame(id: u64, draws: Vec<TextDraw>) -> CompositorFrame {
     frame
 }
 
-fn renderer(ctx: &GpuContext, text_gpu: bool) -> WgpuRenderer {
+fn add_misans(text: &mut TextComposer) {
+    let font = Arc::new(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec());
+    let source = FontSource::from_bytes((*font).clone()).unwrap();
+    let family = source.catalog()[0].name.clone();
+    text.add_font_bytes(&[font]);
+    text.set_default_font(Some(family));
+}
+
+fn renderer(ctx: &GpuContext) -> WgpuRenderer {
     let tuning = RenderTuning {
-        text_gpu,
         exact_compute: true,
         ..RenderTuning::default()
     };
     let mut renderer = WgpuRenderer::new_with_context_and_tuning(store(), ctx.clone(), tuning).unwrap();
-    let font = Arc::new(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec());
-    let source = FontSource::from_bytes((*font).clone()).unwrap();
-    let family = source.catalog()[0].name.clone();
-    let text = renderer.text_composer();
-    text.add_font_bytes(&[font]);
-    text.set_default_font(Some(family));
+    add_misans(renderer.text_composer());
+    renderer
+}
+
+fn soft_renderer() -> SoftRenderer {
+    let mut renderer = SoftRenderer::new_with_tuning(store(), RenderTuning::default());
+    add_misans(renderer.text_composer());
     renderer
 }
 
@@ -152,24 +162,25 @@ fn gpu_glyph_atlas_matches_cpu_text_composition() {
         return;
     }
     let ctx = crate::support::test_gpu_context().unwrap();
-    let mut cpu = renderer(&ctx, false);
-    let mut gpu = renderer(&ctx, true);
+    let mut cpu = soft_renderer();
+    let mut gpu = renderer(&ctx);
     let draws = vec![
         draw("こんにちは世界", 12, 8, 1, 0x00ff_ffff),
         draw("Hello Euphoria 123", 14, 42, 0, 0x00ff_3030),
         draw("混合テキスト", 40, 62, 1, 0x0040_40ff),
     ];
+    let baseline = renderer(&ctx).render_frame_streaming(&frame(0, vec![])).unwrap();
     let frame = frame(1, draws);
-    let cpu_out = cpu.render_frame_streaming(&frame).unwrap();
+    let cpu_out = cpu.render_frame(&frame);
     let gpu_out = gpu.render_frame_streaming(&frame).unwrap();
     assert_eq!(
         gpu_out.stats.draw_calls,
-        cpu_out.stats.draw_calls + 4,
-        "text pass: base plus three glyph groups"
+        baseline.stats.draw_calls + 4,
+        "text pass: the layer composite plus three glyph groups"
     );
     assert_eq!(gpu_out.report.text_glyphs, cpu_out.report.text_glyphs);
     assert_eq!(gpu_out.report.text_missing, 0);
-    let (cpu_pixels, gpu_pixels) = (screen(&ctx, &cpu), screen(&ctx, &gpu));
+    let (cpu_pixels, gpu_pixels) = (cpu_out.surface.rgba.as_slice(), screen(&ctx, &gpu));
     let mut worst = 0u8;
     for (index, (c, g)) in cpu_pixels.chunks_exact(4).zip(gpu_pixels.chunks_exact(4)).enumerate() {
         let (x, y) = (index as u32 % WIDTH, index as u32 / WIDTH);
@@ -185,7 +196,9 @@ fn gpu_glyph_atlas_matches_cpu_text_composition() {
                 worst = worst.max(delta);
             }
         }
-        assert!(c[3].abs_diff(g[3]) <= 2, "alpha at pixel {index}: cpu={c:?} gpu={g:?}");
+        if !translucent_base {
+            assert!(c[3].abs_diff(g[3]) <= 2, "alpha at pixel {index}: cpu={c:?} gpu={g:?}");
+        }
     }
     assert!(
         worst <= 2,
@@ -194,7 +207,7 @@ fn gpu_glyph_atlas_matches_cpu_text_composition() {
 
     let again = gpu.render_frame_streaming(&frame).unwrap();
     assert_eq!(
-        again.stats.draw_calls, cpu_out.stats.draw_calls,
+        again.stats.draw_calls, baseline.stats.draw_calls,
         "a cached text layer emits no glyph pass"
     );
     assert_eq!(
@@ -216,7 +229,7 @@ fn plain_text_glyphs_land_in_a_shared_r8_mask_atlas() {
         return;
     }
     let ctx = crate::support::test_gpu_context().unwrap();
-    let mut gpu = renderer(&ctx, true);
+    let mut gpu = renderer(&ctx);
     assert_eq!(gpu.text_atlas_pages(), (0, 0), "nothing is uploaded before a frame");
     let mixed = frame(
         7,

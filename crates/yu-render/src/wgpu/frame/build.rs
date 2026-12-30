@@ -106,7 +106,7 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         backbuffer_gpu,
         screen_surface,
         text,
-        text_gpu,
+        mut text_gpu,
         tuning,
         scratch,
         screen_content,

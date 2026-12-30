@@ -64,7 +64,7 @@ impl Rig {
             options.tuning.raster_simple_layers = true;
             options.tuning.exact_carry_relaxed = true;
             options.tuning.screen_prefix_reuse = true;
-                options.tuning.glyph_prefetch_workers = 2;
+            options.tuning.glyph_prefetch_workers = 2;
             options.tuning.glyph_cache_mp = 2;
             options.font_bytes = vec![std::sync::Arc::new(
                 std::fs::read(root.join("target/switch-translate/misans-subset.ttf")).unwrap(),
@@ -81,7 +81,14 @@ impl Rig {
             .unwrap()
         };
         let (tx, rx) = std::sync::mpsc::channel::<PadFrame>();
-        let pad = PadInput::with_io(Box::new(ChanPadIo(rx, PadFrame { buttons: 0, stick_y: 0, right_y: 0 })));
+        let pad = PadInput::with_io(Box::new(ChanPadIo(
+            rx,
+            PadFrame {
+                buttons: 0,
+                stick_y: 0,
+                right_y: 0,
+            },
+        )));
         let devices = InputDevices::with_parts(TouchScreen::default(), pad, true, || true);
         Self {
             engine,
@@ -210,7 +217,11 @@ impl Rig {
 
     fn text_layers(&self) -> usize {
         self.engine.last_frame().map_or(0, |f| {
-            f.text_draws.iter().map(|d| &d.target).collect::<std::collections::BTreeSet<_>>().len()
+            f.text_draws
+                .iter()
+                .map(|d| &d.target)
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
         })
     }
 
@@ -357,11 +368,20 @@ fn run(with_sheet: bool, gpu: bool) {
         started.elapsed().as_millis()
     );
     println!("{TAG} open heaviest frame: {}", heaviest.1);
-    println!("{TAG} in-log {} text_layers={} {}", rig.state(), rig.text_layers(), rig.surface_stats());
+    println!(
+        "{TAG} in-log {} text_layers={} {}",
+        rig.state(),
+        rig.text_layers(),
+        rig.surface_stats()
+    );
     styles_log_summary(&styles_log);
     let _ = std::fs::remove_file(&styles_log);
 
-    for (name, right) in [("scroll-down", -32767), ("scroll-up", 32767), ("scroll-up-again", 32767)] {
+    for (name, right) in [
+        ("scroll-down", -32767),
+        ("scroll-up", 32767),
+        ("scroll-up-again", 32767),
+    ] {
         let before = rig.surface_stats();
         let mut rendered = 0;
         let mut slowest = 0;
@@ -375,7 +395,11 @@ fn run(with_sheet: bool, gpu: bool) {
         }
         println!("{TAG} {name} 40 ticks: rendered={rendered} wall={wall}ms slowest={slowest}ms");
         println!("{TAG}   before: {before}");
-        println!("{TAG}   after:  {} text_layers={}", rig.surface_stats(), rig.text_layers());
+        println!(
+            "{TAG}   after:  {} text_layers={}",
+            rig.surface_stats(),
+            rig.text_layers()
+        );
     }
 
     let (rendered, slowest) = rig.idle(60);
@@ -415,7 +439,10 @@ fn run(with_sheet: bool, gpu: bool) {
     styles_log_summary(&styles_log);
 
     let (rendered, slowest) = rig.idle(90);
-    println!("{TAG} post-close idle 90: rendered={rendered} slowest={slowest}ms sheet_misses_during_close_and_idle={}  <-- auto-advance detector", yu_font::sheet_misses() - misses_at_close);
+    println!(
+        "{TAG} post-close idle 90: rendered={rendered} slowest={slowest}ms sheet_misses_during_close_and_idle={}  <-- auto-advance detector",
+        yu_font::sheet_misses() - misses_at_close
+    );
     println!("{TAG} post-idle {}", rig.state());
 
     for (name, stick) in [("up", 32767), ("down", -32767)] {

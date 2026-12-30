@@ -304,7 +304,7 @@ pub(crate) fn apply_text(input: TextPassInput<'_>) {
         text,
         acc,
         targets,
-        text_gpu,
+        mut text_gpu,
         passes,
         vertices,
         views,

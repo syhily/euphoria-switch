@@ -122,7 +122,6 @@ fn raster_simple_layers_match_exact_output_within_rounding() {
     }
     let ctx = crate::support::test_gpu_context().unwrap();
     let exact = RenderTuning {
-        text_gpu: false,
         ..RenderTuning::default()
     };
     let relaxed = RenderTuning {
@@ -171,7 +170,6 @@ fn raster_routing_backs_off_when_the_frame_reads_the_screen() {
     }
     let ctx = crate::support::test_gpu_context().unwrap();
     let relaxed = RenderTuning {
-        text_gpu: false,
         exact_carry_relaxed: true,
         ..RenderTuning::default()
     };

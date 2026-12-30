@@ -76,7 +76,6 @@ pub fn verify_compositor(ctx: &GpuContext, mut checkpoint: impl FnMut(&str)) -> 
     textures.insert_rgba(b"fg", WIDTH, HEIGHT, input.src);
     textures.insert_rgba(b"mask", WIDTH, HEIGHT, input.mask);
     let tuning = RenderTuning {
-        text_gpu: false,
         exact_compute: true,
         exact_carry_relaxed: true,
         raster_simple_layers: true,
