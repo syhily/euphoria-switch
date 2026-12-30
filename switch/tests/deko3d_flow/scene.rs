@@ -63,7 +63,6 @@ fn streaming_scene_uses_exact_dksh_then_presents_without_cpu_round_trip() {
         ctx.clone(),
         RenderTuning {
             exact_compute: true,
-            text_gpu: false,
             snapshot_defer: true,
             ..Default::default()
         },
@@ -128,9 +127,10 @@ fn streaming_scene_uses_exact_dksh_then_presents_without_cpu_round_trip() {
             .unwrap()
     );
     assert!(
-        !presenter
+        presenter
             .present(&renderer, None, (1280, 720), false, &mut gate)
-            .unwrap()
+            .unwrap(),
+        "an unchanged frame is presented again like the desktop hosts"
     );
     assert!(
         presenter
@@ -150,7 +150,11 @@ fn streaming_scene_uses_exact_dksh_then_presents_without_cpu_round_trip() {
     );
     {
         let g = state().lock();
-        assert_eq!(g.present_calls.len(), 5);
+        assert_eq!(
+            g.present_calls.len(),
+            6,
+            "the splash and every present call reach the swapchain"
+        );
         assert_eq!(g.dispatches.len(), 13, "{:?}", g.dispatches);
         let planned_keys: std::collections::BTreeSet<String> = yu_shader::plan::stages()
             .iter()
@@ -240,6 +244,47 @@ fn host_factory_ticks_with_the_injected_switch_context() {
 }
 
 #[test]
+fn switch_engine_prewarms_settings_textures_from_the_localization_overlay() {
+    let _guard = serial_lock();
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let game = repo.join("game");
+    if !game.join("pac/cgsys.ypf").is_file() {
+        eprintln!("skipping: game/pac not present");
+        return;
+    }
+    let save_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("target/yu-switch-prewarm-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&save_root);
+    std::fs::create_dir_all(&save_root).unwrap();
+    state().lock().fence_done_times = u32::MAX;
+    let ctx = GpuContext::new(&DeviceOptions {
+        backends: Some(wgpu::Backends::GL),
+        instance: Some(instance().into_wgpu()),
+        ..Default::default()
+    })
+    .unwrap();
+    let mut engine = euphoria_switch::create_switch_engine(&game, &save_root, &ctx).unwrap();
+    let renderer = engine.wgpu_renderer_mut().unwrap();
+    let expected = yu_render::core::texture::decode_asset(
+        include_bytes!("../../../localization/assets/cgsys/config/back_system.png"),
+        renderer.tuning,
+    )
+    .unwrap();
+    let prewarmed = renderer
+        .textures_mut()
+        .resolve_shared(b"cgsys/config/back_system")
+        .unwrap();
+    assert_eq!(
+        prewarmed.rgba, expected.rgba,
+        "the prewarmed settings background must come from the embedded localization, not the original pack"
+    );
+    drop(engine);
+    drop(ctx);
+    std::fs::remove_dir_all(&save_root).unwrap();
+    assert_no_leaks();
+}
+
+#[test]
 fn gpu_text_layers_render_glyph_quads_through_the_hal() {
     let _guard = serial_lock();
     state().lock().fence_done_times = u32::MAX;
@@ -256,7 +301,6 @@ fn gpu_text_layers_render_glyph_quads_through_the_hal() {
         store,
         ctx.clone(),
         RenderTuning {
-            text_gpu: true,
             raster_simple_layers: true,
             exact_carry_relaxed: true,
             screen_prefix_reuse: true,

@@ -65,7 +65,6 @@ fn frame(id: u64, layers: &[Rc<Layer>]) -> CompositorFrame {
 
 fn tuning(prefix_reuse: bool) -> RenderTuning {
     RenderTuning {
-        text_gpu: false,
         exact_carry_relaxed: true,
         raster_simple_layers: true,
         screen_prefix_reuse: prefix_reuse,
@@ -133,8 +132,10 @@ fn screen_prefix_reuse_skips_unchanged_layers_and_matches_full_redraw() {
         layer("top", b"top", 256),
     ];
     let (pixels, reuse_draws, full_draws) = render_both(&mut pair, &frame(3, &dimmed));
-    assert_eq!(reuse_draws, 2, "the prefix stops at the layer whose alpha changed");
-    assert_eq!(full_draws, 3);
+    assert_eq!(
+        reuse_draws, full_draws,
+        "a changed layer below unchanged ones forces a full redraw of the screen"
+    );
     assert_eq!(pixels, screen(&pair, &pair.full));
 
     reinsert(&mut pair.reuse, b"bg", [240, 10, 10, 255]);
@@ -156,4 +157,42 @@ fn screen_prefix_reuse_skips_unchanged_layers_and_matches_full_redraw() {
     assert_eq!(reuse_draws, 0, "an identical frame needs no screen draws");
     assert_eq!(full_draws, 3);
     assert_eq!(pixels, screen(&pair, &pair.full));
+}
+
+#[test]
+fn screen_prefix_reuse_drops_trailing_layers_the_previous_frame_drew() {
+    let Some(mut pair) = pair() else {
+        return;
+    };
+
+    let bg = layer("bg", b"bg", 256);
+    let fg = layer("fg", b"fg", 256);
+    let (_, _, _) = render_both(&mut pair, &frame(1, &[bg.clone(), fg]));
+
+    let (pixels, _, _) = render_both(&mut pair, &frame(2, &[bg]));
+    assert_eq!(
+        pixels,
+        screen(&pair, &pair.full),
+        "a trailing layer removed from the frame must disappear"
+    );
+    assert_eq!(pixels, solid([200, 40, 60, 255]));
+}
+
+#[test]
+fn screen_prefix_reuse_does_not_blend_changed_layers_with_stale_pixels() {
+    let Some(mut pair) = pair() else {
+        return;
+    };
+
+    let bg = layer("bg", b"bg", 256);
+    let fg = layer("fg", b"fg", 256);
+    let (_, _, _) = render_both(&mut pair, &frame(1, &[bg.clone(), fg]));
+
+    let dimmed = layer("fg", b"fg", 128);
+    let (pixels, _, _) = render_both(&mut pair, &frame(2, &[bg, dimmed]));
+    assert_eq!(
+        pixels,
+        screen(&pair, &pair.full),
+        "a changed trailing layer must blend with the layers below it, not with its previous pixels"
+    );
 }

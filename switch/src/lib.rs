@@ -83,6 +83,27 @@ pub const HOST_ASSETS: [(&[u8], &[u8]); 3] = [
     ),
 ];
 
+pub fn create_switch_engine(
+    data_root: &std::path::Path,
+    save_root: &std::path::Path,
+    ctx: &yu_render::wgpu::GpuContext,
+) -> Result<yu_engine::engine::Engine, String> {
+    let config = yu_host::EngineFactoryConfig {
+        font_bytes: host_fonts(),
+        prefetch_mb: Some(24),
+        asset_cache_mb: Some(64),
+        yusub: yusub_bytes(),
+        glyph_sheet: glyph_sheet_bytes(),
+        subtitles: host_subtitles(),
+        gpu_context: Some(ctx.clone()),
+        font_fallback: false,
+    };
+    let project =
+        yu_engine::project::Project::discover(data_root, None).map_err(|error| format!("project discover: {error}"))?;
+    install_host_assets(&project)?;
+    yu_host::create_engine_with_project(project, save_root, yu_engine::host_clock::local_now(), &config)
+}
+
 pub fn install_host_assets(project: &yu_engine::project::Project) -> Result<(), String> {
     for (path, bytes) in HOST_ASSETS {
         project

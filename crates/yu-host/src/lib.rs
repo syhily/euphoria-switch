@@ -13,6 +13,7 @@ pub mod window_sync;
 pub use create::EngineFactoryConfig;
 pub use create::create_engine;
 pub use create::create_engine_configured;
+pub use create::create_engine_with_project;
 pub use emergency::EmergencyEscape;
 pub use tray::config_visible;
 

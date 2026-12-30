@@ -84,10 +84,7 @@ pub struct ScenePresenter {
     pointer_pipeline: wgpu::RenderPipeline,
     arrow: Pointer,
     hand: Pointer,
-    previous: Option<CursorArgs>,
-    previous_viewport: Option<Viewport>,
     visible: bool,
-    dirty: bool,
     splash_checks: u32,
     pub ctx: GpuContext,
 }
@@ -141,10 +138,7 @@ impl ScenePresenter {
             pointer_pipeline,
             arrow,
             hand,
-            previous: None,
-            previous_viewport: None,
             visible: false,
-            dirty: true,
             splash_checks: 0,
             ctx,
         })
@@ -156,7 +150,6 @@ impl ScenePresenter {
     }
 
     pub fn resume(&mut self) {
-        self.dirty = true;
         self.window.reset_bindings();
     }
 
@@ -205,11 +198,9 @@ impl ScenePresenter {
             if gate.observe_visible(self.visible) {
                 return Ok(false);
             }
-            self.dirty = true;
         }
         let viewport = scene.unwrap_or_else(|| Viewport::new(output.0, output.1, width, height));
         self.window.resize(&self.ctx.device, output.0, output.1);
-        self.dirty |= rendered || cursor != self.previous || Some(viewport) != self.previous_viewport;
         let overlay = cursor.map(|c| {
             let pointer = match c.kind {
                 CursorKind::Arrow => &self.arrow,
@@ -227,14 +218,7 @@ impl ScenePresenter {
                 )),
             }
         });
-        let written =
-            self.window
-                .present_with_overlay_in(&self.ctx, Some(screen), self.dirty, overlay, viewport.to_rect())?;
-        if written {
-            self.previous = cursor;
-            self.previous_viewport = Some(viewport);
-            self.dirty = false;
-        }
-        Ok(written)
+        self.window
+            .present_with_overlay_in(&self.ctx, Some(screen), true, overlay, viewport.to_rect())
     }
 }

@@ -42,7 +42,7 @@ impl WgpuRenderer {
         if tuning.pipeline_prewarm {
             pipelines.prewarm(&ctx);
         }
-        let text_gpu = tuning.text_gpu.then(text_gpu::TextGpuRenderer::new);
+        let text_gpu = text_gpu::TextGpuRenderer::new();
         let gpu_textures = TextureCache::new();
         let mut targets = TargetSet::new();
         targets.set_defer_enabled(tuning.snapshot_defer);
@@ -99,9 +99,7 @@ impl WgpuRenderer {
 
     #[must_use]
     pub fn text_atlas_pages(&self) -> (usize, usize) {
-        self.text_gpu
-            .as_ref()
-            .map_or((0, 0), text_gpu::TextGpuRenderer::mask_pages)
+        text_gpu::TextGpuRenderer::mask_pages(&self.text_gpu)
     }
 
     #[must_use]
@@ -149,9 +147,7 @@ impl WgpuRenderer {
         for id in self.text_uploads.clear() {
             self.gpu.gpu_textures.remove(id, &mut self.gpu.pipelines);
         }
-        if let Some(text_gpu) = &mut self.text_gpu {
-            text_gpu.clear();
-        }
+        self.text_gpu.clear();
         self.snapshot_registry.borrow_mut().clear();
         self.gpu.targets.clear_snapshots(&mut self.gpu.pipelines);
         self.gpu.targets.clear_offscreen(&mut self.gpu.pipelines);

@@ -259,10 +259,9 @@ version 1):
   `Shared::drop` waits for queue idle and drops retained recordings before destroying device blocks. `scene::ScenePresenter`
   presents `WgpuRenderer::screen_target()` through `WindowPresenter::present_with_overlay` (premultiplied RGBA overlay)
   or, from the main loop, `present_in(.., viewport, ..)` → `WindowPresenter::present_with_overlay_in(ctx, screen,
-  dirty, overlay, ViewportRect)`, which draws the screen quad into the pinch-zoomed rect instead of
-  `fit_viewport_rect`; the viewport counts toward the dirty check. `present`
-  returns `false` on acquire timeout/occlusion without clearing the dirty flag, so the next `present` call
-  retries. `scene::verify_compositor` compares six pre-presentation readbacks with CPU row streams. The integrated
+  true, overlay, ViewportRect)`, which draws the screen quad into the pinch-zoomed rect instead of
+  `fit_viewport_rect` on every call. `present` returns `false` on acquire timeout/occlusion, and the next tick
+  presents again. `scene::verify_compositor` compares six pre-presentation readbacks with CPU row streams. The integrated
   Switch `WgpuRenderer` + deko3d HAL build has run on Switch hardware (verified via `gpu-scene.log` self-check and
   gameplay); the earlier standalone `DkPresenter`/`gpu-probe`/software build paths have been removed.
 - Cursor (`cursor_baked` re-exports `OUT_DIR/pointer_meta.rs` `ARROW_SRC_W`/`ARROW_SRC_H`/`ARROW_ROW_BYTES`/

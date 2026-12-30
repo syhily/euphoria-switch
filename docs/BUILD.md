@@ -99,16 +99,18 @@ cargo registry cache in `target/cargo-home`.
 
 Switch always uses `WgpuRenderer` with the deko3d HAL (`switch/src/deko3d.rs`); there are no Cargo features or
 renderer variants on the Switch package. Desktop (macOS Metal / Windows DX12) and Switch share the scene
-planner, exact compute kernels, snapshots and `WindowPresenter`. Switch enables five `RenderTuning` switches that
-desktops leave off (`yu_host::create_engine_configured`): `raster_simple_layers` draws Normal-blend layers without
+planner, exact compute kernels, snapshots and `WindowPresenter`, and `yu_host::create_engine_configured` gives the
+Switch the same `RenderTuning` as the desktop hosts (`text_gpu: false`, every fast-path switch off). The switches
+below stay available as opt-in `RenderTuning` fields: `raster_simple_layers` draws Normal-blend layers without
 a mask transition through hardware blending (the fast path covers every such layer, including those with pixel
 alpha: without pixel alpha the constant-colour blend reproduces the CPU alpha formula; with pixel alpha the
 hardware blend rounds differently, and the `raster_simple` tests measure at most 2 RGB steps over four stacked
 layers and 1 alpha step on pixels an alpha-aware layer leaves uncovered; frames that read the screen fall back
 to the exact path),
 `exact_carry_relaxed` runs the per-pixel exact kernel instead of
-the carry scan for unmasked draws, `screen_prefix_reuse` keeps the persistent screen target and redraws only the
-layers after the first changed draw (`Load` instead of `Clear`; frames that read the screen are fully redrawn), and
+the carry scan for unmasked draws, `screen_prefix_reuse` keeps the persistent screen target and, when the frame's
+draw list starts with the whole previous draw list, redraws only the appended layers (`Load` instead of `Clear`;
+any other change, and frames that read the screen, redraw the whole screen), and
 `text_gpu` renders text through the glyph atlas (`text_gpu.rs`: glyphs are drawn as hardware-blended quads into a
 per-layer target; empty glyphs and glyphs crossing the layer edge are skipped like the CPU painter, and glyphs over
 translucent destination pixels differ from the CPU `over` by a few RGB steps). A glyph whose style is a plain tint
@@ -117,7 +119,7 @@ uploaded once as 8-bit coverage to an `R8Unorm` atlas page and tinted in `glyph_
 uniform bind group, so the black-shadow/white-fill pairs of a message page share one atlas entry and every entry
 is a quarter of the former `Rgba8Unorm` size; gradient, outlined, shadowed or rotated glyphs keep the composed
 RGBA path. Atlas pages are budgeted by bytes (`ATLAS_BUDGET_BYTES`), evicting the least recently used page first.
-`glyph_prefetch_workers` (2 on Switch, idle once a glyph sheet is attached) moves that first rasterization off
+`glyph_prefetch_workers` (0 by default, idle once a glyph sheet is attached) moves that first rasterization off
 the main thread: `yu_font::GlyphPrefetch` workers own their own FreeType faces and publish into a shared
 `yu_font::GlyphStore`; the engine submits the whole pending page (`prefetch_text_page`) as soon as a text page starts
 and every constant `_`/`WORD` string in the VM prefetch window (`Vm::prefetch_scan`, including translated `WORD`

@@ -86,12 +86,13 @@ pub(crate) fn plan_screen_pass_ops(
             && let Some(previous) =
                 previous.filter(|previous| previous.target == target && previous.clear == frame.clear)
         {
-            let prefix = content
+            let matched = content
                 .sigs
                 .iter()
                 .zip(&previous.sigs)
                 .take_while(|(a, b)| a.is_some() && a == b)
                 .count();
+            let prefix = if matched == previous.sigs.len() { matched } else { 0 };
             planned.prefix = prefix;
             planned.load = prefix > 0;
             content.sigs[..prefix].copy_from_slice(&previous.sigs[..prefix]);

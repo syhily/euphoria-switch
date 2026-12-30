@@ -130,7 +130,7 @@ pub struct WgpuRenderer {
     backbuffer_gpu: Option<(u64, u64)>,
     screen_surface: Rc<RefCell<Option<surfaces::TexRef>>>,
     text: crate::core::TextComposer,
-    text_gpu: Option<text_gpu::TextGpuRenderer>,
+    text_gpu: text_gpu::TextGpuRenderer,
     snapshot_registry: Rc<RefCell<BTreeMap<CopyId, Rc<surfaces::TexRef>>>>,
     snapshot_registry_rev: std::cell::Cell<u64>,
     live_tex_scratch: std::collections::BTreeSet<u64>,

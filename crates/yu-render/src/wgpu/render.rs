@@ -102,7 +102,7 @@ impl WgpuRenderer {
             backbuffer_gpu: &mut self.backbuffer_gpu,
             screen_surface: self.screen_surface.borrow().as_ref(),
             text: &mut self.text,
-            text_gpu: &mut self.text_gpu,
+            text_gpu: Some(&mut self.text_gpu),
             tuning: self.tuning,
             scratch: &mut self.plan_scratch,
             screen_content: frame::ScreenContentInput {
@@ -144,9 +144,7 @@ impl WgpuRenderer {
             self.gpu.gpu_textures.live_texture_ids(&mut self.live_tex_scratch);
             self.source_text_uploads.live_texture_ids(&mut self.live_tex_scratch);
             self.text_uploads.live_texture_ids(&mut self.live_tex_scratch);
-            if let Some(text_gpu) = &self.text_gpu {
-                text_gpu.live_texture_ids(&mut self.live_tex_scratch);
-            }
+            self.text_gpu.live_texture_ids(&mut self.live_tex_scratch);
             self.gpu.pipelines.retain_textures(&self.live_tex_scratch);
             self.gpu.gpu_textures.retain_versions(&self.live_tex_scratch);
         }

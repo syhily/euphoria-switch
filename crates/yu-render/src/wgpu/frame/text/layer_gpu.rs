@@ -33,7 +33,7 @@ pub(super) struct GpuTextLayerInput<'a> {
     pub(super) signature: &'a u64,
     pub(super) surfaces: &'a mut LayerSurfaces,
     pub(super) text: &'a mut TextComposer,
-    pub(super) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
+    pub(super) text_gpu: Option<&'a mut crate::wgpu::text_gpu::TextGpuRenderer>,
     pub(super) passes: &'a mut Vec<PlannedPass>,
     pub(super) vertices: &'a mut Vec<crate::wgpu::textures::Vertex>,
     pub(super) views: &'a mut rustc_hash::FxHashMap<u64, wgpu::TextureView>,
@@ -64,7 +64,7 @@ pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
         textures_map,
         pipelines,
     } = input;
-    let Some(gpu_text) = text_gpu.as_mut() else {
+    let Some(gpu_text) = text_gpu else {
         return Some(());
     };
     if *has_image_glyph || (draws.is_empty() && layout.is_none()) {

@@ -78,7 +78,6 @@ pub(crate) fn screen_snapshot_content(
     {
         let mut local = Accum::new(&snap_frame);
         let mut uploads = TextUploads::default();
-        let mut no_gpu: Option<crate::wgpu::text_gpu::TextGpuRenderer> = None;
         let mut local_passes = Vec::new();
         let mut local_vertices = Vec::new();
 
@@ -96,7 +95,7 @@ pub(crate) fn screen_snapshot_content(
             text,
             acc: &mut local,
             targets,
-            text_gpu: &mut no_gpu,
+            text_gpu: None,
             passes: &mut local_passes,
             vertices: &mut local_vertices,
             views: writes.views,

@@ -70,7 +70,7 @@ pub(crate) struct PlanInput<'a> {
     pub(crate) backbuffer_gpu: &'a mut Option<(u64, u64)>,
     pub(crate) screen_surface: Option<&'a TexRef>,
     pub(crate) text: &'a mut TextComposer,
-    pub(crate) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
+    pub(crate) text_gpu: Option<&'a mut crate::wgpu::text_gpu::TextGpuRenderer>,
     pub(crate) tuning: crate::core::RenderTuning,
     pub(crate) scratch: &'a mut PlanScratch,
     pub(crate) screen_content: crate::wgpu::frame::passes::ScreenContentInput<'a>,
@@ -217,7 +217,7 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
             &mut pass_writes,
         );
     }
-    if let Some(gpu_text) = text_gpu.as_mut() {
+    if let Some(gpu_text) = text_gpu.as_deref_mut() {
         gpu_text.begin_frame(pipelines);
     }
     apply_text(TextPassInput {

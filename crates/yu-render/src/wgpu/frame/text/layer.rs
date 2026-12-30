@@ -46,7 +46,7 @@ pub(super) struct TextLayerInput<'a> {
     pub(super) text: &'a mut TextComposer,
     pub(super) acc: &'a mut Accum,
     pub(super) targets: &'a TargetSet,
-    pub(super) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
+    pub(super) text_gpu: Option<&'a mut crate::wgpu::text_gpu::TextGpuRenderer>,
     pub(super) passes: &'a mut Vec<crate::wgpu::frame::passes::PlannedPass>,
     pub(super) vertices: &'a mut Vec<crate::wgpu::textures::Vertex>,
     pub(super) views: &'a mut rustc_hash::FxHashMap<u64, wgpu::TextureView>,

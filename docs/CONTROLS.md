@@ -4,13 +4,12 @@ On Horizon the port reads controller and touchscreen directly via libnx (`switch
 `InputDevices` in `pad.rs`/`touch.rs`) with no SDL window, joystick, or audio subsystem; audio uses libnx
 `audout` (`switch/src/audio/output.rs`, `queue.rs`). Presentation (`switch/src/scene.rs` `ScenePresenter`)
 composites `WgpuRenderer::screen_target()` and the cursor overlay onto the GPU deko3d swapchain (`WindowPresenter`,
-up to 3 backbuffers, FIFO) into the 4:3 letterbox rect or its pinch-zoomed variant and redraws only when scene,
-viewport, or cursor parameters changed.
+up to 3 backbuffers, FIFO) into the 4:3 letterbox rect or its pinch-zoomed variant; every main-loop tick renders
+and presents, like the desktop hosts.
 The main loop is paced by `app_flow::FramePacer` (official `0x41aa70` rule, see [L fast-forward](#l-fast-forward)):
-each iteration runs exactly one engine logic step; a frame that finishes early sleeps the rest of the `0x3e80000 / 60`
-period, a frame that overruns by at least three periods (under 250 ms) skips only the next render/present while
-logic keeps advancing, and ticks already paced by VSync present never sleep again. Pointer integration uses real
-measured `dt` (capped at 0.05 s) so cursor speed stays constant across slow or dropped scene frames.
+each iteration runs exactly one engine logic step, renders and presents; a frame that finishes early sleeps the rest
+of the `0x3e80000 / 60` period, and ticks already paced by VSync present never sleep again. Pointer integration
+uses real measured `dt` (capped at 0.05 s) so cursor speed stays constant across slow scene frames.
 
 Polling chain each frame:
 
@@ -220,18 +219,15 @@ Hold L (slot `9` → code `15` → `button_names(15)` = `["KEY_CTRL"]` → `set_
 
 Because the script fast-forward loops yield on frame-counted `WAIT` and poll once per scheduler pass,
 their wall-clock speed is one logic step per presented frame. The game sets `FPS SET=60 SKIP=1` at startup
-(`Vm::fps_skip()` persistent flag, exposed as `Engine::script_fps_skip()`, separate from the one-shot `skip`
-render flag consumed by `take_skip()`), and `switch/src/app.rs` paces the main loop with `app_flow::FramePacer`,
-the official `0x41aa70` rule in 16.16 fixed-point ms (`0x3e80000 / fps`):
+(`Vm::fps_skip()` persistent flag, exposed as `Engine::script_fps_skip()`), and `switch/src/app.rs` paces the
+main loop with `app_flow::FramePacer`, the official `0x41aa70` rule in 16.16 fixed-point ms (`0x3e80000 / fps`):
 
 - `Engine::tick_realtime_at` always runs exactly one logic step and feeds the real wall-clock `now_ms` to the
   VM, so `_OS_TIME`-driven fades/tweens never lag and a stall never produces a burst of catch-up frames.
-- A frame that finishes inside the period sleeps the remainder; one that overruns by at least three periods
-  (`elapsed ≥ 4 × target`, i.e. ≥ 66.7 ms at 60 Hz) and less than 250 ms sets `skip_next` when `fps_skip` is
-  on. The next iteration calls `Engine::tick_realtime_skip_render` (`RenderSink::Skip`): VM, commands, state
-  and logic frame advance, missing assets are still preloaded, but the renderer is not called and nothing is
-  presented, so the frame stays dirty and renders on the following tick. The flag is consumed once and cleared
-  on suspension; an overrun of 250 ms or more resets the pacing phase without skipping.
+- A frame that finishes inside the period sleeps the remainder; an overrun of 250 ms or more resets the pacing
+  phase. The Switch loop renders and presents every tick and never consumes the pacer's `skip_next` flag;
+  `Engine::tick_realtime_skip_render` (`RenderSink::Skip`: logic advances, the renderer is not called and the
+  frame stays dirty for the next non-skip tick) remains available to hosts that want the official skip rule.
 - Fixed `Engine::tick()` and non-realtime callers keep one logic step per call with a fixed 16 ms clock.
 
 Scripts can disable keyboard input (`INPUT KEY=0`), which also gates `KEY_CTRL`.

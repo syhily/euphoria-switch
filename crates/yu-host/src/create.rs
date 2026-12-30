@@ -63,7 +63,6 @@ pub struct EmbeddedEngineSpec {
     pub subtitles: Vec<(Vec<u8>, Vec<u8>)>,
     pub yusub: Option<Vec<u8>>,
     pub font_fallback: bool,
-    pub text_gpu: bool,
     pub asset_cache_mb: usize,
     pub glyph_sheet: Option<yu_font::SheetBytes>,
     #[cfg(feature = "wgpu-backend")]
@@ -93,7 +92,6 @@ impl EmbeddedEngineSpec {
             asset_cache_mb: self.asset_cache_mb,
             snapshot_defer: true,
             pipeline_prewarm: true,
-            text_gpu: self.text_gpu,
             font_fallback: self.font_fallback,
             ..yu_render::core::RenderTuning::default()
         };
@@ -134,6 +132,26 @@ pub fn create_engine_configured(
     config: &EngineFactoryConfig,
 ) -> Result<Engine, String> {
     let project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
+    build_engine(project, data_root, save_root, local_time, config)
+}
+
+pub fn create_engine_with_project(
+    project: Project,
+    save_root: &Path,
+    local_time: Option<yu_model::clock::HostLocalTime>,
+    config: &EngineFactoryConfig,
+) -> Result<Engine, String> {
+    let data_root = project.root().to_path_buf();
+    build_engine(project, &data_root, save_root, local_time, config)
+}
+
+fn build_engine(
+    project: Project,
+    data_root: &Path,
+    save_root: &Path,
+    local_time: Option<yu_model::clock::HostLocalTime>,
+    config: &EngineFactoryConfig,
+) -> Result<Engine, String> {
     let glyph_sheet = match config.glyph_sheet.clone() {
         Some(bytes) => Some(bytes),
         None => load_glyph_sheet_env()?,
@@ -144,12 +162,6 @@ pub fn create_engine_configured(
         asset_cache_mb: config.asset_cache_mb.unwrap_or(384),
         snapshot_defer: true,
         font_fallback: config.font_fallback,
-        text_gpu: cfg!(target_os = "horizon"),
-        exact_carry_relaxed: cfg!(target_os = "horizon"),
-        raster_simple_layers: cfg!(target_os = "horizon"),
-        screen_prefix_reuse: cfg!(target_os = "horizon"),
-        glyph_prefetch_workers: if cfg!(target_os = "horizon") { 2 } else { 0 },
-        glyph_cache_mp: if cfg!(target_os = "horizon") { 2 } else { 8 },
         ..yu_render::core::RenderTuning::default()
     };
     let font = yu_engine::engine::preferred_host_font_choice(&config.font_bytes);
