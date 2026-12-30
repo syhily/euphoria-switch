@@ -184,3 +184,37 @@ fn bulk_array_fill_respects_bounds_and_keeps_search_consistent() {
     assert_eq!(store.read(s2, &[1, 4]).unwrap(), Value::Str(Vec::new()));
     assert_eq!(store.read(s2, &[1, 5]).unwrap(), Value::Str(b"keep".to_vec()));
 }
+
+#[test]
+fn affine_array_fill_matches_counter_arithmetic_and_rejects_out_of_range_shapes() {
+    let mut store = VariableStore::new();
+    let a1 = VarRef::new(VarSpace::At, 1300);
+    let a2 = VarRef::new(VarSpace::At, 1301);
+    let a3 = VarRef::new(VarSpace::At, 1302);
+    store.declare(a1, ElemType::Int, &[6], &Value::Int(9));
+    store.declare(a2, ElemType::Int, &[3, 6], &Value::Int(9));
+    store.declare(a3, ElemType::Int, &[4], &Value::Int(9));
+
+    let before = store.generation();
+    assert!(!store.fill_1d_int_affine(a1, 4, 6, 1, 0));
+    assert!(!store.fill_1d_int_affine(a1, 0, 7, 1, 0));
+    assert!(!store.fill_2d_row_int_affine(a2, 3, 0, 2, 1, 0));
+    assert!(!store.fill_2d_row_int_affine(a2, 0, 4, 3, 1, 0));
+    assert_eq!(store.generation(), before);
+
+    assert!(store.fill_1d_int_affine(a1, 2, 4, 3, -2));
+    assert!(store.fill_2d_row_int_affine(a2, 2, 2, 3, -1, 0));
+    assert!(store.fill_1d_int_affine(a3, 1, 3, i64::MAX, 0));
+    assert!(store.generation() > before);
+    assert_eq!(store.array_int_1d(a1, 1), Some(9));
+    for (position, counter) in [(2, 1), (3, 2), (4, 3), (5, 4)] {
+        assert_eq!(store.array_int_1d(a1, position), Some(3 * counter - 2));
+    }
+    for (position, expected) in [(1, 9), (2, -1), (3, -2), (4, -3), (5, 9)] {
+        assert_eq!(store.array_int_2d(a2, 2, position), Some(expected));
+    }
+    assert_eq!(store.array_int_2d(a2, 1, 2), Some(9));
+    assert_eq!(store.array_int_1d(a3, 1), Some(i64::MAX));
+    assert_eq!(store.array_int_1d(a3, 2), Some(i64::MAX.wrapping_mul(2)));
+    assert_eq!(store.array_int_1d(a3, 3), Some(i64::MAX.wrapping_mul(3)));
+}

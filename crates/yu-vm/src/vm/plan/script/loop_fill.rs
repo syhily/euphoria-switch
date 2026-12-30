@@ -39,6 +39,30 @@ impl Vm {
         }
     }
 
+    fn parse_lc_affine(&self, instrs: &[RawInstr]) -> Option<(i64, i64)> {
+        let (lhs, rhs, op) = match instrs {
+            [a] if self.is_lc_instr(a) => return Some((1, 0)),
+            [a, b, op] => (a, b, op),
+            _ => return None,
+        };
+        let constant = |ins: &RawInstr| match yu_model::expr::const_value_instrs(std::slice::from_ref(ins)) {
+            Some(Value::Int(v)) => Some(v),
+            _ => None,
+        };
+        let (lc_first, c) = match (self.is_lc_instr(lhs), self.is_lc_instr(rhs)) {
+            (true, false) => (true, constant(rhs)?),
+            (false, true) => (false, constant(lhs)?),
+            _ => return None,
+        };
+        Some(match op.op {
+            0x2a => (c, 0),
+            0x2b => (1, c),
+            0x2d if lc_first => (1, c.wrapping_neg()),
+            0x2d => (-1, c),
+            _ => return None,
+        })
+    }
+
     pub(crate) fn compile_loop_fill(
         &self,
         script: &ScriptFile,
@@ -168,11 +192,16 @@ impl Vm {
                     },
                     _ => None,
                 };
-                let Some(v) = v else {
-                    builder.rollback(mark);
-                    return None;
-                };
-                LoopFillValue::Int(v)
+                match v.map(LoopFillValue::Int).or_else(|| {
+                    self.parse_lc_affine(&rhs_instrs)
+                        .map(|(slope, intercept)| LoopFillValue::Affine { slope, intercept })
+                }) {
+                    Some(value) => value,
+                    None => {
+                        builder.rollback(mark);
+                        return None;
+                    }
+                }
             }
             VarSpace::Dollar => {
                 let Some(bytes) = self.decode_str_literal(&rhs_instrs) else {

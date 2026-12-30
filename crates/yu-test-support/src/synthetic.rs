@@ -182,6 +182,7 @@ fn literal(text: &str) -> Vec<u8> {
 
 const PLUS: [u8; 3] = [0x2b, 0, 0];
 const MINUS: [u8; 3] = [0x2d, 0, 0];
+const MUL: [u8; 3] = [0x2a, 0, 0];
 const COMMA: [u8; 3] = [0x2c, 0, 0];
 const CLOSE: [u8; 3] = [0x29, 0, 0];
 const EQ: [u8; 3] = [0x3d, 0, 0];
@@ -281,6 +282,16 @@ fn build_script() -> (Vec<u8>, u32) {
     s.emit(IFEND, &[]);
     s.emit(LOOPEND, &[]);
     debug_assert_eq!(s.pc(), scan_end + 1);
+
+    s.fill_to(228);
+    let affine_end = s.pc() + 2;
+    s.emit(LOOP, &[Win::Payload(0, int8(4)), Win::Target(1, affine_end)]);
+    s.let_op(
+        &cat(&[&at(0x56, 1525), &at(0x48, lc), &CLOSE]),
+        &cat(&[&at(0x48, lc), &int8(3), &MUL]),
+    );
+    s.emit(LOOPEND, &[]);
+    debug_assert_eq!(s.pc(), affine_end + 1);
 
     s.fill_to(242);
     let clear_end = s.pc() + 9;

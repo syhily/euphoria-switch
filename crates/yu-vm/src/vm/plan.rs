@@ -102,6 +102,7 @@ pub struct VarInfoPlan {
 pub(super) enum LoopFillValue {
     Int(i64),
     Str(u16),
+    Affine { slope: i64, intercept: i64 },
 }
 
 #[derive(Clone, Copy)]

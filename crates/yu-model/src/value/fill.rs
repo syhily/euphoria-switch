@@ -1,4 +1,5 @@
 use crate::value::SlotData;
+use crate::value::VarSlot;
 use crate::value::store::DENSE_CAP;
 use crate::value::store::VariableStore;
 use crate::value::store::dense_index;
@@ -6,7 +7,13 @@ use crate::value::var_ref::ElemType;
 use crate::value::var_ref::VarRef;
 
 impl VariableStore {
-    pub fn fill_1d_int(&mut self, r: VarRef, start: usize, count: usize, value: i64) -> bool {
+    fn fill_1d_int_with(
+        &mut self,
+        r: VarRef,
+        start: usize,
+        count: usize,
+        fill: impl FnOnce(&mut VarSlot, usize, usize),
+    ) -> bool {
         let Some(slot) = self.cell_mut(r) else {
             return false;
         };
@@ -19,10 +26,52 @@ impl VariableStore {
         if end > slot.dims[0] || end > slot.len() {
             return false;
         }
-        slot.fill_int_range(start, end, value);
+        fill(slot, start, end);
         slot.note_write(end);
         self.bump(r);
         true
+    }
+
+    fn fill_2d_row_int_with(
+        &mut self,
+        r: VarRef,
+        row: usize,
+        start: usize,
+        count: usize,
+        fill: impl FnOnce(&mut VarSlot, usize, usize),
+    ) -> bool {
+        let Some(slot) = self.cell_mut(r) else {
+            return false;
+        };
+        if slot.ty != ElemType::Int || slot.dims.len() != 2 {
+            return false;
+        }
+        let (d0, d1) = (slot.dims[0], slot.dims[1]);
+        let Some(end) = start.checked_add(count) else {
+            return false;
+        };
+        if row >= d0 || end > d1 {
+            return false;
+        }
+        let base = row * d1;
+        if base + end > slot.len() {
+            return false;
+        }
+        fill(slot, base + start, base + end);
+        self.bump(r);
+        true
+    }
+
+    pub fn fill_1d_int(&mut self, r: VarRef, start: usize, count: usize, value: i64) -> bool {
+        self.fill_1d_int_with(r, start, count, |slot, start, end| {
+            slot.fill_int_range(start, end, value)
+        })
+    }
+
+    pub fn fill_1d_int_affine(&mut self, r: VarRef, start: usize, count: usize, slope: i64, intercept: i64) -> bool {
+        self.fill_1d_int_with(r, start, count, |slot, start, end| {
+            slot.fill_int_affine_range(start, end, slope, intercept)
+        })
     }
 
     pub fn fill_1d_str(&mut self, r: VarRef, start: usize, count: usize, bytes: &[u8]) -> bool {
@@ -45,26 +94,23 @@ impl VariableStore {
     }
 
     pub fn fill_2d_row_int(&mut self, r: VarRef, row: usize, start: usize, count: usize, value: i64) -> bool {
-        let Some(slot) = self.cell_mut(r) else {
-            return false;
-        };
-        if slot.ty != ElemType::Int || slot.dims.len() != 2 {
-            return false;
-        }
-        let (d0, d1) = (slot.dims[0], slot.dims[1]);
-        let Some(end) = start.checked_add(count) else {
-            return false;
-        };
-        if row >= d0 || end > d1 {
-            return false;
-        }
-        let base = row * d1;
-        if base + end > slot.len() {
-            return false;
-        }
-        slot.fill_int_range(base + start, base + end, value);
-        self.bump(r);
-        true
+        self.fill_2d_row_int_with(r, row, start, count, |slot, start, end| {
+            slot.fill_int_range(start, end, value)
+        })
+    }
+
+    pub fn fill_2d_row_int_affine(
+        &mut self,
+        r: VarRef,
+        row: usize,
+        start: usize,
+        count: usize,
+        slope: i64,
+        intercept: i64,
+    ) -> bool {
+        self.fill_2d_row_int_with(r, row, start, count, |slot, start, end| {
+            slot.fill_int_affine_range(start, end, slope, intercept)
+        })
     }
 
     pub fn fill_2d_row_str(&mut self, r: VarRef, row: usize, start: usize, count: usize, bytes: &[u8]) -> bool {

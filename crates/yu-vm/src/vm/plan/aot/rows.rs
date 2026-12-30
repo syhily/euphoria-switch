@@ -300,6 +300,11 @@ pub(super) fn lower_loop_fill(op: Op, builder: &ScriptBuilder) -> Option<Stateme
     } else {
         None
     };
+    let (value_int, value_slope) = match p.value {
+        LoopFillValue::Int(v) => (v, 0),
+        LoopFillValue::Str(_) => (0, 0),
+        LoopFillValue::Affine { slope, intercept } => (intercept, slope),
+    };
     Some(Statement {
         opcode: op.opcode,
         regs,
@@ -308,13 +313,11 @@ pub(super) fn lower_loop_fill(op: Op, builder: &ScriptBuilder) -> Option<Stateme
             var: p.var.id,
             strings: is_str,
             lc_offset: p.lc_offset,
-            value_int: match p.value {
-                LoopFillValue::Int(v) => v,
-                LoopFillValue::Str(_) => 0,
-            },
+            value_int,
+            value_slope,
             value_span: match p.value {
                 LoopFillValue::Str(s) => s,
-                LoopFillValue::Int(_) => 0,
+                LoopFillValue::Int(_) | LoopFillValue::Affine { .. } => 0,
             },
             row_index,
         },

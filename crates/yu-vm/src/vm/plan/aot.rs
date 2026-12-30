@@ -214,6 +214,7 @@ pub enum Sink {
         strings: bool,
         lc_offset: i32,
         value_int: i64,
+        value_slope: i64,
         value_span: u16,
         row_index: Option<usize>,
     },

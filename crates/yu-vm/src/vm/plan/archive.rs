@@ -109,7 +109,7 @@ impl Wire for ExprRef {
 }
 variants!(StrPart {0=>Lit(n),1=>Var(v),2=>Arr1(v,i),3=>Pstr(i),4=>Rstr(i),5=>Tstr(i),6=>Int(i),7=>Arr2(v,a,b)});
 variants!(CallArgExpr {0=>Int(n),1=>StrLit(span),2=>StrVar(var),3=>StrParts{start,len}});
-variants!(LoopFillValue {0=>Int(n),1=>Str(span)});
+variants!(LoopFillValue {0=>Int(n),1=>Str(span),2=>Affine{slope,intercept}});
 variants!(VarInfoKind {
     0=>Type, 1=>DimNum, 2=>DimSize(n), 3=>Length, 4=>StrType,
     5=>SearchInt{needle,start}, 6=>SearchStrLit{span,start}, 7=>SearchStrParts{parts_start,parts_len,start},

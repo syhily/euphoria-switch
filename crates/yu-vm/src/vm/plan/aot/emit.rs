@@ -278,6 +278,7 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement], label_pcs:
                 strings,
                 lc_offset,
                 value_int,
+                value_slope,
                 value_span,
                 row_index,
             } => {
@@ -287,7 +288,7 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement], label_pcs:
                 };
                 writeln!(
                     out,
-                    "loop_fill_native(vm,st,{id},{here},{var},{strings},{lc_offset},{value_int}i64,{value_span},r{val},{row_expr})?;"
+                    "loop_fill_native(vm,st,{id},{here},{var},{strings},{lc_offset},{value_int}i64,{value_slope}i64,{value_span},r{val},{row_expr})?;"
                 )
             }
             Sink::TransferRow {

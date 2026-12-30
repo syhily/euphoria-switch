@@ -131,31 +131,36 @@ impl Vm {
                 let (Ok(start), Ok(count)) = (usize::try_from(first), usize::try_from(limit)) else {
                     return Ok(None);
                 };
-                let ok = match (plan.row, plan.value) {
-                    (None, LoopFillValue::Int(v)) => self.store.fill_1d_int(plan.var, start, count, v),
-                    (None, LoopFillValue::Str(span)) => {
-                        let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
-                        self.store.fill_1d_str(plan.var, start, count, table.str_bytes(span))
-                    }
-                    (Some(row_expr), LoopFillValue::Int(v)) => {
+                let row = match plan.row {
+                    Some(row_expr) => {
                         let Some(row) = self.eval_expr_ref(st, script_id, row_expr) else {
                             return Ok(None);
                         };
                         let Ok(row) = usize::try_from(row) else {
                             return Ok(None);
                         };
-                        self.store.fill_2d_row_int(plan.var, row, start, count, v)
+                        Some(row)
                     }
-                    (Some(row_expr), LoopFillValue::Str(span)) => {
-                        let Some(row) = self.eval_expr_ref(st, script_id, row_expr) else {
-                            return Ok(None);
-                        };
-                        let Ok(row) = usize::try_from(row) else {
-                            return Ok(None);
-                        };
-                        let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
-                        self.store
-                            .fill_2d_row_str(plan.var, row, start, count, table.str_bytes(span))
+                    None => None,
+                };
+                let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
+                let ok = match plan.value {
+                    LoopFillValue::Int(v) => match row {
+                        None => self.store.fill_1d_int(plan.var, start, count, v),
+                        Some(row) => self.store.fill_2d_row_int(plan.var, row, start, count, v),
+                    },
+                    LoopFillValue::Affine { slope, intercept } => match row {
+                        None => self.store.fill_1d_int_affine(plan.var, start, count, slope, intercept),
+                        Some(row) => self
+                            .store
+                            .fill_2d_row_int_affine(plan.var, row, start, count, slope, intercept),
+                    },
+                    LoopFillValue::Str(span) => {
+                        let bytes = table.str_bytes(span);
+                        match row {
+                            None => self.store.fill_1d_str(plan.var, start, count, bytes),
+                            Some(row) => self.store.fill_2d_row_str(plan.var, row, start, count, bytes),
+                        }
                     }
                 };
                 if !ok {

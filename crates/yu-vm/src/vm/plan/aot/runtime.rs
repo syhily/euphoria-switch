@@ -307,6 +307,7 @@ pub fn loop_fill_native(
     strings: bool,
     lc_offset: i32,
     value_int: i64,
+    value_slope: i64,
     value_span: u16,
     limit: i64,
     row: Option<i64>,
@@ -337,14 +338,19 @@ pub fn loop_fill_native(
         if strings {
             let text = vm.compiled[script_id as usize].as_ref()?.str_bytes(value_span);
             vm.store.fill_2d_row_str(var, row_idx, start, count, text)
-        } else {
+        } else if value_slope == 0 {
             vm.store.fill_2d_row_int(var, row_idx, start, count, value_int)
+        } else {
+            vm.store
+                .fill_2d_row_int_affine(var, row_idx, start, count, value_slope, value_int)
         }
     } else if strings {
         let text = vm.compiled[script_id as usize].as_ref()?.str_bytes(value_span);
         vm.store.fill_1d_str(var, start, count, text)
-    } else {
+    } else if value_slope == 0 {
         vm.store.fill_1d_int(var, start, count, value_int)
+    } else {
+        vm.store.fill_1d_int_affine(var, start, count, value_slope, value_int)
     };
     if !ok {
         return None;

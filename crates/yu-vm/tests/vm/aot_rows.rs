@@ -238,6 +238,56 @@ fn compiled_cgact_stays_in_native_blocks_and_advances_pc() {
     }
 }
 
+#[cfg(not(target_os = "horizon"))]
+#[test]
+fn loop_fill_sink_forwards_slope_and_intercept_to_the_native_runtime() {
+    let mut generated = String::new();
+    emit(
+        &mut generated,
+        0,
+        228,
+        &[Statement {
+            opcode: 7,
+            regs: vec![Reg::Imm(4)],
+            result: 0,
+            sink: Sink::LoopFill {
+                var: 1525,
+                strings: false,
+                lc_offset: -1,
+                value_int: 7,
+                value_slope: 3,
+                value_span: 0,
+                row_index: None,
+            },
+        }],
+        &BTreeSet::new(),
+    );
+    assert!(generated.contains("loop_fill_native(vm,st,0,228,1525,false,-1,7i64,3i64,0,r0,None)?;"));
+    assert!(!generated.contains("st.pc="));
+    generated.clear();
+    emit(
+        &mut generated,
+        0,
+        242,
+        &[Statement {
+            opcode: 7,
+            regs: vec![Reg::Imm(3), Reg::Imm(1)],
+            result: 0,
+            sink: Sink::LoopFill {
+                var: 1526,
+                strings: true,
+                lc_offset: 0,
+                value_int: 0,
+                value_slope: 0,
+                value_span: 4,
+                row_index: Some(1),
+            },
+        }],
+        &BTreeSet::new(),
+    );
+    assert!(generated.contains("loop_fill_native(vm,st,0,242,1526,true,0,0i64,0i64,4,r0,Some(r1))?;"));
+}
+
 #[test]
 fn compiled_varinfo_stays_in_native_blocks_and_advances_pc() {
     let varinfo = Op {

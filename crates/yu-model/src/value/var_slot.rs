@@ -198,6 +198,14 @@ impl VarSlot {
         }
     }
 
+    pub(super) fn fill_int_affine_range(&mut self, start: usize, end: usize, slope: i64, intercept: i64) {
+        if let SlotData::Int(values) = &mut self.storage {
+            for (i, value) in values[start..end].iter_mut().enumerate() {
+                *value = slope.wrapping_mul((i as i64).wrapping_add(1)).wrapping_add(intercept);
+            }
+        }
+    }
+
     pub(super) fn fill_str_range(&mut self, start: usize, end: usize, bytes: &[u8]) {
         if let SlotData::Str(values) = &mut self.storage {
             for value in &mut values[start..end] {
