@@ -32,6 +32,8 @@ impl PipelineCache {
         warm!("scale bicubic", self.ensure_scale_pipeline(ctx, ScaleFilter::Bicubic));
         warm!("paint rgba", self.ensure_paint_pipeline(ctx, false));
         warm!("paint alpha", self.ensure_paint_pipeline(ctx, true));
+        warm!("constant blend", self.ensure_constant_pipeline(ctx));
+        warm!("glyph over", self.ensure_glyph_pipelines(ctx));
         let mut seen = std::collections::BTreeSet::new();
         for mode in yu_gfx::BlendMode::ALL {
             for pixel_alpha in [false, true] {
@@ -98,6 +100,9 @@ impl PipelineCache {
             layout,
             samplers,
             pipelines: BTreeMap::new(),
+            constant_pipeline: None,
+            glyph_over_pipeline: None,
+            glyph_replace_pipeline: None,
             bind_groups: crate::wgpu::pipelines::BoundedGroupCache::new(4096),
             param_groups: crate::wgpu::pipelines::ParamGroupCache::default(),
             scale_layout,
@@ -142,6 +147,73 @@ impl PipelineCache {
             total_bind_groups_created: 0,
         })
     }
+    pub(crate) fn ensure_glyph_pipelines_inner(&mut self, ctx: &GpuContext) -> Result<bool, Diag> {
+        if self.glyph_over_pipeline.is_none() {
+            self.glyph_over_pipeline = Some(Self::glyph_pipeline(
+                ctx,
+                &self.layout,
+                &self.quad_shader,
+                "yu-backend-wgpu glyph over",
+                crate::wgpu::pipelines::glyph_over_blend_state(),
+            )?);
+            self.total_pipelines_created += 1;
+        }
+        if self.glyph_replace_pipeline.is_none() {
+            self.glyph_replace_pipeline = Some(Self::glyph_pipeline(
+                ctx,
+                &self.layout,
+                &self.quad_shader,
+                "yu-backend-wgpu glyph replace",
+                wgpu::BlendState::REPLACE,
+            )?);
+            self.total_pipelines_created += 1;
+        }
+        Ok(true)
+    }
+
+    fn glyph_pipeline(
+        ctx: &GpuContext,
+        layout: &wgpu::PipelineLayout,
+        shader: &wgpu::ShaderModule,
+        label: &str,
+        blend: wgpu::BlendState,
+    ) -> Result<wgpu::RenderPipeline, Diag> {
+        let constants = [("SRC_MODE", f64::from(crate::wgpu::pipelines::GLYPH_SRC_MODE))];
+        ctx.checked(code::TARGET, "render pipeline", || {
+            crate::wgpu::pipelines::layout::quad_render_pipeline(
+                ctx,
+                label,
+                layout,
+                shader,
+                &constants,
+                Some(blend),
+                wgpu::ColorWrites::ALL,
+            )
+        })?
+    }
+
+    pub(crate) fn ensure_constant_pipeline_inner(&mut self, ctx: &GpuContext) -> Result<bool, Diag> {
+        if self.constant_pipeline.is_some() {
+            return Ok(true);
+        }
+        let label = "yu-backend-wgpu blend constant layer alpha";
+        let constants = [("SRC_MODE", f64::from(crate::wgpu::pipelines::CONSTANT_SRC_MODE))];
+        let pipeline = ctx.checked(code::TARGET, "render pipeline", || {
+            crate::wgpu::pipelines::layout::quad_render_pipeline(
+                ctx,
+                label,
+                &self.layout,
+                &self.quad_shader,
+                &constants,
+                Some(crate::wgpu::pipelines::constant_blend_state()),
+                wgpu::ColorWrites::ALL,
+            )
+        })??;
+        self.constant_pipeline = Some(pipeline);
+        self.total_pipelines_created += 1;
+        Ok(true)
+    }
+
     pub(crate) fn ensure_pipeline_inner(
         &mut self,
         ctx: &GpuContext,

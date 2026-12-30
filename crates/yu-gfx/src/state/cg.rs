@@ -15,7 +15,7 @@ use crate::layer::TextureRef;
 use crate::op::CopyRegion;
 use crate::op::ImageAction;
 use crate::state::PixelPaint;
-use crate::state::query::active_params;
+use crate::state::query::param_truthy;
 
 pub fn snapshot_region_display(size: SizeU32, region: CopyRegion) -> Option<(SizeU32, Option<(i64, i64)>)> {
     if matches!(region, CopyRegion::Full) {
@@ -197,8 +197,7 @@ pub(super) static CGACT_PRIORITY: &[&str] = &[
 ];
 
 pub(super) fn selected_cgact_action(params: &[(std::rc::Rc<str>, EngineValue, bool)]) -> Option<&'static str> {
-    let active = active_params(params);
-    CGACT_PRIORITY.iter().find(|name| active.contains(**name)).copied()
+    CGACT_PRIORITY.iter().find(|name| param_truthy(params, name)).copied()
 }
 
 pub(super) fn image_action(name: &str) -> Option<ImageAction> {

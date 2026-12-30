@@ -111,6 +111,19 @@ impl WgpuRenderer {
         self.textures.prefetch_enabled()
     }
 
+    pub fn prefetch_text(&mut self, texts: &[Vec<u8>], style: &yu_gfx::TextStyle) -> usize {
+        self.text.prefetch_text(texts, style)
+    }
+
+    pub fn prefetch_text_page(&mut self, bytes: &[u8], style: &yu_gfx::TextStyle) -> usize {
+        self.text.prefetch_text_page(bytes, style)
+    }
+
+    #[must_use]
+    pub fn glyph_store_len(&self) -> usize {
+        self.text.glyph_store_len()
+    }
+
     pub fn set_defer_snapshots(&mut self, enabled: bool) {
         self.targets.set_defer_enabled(enabled);
     }

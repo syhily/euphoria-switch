@@ -220,6 +220,7 @@ pub(super) fn compose_copy_pass(
             dst_height: height,
             counted: false,
             exact_compute,
+            raster_layers: false,
         };
         for op in ops {
             planner.plan_op(op, &mut planned)?;

@@ -20,6 +20,7 @@ pub(crate) struct UvDrawDesc {
     pub alpha: f32,
     pub kind: DrawKind,
     pub uv: [f32; 4],
+    pub transition_mask: bool,
     pub exact_style: Option<ExactLayerStyle>,
 }
 
@@ -44,6 +45,58 @@ pub(crate) struct QuadDrawDesc<'p> {
 }
 
 impl Planner<'_> {
+    fn draw_signature(&self, draw: &Draw, x: f64, width: f64, height: f64, uv: [f32; 4]) -> Option<u64> {
+        use std::hash::Hash;
+        use std::hash::Hasher;
+
+        if matches!(draw.kind, DrawKind::Aux { .. }) {
+            return None;
+        }
+        let mut hasher = rustc_hash::FxHasher::default();
+        if let DrawKind::Glyph { over } = draw.kind {
+            over.hash(&mut hasher);
+        }
+        draw.blend.code().hash(&mut hasher);
+        draw.pixel_alpha.hash(&mut hasher);
+        draw.constant_blend.hash(&mut hasher);
+        draw.alpha.to_bits().hash(&mut hasher);
+        draw.texture_id.hash(&mut hasher);
+        self.gpu.version(draw.texture_id).hash(&mut hasher);
+        draw.filter.hash(&mut hasher);
+        matches!(draw.kind, DrawKind::GroupQuad).hash(&mut hasher);
+        x.to_bits().hash(&mut hasher);
+        width.to_bits().hash(&mut hasher);
+        height.to_bits().hash(&mut hasher);
+        uv.iter().for_each(|v| v.to_bits().hash(&mut hasher));
+        if let Some(exact) = &draw.exact {
+            exact.src_key.hash(&mut hasher);
+            self.gpu.version(exact.src_key).hash(&mut hasher);
+            exact.layer_a.hash(&mut hasher);
+            exact.pixel_alpha.hash(&mut hasher);
+            exact.mode_code.hash(&mut hasher);
+            exact.t.hash(&mut hasher);
+            exact.ta.hash(&mut hasher);
+            exact.mask_tex_id.hash(&mut hasher);
+            if let Some(mask) = exact.mask_tex_id {
+                self.gpu.version(mask).hash(&mut hasher);
+            }
+            exact.mask_size.hash(&mut hasher);
+            exact.mask_flags.hash(&mut hasher);
+            exact.linear_filter.hash(&mut hasher);
+            exact.x.to_bits().hash(&mut hasher);
+            exact.y.to_bits().hash(&mut hasher);
+            exact.draw_w.to_bits().hash(&mut hasher);
+            exact.draw_h.to_bits().hash(&mut hasher);
+            exact.src_size.hash(&mut hasher);
+            exact.uv.iter().for_each(|v| v.to_bits().hash(&mut hasher));
+            exact.clip_x0.hash(&mut hasher);
+            exact.clip_y0.hash(&mut hasher);
+            exact.clip_w.hash(&mut hasher);
+            exact.clip_h.hash(&mut hasher);
+        }
+        Some(hasher.finish())
+    }
+
     pub(crate) fn image_ref(&mut self, texture: &TextureRef) -> Result<(u64, u32, u32), Diag> {
         match texture {
             TextureRef::Movie { asset, frame } => {
@@ -108,6 +161,7 @@ impl Planner<'_> {
                 alpha,
                 kind,
                 uv: [0.0, 0.0, 1.0, 1.0],
+                transition_mask: false,
                 exact_style,
             },
         )
@@ -130,12 +184,21 @@ impl Planner<'_> {
             alpha,
             kind,
             uv,
+            transition_mask,
             exact_style,
         } = params;
         let pixel_alpha = exact_style.is_some_and(|es| es.pixel_alpha);
-        let exact_style = if self.exact_compute { exact_style } else { None };
+        let simple_raster = self.raster_layers && blend == BlendMode::Normal && !transition_mask;
+        let constant_blend = simple_raster && !pixel_alpha;
+        let exact_style = if self.exact_compute && !simple_raster {
+            exact_style
+        } else {
+            None
+        };
         let ready = if exact_style.is_some() {
             true
+        } else if constant_blend {
+            self.pipelines.ensure_constant_pipeline(self.ctx)?
         } else {
             self.pipelines.ensure_pipeline(self.ctx, blend, pixel_alpha)?
         };
@@ -195,14 +258,19 @@ impl Planner<'_> {
                 clip_w: clip_rect.2,
                 clip_h: clip_rect.3,
             });
-            out.draws.push(Draw {
+            let draw = Draw {
                 blend,
                 pixel_alpha,
+                constant_blend,
+                alpha,
                 texture_id,
                 filter,
                 kind,
                 exact,
-            });
+                sig: None,
+            };
+            let sig = self.draw_signature(&draw, x, width, height, uv);
+            out.draws.push(Draw { sig, ..draw });
         }
         self.drawn();
         Ok(())

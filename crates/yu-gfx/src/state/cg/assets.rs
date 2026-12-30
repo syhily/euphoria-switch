@@ -19,16 +19,18 @@ impl GfxState {
         }
 
         let pending: Vec<(CopyId, CopyRegion)> = self
-            .snapshot_files
+            .snapshot_meta
             .iter()
-            .filter(|(id, file)| &file[..] == key && !self.snapshot_sizes.contains_key(id))
-            .map(|(id, _)| (*id, self.snapshot_regions.get(id).copied().unwrap_or(CopyRegion::Full)))
+            .filter(|(_, meta)| meta.file.as_ref().is_some_and(|file| &file[..] == key) && meta.size.is_none())
+            .map(|(id, meta)| (*id, meta.region))
             .collect();
         for (id, region) in pending {
-            if let Some((display, origin)) = snapshot_region_display(size, region) {
-                self.snapshot_sizes.insert(id, display);
+            if let Some((display, origin)) = snapshot_region_display(size, region)
+                && let Some(meta) = self.snapshot_meta.get_mut(&id)
+            {
+                meta.size = Some(display);
                 if let Some(origin) = origin {
-                    self.snapshot_origins.insert(id, origin);
+                    meta.origin = origin;
                 }
             }
         }

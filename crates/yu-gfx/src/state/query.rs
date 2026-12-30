@@ -5,7 +5,6 @@ mod info;
 mod windowinfo;
 
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 
 pub use compound_cg_value::compound_cg_value;
 use yu_diag::Diag;
@@ -121,12 +120,8 @@ pub(super) fn value_truthy(v: &EngineValue) -> bool {
     }
 }
 
-pub fn active_params(params: &[(std::rc::Rc<str>, EngineValue, bool)]) -> BTreeSet<&str> {
-    params
-        .iter()
-        .filter(|(_, v, _)| value_truthy(v))
-        .map(|(n, _, _)| &**n)
-        .collect()
+pub fn param_truthy(params: &[(std::rc::Rc<str>, EngineValue, bool)], name: &str) -> bool {
+    params.iter().any(|(n, v, _)| &**n == name && value_truthy(v))
 }
 
 pub(super) fn compound_int(old: i64, rhs: i64, op: u8) -> i64 {

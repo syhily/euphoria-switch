@@ -41,6 +41,12 @@ pub enum ExactKernel {
     Resolve,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExactCarry {
+    Emulate,
+    PerPixel,
+}
+
 impl ExactKernel {
     pub const ALL: [Self; 6] = [
         Self::Pixels,
@@ -72,7 +78,7 @@ impl ExactGpuParams {
         (u64::from(width.div_ceil(TILE_WIDTH)) + 1) * u64::from(height) * 16
     }
 
-    pub fn dispatch(&self, mut launch: impl FnMut(ExactKernel, u32, u32)) -> u64 {
+    pub fn dispatch(&self, carry: ExactCarry, mut launch: impl FnMut(ExactKernel, u32, u32)) -> u64 {
         let pixel_alpha = self.flags & 1 != 0;
         let masked = self.flags & 2 != 0;
         let screen = !masked && !pixel_alpha && self.mode_code == 5 && self.layer_a >= 256;
@@ -83,7 +89,7 @@ impl ExactGpuParams {
                 pixel_alpha && self.layer_a >= 256
             };
         let rows = self.clip_h.div_ceil(8);
-        if !screen && !normal_carry {
+        if (carry == ExactCarry::PerPixel && !masked) || (!screen && !normal_carry) {
             launch(
                 if masked { ExactKernel::Mask } else { ExactKernel::Pixels },
                 self.clip_w.div_ceil(8),

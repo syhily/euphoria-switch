@@ -10,7 +10,6 @@ use euphoria_switch::input::CODE_ENTER;
 use euphoria_switch::input::CODE_PREV_SELECT;
 use euphoria_switch::input::CODE_QUICK_LOAD;
 use euphoria_switch::input::CODE_QUICK_SAVE;
-use euphoria_switch::input::CODE_SKIP;
 use euphoria_switch::input::HostAction;
 use euphoria_switch::input::ShortcutGate;
 use euphoria_switch::input::UiFlags;
@@ -24,10 +23,10 @@ use yu_vm::screen_state::ScreenKind;
 
 #[test]
 fn new_pad_slots_map_to_expected_codes() {
-    assert_eq!(pad_button_code(7), CODE_BACKLOG);
-    assert_eq!(pad_button_code(8), CODE_AUTO);
+    assert_eq!(pad_button_code(7), CODE_BACKLOG, "L3 toggles the backlog");
     assert_eq!(pad_button_code(15), CODE_QUICK_LOAD);
-    assert_eq!(pad_button_code(16), CODE_SKIP);
+    assert_eq!(pad_button_code(16), CODE_AUTO, "ZR toggles auto-play");
+    assert_eq!(pad_button_code(24), 0, "the former skip code is unbound");
     assert_eq!(pad_button_code(5), 0);
     assert_eq!(host_action(CODE_QUICK_LOAD), Some(HostAction::QuickLoad));
     assert_eq!(host_action(CODE_QUICK_SAVE), Some(HostAction::QuickSave));
@@ -42,8 +41,8 @@ fn legacy_pad_slots_keep_their_codes() {
     assert_eq!(pad_button_code(6), 18);
     assert_eq!(pad_button_code(9), 15);
     assert_eq!(pad_button_code(10), 19);
-    for slot in [5, 17, 255] {
-        assert_eq!(pad_button_code(slot), 0);
+    for slot in [5, 8, 17, 255] {
+        assert_eq!(pad_button_code(slot), 0, "slot {slot} is unbound");
     }
 }
 
@@ -51,8 +50,8 @@ fn legacy_pad_slots_keep_their_codes() {
 fn pulse_codes_map_to_native_hotkeys() {
     assert_eq!(pulse_button_name(CODE_AUTO), Some("KEY_A"));
     assert_eq!(pulse_button_name(CODE_BACKLOG), Some("KEY_BS"));
-    assert_eq!(pulse_button_name(CODE_SKIP), Some("KEY_N"));
     assert_eq!(pulse_button_name(CODE_ENTER), Some("KEY_ENTER"));
+    assert_eq!(pulse_button_name(24), None);
     assert_eq!(pulse_button_name(CODE_PREV_SELECT), None);
     assert_eq!(pulse_button_name(15), None);
     assert_eq!(button_names(15), &["KEY_CTRL"]);
@@ -71,7 +70,7 @@ fn right_stick_horizontal_requires_dominant_axis_and_deadzone() {
 
 #[test]
 fn pulse_actions_fire_only_on_press_when_no_modal_screen() {
-    for code in [CODE_AUTO, CODE_BACKLOG, CODE_SKIP, CODE_ENTER] {
+    for code in [CODE_AUTO, CODE_BACKLOG, CODE_ENTER] {
         let down = button_actions(code, true, UiFlags::default(), false, false, false);
         assert!(matches!(down.actions[0], Some(ButtonAction::PulseInput(_))));
         let up = button_actions(code, false, UiFlags::default(), false, false, false);
@@ -198,12 +197,12 @@ fn help_screen_maps_b_to_backspace_until_released() {
 fn pad_button_code_handles_full_u8_domain_without_panics() {
     for slot in 0..=255u8 {
         let code = pad_button_code(slot);
-        if matches!(slot, 5 | 17..=255) {
+        if matches!(slot, 5 | 8 | 17..=255) {
             assert_eq!(code, 0);
         }
     }
     assert_eq!(pad_button_code(3), 17);
-    assert_eq!(pad_button_code(8), CODE_AUTO);
+    assert_eq!(pad_button_code(8), 0, "R3 is unbound");
     assert_eq!(pad_button_code(12), 8);
     assert_eq!(pad_button_code(13), 9);
     assert_eq!(pad_button_code(14), 10);

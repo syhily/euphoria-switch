@@ -56,6 +56,7 @@ use crate::deko3d::ffi::dkImageLayoutGetAlignment;
 use crate::deko3d::ffi::dkImageLayoutGetSize;
 use crate::deko3d::ffi::dkImageLayoutInitialize;
 use crate::deko3d::ffi::dkMemBlockDestroy;
+use crate::deko3d::ffi::dkMemBlockFlushCpuCache;
 use crate::deko3d::ffi::dkMemBlockGetGpuAddr;
 use crate::deko3d::mem_block;
 use crate::deko3d::shared::Pending;
@@ -80,12 +81,27 @@ impl hal::Device for Device {
     unsafe fn map_buffer(&self, buffer: &Buffer, range: hal::MemoryRange) -> DeviceResult<hal::BufferMapping> {
         Ok(hal::BufferMapping {
             ptr: ptr::NonNull::new(buffer.ptr(&range)).ok_or(hal::DeviceError::OutOfMemory)?,
-            is_coherent: true,
+            is_coherent: !buffer.cpu_cached,
         })
     }
     unsafe fn unmap_buffer(&self, buffer: &Buffer) {}
-    unsafe fn flush_mapped_ranges<I>(&self, buffer: &Buffer, ranges: I) {}
-    unsafe fn invalidate_mapped_ranges<I>(&self, buffer: &Buffer, ranges: I) {}
+    unsafe fn flush_mapped_ranges<I>(&self, buffer: &Buffer, ranges: I)
+    where
+        I: Iterator<Item = hal::MemoryRange>,
+    {
+        for range in ranges {
+            if let Some((block, offset, size)) = buffer.cache_range(&range) {
+                // SAFETY: cache_range only returns CpuCached blocks and a range inside this buffer's mapping.
+                unsafe { dkMemBlockFlushCpuCache(block, offset, size) };
+            }
+        }
+    }
+    unsafe fn invalidate_mapped_ranges<I>(&self, buffer: &Buffer, ranges: I)
+    where
+        I: Iterator<Item = hal::MemoryRange>,
+    {
+        let _ = (buffer, ranges);
+    }
 
     unsafe fn create_texture(&self, desc: &hal::TextureDescriptor) -> DeviceResult<Texture> {
         let dk = self.shared.device;

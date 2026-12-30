@@ -12,12 +12,12 @@ use crate::state::cg::image_action;
 use crate::state::cg::selected_cgact_action;
 use crate::state::cgact::copy::CopyOffsetPair;
 use crate::state::cgact::transition::CgactTransitionBlend;
-use crate::state::query::active_params;
 use crate::state::query::find_f64;
 use crate::state::query::find_int;
 use crate::state::query::find_str;
 use crate::state::query::find_value;
 use crate::state::query::flag;
+use crate::state::query::param_truthy;
 
 impl GfxState {
     pub(crate) fn apply_cgact(&mut self, args: &[ArgValue]) {
@@ -107,7 +107,6 @@ impl GfxState {
         let mut x2 = px("X2", "FX2");
         let mut y2 = px("Y2", "FY2");
 
-        let active = active_params(&params);
         let raw_region = [
             "RESIZE",
             "MERGE",
@@ -123,7 +122,7 @@ impl GfxState {
             "SIZE5",
         ]
         .iter()
-        .any(|name| active.contains(name));
+        .any(|name| param_truthy(&params, name));
         if !raw_region && let Some(size) = self.layer_surface_size(&source) {
             let max_x = f64::from(size.width.saturating_sub(1));
             let max_y = f64::from(size.height.saturating_sub(1));

@@ -42,6 +42,7 @@ impl Vm {
     ) -> Result<Self, Diag> {
         let mut tables = TableSet::load(src.as_ref(), cfg.script_key)?;
         let handler_of = crate::vm::handlers::build_handler_table(&tables.boot.yscm);
+        let sysvar_kinds = crate::sysvar::build_kind_table(&tables.boot.sysvars);
         let param_plans = build_param_plans(&tables.boot.yscm);
         let param_names = tables
             .boot
@@ -155,6 +156,7 @@ impl Vm {
             disk_free_bytes: cfg.disk_free_bytes,
             rng: crate::rng::Mt19937::new(cfg.rng_seed),
             handler_of,
+            sysvar_kinds,
             param_plans,
             param_names,
             compiled: Vec::new(),

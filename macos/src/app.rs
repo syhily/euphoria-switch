@@ -425,7 +425,7 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
         subtitles,
         yusub,
         font_fallback: true,
-        text_gpu: true,
+        text_gpu: false,
         asset_cache_mb: 384,
         prefer_font_family: false,
         gpu_context: Some(ctx.clone()),

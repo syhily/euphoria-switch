@@ -4,6 +4,8 @@ use yu_model::diag;
 use yu_model::value::Value;
 use yu_model::value::VarRef;
 
+use crate::sysvar::SysvarKind;
+use crate::sysvar::kind_of;
 use crate::sysvar::param_index;
 use crate::sysvar::read_button;
 use crate::sysvar::time_field;
@@ -25,10 +27,11 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
         ));
     };
     let name = decl.name.as_str();
-    match name {
-        "_LC" => Ok(Value::Int(st.loops.last().map_or(0, |l| l.counter))),
+    let kind = vm.sysvar_kind(var.id).unwrap_or_else(|| kind_of(name));
+    match kind {
+        SysvarKind::Lc => Ok(Value::Int(st.loops.last().map_or(0, |l| l.counter))),
 
-        "_PINT" | "_PFLT" | "_PSTR" => {
+        SysvarKind::PInt | SysvarKind::PFlt | SysvarKind::PStr => {
             let n = param_index(indices)?;
             let frame = st.frames.last().ok_or_else(|| {
                 diag::fatal(
@@ -37,19 +40,19 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                     "reading _PINT/_PFLT/_PSTR with no call frame",
                 )
             })?;
-            match name {
-                "_PINT" => Ok(frame.args[n].clone().unwrap_or(Value::Int(0))),
-                "_PFLT" => Ok(Value::Float(
+            match kind {
+                SysvarKind::PInt => Ok(frame.args[n].clone().unwrap_or(Value::Int(0))),
+                SysvarKind::PFlt => Ok(Value::Float(
                     frame.args[n].as_ref().and_then(|v| v.as_f64()).unwrap_or(0.0),
                 )),
                 _ => Ok(frame.args[n].clone().unwrap_or_else(|| Value::Str(Vec::new()))),
             }
         }
-        "_PFLG" => {
+        SysvarKind::PFlg => {
             let n = param_index(indices)?;
             Ok(Value::Int(st.frames.last().map_or(0, |f| f.arg_flags[n] as i64)))
         }
-        "_RINT" | "_RFLT" | "_RSTR" => {
+        SysvarKind::RInt | SysvarKind::RFlt | SysvarKind::RStr => {
             let n = param_index(indices)?;
             let frame = st.frames.last().ok_or_else(|| {
                 diag::fatal(
@@ -58,29 +61,29 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                     "reading _RINT/_RFLT/_RSTR with no call frame",
                 )
             })?;
-            match name {
-                "_RINT" => Ok(frame.ret[n].clone().unwrap_or(Value::Int(0))),
-                "_RFLT" => Ok(Value::Float(
+            match kind {
+                SysvarKind::RInt => Ok(frame.ret[n].clone().unwrap_or(Value::Int(0))),
+                SysvarKind::RFlt => Ok(Value::Float(
                     frame.ret[n].as_ref().and_then(|v| v.as_f64()).unwrap_or(0.0),
                 )),
                 _ => Ok(frame.ret[n].clone().unwrap_or_else(|| Value::Str(Vec::new()))),
             }
         }
-        "_RFLG" => {
+        SysvarKind::RFlg => {
             let n = param_index(indices)?;
             Ok(Value::Int(st.frames.last().map_or(0, |f| f.ret_flags[n] as i64)))
         }
 
-        "_TINT" | "_TFLT" | "_TSTR" => {
+        SysvarKind::TInt | SysvarKind::TFlt | SysvarKind::TStr => {
             let n = param_index(indices)?;
-            match name {
-                "_TINT" => Ok(Value::Int(st.task_ints[n])),
-                "_TFLT" => Ok(Value::Float(st.task_floats[n])),
+            match kind {
+                SysvarKind::TInt => Ok(Value::Int(st.task_ints[n])),
+                SysvarKind::TFlt => Ok(Value::Float(st.task_floats[n])),
                 _ => Ok(Value::Str(st.task_strs[n].clone())),
             }
         }
 
-        "_CHR" => {
+        SysvarKind::Chr => {
             let [v] = indices else {
                 return Err(diag::unimplemented(
                     code::rt::SYSVAR_UNIMPLEMENTED,
@@ -91,9 +94,9 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             Ok(Value::Str(vec![(*v & 0xff) as u8]))
         }
 
-        "_SYSTEM_FRAME" | "_SYSTEM_TASKFRAME" | "_SYSTEM_TIME" => Err(undoc(name)),
+        SysvarKind::Undoc => Err(undoc(name)),
 
-        "_TIME" => {
+        SysvarKind::Time => {
             let (row, col) = match indices {
                 [r, c] => (*r, *c),
                 _ => {
@@ -120,7 +123,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             }
         }
 
-        "_OS_TIME" => {
+        SysvarKind::OsTime => {
             let idx = indices.first().copied().unwrap_or(0);
             match idx {
                 1 => Ok(Value::Int(vm.now_ms().wrapping_sub(vm.start_ms()) as i64)),
@@ -137,24 +140,24 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             }
         }
 
-        "_PAI" => Ok(Value::Float(std::f64::consts::PI)),
+        SysvarKind::Pai => Ok(Value::Float(std::f64::consts::PI)),
 
-        "_DEBUGMODE" => Ok(Value::Int(0)),
+        SysvarKind::Debugmode => Ok(Value::Int(0)),
 
-        "_SYSTEM_VERSION" => Ok(Value::Int(vm.engine_version() as i64 * 1000)),
+        SysvarKind::SystemVersion => Ok(Value::Int(vm.engine_version() as i64 * 1000)),
 
-        "_SCREEN_SIZE_X" => Ok(Value::Int(vm.screen().0 as i64)),
-        "_SCREEN_SIZE_Y" => Ok(Value::Int(vm.screen().1 as i64)),
+        SysvarKind::ScreenSizeX => Ok(Value::Int(vm.screen().0 as i64)),
+        SysvarKind::ScreenSizeY => Ok(Value::Int(vm.screen().1 as i64)),
 
-        "_MEDIA_READONLY" => Ok(Value::Int(0)),
-        "_OS_SOUND" => Ok(Value::Int(1)),
+        SysvarKind::MediaReadonly => Ok(Value::Int(0)),
+        SysvarKind::OsSound => Ok(Value::Int(1)),
 
-        "_SCREEN_COLOR" => Ok(Value::Int(32)),
+        SysvarKind::ScreenColor => Ok(Value::Int(32)),
 
-        "_DXMODE" => Ok(Value::Int(0)),
+        SysvarKind::Dxmode => Ok(Value::Int(0)),
 
-        "_ARGC" => Ok(Value::Int(vm.argv().len() as i64)),
-        "_ARGV" => {
+        SysvarKind::Argc => Ok(Value::Int(vm.argv().len() as i64)),
+        SysvarKind::Argv => {
             let n = indices.first().copied().unwrap_or(0);
             if n < 0 {
                 return Ok(Value::Str(Vec::new()));
@@ -162,7 +165,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             Ok(Value::Str(vm.argv().get(n as usize).cloned().unwrap_or_default()))
         }
 
-        "_SYSTEM_PATH" | "_SAVE_PATH" | "_APPDATA_PATH" | "_PERSONAL_PATH" | "_PROJECT_PATH" => {
+        SysvarKind::Path => {
             let p = vm.host_paths();
             let v = match name {
                 "_SYSTEM_PATH" => &p.system_path,
@@ -183,17 +186,11 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             }
         }
 
-        "_PAD_NUMBER" => Ok(Value::Int(0)),
+        SysvarKind::PadNumber => Ok(Value::Int(0)),
 
-        _ if name.starts_with("_KEY_")
-            || name.starts_with("_MOUSE_")
-            || name.starts_with("_PAD_")
-            || name.starts_with("_PADNUM_") =>
-        {
-            read_button(vm, name, indices, var.id)
-        }
+        SysvarKind::Button => read_button(vm, name, indices, var.id),
 
-        _ if name.starts_with("_KEYNUM_") || name.starts_with("_MOUSENUM_") => {
+        SysvarKind::NumCount => {
             let count = vm
                 .binding()
                 .count_code_of_id(var.id)
@@ -201,15 +198,15 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             Ok(Value::Int(count))
         }
 
-        "_INP" => {
+        SysvarKind::Inp => {
             let idx = indices.first().copied().unwrap_or(0);
             vm.input().inp(idx).map(Value::Int)
         }
 
-        "_KEYLAST" => Ok(Value::Int(vm.input().keylast())),
-        "_MOUSELAST" => Ok(Value::Int(vm.input().mouselast())),
+        SysvarKind::Keylast => Ok(Value::Int(vm.input().keylast())),
+        SysvarKind::Mouselast => Ok(Value::Int(vm.input().mouselast())),
 
-        _ if name.starts_with("_CODE_") => {
+        SysvarKind::Code => {
             let base = name.strip_prefix("_CODE_").unwrap_or("");
             match (base, indices) {
                 ("PAD_UP", [n]) | ("PAD_DOWN", [n]) | ("PAD_LEFT", [n]) | ("PAD_RIGHT", [n]) => {
@@ -240,24 +237,20 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             }
         }
 
-        "_TEXT" => Ok(Value::Str(vm.current_text())),
+        SysvarKind::Text => Ok(Value::Str(vm.current_text())),
 
-        "_TEXT_FLAG" => Ok(Value::Str(vm.text_flags())),
+        SysvarKind::TextFlag => Ok(Value::Str(vm.text_flags())),
 
-        "_TEXT_NUM" => Ok(Value::Int(vm.text_total())),
+        SysvarKind::TextNum => Ok(Value::Int(vm.text_total())),
 
-        "_MENUCODE" => Ok(Value::Int(vm.menu_code())),
+        SysvarKind::Menucode => Ok(Value::Int(vm.menu_code())),
 
-        "_WINDOW_EXEC_MAX" | "_WINDOW_EXEC_MIN" | "_WINDOW_EXEC_CLOSE" | "_WINDOW_EXEC_CAPTION" => {
-            Ok(Value::Int(vm.window_exec(name.rsplit('_').next().unwrap_or(""))))
-        }
+        SysvarKind::WindowExec => Ok(Value::Int(vm.window_exec(name.rsplit('_').next().unwrap_or("")))),
 
-        "_WINDOW_INIT_POS" => Ok(Value::Int(vm.window_init_pos())),
+        SysvarKind::WindowInitPos => Ok(Value::Int(vm.window_init_pos())),
 
-        "_SAVE_PATH_TYPE" => Ok(Value::Int(vm.save_path_type())),
+        SysvarKind::SavePathType => Ok(Value::Int(vm.save_path_type())),
 
-        "_RET" => Ok(Value::Int(999)),
-
-        _ => Err(undoc(name)),
+        SysvarKind::Ret => Ok(Value::Int(999)),
     }
 }

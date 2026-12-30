@@ -25,6 +25,7 @@ pub(crate) fn plan_offscreen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Dia
         vertices,
         views,
         exact_compute,
+        raster_simple,
     } = input;
     for pass in &frame.passes {
         let PassTarget::Offscreen(id) = &pass.target else {
@@ -70,6 +71,11 @@ pub(crate) fn plan_offscreen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Dia
                 dst_height: height,
                 counted: true,
                 exact_compute,
+                raster_layers: raster_simple
+                    && !frame.layers.iter().any(|layer| {
+                        matches!(&layer.texture, yu_gfx::TextureRef::Offscreen(owner) if owner == id)
+                            && layer.alpha_aware
+                    }),
             };
             for op in &pass.ops {
                 planner.plan_op(op, &mut planned)?;

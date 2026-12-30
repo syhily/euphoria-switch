@@ -33,7 +33,7 @@ Sample-, AOT-, and backend-gated tests:
 
 - `YU_REQUIRE_GPU=1 bash tools/run-tests.sh gpu` requires an adapter for CPU/GPU differential tests.
   `YU_TEST_METALLIB_DIR` points the macOS carry regression at the offline `metallib-pack` output.
-  Switch embeds the 34-stage `shader-dksh` pack; see [GPU rendering](BUILD.md#gpu-rendering-and-presentation).
+  Switch embeds the 35-stage `shader-dksh` pack; see [GPU rendering](BUILD.md#gpu-rendering-and-presentation).
 
 - `yu-engine` (`tests/movie/plm.rs`) and `yu-format` (`tests/movie/ymv.rs`) read `YURIS_SAMPLE_SDK0495` /
   `YURIS_SAMPLE_MOVIE_MP2` and skip unless set or `YURIS_REQUIRE_SAMPLES=1`; `YURIS_TEST_TMP` overrides the

@@ -234,6 +234,7 @@ impl Planner<'_> {
                 alpha: style.alpha,
                 kind: style.kind.clone(),
                 uv: content.uv,
+                transition_mask: false,
                 exact_style: Some(exact),
             },
         )
@@ -322,6 +323,7 @@ impl Planner<'_> {
                     alpha: style.alpha,
                     kind: style.kind.clone(),
                     uv: content.uv,
+                    transition_mask: false,
                     exact_style: Some(exact),
                 },
             );

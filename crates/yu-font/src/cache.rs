@@ -126,6 +126,11 @@ impl GlyphCache {
     }
 
     #[must_use]
+    pub fn contains(&self, key: &GlyphKey) -> bool {
+        self.entries.contains_key(key)
+    }
+
+    #[must_use]
     pub fn get(&mut self, key: &GlyphKey) -> Option<Arc<GlyphImage>> {
         let tick = self.next_tick();
         let entry = self.entries.get_mut(key)?;

@@ -35,6 +35,11 @@ impl TextComposer {
             cache_clock: 0,
             host_font_bytes: Vec::new(),
             host_fonts_only: false,
+            prefetch: None,
+            prefetch_store: None,
+            prefetch_fonts: Vec::new(),
+            queued: rustc_hash::FxHashSet::default(),
+            prefetch_page: None,
         }
     }
 
@@ -70,6 +75,11 @@ impl TextComposer {
             cache_clock: 0,
             host_font_bytes: Vec::new(),
             host_fonts_only: false,
+            prefetch: None,
+            prefetch_store: None,
+            prefetch_fonts: Vec::new(),
+            queued: rustc_hash::FxHashSet::default(),
+            prefetch_page: None,
         }
     }
 

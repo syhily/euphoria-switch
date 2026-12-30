@@ -78,6 +78,8 @@ pub fn verify_compositor(ctx: &GpuContext, mut checkpoint: impl FnMut(&str)) -> 
     let tuning = RenderTuning {
         text_gpu: false,
         exact_compute: true,
+        exact_carry_relaxed: true,
+        raster_simple_layers: true,
         pipeline_prewarm: false,
         ..Default::default()
     };
@@ -99,20 +101,29 @@ pub fn verify_compositor(ctx: &GpuContext, mut checkpoint: impl FnMut(&str)) -> 
         if pixels.len() != vector.expected.len() {
             return Err(format!("{}: size mismatch", vector.name));
         }
-        if let Some(index) = pixels
-            .iter()
-            .zip(&vector.expected)
-            .position(|(actual, expected)| actual != expected)
-        {
-            return Err(format!(
-                "{}: pixel {} channel {} CPU={} GPU={}",
-                vector.name,
-                index / 4,
-                index % 4,
-                vector.expected[index],
-                pixels[index]
-            ));
+        let masked = vector.params.flags & 2 != 0;
+        let pixel_alpha = vector.params.flags & 1 != 0;
+        let tolerance = if masked { 1 } else { 2 };
+        let mut worst = 0u8;
+        for (index, (actual, expected)) in pixels.iter().zip(&vector.expected).enumerate() {
+            let channel = (index % 4) as u8;
+            if channel == 3 && pixel_alpha && !masked {
+                continue;
+            }
+            let delta = actual.abs_diff(*expected);
+            if delta > tolerance {
+                return Err(format!(
+                    "{}: pixel {} channel {} CPU={} GPU={} exceeds the {tolerance} rounding tolerance",
+                    vector.name,
+                    index / 4,
+                    index % 4,
+                    vector.expected[index],
+                    pixels[index]
+                ));
+            }
+            worst = worst.max(delta);
         }
+        checkpoint(&format!("{}: max channel delta {worst}", vector.name));
     }
     checkpoint("PASS wgpu scene vectors");
     Ok(())

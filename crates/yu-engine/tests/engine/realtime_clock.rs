@@ -19,9 +19,15 @@ use yu_render::driver::FrameRenderOutput;
 use yu_render::driver::FrameRenderer;
 use yu_test_support::soft::SoftRenderer;
 
+#[derive(Default)]
+struct Counts {
+    renders: AtomicUsize,
+    preloads: AtomicUsize,
+}
+
 struct CountingRenderer {
     inner: SoftRenderer,
-    renders: Arc<AtomicUsize>,
+    counts: Arc<Counts>,
 }
 
 impl FrameRenderer for CountingRenderer {
@@ -34,6 +40,9 @@ impl FrameRenderer for CountingRenderer {
     }
 
     fn preload_assets(&mut self, keys: &[Vec<u8>]) -> (u64, u64) {
+        if !keys.is_empty() {
+            self.counts.preloads.fetch_add(1, Ordering::SeqCst);
+        }
         self.inner.preload_assets(keys)
     }
 
@@ -58,13 +67,13 @@ impl FrameRenderer for CountingRenderer {
     }
 
     fn render(&mut self, frame: &CompositorFrame) -> Result<FrameRenderOutput, Diag> {
-        self.renders.fetch_add(1, Ordering::SeqCst);
+        self.counts.renders.fetch_add(1, Ordering::SeqCst);
         self.inner.render(frame)
     }
 }
 
-fn counting_engine(skip: bool, tag: &str) -> (Engine, Arc<AtomicUsize>, PathBuf) {
-    let root = std::env::temp_dir().join(format!("yu-logic-catchup-{tag}-{}", std::process::id()));
+fn counting_engine(skip: bool, tag: &str) -> (Engine, Arc<Counts>, PathBuf) {
+    let root = std::env::temp_dir().join(format!("yu-realtime-pacing-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     yu_test_support::synthetic::write_engine_fixture(&root).unwrap();
@@ -74,18 +83,37 @@ fn counting_engine(skip: bool, tag: &str) -> (Engine, Arc<AtomicUsize>, PathBuf)
         ..EngineOptions::default()
     };
     let tuning = opts.tuning;
-    let renders = Arc::new(AtomicUsize::new(0));
-    let counter = Arc::clone(&renders);
+    let counts = Arc::new(Counts::default());
+    let shared = Arc::clone(&counts);
     let mut engine = Engine::with_renderer(project, opts, move |store| CountingRenderer {
         inner: SoftRenderer::new_with_tuning(store, tuning),
-        renders: counter,
+        counts: shared,
     })
     .unwrap();
     engine.tick().unwrap();
     engine.vm.as_mut().unwrap().set_fps(60, skip);
     engine.vm.as_mut().unwrap().take_skip();
     assert_eq!(engine.vm.as_ref().unwrap().fps_skip(), skip);
-    (engine, renders, root)
+    assert_eq!(engine.script_fps_skip(), Some((60, skip)));
+    (engine, counts, root)
+}
+
+fn make_dirty(engine: &mut Engine, alpha: i64) {
+    let cg_args = [
+        yu_model::event::ArgValue::new(0, yu_model::value::Value::Str(b"PACING_TEST".to_vec())),
+        yu_model::event::ArgValue::new(5, yu_model::value::Value::Int(alpha)),
+        yu_model::event::ArgValue::new(29, yu_model::value::Value::Str(b"pacing_test.png".to_vec())),
+        yu_model::event::ArgValue::new(6, yu_model::value::Value::Int(1)),
+        yu_model::event::ArgValue::new(7, yu_model::value::Value::Int(1)),
+        yu_model::event::ArgValue::new(1, yu_model::value::Value::Int(1)),
+    ];
+    let frame = engine.frame;
+    engine
+        .state
+        .as_ref()
+        .unwrap()
+        .borrow_mut()
+        .apply_cg_parts(b"PACING_TEST", None, &cg_args, frame, None, None);
 }
 
 #[test]
@@ -126,12 +154,12 @@ fn sixty_hz_microseconds_average_to_one_second() {
 }
 
 #[test]
-fn fps_skip_catches_up_logic_ticks_at_half_rate_rendering() {
-    let (mut engine, renders, root) = counting_engine(true, "catchup");
+fn realtime_ticks_run_one_logic_step_each_and_feed_wall_time_to_the_script() {
+    let (mut engine, renders, root) = counting_engine(true, "one-step");
     engine.reset_realtime_clock();
     let t0 = Instant::now();
     let frame0 = engine.frame;
-    let render0 = renders.load(Ordering::SeqCst);
+    let render0 = renders.renders.load(Ordering::SeqCst);
 
     for i in 1..=20u64 {
         engine.tick_realtime_at(t0 + Duration::from_millis(50 * i)).unwrap();
@@ -139,14 +167,18 @@ fn fps_skip_catches_up_logic_ticks_at_half_rate_rendering() {
 
     assert_eq!(
         engine.frame - frame0,
-        60,
-        "20 outer ticks at 50ms must run 60 logic ticks at 60Hz target"
+        20,
+        "each realtime tick runs exactly one logic step regardless of fps_skip"
     );
     assert!(
-        renders.load(Ordering::SeqCst) - render0 <= 20,
-        "logic-only catch-up ticks must not render"
+        renders.renders.load(Ordering::SeqCst) - render0 <= 20,
+        "unchanged frames still reuse the previous render"
     );
-    assert!(engine.vm.as_ref().unwrap().fps_skip());
+    assert_eq!(
+        engine.vm.as_ref().unwrap().now_ms(),
+        1000,
+        "the script sees the full 1000 ms of wall time, not a truncated step"
+    );
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -156,33 +188,33 @@ fn without_fps_skip_realtime_ticks_run_one_logic_step_per_tick() {
     engine.reset_realtime_clock();
     let t0 = Instant::now();
     let frame0 = engine.frame;
-    let render0 = renders.load(Ordering::SeqCst);
+    let render0 = renders.renders.load(Ordering::SeqCst);
 
     for i in 1..=20u64 {
         engine.tick_realtime_at(t0 + Duration::from_millis(50 * i)).unwrap();
     }
 
     assert_eq!(engine.frame - frame0, 20);
-    assert!(renders.load(Ordering::SeqCst) - render0 <= 20);
+    assert!(renders.renders.load(Ordering::SeqCst) - render0 <= 20);
     let _ = std::fs::remove_dir_all(root);
 }
 
 #[test]
-fn fps_skip_stall_is_capped_without_followup_burst() {
+fn realtime_stall_runs_one_logic_step_without_a_followup_burst() {
     let (mut engine, _, root) = counting_engine(true, "stall");
     engine.reset_realtime_clock();
     let t0 = Instant::now();
     let frame0 = engine.frame;
 
     engine.tick_realtime_at(t0 + Duration::from_secs(10)).unwrap();
-    let after_stall = engine.frame - frame0;
-    assert_eq!(after_stall, 8);
+    assert_eq!(engine.frame - frame0, 1, "a 10 s stall is one tick, never a burst");
+    assert_eq!(engine.vm.as_ref().unwrap().now_ms(), 10_000);
 
     let before_next = engine.frame;
     engine
         .tick_realtime_at(t0 + Duration::from_secs(10) + Duration::from_millis(1))
         .unwrap();
-    assert!(engine.frame - before_next <= 2);
+    assert_eq!(engine.frame - before_next, 1);
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -201,30 +233,61 @@ fn fixed_tick_keeps_single_logic_step_with_persistent_fps_skip() {
 }
 
 #[test]
-fn fps_skip_below_outer_rate_keeps_target_pacing_and_skips_idle_outer_frames() {
-    let (mut engine, _, root) = counting_engine(true, "low-fps");
-    engine.vm.as_mut().unwrap().set_fps(30, true);
-    engine.vm.as_mut().unwrap().take_skip();
-    engine.reset_realtime_clock();
+fn skip_render_tick_advances_logic_keeps_surface_and_preloads_new_assets() {
+    let (mut engine, counts, root) = counting_engine(true, "skip-render");
     let frame0 = engine.frame;
+    let surface0 = engine.last_surface.clone().unwrap();
+    let renders0 = counts.renders.load(Ordering::SeqCst);
+    let preloads0 = counts.preloads.load(Ordering::SeqCst);
+
+    make_dirty(&mut engine, 1);
+    engine.reset_realtime_clock();
     let t0 = Instant::now();
-    let mut non_rendered = 0u32;
+    engine
+        .tick_realtime_skip_render_at(t0 + Duration::from_millis(16))
+        .unwrap();
 
-    for i in 1..=60u64 {
-        let out = engine.tick_realtime_at(t0 + Duration::from_micros(i * 16_667)).unwrap();
-        if !out.report.rendered {
-            non_rendered += 1;
-        }
-    }
-
-    let logic_steps = engine.frame - frame0;
-    assert!(
-        (25..=35).contains(&logic_steps),
-        "30Hz target at 60Hz outer rate should run ~30 logic steps, got {logic_steps}"
+    assert_eq!(engine.frame, frame0 + 1, "the skip tick still advances the logic frame");
+    assert_eq!(
+        counts.renders.load(Ordering::SeqCst),
+        renders0,
+        "the skip tick must not call the renderer"
     );
     assert!(
-        non_rendered >= 20,
-        "outer frames without a due logic step must skip logic/render, got {non_rendered}"
+        counts.preloads.load(Ordering::SeqCst) > preloads0,
+        "a dirty skip tick still preloads the assets the next present needs"
     );
+    let surface1 = engine.last_surface.clone().unwrap();
+    assert_eq!(
+        surface1.rgba, surface0.rgba,
+        "the skip tick reuses the previous surface"
+    );
+    assert_eq!(
+        engine.last_frame.as_ref().unwrap().frame,
+        engine.frame - 1,
+        "the skipped frame is not recorded as presented, so it stays dirty"
+    );
+
+    let out = engine.tick_realtime_at(t0 + Duration::from_millis(32)).unwrap();
+    assert!(out.report.rendered, "the next realtime tick renders the dirty frame");
+    assert_eq!(counts.renders.load(Ordering::SeqCst), renders0 + 1);
+    assert_eq!(engine.last_frame.as_ref().unwrap().frame, engine.frame);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn skip_render_tick_on_an_unchanged_frame_does_not_preload_or_render() {
+    let (mut engine, counts, root) = counting_engine(true, "skip-idle");
+    let renders0 = counts.renders.load(Ordering::SeqCst);
+    let preloads0 = counts.preloads.load(Ordering::SeqCst);
+    engine.reset_realtime_clock();
+    let t0 = Instant::now();
+
+    engine
+        .tick_realtime_skip_render_at(t0 + Duration::from_millis(16))
+        .unwrap();
+
+    assert_eq!(counts.renders.load(Ordering::SeqCst), renders0);
+    assert_eq!(counts.preloads.load(Ordering::SeqCst), preloads0);
     let _ = std::fs::remove_dir_all(root);
 }

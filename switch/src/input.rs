@@ -99,7 +99,6 @@ pub const CODE_QUICK_LOAD: u8 = 20;
 pub const CODE_AUTO: u8 = 21;
 pub const CODE_BACKLOG: u8 = 22;
 pub const CODE_PREV_SELECT: u8 = 23;
-pub const CODE_SKIP: u8 = 24;
 pub const CODE_ENTER: u8 = 25;
 
 pub fn pad_button_code(button: u8) -> u8 {
@@ -111,7 +110,6 @@ pub fn pad_button_code(button: u8) -> u8 {
         4 => 6,
         6 => 18,
         7 => CODE_BACKLOG,
-        8 => CODE_AUTO,
         9 => 15,
         10 => CODE_QUICK_SAVE,
         11 => 7,
@@ -119,7 +117,7 @@ pub fn pad_button_code(button: u8) -> u8 {
         13 => 9,
         14 => 10,
         15 => CODE_QUICK_LOAD,
-        16 => CODE_SKIP,
+        16 => CODE_AUTO,
         _ => 0,
     }
 }
@@ -158,7 +156,6 @@ pub fn pulse_button_name(code: u8) -> Option<&'static str> {
     match code {
         CODE_AUTO => Some("KEY_A"),
         CODE_BACKLOG => Some("KEY_BS"),
-        CODE_SKIP => Some("KEY_N"),
         CODE_ENTER => Some("KEY_ENTER"),
         _ => None,
     }

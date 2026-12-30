@@ -138,6 +138,7 @@ impl TextureCache {
                     .asset_upload_us
                     .saturating_add(started.elapsed().as_micros() as u64);
                 self.asset_ids.insert(key.to_vec(), (id, generation));
+                self.bump(id);
                 return Ok(id);
             }
 
@@ -204,6 +205,7 @@ impl TextureCache {
                         depth_or_array_layers: 1,
                     },
                 );
+                self.bump(id);
                 id
             }
             None => {

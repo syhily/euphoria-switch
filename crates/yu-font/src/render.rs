@@ -1,8 +1,11 @@
 mod compose;
 mod paint;
+mod prefetch;
 mod renderer;
 
 use paint::sample_bilinear;
+pub use prefetch::GlyphPrefetch;
+pub use prefetch::PrefetchJob;
 pub use renderer::FontRenderer;
 
 use crate::GlyphImage;

@@ -2,6 +2,7 @@ use yu_format::image::ycg::HEADER_BYTES;
 use yu_format::image::ycg::MAGIC;
 use yu_format::image::ycg::MAX_DIMENSION;
 use yu_format::image::ycg::decode;
+use yu_format::image::ycg::dimensions;
 
 fn header(width: u32, height: u32, method: u32) -> Vec<u8> {
     let mut out = vec![0u8; HEADER_BYTES];
@@ -89,4 +90,13 @@ fn rejects_unsupported_method_and_bad_lengths() {
 fn respects_official_dimension_limit() {
     let bytes = header(MAX_DIMENSION + 1, 1, 0);
     assert!(decode(&bytes).is_err(), "sizes above 0x2000 must be rejected");
+}
+
+#[test]
+fn dimensions_reads_header_without_decoding() {
+    assert_eq!(dimensions(&header(4, 2, 0)), Some((4, 2)));
+    assert_eq!(dimensions(&header(0, 2, 0)), None);
+    assert_eq!(dimensions(&header(MAX_DIMENSION + 1, 2, 0)), None);
+    assert_eq!(dimensions(b"YCG\0"), None);
+    assert_eq!(dimensions(b"YCG\0\x04\0\0\0\x02\0\0\0"), Some((4, 2)));
 }

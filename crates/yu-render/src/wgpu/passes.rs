@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 
 pub(crate) use accum::Accum;
 pub(crate) use planner::Planner;
+pub(crate) use quads::QuadRectF;
 pub(crate) use quads::QuadRectU32;
 pub(crate) use quads::SurfaceWrites;
 pub(crate) use quads::clear_color;
@@ -27,6 +28,34 @@ use crate::core::report::texture_target_bytes;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::textures::Vertex;
 
+pub(crate) fn frame_reads_screen(frame: &CompositorFrame) -> bool {
+    if !frame.screen_snapshots.is_empty() || frame_needs_cpu_backbuffer(frame) {
+        return true;
+    }
+    frame
+        .passes
+        .iter()
+        .flat_map(|pass| &pass.ops)
+        .any(|op| matches!(op, Op::Copy(copy) if matches!(copy.source, yu_gfx::CopySource::Screen(_))))
+}
+
+fn frame_needs_cpu_backbuffer(frame: &CompositorFrame) -> bool {
+    for pass in &frame.passes {
+        for op in &pass.ops {
+            let yu_gfx::Op::Copy(copy) = op else {
+                continue;
+            };
+            if !matches!(copy.source, yu_gfx::CopySource::Group(_)) {
+                continue;
+            }
+            if !frame.screen_snapshots.contains_key(&copy.id) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlannedTarget {
     Screen,
@@ -39,6 +68,7 @@ pub enum PlannedTarget {
 pub(crate) enum DrawKind {
     Quad,
     GroupQuad,
+    Glyph { over: bool },
     Aux { bind_index: u32, pipeline: AuxPipeline },
 }
 
@@ -81,10 +111,13 @@ pub(crate) struct ExactDrawParams {
 pub(crate) struct Draw {
     pub blend: BlendMode,
     pub pixel_alpha: bool,
+    pub constant_blend: bool,
+    pub alpha: f32,
     pub texture_id: u64,
     pub filter: FilterKind,
     pub kind: DrawKind,
     pub exact: Option<ExactDrawParams>,
+    pub sig: Option<u64>,
 }
 
 #[derive(Clone, Debug)]
@@ -107,6 +140,7 @@ pub(crate) struct PlannedPass {
     pub clear_targets: Vec<u64>,
     pub clear_colors: Vec<(u64, [f32; 4])>,
     pub load: bool,
+    pub prefix: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -120,6 +154,19 @@ pub(crate) struct BlitCmd {
     pub height: u32,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ScreenContent {
+    pub target: u64,
+    pub clear: yu_gfx::Clear,
+    pub sigs: Vec<Option<u64>>,
+}
+
+pub(crate) struct ScreenContentInput<'a> {
+    pub previous: Option<&'a ScreenContent>,
+    pub pending: &'a mut Option<ScreenContent>,
+    pub reuse: bool,
+}
+
 #[derive(Default)]
 pub(crate) struct FramePlan {
     pub passes: Vec<PlannedPass>,
@@ -127,7 +174,6 @@ pub(crate) struct FramePlan {
     pub aux_bind_groups: Vec<wgpu::BindGroup>,
     pub views: rustc_hash::FxHashMap<u64, wgpu::TextureView>,
     pub textures: rustc_hash::FxHashMap<u64, wgpu::Texture>,
-    pub text_jobs: Vec<crate::wgpu::text_gpu::TextGpuJob>,
 }
 
 pub(crate) fn note_text_diag(acc: &mut Accum, why: String) {

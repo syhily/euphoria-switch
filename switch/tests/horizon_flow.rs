@@ -18,6 +18,7 @@ use euphoria_switch::horizon::swkbd::run_keyboard;
 use euphoria_switch::horizon::swkbd_abi::SwkbdConfig;
 use euphoria_switch::horizon::touch::HidTouchScreenState;
 use euphoria_switch::horizon::touch::TouchIo;
+use euphoria_switch::horizon::touch::TouchSample;
 use euphoria_switch::horizon::touch::TouchScreen;
 use euphoria_switch::horizon::touch::extract_first_touch;
 use euphoria_switch::input::UiFlags;
@@ -109,6 +110,60 @@ fn touch_extraction_respects_count_and_coordinates() {
     s.touches[0].x = 1234;
     s.touches[0].y = 5678;
     assert_eq!(extract_first_touch(&s), Some((1234.0, 5678.0)));
+}
+
+#[test]
+fn touch_extraction_reports_the_second_finger_only_when_present() {
+    use euphoria_switch::horizon::touch::extract_touch_sample;
+
+    let mut s = HidTouchScreenState::default();
+    assert_eq!(extract_touch_sample(&s), TouchSample::default());
+    s.count = 1;
+    s.touches[0].x = 100;
+    s.touches[0].y = 200;
+    assert_eq!(
+        extract_touch_sample(&s),
+        TouchSample {
+            first: Some((100.0, 200.0)),
+            second: None,
+        }
+    );
+    s.count = 2;
+    s.touches[1].x = 700;
+    s.touches[1].y = 800;
+    assert_eq!(
+        extract_touch_sample(&s),
+        TouchSample {
+            first: Some((100.0, 200.0)),
+            second: Some((700.0, 800.0)),
+        }
+    );
+    s.count = -1;
+    assert_eq!(extract_touch_sample(&s), TouchSample::default());
+}
+
+#[test]
+fn input_devices_snapshot_carries_both_fingers() {
+    let pad = PadInput::with_io(Box::new(ScriptedPadIo {
+        frames: vec![(0u64, [0i32; 4])],
+        cursor: 0,
+    }));
+    let mut state = HidTouchScreenState {
+        count: 2,
+        ..Default::default()
+    };
+    state.touches[0].x = 640;
+    state.touches[0].y = 360;
+    state.touches[1].x = 900;
+    state.touches[1].y = 360;
+    let touch = TouchScreen::with_io(Box::new(ScriptedTouchIo {
+        touches: vec![state],
+        cursor: std::sync::atomic::AtomicUsize::new(0),
+    }));
+    let mut devices = InputDevices::with_parts(touch, pad, true, || true);
+    let s = devices.poll_with(false);
+    assert_eq!(s.touch, Some((640.0, 360.0)));
+    assert_eq!(s.touch2, Some((900.0, 360.0)));
 }
 
 #[test]
@@ -264,6 +319,7 @@ fn display_flow_dispatches_pad_touch_and_focus_events_into_real_engine() {
             buttons: vec![(0, true)],
             axes: Vec::new(),
             touch: None,
+            touch2: None,
             quit: false,
             suspended: false,
         },
@@ -281,6 +337,7 @@ fn display_flow_dispatches_pad_touch_and_focus_events_into_real_engine() {
             buttons: vec![(0, false)],
             axes: Vec::new(),
             touch: None,
+            touch2: None,
             quit: false,
             suspended: false,
         },
@@ -298,6 +355,7 @@ fn display_flow_dispatches_pad_touch_and_focus_events_into_real_engine() {
             buttons: Vec::new(),
             axes: Vec::new(),
             touch: Some((640.0, 360.0)),
+            touch2: None,
             quit: false,
             suspended: false,
         },
@@ -311,6 +369,7 @@ fn display_flow_dispatches_pad_touch_and_focus_events_into_real_engine() {
             buttons: Vec::new(),
             axes: Vec::new(),
             touch: Some((640.0, 360.0)),
+            touch2: None,
             quit: false,
             suspended: false,
         },
@@ -323,6 +382,7 @@ fn display_flow_dispatches_pad_touch_and_focus_events_into_real_engine() {
             buttons: vec![(1, true)],
             axes: Vec::new(),
             touch: None,
+            touch2: None,
             quit: false,
             suspended: true,
         },
@@ -362,6 +422,7 @@ fn display_flow_touch_matches_cursor_hotspot_in_wide_viewport() {
             buttons: Vec::new(),
             axes: Vec::new(),
             touch: Some(touch),
+            touch2: None,
             quit: false,
             suspended: false,
         },
@@ -389,6 +450,101 @@ fn display_flow_touch_matches_cursor_hotspot_in_wide_viewport() {
         "cursor hotspot {hotspot_screen:?} should coincide with touch {touch:?}"
     );
     assert!(cx > 1100, "wide right-edge touch should map past x=1024, got {cx}");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn display_flow_pinch_zooms_the_scene_and_suppresses_clicks_until_all_fingers_lift() {
+    use euphoria_switch::viewport::PinchZoom;
+    use euphoria_switch::viewport::Viewport;
+
+    let (root, mut engine) = synth_engine("display-flow-pinch");
+    for _ in 0..60 {
+        engine.tick().unwrap();
+    }
+    let game = engine.viewport();
+    let mut flow = DisplayFlow::new(1024, 768);
+    let snapshot =
+        |touch: Option<(f32, f32)>, touch2: Option<(f32, f32)>| euphoria_switch::horizon::pad::InputSnapshot {
+            buttons: Vec::new(),
+            axes: Vec::new(),
+            touch,
+            touch2,
+            quit: false,
+            suspended: false,
+        };
+    assert_eq!(flow.zoom(), PinchZoom::FIT);
+
+    flow.apply_snapshot(snapshot(Some((640.0, 360.0)), None), (1280, 720), &mut engine);
+    engine.tick().unwrap();
+    assert!(engine.input_counter(1).unwrap_or(0) > 0, "one finger presses MOUSE_L");
+
+    flow.apply_snapshot(
+        snapshot(Some((540.0, 360.0)), Some((740.0, 360.0))),
+        (1280, 720),
+        &mut engine,
+    );
+    engine.tick().unwrap();
+    assert!(
+        engine.input_counter(1).unwrap_or(0) < 0,
+        "the second finger releases MOUSE_L"
+    );
+
+    flow.apply_snapshot(
+        snapshot(Some((440.0, 360.0)), Some((840.0, 360.0))),
+        (1280, 720),
+        &mut engine,
+    );
+    engine.tick().unwrap();
+    assert!(
+        (flow.zoom().scale - 2.0).abs() < 1e-6,
+        "spreading the fingers doubles the zoom"
+    );
+    let fit = Viewport::new(1280, 720, game.width, game.height);
+    let zoomed = flow.scene_viewport((1280, 720));
+    assert_eq!(
+        (zoomed.width, zoomed.height),
+        (fit.width * 2.0, fit.height * 2.0),
+        "the zoomed rect is the fit rect scaled by the zoom"
+    );
+    assert_eq!(
+        (zoomed.x, zoomed.y),
+        ((1280.0 - zoomed.width) * 0.5, (720.0 - zoomed.height) * 0.5),
+        "zooming about the screen-centered centroid stays centered"
+    );
+    assert!(
+        engine.input_counter(1).unwrap_or(0) < 0,
+        "the gesture never re-presses MOUSE_L"
+    );
+
+    flow.apply_snapshot(snapshot(Some((440.0, 360.0)), None), (1280, 720), &mut engine);
+    engine.tick().unwrap();
+    assert!(
+        engine.input_counter(1).unwrap_or(0) < 0,
+        "one finger left after a pinch does not click"
+    );
+
+    flow.apply_snapshot(snapshot(None, None), (1280, 720), &mut engine);
+    engine.tick().unwrap();
+    assert!(
+        (flow.zoom().scale - 2.0).abs() < 1e-6,
+        "lifting every finger keeps the zoom"
+    );
+
+    flow.apply_snapshot(snapshot(Some((640.0, 360.0)), None), (1280, 720), &mut engine);
+    engine.tick().unwrap();
+    assert!(
+        engine.input_counter(1).unwrap_or(0) > 0,
+        "a fresh tap after the gesture clicks again"
+    );
+    let (tx, ty) = engine.cursor();
+    assert_eq!(
+        Some((tx, ty)),
+        zoomed.screen_to_game(640.0, 360.0, game.width, game.height),
+        "the tap maps through the zoomed viewport to the game point under the finger"
+    );
+    assert!(engine.script_errors().is_empty(), "{:?}", engine.script_errors());
 
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -444,6 +600,7 @@ fn switch_input_distribution_drives_synthetic_engine_labels_and_hotkeys() {
                 buttons,
                 axes: Vec::new(),
                 touch: None,
+                touch2: None,
                 quit: false,
                 suspended: false,
             },
@@ -465,6 +622,7 @@ fn switch_input_distribution_drives_synthetic_engine_labels_and_hotkeys() {
                     buttons: vec![(slot, pressed)],
                     axes: Vec::new(),
                     touch: None,
+                    touch2: None,
                     quit: false,
                     suspended: false,
                 },

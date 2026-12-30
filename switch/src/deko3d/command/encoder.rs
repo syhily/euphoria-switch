@@ -191,10 +191,7 @@ impl hal::CommandEncoder for CommandEncoder {
         for barrier in barriers {
             if texture_needs_barrier(&barrier.usage) {
                 if self.state.compute {
-                    self.barrier_with(
-                        crate::deko3d::ffi::DkBarrier::DkBarrier_Full,
-                        crate::deko3d::ffi::DkInvalidateFlags_Image | crate::deko3d::ffi::DkInvalidateFlags_Shader,
-                    );
+                    self.compute_done();
                 } else {
                     self.barrier();
                 }
@@ -318,10 +315,7 @@ impl hal::CommandEncoder for CommandEncoder {
         desc: &hal::RenderPassDescriptor<Resource, TextureView>,
     ) -> DeviceResult<()> {
         if self.state.compute {
-            self.barrier_with(
-                crate::deko3d::ffi::DkBarrier::DkBarrier_Full,
-                crate::deko3d::ffi::DkInvalidateFlags_Image | crate::deko3d::ffi::DkInvalidateFlags_Shader,
-            );
+            self.compute_done();
             self.state.compute = false;
         }
         let dummy = if desc.color_attachments.iter().any(Option::is_none) {
@@ -781,10 +775,7 @@ impl hal::CommandEncoder for CommandEncoder {
         self.state.textures_dirty = true;
     }
     unsafe fn end_compute_pass(&mut self) {
-        self.barrier_with(
-            crate::deko3d::ffi::DkBarrier::DkBarrier_Full,
-            crate::deko3d::ffi::DkInvalidateFlags_Image | crate::deko3d::ffi::DkInvalidateFlags_Shader,
-        );
+        self.compute_done();
         self.state.compute = false;
         self.state.textures_dirty = true;
     }
@@ -806,10 +797,7 @@ impl hal::CommandEncoder for CommandEncoder {
         let c = self.cmd();
         // SAFETY: wgpu validates workgroup counts and retains the bound resources until submission completes.
         unsafe { dkCmdBufDispatchCompute(c, count[0], count[1], count[2]) };
-        self.barrier_with(
-            crate::deko3d::ffi::DkBarrier::DkBarrier_Full,
-            crate::deko3d::ffi::DkInvalidateFlags_Image | crate::deko3d::ffi::DkInvalidateFlags_Shader,
-        );
+        self.compute_done();
     }
     unsafe fn dispatch_workgroups_indirect(&mut self, buffer: &Buffer, offset: wgt::BufferAddress) {
         self.bind_textures();
@@ -817,10 +805,7 @@ impl hal::CommandEncoder for CommandEncoder {
         self.indirect();
         // SAFETY: wgpu-hal requires a live indirect buffer with a valid aligned dispatch range.
         unsafe { dkCmdBufDispatchComputeIndirect(c, buffer.gpu + offset) };
-        self.barrier_with(
-            crate::deko3d::ffi::DkBarrier::DkBarrier_Full,
-            crate::deko3d::ffi::DkInvalidateFlags_Image | crate::deko3d::ffi::DkInvalidateFlags_Shader,
-        );
+        self.compute_done();
     }
 
     unsafe fn begin_ray_tracing_pass(&mut self, _desc: &hal::RayTracingPassDescriptor) {}

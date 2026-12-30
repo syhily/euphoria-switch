@@ -29,19 +29,23 @@ pub(crate) fn slice_chars(bytes: &[u8], start: usize, end: usize) -> Vec<u8> {
     if start >= end {
         return Vec::new();
     }
-    let mut spans = Vec::with_capacity(bytes.len());
     let mut i = 0;
+    let mut n = 0;
+    let mut from = None;
     while i < bytes.len() {
-        let step = yu_format::codec::char_len_at(bytes, i);
-        spans.push((i, i + step));
-        i += step;
+        if n == start {
+            from = Some(i);
+        }
+        if n == end {
+            break;
+        }
+        i += yu_format::codec::char_len_at(bytes, i);
+        n += 1;
     }
-    let start = start.min(spans.len());
-    let end = end.min(spans.len());
-    if start >= end {
+    let Some(from) = from else {
         return Vec::new();
-    }
-    bytes[spans[start].0..spans[end - 1].1].to_vec()
+    };
+    bytes[from..i].to_vec()
 }
 
 pub fn ascii_case(bytes: &[u8], upper: bool) -> Vec<u8> {

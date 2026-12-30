@@ -192,7 +192,9 @@ impl Drop for Shared {
         // SAFETY: The final device owner retains all backing blocks until the queue is idle.
         // SAFETY: Queue belongs to the live device; waiting makes all submissions retire before handles drop.
         unsafe { dkQueueWaitIdle(self.queue) };
-        self.queue_lock.get_mut().idle();
+        let queue_state = self.queue_lock.get_mut();
+        queue_state.idle();
+        queue_state.retired.clear();
         // SAFETY: Queue is idle and all retained command buffers have been destroyed.
         unsafe {
             dkQueueDestroy(self.queue);
@@ -215,6 +217,7 @@ impl Drop for Shared {
 pub(crate) struct QueueState {
     pub(crate) ledger: crate::deko3d::ring::RingLedger,
     fence_handles: std::collections::VecDeque<(Box<DkFence>, Vec<Arc<Recording>>)>,
+    pub(crate) retired: Vec<Arc<Recording>>,
 }
 
 impl QueueState {
@@ -231,6 +234,11 @@ impl QueueState {
         if let Some(last) = self.fence_handles.back_mut() {
             last.1.extend(recordings);
         }
+    }
+
+    fn retire(&mut self, recordings: Vec<Arc<Recording>>) {
+        let room = RETIRED_RECORDINGS.saturating_sub(self.retired.len());
+        self.retired.extend(recordings.into_iter().take(room));
     }
 
     pub(crate) fn exceeds_budget(&self, incoming_entries: u32, reserve_flush: u32, budget: u32) -> bool {
@@ -252,7 +260,8 @@ impl QueueState {
             if !done {
                 break;
             }
-            self.fence_handles.pop_front();
+            let (_, recordings) = self.fence_handles.pop_front().expect("front checked above");
+            self.retire(recordings);
             reclaimed = reclaimed.saturating_add(self.ledger.pop_front().unwrap_or(0));
         }
         reclaimed
@@ -260,9 +269,16 @@ impl QueueState {
 
     pub(crate) fn idle(&mut self) {
         self.ledger.clear();
-        self.fence_handles.clear();
+        let recordings: Vec<Arc<Recording>> = self
+            .fence_handles
+            .drain(..)
+            .flat_map(|(_, recordings)| recordings)
+            .collect();
+        self.retire(recordings);
     }
 }
+
+const RETIRED_RECORDINGS: usize = 6;
 
 #[derive(Debug, Default)]
 pub(crate) struct Pending {

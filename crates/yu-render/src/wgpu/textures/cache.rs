@@ -24,6 +24,7 @@ pub struct TextureCache {
     pub(super) movie_slots: BTreeMap<Vec<u8>, Vec<MovieSlot>>,
     pub(super) solid_id: Option<u64>,
     pub(super) solid_fills: BTreeMap<[u8; 4], u64>,
+    pub(super) versions: rustc_hash::FxHashMap<u64, u64>,
     pub(super) frozen_assets: rustc_hash::FxHashMap<usize, FrozenEntry>,
     pub(super) frozen_lru: BTreeSet<(u64, usize)>,
     pub(super) frozen_clock: u64,
@@ -45,6 +46,7 @@ impl TextureCache {
             movie_slots: BTreeMap::new(),
             solid_id: None,
             solid_fills: BTreeMap::new(),
+            versions: rustc_hash::FxHashMap::default(),
             frozen_assets: rustc_hash::FxHashMap::default(),
             frozen_lru: BTreeSet::new(),
             frozen_clock: 0,
@@ -59,6 +61,18 @@ impl TextureCache {
 
     pub(crate) fn cached_textures(&self) -> usize {
         self.textures.len()
+    }
+
+    pub(crate) fn bump(&mut self, id: u64) {
+        *self.versions.entry(id).or_insert(0) += 1;
+    }
+
+    pub(crate) fn version(&self, id: u64) -> u64 {
+        self.versions.get(&id).copied().unwrap_or(0)
+    }
+
+    pub(crate) fn retain_versions(&mut self, live: &BTreeSet<u64>) {
+        self.versions.retain(|id, _| live.contains(id));
     }
 
     pub(crate) fn release_evicted(

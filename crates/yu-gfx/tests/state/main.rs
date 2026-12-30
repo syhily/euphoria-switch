@@ -15,6 +15,7 @@ mod ea_sequence;
 mod empty_canvas;
 mod float_keyword;
 mod fontinfo;
+mod frame_tree_prune;
 mod group_sxsy;
 mod layer_order;
 mod load_image;

@@ -1,4 +1,4 @@
-use yu_host::viewport::fit_viewport;
+use crate::viewport::Viewport;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CursorGeometry {
@@ -30,10 +30,25 @@ pub fn overlay_viewport_subpixel(
     game: (u32, u32),
     cursor: (f32, f32),
 ) -> (f32, f32, f32, f32) {
-    let viewport = fit_viewport(output.0, output.1, game.0.max(1), game.1.max(1));
-    let origin_x = (viewport.0 + cursor.0 * viewport.2 / game.0.saturating_sub(1).max(1) as f32)
+    overlay_viewport_in(
+        geometry,
+        output,
+        Viewport::new(output.0, output.1, game.0, game.1),
+        game,
+        cursor,
+    )
+}
+
+pub fn overlay_viewport_in(
+    geometry: CursorGeometry,
+    output: (u32, u32),
+    viewport: Viewport,
+    game: (u32, u32),
+    cursor: (f32, f32),
+) -> (f32, f32, f32, f32) {
+    let origin_x = (viewport.x + cursor.0 * viewport.width / game.0.saturating_sub(1).max(1) as f32)
         .clamp(0.0, output.0.saturating_sub(1) as f32);
-    let origin_y = (viewport.1 + cursor.1 * viewport.3 / game.1.saturating_sub(1).max(1) as f32)
+    let origin_y = (viewport.y + cursor.1 * viewport.height / game.1.saturating_sub(1).max(1) as f32)
         .clamp(0.0, output.1.saturating_sub(1) as f32);
     let height = pointer_height(output.1, geometry.base_height);
     let width = height * geometry.src_w as f32 / geometry.src_h as f32;

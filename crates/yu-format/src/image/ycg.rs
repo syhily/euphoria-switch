@@ -24,6 +24,16 @@ pub fn is_ycg(bytes: &[u8]) -> bool {
     bytes.starts_with(MAGIC)
 }
 
+#[must_use]
+pub fn dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    if !is_ycg(bytes) || bytes.len() < 12 {
+        return None;
+    }
+    let width = u32_at(bytes, 0x04);
+    let height = u32_at(bytes, 0x08);
+    (width > 0 && height > 0 && width <= MAX_DIMENSION && height <= MAX_DIMENSION).then_some((width, height))
+}
+
 pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
     if bytes.len() < HEADER_BYTES {
         return Err(truncated(bytes, HEADER_BYTES, bytes.len(), "YCG header"));
@@ -84,19 +94,18 @@ pub fn decode(bytes: &[u8]) -> Result<YcgImage, Diag> {
                     offset = end;
                     continue;
                 }
-                let mut decoder = ZlibDecoder::new(&bytes[offset..end]);
-                let mut decoded = Vec::with_capacity(raw);
-                decoder.read_to_end(&mut decoded).map_err(|error| {
-                    Diag::fatal(code::YCG_CODEC, Boundary::Format)
-                        .with_detail(format!("YCG segment {which} zlib decompress failed: {error}"))
-                })?;
-                if decoded.len() != raw {
-                    return Err(Diag::fatal(code::YCG_CODEC, Boundary::Format).with_detail(format!(
-                        "YCG segment {which} length mismatch: header {raw}, got {}",
-                        decoded.len()
-                    )));
+                let start = pixels.len();
+                ZlibDecoder::new(&bytes[offset..end])
+                    .read_to_end(&mut pixels)
+                    .map_err(|error| {
+                        Diag::fatal(code::YCG_CODEC, Boundary::Format)
+                            .with_detail(format!("YCG segment {which} zlib decompress failed: {error}"))
+                    })?;
+                let got = pixels.len() - start;
+                if got != raw {
+                    return Err(Diag::fatal(code::YCG_CODEC, Boundary::Format)
+                        .with_detail(format!("YCG segment {which} length mismatch: header {raw}, got {got}")));
                 }
-                pixels.extend_from_slice(&decoded);
                 offset = end;
             }
         }

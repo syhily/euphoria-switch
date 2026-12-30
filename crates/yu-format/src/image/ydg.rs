@@ -45,6 +45,16 @@ pub fn is_ydg(bytes: &[u8]) -> bool {
     bytes.len() >= FRAME_TABLE && bytes.starts_with(&MAGIC)
 }
 
+#[must_use]
+pub fn dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    if !is_ydg(bytes) {
+        return None;
+    }
+    let width = u16::from_le_bytes([bytes[0x20], bytes[0x21]]);
+    let height = u16::from_le_bytes([bytes[0x22], bytes[0x23]]);
+    (width > 0 && height > 0 && width <= MAX_DIM && height <= MAX_DIM).then_some((u32::from(width), u32::from(height)))
+}
+
 fn malformed(detail: impl Into<String>) -> Diag {
     Diag::fatal(code::MAGIC, Boundary::Format).with_detail(detail.into())
 }
@@ -127,7 +137,7 @@ pub struct QoiImage {
     pub rgba: Vec<u8>,
 }
 
-pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
+fn qoi_header(bytes: &[u8], expect: (u16, u16)) -> Result<(u32, u32), Diag> {
     if bytes.len() < 22 || &bytes[..4] != b"qoif" {
         return Err(broken(code::MAGIC, "QOI header magic mismatch"));
     }
@@ -161,12 +171,57 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
             format!("QOI pixel count over the limit: {width}x{height}"),
         ));
     }
+    Ok((width, height))
+}
 
-    let mut out = Vec::with_capacity((pixels * 4) as usize);
+pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
+    let (width, height) = qoi_header(bytes, expect)?;
+    let mut rgba = vec![0u8; (u64::from(width) * u64::from(height) * 4) as usize];
+    qoi_pixels_into(bytes, width, height, &mut rgba, width as usize * 4)?;
+    Ok(QoiImage { width, height, rgba })
+}
+
+pub fn decode_qoi_into(bytes: &[u8], expect: (u16, u16), out: &mut [u8], stride: usize) -> Result<(), Diag> {
+    let (width, height) = qoi_header(bytes, expect)?;
+    qoi_pixels_into(bytes, width, height, out, stride)
+}
+
+fn put_pixel(
+    out: &mut [u8],
+    stride: usize,
+    row_bytes: usize,
+    width: usize,
+    pos: &mut usize,
+    col: &mut usize,
+    px: [u8; 4],
+) -> Result<(), Diag> {
+    out.get_mut(*pos..*pos + 4)
+        .ok_or_else(|| broken(code::LIMIT, "QOI output overruns the destination"))?
+        .copy_from_slice(&px);
+    *pos += 4;
+    *col += 1;
+    if *col == width {
+        *col = 0;
+        *pos += stride - row_bytes;
+    }
+    Ok(())
+}
+
+fn qoi_pixels_into(bytes: &[u8], width: u32, height: u32, out: &mut [u8], stride: usize) -> Result<(), Diag> {
+    let row_bytes = width as usize * 4;
+    if stride < row_bytes {
+        return Err(broken(
+            code::LIMIT,
+            format!("QOI output stride {stride} is narrower than a {width}-pixel row"),
+        ));
+    }
+    let pixels = u64::from(width) * u64::from(height);
     let mut index = [[0u8; 4]; 64];
     let mut px = [0u8, 0, 0, 255];
     let mut p = 14usize;
     let mut produced = 0u64;
+    let mut pos = 0usize;
+    let mut col = 0usize;
     while produced < pixels {
         let op = *bytes
             .get(p)
@@ -192,7 +247,7 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
             0xc0..=0xfd => {
                 let run = usize::from(op & 0x3f) + 1;
                 for _ in 0..run.min((pixels - produced) as usize) {
-                    out.extend_from_slice(&px);
+                    put_pixel(out, stride, row_bytes, width as usize, &mut pos, &mut col, px)?;
                 }
                 produced += run as u64;
                 index[(usize::from(px[0]) * 3
@@ -219,14 +274,10 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
                 p += 4;
             }
         }
-        out.extend_from_slice(&px);
+        put_pixel(out, stride, row_bytes, width as usize, &mut pos, &mut col, px)?;
         produced += 1;
         index[(usize::from(px[0]) * 3 + usize::from(px[1]) * 5 + usize::from(px[2]) * 7 + usize::from(px[3]) * 11)
             % 64] = px;
     }
-    Ok(QoiImage {
-        width,
-        height,
-        rgba: out,
-    })
+    Ok(())
 }

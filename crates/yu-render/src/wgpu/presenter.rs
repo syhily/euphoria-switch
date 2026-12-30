@@ -213,7 +213,14 @@ impl WindowPresenter {
         if self.cpu_bind_group.is_none() {
             self.cpu_bind_group = Some(self.make_bind_group(ctx, tex, "cpu frame present bind group"));
         }
-        let out = self.draw_frame(ctx, (src_w, src_h), self.cpu_bind_group.as_ref(), None)?;
+        let drawable = (self.config.width.max(1), self.config.height.max(1));
+        let rect = fit_viewport_rect(
+            f64::from(drawable.0),
+            f64::from(drawable.1),
+            f64::from(src_w),
+            f64::from(src_h),
+        );
+        let out = self.draw_frame(ctx, self.cpu_bind_group.as_ref(), None, &rect)?;
         if out {
             self.needs_present = false;
         }
@@ -292,12 +299,10 @@ impl WindowPresenter {
     fn draw_frame(
         &self,
         ctx: &GpuContext,
-        (tex_w, tex_h): (u32, u32),
         bind_group: Option<&wgpu::BindGroup>,
         overlay: Option<PresentOverlay<'_>>,
+        rect: &ViewportRect,
     ) -> Result<bool, String> {
-        let drawable_w = self.config.width.max(1);
-        let drawable_h = self.config.height.max(1);
         let Some(frame) = self.acquire_frame(ctx)? else {
             return Ok(false);
         };
@@ -323,12 +328,6 @@ impl WindowPresenter {
                 multiview_mask: None,
             });
             if let Some(bg) = bind_group {
-                let rect = fit_viewport_rect(
-                    f64::from(drawable_w),
-                    f64::from(drawable_h),
-                    f64::from(tex_w),
-                    f64::from(tex_h),
-                );
                 pass.set_pipeline(&self.pipeline);
                 pass.set_bind_group(0, bg, &[]);
                 pass.set_viewport(
@@ -385,17 +384,37 @@ impl WindowPresenter {
         content_changed: bool,
         overlay: Option<PresentOverlay<'_>>,
     ) -> Result<bool, String> {
+        let Some((_, tex_w, tex_h, _)) = screen else {
+            return Ok(false);
+        };
+        let rect = fit_viewport_rect(
+            f64::from(self.config.width.max(1)),
+            f64::from(self.config.height.max(1)),
+            f64::from(tex_w),
+            f64::from(tex_h),
+        );
+        self.present_with_overlay_in(ctx, screen, content_changed, overlay, rect)
+    }
+
+    pub fn present_with_overlay_in(
+        &mut self,
+        ctx: &GpuContext,
+        screen: Option<(u64, u32, u32, &wgpu::Texture)>,
+        content_changed: bool,
+        overlay: Option<PresentOverlay<'_>>,
+        rect: ViewportRect,
+    ) -> Result<bool, String> {
         if !self.needs_present && !content_changed {
             return Ok(false);
         }
-        let Some((id, tex_w, tex_h, texture)) = screen else {
+        let Some((id, _, _, texture)) = screen else {
             return Ok(false);
         };
         if self.bound_screen_id != Some(id) {
             self.screen_bind_group = Some(self.make_bind_group(ctx, texture, "window screen bind group"));
             self.bound_screen_id = Some(id);
         }
-        let out = self.draw_frame(ctx, (tex_w, tex_h), self.screen_bind_group.as_ref(), overlay)?;
+        let out = self.draw_frame(ctx, self.screen_bind_group.as_ref(), overlay, &rect)?;
         if out {
             self.needs_present = false;
         }

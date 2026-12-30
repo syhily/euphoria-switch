@@ -7,7 +7,10 @@ use crate::wgpu::passes::Planner;
 use crate::wgpu::passes::clear_color;
 use crate::wgpu::plan::build::PassOpsInput;
 
-pub(crate) fn plan_screen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Diag> {
+pub(crate) fn plan_screen_pass_ops(
+    input: PassOpsInput<'_>,
+    screen_content: crate::wgpu::passes::ScreenContentInput<'_>,
+) -> Result<(), Diag> {
     let PassOpsInput {
         acc,
         bases,
@@ -23,7 +26,13 @@ pub(crate) fn plan_screen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Diag> 
         vertices,
         views,
         exact_compute,
+        raster_simple,
     } = input;
+    let crate::wgpu::passes::ScreenContentInput {
+        previous,
+        pending,
+        reuse,
+    } = screen_content;
     let mut screen_planned = false;
     for pass in &frame.passes {
         if !matches!(pass.target, PassTarget::Screen) {
@@ -59,11 +68,35 @@ pub(crate) fn plan_screen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Diag> 
                 dst_height: height,
                 counted: true,
                 exact_compute,
+                raster_layers: raster_simple && !crate::wgpu::passes::frame_reads_screen(frame),
             };
             for op in &pass.ops {
                 planner.plan_op(op, &mut planned)?;
             }
         }
+        let target = targets.screen().map_or(0, |screen| screen.id);
+        let mut content = crate::wgpu::passes::ScreenContent {
+            target,
+            clear: frame.clear,
+            sigs: planned.draws.iter().map(|draw| draw.sig).collect(),
+        };
+        if reuse
+            && !screen_planned
+            && planned.batch_exact.is_empty()
+            && let Some(previous) =
+                previous.filter(|previous| previous.target == target && previous.clear == frame.clear)
+        {
+            let prefix = content
+                .sigs
+                .iter()
+                .zip(&previous.sigs)
+                .take_while(|(a, b)| a.is_some() && a == b)
+                .count();
+            planned.prefix = prefix;
+            planned.load = prefix > 0;
+            content.sigs[..prefix].copy_from_slice(&previous.sigs[..prefix]);
+        }
+        *pending = Some(content);
         passes.push(planned);
         screen_planned = true;
     }

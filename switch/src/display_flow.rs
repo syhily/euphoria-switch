@@ -24,7 +24,11 @@ use crate::input::button_actions;
 use crate::input::pad_button_code;
 use crate::input::right_stick_x_direction;
 use crate::pointer::StickPointer;
+use crate::viewport::PinchTracker;
+use crate::viewport::PinchZoom;
 use crate::viewport::TouchSession;
+use crate::viewport::Viewport;
+use crate::viewport::zoomed_viewport;
 
 pub struct DisplayFlow {
     width: u32,
@@ -44,6 +48,8 @@ pub struct DisplayFlow {
     pointer_updated: Instant,
     cancel_pending: bool,
     touch: TouchSession,
+    pinch: PinchTracker,
+    zoom: PinchZoom,
     suspended: bool,
     b_as_backspace: bool,
     shortcut_gate: ShortcutGate,
@@ -71,6 +77,8 @@ impl DisplayFlow {
             pointer_updated: Instant::now(),
             cancel_pending: false,
             touch: TouchSession::default(),
+            pinch: PinchTracker::default(),
+            zoom: PinchZoom::FIT,
             suspended: false,
             b_as_backspace: false,
             shortcut_gate: ShortcutGate::default(),
@@ -102,6 +110,15 @@ impl DisplayFlow {
 
     pub fn b_as_backspace(&self) -> bool {
         self.b_as_backspace
+    }
+
+    pub fn zoom(&self) -> PinchZoom {
+        self.zoom
+    }
+
+    pub fn scene_viewport(&self, screen: (u32, u32)) -> Viewport {
+        let mut zoom = self.zoom;
+        zoomed_viewport(screen, (self.width, self.height), &mut zoom)
     }
 
     #[cfg(target_os = "horizon")]
@@ -149,7 +166,7 @@ impl DisplayFlow {
                 events.push(YuEvent::axis(axis, value));
             }
         }
-        self.push_touch_events(snapshot.touch, screen, &mut events);
+        self.push_touch_events(snapshot.touch, snapshot.touch2, screen, &mut events);
         for event in &events {
             self.dispatch(event, engine);
         }
@@ -159,8 +176,23 @@ impl DisplayFlow {
         self.update_stick_x(engine);
     }
 
-    fn push_touch_events(&mut self, touch: Option<(f32, f32)>, screen: (u32, u32), events: &mut Vec<YuEvent>) {
-        let step = self.touch.step(touch, screen, (self.width, self.height));
+    fn push_touch_events(
+        &mut self,
+        touch: Option<(f32, f32)>,
+        touch2: Option<(f32, f32)>,
+        screen: (u32, u32),
+        events: &mut Vec<YuEvent>,
+    ) {
+        let game = (self.width, self.height);
+        let viewport = zoomed_viewport(screen, game, &mut self.zoom);
+        match (touch, touch2) {
+            (Some(a), Some(b)) => {
+                self.pinch.update(&mut self.zoom, screen, game, a, b);
+            }
+            (None, _) => self.pinch.reset(),
+            _ => {}
+        }
+        let step = self.touch.step(touch, self.pinch.is_active(), game, viewport);
         if let Some((gx, gy)) = step.cursor {
             events.push(YuEvent::cursor(gx as f32, gy as f32));
         }
@@ -183,6 +215,7 @@ impl DisplayFlow {
         self.pointer_updated = Instant::now();
         self.cancel_pending = false;
         self.b_as_backspace = false;
+        self.pinch.reset();
         if self.touch.reset() {
             engine.set_input("MOUSE_L", false);
         }

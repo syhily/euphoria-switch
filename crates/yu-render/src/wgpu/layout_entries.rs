@@ -110,48 +110,6 @@ pub fn scale_entries() -> Vec<BindGroupLayoutEntry> {
     vec![texture_entry(0), sampler_entry(1), uniform_entry(2)]
 }
 
-pub fn text_glyph_entries() -> Vec<BindGroupLayoutEntry> {
-    let c = ShaderStages::COMPUTE;
-    vec![
-        entry(
-            0,
-            c,
-            BindingType::StorageTexture {
-                access: wgpu::StorageTextureAccess::ReadWrite,
-                format: wgpu::TextureFormat::Rgba8Unorm,
-                view_dimension: wgpu::TextureViewDimension::D2,
-            },
-        ),
-        entry(
-            1,
-            c,
-            BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Uint,
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-        ),
-        entry(
-            2,
-            c,
-            BindingType::Buffer {
-                ty: BufferBindingType::Storage { read_only: true },
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-        ),
-        entry(
-            3,
-            c,
-            BindingType::Buffer {
-                ty: BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-        ),
-    ]
-}
-
 pub fn transform_entries() -> Vec<BindGroupLayoutEntry> {
     vec![texture_entry_unfilterable(0), uniform_entry(1)]
 }

@@ -47,6 +47,25 @@ unsafe impl Send for Recording {}
 unsafe impl Sync for Recording {}
 
 impl Recording {
+    pub(crate) fn acquire(shared: Arc<Shared>) -> Result<Box<Self>, hal::DeviceError> {
+        let recycled = shared.queue_lock.lock().retired.pop();
+        let Some(recycled) = recycled else {
+            return Self::new(shared);
+        };
+        match Arc::try_unwrap(recycled) {
+            Ok(mut recording) => {
+                // SAFETY: The queue fence that retired this Recording completed, so every list recorded into
+                // its attached memory has finished executing and deko3d may recycle the command buffer.
+                unsafe { ffi::dkCmdBufClear(recording.cmd) };
+                recording.list = 0;
+                recording.entries = 0;
+                recording.has_commands = false;
+                Ok(Box::new(recording))
+            }
+            Err(_) => Self::new(shared),
+        }
+    }
+
     pub(crate) fn new(shared: Arc<Shared>) -> Result<Box<Self>, hal::DeviceError> {
         let mut callback_data = Box::new(CallbackData {
             shared: Arc::downgrade(&shared),

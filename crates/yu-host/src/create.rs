@@ -127,7 +127,11 @@ pub fn create_engine_configured(
         asset_cache_mb: config.asset_cache_mb.unwrap_or(384),
         snapshot_defer: true,
         font_fallback: config.font_fallback,
-        text_gpu: !cfg!(target_os = "horizon"),
+        text_gpu: cfg!(target_os = "horizon"),
+        exact_carry_relaxed: cfg!(target_os = "horizon"),
+        raster_simple_layers: cfg!(target_os = "horizon"),
+        screen_prefix_reuse: cfg!(target_os = "horizon"),
+        glyph_prefetch_workers: if cfg!(target_os = "horizon") { 2 } else { 0 },
         ..yu_render::core::RenderTuning::default()
     };
     let font = yu_engine::engine::preferred_host_font_choice(&config.font_bytes);

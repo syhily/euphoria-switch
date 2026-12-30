@@ -13,6 +13,7 @@ use crate::op::CopyTiming;
 use crate::op::OpStatus;
 use crate::state::FrozenVersion;
 use crate::state::GfxState;
+use crate::state::SnapshotMeta;
 use crate::state::cg::snapshot_region_display;
 
 #[derive(Clone, Debug)]
@@ -315,18 +316,25 @@ impl GfxState {
                 None => snap_size = None,
             }
         }
+        let meta = self.snapshot_meta.entry(*copy_id).or_insert_with(|| SnapshotMeta {
+            size: None,
+            origin: (0, 0),
+            file: None,
+            source: None,
+            region: CopyRegion::Full,
+        });
         if let Some(size) = snap_size {
-            self.snapshot_sizes.insert(*copy_id, size);
+            meta.size = Some(size);
         }
         if let Some(origin) = snap_origin {
-            self.snapshot_origins.insert(*copy_id, origin);
+            meta.origin = origin;
         }
-        self.snapshot_regions.insert(*copy_id, *region);
+        meta.region = *region;
         if let Some(source) = snap_source {
-            self.snapshot_sources.insert(*copy_id, source);
+            meta.source = Some(source);
         }
         if let Some(file) = snap_file {
-            self.snapshot_files.insert(*copy_id, file);
+            meta.file = Some(file);
         }
     }
 }

@@ -33,6 +33,8 @@ use yu_gfx::error::code;
 use crate::core::TextureStore;
 use crate::core::report::code_diag;
 use crate::wgpu::device::GpuContext;
+pub(crate) use crate::wgpu::passes::ScreenContent;
+pub(crate) use crate::wgpu::passes::ScreenContentInput;
 use crate::wgpu::surfaces::Content;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;

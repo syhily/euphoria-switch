@@ -135,7 +135,49 @@ pub fn src_mode(mode: BlendMode, pixel_alpha: bool) -> u32 {
     }
 }
 
-pub const QUAD_SRC_MODES: [u32; 12] = [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+pub const QUAD_SRC_MODES: [u32; 14] = [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, CONSTANT_SRC_MODE, GLYPH_SRC_MODE];
+pub const CONSTANT_SRC_MODE: u32 = 13;
+pub const GLYPH_SRC_MODE: u32 = 14;
+
+pub fn glyph_over_blend_state() -> wgpu::BlendState {
+    pub(crate) use wgpu::BlendComponent;
+    pub(crate) use wgpu::BlendFactor;
+    pub(crate) use wgpu::BlendOperation;
+
+    let color = |src_factor, dst_factor, operation| BlendComponent {
+        src_factor,
+        dst_factor,
+        operation,
+    };
+    wgpu::BlendState {
+        color: color(
+            BlendFactor::SrcAlpha,
+            BlendFactor::OneMinusSrcAlpha,
+            BlendOperation::Add,
+        ),
+        alpha: color(BlendFactor::One, BlendFactor::OneMinusSrcAlpha, BlendOperation::Add),
+    }
+}
+
+pub fn constant_blend_state() -> wgpu::BlendState {
+    pub(crate) use wgpu::BlendComponent;
+    pub(crate) use wgpu::BlendFactor;
+    pub(crate) use wgpu::BlendOperation;
+
+    let color = |src_factor, dst_factor, operation| BlendComponent {
+        src_factor,
+        dst_factor,
+        operation,
+    };
+    wgpu::BlendState {
+        color: color(
+            BlendFactor::Constant,
+            BlendFactor::OneMinusConstant,
+            BlendOperation::Add,
+        ),
+        alpha: color(BlendFactor::One, BlendFactor::OneMinusConstant, BlendOperation::Add),
+    }
+}
 
 const PAINT_SHADER: &str = crate::wgpu::shaders::PAINT;
 
@@ -174,6 +216,9 @@ pub struct PipelineCache {
     layout: wgpu::PipelineLayout,
     samplers: [wgpu::Sampler; 2],
     pipelines: BTreeMap<(BlendMode, bool, bool), wgpu::RenderPipeline>,
+    constant_pipeline: Option<wgpu::RenderPipeline>,
+    glyph_over_pipeline: Option<wgpu::RenderPipeline>,
+    glyph_replace_pipeline: Option<wgpu::RenderPipeline>,
     bind_groups: BoundedGroupCache<(u64, FilterKind)>,
     param_groups: ParamGroupCache,
     scale_layout: wgpu::BindGroupLayout,
@@ -212,4 +257,18 @@ pub struct PipelineCache {
     anchor_transition_pipeline: Option<wgpu::RenderPipeline>,
     pub total_pipelines_created: u64,
     pub total_bind_groups_created: u64,
+}
+
+impl PipelineCache {
+    pub(crate) fn constant_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
+        self.constant_pipeline.as_ref()
+    }
+
+    pub(crate) fn glyph_over_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
+        self.glyph_over_pipeline.as_ref()
+    }
+
+    pub(crate) fn glyph_replace_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
+        self.glyph_replace_pipeline.as_ref()
+    }
 }

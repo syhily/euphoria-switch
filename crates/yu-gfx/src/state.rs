@@ -15,6 +15,7 @@ pub mod text;
 mod window;
 
 pub use core::GfxState;
+pub use core::SnapshotMeta;
 
 pub use cg::ScaleEdit;
 pub use cg::paint_flag;

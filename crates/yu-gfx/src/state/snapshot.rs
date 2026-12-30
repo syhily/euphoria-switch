@@ -18,15 +18,16 @@ impl GfxState {
         let mut current = id;
         let mut regions: Vec<CopyRegion> = Vec::new();
         for _ in 0..64 {
+            let meta = self.snapshot_meta.get(&current);
             let mut base = None;
             if let Some(surface) = self.frozen_surface(current) {
                 base = Some(surface.size());
-            } else if let Some(size) = self.snapshot_sizes.get(&current) {
-                base = Some(*size);
-            } else if let Some(file) = self.snapshot_files.get(&current)
+            } else if let Some(size) = meta.and_then(|meta| meta.size) {
+                base = Some(size);
+            } else if let Some(file) = meta.and_then(|meta| meta.file.as_ref())
                 && let Some(size) = self.asset_sizes.get(file.as_ref())
             {
-                let region = self.snapshot_regions.get(&current).copied().unwrap_or(CopyRegion::Full);
+                let region = meta.map_or(CopyRegion::Full, |meta| meta.region);
                 base = snapshot_region_display(*size, region).map(|(display, _)| display);
             }
             if let Some(mut size) = base {
@@ -35,9 +36,9 @@ impl GfxState {
                 }
                 return Some(size);
             }
-            let source = self.snapshot_sources.get(&current)?;
-            regions.push(self.snapshot_regions.get(&current).copied().unwrap_or(CopyRegion::Full));
-            current = *source;
+            let source = meta.and_then(|meta| meta.source)?;
+            regions.push(meta.map_or(CopyRegion::Full, |meta| meta.region));
+            current = source;
         }
         None
     }

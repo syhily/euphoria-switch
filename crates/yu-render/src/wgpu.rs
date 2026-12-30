@@ -150,6 +150,7 @@ pub struct WgpuRenderer {
     pub warm_uploads: std::collections::VecDeque<Vec<u8>>,
     last_phases: crate::core::RenderPhases,
     pub tuning: crate::core::RenderTuning,
+    screen_content: Option<plan::ScreenContent>,
 }
 
 fn frame_needs_cpu_backbuffer(frame: &yu_gfx::CompositorFrame) -> bool {

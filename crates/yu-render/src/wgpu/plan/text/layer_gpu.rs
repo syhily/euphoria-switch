@@ -5,9 +5,13 @@ use yu_gfx::TextDraw;
 use yu_gfx::TextLayoutFrame;
 
 use crate::core::TextComposer;
+use crate::core::TextPaintStats;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::Accum;
+use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::merge_text_stats;
+use crate::wgpu::pipelines::FilterKind;
+use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::text_gpu_identity;
 use crate::wgpu::surfaces::Content;
@@ -30,7 +34,11 @@ pub(super) struct GpuTextLayerInput<'a> {
     pub(super) surfaces: &'a mut LayerSurfaces,
     pub(super) text: &'a mut TextComposer,
     pub(super) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
-    pub(super) text_jobs: &'a mut Vec<crate::wgpu::text_gpu::TextGpuJob>,
+    pub(super) passes: &'a mut Vec<PlannedPass>,
+    pub(super) vertices: &'a mut Vec<crate::wgpu::textures::Vertex>,
+    pub(super) views: &'a mut rustc_hash::FxHashMap<u64, wgpu::TextureView>,
+    pub(super) textures_map: &'a mut rustc_hash::FxHashMap<u64, wgpu::Texture>,
+    pub(super) pipelines: &'a mut PipelineCache,
 }
 
 pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
@@ -50,80 +58,99 @@ pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
         surfaces,
         text,
         text_gpu,
-        text_jobs,
+        passes,
+        vertices,
+        views,
+        textures_map,
+        pipelines,
     } = input;
-    if let Some(gpu_text) = text_gpu.as_mut()
-        && !has_image_glyph
-        && layout.is_none()
-        && raw.is_identity()
-        && !draws.is_empty()
-    {
-        let mut placements: Vec<crate::core::GlyphPlacement> = Vec::new();
-        let mut collected = true;
-        let mut gpu_glyphs = 0u32;
-        let mut gpu_missing = 0usize;
-        for draw in draws {
-            match text.collect_glyphs_skipping_missing(draw) {
-                Ok((mut items, missing)) => {
-                    gpu_missing = gpu_missing.saturating_add(missing);
-                    let passes = draw.composite_passes().max(1) as usize;
-                    gpu_glyphs = gpu_glyphs.saturating_add((items.len() / passes) as u32);
-                    placements.append(&mut items);
-                }
-                Err(_reason) => {
-                    collected = false;
-                    break;
-                }
+    let Some(gpu_text) = text_gpu.as_mut() else {
+        return Some(());
+    };
+    if *has_image_glyph || (draws.is_empty() && layout.is_none()) {
+        return Some(());
+    }
+    let mut placements = Vec::new();
+    let mut missing = 0usize;
+    let mut glyphs = 0usize;
+    for draw in draws {
+        match text.collect_glyphs_skipping_missing(draw) {
+            Ok((mut items, skipped)) => {
+                missing += skipped;
+                let passes_per_glyph = draw.composite_passes().max(1) as usize;
+                glyphs += items.len() / passes_per_glyph;
+                placements.append(&mut items);
             }
-        }
-        if gpu_missing > 0 {
-            merge_text_stats(
-                acc,
-                crate::core::TextPaintStats {
-                    missing: gpu_missing,
-                    ..crate::core::TextPaintStats::default()
-                },
-            );
-        }
-        if collected && !placements.is_empty() {
-            let identity = text_gpu_identity(*revision, *signature, raw.hash, *base_key);
-            if let Some(target) = gpu_text.cached(id, identity) {
-                merge_text_stats(
-                    acc,
-                    crate::core::TextPaintStats {
-                        draws: draws.len(),
-                        glyphs: gpu_glyphs as usize,
-                        ..crate::core::TextPaintStats::default()
-                    },
-                );
-                let content = finish_content(surfaces, target, dims.0, dims.1, raw.display, Some(raw.bilinear));
-                surfaces.set_text_content(id, content.clone(), raw.clone());
-                surfaces.note_text_baked(id, *revision, *signature, raw.hash);
-                contents.insert(id.clone(), content);
-                return None;
-            }
-            match gpu_text.build(ctx, surfaces, id, identity, Rc::clone(&raw.tex), &placements) {
-                Ok((target, jobs)) => {
-                    merge_text_stats(
-                        acc,
-                        crate::core::TextPaintStats {
-                            draws: draws.len(),
-                            glyphs: gpu_glyphs as usize,
-                            ..crate::core::TextPaintStats::default()
-                        },
-                    );
-                    for job in jobs {
-                        text_jobs.push(job);
-                    }
-                    let content = finish_content(surfaces, target, dims.0, dims.1, raw.display, Some(raw.bilinear));
-                    surfaces.set_text_content(id, content.clone(), raw.clone());
-                    surfaces.note_text_baked(id, *revision, *signature, raw.hash);
-                    contents.insert(id.clone(), content);
-                    return None;
-                }
-                Err(_reason) => {}
-            }
+            Err(_reason) => return Some(()),
         }
     }
-    Some(())
+    if let Some(layout) = *layout {
+        match text.collect_layout_glyphs_skipping_missing(layout) {
+            Ok((mut items, skipped)) => {
+                missing += skipped;
+                glyphs += items.len();
+                placements.append(&mut items);
+            }
+            Err(_reason) => return Some(()),
+        }
+    }
+    merge_text_stats(
+        acc,
+        TextPaintStats {
+            draws: draws.len() + layout.map_or(0, |layout| layout.chars),
+            glyphs,
+            missing,
+            ..TextPaintStats::default()
+        },
+    );
+    placements.retain(|placement| {
+        let fits = i64::from(placement.x) + i64::from(placement.image.width) <= i64::from(dims.0)
+            && i64::from(placement.y) + i64::from(placement.image.height) <= i64::from(dims.1);
+        !placement.image.is_empty() && fits
+    });
+    if placements.is_empty() {
+        return Some(());
+    }
+    let identity = text_gpu_identity(*revision, *signature, raw.hash, *base_key);
+    let cached = gpu_text.cached(id, identity);
+    let target = match cached {
+        Some(target) => target,
+        None => {
+            let base_filter = if raw.is_identity() {
+                FilterKind::Point
+            } else if raw.bilinear {
+                FilterKind::Linear
+            } else {
+                FilterKind::Point
+            };
+            let built = gpu_text.build(
+                ctx,
+                pipelines,
+                surfaces,
+                crate::wgpu::text_gpu::TextLayerInput {
+                    layer: id,
+                    identity,
+                    base: Rc::clone(&raw.tex),
+                    base_uv: raw.uv,
+                    base_filter,
+                    width: dims.0,
+                    height: dims.1,
+                    placements: &placements,
+                    vertices,
+                },
+            );
+            let Ok((target, planned)) = built else {
+                return Some(());
+            };
+            passes.push(planned);
+            views.insert(target.id, target.view.clone());
+            textures_map.insert(target.id, target.texture.clone());
+            target
+        }
+    };
+    let content = finish_content(surfaces, target, dims.0, dims.1, raw.display, Some(raw.bilinear));
+    surfaces.set_text_content(id, content.clone(), raw.clone());
+    surfaces.note_text_baked(id, *revision, *signature, raw.hash);
+    contents.insert(id.clone(), content);
+    None
 }

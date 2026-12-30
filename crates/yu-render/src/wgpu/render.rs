@@ -95,9 +95,11 @@ impl WgpuRenderer {
             self.encode_passes(&frozen, &mut encoder)?;
             self.ctx.queue.submit(Some(encoder.finish()));
             for (id, tex) in prepared {
+                self.gpu_textures.bump(tex.id);
                 self.targets.set_snapshot(id, tex);
             }
         }
+        let mut pending_screen = None;
         let (plan, report, mut phases) = plan::plan(plan::PlanInput {
             ctx: &self.ctx,
             frame,
@@ -116,6 +118,11 @@ impl WgpuRenderer {
             text_gpu: &mut self.text_gpu,
             tuning: self.tuning,
             scratch: &mut self.plan_scratch,
+            screen_content: plan::ScreenContentInput {
+                previous: self.screen_content.as_ref(),
+                pending: &mut pending_screen,
+                reuse: self.tuning.screen_prefix_reuse,
+            },
         })?;
         if (!self.warm_uploads.is_empty() || self.warm_requests.len() > 0)
             && Self::warm_time_allowed(self.tuning.warm_upload_budget_us, started.elapsed())
@@ -131,9 +138,6 @@ impl WgpuRenderer {
         let mut encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("yu-backend-wgpu frame"),
         });
-        if let Some(text_gpu) = &self.text_gpu {
-            text_gpu.encode(&plan.text_jobs, &mut encoder);
-        }
         let encoded_draws = self.encode_passes(&plan, &mut encoder)?;
         let draw_calls = encoded_draws + u64::from(scale.is_some());
         self.total_draw_calls += draw_calls;
@@ -149,7 +153,11 @@ impl WgpuRenderer {
             self.gpu_textures.live_texture_ids(&mut self.live_tex_scratch);
             self.source_text_uploads.live_texture_ids(&mut self.live_tex_scratch);
             self.text_uploads.live_texture_ids(&mut self.live_tex_scratch);
+            if let Some(text_gpu) = &self.text_gpu {
+                text_gpu.live_texture_ids(&mut self.live_tex_scratch);
+            }
             self.pipelines.retain_textures(&self.live_tex_scratch);
+            self.gpu_textures.retain_versions(&self.live_tex_scratch);
         }
 
         let screen_width = frame.viewport.width;
@@ -178,7 +186,7 @@ impl WgpuRenderer {
             };
 
             let bytes = out.rgba.len() as u64;
-            (out, bytes)
+            (ensure_opaque_surface_alpha(out), bytes)
         };
         self.surfaces.after_submit(&self.ctx.queue);
 
@@ -229,7 +237,11 @@ impl WgpuRenderer {
                 Arc::clone(&screen_surface)
             }
         };
-        let surface = ensure_opaque_surface_alpha(surface);
+        let surface = if scale.is_some() {
+            ensure_opaque_surface_alpha(surface)
+        } else {
+            surface
+        };
         let screen_handle = if streaming {
             self.targets
                 .screen()
@@ -238,6 +250,7 @@ impl WgpuRenderer {
             None
         };
         self.backbuffer = Some(screen_surface);
+        self.screen_content = pending_screen;
         let total = started.elapsed();
         phases.timing.tail_us = (total.as_micros() as u64).saturating_sub(
             phases.timing.plan_us + phases.timing.encode_us + phases.timing.submit_us + phases.timing.readback_us,

@@ -180,6 +180,7 @@ unsafe extern "C" {
     pub fn dkImageLayoutInitialize(obj: *mut DkImageLayout, maker: *const DkImageLayoutMaker);
     pub fn dkMemBlockCreate(maker: *const DkMemBlockMaker) -> DkMemBlock;
     pub fn dkMemBlockDestroy(obj: DkMemBlock);
+    pub fn dkMemBlockFlushCpuCache(obj: DkMemBlock, offset: u32, size: u32) -> DkResult;
     pub fn dkMemBlockGetCpuAddr(obj: DkMemBlock) -> *mut c_void;
     pub fn dkMemBlockGetGpuAddr(obj: DkMemBlock) -> DkGpuAddr;
     pub fn dkQueueAcquireImage(obj: DkQueue, swapchain: DkSwapchain) -> ::core::ffi::c_int;

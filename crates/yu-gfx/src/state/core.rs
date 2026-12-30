@@ -39,6 +39,14 @@ use crate::table::ParamTable;
 use crate::text::TextLayoutFrame;
 use crate::text::TextStyle;
 
+pub struct SnapshotMeta {
+    pub(super) size: Option<SizeU32>,
+    pub(super) origin: (i64, i64),
+    pub(super) file: Option<std::sync::Arc<[u8]>>,
+    pub(super) source: Option<CopyId>,
+    pub(super) region: CopyRegion,
+}
+
 pub struct GfxState {
     pub(super) text_rasterizer: Option<TextRasterizer>,
     pub(super) glyph_loader: Option<GlyphLoader>,
@@ -129,11 +137,7 @@ pub struct GfxState {
     pub(super) pending_baked: std::cell::RefCell<BTreeMap<LayerId, (TextureRef, i16, u64)>>,
     pub baked_copies: std::cell::RefCell<BTreeSet<CopyId>>,
     pub(super) pending_copies: std::cell::RefCell<BTreeMap<CopyId, LayerId>>,
-    pub(super) snapshot_sizes: BTreeMap<CopyId, SizeU32>,
-    pub(super) snapshot_origins: BTreeMap<CopyId, (i64, i64)>,
-    pub(super) snapshot_files: BTreeMap<CopyId, std::sync::Arc<[u8]>>,
-    pub(super) snapshot_sources: BTreeMap<CopyId, CopyId>,
-    pub snapshot_regions: BTreeMap<CopyId, CopyRegion>,
+    pub snapshot_meta: BTreeMap<CopyId, SnapshotMeta>,
     pub(super) pointer: (i64, i64),
     pub preload_pending: BTreeSet<Vec<u8>>,
     pub(super) preloaded: BTreeSet<Vec<u8>>,

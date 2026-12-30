@@ -21,5 +21,5 @@ fn shader_program_collection_is_deterministic() {
         collect_program_stages(std::slice::from_ref(exact)).unwrap().len(),
         declared.len()
     );
-    assert_eq!(keys_a.len(), 28 + declared.len());
+    assert_eq!(keys_a.len(), 29 + declared.len());
 }

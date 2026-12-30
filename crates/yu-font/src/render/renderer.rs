@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use yu_diag::Diag;
@@ -18,6 +19,12 @@ use crate::code;
 use crate::image::GlyphImage;
 use crate::render::FALLBACK_MEMO_CAP;
 use crate::render::compose::compose_glyph;
+use crate::store::Claim;
+use crate::store::GlyphStore;
+
+type ShapeKey = (FaceId, char, u16, u16, bool, i16, crate::style::AaMode);
+
+const SHAPE_CACHE_MAX_ENTRIES: usize = 8192;
 
 pub struct FontRenderer {
     pub(super) source: FontSource,
@@ -25,6 +32,8 @@ pub struct FontRenderer {
     pub(super) cache: GlyphCache,
     pub(super) fallback: bool,
     pub(super) fallback_memo: std::collections::HashMap<(FaceId, char), Option<FaceId>>,
+    shapes: HashMap<ShapeKey, Arc<GlyphBitmap>>,
+    store: Option<Arc<GlyphStore>>,
 }
 
 impl FontRenderer {
@@ -36,6 +45,8 @@ impl FontRenderer {
             cache: GlyphCache::new(limits),
             fallback: false,
             fallback_memo: std::collections::HashMap::new(),
+            shapes: HashMap::new(),
+            store: None,
         }
     }
 
@@ -56,6 +67,10 @@ impl FontRenderer {
         self.fallback
     }
 
+    pub fn set_store(&mut self, store: Option<Arc<GlyphStore>>) {
+        self.store = store;
+    }
+
     #[must_use]
     pub fn source(&self) -> &FontSource {
         &self.source
@@ -63,24 +78,60 @@ impl FontRenderer {
 
     pub fn clear_cache(&mut self) {
         self.cache.clear();
+        self.shapes.clear();
+        if let Some(store) = &self.store {
+            store.clear();
+        }
+    }
+
+    #[must_use]
+    pub fn has_glyph(&self, key: &GlyphKey) -> bool {
+        self.cache.contains(key) || self.store.as_ref().is_some_and(|store| store.get(key).is_some())
     }
 
     pub fn render_glyph(&mut self, ch: char, style: &TextStyle, policy: StylePolicy) -> Result<Arc<GlyphImage>, Diag> {
         style.validate(policy)?;
         if style.gradation_scope == GradationScope::WholeRun {
             let base = self.rasterize_base(ch, style)?;
-            return Ok(Arc::new(compose_glyph(base, style, None)));
+            return Ok(Arc::new(compose_glyph(&base, style, None)));
         }
         let key = GlyphKey::from_style(ch, style);
         if let Some(hit) = self.cache.get(&key) {
             return Ok(hit);
         }
-        let base = self.rasterize_base(ch, style)?;
-        let image = Arc::new(compose_glyph(base, style, None));
-        Ok(self.cache.insert(key, image))
+        let Some(store) = self.store.clone() else {
+            let image = self.render_owned(ch, style)?;
+            return Ok(self.cache.insert(key, image));
+        };
+        match store.claim(&key) {
+            Claim::Ready(image) => Ok(self.cache.insert(key, image)),
+            Claim::Busy => match store.wait_busy(&key) {
+                Some(image) => Ok(self.cache.insert(key, image)),
+                None => {
+                    let image = self.render_owned(ch, style)?;
+                    store.complete(key, Arc::clone(&image));
+                    Ok(self.cache.insert(key, image))
+                }
+            },
+            Claim::Claimed => match self.render_owned(ch, style) {
+                Ok(image) => {
+                    store.complete(key, Arc::clone(&image));
+                    Ok(self.cache.insert(key, image))
+                }
+                Err(diag) => {
+                    store.abandon(&key);
+                    Err(diag)
+                }
+            },
+        }
     }
 
-    pub(super) fn rasterize_base(&mut self, ch: char, style: &TextStyle) -> Result<GlyphBitmap, Diag> {
+    fn render_owned(&mut self, ch: char, style: &TextStyle) -> Result<Arc<GlyphImage>, Diag> {
+        let base = self.rasterize_base(ch, style)?;
+        Ok(Arc::new(compose_glyph(&base, style, None)))
+    }
+
+    pub(super) fn rasterize_base(&mut self, ch: char, style: &TextStyle) -> Result<Arc<GlyphBitmap>, Diag> {
         let params = RasterParams {
             sx: style.sx,
             sy: style.sy,
@@ -88,17 +139,35 @@ impl FontRenderer {
             italic: style.italic,
             aa: style.aa,
         };
-        match self.rasterizer.rasterize(&self.source, style.face, ch, params) {
-            Ok(base) => Ok(base),
+        let shape = (
+            style.face,
+            ch,
+            params.sx,
+            params.sy,
+            params.bold,
+            params.italic.quantized(),
+            params.aa,
+        );
+        if let Some(hit) = self.shapes.get(&shape) {
+            return Ok(Arc::clone(hit));
+        }
+        let base = match self.rasterizer.rasterize(&self.source, style.face, ch, params) {
+            Ok(base) => base,
             Err(diag) if self.fallback && diag.code == code::font::GLYPH_MISSING => {
                 let Some(face) = self.fallback_face(style.face, ch) else {
                     return Err(diag);
                 };
 
-                self.rasterizer.rasterize(&self.source, face, ch, params)
+                self.rasterizer.rasterize(&self.source, face, ch, params)?
             }
-            Err(diag) => Err(diag),
+            Err(diag) => return Err(diag),
+        };
+        let base = Arc::new(base);
+        if self.shapes.len() >= SHAPE_CACHE_MAX_ENTRIES {
+            self.shapes.clear();
         }
+        self.shapes.insert(shape, Arc::clone(&base));
+        Ok(base)
     }
 
     pub(super) fn fallback_face(&mut self, primary: FaceId, ch: char) -> Option<FaceId> {

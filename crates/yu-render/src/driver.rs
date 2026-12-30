@@ -31,6 +31,14 @@ pub trait FrameRenderer {
         let _ = keys;
     }
 
+    fn prefetch_text(&mut self, texts: &[Vec<u8>], style: &yu_gfx::TextStyle) {
+        let _ = (texts, style);
+    }
+
+    fn prefetch_text_page(&mut self, bytes: &[u8], style: &yu_gfx::TextStyle) {
+        let _ = (bytes, style);
+    }
+
     fn set_host_fonts_only(&mut self, only: bool) {
         self.text_composer().set_host_fonts_only(only);
     }
@@ -122,6 +130,14 @@ impl FrameRenderer for WgpuRenderer {
 
     fn extend_warm_uploads(&mut self, keys: &[Vec<u8>]) {
         WgpuRenderer::extend_warm_uploads(self, keys);
+    }
+
+    fn prefetch_text(&mut self, texts: &[Vec<u8>], style: &yu_gfx::TextStyle) {
+        WgpuRenderer::prefetch_text(self, texts, style);
+    }
+
+    fn prefetch_text_page(&mut self, bytes: &[u8], style: &yu_gfx::TextStyle) {
+        WgpuRenderer::prefetch_text_page(self, bytes, style);
     }
 
     fn as_wgpu(&self) -> Option<&WgpuRenderer> {

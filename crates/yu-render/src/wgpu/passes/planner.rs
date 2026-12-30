@@ -45,6 +45,7 @@ pub(crate) struct Planner<'a> {
     pub(crate) dst_height: u32,
     pub(crate) counted: bool,
     pub(crate) exact_compute: bool,
+    pub(crate) raster_layers: bool,
 }
 
 impl Planner<'_> {
@@ -144,6 +145,7 @@ impl Planner<'_> {
                     alpha: sa,
                     kind: DrawKind::Quad,
                     uv: draw_uv,
+                    transition_mask: true,
                     exact_style: Some(crate::wgpu::passes::planner::draw::ExactLayerStyle {
                         layer_a: layer.alpha,
                         pixel_alpha: layer.alpha_aware,

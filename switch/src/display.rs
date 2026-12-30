@@ -3,6 +3,7 @@ use yu_engine::engine::Engine;
 use crate::display_flow::DisplayFlow;
 use crate::dk_present::window_size;
 use crate::horizon::InputDevices;
+use crate::viewport::Viewport;
 
 pub struct Display {
     input: InputDevices,
@@ -24,6 +25,10 @@ impl Display {
 
     pub(crate) fn cursor_overlay_position(&self) -> (f32, f32) {
         self.flow.cursor_overlay_position()
+    }
+
+    pub(crate) fn scene_viewport(&self, screen: (u32, u32)) -> Viewport {
+        self.flow.scene_viewport(screen)
     }
 
     pub(crate) fn quit_requested(&self) -> bool {

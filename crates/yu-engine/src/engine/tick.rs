@@ -9,6 +9,7 @@ use crate::CliResult;
 use crate::Failure;
 use crate::engine::Engine;
 use crate::engine::FrameReport;
+use crate::engine::RenderSink;
 use crate::engine::RenderedFrame;
 use crate::engine::SOUND_DIAG_CAP;
 use crate::engine::expire_input_pulses;
@@ -27,7 +28,7 @@ impl Engine {
         if let Some(vm) = self.vm.as_mut() {
             vm.set_live_clock(None);
         }
-        self.tick_inner(now_ms, 0)
+        self.tick_inner(now_ms, 0, RenderSink::Offscreen)
     }
 
     pub(crate) fn tick_logic_step(&mut self, now_ms: u32) -> CliResult<PumpOutcome> {
@@ -52,7 +53,12 @@ impl Engine {
         Ok(pump)
     }
 
-    pub(crate) fn tick_inner(&mut self, now_ms: u32, _audio_delta_ms: u32) -> CliResult<RenderedFrame> {
+    pub(crate) fn tick_inner(
+        &mut self,
+        now_ms: u32,
+        _audio_delta_ms: u32,
+        sink: RenderSink,
+    ) -> CliResult<RenderedFrame> {
         let tick_started = Instant::now();
         let pump = self.tick_logic_step(now_ms)?;
         self.drain_sound_diags();
@@ -66,7 +72,7 @@ impl Engine {
         self.sync_subtitles(u64::from(now_ms));
 
         let (frame, tick_ms, surface, report, rendered_now, render_ms, drawable) =
-            self.apply_text_and_render_frame(text_frame, skip_frame, tick_started)?;
+            self.apply_text_and_render_frame(text_frame, skip_frame, sink == RenderSink::Skip, tick_started)?;
         self.observe_capture(&frame, &surface);
 
         let out = FrameReport {
@@ -112,12 +118,19 @@ impl Engine {
             {
                 std::mem::swap(&mut self.prefetch_scripts, &mut self.prefetch_scripts_scratch);
                 self.last_prefetch_scan_frame = self.frame;
-                declarations = Some(vm.prefetch_declarations(self.opts.tuning.prefetch_window));
+                declarations = Some(vm.prefetch_scan(self.opts.tuning.prefetch_window));
             }
         }
-        if let Some(keys) = declarations.filter(|keys| !keys.is_empty()) {
-            self.renderer.prefetch_assets(&keys);
-            self.renderer.extend_warm_uploads(&keys);
+        if let Some(scan) = declarations {
+            if !scan.keys.is_empty() {
+                self.renderer.prefetch_assets(&scan.keys);
+                self.renderer.extend_warm_uploads(&scan.keys);
+            }
+            if !scan.texts.is_empty()
+                && let Some(style) = self.state.as_ref().map(|state| state.borrow().style.clone())
+            {
+                self.renderer.prefetch_text(&scan.texts, &style);
+            }
         }
     }
 

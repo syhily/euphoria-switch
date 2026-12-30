@@ -69,6 +69,7 @@ pub struct InputSnapshot {
     pub buttons: Vec<(u8, bool)>,
     pub axes: Vec<(u8, f32)>,
     pub touch: Option<(f32, f32)>,
+    pub touch2: Option<(f32, f32)>,
     pub quit: bool,
     pub suspended: bool,
 }
@@ -117,15 +118,18 @@ impl InputDevices {
                 buttons: Vec::new(),
                 axes: Vec::new(),
                 touch: None,
+                touch2: None,
                 quit,
                 suspended: true,
             };
         }
         let frame = self.pad.update();
+        let touch = self.touch.poll_sample();
         InputSnapshot {
             buttons: frame.buttons,
             axes: frame.axes,
-            touch: self.touch.poll(),
+            touch: touch.first,
+            touch2: touch.second,
             quit,
             suspended: false,
         }

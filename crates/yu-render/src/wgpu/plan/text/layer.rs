@@ -47,7 +47,10 @@ pub(super) struct TextLayerInput<'a> {
     pub(super) acc: &'a mut Accum,
     pub(super) targets: &'a TargetSet,
     pub(super) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
-    pub(super) text_jobs: &'a mut Vec<crate::wgpu::text_gpu::TextGpuJob>,
+    pub(super) passes: &'a mut Vec<crate::wgpu::passes::PlannedPass>,
+    pub(super) vertices: &'a mut Vec<crate::wgpu::textures::Vertex>,
+    pub(super) views: &'a mut rustc_hash::FxHashMap<u64, wgpu::TextureView>,
+    pub(super) textures_map: &'a mut rustc_hash::FxHashMap<u64, wgpu::Texture>,
     pub(super) draws_by_target: &'a HashMap<&'a LayerId, Vec<&'a yu_gfx::TextDraw>>,
     pub(super) ctx: &'a GpuContext,
 }
@@ -68,7 +71,10 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         acc,
         targets,
         text_gpu,
-        text_jobs,
+        passes,
+        vertices,
+        views,
+        textures_map,
         draws_by_target,
         ctx,
     } = input;
@@ -154,7 +160,11 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         surfaces,
         text,
         text_gpu,
-        text_jobs,
+        passes,
+        vertices,
+        views,
+        textures_map,
+        pipelines,
     }) else {
         return;
     };
@@ -277,6 +287,7 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
                     depth_or_array_layers: 1,
                 },
             );
+            gpu.bump(tex.id);
             (tex, Some(composed.hash))
         }
         _ => {

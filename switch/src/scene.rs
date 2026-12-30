@@ -13,10 +13,11 @@ use crate::cursor_baked;
 use crate::cursor_overlay::CursorGeometry;
 use crate::cursor_overlay::SWITCH_ARROW_BASE_HEIGHT;
 use crate::cursor_overlay::SWITCH_HAND_BASE_HEIGHT;
-use crate::cursor_overlay::overlay_viewport_subpixel;
+use crate::cursor_overlay::overlay_viewport_in;
 use crate::dk_present::CursorArgs;
 use crate::dk_present::CursorKind;
 use crate::dk_present::geometry::premultiply_rgba;
+use crate::viewport::Viewport;
 
 #[cfg(target_os = "horizon")]
 const LOG: &str = "sdmc:/switch/euphoria/gpu-scene.log";
@@ -84,6 +85,7 @@ pub struct ScenePresenter {
     arrow: Pointer,
     hand: Pointer,
     previous: Option<CursorArgs>,
+    previous_viewport: Option<Viewport>,
     visible: bool,
     dirty: bool,
     splash_checks: u32,
@@ -140,6 +142,7 @@ impl ScenePresenter {
             arrow,
             hand,
             previous: None,
+            previous_viewport: None,
             visible: false,
             dirty: true,
             splash_checks: 0,
@@ -165,6 +168,30 @@ impl ScenePresenter {
         rendered: bool,
         gate: &mut SplashGate,
     ) -> Result<bool, String> {
+        self.present_impl(renderer, cursor, output, None, rendered, gate)
+    }
+
+    pub fn present_in(
+        &mut self,
+        renderer: &WgpuRenderer,
+        cursor: Option<CursorArgs>,
+        output: (u32, u32),
+        viewport: Viewport,
+        rendered: bool,
+        gate: &mut SplashGate,
+    ) -> Result<bool, String> {
+        self.present_impl(renderer, cursor, output, Some(viewport), rendered, gate)
+    }
+
+    fn present_impl(
+        &mut self,
+        renderer: &WgpuRenderer,
+        cursor: Option<CursorArgs>,
+        output: (u32, u32),
+        scene: Option<Viewport>,
+        rendered: bool,
+        gate: &mut SplashGate,
+    ) -> Result<bool, String> {
         let Some(screen @ (_, width, height, texture)) = renderer.screen_target() else {
             return Ok(false);
         };
@@ -180,8 +207,9 @@ impl ScenePresenter {
             }
             self.dirty = true;
         }
+        let viewport = scene.unwrap_or_else(|| Viewport::new(output.0, output.1, width, height));
         self.window.resize(&self.ctx.device, output.0, output.1);
-        self.dirty |= rendered || cursor != self.previous;
+        self.dirty |= rendered || cursor != self.previous || Some(viewport) != self.previous_viewport;
         let overlay = cursor.map(|c| {
             let pointer = match c.kind {
                 CursorKind::Arrow => &self.arrow,
@@ -190,19 +218,21 @@ impl ScenePresenter {
             PresentOverlay {
                 pipeline: &self.pointer_pipeline,
                 bind_group: &pointer.group,
-                viewport: Some(overlay_viewport_subpixel(
+                viewport: Some(overlay_viewport_in(
                     pointer.geometry,
                     output,
+                    viewport,
                     (width, height),
                     (c.x, c.y),
                 )),
             }
         });
-        let written = self
-            .window
-            .present_with_overlay(&self.ctx, Some(screen), self.dirty, overlay)?;
+        let written =
+            self.window
+                .present_with_overlay_in(&self.ctx, Some(screen), self.dirty, overlay, viewport.to_rect())?;
         if written {
             self.previous = cursor;
+            self.previous_viewport = Some(viewport);
             self.dirty = false;
         }
         Ok(written)

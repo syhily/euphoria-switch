@@ -81,9 +81,9 @@ fn replacing_copy_keeps_readers_and_releases_unreferenced_metadata() {
     state.baked_copies.borrow_mut().insert(first);
     let next = copy(&mut state, &source, &dest);
     assert_eq!(state.copy_dest_counts[&dest], 1);
-    assert!(!state.snapshot_regions.contains_key(&first));
+    assert!(!state.snapshot_meta.contains_key(&first));
     assert!(!state.baked_copies.borrow().contains(&first));
-    assert!(state.snapshot_regions.contains_key(&next));
+    assert!(state.snapshot_meta.contains_key(&next));
     copy(&mut state, &dest, &other);
     copy(&mut state, &source, &dest);
     assert_eq!(state.copy_dest_counts[&dest], 2);
@@ -99,7 +99,7 @@ fn replacing_copy_keeps_readers_and_releases_unreferenced_metadata() {
     copy(&mut state, &source, &dest);
     assert_eq!(state.copy_dest_counts[&dest], 1);
     assert!(state.lookup_copy(stale).is_none());
-    assert!(!state.snapshot_regions.contains_key(&stale));
+    assert!(!state.snapshot_meta.contains_key(&stale));
     let _ = state.snapshot_readers();
 }
 

@@ -30,37 +30,38 @@ pub(super) fn decode_asset_unnormalized(bytes: &[u8], _tuning: RenderTuning) -> 
         let mut rgba = vec![0u8; (width * height * 4) as usize];
         let mut y = 0u32;
         for (index, frame) in ydg.frames.iter().enumerate() {
-            let piece = match frame.codec {
+            match frame.codec {
                 yu_format::image::ydg::YdgCodec::Qoi => {
-                    let image = yu_format::image::ydg::decode_qoi(frame.bytes, (ydg.width, frame.height))
-                        .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
-                    Texture {
-                        width: image.width,
-                        height: image.height,
-                        rgba: image.rgba,
-                    }
+                    let dst = &mut rgba[(y * width * 4) as usize..];
+                    yu_format::image::ydg::decode_qoi_into(
+                        frame.bytes,
+                        (ydg.width, frame.height),
+                        dst,
+                        (width * 4) as usize,
+                    )
+                    .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
                 }
 
                 yu_format::image::ydg::YdgCodec::WebP => {
-                    decode_with_image(frame.bytes).map_err(|e| format!("YDG frame {index} WebP: {e}"))?
+                    let piece = decode_with_image(frame.bytes).map_err(|e| format!("YDG frame {index} WebP: {e}"))?;
+                    if piece.width != width || piece.height != u32::from(frame.height) {
+                        return Err(format!(
+                            "YDG frame {index} size {}x{} disagrees with the frame table {}x{}",
+                            piece.width, piece.height, width, frame.height
+                        ));
+                    }
+                    let copy_h = piece.height.min(height.saturating_sub(y));
+                    if copy_h > 0 {
+                        let dst = &mut rgba[(y * width * 4) as usize..((y + copy_h) * width * 4) as usize];
+                        let src = &piece.rgba[..(copy_h * width * 4) as usize];
+                        dst.copy_from_slice(src);
+                    }
                 }
                 yu_format::image::ydg::YdgCodec::Other(code) => {
                     return Err(format!("YDG frame codec {code} has no decoder wired"));
                 }
-            };
-            if piece.width != width || piece.height != u32::from(frame.height) {
-                return Err(format!(
-                    "YDG frame {index} size {}x{} disagrees with the frame table {}x{}",
-                    piece.width, piece.height, width, frame.height
-                ));
             }
-            let copy_h = piece.height.min(height.saturating_sub(y));
-            if copy_h > 0 {
-                let dst = &mut rgba[(y * width * 4) as usize..((y + copy_h) * width * 4) as usize];
-                let src = &piece.rgba[..(copy_h * width * 4) as usize];
-                dst.copy_from_slice(src);
-            }
-            y += piece.height;
+            y += u32::from(frame.height);
         }
         return Ok(Texture { width, height, rgba });
     }

@@ -57,13 +57,17 @@ impl GlyphKeyCache {
     }
 }
 
-const ATLAS_PAGE: u32 = 1024;
+pub(crate) const ATLAS_PAGE: u32 = 1024;
+#[cfg(target_os = "horizon")]
+const ATLAS_BUDGET_BYTES: usize = 64 * 1024 * 1024;
+#[cfg(not(target_os = "horizon"))]
 const ATLAS_BUDGET_BYTES: usize = 32 * 1024 * 1024;
 const ATLAS_IDLE_FRAMES: u64 = 120;
 
 pub(super) struct AtlasPage {
+    pub id: u64,
+    pub view: wgpu::TextureView,
     texture: wgpu::Texture,
-    pub(super) view: wgpu::TextureView,
     x: u32,
     y: u32,
     row_h: u32,
@@ -80,9 +84,19 @@ struct AtlasEntry {
 }
 
 pub(super) struct GlyphAtlas {
-    pub(super) pages: Vec<AtlasPage>,
+    pub pages: Vec<AtlasPage>,
     entries: BTreeMap<GlyphAtlasKey, AtlasEntry>,
     generation: u64,
+    pub retired_pages: Vec<u64>,
+}
+
+pub(super) struct AtlasGlyph {
+    pub page_id: u64,
+    pub view: wgpu::TextureView,
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
 }
 
 impl GlyphAtlas {
@@ -91,6 +105,7 @@ impl GlyphAtlas {
             pages: Vec::new(),
             entries: BTreeMap::new(),
             generation: 0,
+            retired_pages: Vec::new(),
         }
     }
 
@@ -126,7 +141,8 @@ impl GlyphAtlas {
     }
 
     fn evict_page(&mut self, index: usize) {
-        self.pages.remove(index);
+        let page = self.pages.remove(index);
+        self.retired_pages.push(page.id);
         self.entries.retain(|_, entry| entry.page != index);
         for entry in self.entries.values_mut() {
             if entry.page > index {
@@ -140,7 +156,7 @@ impl GlyphAtlas {
         ctx: &GpuContext,
         key: GlyphAtlasKey,
         image: &yu_font::GlyphImage,
-    ) -> Result<(usize, u32, u32, u32, u32), Diag> {
+    ) -> Result<AtlasGlyph, Diag> {
         debug_assert_eq!(
             (key.width, key.height),
             (image.width, image.height),
@@ -148,7 +164,7 @@ impl GlyphAtlas {
         );
         if let Some(entry) = self.entries.get(&key) {
             self.pages[entry.page].generation = self.generation;
-            return Ok((entry.page, entry.x, entry.y, entry.width, entry.height));
+            return Ok(self.glyph(entry));
         }
         let (width, height) = (image.width, image.height);
         if width == 0 || height == 0 {
@@ -179,17 +195,31 @@ impl GlyphAtlas {
             },
         );
         page.generation = self.generation;
-        self.entries.insert(
-            key,
-            AtlasEntry {
-                page: page_index,
-                x,
-                y,
-                width,
-                height,
-            },
-        );
-        Ok((page_index, x, y, width, height))
+        let entry = AtlasEntry {
+            page: page_index,
+            x,
+            y,
+            width,
+            height,
+        };
+        self.entries.insert(key, entry);
+        Ok(self.glyph(&entry))
+    }
+
+    fn glyph(&self, entry: &AtlasEntry) -> AtlasGlyph {
+        let page = &self.pages[entry.page];
+        AtlasGlyph {
+            page_id: page.id,
+            view: page.view.clone(),
+            x: entry.x,
+            y: entry.y,
+            width: entry.width,
+            height: entry.height,
+        }
+    }
+
+    pub(super) fn live_texture_ids(&self, out: &mut std::collections::BTreeSet<u64>) {
+        out.extend(self.pages.iter().map(|page| page.id));
     }
 
     fn allocate(&mut self, ctx: &GpuContext, width: u32, height: u32) -> Result<(usize, u32, u32), Diag> {
@@ -234,15 +264,16 @@ impl GlyphAtlas {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Uint,
+            format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let index = self.pages.len();
         self.pages.push(AtlasPage {
-            texture,
+            id: crate::wgpu::textures::allocate_texture_id(),
             view,
+            texture,
             x: width,
             y: 0,
             row_h: height,

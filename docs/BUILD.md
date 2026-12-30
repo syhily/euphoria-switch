@@ -99,10 +99,25 @@ cargo registry cache in `target/cargo-home`.
 
 Switch always uses `WgpuRenderer` with the deko3d HAL (`switch/src/deko3d.rs`); there are no Cargo features or
 renderer variants on the Switch package. Desktop (macOS Metal / Windows DX12) and Switch share the scene
-planner, exact compute kernels, snapshots and `WindowPresenter`. Switch rasterizes text on the CPU and
-uploads it for composition, then composites the cursor with premultiplied alpha directly from the GPU screen
-target (normal frames do no CPU readback). `switch/build.rs` embeds the `shader-dksh` pack from `YU_DKSH_DIR`;
-`build-switch.sh` generates it with devkitPro `uam` into `target/switch-gpu-shaders` before the Horizon build.
+planner, exact compute kernels, snapshots and `WindowPresenter`. Switch enables five `RenderTuning` switches that
+desktops leave off (`yu_host::create_engine_configured`): `raster_simple_layers` draws Normal-blend layers without
+a mask transition through hardware blending (a constant-colour blend reproduces the CPU alpha formula; the alpha
+channel under alpha-aware layers is not compared), `exact_carry_relaxed` runs the per-pixel exact kernel instead of
+the carry scan for unmasked draws, `screen_prefix_reuse` keeps the persistent screen target and redraws only the
+layers after the first changed draw (`Load` instead of `Clear`; frames that read the screen are fully redrawn), and
+`text_gpu` renders text through the glyph atlas (`text_gpu.rs`: glyphs are rasterized on the CPU, uploaded to
+1024² `Rgba8Unorm` atlas pages and drawn as hardware-blended quads into a per-layer target; empty glyphs and glyphs
+crossing the layer edge are skipped like the CPU painter, and glyphs over translucent destination pixels differ
+from the CPU `over` by a few RGB steps). `glyph_prefetch_workers` (2 on Switch) moves that first rasterization off
+the main thread: `yu_font::GlyphPrefetch` workers own their own FreeType faces and publish into a shared
+`yu_font::GlyphStore`; the engine submits the whole pending page (`prefetch_text_page`) as soon as a text page starts
+and every constant `_`/`WORD` string in the VM prefetch window (`Vm::prefetch_scan`, including translated `WORD`
+text) when the window refreshes, so typewriter reveals find their glyphs ready and a skip-mode page is rasterized by
+the workers while the main thread claims the remainder and waits. Rasterized coverage is cached per glyph shape
+(face, char, size, bold, italic, antialias), so colour and gradient variants never rerun FreeType. The cursor is
+composited with premultiplied alpha directly from the GPU screen target (normal frames do no CPU readback).
+`switch/build.rs` embeds the `shader-dksh` pack from `YU_DKSH_DIR`; `build-switch.sh` generates it with devkitPro
+`uam` into `target/switch-gpu-shaders` before the Horizon build.
 
 ```bash
 EUPHORIA_BUNDLE_GAME=0 bash tools/build/build-switch.sh
@@ -116,11 +131,19 @@ through `WindowPresenter::present_with_overlay`, scaling the game viewport into 
 
 An optional built-in self-check verifies `WgpuRenderer` through the HAL on device: create an empty
 `sdmc:/switch/euphoria/gpu-check` file before launching. The six reference scenes (`copy`, `lookup`, `mask`,
-`mask-carry`, `alpha-carry`, `screen`) run through `WgpuRenderer` and their screen target readbacks are compared
-byte-for-byte with the CPU reference. Check `sdmc:/switch/euphoria/gpu-scene.log` for `PASS wgpu scene vectors`,
-`engine ready: wgpu exact` and `first game frame submitted`, then remove `gpu-check`. On failure the log records
-`FAIL ...` (or the last vector reached) and deko3d debug messages; collect it with
+`mask-carry`, `alpha-carry`, `screen`) run through `WgpuRenderer` with the Switch tuning and their screen target
+readbacks are compared with the CPU reference: masked draws and non-Normal blend modes must match byte-for-byte,
+the other vectors may differ by at most two rounding steps per channel (the alpha channel under alpha-aware layers
+is skipped). Check `sdmc:/switch/euphoria/gpu-scene.log` for `PASS wgpu scene vectors`, the per-vector
+`max channel delta` lines, `engine ready: wgpu exact` and `first game frame submitted`, then remove `gpu-check`.
+On failure the log records `FAIL ...` (or the last vector reached) and deko3d debug messages; collect it with
 `sdmc:/switch/euphoria/error.txt`.
+
+The deko3d HAL orders compute with `DkBarrier_Primitives` after every dispatch and at compute pass boundaries
+(`DkBarrier_Full` stays at compute pass entry and before CPU-visible copies), recycles retired command buffers with
+their attached 256 KiB blocks after their fence completes, and maps CPU-written buffers from `CpuCached` memory
+that is flushed through `dkMemBlockFlushCpuCache`; buffers the CPU reads stay `CpuUncached` because deko3d exposes
+no CPU cache invalidate.
 
 To audit shaders separately on a machine with `uam` available:
 

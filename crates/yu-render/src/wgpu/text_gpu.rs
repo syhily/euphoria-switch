@@ -6,31 +6,33 @@ use std::rc::Rc;
 use atlas::GlyphAtlas;
 pub use atlas::GlyphKeyCache;
 use yu_diag::Diag;
+use yu_gfx::BlendMode;
 use yu_gfx::LayerId;
 
 use crate::core::report::code_diag;
 use crate::wgpu::device::GpuContext;
+use crate::wgpu::passes::Draw;
+use crate::wgpu::passes::DrawKind;
+use crate::wgpu::passes::PlannedPass;
+use crate::wgpu::passes::PlannedTarget;
+use crate::wgpu::passes::QuadRectF;
+use crate::wgpu::passes::push_quad_uv;
+use crate::wgpu::pipelines::FilterKind;
+use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::textures::Vertex;
 
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-struct GpuDraw {
-    x: i32,
-    y: i32,
-    w: u32,
-    h: u32,
-    ax: u32,
-    ay: u32,
-    blend: u32,
-    pad: u32,
-}
-
-pub(crate) struct TextGpuJob {
+pub(crate) struct TextLayerInput<'a> {
+    pub layer: &'a LayerId,
+    pub identity: u64,
     pub base: Rc<TexRef>,
-    pub target: Rc<TexRef>,
-    bind_group: wgpu::BindGroup,
-    pub copy_base: bool,
+    pub base_uv: [f32; 4],
+    pub base_filter: FilterKind,
+    pub width: u32,
+    pub height: u32,
+    pub placements: &'a [crate::core::GlyphPlacement],
+    pub vertices: &'a mut Vec<Vertex>,
 }
 
 struct Entry {
@@ -40,67 +42,30 @@ struct Entry {
     last_use: u64,
 }
 
-struct TextJobSlot {
-    draw_buf: wgpu::Buffer,
-    draw_cap: u64,
-    count_buf: wgpu::Buffer,
-    bind_key: Option<(u64, usize)>,
-    bind_group: Option<wgpu::BindGroup>,
-}
-
 pub(crate) struct TextGpuRenderer {
-    pipeline: wgpu::ComputePipeline,
-    layout: wgpu::BindGroupLayout,
     cache: BTreeMap<LayerId, Entry>,
     atlas: GlyphAtlas,
-    job_slots: Vec<TextJobSlot>,
-    next_slot: usize,
     clock: u64,
 }
 
 pub(super) const TEXT_GPU_BUDGET_BYTES: usize = 128 * 1024 * 1024;
 pub(super) const TEXT_GPU_MAX_ENTRIES: usize = 32;
+const GLYPH_VERTEX_BYTES: usize = 6 * 20;
 
 impl TextGpuRenderer {
-    pub(crate) fn new(ctx: &GpuContext) -> Result<Self, Diag> {
-        let shader = ctx.create_shader_module("yu-backend-wgpu text glyph", include_str!("shaders/text_glyph.wgsl"));
-        let layout = crate::wgpu::layout_entries::create_layout(
-            &ctx.device,
-            "yu-backend-wgpu text glyph layout",
-            &crate::wgpu::layout_entries::text_glyph_entries(),
-        );
-        let pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("yu-backend-wgpu text glyph pipeline layout"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let pipeline = ctx
-            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some("yu-backend-wgpu text glyph pipeline"),
-                layout: Some(&pipeline_layout),
-                module: &shader,
-                entry_point: Some("main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                cache: None,
-            })
-            .map_err(|error| {
-                Diag::recoverable(crate::wgpu::device::code::TARGET, yu_diag::Boundary::Platform)
-                    .with_detail(format!("GPU text pipeline creation failed: {error}"))
-            })?;
-        Ok(Self {
-            pipeline,
-            layout,
+    pub(crate) fn new() -> Self {
+        Self {
             cache: BTreeMap::new(),
             atlas: GlyphAtlas::new(),
-            job_slots: Vec::new(),
-            next_slot: 0,
             clock: 0,
-        })
+        }
     }
 
-    pub(crate) fn begin_frame(&mut self) {
+    pub(crate) fn begin_frame(&mut self, pipelines: &mut PipelineCache) {
         self.atlas.begin_frame();
-        self.next_slot = 0;
+        for id in self.atlas.retired_pages.drain(..) {
+            pipelines.forget_texture(id);
+        }
     }
 
     pub(crate) fn cached(&mut self, layer: &LayerId, identity: u64) -> Option<Rc<TexRef>> {
@@ -115,26 +80,35 @@ impl TextGpuRenderer {
 
     pub(crate) fn clear(&mut self) {
         self.cache.clear();
-        self.job_slots.clear();
-        self.next_slot = 0;
         self.atlas = GlyphAtlas::new();
+    }
+
+    pub(crate) fn live_texture_ids(&self, out: &mut std::collections::BTreeSet<u64>) {
+        self.atlas.live_texture_ids(out);
     }
 
     pub(crate) fn build(
         &mut self,
         ctx: &GpuContext,
+        pipelines: &mut PipelineCache,
         surfaces: &mut LayerSurfaces,
-        layer: &LayerId,
-        identity: u64,
-        base: Rc<TexRef>,
-        placements: &[crate::core::GlyphPlacement],
-    ) -> Result<(Rc<TexRef>, Vec<TextGpuJob>), Diag> {
-        if placements.is_empty() {
+        input: TextLayerInput<'_>,
+    ) -> Result<(Rc<TexRef>, PlannedPass), Diag> {
+        let TextLayerInput {
+            layer,
+            identity,
+            base,
+            base_uv,
+            base_filter,
+            width,
+            height,
+            placements,
+            vertices,
+        } = input;
+        if width == 0 || height == 0 || placements.is_empty() {
             return Err(code_diag("text.gpu.no_glyphs"));
         }
-        let width = base.width;
-        let height = base.height;
-
+        pipelines.ensure_glyph_pipelines(ctx)?;
         let reused = self
             .cache
             .get(layer)
@@ -145,104 +119,77 @@ impl TextGpuRenderer {
             None => surfaces.acquire(ctx, width, height, "text_gpu")?,
         };
 
-        let mut by_page: BTreeMap<usize, Vec<GpuDraw>> = BTreeMap::new();
+        let mut planned = PlannedPass {
+            target: Some(PlannedTarget::Surface(target.id)),
+            clear: wgpu::Color::TRANSPARENT,
+            first_vertex: vertices.len() as u32,
+            load: false,
+            ..PlannedPass::default()
+        };
+        pipelines.ensure_bind_group(ctx, base.id, &base.view, base_filter)?;
+        push_quad_uv(
+            vertices,
+            width,
+            height,
+            QuadRectF {
+                x: 0.0,
+                y: 0.0,
+                width: f64::from(width),
+                height: f64::from(height),
+                alpha: 1.0,
+            },
+            base_uv,
+        );
+        planned.draws.push(Draw {
+            blend: BlendMode::Normal,
+            pixel_alpha: true,
+            constant_blend: false,
+            alpha: 1.0,
+            texture_id: base.id,
+            filter: base_filter,
+            kind: DrawKind::Glyph { over: false },
+            exact: None,
+            sig: None,
+        });
+
+        let page = atlas::ATLAS_PAGE as f32;
         let mut glyph_keys = GlyphKeyCache::with_capacity(placements.len());
         for placement in placements {
             let key = glyph_keys.key_for(&placement.image);
-            let (page, ax, ay, glyph_w, glyph_h) = self.atlas.ensure(ctx, key, &placement.image)?;
-            by_page.entry(page).or_default().push(GpuDraw {
-                x: placement.x,
-                y: placement.y,
-                w: glyph_w,
-                h: glyph_h,
-                ax,
-                ay,
-                blend: u32::from(placement.blend),
-                pad: 0,
+            let glyph = self.atlas.ensure(ctx, key, &placement.image)?;
+            pipelines.ensure_bind_group(ctx, glyph.page_id, &glyph.view, FilterKind::Point)?;
+            push_quad_uv(
+                vertices,
+                width,
+                height,
+                QuadRectF {
+                    x: f64::from(placement.x),
+                    y: f64::from(placement.y),
+                    width: f64::from(glyph.width),
+                    height: f64::from(glyph.height),
+                    alpha: 1.0,
+                },
+                [
+                    glyph.x as f32 / page,
+                    glyph.y as f32 / page,
+                    (glyph.x + glyph.width) as f32 / page,
+                    (glyph.y + glyph.height) as f32 / page,
+                ],
+            );
+            planned.draws.push(Draw {
+                blend: BlendMode::Normal,
+                pixel_alpha: true,
+                constant_blend: false,
+                alpha: 1.0,
+                texture_id: glyph.page_id,
+                filter: FilterKind::Point,
+                kind: DrawKind::Glyph { over: placement.blend },
+                exact: None,
+                sig: None,
             });
         }
-        let mut jobs = Vec::with_capacity(by_page.len());
-        let mut copy_base = true;
-        let mut draw_bytes_total = 0usize;
-        for (page, draws) in by_page {
-            let draw_bytes = (draws.len() * std::mem::size_of::<GpuDraw>()).max(4) as u64;
-            draw_bytes_total += draw_bytes as usize;
-            let slot_idx = self.next_slot;
-            self.next_slot += 1;
-            if slot_idx == self.job_slots.len() {
-                let draw_cap = draw_bytes.next_power_of_two().max(4096);
-                let draw_buf = ctx.device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("yu-backend-wgpu text draws"),
-                    size: draw_cap,
-                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                });
-                let count_buf = ctx.device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("yu-backend-wgpu text draw count"),
-                    size: 4,
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                });
-                self.job_slots.push(TextJobSlot {
-                    draw_buf,
-                    draw_cap,
-                    count_buf,
-                    bind_key: None,
-                    bind_group: None,
-                });
-            }
-            let slot = &mut self.job_slots[slot_idx];
-            if draw_bytes > slot.draw_cap {
-                let draw_cap = draw_bytes.next_power_of_two();
-                slot.draw_buf = ctx.device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("yu-backend-wgpu text draws"),
-                    size: draw_cap,
-                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                });
-                slot.draw_cap = draw_cap;
-                slot.bind_key = None;
-                slot.bind_group = None;
-            }
-            ctx.queue.write_buffer(&slot.draw_buf, 0, bytemuck::cast_slice(&draws));
-            let draw_count = draws.len() as u32;
-            ctx.queue.write_buffer(&slot.count_buf, 0, &draw_count.to_le_bytes());
-            let bind_key = (target.id, page);
-            if slot.bind_key != Some(bind_key) || slot.bind_group.is_none() {
-                slot.bind_group = Some(ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("yu-backend-wgpu text glyph bind group"),
-                    layout: &self.layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::TextureView(&target.view),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::TextureView(&self.atlas.pages[page].view),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: slot.draw_buf.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 3,
-                            resource: slot.count_buf.as_entire_binding(),
-                        },
-                    ],
-                }));
-                slot.bind_key = Some(bind_key);
-            }
-            let bind_group = slot.bind_group.as_ref().expect("bind group created above").clone();
-            jobs.push(TextGpuJob {
-                base: Rc::clone(&base),
-                target: Rc::clone(&target),
-                bind_group,
-                copy_base,
-            });
-            copy_base = false;
-        }
-        let bytes = (width as usize) * (height as usize) * 4 + draw_bytes_total;
+
+        let bytes = (width as usize) * (height as usize) * 4 + placements.len() * GLYPH_VERTEX_BYTES;
         self.clock += 1;
         self.cache.insert(
             layer.clone(),
@@ -254,7 +201,7 @@ impl TextGpuRenderer {
             },
         );
         self.evict();
-        Ok((target, jobs))
+        Ok((target, planned))
     }
 
     fn evict(&mut self) {
@@ -269,50 +216,7 @@ impl TextGpuRenderer {
             let Some(victim) = victim else {
                 break;
             };
-            if let Some(removed) = self.cache.remove(&victim) {
-                let target_id = removed.target.id;
-                for slot in &mut self.job_slots {
-                    if slot.bind_key.is_some_and(|(id, _)| id == target_id) {
-                        slot.bind_key = None;
-                        slot.bind_group = None;
-                    }
-                }
-            }
-        }
-    }
-
-    pub(crate) fn encode(&self, jobs: &[TextGpuJob], encoder: &mut wgpu::CommandEncoder) {
-        for job in jobs {
-            if job.copy_base && job.base.id != job.target.id {
-                encoder.copy_texture_to_texture(
-                    wgpu::TexelCopyTextureInfo {
-                        texture: &job.base.texture,
-                        mip_level: 0,
-                        origin: wgpu::Origin3d::ZERO,
-                        aspect: wgpu::TextureAspect::All,
-                    },
-                    wgpu::TexelCopyTextureInfo {
-                        texture: &job.target.texture,
-                        mip_level: 0,
-                        origin: wgpu::Origin3d::ZERO,
-                        aspect: wgpu::TextureAspect::All,
-                    },
-                    wgpu::Extent3d {
-                        width: job.base.width,
-                        height: job.base.height,
-                        depth_or_array_layers: 1,
-                    },
-                );
-            }
-        }
-        for job in jobs {
-            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                label: Some("yu-backend-wgpu text glyph pass"),
-                timestamp_writes: None,
-            });
-            pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &job.bind_group, &[]);
-            pass.dispatch_workgroups(1, 1, 1);
+            self.cache.remove(&victim);
         }
     }
 }

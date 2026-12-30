@@ -59,11 +59,7 @@ impl GfxState {
 
     pub(crate) fn release_copy_metadata(&mut self, copy_id: CopyId) {
         self.baked_copies.borrow_mut().remove(&copy_id);
-        self.snapshot_sizes.remove(&copy_id);
-        self.snapshot_origins.remove(&copy_id);
-        self.snapshot_regions.remove(&copy_id);
-        self.snapshot_files.remove(&copy_id);
-        self.snapshot_sources.remove(&copy_id);
+        self.snapshot_meta.remove(&copy_id);
     }
 
     pub(crate) fn freeze_glyph_input(
@@ -142,9 +138,10 @@ impl GfxState {
         let (asset, snapshot_cell, snapshot_size) = match self.nodes.get(source).map(|n| &n.layer.texture) {
             Some(TextureRef::Asset(key)) => (std::sync::Arc::clone(key), None, None),
             Some(TextureRef::Snapshot(parent)) if region.is_none() => {
-                let key = std::sync::Arc::clone(self.snapshot_files.get(parent)?);
+                let meta = self.snapshot_meta.get(parent)?;
+                let key = std::sync::Arc::clone(meta.file.as_ref()?);
                 let size = self.snapshot_display_size(*parent)?;
-                let (ox, oy) = self.snapshot_origins.get(parent).copied().unwrap_or((0, 0));
+                let (ox, oy) = meta.origin;
                 if ox < 0 || oy < 0 || size.width == 0 || size.height == 0 {
                     return None;
                 }

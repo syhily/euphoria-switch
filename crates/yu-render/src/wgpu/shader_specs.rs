@@ -6,7 +6,6 @@ use crate::wgpu::layout_entries;
 use crate::wgpu::pipelines::QUAD_SRC_MODES;
 
 const PRESENT_WGSL: &str = include_str!("shaders/present.wgsl");
-const TEXT_GLYPH_WGSL: &str = include_str!("shaders/text_glyph.wgsl");
 
 pub struct StageProgram {
     pub stage: naga::ShaderStage,
@@ -144,16 +143,6 @@ pub fn pipeline_programs() -> Vec<PipelineProgram> {
                 constants: PipelineConstants::new(),
             })
             .collect(),
-    });
-    programs.push(PipelineProgram {
-        name: "text glyph",
-        wgsl: TEXT_GLYPH_WGSL,
-        groups: vec![layout_entries::text_glyph_entries()],
-        stages: vec![StageProgram {
-            stage: naga::ShaderStage::Compute,
-            entry_point: "main",
-            constants: PipelineConstants::new(),
-        }],
     });
     programs
 }

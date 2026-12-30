@@ -132,6 +132,7 @@ pub use externs::dkImageLayoutGetSize;
 pub use externs::dkImageLayoutInitialize;
 pub use externs::dkMemBlockCreate;
 pub use externs::dkMemBlockDestroy;
+pub use externs::dkMemBlockFlushCpuCache;
 pub use externs::dkMemBlockGetCpuAddr;
 pub use externs::dkMemBlockGetGpuAddr;
 pub use externs::dkQueueAcquireImage;

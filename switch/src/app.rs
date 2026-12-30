@@ -9,6 +9,8 @@ use crate::SWITCH_DATA_ROOT;
 use crate::SWITCH_LEGACY_SAVE_ROOT;
 use crate::SWITCH_ROMFS_DATA_ROOT;
 use crate::SWITCH_SAVE_ROOT;
+use crate::app_flow::FramePacer;
+use crate::app_flow::HOST_FPS;
 use crate::app_flow::LoopAction;
 use crate::app_flow::SplashGate;
 use crate::audio::Audio;
@@ -110,8 +112,9 @@ pub fn run() -> Result<(), String> {
     let started = Instant::now();
     let mut emergency_escape = EmergencyEscape::new();
     let mut visibility = PointerVisibility::new(display.cursor_position());
+    let mut pacer = FramePacer::default();
     while !display.quit_requested() && !engine.lifecycle().is_terminal() {
-        let tick_start = Instant::now();
+        let frame_started = Instant::now();
         crate::dialogs::handle_engine_dialogs_with(&mut engine, &mut crate::dialogs::SwitchKeyboard);
         display.poll_events(&mut engine);
         emergency_escape.sync(&mut engine);
@@ -121,6 +124,7 @@ pub fn run() -> Result<(), String> {
                 break;
             }
             LoopAction::Sleep(duration) => {
+                pacer.clear_pending();
                 presenter.resume();
                 std::thread::sleep(duration);
                 continue;
@@ -128,39 +132,54 @@ pub fn run() -> Result<(), String> {
             LoopAction::Tick => {}
         }
 
-        let frame_out = engine.tick_realtime().map_err(|error| error.to_string())?;
+        let skip_present = pacer.take_skip();
+        let rendered = if skip_present {
+            engine.tick_realtime_skip_render().map_err(|error| error.to_string())?;
+            false
+        } else {
+            engine
+                .tick_realtime()
+                .map_err(|error| error.to_string())?
+                .report
+                .rendered
+        };
         emergency_escape.sync(&mut engine);
         display.follow_engine_cursor(engine.cursor());
-        let cursor = display.cursor_position();
-        let overlay_cursor = display.cursor_overlay_position();
-        let visible = visibility.visible(
-            engine.input_settings(),
-            cursor,
-            |code| engine.input_counter(i64::from(code)).unwrap_or(0),
-            started.elapsed().as_millis() as u64,
-        );
-        let hand = yu_host::cursor::pointer_hand(engine.input_settings(), engine.last_frame(), cursor);
-        let overlay = visible.then_some(CursorArgs {
-            kind: if hand { CursorKind::Hand } else { CursorKind::Arrow },
-            x: overlay_cursor.0,
-            y: overlay_cursor.1,
-        });
-        let presented_now = presenter.present(
-            engine.wgpu_renderer().ok_or("Switch GPU renderer missing")?,
-            overlay,
-            crate::dk_present::window_size(),
-            frame_out.report.rendered,
-            &mut splash_gate,
-        )?;
+        let output = crate::dk_present::window_size();
+        let presented_now = if skip_present {
+            false
+        } else {
+            let cursor = display.cursor_position();
+            let overlay_cursor = display.cursor_overlay_position();
+            let visible = visibility.visible(
+                engine.input_settings(),
+                cursor,
+                |code| engine.input_counter(i64::from(code)).unwrap_or(0),
+                started.elapsed().as_millis() as u64,
+            );
+            let hand = yu_host::cursor::pointer_hand(engine.input_settings(), engine.last_frame(), cursor);
+            let overlay = visible.then_some(CursorArgs {
+                kind: if hand { CursorKind::Hand } else { CursorKind::Arrow },
+                x: overlay_cursor.0,
+                y: overlay_cursor.1,
+            });
+            presenter.present_in(
+                engine.wgpu_renderer().ok_or("Switch GPU renderer missing")?,
+                overlay,
+                output,
+                display.scene_viewport(output),
+                rendered,
+                &mut splash_gate,
+            )?
+        };
         if presented_now && first_present {
             first_present = false;
             crate::scene::checkpoint("first game frame submitted");
         }
-        if !presented_now {
-            let delay = crate::app_flow::next_frame_delay(tick_start.elapsed(), crate::app_flow::FRAME_INTERVAL);
-            if !delay.is_zero() {
-                std::thread::sleep(delay);
-            }
+        let (_, skip_enabled) = engine.script_fps_skip().unwrap_or((HOST_FPS, false));
+        let pace = pacer.finish_frame(HOST_FPS, skip_enabled, frame_started.elapsed());
+        if !presented_now && !pace.sleep.is_zero() {
+            std::thread::sleep(pace.sleep);
         }
     }
     emergency_escape.finish(&mut engine);

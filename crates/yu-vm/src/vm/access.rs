@@ -173,4 +173,8 @@ impl Vm {
     pub fn sysvars(&self) -> &yu_model::sysvar_abi::SysVarTable {
         &self.tables.boot.sysvars
     }
+
+    pub(crate) fn sysvar_kind(&self, id: u16) -> Option<crate::sysvar::SysvarKind> {
+        self.sysvar_kinds.get(usize::from(id)).copied()
+    }
 }

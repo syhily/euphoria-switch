@@ -2,6 +2,7 @@ use std::ptr::NonNull;
 use std::rc::Rc;
 
 use euphoria_switch::app_flow::SplashGate;
+use euphoria_switch::deko3d::ffi::DkBarrier;
 use euphoria_switch::dk_present::CursorArgs;
 use euphoria_switch::dk_present::CursorKind;
 use euphoria_switch::scene::ScenePresenter;
@@ -151,9 +152,24 @@ fn streaming_scene_uses_exact_dksh_then_presents_without_cpu_round_trip() {
         let g = state().lock();
         assert_eq!(g.present_calls.len(), 5);
         assert_eq!(g.dispatches.len(), 13, "{:?}", g.dispatches);
-        assert_eq!(g.shader_init_calls, 33);
+        assert_eq!(
+            g.shader_init_calls, 35,
+            "quad fragment modes plus constant and glyph blending, aux, scale, paint, present and exact stages"
+        );
         assert_eq!(g.readbacks, 0);
         assert!(g.dispatch_barriers.windows(2).all(|b| b[0] < b[1]));
+        assert!(
+            g.dispatch_barriers
+                .iter()
+                .all(|&at| g.barrier_log[at].0 == DkBarrier::DkBarrier_Primitives),
+            "exact dispatches are ordered by Primitives barriers instead of Full: {:?}",
+            g.barrier_log
+        );
+        assert!(
+            g.full_barriers.len() == 1,
+            "a joined exact sequence emits exactly one Full barrier at compute pass entry: {:?}",
+            g.full_barriers
+        );
         assert!(!g.compute_uniforms.is_empty());
         assert!(
             g.compute_uniforms
@@ -211,5 +227,74 @@ fn host_factory_ticks_with_the_injected_switch_context() {
     drop(engine);
     drop(config);
     std::fs::remove_dir_all(root).unwrap();
+    assert_no_leaks();
+}
+
+#[test]
+fn gpu_text_layers_render_glyph_quads_through_the_hal() {
+    let _guard = serial_lock();
+    state().lock().fence_done_times = u32::MAX;
+    let ctx = GpuContext::new(&DeviceOptions {
+        backends: Some(wgpu::Backends::GL),
+        instance: Some(instance().into_wgpu()),
+        ..Default::default()
+    })
+    .unwrap();
+    let (w, h) = (96u32, 48u32);
+    let mut store = TextureStore::new(Box::new(MemSource::new()), vec![]);
+    store.insert_rgba(b"window", w, h, [30, 40, 50, 255].repeat((w * h) as usize));
+    let mut renderer = WgpuRenderer::new_with_context_and_tuning(
+        store,
+        ctx.clone(),
+        RenderTuning {
+            text_gpu: true,
+            raster_simple_layers: true,
+            exact_carry_relaxed: true,
+            screen_prefix_reuse: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let text = renderer.text_composer();
+    text.add_font_bytes(&euphoria_switch::host_fonts());
+    text.set_host_fonts_only(true);
+    let layer = Rc::new(Layer {
+        id: LayerId::new("window"),
+        texture: TextureRef::Asset(b"window".to_vec().into()),
+        ..Layer::default()
+    });
+    let mut frame = CompositorFrame::new(1, Viewport::new(w, h));
+    frame.passes.push(Pass {
+        target: PassTarget::Screen,
+        clear: Some(Clear::default_black()),
+        ops: vec![Op::Layer(Rc::clone(&layer))],
+    });
+    frame.layers = vec![layer];
+    frame.text_draws = vec![yu_gfx::TextDraw {
+        target: LayerId::new("window"),
+        bytes: yu_format::codec::encode_lossy("GPU 字库テスト"),
+        x: 4,
+        y: 4,
+        style: yu_gfx::TextStyle {
+            size_x: 16,
+            size_y: 16,
+            antialias: true,
+            draw_mode: 1,
+            ..yu_gfx::TextStyle::default()
+        },
+        set: 0,
+        bno: None,
+        image: None,
+    }]
+    .into();
+    let out = renderer.render_frame_streaming(&frame).unwrap();
+    assert_eq!(out.report.text_missing, 0, "{:?}", out.report.text_diags);
+    assert!(out.report.text_glyphs >= 6);
+    assert_eq!(out.stats.readback_bytes, 0);
+    let first = out.stats.draw_calls;
+    let again = renderer.render_frame_streaming(&frame).unwrap();
+    assert!(again.stats.draw_calls < first, "cached text layers skip the glyph pass");
+    drop(renderer);
+    drop(ctx);
     assert_no_leaks();
 }

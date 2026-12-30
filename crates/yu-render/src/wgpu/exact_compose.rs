@@ -8,6 +8,7 @@ pub(crate) use sequence::ExactSequenceSurface;
 pub(crate) use sequence::exact_gpu_params;
 use yu_diag::Diag;
 
+pub(crate) use crate::core::exact::ExactCarry;
 pub(crate) use crate::core::exact::ExactGpuParams;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::exact_compose::kernels::Kernels;
@@ -54,7 +55,7 @@ pub(crate) struct ExactComposer {
 }
 
 impl ExactComposer {
-    pub(crate) fn new(ctx: &GpuContext) -> Result<Self, Diag> {
+    pub(crate) fn new(ctx: &GpuContext, carry: ExactCarry) -> Result<Self, Diag> {
         let layout = crate::wgpu::layout_entries::create_layout(
             &ctx.device,
             "yu-backend-wgpu exact composite layout",
@@ -66,7 +67,7 @@ impl ExactComposer {
             immediate_size: 0,
         });
 
-        let kernels = Kernels::new(ctx, &pipeline_layout)?;
+        let kernels = Kernels::new(ctx, &pipeline_layout, carry)?;
 
         let uniform_cap = ctx
             .device

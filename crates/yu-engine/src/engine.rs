@@ -30,6 +30,7 @@ pub use options::FontChoice;
 use options::FrameDiagTotal;
 pub use options::FrameReport;
 pub use options::Lifecycle;
+pub use options::RenderSink;
 pub use options::RenderedFrame;
 pub use options::connect_command_text;
 pub use options::text_paint;

@@ -1,5 +1,6 @@
 use crate::frame::Clear;
 use crate::layer::LayerId;
+use crate::layer::TextureRef;
 use crate::op::Op;
 use crate::pass::Pass;
 use crate::pass::PassTarget;
@@ -101,9 +102,12 @@ impl<'a, 's> FrameTree<'a, 's> {
         }
 
         scratch.postorder.clear();
+        let needs_visit = |i: usize| entries[i].layer.is_group() || scratch.spans[i].1 != 0;
         let mut stack: Vec<(usize, bool)> = (0..root_count)
             .rev()
-            .map(|k| (scratch.pool[(root_start + k) as usize], false))
+            .map(|k| scratch.pool[(root_start + k) as usize])
+            .filter(|&i| needs_visit(i))
+            .map(|i| (i, false))
             .collect();
         while let Some((i, expanded)) = stack.pop() {
             if expanded {
@@ -117,7 +121,10 @@ impl<'a, 's> FrameTree<'a, 's> {
             }
             let (start, len) = scratch.spans[i];
             for k in (0..len).rev() {
-                stack.push((scratch.pool[(start + k) as usize], false));
+                let child = scratch.pool[(start + k) as usize];
+                if needs_visit(child) {
+                    stack.push((child, false));
+                }
             }
         }
 
@@ -215,6 +222,10 @@ impl<'a, 's> FrameTree<'a, 's> {
             self.emit_group(i, out, emitted, cache);
             return;
         }
+        if self.kids(i).is_empty() {
+            self.emit_image_layer(i, out, produced, cache);
+            return;
+        }
         self.emit_image_subtree(i, out, emitted, produced, cache);
     }
 
@@ -260,15 +271,23 @@ impl<'a, 's> FrameTree<'a, 's> {
                 Frame::Group(idx) => {
                     self.emit_group(idx, out, emitted, cache);
                 }
-                Frame::Emit(idx) => {
-                    let id = self.keys[idx];
-                    let layer = &self.entries[idx].layer;
-                    let has_surface = !matches!(layer.texture, crate::layer::TextureRef::None) || produced.contains(id);
-                    if layer.visible && has_surface && layer.alpha > 0 {
-                        out.push(self.state.op_for_layer(layer, cache));
-                    }
-                }
+                Frame::Emit(idx) => self.emit_image_layer(idx, out, produced, cache),
             }
+        }
+    }
+
+    fn emit_image_layer(
+        &self,
+        i: usize,
+        out: &mut Vec<Op>,
+        produced: &rustc_hash::FxHashSet<&'a LayerId>,
+        cache: &mut ProbeCache<'a>,
+    ) {
+        let id = self.keys[i];
+        let layer = &self.entries[i].layer;
+        let has_surface = !matches!(layer.texture, TextureRef::None) || produced.contains(id);
+        if layer.visible && has_surface && layer.alpha > 0 {
+            out.push(self.state.op_for_layer(layer, cache));
         }
     }
 }

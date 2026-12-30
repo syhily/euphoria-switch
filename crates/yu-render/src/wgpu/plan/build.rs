@@ -77,6 +77,7 @@ pub(crate) struct PlanInput<'a> {
     pub(crate) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
     pub(crate) tuning: crate::core::RenderTuning,
     pub(crate) scratch: &'a mut PlanScratch,
+    pub(crate) screen_content: crate::wgpu::passes::ScreenContentInput<'a>,
 }
 
 pub(crate) struct PassOpsInput<'a> {
@@ -94,6 +95,7 @@ pub(crate) struct PassOpsInput<'a> {
     pub(crate) vertices: &'a mut Vec<Vertex>,
     pub(crate) views: &'a mut rustc_hash::FxHashMap<u64, wgpu::TextureView>,
     pub(crate) exact_compute: bool,
+    pub(crate) raster_simple: bool,
 }
 
 pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, RenderPhases), Diag> {
@@ -115,6 +117,7 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         text_gpu,
         tuning,
         scratch,
+        screen_content,
     } = input;
     let started = std::time::Instant::now();
     let mut vertices: Vec<Vertex> = Vec::new();
@@ -216,9 +219,8 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         );
     }
     if let Some(gpu_text) = text_gpu.as_mut() {
-        gpu_text.begin_frame();
+        gpu_text.begin_frame(pipelines);
     }
-    let mut text_jobs: Vec<crate::wgpu::text_gpu::TextGpuJob> = Vec::new();
     apply_text(TextPassInput {
         ctx,
         frame,
@@ -234,8 +236,29 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         acc: &mut acc,
         targets,
         text_gpu,
-        text_jobs: &mut text_jobs,
+        passes: &mut passes,
+        vertices: &mut vertices,
+        views: &mut views,
+        textures_map: &mut textures_map,
     });
+    for planned in passes.iter() {
+        if let Some(crate::wgpu::passes::PlannedTarget::Surface(id)) = planned.target {
+            gpu.bump(id);
+        }
+        for blit in &planned.blits {
+            gpu.bump(blit.dest_id);
+        }
+        for paint in &planned.paints {
+            gpu.bump(paint.target_id);
+        }
+        for id in planned
+            .clear_targets
+            .iter()
+            .chain(planned.clear_colors.iter().map(|(id, _)| id))
+        {
+            gpu.bump(*id);
+        }
+    }
     plan_offscreen_pass_ops(PassOpsInput {
         acc: &mut acc,
         bases: &mut bases,
@@ -251,23 +274,28 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         vertices: &mut vertices,
         views: &mut views,
         exact_compute: tuning.exact_compute,
+        raster_simple: tuning.raster_simple_layers,
     })?;
-    plan_screen_pass_ops(PassOpsInput {
-        acc: &mut acc,
-        bases: &mut bases,
-        contents: &contents,
-        ctx,
-        frame,
-        gpu,
-        layer_index: &layer_index,
-        passes: &mut passes,
-        pipelines,
-        targets,
-        textures,
-        vertices: &mut vertices,
-        views: &mut views,
-        exact_compute: tuning.exact_compute,
-    })?;
+    plan_screen_pass_ops(
+        PassOpsInput {
+            acc: &mut acc,
+            bases: &mut bases,
+            contents: &contents,
+            ctx,
+            frame,
+            gpu,
+            layer_index: &layer_index,
+            passes: &mut passes,
+            pipelines,
+            targets,
+            textures,
+            vertices: &mut vertices,
+            views: &mut views,
+            exact_compute: tuning.exact_compute,
+            raster_simple: tuning.raster_simple_layers,
+        },
+        screen_content,
+    )?;
     surfaces.retain_failed_image_prefixes(&acc.failed_targets);
     merge_patches.clear();
     scratch.merge_patches = merge_patches;
@@ -298,7 +326,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
             aux_bind_groups: aux,
             views,
             textures: textures_map,
-            text_jobs,
         },
         acc.finish(missing_assets),
         phases,

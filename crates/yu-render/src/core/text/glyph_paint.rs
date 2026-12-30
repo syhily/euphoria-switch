@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
 use yu_font::DrawMode;
+use yu_font::Gradation;
+use yu_font::Rgb;
 use yu_font::StylePolicy;
 use yu_gfx::TextDraw;
 
@@ -158,6 +160,50 @@ impl TextComposer {
             }
             let step = ((image.advance as f32) / 256.0).round() as i32;
             pen_x += step.max(0);
+        }
+        Ok((out, missing))
+    }
+
+    pub(crate) fn collect_layout_glyphs_skipping_missing(
+        &mut self,
+        layout: &yu_gfx::TextLayoutFrame,
+    ) -> Result<(Vec<GlyphPlacement>, usize), String> {
+        use crate::core::text::layout_paint::LayoutGlyphStyle;
+
+        let to = layout.glyphs.len();
+        let prepared = self
+            .resolve_layout_styles(layout, 0, to)
+            .map_err(|failure| failure.reason)?
+            .styles;
+        let decoded: Vec<Option<char>> = layout
+            .glyphs
+            .iter()
+            .map(|glyph| self.decode_display_char(&glyph.bytes))
+            .collect();
+        let renderer = self.renderer.as_mut().expect("ensured above");
+        let mut out = Vec::new();
+        let mut missing = 0usize;
+        for ((glyph, ch), style) in layout.glyphs.iter().zip(decoded).zip(prepared) {
+            let Some(ch) = ch else {
+                missing += 1;
+                continue;
+            };
+            let LayoutGlyphStyle { mut style, ascent } = style;
+            style.color = Rgb::from_rgb_u32(glyph.style.fg & 0x00ff_ffff);
+            style.color2 = Rgb::from_rgb_u32(glyph.style.bg & 0x00ff_ffff);
+            style.gradation =
+                Gradation::from_script(i64::from(glyph.style.gradation)).unwrap_or(Gradation::Direction { octant: 1 });
+            let blended = style.draw_mode == DrawMode::Blend;
+            match renderer.render_glyph(ch, &style, StylePolicy::Reference) {
+                Ok(image) => out.push(GlyphPlacement {
+                    x: glyph.x as i32 + image.left,
+                    y: glyph.y as i32 + ascent + image.top,
+                    image: std::sync::Arc::clone(&image),
+                    blend: blended,
+                }),
+                Err(diag) if Self::is_skippable_glyph_error(&diag.detail) => missing += 1,
+                Err(diag) => return Err(diag.detail.clone()),
+            }
         }
         Ok((out, missing))
     }

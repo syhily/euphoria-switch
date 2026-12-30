@@ -8,19 +8,32 @@ pub(crate) struct PrefetchScanState<'a> {
     pub seen_scripts: &'a mut std::collections::BTreeSet<u32>,
     pub seen_labels: &'a mut std::collections::BTreeSet<(u16, u32)>,
     pub seen_keys: &'a mut std::collections::BTreeSet<Vec<u8>>,
-    pub out: &'a mut Vec<Vec<u8>>,
+    pub seen_texts: &'a mut std::collections::BTreeSet<Vec<u8>>,
+    pub out: &'a mut PrefetchScan,
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct PrefetchScan {
+    pub keys: Vec<Vec<u8>>,
+    pub texts: Vec<Vec<u8>>,
 }
 
 impl Vm {
     #[must_use]
     pub fn prefetch_declarations(&self, window: usize) -> Vec<Vec<u8>> {
-        let mut out: Vec<Vec<u8>> = Vec::new();
+        self.prefetch_scan(window).keys
+    }
+
+    #[must_use]
+    pub fn prefetch_scan(&self, window: usize) -> PrefetchScan {
+        let mut out = PrefetchScan::default();
         if window == 0 {
             return out;
         }
         let mut seen_keys = std::collections::BTreeSet::new();
         let mut seen_scripts = std::collections::BTreeSet::new();
         let mut seen_labels = std::collections::BTreeSet::new();
+        let mut seen_texts = std::collections::BTreeSet::new();
         for node in self.scheduler.nodes() {
             if node.finished {
                 continue;
@@ -36,6 +49,7 @@ impl Vm {
                     seen_scripts: &mut seen_scripts,
                     seen_labels: &mut seen_labels,
                     seen_keys: &mut seen_keys,
+                    seen_texts: &mut seen_texts,
                     out: &mut out,
                 },
             );
@@ -50,6 +64,7 @@ impl Vm {
             seen_scripts,
             seen_labels,
             seen_keys,
+            seen_texts,
             out,
         } = params;
         if depth > 4 || *budget == 0 {
@@ -95,8 +110,34 @@ impl Vm {
                             continue;
                         }
                         if seen_keys.insert(key.clone()) {
-                            out.push(key);
+                            out.keys.push(key);
                         }
+                    }
+                }
+                "_" | "WORD" => {
+                    for rec in script.group_windows(pc) {
+                        let Some(payload) = script.window_payload(rec) else {
+                            continue;
+                        };
+                        let value = yu_model::expr::decode(payload)
+                            .ok()
+                            .and_then(|instrs| yu_model::expr::const_value_instrs(&instrs));
+                        let Some(Value::Str(text)) = value else {
+                            continue;
+                        };
+                        if !text.is_empty() && seen_texts.insert(text.clone()) {
+                            out.texts.push(text);
+                        }
+                    }
+                    if decl.name == "WORD"
+                        && let Some(translated) = self
+                            .translation
+                            .as_ref()
+                            .and_then(|table| table.lookup_word(script_id, pc as u32))
+                        && !translated.is_empty()
+                        && seen_texts.insert(translated.clone())
+                    {
+                        out.texts.push(translated);
                     }
                 }
                 "GOSUB" | "GO" => {
@@ -112,6 +153,7 @@ impl Vm {
                                     seen_scripts,
                                     seen_labels,
                                     seen_keys,
+                                    seen_texts,
                                     out,
                                 },
                             );

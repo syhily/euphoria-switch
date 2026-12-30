@@ -11,6 +11,7 @@ mod glyph_paint;
 mod hash;
 mod layout_cache;
 mod layout_paint;
+mod prefetch;
 
 use std::rc::Rc;
 

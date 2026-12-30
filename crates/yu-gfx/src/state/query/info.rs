@@ -50,7 +50,9 @@ impl GfxState {
             TextureRef::Snapshot(id) => Some(*id),
             _ => None,
         };
-        let snapshot_file = snapshot.and_then(|id| self.snapshot_files.get(&id));
+        let snapshot_file = snapshot
+            .and_then(|id| self.snapshot_meta.get(&id))
+            .and_then(|meta| meta.file.as_ref());
         let asset_snapshot = snapshot_file.is_some();
         let texture = match snapshot_file {
             Some(key) => TextureRef::Asset(std::sync::Arc::from(&key[..])),
@@ -95,7 +97,7 @@ impl GfxState {
             match self.snapshot_display_size(id) {
                 Some(size) => Some(size),
                 None => {
-                    if self.snapshot_files.contains_key(&id) {
+                    if self.snapshot_meta.get(&id).is_some_and(|meta| meta.file.is_some()) {
                         return Err(error::unimplemented(
                             error::code::INFO_ASSET_SIZE,
                             "CGINFO[ONMOUSE*/COLOR] source asset size of the COPY target snapshot was not injected",
@@ -105,9 +107,11 @@ impl GfxState {
                 }
             }
         } else {
-            let mut d = layer
-                .image_size()
-                .or_else(|| snapshot.and_then(|id| self.snapshot_sizes.get(&id).copied()));
+            let mut d = layer.image_size().or_else(|| {
+                snapshot
+                    .and_then(|id| self.snapshot_meta.get(&id))
+                    .and_then(|meta| meta.size)
+            });
             if d.is_none() {
                 let cached_asset_size = match &texture {
                     TextureRef::Asset(key) => self.asset_sizes.get(key.as_ref()).copied(),
@@ -169,8 +173,10 @@ impl GfxState {
 
         let (tx, ty) = match (snapshot, asset_snapshot) {
             (Some(id), true) => {
-                let region = self.snapshot_sizes.get(&id).copied().unwrap_or(display);
-                let (ox, oy) = self.snapshot_origins.get(&id).copied().unwrap_or((0, 0));
+                let (region, (ox, oy)) = self
+                    .snapshot_meta
+                    .get(&id)
+                    .map_or((display, (0, 0)), |meta| (meta.size.unwrap_or(display), meta.origin));
                 let tx = ox + lx * i64::from(region.width) / i64::from(display.width);
                 let ty = oy + ly * i64::from(region.height) / i64::from(display.height);
                 (tx, ty)
@@ -215,7 +221,7 @@ impl GfxState {
             return match self.snapshot_display_size(id) {
                 Some(size) => Ok(i64::from(if width { size.width } else { size.height })),
                 None => {
-                    if let Some(file) = self.snapshot_files.get(&id) {
+                    if let Some(file) = self.snapshot_meta.get(&id).and_then(|meta| meta.file.as_ref()) {
                         Err(error::unimplemented(
                             error::code::INFO_ASSET_SIZE,
                             format!(

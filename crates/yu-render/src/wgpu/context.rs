@@ -41,26 +41,17 @@ impl WgpuRenderer {
         if tuning.pipeline_prewarm {
             pipelines.prewarm(&ctx);
         }
-        let text_gpu = if ctx.text_storage && tuning.text_gpu {
-            match text_gpu::TextGpuRenderer::new(&ctx) {
-                Ok(renderer) => Some(renderer),
-                Err(diag) => {
-                    log::warn!(
-                        target: "yu-render",
-                        "[text-gpu] disabled, falling back to CPU composition: {}",
-                        diag.detail
-                    );
-                    None
-                }
-            }
-        } else {
-            None
-        };
+        let text_gpu = tuning.text_gpu.then(text_gpu::TextGpuRenderer::new);
         let gpu_textures = TextureCache::new();
         let mut targets = TargetSet::new();
         targets.set_defer_enabled(tuning.snapshot_defer);
         let exact_composer = if tuning.exact_compute {
-            Some(exact_compose::ExactComposer::new(&ctx)?)
+            let carry = if tuning.exact_carry_relaxed {
+                exact_compose::ExactCarry::PerPixel
+            } else {
+                exact_compose::ExactCarry::Emulate
+            };
+            Some(exact_compose::ExactComposer::new(&ctx, carry)?)
         } else {
             None
         };
@@ -95,6 +86,7 @@ impl WgpuRenderer {
             warm_uploads: Default::default(),
             last_phases: crate::core::RenderPhases::default(),
             tuning,
+            screen_content: None,
         })
     }
 
@@ -128,6 +120,7 @@ impl WgpuRenderer {
     pub fn reset(&mut self) {
         self.backbuffer = None;
         self.backbuffer_gpu = None;
+        self.screen_content = None;
         *self.screen_surface.borrow_mut() = None;
         self.surfaces.reset();
         for id in self.source_text_uploads.clear() {

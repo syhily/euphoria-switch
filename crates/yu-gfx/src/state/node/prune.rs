@@ -208,10 +208,6 @@ impl GfxState {
             .retain(|id, snapshot| live.contains(id) || snapshot.frame == self.frame);
         self.snapshot_layers_rev = self.snapshot_layers_rev.wrapping_add(1);
 
-        self.snapshot_sizes.retain(|id, _| live.contains(id));
-        self.snapshot_origins.retain(|id, _| live.contains(id));
-        self.snapshot_files.retain(|id, _| live.contains(id));
-        self.snapshot_sources.retain(|id, _| live.contains(id));
-        self.snapshot_regions.retain(|id, _| live.contains(id));
+        self.snapshot_meta.retain(|id, _| live.contains(id));
     }
 }

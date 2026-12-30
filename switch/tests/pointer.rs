@@ -1,7 +1,3 @@
-use std::time::Duration;
-
-use euphoria_switch::app_flow::FRAME_INTERVAL;
-use euphoria_switch::app_flow::next_frame_delay;
 use euphoria_switch::cursor_overlay::SWITCH_ARROW_BASE_HEIGHT;
 use euphoria_switch::cursor_overlay::overlay_viewport;
 use euphoria_switch::cursor_overlay::overlay_viewport_subpixel;
@@ -166,14 +162,4 @@ fn axis_noise_floor_feeds_radial_pointer_deadzone_continuously() {
         "libnx +y up maps to positive screen dx and negative screen dy"
     );
     assert!((dx.abs() - dy.abs()).abs() < 1e-4);
-}
-
-#[test]
-fn frame_pacing_sleeps_idle_remainder_without_double_throttling_vsync() {
-    assert_eq!(
-        next_frame_delay(Duration::from_millis(17), FRAME_INTERVAL),
-        Duration::ZERO
-    );
-    let idle_sleep = next_frame_delay(Duration::from_millis(2), FRAME_INTERVAL);
-    assert!(idle_sleep > Duration::from_millis(13) && idle_sleep <= FRAME_INTERVAL);
 }

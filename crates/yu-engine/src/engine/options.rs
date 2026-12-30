@@ -11,6 +11,7 @@ pub(super) use report::FrameDiagTotal;
 pub use report::FrameReport;
 pub(super) use report::MovieAudioDelta;
 pub(super) use report::Probe;
+pub use report::RenderSink;
 pub use report::RenderedFrame;
 use yu_gfx::GfxState;
 

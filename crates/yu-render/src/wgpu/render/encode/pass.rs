@@ -48,12 +48,12 @@ impl WgpuRenderer {
             draw_calls += self.encode_planned_batch_exact(plan, pass, encoder)?;
         }
         self.encode_empty_pass(plan, pass, load, encoder)?;
-        let mut next_load = if !pass.batch_exact.is_empty() {
+        let mut next_load = if !pass.batch_exact.is_empty() || pass.prefix > 0 {
             wgpu::LoadOp::Load
         } else {
             load
         };
-        let mut index = 0usize;
+        let mut index = pass.prefix;
         while index < pass.draws.len() {
             if pass.draws[index].exact.is_some() {
                 let (encoded, next_index) = self.encode_exact_draw_run(plan, pass, index, next_load, encoder)?;
@@ -341,13 +341,18 @@ impl WgpuRenderer {
         if let Some(buffer) = vertex_buffer {
             render_pass.set_vertex_buffer(0, buffer.slice(..));
         }
-        let mut current_pipeline: Option<(BlendMode, bool, u8)> = None;
+        let mut current_pipeline: Option<(BlendMode, bool, bool, u8)> = None;
         let mut current_bind = None;
+        let mut current_constant: Option<f32> = None;
         while index < pass.draws.len() && pass.draws[index].exact.is_none() {
             let draw = &pass.draws[index];
             let (pipeline, pipe_kind) = match &draw.kind {
+                passes::DrawKind::Quad if draw.constant_blend => (pipelines.constant_pipeline(), 12u8),
                 passes::DrawKind::Quad => (pipelines.pipeline(draw.blend, draw.pixel_alpha), 0u8),
+                passes::DrawKind::GroupQuad if draw.constant_blend => (pipelines.constant_pipeline(), 12u8),
                 passes::DrawKind::GroupQuad => (pipelines.pipeline(draw.blend, draw.pixel_alpha), 4u8),
+                passes::DrawKind::Glyph { over: true } => (pipelines.glyph_over_pipeline(), 13u8),
+                passes::DrawKind::Glyph { over: false } => (pipelines.glyph_replace_pipeline(), 14u8),
                 passes::DrawKind::Aux { pipeline, .. } => match pipeline {
                     passes::AuxPipeline::LayerMerge => (pipelines.layer_merge_pipeline(), 10),
                     passes::AuxPipeline::Composite => (pipelines.composite_pipeline(), 6),
@@ -364,14 +369,24 @@ impl WgpuRenderer {
                     if pipe_kind == 0 { "" } else { "surface write" }
                 ))
             })?;
-            let key = (draw.blend, draw.pixel_alpha, pipe_kind);
+            let key = (draw.blend, draw.pixel_alpha, draw.constant_blend, pipe_kind);
             if current_pipeline != Some(key) {
                 render_pass.set_pipeline(pipeline);
                 current_pipeline = Some(key);
             }
+            if draw.constant_blend && current_constant != Some(draw.alpha) {
+                let alpha = f64::from(draw.alpha);
+                render_pass.set_blend_constant(wgpu::Color {
+                    r: alpha,
+                    g: alpha,
+                    b: alpha,
+                    a: alpha,
+                });
+                current_constant = Some(draw.alpha);
+            }
             let bind = match &draw.kind {
                 passes::DrawKind::Aux { bind_index, .. } => &plan.aux_bind_groups[*bind_index as usize],
-                passes::DrawKind::Quad | passes::DrawKind::GroupQuad => {
+                passes::DrawKind::Quad | passes::DrawKind::GroupQuad | passes::DrawKind::Glyph { .. } => {
                     pipelines.bind_group(draw.texture_id, draw.filter).ok_or_else(|| {
                         Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform).with_detail(format!(
                             "missing the bind group for texture {} / {:?}",
@@ -382,7 +397,9 @@ impl WgpuRenderer {
             };
             let bind_key = match &draw.kind {
                 passes::DrawKind::Aux { bind_index, .. } => (u64::MAX / 2 - u64::from(*bind_index), draw.filter),
-                passes::DrawKind::Quad | passes::DrawKind::GroupQuad => (draw.texture_id, draw.filter),
+                passes::DrawKind::Quad | passes::DrawKind::GroupQuad | passes::DrawKind::Glyph { .. } => {
+                    (draw.texture_id, draw.filter)
+                }
             };
             if current_bind != Some(bind_key) {
                 render_pass.set_bind_group(0, bind, &[]);
@@ -392,21 +409,27 @@ impl WgpuRenderer {
                 render_pass.draw(0..3, 0..1);
                 draw_calls += 1;
                 index += 1;
-            } else if matches!(draw.kind, passes::DrawKind::Quad | passes::DrawKind::GroupQuad) {
+            } else if matches!(
+                draw.kind,
+                passes::DrawKind::Quad | passes::DrawKind::GroupQuad | passes::DrawKind::Glyph { .. }
+            ) {
                 let mut end = index + 1;
                 while end < pass.draws.len() {
                     let next = &pass.draws[end];
                     if next.exact.is_some() {
                         break;
                     }
-                    let same_kind = matches!(
-                        (&draw.kind, &next.kind),
+                    let same_kind = match (&draw.kind, &next.kind) {
                         (passes::DrawKind::Quad, passes::DrawKind::Quad)
-                            | (passes::DrawKind::GroupQuad, passes::DrawKind::GroupQuad)
-                    );
+                        | (passes::DrawKind::GroupQuad, passes::DrawKind::GroupQuad) => true,
+                        (passes::DrawKind::Glyph { over: a }, passes::DrawKind::Glyph { over: b }) => a == b,
+                        _ => false,
+                    };
                     if same_kind
                         && next.blend == draw.blend
                         && next.pixel_alpha == draw.pixel_alpha
+                        && next.constant_blend == draw.constant_blend
+                        && (!draw.constant_blend || next.alpha == draw.alpha)
                         && next.texture_id == draw.texture_id
                         && next.filter == draw.filter
                     {

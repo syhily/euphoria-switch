@@ -1,7 +1,11 @@
+mod kind;
 mod pad;
 mod read;
 mod time;
 
+pub(crate) use kind::SysvarKind;
+pub(crate) use kind::build_kind_table;
+pub(crate) use kind::kind_of;
 pub use pad::pad_code;
 pub use pad::parse_pad_name;
 pub use read::read;

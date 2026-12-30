@@ -73,7 +73,7 @@ impl std::fmt::Debug for CommandEncoder {
 impl CommandEncoder {
     pub(crate) fn new(shared: Arc<Shared>, addrs: DeviceAddrs) -> Result<Self, hal::DeviceError> {
         Ok(Self {
-            owner: Some(Recording::new(shared.clone())?),
+            owner: Some(Recording::acquire(shared.clone())?),
             shared: std::sync::Arc::downgrade(&shared),
             addrs,
             state: DrawState::default(),
@@ -99,7 +99,7 @@ impl CommandEncoder {
         let Some(shared) = self.shared.upgrade() else {
             command_failure("deko3d: shared device dropped during command encoding");
         };
-        match Recording::new(shared) {
+        match Recording::acquire(shared) {
             Ok(recording) => self.owner = Some(recording),
             Err(_) => command_failure("deko3d: command buffer allocation failed"),
         }
@@ -152,6 +152,15 @@ impl CommandEncoder {
 
     pub(crate) fn barrier(&mut self) {
         self.barrier_with(ffi::DkBarrier::DkBarrier_Fragments, ffi::DkInvalidateFlags_Image);
+    }
+
+    pub(crate) fn compute_done(&mut self) {
+        // External constraint: DkBarrier_Primitives completes every prior compute job and primitive
+        // without disabling command list prefetch like DkBarrier_Full does.
+        self.barrier_with(
+            ffi::DkBarrier::DkBarrier_Primitives,
+            ffi::DkInvalidateFlags_Image | ffi::DkInvalidateFlags_Shader,
+        );
     }
 
     pub(crate) fn barrier_with(&mut self, mode: ffi::DkBarrier, invalidate: u32) {

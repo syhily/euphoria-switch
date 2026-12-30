@@ -283,7 +283,10 @@ pub(crate) struct TextPassInput<'a> {
     pub(crate) acc: &'a mut Accum,
     pub(crate) targets: &'a TargetSet,
     pub(crate) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
-    pub(crate) text_jobs: &'a mut Vec<crate::wgpu::text_gpu::TextGpuJob>,
+    pub(crate) passes: &'a mut Vec<crate::wgpu::passes::PlannedPass>,
+    pub(crate) vertices: &'a mut Vec<crate::wgpu::textures::Vertex>,
+    pub(crate) views: &'a mut rustc_hash::FxHashMap<u64, wgpu::TextureView>,
+    pub(crate) textures_map: &'a mut rustc_hash::FxHashMap<u64, wgpu::Texture>,
 }
 
 pub(crate) fn apply_text(input: TextPassInput<'_>) {
@@ -302,7 +305,10 @@ pub(crate) fn apply_text(input: TextPassInput<'_>) {
         acc,
         targets,
         text_gpu,
-        text_jobs,
+        passes,
+        vertices,
+        views,
+        textures_map,
     } = input;
     let mut ids: BTreeSet<LayerId> = frame.text_draws.iter().map(|d| d.target.clone()).collect();
     if let Some(layout) = &frame.text_layout
@@ -331,7 +337,10 @@ pub(crate) fn apply_text(input: TextPassInput<'_>) {
             acc: &mut *acc,
             targets,
             text_gpu: &mut *text_gpu,
-            text_jobs: &mut *text_jobs,
+            passes: &mut *passes,
+            vertices: &mut *vertices,
+            views: &mut *views,
+            textures_map: &mut *textures_map,
             draws_by_target: &draws_by_target,
             ctx,
         });

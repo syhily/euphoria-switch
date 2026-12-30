@@ -8,6 +8,9 @@ use crate::wgpu::pipelines::PipelineCache;
 impl PipelineCache {
     pub(crate) fn pipelines(&self) -> usize {
         self.pipelines.len()
+            + usize::from(self.constant_pipeline.is_some())
+            + usize::from(self.glyph_over_pipeline.is_some())
+            + usize::from(self.glyph_replace_pipeline.is_some())
     }
 
     pub(crate) fn pipeline(&self, mode: BlendMode, pixel_alpha: bool) -> Option<&wgpu::RenderPipeline> {
@@ -26,6 +29,14 @@ impl PipelineCache {
         pixel_alpha: bool,
     ) -> Result<bool, Diag> {
         self.ensure_pipeline_inner(ctx, mode, pixel_alpha)
+    }
+
+    pub(crate) fn ensure_constant_pipeline(&mut self, ctx: &GpuContext) -> Result<bool, Diag> {
+        self.ensure_constant_pipeline_inner(ctx)
+    }
+
+    pub(crate) fn ensure_glyph_pipelines(&mut self, ctx: &GpuContext) -> Result<bool, Diag> {
+        self.ensure_glyph_pipelines_inner(ctx)
     }
 
     pub(crate) fn forget_texture(&mut self, texture_id: u64) {

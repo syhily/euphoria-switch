@@ -72,9 +72,9 @@ impl GfxState {
         let (asset, cell, width, height) = match (copy.source_texture.as_ref(), &copy.region) {
             (Some(TextureRef::Asset(key)), CopyRegion::Full) => {
                 let size = self
-                    .snapshot_sizes
+                    .snapshot_meta
                     .get(&copy_id)
-                    .copied()
+                    .and_then(|meta| meta.size)
                     .or_else(|| self.asset_sizes.get(key.as_ref()).copied());
                 match size {
                     Some(size) => (key.to_vec(), None, size.width, size.height),
@@ -94,13 +94,13 @@ impl GfxState {
                 (key.to_vec(), Some((cx as u32, cy as u32, cw, ch)), cw, ch)
             }
             (Some(TextureRef::Snapshot(parent)), CopyRegion::Full) => {
-                let key = self
-                    .snapshot_files
-                    .get(parent)
+                let parent_meta = self.snapshot_meta.get(parent);
+                let key = parent_meta
+                    .and_then(|meta| meta.file.as_ref())
                     .ok_or("snapshot source not a single asset")?
                     .to_vec();
                 let size = self.snapshot_display_size(*parent).ok_or("snapshot size unknown")?;
-                let (ox, oy) = self.snapshot_origins.get(parent).copied().unwrap_or((0, 0));
+                let (ox, oy) = parent_meta.map_or((0, 0), |meta| meta.origin);
                 if ox < 0 || oy < 0 || size.width == 0 || size.height == 0 {
                     return Err("snapshot region invalid");
                 }

@@ -79,7 +79,8 @@ pub(crate) fn screen_snapshot_content(
         let mut local = Accum::new(&snap_frame);
         let mut uploads = TextUploads::default();
         let mut no_gpu: Option<crate::wgpu::text_gpu::TextGpuRenderer> = None;
-        let mut jobs = Vec::new();
+        let mut local_passes = Vec::new();
+        let mut local_vertices = Vec::new();
 
         apply_text(TextPassInput {
             ctx,
@@ -96,7 +97,10 @@ pub(crate) fn screen_snapshot_content(
             acc: &mut local,
             targets,
             text_gpu: &mut no_gpu,
-            text_jobs: &mut jobs,
+            passes: &mut local_passes,
+            vertices: &mut local_vertices,
+            views: writes.views,
+            textures_map: writes.textures,
         });
 
         for id in uploads.clear() {

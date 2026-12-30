@@ -36,6 +36,12 @@ pub struct RenderedFrame {
     pub report: FrameReport,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RenderSink {
+    Offscreen,
+    Skip,
+}
+
 pub(crate) struct FrameDiagTotal {
     pub(in crate::engine) severity: &'static str,
     pub(in crate::engine) total: u64,

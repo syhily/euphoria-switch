@@ -60,6 +60,7 @@ impl Planner<'_> {
                         alpha,
                         kind: DrawKind::GroupQuad,
                         uv: [0.0, 0.0, 1.0, 1.0],
+                        transition_mask: false,
                         exact_style: Some(ExactLayerStyle {
                             layer_a: group.layer.alpha,
                             pixel_alpha: group.layer.alpha_aware,

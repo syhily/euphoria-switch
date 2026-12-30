@@ -22,6 +22,7 @@ impl Engine {
         &mut self,
         text_frame: Option<yu_model::text::TextFrame>,
         skip_frame: bool,
+        suppress_render: bool,
         tick_started: std::time::Instant,
     ) -> StageRenderOutput {
         {
@@ -38,6 +39,8 @@ impl Engine {
                     gfx.clear_text_pending();
                 }
             }
+            let (pending, _, style, _) = gfx.text_state();
+            self.renderer.prefetch_text_page(pending, style);
         }
         let build_started = Instant::now();
         let frame = self
@@ -49,17 +52,18 @@ impl Engine {
         self.last_frame_build_ms = build_started.elapsed().as_secs_f64() * 1000.0;
         let tick_ms = tick_started.elapsed().as_secs_f64() * 1000.0;
         let drawable = frame_has_drawable_output(&frame);
+        let unchanged = self
+            .last_frame
+            .as_ref()
+            .is_some_and(|previous| frame.same_output(previous));
         let will_render = if self.last_render_out.is_none() {
             true
         } else {
-            !skip_frame
-                && self.opts.render
-                && !self
-                    .last_frame
-                    .as_ref()
-                    .is_some_and(|previous| frame.same_output(previous))
+            !skip_frame && !suppress_render && self.opts.render && !unchanged
         };
-        if will_render {
+        // Official 0x4040f8 keeps preloading on a skipped-present frame so the next presented frame does not stall.
+        let preload = will_render || (self.opts.render && !skip_frame && !unchanged && suppress_render);
+        if preload {
             let mut missing_assets: Vec<Vec<u8>> = Vec::new();
             {
                 let mut seen: std::collections::BTreeSet<&[u8]> = std::collections::BTreeSet::new();

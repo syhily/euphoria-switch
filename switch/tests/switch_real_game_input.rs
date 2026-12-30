@@ -71,6 +71,7 @@ impl TestRig {
             buttons: snapshot.buttons,
             axes: snapshot.axes,
             touch: None,
+            touch2: None,
             quit: snapshot.quit,
             suspended: snapshot.suspended,
         };

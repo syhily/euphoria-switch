@@ -52,6 +52,9 @@ impl TextComposer {
                 renderer.set_fallback(self.tuning.font_fallback);
                 self.renderer = Some(renderer);
                 self.failure = None;
+                self.attach_glyph_prefetch();
+                self.queued.clear();
+                self.prefetch_page = None;
 
                 self.faces.clear();
                 self.ascent_cache.clear();
@@ -101,6 +104,9 @@ impl TextComposer {
                 renderer.set_fallback(self.tuning.font_fallback);
                 self.renderer = Some(renderer);
                 self.failure = None;
+                self.attach_glyph_prefetch();
+                self.queued.clear();
+                self.prefetch_page = None;
                 self.load_ms = Some(started.elapsed().as_millis());
                 true
             }

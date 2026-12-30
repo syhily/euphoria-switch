@@ -1,11 +1,13 @@
 use std::collections::BTreeMap;
 
 use wgpu_hal as hal;
+use wgpu_types as wgt;
 
 use crate::deko3d::ffi::DK_MEMBLOCK_ALIGNMENT;
 use crate::deko3d::ffi::DkDevice;
 use crate::deko3d::ffi::DkGpuAddr;
 use crate::deko3d::ffi::DkMemBlock;
+use crate::deko3d::ffi::DkMemBlockFlags_CpuCached;
 use crate::deko3d::ffi::DkMemBlockFlags_CpuUncached;
 use crate::deko3d::ffi::DkMemBlockFlags_GpuCached;
 use crate::deko3d::ffi::dkMemBlockDestroy;
@@ -18,13 +20,18 @@ pub struct Buffer {
     pub(crate) gpu: DkGpuAddr,
     pub(crate) cpu: *mut u8,
     pub(crate) size: u64,
+    pub(crate) cpu_cached: bool,
     pub(crate) _shared: std::sync::Arc<crate::deko3d::Shared>,
 }
 
 #[derive(Debug)]
 pub(crate) enum Memory {
     Own(DkMemBlock),
-    Pooled { class: usize, chunk: Chunk },
+    Pooled {
+        class: usize,
+        kind: MemoryKind,
+        chunk: Chunk,
+    },
 }
 
 // SAFETY: deko3d blocks have device lifetime and no thread affinity.
@@ -32,26 +39,52 @@ unsafe impl Send for Buffer {}
 // SAFETY: wgpu-hal synchronizes CPU mappings with GPU access to the same range.
 unsafe impl Sync for Buffer {}
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MemoryKind {
+    Coherent,
+    Cached,
+}
+
+impl MemoryKind {
+    fn for_usage(usage: wgt::BufferUses) -> Self {
+        // External constraint: deko3d offers dkMemBlockFlushCpuCache but no CPU cache invalidate, so
+        // only CPU-written buffers may be CpuCached; everything the CPU reads stays uncached.
+        if usage.contains(wgt::BufferUses::MAP_WRITE) && !usage.contains(wgt::BufferUses::MAP_READ) {
+            Self::Cached
+        } else {
+            Self::Coherent
+        }
+    }
+
+    fn flags(self) -> u32 {
+        match self {
+            Self::Coherent => DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached,
+            Self::Cached => DkMemBlockFlags_CpuCached | DkMemBlockFlags_GpuCached,
+        }
+    }
+}
+
 impl Buffer {
     pub(crate) unsafe fn new(
         shared: &std::sync::Arc<crate::deko3d::Shared>,
         desc: &hal::BufferDescriptor,
     ) -> Result<Self, hal::DeviceError> {
         let size = desc.size.max(1);
+        let kind = MemoryKind::for_usage(desc.usage);
         let (memory, gpu, cpu) = match Pool::class(size) {
             Some(class) => {
                 let chunk = shared
                     .buffers
                     .lock()
-                    .take(shared.device, class)
+                    .take(shared.device, kind, class)
                     .ok_or(hal::DeviceError::OutOfMemory)?;
-                (Memory::Pooled { class, chunk }, chunk.gpu, chunk.cpu)
+                (Memory::Pooled { class, kind, chunk }, chunk.gpu, chunk.cpu)
             }
             None => {
                 let size = crate::deko3d::align_up(size, DK_MEMBLOCK_ALIGNMENT as u64);
                 let size = u32::try_from(size).map_err(|_| hal::DeviceError::OutOfMemory)?;
                 // SAFETY: The requested size is block aligned and the device is live.
-                let block = unsafe { crate::deko3d::mem_block(shared.device, size, BUFFER_MEMORY) }
+                let block = unsafe { crate::deko3d::mem_block(shared.device, size, kind.flags()) }
                     .ok_or(hal::DeviceError::OutOfMemory)?;
                 // SAFETY: Both queries refer to the newly allocated CPU-visible deko3d block.
                 let (gpu, cpu) = unsafe { (dkMemBlockGetGpuAddr(block), dkMemBlockGetCpuAddr(block).cast::<u8>()) };
@@ -68,6 +101,7 @@ impl Buffer {
             gpu,
             cpu,
             size: desc.size,
+            cpu_cached: kind == MemoryKind::Cached,
             _shared: shared.clone(),
         })
     }
@@ -76,7 +110,7 @@ impl Buffer {
         match self.memory {
             // SAFETY: The HAL retires the last use before returning ownership of this block.
             Memory::Own(block) => unsafe { dkMemBlockDestroy(block) },
-            Memory::Pooled { class, chunk } => self._shared.buffers.lock().give(class, chunk),
+            Memory::Pooled { class, kind, chunk } => self._shared.buffers.lock().give(kind, class, chunk),
         }
     }
 
@@ -89,15 +123,32 @@ impl Buffer {
         // SAFETY: The checked range lies in the live, non-null CPU mapping.
         unsafe { self.cpu.add(range.start as usize) }
     }
-}
 
-const BUFFER_MEMORY: u32 = DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached;
+    pub(crate) fn cache_range(&self, range: &hal::MemoryRange) -> Option<(DkMemBlock, u32, u32)> {
+        if !self.cpu_cached || range.start > range.end || range.end > self.size {
+            return None;
+        }
+        let base = match &self.memory {
+            Memory::Own(_) => 0u32,
+            Memory::Pooled { chunk, .. } => chunk.offset,
+        };
+        let start = base.checked_add(u32::try_from(range.start).ok()?)?;
+        let len = u32::try_from(range.end - range.start).ok()?;
+        let block = match &self.memory {
+            Memory::Own(block) => *block,
+            Memory::Pooled { chunk, .. } => chunk.block,
+        };
+        Some((block, start, len))
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Chunk {
     gpu: DkGpuAddr,
     cpu: *mut u8,
     slab: u64,
+    block: DkMemBlock,
+    offset: u32,
 }
 
 #[derive(Debug)]
@@ -108,11 +159,16 @@ struct Slab {
 }
 
 #[derive(Debug, Default)]
-pub(crate) struct Pool {
+struct SlabPool {
     slabs: BTreeMap<u64, Slab>,
     free: [std::vec::Vec<Chunk>; CLASSES],
     next_slab: u64,
     idle_slab_bytes: usize,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Pool {
+    kinds: [SlabPool; 2],
 }
 
 const MIN_CHUNK_LOG2: u32 = 8;
@@ -124,6 +180,7 @@ const SLAB_TARGET_CHUNKS: u64 = 4;
 const POOL_IDLE_BUDGET: usize = 32 * 1024 * 1024;
 
 const _: () = assert!(CLASSES as u32 == MAX_CHUNK_LOG2 - MIN_CHUNK_LOG2 + 1);
+const _: () = assert!((MemoryKind::Cached as usize) < 2);
 
 // SAFETY: The pool owns device-scoped slabs and is only accessed under its device mutex.
 unsafe impl Send for Pool {}
@@ -142,7 +199,24 @@ impl Pool {
         ((want / chunk).max(1) * chunk) as usize
     }
 
-    fn take(&mut self, device: DkDevice, class: usize) -> Option<Chunk> {
+    pub(crate) fn take(&mut self, device: DkDevice, kind: MemoryKind, class: usize) -> Option<Chunk> {
+        self.kinds[kind as usize].take(device, kind.flags(), class)
+    }
+
+    pub(crate) fn give(&mut self, kind: MemoryKind, class: usize, chunk: Chunk) {
+        self.kinds[kind as usize].give(class, chunk);
+    }
+
+    pub(crate) unsafe fn destroy(&mut self) {
+        for pool in &mut self.kinds {
+            // SAFETY: The queue is idle and all pooled suballocations have been retired.
+            unsafe { pool.destroy() };
+        }
+    }
+}
+
+impl SlabPool {
+    fn take(&mut self, device: DkDevice, flags: u32, class: usize) -> Option<Chunk> {
         while let Some(chunk) = self.free[class].pop() {
             if let Some(slab) = self.slabs.get_mut(&chunk.slab) {
                 if slab.used == 0 {
@@ -153,10 +227,10 @@ impl Pool {
             }
         }
 
-        let size = Self::slab_size(class);
+        let size = Pool::slab_size(class);
         // SAFETY: size is a positive multiple of DK_MEMBLOCK_ALIGNMENT and device is live.
-        let block = unsafe { crate::deko3d::mem_block(device, size as u32, BUFFER_MEMORY) }?;
-        // SAFETY: block is a live CpuUncached memblock and both queries return its mapping.
+        let block = unsafe { crate::deko3d::mem_block(device, size as u32, flags) }?;
+        // SAFETY: block is a live CPU-mapped memblock and both queries return its mapping.
         let (gpu, cpu) = unsafe { (dkMemBlockGetGpuAddr(block), dkMemBlockGetCpuAddr(block).cast::<u8>()) };
         if cpu.is_null() {
             // SAFETY: No chunk of this slab was issued.
@@ -175,6 +249,8 @@ impl Pool {
                 gpu: gpu + offset as u64,
                 cpu: chunk_cpu,
                 slab: slab_id,
+                block,
+                offset: offset as u32,
             });
         }
         self.slabs.insert(slab_id, Slab { block, size, used: 1 });
@@ -182,6 +258,8 @@ impl Pool {
             gpu,
             cpu,
             slab: slab_id,
+            block,
+            offset: 0,
         })
     }
 
@@ -212,7 +290,7 @@ impl Pool {
         }
     }
 
-    pub(crate) unsafe fn destroy(&mut self) {
+    unsafe fn destroy(&mut self) {
         for (_, slab) in std::mem::take(&mut self.slabs) {
             // SAFETY: The queue is idle and all pooled suballocations have been retired.
             unsafe { dkMemBlockDestroy(slab.block) };

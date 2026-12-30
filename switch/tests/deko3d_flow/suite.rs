@@ -91,7 +91,7 @@ pub(super) struct MockState {
     device_user: usize,
     cmd_callbacks: BTreeMap<usize, (usize, DkCmdBufAddMemFunc)>,
     total_cmd_create: usize,
-    barrier_log: Vec<(DkBarrier, u32)>,
+    pub(super) barrier_log: Vec<(DkBarrier, u32)>,
     last_finished_cmd: usize,
 
     fail_device_create: bool,
@@ -127,6 +127,8 @@ pub(super) struct MockState {
     pub(super) sampled_handles: Vec<u32>,
     pub(super) readbacks: usize,
     pub(super) dispatch_barriers: Vec<usize>,
+    pub(super) cache_flushes: Vec<(usize, u32, u32, bool)>,
+    pub(super) full_barriers: Vec<usize>,
     bind_shader_calls: Vec<u32>,
     copy_buffer_sizes: Vec<u32>,
     pub(super) present_calls: Vec<i32>,
@@ -166,6 +168,10 @@ pub unsafe extern "C" fn dkCmdBufAddMemory(obj: DkCmdBuf, mem: DkMemBlock, _offs
 pub unsafe extern "C" fn dkCmdBufBarrier(obj: DkCmdBuf, mode: DkBarrier, invalidateFlags: u32) {
     let mut g = state().lock();
     g.barrier_calls += 1;
+    let at = g.barrier_log.len();
+    if mode == DkBarrier::DkBarrier_Full {
+        g.full_barriers.push(at);
+    }
     g.barrier_log.push((mode, invalidateFlags));
 }
 
@@ -715,6 +721,17 @@ pub unsafe extern "C" fn dkMemBlockDestroy(obj: DkMemBlock) {
 
 #[unsafe(no_mangle)]
 #[allow(non_snake_case, unused_variables)]
+pub unsafe extern "C" fn dkMemBlockFlushCpuCache(obj: DkMemBlock, offset: u32, size: u32) -> DkResult {
+    let mut g = state().lock();
+    // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
+    let key = unsafe { (*(obj as *const MemObj)).key };
+    let cached = g.live_blocks.contains_key(&key);
+    g.cache_flushes.push((key, offset, size, cached));
+    DkResult::DkResult_Success
+}
+
+#[unsafe(no_mangle)]
+#[allow(non_snake_case, unused_variables)]
 pub unsafe extern "C" fn dkMemBlockGetCpuAddr(obj: DkMemBlock) -> *mut c_void {
     if obj.is_null() {
         return core::ptr::null_mut();
@@ -1089,56 +1106,24 @@ fn public_compute_pipeline_caches_shaders_and_dispatches_via_command_stream() {
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 "#;
-        let src_wgsl = include_str!("../../../crates/yu-render/src/wgpu/shaders/text_glyph.wgsl");
-        let wgsl_for_mod = src_wgsl;
-        let glyph_entries = [
-            wgt::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgt::ShaderStages::COMPUTE,
-                ty: wgt::BindingType::StorageTexture {
-                    access: wgt::StorageTextureAccess::ReadWrite,
-                    format: wgt::TextureFormat::Rgba8Unorm,
-                    view_dimension: wgt::TextureViewDimension::D2,
-                },
-                count: None,
-            },
-            wgt::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgt::ShaderStages::COMPUTE,
-                ty: wgt::BindingType::Texture {
-                    sample_type: wgt::TextureSampleType::Uint,
-                    multisampled: false,
-                    view_dimension: wgt::TextureViewDimension::D2,
-                },
-                count: None,
-            },
-            wgt::BindGroupLayoutEntry {
-                binding: 2,
-                visibility: wgt::ShaderStages::COMPUTE,
-                ty: wgt::BindingType::Buffer {
-                    ty: wgt::BufferBindingType::Storage { read_only: true },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            wgt::BindGroupLayoutEntry {
-                binding: 3,
-                visibility: wgt::ShaderStages::COMPUTE,
-                ty: wgt::BindingType::Buffer {
-                    ty: wgt::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-        ];
-        let (pipe, pl, bgl, module) =
-            create_cs_module_and_pipeline(&dev, wgsl_for_mod, "main", "text-glyph", &glyph_entries)
-                .expect("text glyph compute pipeline compiles from DKSH");
-        let (pipe2, pl2, bgl2, module2) =
-            create_cs_module_and_pipeline(&dev, wgsl_for_mod, "main", "text-glyph-2", &glyph_entries)
-                .expect("second pipeline");
+        let wgsl_for_mod = yu_render::wgpu::shaders::exact_compose_wgsl();
+        let exact_entries = yu_render::wgpu::layout_entries::exact_composite_entries();
+        let (pipe, pl, bgl, module) = create_cs_module_and_pipeline(
+            &dev,
+            wgsl_for_mod,
+            "exact_compose_main",
+            "exact compose",
+            &exact_entries,
+        )
+        .expect("exact compose pipeline compiles from DKSH");
+        let (pipe2, pl2, bgl2, module2) = create_cs_module_and_pipeline(
+            &dev,
+            wgsl_for_mod,
+            "exact_compose_main",
+            "exact compose 2",
+            &exact_entries,
+        )
+        .expect("second pipeline");
         assert_eq!(
             state().lock().shader_init_calls,
             1,
@@ -1512,13 +1497,29 @@ fn queue_and_dummy_rt_public_trait_fault_paths_surface_errors_without_leaks() {
         drop(frame1);
         assert!(!state().lock().double_destroy);
         queue.wait_for_idle().unwrap();
-        {
-            let live = &state().lock().live_blocks;
-            assert!(
-                frame1_blocks.iter().all(|b| !live.contains_key(b)),
-                "retired command blocks not freed after queue idle"
-            );
-        }
+        let calls_after_idle = state().lock().mem_block_calls.len();
+        let mut recycler = dev
+            .create_command_encoder(&hal::CommandEncoderDescriptor {
+                label: None,
+                queue: &queue,
+            })
+            .unwrap();
+        recycler.begin_encoding(Some("after-idle")).unwrap();
+        recycler.clear_buffer(&buf, 0..64);
+        let recycled = recycler.end_encoding().unwrap();
+        assert_eq!(
+            state().lock().mem_block_calls.len(),
+            calls_after_idle,
+            "idle-retired recordings are recycled instead of freed"
+        );
+        assert!(
+            frame1_blocks
+                .iter()
+                .any(|b| state().lock().list_mem_blocks.values().flatten().any(|k| k == b)),
+            "the recycled encoder records into the retired command block"
+        );
+        drop(recycled);
+        drop(recycler);
 
         enc.begin_encoding(Some("null-rt")).unwrap();
         let next_call = state().lock().mem_block_calls.len();
@@ -1853,6 +1854,119 @@ fn command_encoder_discard_and_reset_reuse_backing_cmdbuf_without_churn() {
         drop(queue);
         drop(dev);
     }
+    assert_no_leaks();
+}
+
+#[test]
+fn retired_recordings_are_recycled_once_their_fence_completes() {
+    let _guard = serial_lock();
+    state().lock().fence_done_times = u32::MAX;
+    // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
+    let open = unsafe { public_open() }.expect("open");
+    let dev = open.device;
+    let queue = open.queue;
+
+    // SAFETY: encoders, buffers and fences are driven through the public HAL queue lifecycle.
+    unsafe {
+        use hal::CommandEncoder as _;
+        use hal::Device as _;
+        use hal::Queue as _;
+
+        let buf = dev.create_buffer(&buffer_desc("pool-buf", 8192)).unwrap().0;
+        let fence = dev.create_fence().unwrap();
+        let base_creates = state().lock().total_cmd_create;
+        let base_blocks = state().lock().mem_block_calls.len();
+        for round in 0..4u64 {
+            let mut enc = dev
+                .create_command_encoder(&hal::CommandEncoderDescriptor {
+                    label: Some("frame"),
+                    queue: &queue,
+                })
+                .unwrap();
+            enc.begin_encoding(Some("frame")).unwrap();
+            enc.clear_buffer(&buf, 0..64);
+            let cmd = enc.end_encoding().unwrap();
+            queue.submit(&[&cmd], &[], (&fence, 10 + round)).unwrap();
+            drop(cmd);
+            drop(enc);
+        }
+        {
+            let g = state().lock();
+            assert_eq!(
+                g.total_cmd_create,
+                base_creates + 2,
+                "the first two frames allocate; later frames recycle recordings retired by the fence reclaim"
+            );
+            assert_eq!(
+                g.mem_block_calls.len(),
+                base_blocks + 2,
+                "recycled recordings keep their attached command memory"
+            );
+        }
+        dev.destroy_fence(fence);
+        dev.destroy_buffer(buf);
+    }
+    drop(queue);
+    drop(dev);
+    assert_no_leaks();
+}
+
+#[test]
+fn upload_buffers_are_cpu_cached_and_flush_on_unmap_while_readbacks_stay_uncached() {
+    let _guard = serial_lock();
+    // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
+    let open = unsafe { public_open() }.expect("open");
+    let dev = open.device;
+
+    // SAFETY: buffers are mapped and flushed through the public HAL device contract.
+    unsafe {
+        use hal::Device as _;
+
+        let startup_calls = state().lock().block_events.len();
+        let (upload, _) = dev.create_buffer(&buffer_desc("upload", 4096)).unwrap();
+        let (readback, _) = dev
+            .create_buffer(&hal::BufferDescriptor {
+                label: Some("readback"),
+                size: 4096,
+                usage: wgt::BufferUses::COPY_DST | wgt::BufferUses::MAP_READ,
+                memory_flags: wgpu_hal::MemoryFlags::empty(),
+            })
+            .unwrap();
+        let mapping = dev.map_buffer(&upload, 0..4096).unwrap();
+        assert!(!mapping.is_coherent, "CPU-written buffers report non-coherent mappings");
+        dev.flush_mapped_ranges(&upload, std::iter::once(hal::MemoryRange { start: 256, end: 512 }));
+        dev.unmap_buffer(&upload);
+        let read = dev.map_buffer(&readback, 0..4096).unwrap();
+        assert!(
+            read.is_coherent,
+            "CPU-read buffers stay uncached because deko3d has no CPU cache invalidate"
+        );
+        dev.unmap_buffer(&readback);
+        {
+            let g = state().lock();
+            let flags: Vec<u32> = g.block_events[startup_calls..].iter().map(|(_, f)| *f).collect();
+            assert!(
+                flags
+                    .iter()
+                    .any(|f| f & euphoria_switch::deko3d::ffi::DkMemBlockFlags_CpuCached != 0)
+            );
+            assert!(
+                flags
+                    .iter()
+                    .any(|f| f & euphoria_switch::deko3d::ffi::DkMemBlockFlags_CpuUncached != 0)
+            );
+            assert_eq!(g.cache_flushes.len(), 1);
+            assert!(
+                g.cache_flushes
+                    .iter()
+                    .all(|&(_, off, size, live)| off == 256 && size == 256 && live)
+            );
+        }
+        dev.destroy_buffer(upload);
+        dev.destroy_buffer(readback);
+    }
+    drop(open.queue);
+    drop(dev);
     assert_no_leaks();
 }
 

@@ -65,6 +65,7 @@ pub struct Vm {
     pub(super) disk_free_bytes: Option<u64>,
     pub(super) rng: crate::rng::Mt19937,
     pub(super) handler_of: Vec<crate::vm::handlers::HandlerKind>,
+    pub(super) sysvar_kinds: Vec<crate::sysvar::SysvarKind>,
     pub(super) param_plans: Vec<Vec<(usize, yu_model::expr::ParamTy)>>,
     pub(super) param_names: Vec<Rc<[String]>>,
     pub(super) compiled: Vec<Option<CompiledScript>>,

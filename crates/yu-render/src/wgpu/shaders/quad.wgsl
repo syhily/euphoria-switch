@@ -24,7 +24,7 @@ fn vs_main(in: VsIn) -> VsOut {
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let texel = textureSample(src_texture, src_sampler, in.uv);
     let w_layer = clamp(in.alpha, 0.0, 1.0);
-    let w_pa = min((texel.a + 1.0 / 256.0) * w_layer, 1.0);
+    let w_pa = min((texel.a * 255.0 + 1.0) * (1.0 / 256.0) * w_layer, 1.0);
     if (SRC_MODE == 0u) {
         return vec4<f32>(texel.rgb, w_layer);
     }
@@ -61,6 +61,12 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     }
     if (SRC_MODE == 11u) {
         return vec4<f32>(vec3<f32>(1.0) - (vec3<f32>(1.0) - texel.rgb) * w_pa, w_pa);
+    }
+    if (SRC_MODE == 13u) {
+        return vec4<f32>(texel.rgb, texel.a * w_layer);
+    }
+    if (SRC_MODE == 14u) {
+        return texel;
     }
     return vec4<f32>(texel.rgb * w_pa + (1.0 - w_pa), 1.0);
 }

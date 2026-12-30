@@ -213,7 +213,7 @@ fn file_logger_is_thread_safe_under_concurrent_writes() {
 }
 
 #[test]
-fn gamepad_every_physical_button_maps_to_expected_transition_and_slot5_is_silent() {
+fn gamepad_every_physical_button_maps_to_expected_transition_and_unbound_slots_are_silent() {
     for &(slot, mask) in &PHYSICAL_BUTTONS {
         let down = button_transitions(mask, 0);
         let up = button_transitions(0, mask);
@@ -230,10 +230,10 @@ fn gamepad_every_physical_button_maps_to_expected_transition_and_slot5_is_silent
 
     for slot in 0..=255u8 {
         let mapped = euphoria_switch::input::pad_button_code(slot);
-        if slot == 5 || slot > 16 {
-            assert_eq!(mapped, 0);
+        if matches!(slot, 5 | 8) || slot > 16 {
+            assert_eq!(mapped, 0, "slot {slot} is unbound");
         } else {
-            assert_ne!(mapped, 0);
+            assert_ne!(mapped, 0, "slot {slot} is bound");
         }
     }
 }

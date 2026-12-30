@@ -74,6 +74,14 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
 - `Engine::new`/`restart`/`tick` return `CliResult` (`restart` preserves project/options; `tick` returns
   `CliResult<RenderedFrame>`, `Err(Failure)` on script fatal errors/I/O failures, never panics). Text/render
   getters borrowing active VM/graphics state return `Option` (`None` before boot/after shutdown).
+- Realtime pacing contract: `Engine::tick_realtime[_at]` runs exactly one logic step and feeds the wall-clock
+  `now_ms` (`RealtimeClock::advance`, microseconds accumulated then rounded) to the VM as the live clock; there
+  is no per-call catch-up loop and no wall-time cap, so a stall is one tick and `_OS_TIME` never lags.
+  `Engine::tick_realtime_skip_render[_at]` runs the same tick through `RenderSink::Skip`: VM, commands, state
+  and the logic frame advance and missing assets are preloaded, but `renderer.render` is not called, the
+  previous surface is reused, `FrameReport::rendered` is false and `last_frame` is left untouched so the frame
+  stays dirty and renders on the next non-skip tick. `Engine::script_fps_skip() -> Option<(u32, bool)>`
+  exposes `FPS[SET]`/`FPS[SKIP]` read-only for host pacing. Fixed `Engine::tick()` keeps a fixed 16 ms clock.
 - `Engine::ui_screen_state() -> Option<&ScreenState>` (`yu_vm::screen_state::ScreenState`) tracks `base`
   (`Title` on `ES.TITLE.LOOP`, `GameMain` on `ES.GAMEMAIN.LOOP`) and `overlay` (`Menu`/`Config`/`FontSelect`/
   `Save`/`Load`/`QuickSave`/`QuickLoad`/`PrevSelect`/`Log`/... on `*.LOOP`, cleared on `es.S.RETURN*`, expired
@@ -225,8 +233,11 @@ version 1):
   under its submission fence until `dkFenceWait` completes or after `dkQueueWaitIdle`; discarded encodings and encoders
   dropped without submission release their unsubmitted recording directly. `Recording` holds `Weak<Shared>` and
   `Shared::drop` waits for queue idle and drops retained recordings before destroying device blocks. `scene::ScenePresenter`
-  presents `WgpuRenderer::screen_target()` through `WindowPresenter::present_with_overlay` (premultiplied RGBA overlay).
-  `present` returns `false` on acquire timeout/occlusion without clearing the dirty flag, so the next `present` call
+  presents `WgpuRenderer::screen_target()` through `WindowPresenter::present_with_overlay` (premultiplied RGBA overlay)
+  or, from the main loop, `present_in(.., viewport, ..)` → `WindowPresenter::present_with_overlay_in(ctx, screen,
+  dirty, overlay, ViewportRect)`, which draws the screen quad into the pinch-zoomed rect instead of
+  `fit_viewport_rect`; the viewport counts toward the dirty check. `present`
+  returns `false` on acquire timeout/occlusion without clearing the dirty flag, so the next `present` call
   retries. `scene::verify_compositor` compares six pre-presentation readbacks with CPU row streams. The integrated
   Switch `WgpuRenderer` + deko3d HAL build has run on Switch hardware (verified via `gpu-scene.log` self-check and
   gameplay); the earlier standalone `DkPresenter`/`gpu-probe`/software build paths have been removed.
@@ -238,9 +249,20 @@ version 1):
     `overlay_viewport_subpixel` use the `fit_viewport` letterbox origin (`origin - hotspot * scale`, origin
     clamped to `0..=output-1`, sprite rect unclamped) and agree for integer cursor positions.
 - `display_flow::DisplayFlow` (`new(width, height)` centers pointer):
-  - `apply_snapshot(snapshot, screen, engine)` applies `InputSnapshot` against `engine.viewport()` and the
-    `(width, height)` letterbox; `snapshot.quit` sets `quit_requested()`. On `suspended`: sets `suspended`,
-    releases pointer/button controls, dispatches nothing.
+  - `apply_snapshot(snapshot, screen, engine)` applies `InputSnapshot` (`touch` = first finger, `touch2` =
+    second finger, from `TouchScreen::poll_sample`/`extract_touch_sample`) against `engine.viewport()` and the
+    `(width, height)` letterbox or its pinch zoom; `snapshot.quit` sets `quit_requested()`. On `suspended`: sets
+    `suspended`, releases pointer/button controls, resets the pinch tracker, dispatches nothing.
+  - `zoom() -> PinchZoom { scale, pan_x, pan_y }` and `scene_viewport(screen) -> Viewport` expose the pinch
+    state and the rect the presenter draws. `viewport::zoomed_viewport(output, game, &mut zoom)` is the single
+    source of the rect: fit rect × `scale` (clamped to `1.0..=MAX_SCENE_ZOOM = 4.0`), pan allowed only on axes
+    where the rect overflows `output` (clamped in place, otherwise centered). `PinchTracker::update(zoom,
+    output, game, a, b) -> bool` applies one two-finger frame (span ratio about the centroid-anchored game
+    point; the same formula handles two-finger drags), `is_active()` stays true after one finger lifts until
+    `reset()`. `TouchSession::step(touch, gesture, game, viewport)` takes the rect instead of rebuilding it and
+    turns a gesture frame into a release with no cursor/click while latching `blocked` until all fingers lift.
+    `cursor_overlay::overlay_viewport_in(geometry, output, viewport, game, cursor)` places the pointer through
+    the same rect.
   - `gamepad::axis_events`: per-axis noise floor `|raw| < 900` → `0.0` else `raw/32768.0` (neg) or
     `raw/32767.0` (non-neg); kind `5` = left `x`, kind `6` = left `-y`, kind `7` = right `-y` (scroll), kind
     `8` = right `x` (`dispatch` handles `5..=7` via `apply_axis_event` into `pointer_stick`/`scroll_y`, and
@@ -250,8 +272,11 @@ version 1):
     `t = (|s| - 0.09)/(0.95 - 0.09)` clamped to `[0, 1]`, speed `36 + 1314*(0.25*t + 0.75*t²)` px/s
     (`MAX_SPEED = 1350`, `OUTER_SATURATION = 0.95`); no time-based ramp. `advance_pointer_axis` keeps
     subpixel remainders for the integer engine cursor; `DisplayFlow::cursor_overlay_position() -> (f32, f32)`
-    returns `integer + remainder` for drawing. `app_flow::next_frame_delay(work_elapsed, frame_interval)`
-    returns `frame_interval.saturating_sub(work_elapsed)` (`FRAME_INTERVAL` ≈ 16.67 ms).
+    returns `integer + remainder` for drawing. `app_flow::FramePacer` (`HOST_FPS = 60`) is the official
+    `0x41aa70` pacer in 16.16 fixed-point ms: `frame_target(fps) = 0x3e80000 / fps`,
+    `decide(fps, skip_enabled, elapsed) -> PaceStep { skip_next, sleep, reset }` (ahead → `sleep` the remainder;
+    `elapsed ≥ 4 × target` and `< 250 ms` → `skip_next = skip_enabled`; `≥ 250 ms` → `reset`), and
+    `FramePacer::{take_skip, pending_skip, clear_pending, finish_frame}` latch `skip_next` for exactly one tick.
 - Host-testable Horizon modules: `horizon::{focus,pad,touch,swkbd,swkbd_abi}` compile on non-Horizon; libnx FFI
   (`FocusMonitor`, `LibnxPadIo`, `LibnxTouchIo`, `LibnxSwkbdApi`, `show_text_keyboard`, `InputDevices::new`,
   `horizon/*/platform.rs`) is `#[cfg(target_os = "horizon")]`.

@@ -41,6 +41,11 @@ pub struct TextComposer {
     pub(super) host_font_bytes: Vec<std::sync::Arc<Vec<u8>>>,
     pub(super) host_fonts_only: bool,
     pub(super) cache_clock: u64,
+    pub(super) prefetch: Option<yu_font::GlyphPrefetch>,
+    pub(super) prefetch_store: Option<std::sync::Arc<yu_font::GlyphStore>>,
+    pub(super) prefetch_fonts: Vec<std::sync::Arc<Vec<u8>>>,
+    pub(super) queued: rustc_hash::FxHashSet<yu_font::GlyphKey>,
+    pub(super) prefetch_page: Option<(Vec<u8>, yu_gfx::TextStyle)>,
 }
 
 impl Default for TextComposer {
