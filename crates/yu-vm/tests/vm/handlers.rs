@@ -6,5 +6,6 @@ mod math3d;
 mod movie_file;
 mod remaining_commands;
 mod system_screen;
+mod task_restart;
 mod variables;
 mod window_ops;

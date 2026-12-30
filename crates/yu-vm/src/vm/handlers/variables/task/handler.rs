@@ -95,10 +95,11 @@ impl Vm {
                 }
 
                 Some("RESTART") => {
-                    let on = self.eval_window(st, w)?.as_int().unwrap_or(0) != 0;
-                    if on {
-                        request_restart = true;
-                    }
+                    // The 0.474 TASK handler only tests the presence flag of slot 37
+                    // (`0x450c46..0x450c55`) and never reads the value, so `RESTART=0`
+                    // requests the extra frame as well.
+                    let _ = self.eval_window(st, w)?;
+                    request_restart = true;
                 }
 
                 Some("TEXTPOS") => {
