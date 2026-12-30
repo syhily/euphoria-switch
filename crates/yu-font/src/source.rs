@@ -10,7 +10,6 @@ use std::sync::Arc;
 use std::sync::Mutex;
 
 use crate::FaceId;
-use crate::FaceOrigin;
 use crate::face::FaceStyle;
 use crate::face::FamilyEntry;
 
@@ -33,10 +32,8 @@ pub struct FontSource {
     pub(crate) db: fontdb::Database,
     pub(crate) faces: Vec<FaceRecord>,
     pub(crate) by_db: HashMap<fontdb::ID, FaceId>,
-    pub(crate) origin: FaceOrigin,
     pub(crate) catalog: Vec<FamilyEntry>,
     pub(crate) family_index: HashMap<String, (FaceId, (u8, u8, u32))>,
-    pub(crate) embedded_family_index: HashMap<String, (FaceId, (u8, u8, u32))>,
     pub(crate) default_hit: Option<&'static str>,
     pub(crate) default_face_id: Option<FaceId>,
     pub(crate) data_cache: Mutex<HashMap<PathBuf, Arc<Vec<u8>>>>,
@@ -53,7 +50,6 @@ pub struct FaceRecord {
     weight: u16,
     style: FaceStyle,
     index: u32,
-    origin: FaceOrigin,
     source_path: Option<PathBuf>,
     pub(crate) units_per_em: u16,
     pub(crate) ascender: i16,
@@ -63,10 +59,7 @@ pub type SharedFaceData = Arc<dyn AsRef<[u8]> + Sync + Send>;
 
 impl std::fmt::Debug for FontSource {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("FontSource")
-            .field("faces", &self.faces.len())
-            .field("origin", &self.origin)
-            .finish()
+        f.debug_struct("FontSource").field("faces", &self.faces.len()).finish()
     }
 }
 

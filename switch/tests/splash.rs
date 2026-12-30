@@ -90,7 +90,7 @@ fn splash_gate_releases_on_timeout_or_force_release_or_disabled() {
 fn host_fonts_share_single_decompression_and_match_sources() {
     let first = euphoria_switch::host_fonts();
     let second = euphoria_switch::host_fonts();
-    assert_eq!(first.len(), 3);
+    assert_eq!(first.len(), 1);
     for (a, b) in first.iter().zip(&second) {
         assert!(
             std::sync::Arc::ptr_eq(a, b),
@@ -98,7 +98,7 @@ fn host_fonts_share_single_decompression_and_match_sources() {
         );
     }
     let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    for (font, name) in first.iter().zip(["OPPOSans.ttf", "MiSans.ttf", "OPPOSerif.ttf"]) {
+    for (font, name) in first.iter().zip(["MiSans.ttf"]) {
         let raw = std::fs::read(repo.join("localization/fonts").join(name)).unwrap();
         assert_eq!(
             font.as_slice(),

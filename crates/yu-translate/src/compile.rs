@@ -184,7 +184,7 @@ fn collect_source_pairs(source: &dyn DataSource, script_key: [u8; 4]) -> Result<
     Ok(used)
 }
 
-fn read_table_file(source: &dyn DataSource, path: &[u8]) -> Result<Vec<u8>, Diag> {
+pub(crate) fn read_table_file(source: &dyn DataSource, path: &[u8]) -> Result<Vec<u8>, Diag> {
     let key = LookupKey::new(path).map_err(|d| err(d.to_string()))?;
     source.open(&key).map_err(|d| err(d.to_string()))
 }
@@ -214,7 +214,7 @@ fn is_scenario_dir(name: &str) -> bool {
     lower == "scenario" || lower.ends_with("_scenario")
 }
 
-fn find_scenario_dirs(
+pub(crate) fn find_scenario_dirs(
     source: &dyn DataSource,
     dir_bytes: &[u8],
     depth: usize,
@@ -265,7 +265,7 @@ fn find_scenario_dirs(
     Ok(())
 }
 
-fn walk_files(
+pub(crate) fn walk_files(
     source: &dyn DataSource,
     dir_bytes: &[u8],
     dir_display: &str,

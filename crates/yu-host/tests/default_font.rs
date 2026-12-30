@@ -56,7 +56,6 @@ fn default_fontinfo_name_matches_opposans() {
         asset_cache_mb: Some(128),
         yusub: None,
         gpu_context: Some(gpu_context),
-        host_fonts_only: true,
         ..Default::default()
     };
     let mut engine = yu_host::create_engine_configured(

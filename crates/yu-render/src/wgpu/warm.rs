@@ -111,6 +111,10 @@ impl WgpuRenderer {
         self.textures.prefetch_enabled()
     }
 
+    pub fn set_glyph_sheet(&mut self, bytes: yu_font::SheetBytes) -> Result<(), String> {
+        self.text.set_glyph_sheet(bytes)
+    }
+
     pub fn prefetch_text(&mut self, texts: &[Vec<u8>], style: &yu_gfx::TextStyle) -> usize {
         self.text.prefetch_text(texts, style)
     }

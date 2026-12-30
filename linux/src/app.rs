@@ -60,10 +60,7 @@ fn pack_z(bytes: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 fn embedded_font_bytes() -> Result<Vec<Arc<Vec<u8>>>, String> {
-    [MISANS_Z, OPPOSANS_Z, OPPOSERIF_Z]
-        .into_iter()
-        .map(|z| pack_z(z).map(Arc::new))
-        .collect()
+    [MISANS_Z].into_iter().map(|z| pack_z(z).map(Arc::new)).collect()
 }
 
 pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, String> {
@@ -75,6 +72,11 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
         None
     } else {
         Some(pack_z(YUSUB_Z)?)
+    };
+    let glyph_sheet = if GLYPH_SHEET_Z.is_empty() {
+        None
+    } else {
+        Some(yu_font::SheetBytes::new(pack_z(GLYPH_SHEET_Z)?))
     };
     let subtitles = SUBTITLES
         .iter()
@@ -88,10 +90,10 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
         fonts,
         subtitles,
         yusub,
+        glyph_sheet,
         font_fallback: true,
         text_gpu: false,
         asset_cache_mb: 384,
-        prefer_font_family: false,
         gpu_context: Some(ctx.clone()),
     }
     .build()

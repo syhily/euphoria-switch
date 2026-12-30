@@ -78,9 +78,11 @@ impl Engine {
             if let Some(tunnel) = tunnel {
                 ct.set_tunnel(Some(tunnel));
             }
-            if opts.host_fonts_only {
-                ct.set_host_fonts_only(true);
-                ct.add_font_bytes(&opts.font_bytes);
+            ct.add_font_bytes(&opts.font_bytes);
+            if let Some(sheet) = &opts.glyph_sheet
+                && let Err(error) = ct.set_glyph_sheet(sheet.clone())
+            {
+                log::warn!(target: "yu-font", "[glyph-sheet] command text composer skipped the sheet: {error}");
             }
         }
         connect_command_text(&mut state.borrow_mut(), command_text.clone());

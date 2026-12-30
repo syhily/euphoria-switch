@@ -1,7 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
 use yu_font::code;
-use yu_font::face::FaceOrigin;
 use yu_font::source::FontSource;
 use yu_font::source::normalize_name;
 
@@ -14,7 +13,7 @@ fn engine_font_name_folds_fullwidth_ascii() {
 
 #[test]
 fn bad_font_bytes_are_a_diag_not_a_panic() {
-    let err = FontSource::from_bytes(vec![0u8; 32], FaceOrigin::Embedded).unwrap_err();
+    let err = FontSource::from_bytes(vec![0u8; 32]).unwrap_err();
     assert_eq!(err.code, code::font::BAD_FACE);
 }
 
@@ -33,7 +32,7 @@ fn families_from_bytes_matches_fontdb_and_reads_ttf_names_without_copying() {
     ];
     for (label, bytes) in fonts {
         let from_ttf = yu_font::families_from_bytes(bytes);
-        let source = FontSource::from_bytes(std::sync::Arc::new(bytes.to_vec()), FaceOrigin::Embedded).unwrap();
+        let source = FontSource::from_bytes(std::sync::Arc::new(bytes.to_vec())).unwrap();
         let info = source.face_info(yu_font::FaceId(0)).unwrap();
         let from_db = info.families;
         assert!(!from_ttf.is_empty(), "{label} should have family names");

@@ -11,7 +11,6 @@ use yu_font::GlyphKey;
 use yu_font::GlyphPrefetch;
 use yu_font::GlyphStore;
 use yu_font::PrefetchJob;
-use yu_font::face::FaceOrigin;
 use yu_font::source::FontSource;
 use yu_font::style::StylePolicy;
 use yu_font::style::TextStyle;
@@ -46,11 +45,7 @@ fn wait_until(mut done: impl FnMut() -> bool) {
 #[test]
 fn store_claims_completes_waits_and_evicts() {
     let store = GlyphStore::shared();
-    let source = FontSource::from_bytes(
-        repo_bytes!("/localization/fonts/MiSans.ttf").to_vec(),
-        FaceOrigin::Embedded,
-    )
-    .unwrap();
+    let source = FontSource::from_bytes(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec()).unwrap();
     let text_style = style(&source);
     let key = GlyphKey::from_style('あ', &text_style);
     assert!(matches!(store.claim(&key), Claim::Claimed));
@@ -86,22 +81,19 @@ fn store_claims_completes_waits_and_evicts() {
 #[test]
 fn prefetched_glyphs_match_inline_rasterization() {
     let font = Arc::new(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec());
-    let source = FontSource::from_bytes((*font).clone(), FaceOrigin::Embedded).unwrap();
+    let source = FontSource::from_bytes((*font).clone()).unwrap();
     let text_style = style(&source);
     let chars = [
         '地', '獄', '変', '態', 'E', 'u', 'p', 'h', 'o', 'r', 'i', 'a', '峰', '不', '二', '子',
     ];
-    let mut inline = FontRenderer::new(
-        FontSource::from_bytes((*font).clone(), FaceOrigin::Embedded).unwrap(),
-        CacheLimits::default(),
-    );
+    let mut inline = FontRenderer::new(FontSource::from_bytes((*font).clone()).unwrap(), CacheLimits::default());
     let expected: Vec<Arc<GlyphImage>> = chars
         .iter()
         .map(|&ch| inline.render_glyph(ch, &text_style, StylePolicy::Reference).unwrap())
         .collect();
 
     let store = GlyphStore::shared();
-    let prefetch = GlyphPrefetch::spawn(&[font], false, Arc::clone(&store), 2).unwrap();
+    let prefetch = GlyphPrefetch::spawn(&[font], false, Arc::clone(&store), None, 2).unwrap();
     for &ch in &chars {
         assert!(prefetch.submit(PrefetchJob {
             key: GlyphKey::from_style(ch, &text_style),
@@ -125,11 +117,7 @@ fn prefetched_glyphs_match_inline_rasterization() {
     prefetch.finish();
 
     let mut consumer = FontRenderer::new(
-        FontSource::from_bytes(
-            repo_bytes!("/localization/fonts/MiSans.ttf").to_vec(),
-            FaceOrigin::Embedded,
-        )
-        .unwrap(),
+        FontSource::from_bytes(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec()).unwrap(),
         CacheLimits::default(),
     );
     consumer.set_store(Some(Arc::clone(&store)));
@@ -146,11 +134,7 @@ fn prefetched_glyphs_match_inline_rasterization() {
 
 #[test]
 fn renderer_without_store_claims_and_completes_alone() {
-    let source = FontSource::from_bytes(
-        repo_bytes!("/localization/fonts/MiSans.ttf").to_vec(),
-        FaceOrigin::Embedded,
-    )
-    .unwrap();
+    let source = FontSource::from_bytes(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec()).unwrap();
     let text_style = style(&source);
     let mut renderer = FontRenderer::new(source, CacheLimits::default());
     let key = GlyphKey::from_style('彩', &text_style);

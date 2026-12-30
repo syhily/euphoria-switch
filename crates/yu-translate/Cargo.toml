@@ -9,11 +9,13 @@ default-run = "yu-translate"
 [dependencies]
 yu-diag = { path = "../yu-diag" }
 yu-format = { path = "../yu-format" }
+yu-font = { path = "../yu-font" }
 yu-model = { path = "../yu-model" }
 yu-vfs = { path = "../yu-vfs" }
 anyhow = "1"
 base64 = "0.22"
 encoding_rs.workspace = true
+flate2.workspace = true
 getrandom = "0.3"
 pulldown-cmark = { version = "0.13", default-features = false }
 regex = "1"
@@ -32,6 +34,10 @@ path = "src/main.rs"
 [[bin]]
 name = "yu-yusub"
 path = "src/bin/yu-yusub.rs"
+
+[[bin]]
+name = "yu-glyph-sheet"
+path = "src/bin/yu-glyph-sheet.rs"
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }

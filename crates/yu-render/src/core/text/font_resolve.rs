@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use yu_font::AaMode;
 use yu_font::CacheLimits;
 use yu_font::DrawMode;
@@ -25,10 +23,7 @@ impl TextComposer {
     pub fn host_default_cp932(&self) -> Option<Vec<u8>> {
         let name = self.default_font.as_deref()?;
 
-        self.renderer
-            .as_ref()?
-            .source()
-            .find_family_prefer(name, yu_font::FaceOrigin::Embedded)?;
+        self.renderer.as_ref()?.source().find_family(name)?;
         yu_format::codec::encode(name, b"fontlist")
             .ok()
             .filter(|bytes| !bytes.is_empty())
@@ -38,12 +33,7 @@ impl TextComposer {
         if self.host_font_bytes.is_empty() {
             return;
         }
-        let loaded = if self.host_fonts_only {
-            yu_font::FontSource::from_embedded_bytes_list(&self.host_font_bytes)
-        } else {
-            yu_font::FontSource::load_with_extra_bytes(&self.host_font_bytes)
-        };
-        match loaded {
+        match yu_font::FontSource::from_embedded_bytes_list(&self.host_font_bytes) {
             Ok(source) => {
                 let summary = font_source_summary(&source, 0);
                 log::info!(target: "yu-font", "{}", summary);
@@ -52,6 +42,7 @@ impl TextComposer {
                 renderer.set_fallback(self.tuning.font_fallback);
                 self.renderer = Some(renderer);
                 self.failure = None;
+                self.attach_glyph_sheet();
                 self.attach_glyph_prefetch();
                 self.queued.clear();
                 self.prefetch_page = None;
@@ -87,45 +78,13 @@ impl TextComposer {
         if self.renderer.is_some() {
             return true;
         }
-        if self.host_fonts_only {
-            self.rebuild_source();
-            return self.renderer.is_some();
-        }
-        if self.failure.is_some() {
-            return false;
-        }
-        let started = Instant::now();
-        match FontSource::load_system_fonts() {
-            Ok(source) => {
-                let summary = font_source_summary(&source, started.elapsed().as_millis());
-                log::info!(target: "yu-font", "{}", summary);
-                let mut renderer = FontRenderer::new(source, CacheLimits::default());
-                renderer.set_trace(false);
-                renderer.set_fallback(self.tuning.font_fallback);
-                self.renderer = Some(renderer);
-                self.failure = None;
-                self.attach_glyph_prefetch();
-                self.queued.clear();
-                self.prefetch_page = None;
-                self.load_ms = Some(started.elapsed().as_millis());
-                true
-            }
-            Err(diag) => {
-                log::error!(
-                    target: "yu-font",
-                    "[font] system font enumeration failed: {} {}",
-                    diag.code,
-                    diag.detail
-                );
-                self.failure = Some(format!("{}: {}", diag.code, diag.detail));
-                false
-            }
-        }
+        self.rebuild_source();
+        self.renderer.is_some()
     }
 
     pub(crate) fn default_face_for(&self, source: &FontSource, host_default: Option<&str>) -> Option<yu_font::FaceId> {
         if let Some(name) = host_default {
-            if let Some(face) = source.find_family_prefer(name, yu_font::FaceOrigin::Embedded) {
+            if let Some(face) = source.find_family(name) {
                 return Some(face);
             }
             log::warn!(
@@ -161,7 +120,7 @@ impl TextComposer {
                     self.default_face_for(source, host_default.as_deref())
                         .map(|face| (face, FaceFallback::None))
                 } else {
-                    match source.find_family_prefer(&text, yu_font::FaceOrigin::Embedded) {
+                    match source.find_family(&text) {
                         Some(face) => Some((face, FaceFallback::None)),
                         None => self
                             .default_face_for(source, host_default.as_deref())

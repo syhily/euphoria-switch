@@ -171,9 +171,6 @@ impl TextComposer {
         to: usize,
     ) -> Result<LayoutStyles, LayoutStyleFailure> {
         let mut notes = Vec::new();
-        if let Some(ms) = self.load_ms.take() {
-            notes.push(format!("text.font_init: {ms}ms"));
-        }
         if !self.ensure() {
             let why = self
                 .failure

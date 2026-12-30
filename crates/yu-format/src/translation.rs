@@ -65,6 +65,20 @@ pub struct TranslationTable {
 }
 
 impl TranslationTable {
+    pub fn iter_strings(&self) -> impl Iterator<Item = &[u8]> {
+        self.words
+            .values()
+            .map(Vec::as_slice)
+            .chain(self.scenarios.values().flatten().map(|unit| unit.bytes.as_slice()))
+            .chain(self.calls.values().flatten().map(|arg| arg.bytes.as_slice()))
+            .chain(self.literals.values().flatten().map(|segment| segment.bytes.as_slice()))
+            .chain(
+                self.speaker_name_prefixes
+                    .iter()
+                    .flat_map(|(name, prefix)| [name.as_slice(), prefix.as_slice()]),
+            )
+    }
+
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.words.is_empty()

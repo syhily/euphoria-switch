@@ -133,11 +133,10 @@ fn renderer(ctx: &GpuContext, text_gpu: bool) -> WgpuRenderer {
     };
     let mut renderer = WgpuRenderer::new_with_context_and_tuning(store(), ctx.clone(), tuning).unwrap();
     let font = Arc::new(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec());
-    let source = FontSource::from_bytes((*font).clone(), yu_font::FaceOrigin::Embedded).unwrap();
+    let source = FontSource::from_bytes((*font).clone()).unwrap();
     let family = source.catalog()[0].name.clone();
     let text = renderer.text_composer();
     text.add_font_bytes(&[font]);
-    text.set_host_fonts_only(true);
     text.set_default_font(Some(family));
     renderer
 }

@@ -27,11 +27,7 @@ use crate::screen_crop::patch_store;
 
 #[test]
 pub(super) fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
-    let font = yu_font::FontSource::from_bytes(
-        repo_bytes!("/localization/fonts/MiSans.ttf").to_vec(),
-        yu_font::FaceOrigin::Embedded,
-    )
-    .unwrap();
+    let font = yu_font::FontSource::from_bytes(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec()).unwrap();
     let family = font.catalog()[0].name.clone();
     let mut composer = yu_render::core::TextComposer::with_source(font);
     composer.set_default_font(Some(family));

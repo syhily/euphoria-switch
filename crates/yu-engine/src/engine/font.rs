@@ -22,7 +22,7 @@ pub fn preferred_host_font_choice(font_bytes: &[std::sync::Arc<Vec<u8>>]) -> Fon
             return FontChoice::HostFont(index);
         }
     }
-    FontChoice::HostFont(0)
+    FontChoice::Family(DEFAULT_HOST_FONT_FAMILY.to_string())
 }
 
 pub(crate) fn apply_default_font_script_aliases(vm: &mut yu_vm::Vm, opts: &EngineOptions) {

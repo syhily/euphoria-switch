@@ -7,15 +7,15 @@ use yu_diag::Diag;
 
 use crate::code;
 use crate::face::FaceId;
-use crate::face::FaceOrigin;
 use crate::face::FaceStyle;
+use crate::sheet::SheetFamily;
 use crate::source::FaceRecord;
 use crate::source::FontSource;
 use crate::source::normalize_name;
 use crate::source::source_path_of;
 
 impl FontSource {
-    pub fn from_bytes(bytes: impl Into<Arc<Vec<u8>>>, origin: FaceOrigin) -> Result<Self, Diag> {
+    pub fn from_bytes(bytes: impl Into<Arc<Vec<u8>>>) -> Result<Self, Diag> {
         let mut db = fontdb::Database::new();
         db.load_font_source(fontdb::Source::Binary(bytes.into()));
         if db.is_empty() {
@@ -23,7 +23,7 @@ impl FontSource {
                 Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("font bytes contain no sfnt/TTC face")
             );
         }
-        Self::from_db(db, origin, false).ok_or_else(|| {
+        Self::from_db(db).ok_or_else(|| {
             Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("fontdb exposed no usable face")
         })
     }
@@ -36,41 +36,55 @@ impl FontSource {
         if db.is_empty() {
             return Err(Self::empty_source_error());
         }
-        let mut source = Self::from_db(db, FaceOrigin::Embedded, false).ok_or_else(|| {
+        let mut source = Self::from_db(db).ok_or_else(|| {
             Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("embedded fonts exposed no usable face")
         })?;
-        if source.default_face_id.is_none() {
-            source.default_face_id = source.catalog.first().map(|entry| entry.face);
-        }
+        source.ensure_default_face();
         Ok(source)
     }
 
-    pub fn load_with_extra_bytes(extra: &[Arc<Vec<u8>>]) -> Result<Self, Diag> {
-        let mut db = fontdb::Database::new();
-        db.load_system_fonts();
-        for bytes in extra {
-            db.load_font_source(fontdb::Source::Binary(bytes.clone()));
-        }
-        if db.is_empty() {
-            return Err(Self::empty_source_error());
-        }
-        Self::from_db(db, FaceOrigin::System, false).ok_or_else(|| {
-            Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("fontdb exposed no usable face")
-        })
+    pub(crate) fn empty_source_error() -> Diag {
+        Diag::fatal(code::font::MISSING, Boundary::Platform).with_detail("font source holds no faces")
     }
 
-    pub fn load_system_fonts() -> Result<Self, Diag> {
-        let mut db = fontdb::Database::new();
-        db.load_system_fonts();
-        if db.is_empty() {
-            return Err(Self::empty_source_error());
+    pub(crate) fn ensure_default_face(&mut self) {
+        if self.default_face_id.is_none() {
+            self.default_face_id = self.catalog.first().map(|entry| entry.face);
         }
-        Self::from_db(db, FaceOrigin::System, true).ok_or_else(|| {
-            Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("fontdb exposed no usable face")
-        })
     }
 
-    fn from_db(db: fontdb::Database, default_origin: FaceOrigin, force_system_origin: bool) -> Option<Self> {
+    pub(crate) fn add_sheet_families(&mut self, families: &[SheetFamily]) {
+        self.ensure_default_face();
+        let Some(backing) = self.default_face_id else {
+            return;
+        };
+        let backing = self.faces[backing.0 as usize].clone();
+        let mut added = false;
+        for family in families {
+            if self.find_family(&family.name).is_some() {
+                continue;
+            }
+            self.faces.push(FaceRecord {
+                db_id: backing.db_id,
+                families: vec![family.name.clone()],
+                family_key: normalize_name(&family.name),
+                post_script_name: family.name.clone(),
+                weight: backing.weight,
+                style: backing.style,
+                index: backing.index,
+                source_path: backing.source_path.clone(),
+                units_per_em: family.units_per_em,
+                ascender: family.ascender,
+            });
+            added = true;
+        }
+        if added {
+            self.rebuild_indexes();
+            self.ensure_default_face();
+        }
+    }
+
+    fn from_db(db: fontdb::Database) -> Option<Self> {
         if db.is_empty() {
             return None;
         }
@@ -79,15 +93,6 @@ impl FontSource {
         for info in db.faces() {
             let families: Vec<String> = info.families.iter().map(|(n, _)| n.clone()).collect();
             let family_key = families.first().map_or_else(String::new, |n| normalize_name(n));
-            let origin = if force_system_origin {
-                FaceOrigin::System
-            } else if default_origin == FaceOrigin::Embedded {
-                FaceOrigin::Embedded
-            } else if matches!(info.source, fontdb::Source::File(_)) {
-                FaceOrigin::System
-            } else {
-                FaceOrigin::Embedded
-            };
             by_db.insert(info.id, FaceId(faces.len() as u32));
             faces.push(FaceRecord {
                 db_id: info.id,
@@ -101,7 +106,6 @@ impl FontSource {
                     fontdb::Style::Oblique => FaceStyle::Oblique,
                 },
                 index: info.index,
-                origin,
                 source_path: source_path_of(&info.source),
                 units_per_em: 0,
                 ascender: 0,
@@ -110,22 +114,19 @@ impl FontSource {
         if faces.is_empty() {
             return None;
         }
-        Some(
-            Self {
-                db,
-                faces,
-                by_db,
-                origin: default_origin,
-                catalog: Vec::new(),
-                family_index: HashMap::new(),
-                embedded_family_index: HashMap::new(),
-                default_hit: None,
-                default_face_id: None,
-                data_cache: Mutex::new(HashMap::new()),
-                bold_cache: Mutex::new(HashMap::new()),
-                glyph_index_cache: Mutex::new(HashMap::new()),
-            }
-            .finish(),
-        )
+        let mut source = Self {
+            db,
+            faces,
+            by_db,
+            catalog: Vec::new(),
+            family_index: HashMap::new(),
+            default_hit: None,
+            default_face_id: None,
+            data_cache: Mutex::new(HashMap::new()),
+            bold_cache: Mutex::new(HashMap::new()),
+            glyph_index_cache: Mutex::new(HashMap::new()),
+        };
+        source.rebuild_indexes();
+        Some(source)
     }
 }

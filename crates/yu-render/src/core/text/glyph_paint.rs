@@ -30,9 +30,6 @@ impl TextComposer {
             stats.draws += 1;
             return;
         }
-        if let Some(ms) = self.load_ms.take() {
-            stats.note(&format!("text.font_init: {ms}ms"));
-        }
         let Some((font_style, sy, fallback)) = self.font_style(&draw.style) else {
             stats.draws += 1;
             stats.note("text.font_missing");

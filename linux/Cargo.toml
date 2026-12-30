@@ -29,6 +29,7 @@ winit = "0.30"
 yu-engine = { path = "../crates/yu-engine" }
 yu-format = { path = "../crates/yu-format" }
 yu-gfx = { path = "../crates/yu-gfx" }
+yu-font = { path = "../crates/yu-font" }
 yu-host = { path = "../crates/yu-host" }
 yu-render = { path = "../crates/yu-render", features = ["backend-wgpu"] }
 yu-sound = { path = "../crates/yu-sound" }

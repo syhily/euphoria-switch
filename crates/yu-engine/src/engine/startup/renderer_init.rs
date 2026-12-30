@@ -71,11 +71,13 @@ pub(crate) fn init_renderer_and_fonts(
     if tunnel.is_some() {
         renderer.set_text_tunnel(tunnel.clone());
     }
-    if opts.host_fonts_only {
-        renderer.set_host_fonts_only(true);
-    }
     if !opts.font_bytes.is_empty() {
         renderer.add_font_bytes(&opts.font_bytes);
+    }
+    if let Some(sheet) = &opts.glyph_sheet
+        && let Err(error) = renderer.set_glyph_sheet(sheet.clone())
+    {
+        log::warn!(target: "yu-font", "[glyph-sheet] embedded sheet skipped: {error}");
     }
     let text_warm_ms = if opts.warm_text {
         let started = Instant::now();
@@ -110,38 +112,16 @@ pub(crate) fn init_renderer_and_fonts(
     }
     {
         let families = renderer.font_families();
-        let default_name = if opts.host_fonts_only {
-            renderer.host_default_cp932().or_else(|| families.first().cloned())
-        } else {
-            renderer.host_default_cp932()
-        };
-        let mut engine_families = if opts.host_fonts_only {
-            Vec::new()
-        } else {
-            renderer.engine_default_names_cp932()
-        };
-        if !opts.host_fonts_only {
-            for name in yu_font::ENGINE_DEFAULT_FAMILIES.iter().copied().chain([
-                "MS Gothic",
-                "MS PGothic",
-                "MS Mincho",
-                "MS PMincho",
-            ]) {
-                if let Ok(bytes) = yu_format::codec::encode(name, b"fontlist")
-                    && !bytes.is_empty()
-                    && !engine_families.contains(&bytes)
-                {
-                    engine_families.push(bytes);
-                }
-            }
-            log::info!(
-                target : "yu-font", "[font] host font list for FONTINFO: {} entries ({})",
-                families.len(), "in-game selector enabled"
-            );
-        }
+        let default_name = renderer.host_default_cp932().or_else(|| families.first().cloned());
         let mut state = state.borrow_mut();
-        state.set_font_families(families);
-        state.set_font_selection_meta(default_name, engine_families);
+        state.set_font_families(families.clone());
+        state.set_font_selection_meta(default_name, Vec::new());
+        log::info!(
+            target : "yu-font",
+            "[font] host font list for FONTINFO: {} entries ({})",
+            families.len(),
+            String::from_utf8_lossy(&families.join(&b'/'))
+        );
     }
     log::info!(
         target : "yu-cli::engine",

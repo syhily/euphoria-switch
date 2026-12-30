@@ -49,10 +49,7 @@ pub struct RunOptions {
 }
 
 fn font_bytes_list() -> Result<Vec<Arc<Vec<u8>>>, String> {
-    [MISANS_Z, OPPOSANS_Z, OPPOSERIF_Z]
-        .iter()
-        .map(|z| decompress_z(z).map(Arc::new))
-        .collect()
+    [MISANS_Z].iter().map(|z| decompress_z(z).map(Arc::new)).collect()
 }
 
 pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<Engine, String> {
@@ -65,6 +62,11 @@ pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<
     } else {
         Some(decompress_z(YUSUB_Z)?)
     };
+    let glyph_sheet = if GLYPH_SHEET_Z.is_empty() {
+        None
+    } else {
+        Some(yu_font::SheetBytes::new(decompress_z(GLYPH_SHEET_Z)?))
+    };
     let subtitles = SUBTITLES
         .iter()
         .map(|(rel, z)| Ok((rel.as_bytes().to_vec(), decompress_z(z)?)))
@@ -76,10 +78,10 @@ pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<
         fonts: font_bytes_list()?,
         subtitles,
         yusub,
+        glyph_sheet,
         font_fallback: false,
         text_gpu: false,
         asset_cache_mb: 256,
-        prefer_font_family: true,
         gpu_context: gpu.cloned(),
     }
     .build()

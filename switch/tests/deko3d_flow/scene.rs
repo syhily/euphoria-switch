@@ -257,7 +257,6 @@ fn gpu_text_layers_render_glyph_quads_through_the_hal() {
     .unwrap();
     let text = renderer.text_composer();
     text.add_font_bytes(&euphoria_switch::host_fonts());
-    text.set_host_fonts_only(true);
     let layer = Rc::new(Layer {
         id: LayerId::new("window"),
         texture: TextureRef::Asset(b"window".to_vec().into()),

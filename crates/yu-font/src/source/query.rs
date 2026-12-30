@@ -3,7 +3,6 @@ use yu_diag::Diag;
 
 use crate::code;
 use crate::face::FaceId;
-use crate::face::FaceOrigin;
 use crate::face::FamilyEntry;
 use crate::source::ENGINE_DEFAULT_FAMILIES;
 use crate::source::FaceRecord;
@@ -11,15 +10,6 @@ use crate::source::FontSource;
 use crate::source::normalize_name;
 
 impl FontSource {
-    pub(crate) fn empty_source_error() -> Diag {
-        Diag::fatal(code::font::MISSING, Boundary::Platform).with_detail("system font enumeration returned zero faces")
-    }
-
-    #[must_use]
-    pub fn origin(&self) -> FaceOrigin {
-        self.origin
-    }
-
     #[must_use]
     pub fn len(&self) -> usize {
         self.faces.len()
@@ -41,8 +31,8 @@ impl FontSource {
             None => "<caller-supplied bytes>".to_string(),
         };
         format!(
-            "family=\"{families}\" postscript=\"{}\" weight={} style={:?} ttc_index={} origin={:?} file=\"{file}\"",
-            info.post_script_name, info.weight, info.style, info.index, info.origin
+            "family=\"{families}\" postscript=\"{}\" weight={} style={:?} ttc_index={} file=\"{file}\"",
+            info.post_script_name, info.weight, info.style, info.index
         )
     }
 
@@ -57,22 +47,9 @@ impl FontSource {
     }
 
     #[must_use]
-    pub(crate) fn find_family(&self, name: &str) -> Option<FaceId> {
+    pub fn find_family(&self, name: &str) -> Option<FaceId> {
         let want = normalize_name(name);
         self.family_index.get(&want).map(|(face, _)| *face)
-    }
-
-    #[must_use]
-    pub fn find_family_prefer(&self, name: &str, prefer: FaceOrigin) -> Option<FaceId> {
-        let want = normalize_name(name);
-        match prefer {
-            FaceOrigin::Embedded => self
-                .embedded_family_index
-                .get(&want)
-                .or_else(|| self.family_index.get(&want))
-                .map(|(face, _)| *face),
-            FaceOrigin::System => self.family_index.get(&want).map(|(face, _)| *face),
-        }
     }
 
     #[must_use]
@@ -96,14 +73,23 @@ impl FontSource {
         })
     }
 
+    #[must_use]
     pub fn embedded_families(&self) -> Vec<(FaceId, &str)> {
-        let mut out: Vec<(FaceId, &str)> = Vec::new();
-        for entry in &self.catalog {
-            if entry.origin == FaceOrigin::Embedded && !out.iter().any(|(_, name)| *name == entry.name) {
-                out.push((entry.face, entry.name.as_str()));
-            }
-        }
-        out
+        self.catalog
+            .iter()
+            .map(|entry| (entry.face, entry.name.as_str()))
+            .collect()
+    }
+
+    pub fn face_metrics(&self, face: FaceId) -> Result<(u16, i16), Diag> {
+        self.with_face_data(face, |bytes, index| {
+            ttf_parser::Face::parse(bytes, index)
+                .map(|font| (font.units_per_em(), font.ascender()))
+                .map_err(|_| {
+                    Diag::fatal(code::font::BAD_FACE, Boundary::Data)
+                        .with_detail(format!("face index {} has no sfnt metrics", face.0))
+                })
+        })?
     }
 
     pub fn glyph_index(&self, face: FaceId, ch: char) -> Result<Option<u16>, Diag> {

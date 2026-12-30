@@ -1,16 +1,9 @@
 use std::path::PathBuf;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum FaceOrigin {
-    Embedded,
-    System,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FamilyEntry {
     pub name: String,
     pub face: FaceId,
-    pub origin: FaceOrigin,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -38,7 +31,6 @@ pub struct FaceInfo {
     pub weight: u16,
     pub style: FaceStyle,
     pub index: u32,
-    pub origin: FaceOrigin,
     pub source_path: Option<PathBuf>,
 }
 

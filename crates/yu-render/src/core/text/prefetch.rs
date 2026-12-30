@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use yu_font::FontRenderer;
 use yu_font::GlyphKey;
 use yu_font::GlyphPrefetch;
 use yu_font::GlyphStore;
@@ -10,8 +11,49 @@ use crate::core::text::TextComposer;
 const QUEUED_MEMO_CAP: usize = 8192;
 
 impl TextComposer {
+    pub fn set_glyph_sheet(&mut self, bytes: yu_font::SheetBytes) -> Result<(), String> {
+        let sheet = yu_font::GlyphSheet::parse(bytes).map_err(|diag| format!("{:?}", diag.code))?;
+        let families: Vec<&str> = sheet.families().iter().map(|family| family.name.as_str()).collect();
+        log::info!(
+            target: "yu-font",
+            "[glyph-sheet] attached: families {families:?}, {} groups, {} glyphs, {} bytes, styles {:?}",
+            sheet.group_count(),
+            sheet.glyph_count(),
+            sheet.byte_len(),
+            sheet.styles()
+        );
+        self.glyph_sheet = Some(Arc::new(sheet));
+        self.prefetch = None;
+        self.attach_glyph_sheet();
+        self.attach_glyph_prefetch();
+        self.invalidate_font_caches(true);
+        Ok(())
+    }
+
+    pub(crate) fn attach_glyph_sheet(&mut self) {
+        let sheet = self.glyph_sheet.clone();
+        if let (Some(renderer), Some(sheet)) = (self.renderer.as_mut(), sheet) {
+            renderer.set_sheet(Some(sheet));
+        }
+    }
+
+    #[must_use]
+    pub fn glyph_sheet_hits(&self) -> u64 {
+        yu_font::sheet_hits().max(self.renderer.as_ref().map_or(0, FontRenderer::sheet_hits))
+    }
+
+    #[must_use]
+    pub fn glyph_sheet_misses(&self) -> u64 {
+        yu_font::sheet_misses()
+    }
+
+    #[must_use]
+    pub fn glyph_sheet_groups(&self) -> usize {
+        self.glyph_sheet.as_ref().map_or(0, |sheet| sheet.group_count())
+    }
+
     pub(crate) fn attach_glyph_prefetch(&mut self) {
-        if !self.host_fonts_only || self.host_font_bytes.is_empty() {
+        if self.host_font_bytes.is_empty() {
             return;
         }
         let unchanged = self
@@ -32,6 +74,7 @@ impl TextComposer {
             &self.host_font_bytes,
             self.tuning.font_fallback,
             store,
+            self.glyph_sheet.clone(),
             self.tuning.glyph_prefetch_workers,
         );
         self.prefetch_fonts = self.host_font_bytes.clone();
@@ -53,7 +96,7 @@ impl TextComposer {
             let decoded = self.decode_display(text);
             for ch in decoded.0 {
                 let key = GlyphKey::from_style(ch, &font_style);
-                if self.renderer.as_ref().is_some_and(|renderer| renderer.has_glyph(&key)) || !self.queued.insert(key) {
+                if self.renderer.as_mut().is_some_and(|renderer| renderer.has_glyph(&key)) || !self.queued.insert(key) {
                     continue;
                 }
                 let job = PrefetchJob {

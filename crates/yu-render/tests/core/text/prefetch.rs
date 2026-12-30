@@ -17,7 +17,6 @@ fn composer(workers: usize) -> TextComposer {
         ..RenderTuning::default()
     });
     text.add_font_bytes(&[Arc::new(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec())]);
-    text.set_host_fonts_only(true);
     text
 }
 
@@ -87,4 +86,48 @@ fn without_workers_prefetch_is_a_no_op() {
         0
     );
     assert_eq!(text.glyph_store_len(), 0);
+}
+
+#[test]
+fn sheet_pages_compose_identically_without_touching_freetype() {
+    let text_bytes = yu_format::codec::encode_lossy("地獄変態Euphoria");
+    let draws = vec![draw("地獄変態Euphoria")];
+    let mut inline = misans_composer();
+    let (expected, _) = inline.compose_layer(&base(), &draws, None);
+    let expected = expected.unwrap();
+
+    let source = yu_font::FontSource::from_bytes(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec()).unwrap();
+    let mut builder = yu_font::GlyphSheetBuilder::new();
+    let group = builder
+        .group(
+            &source,
+            source.catalog()[0].face,
+            yu_font::SheetStyle::square(24, false),
+        )
+        .unwrap();
+    for ch in "地獄変態Euphoriaあ".chars() {
+        builder.add(&source, group, ch);
+    }
+    let sheet = builder.finish().to_bytes().to_vec();
+
+    for workers in [0, 2] {
+        let mut with_sheet = composer(workers);
+        with_sheet
+            .set_glyph_sheet(yu_font::SheetBytes::new(sheet.clone()))
+            .unwrap();
+        let style = draws[0].style.clone();
+        assert_eq!(
+            with_sheet.prefetch_text_page(&text_bytes, &style),
+            0,
+            "sheet glyphs need no prefetch work (workers={workers})"
+        );
+        let (actual, stats) = with_sheet.compose_layer(&base(), &draws, None);
+        let actual = actual.unwrap();
+        assert_eq!(actual.rgba, expected.rgba, "workers={workers}");
+        assert_eq!(stats.missing, 0, "workers={workers}");
+        let renderer = with_sheet.renderer.as_ref().unwrap();
+        assert_eq!(renderer.rasterizations(), 0, "FreeType stays idle (workers={workers})");
+        assert_eq!(renderer.sheet_hits(), "地獄変態Euphoria".chars().count() as u64);
+        assert_eq!(with_sheet.glyph_sheet_misses(), 0);
+    }
 }

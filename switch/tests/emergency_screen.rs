@@ -58,7 +58,6 @@ impl Rig {
         let options = yu_engine::engine::EngineOptions {
             font: yu_engine::engine::preferred_host_font_choice(&font_bytes),
             font_bytes,
-            host_fonts_only: true,
             yusub: euphoria_switch::yusub_bytes(),
             tuning: yu_render::core::RenderTuning {
                 prefetch_mb: 64,

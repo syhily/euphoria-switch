@@ -8,10 +8,7 @@ pub enum FaceFallback {
 }
 
 pub(super) fn font_source_summary(source: &FontSource, elapsed_ms: u128) -> String {
-    let head = format!(
-        "[font] system fonts: {} faces enumerated in {elapsed_ms}ms",
-        source.len()
-    );
+    let head = format!("[font] embedded fonts: {} faces loaded in {elapsed_ms}ms", source.len());
     match source.default_face() {
         Ok(face) => format!(
             "{head}; engine default family \"{}\" -> {}",

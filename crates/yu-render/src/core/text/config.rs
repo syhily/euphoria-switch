@@ -18,7 +18,6 @@ impl TextComposer {
             faces: FxHashMap::default(),
             ascent_cache: FxHashMap::default(),
             decode_cache: FxHashMap::default(),
-            load_ms: None,
             compose_cache: BTreeMap::new(),
             default_font: None,
             catalog_cache: None,
@@ -34,7 +33,7 @@ impl TextComposer {
             tuning,
             cache_clock: 0,
             host_font_bytes: Vec::new(),
-            host_fonts_only: false,
+            glyph_sheet: None,
             prefetch: None,
             prefetch_store: None,
             prefetch_fonts: Vec::new(),
@@ -58,7 +57,6 @@ impl TextComposer {
             faces: FxHashMap::default(),
             ascent_cache: FxHashMap::default(),
             decode_cache: FxHashMap::default(),
-            load_ms: None,
             compose_cache: BTreeMap::new(),
             default_font: None,
             catalog_cache: None,
@@ -74,7 +72,7 @@ impl TextComposer {
             tuning,
             cache_clock: 0,
             host_font_bytes: Vec::new(),
-            host_fonts_only: false,
+            glyph_sheet: None,
             prefetch: None,
             prefetch_store: None,
             prefetch_fonts: Vec::new(),
@@ -83,30 +81,12 @@ impl TextComposer {
         }
     }
 
-    pub fn set_host_fonts_only(&mut self, only: bool) {
-        if self.host_fonts_only == only {
-            return;
-        }
-        self.host_fonts_only = only;
-        if only {
-            self.failure = None;
-            self.rebuild_source();
-        }
-    }
-
-    pub fn host_fonts_only(&self) -> bool {
-        self.host_fonts_only
-    }
-
     pub fn available(&mut self) -> bool {
         self.ensure()
     }
 
     pub fn warm(&mut self) -> bool {
-        let ok = self.ensure();
-
-        let _ = self.load_ms.take();
-        ok
+        self.ensure()
     }
 
     #[must_use]

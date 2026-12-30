@@ -512,6 +512,7 @@ dependencies = [
  "wgpu",
  "winit",
  "yu-engine",
+ "yu-font",
  "yu-format",
  "yu-gfx",
  "yu-host",

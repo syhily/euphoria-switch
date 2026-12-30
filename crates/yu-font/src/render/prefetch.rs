@@ -6,6 +6,7 @@ use crate::CacheLimits;
 use crate::FontRenderer;
 use crate::FontSource;
 use crate::GlyphKey;
+use crate::GlyphSheet;
 use crate::GlyphStore;
 use crate::StylePolicy;
 use crate::TextStyle;
@@ -25,7 +26,13 @@ pub struct GlyphPrefetch {
 
 impl GlyphPrefetch {
     #[must_use]
-    pub fn spawn(bytes: &[Arc<Vec<u8>>], fallback: bool, store: Arc<GlyphStore>, workers: usize) -> Option<Self> {
+    pub fn spawn(
+        bytes: &[Arc<Vec<u8>>],
+        fallback: bool,
+        store: Arc<GlyphStore>,
+        sheet: Option<Arc<GlyphSheet>>,
+        workers: usize,
+    ) -> Option<Self> {
         if workers == 0 || bytes.is_empty() {
             return None;
         }
@@ -35,11 +42,12 @@ impl GlyphPrefetch {
         for index in 0..workers {
             let inbox = Arc::clone(&inbox);
             let store = Arc::clone(&store);
+            let sheet = sheet.clone();
             let font_bytes = bytes.to_vec();
             let spawned = std::thread::Builder::new()
                 .name(format!("yu-glyph-prefetch-{index}"))
                 .stack_size(1024 * 1024)
-                .spawn(move || worker(inbox, store, fallback, font_bytes));
+                .spawn(move || worker(inbox, store, fallback, sheet, font_bytes));
             match spawned {
                 Ok(handle) => handles.push(handle),
                 Err(error) => {
@@ -67,7 +75,13 @@ impl GlyphPrefetch {
     }
 }
 
-fn worker(inbox: Inbox, store: Arc<GlyphStore>, fallback: bool, bytes: Vec<Arc<Vec<u8>>>) {
+fn worker(
+    inbox: Inbox,
+    store: Arc<GlyphStore>,
+    fallback: bool,
+    sheet: Option<Arc<GlyphSheet>>,
+    bytes: Vec<Arc<Vec<u8>>>,
+) {
     let Some(mut renderer) = FontSource::from_embedded_bytes_list(&bytes)
         .ok()
         .map(|source| FontRenderer::new(source, WORKER_CACHE))
@@ -75,6 +89,7 @@ fn worker(inbox: Inbox, store: Arc<GlyphStore>, fallback: bool, bytes: Vec<Arc<V
         return;
     };
     renderer.set_fallback(fallback);
+    renderer.set_sheet(sheet);
     renderer.set_store(Some(store));
     loop {
         let next = inbox.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).recv();

@@ -46,7 +46,7 @@ pub struct EngineOptions {
     pub tuning: yu_render::core::RenderTuning,
     pub path_overrides: HostPathOverrides,
     pub font: FontChoice,
-    pub host_fonts_only: bool,
+    pub glyph_sheet: Option<yu_font::SheetBytes>,
     pub yusub: Option<Vec<u8>>,
     pub subtitle_store: Option<crate::subtitles::SubtitleStore>,
 }
@@ -64,7 +64,7 @@ impl Default for EngineOptions {
             warm_text: false,
             path_overrides: HostPathOverrides::default(),
             font: FontChoice::Script,
-            host_fonts_only: false,
+            glyph_sheet: None,
             yusub: None,
             subtitle_store: None,
         }

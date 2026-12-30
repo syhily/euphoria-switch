@@ -424,10 +424,10 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
         fonts: embedded_font_bytes()?,
         subtitles,
         yusub,
+        glyph_sheet: GLYPH_SHEET_Z.map(pack_z).transpose()?.map(yu_font::SheetBytes::new),
         font_fallback: true,
         text_gpu: false,
         asset_cache_mb: 384,
-        prefer_font_family: false,
         gpu_context: Some(ctx.clone()),
     }
     .build()

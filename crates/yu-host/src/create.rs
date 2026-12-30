@@ -5,7 +5,6 @@ use std::sync::Arc;
 use flate2::read::ZlibDecoder;
 use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;
-use yu_engine::engine::FontChoice;
 use yu_engine::project::Project;
 
 #[derive(Clone, Default)]
@@ -17,8 +16,41 @@ pub struct EngineFactoryConfig {
     pub subtitles: Vec<(Vec<u8>, Vec<u8>)>,
     #[cfg(feature = "wgpu-backend")]
     pub gpu_context: Option<yu_render::wgpu::GpuContext>,
+    pub glyph_sheet: Option<yu_font::SheetBytes>,
     pub font_fallback: bool,
-    pub host_fonts_only: bool,
+}
+
+pub fn load_glyph_sheet_env() -> Result<Option<yu_font::SheetBytes>, String> {
+    let Some(path) = std::env::var_os("YU_GLYPH_SHEET") else {
+        return Ok(None);
+    };
+    let bytes = std::fs::read(&path).map_err(|e| format!("read glyph sheet {:?}: {e}", path))?;
+    let is_zlib = std::path::Path::new(&path)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("z"));
+    let raw = if is_zlib {
+        decompress_z(&bytes).map_err(|e| format!("decompress glyph sheet {:?}: {e}", path))?
+    } else {
+        bytes
+    };
+    log_sheet(&path, &raw)?;
+    Ok(Some(yu_font::SheetBytes::new(raw)))
+}
+
+pub fn log_sheet(path: &std::ffi::OsStr, raw: &[u8]) -> Result<(), String> {
+    let sheet =
+        yu_font::GlyphSheet::peek(raw).map_err(|diag| format!("parse glyph sheet {:?}: {:?}", path, diag.code))?;
+    log::info!(
+        target: "yu-host",
+        "[glyph-sheet] loaded {:?}: families {:?}, {} groups, {} glyphs, {} bytes, styles {:?}",
+        path,
+        sheet.families,
+        sheet.groups,
+        sheet.glyphs,
+        sheet.byte_len,
+        sheet.styles
+    );
+    Ok(())
 }
 
 pub fn decompress_z(bytes: &[u8]) -> Result<Vec<u8>, String> {
@@ -39,7 +71,7 @@ pub struct EmbeddedEngineSpec {
     pub font_fallback: bool,
     pub text_gpu: bool,
     pub asset_cache_mb: usize,
-    pub prefer_font_family: bool,
+    pub glyph_sheet: Option<yu_font::SheetBytes>,
     #[cfg(feature = "wgpu-backend")]
     pub gpu_context: Option<yu_render::wgpu::GpuContext>,
 }
@@ -60,20 +92,7 @@ impl EmbeddedEngineSpec {
             .map(|(n, b)| (n.as_slice(), b.as_slice()))
             .collect();
         let subtitle_store = yu_engine::subtitles::SubtitleStore::from_files(subtitle_refs);
-        let font = if self.prefer_font_family {
-            match yu_engine::engine::preferred_host_font_choice(&self.fonts) {
-                FontChoice::HostFont(index) => {
-                    let family = yu_font::families_from_bytes(&self.fonts[index])
-                        .into_iter()
-                        .next()
-                        .unwrap_or_else(|| yu_engine::engine::DEFAULT_HOST_FONT_FAMILY.to_string());
-                    FontChoice::Family(family)
-                }
-                other => other,
-            }
-        } else {
-            FontChoice::HostFont(0)
-        };
+        let font = yu_engine::engine::preferred_host_font_choice(&self.fonts);
         let tuning = yu_render::core::RenderTuning {
             prefetch: true,
             prefetch_mb: 192,
@@ -88,12 +107,12 @@ impl EmbeddedEngineSpec {
             render: true,
             font_bytes: self.fonts,
             font,
-            host_fonts_only: true,
             warm_text: true,
             save_root: Some(self.save_root.clone()),
             path_overrides: yu_engine::host_paths::HostPathOverrides::for_game(&self.data_root, &self.save_root),
             yusub: self.yusub,
             subtitle_store,
+            glyph_sheet: self.glyph_sheet,
             local_time: yu_engine::host_clock::local_now(),
             tuning,
             #[cfg(feature = "wgpu-backend")]
@@ -121,6 +140,10 @@ pub fn create_engine_configured(
     config: &EngineFactoryConfig,
 ) -> Result<Engine, String> {
     let project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
+    let glyph_sheet = match config.glyph_sheet.clone() {
+        Some(bytes) => Some(bytes),
+        None => load_glyph_sheet_env()?,
+    };
     let tuning = yu_render::core::RenderTuning {
         prefetch: true,
         prefetch_mb: config.prefetch_mb.unwrap_or(192),
@@ -156,8 +179,8 @@ pub fn create_engine_configured(
         warm_text: true,
         yusub: config.yusub.clone(),
         tuning,
+        glyph_sheet,
         local_time,
-        host_fonts_only: config.host_fonts_only,
         ..EngineOptions::default()
     };
     let mut engine = Engine::new(project, options).map_err(|error| error.to_string())?;

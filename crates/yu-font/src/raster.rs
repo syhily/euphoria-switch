@@ -1,5 +1,7 @@
 use std::borrow::Borrow;
 use std::collections::HashMap;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
 
 use freetype::Library;
 use freetype::RenderMode;
@@ -60,6 +62,12 @@ pub struct Rasterizer {
 }
 
 const MISSING_MEMO_CAP: usize = 4096;
+static RASTERIZATIONS: AtomicU64 = AtomicU64::new(0);
+
+#[must_use]
+pub fn rasterizations() -> u64 {
+    RASTERIZATIONS.load(Ordering::Relaxed)
+}
 
 impl Default for Rasterizer {
     fn default() -> Self {
@@ -114,6 +122,7 @@ impl Rasterizer {
         if params.sx == 0 || params.sy == 0 {
             return Ok(GlyphBitmap::empty(0));
         }
+        RASTERIZATIONS.fetch_add(1, Ordering::Relaxed);
         let style_key = (face, params.bold, params.italic.quantized());
         let resolved = match self.style_memo.get(&style_key) {
             Some(hit) => *hit,

@@ -15,9 +15,7 @@ fn host_default_font_maps_defaults_and_invalidates_cache() {
     let (host, host_face) = {
         let source = text.renderer.as_ref().expect("source").source();
         let host = source.catalog()[0].name.clone();
-        let face = source
-            .find_family_prefer(&host, yu_font::FaceOrigin::Embedded)
-            .expect("catalog face resolves");
+        let face = source.find_family(&host).expect("catalog face resolves");
         (host, face)
     };
 
@@ -72,7 +70,7 @@ fn host_default_font_maps_defaults_and_invalidates_cache() {
 
 #[test]
 fn bundled_fonts_prefers_misans_and_lists_backups() {
-    let source = yu_font::FontSource::load_with_extra_bytes(&[
+    let source = yu_font::FontSource::from_embedded_bytes_list(&[
         std::sync::Arc::new(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec()),
         std::sync::Arc::new(repo_bytes!("/localization/fonts/OPPOSans.ttf").to_vec()),
         std::sync::Arc::new(repo_bytes!("/localization/fonts/OPPOSerif.ttf").to_vec()),

@@ -3,11 +3,7 @@ use yu_render::core::text::TextComposer;
 use yu_test_support::repo_bytes;
 
 pub(crate) fn misans_source() -> FontSource {
-    FontSource::from_bytes(
-        repo_bytes!("/localization/fonts/MiSans.ttf").to_vec(),
-        yu_font::FaceOrigin::Embedded,
-    )
-    .expect("bundled MiSans font")
+    FontSource::from_bytes(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec()).expect("bundled MiSans font")
 }
 
 pub(crate) fn misans_composer() -> TextComposer {

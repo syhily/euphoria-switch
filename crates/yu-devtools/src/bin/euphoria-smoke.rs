@@ -13,7 +13,7 @@ fn main() {
         .get(4)
         .map_or(0, |value| value.parse::<u32>().expect("click interval"));
     let save = Path::new("target/switch-save");
-    let mut engine = yu_host::create_engine(Path::new(root), save).expect("engine creation");
+    let mut engine = yu_devtools::create_game_engine(Path::new(root), save).expect("engine creation");
     for frame in 0..frames {
         if click_interval > 0 && frame % click_interval == 0 {
             engine.set_cursor(820, 405);

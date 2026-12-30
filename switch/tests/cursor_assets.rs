@@ -79,7 +79,11 @@ fn baked_hotspots_and_dimensions_match_host_constants() {
 #[test]
 fn embedded_host_fonts_are_valid_non_empty_sfnt_faces() {
     let fonts = euphoria_switch::host_fonts();
-    assert_eq!(fonts.len(), 3);
+    assert_eq!(
+        fonts.len(),
+        1,
+        "MiSans is the only embedded TTF; OPPO families ship in the glyph sheet"
+    );
     for font in &fonts {
         assert!(font.len() > 10_000_000);
         assert_eq!(&font[..4], &[0x00, 0x01, 0x00, 0x00]);
@@ -87,16 +91,20 @@ fn embedded_host_fonts_are_valid_non_empty_sfnt_faces() {
 }
 
 #[test]
-fn opposans_is_first_embedded_font_and_preferred_default() {
+fn misans_is_the_only_embedded_font_and_opposans_stays_the_default_family() {
     use yu_engine::engine::FontChoice;
     use yu_engine::engine::preferred_host_font_choice;
 
     let fonts = euphoria_switch::host_fonts();
     assert_eq!(
         &fonts[0][..],
-        include_bytes!("../../localization/fonts/OPPOSans.ttf").as_slice()
+        include_bytes!("../../localization/fonts/MiSans.ttf").as_slice()
     );
-    assert_eq!(preferred_host_font_choice(&fonts), FontChoice::HostFont(0));
+    assert_eq!(
+        preferred_host_font_choice(&fonts),
+        FontChoice::Family("OPPO Sans 4.0".to_string()),
+        "the default family resolves through the glyph sheet"
+    );
 }
 
 #[test]

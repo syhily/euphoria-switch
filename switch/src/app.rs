@@ -42,10 +42,10 @@ fn create_switch_engine(
         prefetch_mb: Some(24),
         asset_cache_mb: Some(64),
         yusub: crate::yusub_bytes(),
+        glyph_sheet: crate::glyph_sheet_bytes(),
         subtitles: crate::host_subtitles(),
         gpu_context: Some(ctx.clone()),
         font_fallback: false,
-        host_fonts_only: true,
     };
     let engine = yu_host::create_engine_configured(data_root, save_root, yu_engine::host_clock::local_now(), &config)?;
     install_host_assets(engine.project())?;

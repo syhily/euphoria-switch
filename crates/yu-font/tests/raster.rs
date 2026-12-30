@@ -1,6 +1,5 @@
 #![allow(clippy::unwrap_used)]
 
-use yu_font::face::FaceOrigin;
 use yu_font::raster::RasterParams;
 use yu_font::raster::Rasterizer;
 use yu_font::source::FontSource;
@@ -17,11 +16,7 @@ fn zero_size_draws_nothing_without_touching_font() {
 
 #[test]
 fn renders_cjk_outline_and_synthetic_bold() {
-    let source = FontSource::from_bytes(
-        repo_bytes!("/localization/fonts/MiSans.ttf").to_vec(),
-        FaceOrigin::Embedded,
-    )
-    .unwrap();
+    let source = FontSource::from_bytes(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec()).unwrap();
     let face = source.catalog()[0].face;
     let mut rasterizer = Rasterizer::new();
     let regular = rasterizer
@@ -57,7 +52,7 @@ fn variable_fonts_render_default_and_bold_instances() {
             "OPPO Serif SC",
         ),
     ] {
-        let source = FontSource::from_bytes(bytes.to_vec(), FaceOrigin::Embedded).unwrap();
+        let source = FontSource::from_bytes(bytes.to_vec()).unwrap();
         assert_eq!(source.catalog()[0].name, family);
         let face = source.catalog()[0].face;
         let mut rasterizer = Rasterizer::new();

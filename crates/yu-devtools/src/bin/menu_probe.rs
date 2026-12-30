@@ -4,7 +4,6 @@ use std::path::Path;
 use std::time::Instant;
 
 use yu_host::config_visible;
-use yu_host::create_engine;
 
 fn stats(label: &str, times: &[f64]) {
     if times.is_empty() {
@@ -90,7 +89,7 @@ fn main() {
     let mode = args.next().unwrap_or_else(|| "config".into());
 
     let save = Path::new("target/switch-save-probe");
-    let mut engine = create_engine(Path::new(&root), save).expect("engine");
+    let mut engine = yu_devtools::create_game_engine(Path::new(&root), save).expect("engine");
     let warm_times = run(&mut engine, warm, "warm", 20);
     stats("warm", &warm_times);
     let _ = engine.write_png(Path::new("target/menu_probe_boot.png"));

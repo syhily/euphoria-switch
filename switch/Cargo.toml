@@ -36,6 +36,7 @@ yu-vfs = { path = "../crates/yu-vfs", }
 log.workspace = true
 yu-engine = { path = "../crates/yu-engine", default-features = false, features = ["wgpu-backend"] }
 yu-format = { path = "../crates/yu-format" }
+yu-font = { path = "../crates/yu-font" }
 yu-gfx = { path = "../crates/yu-gfx" }
 yu-host = { path = "../crates/yu-host", default-features = false, features = ["wgpu-backend"] }
 yu-render = { path = "../crates/yu-render", default-features = false, features = ["backend-wgpu"] }

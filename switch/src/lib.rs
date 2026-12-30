@@ -53,7 +53,7 @@ fn host_fonts_cached() -> &'static Vec<std::sync::Arc<Vec<u8>>> {
         mod embedded {
             include!(concat!(env!("OUT_DIR"), "/font_z_meta.rs"));
         }
-        let compressed = [embedded::OPPOSANS_Z, embedded::MISANS_Z, embedded::OPPOSERIF_Z];
+        let compressed = [embedded::MISANS_Z];
         compressed
             .into_iter()
             .map(|z| {
@@ -134,6 +134,20 @@ pub fn splash_surface() -> Result<yu_render::core::Surface, String> {
         height: scaled.height,
         rgba: scaled.rgba,
     })
+}
+
+pub fn glyph_sheet_bytes() -> Option<yu_font::SheetBytes> {
+    mod embedded {
+        include!(concat!(env!("OUT_DIR"), "/glyph_sheet.rs"));
+    }
+    if embedded::GLYPH_SHEET.is_empty() {
+        return None;
+    }
+    if let Err(error) = yu_host::create::log_sheet(std::ffi::OsStr::new("embedded"), embedded::GLYPH_SHEET) {
+        log::warn!("embedded glyph sheet unusable: {error}");
+        return None;
+    }
+    Some(yu_font::SheetBytes::new(embedded::GLYPH_SHEET))
 }
 
 pub fn yusub_bytes() -> Option<Vec<u8>> {

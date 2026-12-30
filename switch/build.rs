@@ -15,6 +15,7 @@ fn main() {
     bake_pointers(&manifest.join("../localization/assets/pointers"), &out);
     bake_localization_pack(&manifest, &out);
     bake_yusub(&out);
+    bake_glyph_sheet(&out);
     println!("cargo:rerun-if-env-changed=DEVKITPRO");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("horizon") {
         let devkitpro = env::var("DEVKITPRO").unwrap_or_else(|_| "/opt/devkitpro".into());
@@ -79,24 +80,36 @@ fn bake_yusub(out: &Path) {
     fs::write(out.join("yusub.rs"), content).expect("write translation AOT metadata");
 }
 
+fn bake_glyph_sheet(out: &Path) {
+    println!("cargo:rerun-if-env-changed=YU_GLYPH_SHEET");
+    let empty = "pub(crate) const GLYPH_SHEET: &[u8] = &[];\n".to_string();
+    let content = match env::var_os("YU_GLYPH_SHEET") {
+        Some(path) => {
+            let path = PathBuf::from(path);
+            if path.is_file() {
+                println!("cargo:rerun-if-changed={}", path.display());
+                format!(
+                    "pub(crate) const GLYPH_SHEET: &[u8] = include_bytes!({:?}).as_slice();\n",
+                    path.to_string_lossy()
+                )
+            } else {
+                empty
+            }
+        }
+        None => empty,
+    };
+    fs::write(out.join("glyph_sheet.rs"), content).expect("write glyph sheet metadata");
+}
+
 fn bake_fonts(fonts_dir: &Path, out: &Path) {
-    let mut meta = String::new();
-    for (file, const_name, out_name) in [
-        ("OPPOSans.ttf", "OPPOSANS_Z", "opposans.ttf.z"),
-        ("MiSans.ttf", "MISANS_Z", "misans.ttf.z"),
-        ("OPPOSerif.ttf", "OPPOSERIF_Z", "opposerif.ttf.z"),
-    ] {
-        let source = fonts_dir.join(file);
-        println!("cargo:rerun-if-changed={}", source.display());
-        let raw = fs::read(&source).unwrap_or_else(|error| panic!("read {}: {error}", source.display()));
-        let mut enc = ZlibEncoder::new(Vec::new(), Compression::best());
-        enc.write_all(&raw).expect("compress host font");
-        let compressed = enc.finish().expect("finish host font zlib stream");
-        fs::write(out.join(out_name), &compressed).unwrap_or_else(|error| panic!("write {out_name}: {error}"));
-        meta.push_str(&format!(
-            "pub(crate) const {const_name}: &[u8] = include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{out_name}\"));\n"
-        ));
-    }
+    let source = fonts_dir.join("MiSans.ttf");
+    println!("cargo:rerun-if-changed={}", source.display());
+    let raw = fs::read(&source).unwrap_or_else(|error| panic!("read {}: {error}", source.display()));
+    let mut enc = ZlibEncoder::new(Vec::new(), Compression::best());
+    enc.write_all(&raw).expect("compress host font");
+    let compressed = enc.finish().expect("finish host font zlib stream");
+    fs::write(out.join("misans.ttf.z"), &compressed).expect("write misans.ttf.z");
+    let meta = "pub(crate) const MISANS_Z: &[u8] = include_bytes!(concat!(env!(\"OUT_DIR\"), \"/misans.ttf.z\"));\n";
     fs::write(out.join("font_z_meta.rs"), meta).expect("write font zlib metadata");
 }
 

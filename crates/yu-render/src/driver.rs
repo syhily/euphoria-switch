@@ -35,12 +35,13 @@ pub trait FrameRenderer {
         let _ = (texts, style);
     }
 
-    fn prefetch_text_page(&mut self, bytes: &[u8], style: &yu_gfx::TextStyle) {
-        let _ = (bytes, style);
+    fn set_glyph_sheet(&mut self, bytes: yu_font::SheetBytes) -> Result<(), String> {
+        let _ = bytes;
+        Ok(())
     }
 
-    fn set_host_fonts_only(&mut self, only: bool) {
-        self.text_composer().set_host_fonts_only(only);
+    fn prefetch_text_page(&mut self, bytes: &[u8], style: &yu_gfx::TextStyle) {
+        let _ = (bytes, style);
     }
 
     fn add_font_bytes(&mut self, bytes: &[Arc<Vec<u8>>]) {
@@ -134,6 +135,10 @@ impl FrameRenderer for WgpuRenderer {
 
     fn prefetch_text(&mut self, texts: &[Vec<u8>], style: &yu_gfx::TextStyle) {
         WgpuRenderer::prefetch_text(self, texts, style);
+    }
+
+    fn set_glyph_sheet(&mut self, bytes: yu_font::SheetBytes) -> Result<(), String> {
+        self.text_composer().set_glyph_sheet(bytes)
     }
 
     fn prefetch_text_page(&mut self, bytes: &[u8], style: &yu_gfx::TextStyle) {

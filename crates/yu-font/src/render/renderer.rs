@@ -5,7 +5,6 @@ use yu_diag::Diag;
 
 use crate::CacheLimits;
 use crate::FaceId;
-use crate::FaceOrigin;
 use crate::FontSource;
 use crate::GlyphBitmap;
 use crate::GlyphCache;
@@ -19,10 +18,34 @@ use crate::code;
 use crate::image::GlyphImage;
 use crate::render::FALLBACK_MEMO_CAP;
 use crate::render::compose::compose_glyph;
+use crate::sheet::GlyphSheet;
+use crate::sheet::SheetStyle;
+use crate::sheet::sheet_bitmap;
+use crate::sheet::sheet_eligible;
 use crate::store::Claim;
 use crate::store::GlyphStore;
 
 type ShapeKey = (FaceId, char, u16, u16, bool, i16, crate::style::AaMode);
+
+fn shape_key(style: &TextStyle, ch: char) -> ShapeKey {
+    (
+        style.face,
+        ch,
+        style.sx,
+        style.sy,
+        style.bold,
+        style.italic.quantized(),
+        style.aa,
+    )
+}
+
+fn sheet_style_of(style: &TextStyle) -> SheetStyle {
+    SheetStyle {
+        sx: style.sx,
+        sy: style.sy,
+        bold: style.bold,
+    }
+}
 
 const SHAPE_CACHE_MAX_ENTRIES: usize = 8192;
 
@@ -34,6 +57,10 @@ pub struct FontRenderer {
     pub(super) fallback_memo: std::collections::HashMap<(FaceId, char), Option<FaceId>>,
     shapes: HashMap<ShapeKey, Arc<GlyphBitmap>>,
     store: Option<Arc<GlyphStore>>,
+    sheet: Option<Arc<GlyphSheet>>,
+    face_families: HashMap<FaceId, String>,
+    sheet_hits: u64,
+    rasterizations: u64,
 }
 
 impl FontRenderer {
@@ -47,6 +74,10 @@ impl FontRenderer {
             fallback_memo: std::collections::HashMap::new(),
             shapes: HashMap::new(),
             store: None,
+            sheet: None,
+            face_families: HashMap::new(),
+            sheet_hits: 0,
+            rasterizations: 0,
         }
     }
 
@@ -71,6 +102,61 @@ impl FontRenderer {
         self.store = store;
     }
 
+    pub fn set_sheet(&mut self, sheet: Option<Arc<GlyphSheet>>) {
+        if let Some(sheet) = &sheet {
+            self.source.add_sheet_families(sheet.families());
+        }
+        self.sheet = sheet;
+        self.shapes.clear();
+        self.face_families.clear();
+        if let Some(store) = &self.store {
+            store.clear();
+        }
+    }
+
+    #[must_use]
+    pub fn sheet(&self) -> Option<&Arc<GlyphSheet>> {
+        self.sheet.as_ref()
+    }
+
+    fn family_of(&mut self, face: FaceId) -> Option<String> {
+        if let Some(family) = self.face_families.get(&face) {
+            return Some(family.clone());
+        }
+        let family = self
+            .source
+            .catalog()
+            .iter()
+            .find(|entry| entry.face == face)
+            .map(|entry| entry.name.clone())?;
+        self.face_families.insert(face, family.clone());
+        Some(family)
+    }
+
+    pub(crate) fn sheet_lookup(&mut self, style: &TextStyle, ch: char) -> Option<Arc<GlyphBitmap>> {
+        if !sheet_eligible(style.italic) {
+            return None;
+        }
+        let family = self.family_of(style.face)?;
+        let sheet = self.sheet.as_deref()?;
+        let bitmap = sheet_bitmap(sheet, &family, sheet_style_of(style), ch, style.aa)?;
+        self.sheet_hits += 1;
+        crate::sheet::bump_global_hits();
+        let arc = Arc::new(bitmap);
+        self.shapes.insert(shape_key(style, ch), Arc::clone(&arc));
+        Some(arc)
+    }
+
+    #[must_use]
+    pub fn sheet_hits(&self) -> u64 {
+        self.sheet_hits
+    }
+
+    #[must_use]
+    pub fn rasterizations(&self) -> u64 {
+        self.rasterizations
+    }
+
     #[must_use]
     pub fn source(&self) -> &FontSource {
         &self.source
@@ -79,14 +165,36 @@ impl FontRenderer {
     pub fn clear_cache(&mut self) {
         self.cache.clear();
         self.shapes.clear();
+        self.face_families.clear();
         if let Some(store) = &self.store {
             store.clear();
         }
     }
 
-    #[must_use]
-    pub fn has_glyph(&self, key: &GlyphKey) -> bool {
-        self.cache.contains(key) || self.store.as_ref().is_some_and(|store| store.get(key).is_some())
+    pub fn has_glyph(&mut self, key: &GlyphKey) -> bool {
+        if self.cache.contains(key) || self.store.as_ref().is_some_and(|store| store.get(key).is_some()) {
+            return true;
+        }
+        if self.sheet.is_none() || key.italic_q != 0 {
+            return false;
+        }
+        let Some(family) = self.family_of(key.face) else {
+            return false;
+        };
+        let style = SheetStyle {
+            sx: key.sx,
+            sy: key.sy,
+            bold: key.bold,
+        };
+        if self
+            .sheet
+            .as_deref()
+            .is_some_and(|sheet| sheet.covers(&family, style, key.ch))
+        {
+            return true;
+        }
+        crate::sheet::record_sheet_miss(&family, style, key.ch);
+        false
     }
 
     pub fn render_glyph(&mut self, ch: char, style: &TextStyle, policy: StylePolicy) -> Result<Arc<GlyphImage>, Diag> {
@@ -139,18 +247,19 @@ impl FontRenderer {
             italic: style.italic,
             aa: style.aa,
         };
-        let shape = (
-            style.face,
-            ch,
-            params.sx,
-            params.sy,
-            params.bold,
-            params.italic.quantized(),
-            params.aa,
-        );
+        let shape = shape_key(style, ch);
         if let Some(hit) = self.shapes.get(&shape) {
             return Ok(Arc::clone(hit));
         }
+        if let Some(hit) = self.sheet_lookup(style, ch) {
+            return Ok(hit);
+        }
+        if self.sheet.is_some()
+            && let Some(family) = self.family_of(style.face)
+        {
+            crate::sheet::record_sheet_miss(&family, sheet_style_of(style), ch);
+        }
+        self.rasterizations += 1;
         let base = match self.rasterizer.rasterize(&self.source, style.face, ch, params) {
             Ok(base) => base,
             Err(diag) if self.fallback && diag.code == code::font::GLYPH_MISSING => {
@@ -158,6 +267,7 @@ impl FontRenderer {
                     return Err(diag);
                 };
 
+                self.rasterizations += 1;
                 self.rasterizer.rasterize(&self.source, face, ch, params)?
             }
             Err(diag) => return Err(diag),
@@ -198,16 +308,11 @@ impl FontRenderer {
     }
 
     pub(super) fn pick_fallback_face(&self, primary: FaceId, ch: char) -> Option<FaceId> {
-        for origin in [FaceOrigin::Embedded, FaceOrigin::System] {
-            for entry in self.source.catalog().iter().filter(|entry| entry.origin == origin) {
-                if entry.face == primary {
-                    continue;
-                }
-                if self.source.face_has_char(entry.face, ch) {
-                    return Some(entry.face);
-                }
-            }
-        }
-        None
+        self.source
+            .catalog()
+            .iter()
+            .filter(|entry| entry.face != primary)
+            .map(|entry| entry.face)
+            .find(|face| self.source.face_has_char(*face, ch))
     }
 }

@@ -20,7 +20,6 @@ impl FontSource {
             weight: r.weight,
             style: r.style,
             index: r.index,
-            origin: r.origin,
             source_path: r.source_path.clone(),
         })
     }

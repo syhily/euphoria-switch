@@ -15,12 +15,13 @@ fn main() {
 
     println!("cargo:rerun-if-env-changed=EUPHORIA_MACOS_UNIVERSAL");
 
-    let fonts = [
-        root.join("localization/fonts/MiSans.ttf"),
+    let sheet_fonts = [
         root.join("localization/fonts/OPPOSans.ttf"),
         root.join("localization/fonts/OPPOSerif.ttf"),
+        root.join("localization/fonts/MiSans.ttf"),
     ];
-    for path in &fonts {
+    let embedded_fonts = [root.join("localization/fonts/MiSans.ttf")];
+    for path in &sheet_fonts {
         println!("cargo:rerun-if-changed={}", path.display());
     }
 
@@ -82,14 +83,33 @@ fn main() {
     ] {
         println!("cargo:rerun-if-changed={}", root.join(rel).display());
     }
-    let fonts_z = [
-        push_z(&read(&fonts[0])),
-        push_z(&read(&fonts[1])),
-        push_z(&read(&fonts[2])),
-    ];
+    let fonts_z = [push_z(&read(&embedded_fonts[0]))];
 
     let yusub_z = if yusub_src.is_file() {
         format!("Some({:?})", push_z(&read(&yusub_src)))
+    } else {
+        "None".to_string()
+    };
+
+    let sheet = root.join("target/macos-build/glyph-sheet.yugs.z");
+    println!("cargo:rerun-if-env-changed=EUPHORIA_MACOS_GLYPH_SHEET");
+    println!("cargo:rerun-if-env-changed=EUPHORIA_MACOS_GLYPH_SHEET_STYLES");
+    if std::env::var_os("EUPHORIA_MACOS_GLYPH_SHEET").is_none_or(|value| value != "0")
+        && root.join("game/pac/bn.ypf").is_file()
+    {
+        run_glyph_sheet(
+            &root,
+            &tool_target,
+            &sheet,
+            &sheet_fonts,
+            std::env::var_os("EUPHORIA_MACOS_GLYPH_SHEET_STYLES"),
+        );
+    }
+    if sheet.is_file() {
+        println!("cargo:rerun-if-changed={}", sheet.display());
+    }
+    let glyph_sheet_z = if sheet.is_file() {
+        format!("Some({:?})", push_z(&read(&sheet)))
     } else {
         "None".to_string()
     };
@@ -130,8 +150,14 @@ fn main() {
     codegen.push_str(&format!(
         "pub static POINTER_CLICK_Z: (usize, usize) = {pointer_click:?};\n"
     ));
-    codegen.push_str(&format!("pub static FONTS_Z: [(usize, usize); 3] = {fonts_z:?};\n"));
+    codegen.push_str(&format!(
+        "pub static FONTS_Z: [(usize, usize); {}] = {fonts_z:?};\n",
+        fonts_z.len()
+    ));
     codegen.push_str(&format!("pub static YUSUB_Z: Option<(usize, usize)> = {yusub_z};\n"));
+    codegen.push_str(&format!(
+        "pub static GLYPH_SHEET_Z: Option<(usize, usize)> = {glyph_sheet_z};\n"
+    ));
     codegen.push_str("pub static ASSETS: &[(&str, (usize, usize))] = &[\n");
     for (rel, range) in &asset_entries {
         codegen.push_str(&format!("    ({rel:?}, {range:?}),\n"));
@@ -193,4 +219,51 @@ fn compress_bytes(data: &[u8]) -> Vec<u8> {
     let mut enc = ZlibEncoder::new(Vec::new(), Compression::best());
     enc.write_all(data).unwrap();
     enc.finish().unwrap()
+}
+
+fn run_glyph_sheet(root: &Path, tool_target: &Path, out: &Path, fonts: &[PathBuf], styles: Option<std::ffi::OsString>) {
+    let mut command = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
+    command
+        .current_dir(root)
+        .env("CARGO_TARGET_DIR", tool_target)
+        .env_remove("RUSTFLAGS")
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .env_remove("CARGO_BUILD_TARGET")
+        .env_remove("PKG_CONFIG_LIBDIR")
+        .env_remove("PKG_CONFIG_PATH")
+        .env_remove("FREETYPE2_STATIC")
+        .args([
+            "run",
+            "--locked",
+            "--release",
+            "-q",
+            "-p",
+            "yu-translate",
+            "--bin",
+            "yu-glyph-sheet",
+            "--",
+        ])
+        .arg(root.join("game"))
+        .arg(out)
+        .arg(root.join("localization/translate"));
+    for font in fonts {
+        command.arg("--font").arg(font);
+    }
+    if let Some(styles) = styles {
+        command.arg("--styles").arg(styles);
+    }
+    command
+        .arg("--subtitles")
+        .arg(root.join("localization/subtitles"))
+        .arg("--watch")
+        .arg(root.join("game"))
+        .arg("--watch")
+        .arg(root.join("localization/translate"))
+        .arg("--watch")
+        .arg(root.join("localization/subtitles"));
+    for font in fonts {
+        command.arg("--watch").arg(font);
+    }
+    let status = command.status().expect("run yu-glyph-sheet");
+    assert!(status.success(), "yu-glyph-sheet failed: {status}");
 }

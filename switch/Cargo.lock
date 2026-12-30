@@ -292,6 +292,7 @@ dependencies = [
  "wgpu-hal",
  "wgpu-types",
  "yu-engine",
+ "yu-font",
  "yu-format",
  "yu-gfx",
  "yu-host",
