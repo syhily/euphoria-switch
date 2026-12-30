@@ -1,4 +1,8 @@
+pub mod backend;
+pub mod layouts;
 pub mod pipeline;
+pub mod plan;
+pub mod shaders;
 mod shadows;
 
 #[cfg(feature = "compiler")]

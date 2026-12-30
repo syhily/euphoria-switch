@@ -274,8 +274,8 @@ fn wgsl_engine_row_matches_recorded_vectors_on_gpu() {
     let wgsl = format!(
         "{}\n{}\n{}",
         include_str!("engine_row_wgsl_test.wgsl"),
-        include_str!("../../src/wgpu/shaders/engine_row_lib.wgsl"),
-        include_str!("../../src/wgpu/shaders/engine_row_dispatch.wgsl")
+        include_str!("engine_row_lib.wgsl"),
+        include_str!("engine_row_dispatch.wgsl")
     );
     let runner = GpuRunner::new(&wgsl);
     for (build, game_flag, file, raw) in [
@@ -452,7 +452,7 @@ fn wgsl_engine_row_matches_recorded_vectors_on_gpu() {
 
 #[test]
 fn exact_compose_wgsl_parses_and_validates() {
-    let wgsl = yu_render::wgpu::shaders::exact_compose_wgsl();
+    let wgsl = yu_shader::shaders::EXACT_COMPOSE;
     let parsed = naga::front::wgsl::parse_str(wgsl).unwrap_or_else(|e| {
         panic!("exact_compose WGSL parse failed:\n{}", e.emit_to_string(wgsl));
     });

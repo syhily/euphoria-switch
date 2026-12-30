@@ -38,7 +38,7 @@ For any weight in 1–256, `floor((256 * source + c) * weight / 65536)` can rise
 from 0 to 255. Store a base and a threshold per channel. Composing two such functions either keeps the first
 threshold or becomes constant. An empty tile acts as the identity. This also covers the B-channel recurrence
 in pixel-alpha and Screen draws; the G term supplies the next R input. Screen keeps separate even and odd
-states and resets at each row. See [the implementation](../crates/yu-render/src/wgpu/shaders/exact_compose_tail.wgsl).
+states and resets at each row. See [the implementation](../crates/yu-shader/shaders/exact_compose_tail.wgsl).
 
 ## Rollback evidence and open questions
 
@@ -229,9 +229,9 @@ Use quad-only rendering to isolate graphics bring-up. Require exact output for t
    normal kernel, then masked/carry and resampling variants selected from
    [existing draw parameters](../crates/yu-render/src/wgpu/exact_compose/sequence.rs#L23-L99). Reuse the layout,
    [ping-pong sequence](../crates/yu-render/src/wgpu/exact_compose/sequence.rs#L418-L493) and single-draw path.
-   Keep draw order, prologue, tails and [carry warm-up](../crates/yu-render/src/wgpu/shaders/exact_compose_tail.wgsl#L203-L340).
+   Keep draw order, prologue, tails and [carry warm-up](../crates/yu-shader/shaders/exact_compose_tail.wgsl#L203-L340).
    Measure scalar/vector replacement of the
-   [indexed arrays](../crates/yu-render/src/wgpu/shaders/exact_compose_head.wgsl#L93-L125) independently.
+   [indexed arrays](../crates/yu-shader/shaders/exact_compose_head.wgsl#L93-L125) independently.
    Test non-constant integer division in scaling against CPU vectors (section 3.2). Track total pack size and
    per-kernel code, GPRs, scratch and time; compare variants on Metal, DX12 and the console.
 5. **Gate the default change on hardware.** Compare with today's soft path on title, dialogue, settings, transitions,

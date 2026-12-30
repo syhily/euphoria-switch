@@ -1,17 +1,14 @@
-use core::ffi::c_void;
 use core::ptr::NonNull;
 
 use raw_window_handle::AndroidDisplayHandle;
 use raw_window_handle::AndroidNdkWindowHandle;
 use raw_window_handle::RawDisplayHandle;
 use raw_window_handle::RawWindowHandle;
+use yu_nx::bindings::NWindow;
+use yu_nx::bindings::nwindowGetDefault;
+use yu_nx::bindings::nwindowGetDimensions;
 
-unsafe extern "C" {
-    fn nwindowGetDefault() -> *mut c_void;
-    fn nwindowGetDimensions(window: *mut c_void, width: *mut u32, height: *mut u32) -> i32;
-}
-
-fn window() -> Option<NonNull<c_void>> {
+fn window() -> Option<NonNull<NWindow>> {
     // SAFETY: libnx returns the process-owned default NWindow or null.
     NonNull::new(unsafe { nwindowGetDefault() })
 }
@@ -32,7 +29,7 @@ pub(crate) fn create_surface(instance: &wgpu::Instance) -> Result<wgpu::Surface<
     let win = window().ok_or("libnx default window unavailable")?;
     let target = wgpu::SurfaceTargetUnsafe::RawHandle {
         raw_display_handle: Some(RawDisplayHandle::Android(AndroidDisplayHandle::new())),
-        raw_window_handle: RawWindowHandle::AndroidNdk(AndroidNdkWindowHandle::new(win)),
+        raw_window_handle: RawWindowHandle::AndroidNdk(AndroidNdkWindowHandle::new(win.cast())),
     };
     // SAFETY: Only the deko3d HAL interprets this handle, as a process-lifetime libnx NWindow.
     unsafe { instance.create_surface_unsafe(target) }.map_err(|e| format!("Switch GPU surface: {e}"))

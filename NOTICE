@@ -38,6 +38,9 @@ Third-party components
   The custom application icon is original project artwork.
 - deko3d: `libdeko3d.a` from devkitPro's `deko3d` package (v0.5.0) is linked
   into the Switch binary for GPU rendering and presentation; zlib license.
+- rust-bindgen 0.73 (Apache-2.0): the committed `bindings.rs` files for deko3d, libnx, Apple AudioUnit/CoreGraphics
+  and ALSA are generated from the vendor headers at development time with `tools/bindings`; the tool itself is not
+  linked into any binary. Windows ACM uses the `windows-sys` crate (MIT OR Apache-2.0).
   Its notice is in `licenses/deko3d-License.txt` and reproduced below.
   devkitPro's `uam` tool compiles the shared renderer shaders into
   embedded DKSH modules at build time; `uam` is not linked or shipped.

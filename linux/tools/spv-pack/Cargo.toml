@@ -9,6 +9,7 @@ publish = false
 
 [dependencies]
 naga = { version = "31.0.1", features = ["wgsl-in", "spv-out"] }
+yu-shader = { path = "../../../crates/yu-shader" }
 
 [profile.release]
 strip = true

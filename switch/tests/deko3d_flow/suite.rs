@@ -899,21 +899,25 @@ pub(super) fn assert_no_leaks() {
 }
 
 pub(super) fn instance() -> euphoria_switch::deko3d::Instance {
-    use yu_render::wgpu::shader_specs::collect_program_stages;
-    use yu_render::wgpu::shader_specs::pipeline_programs;
+    use yu_shader::pipeline::StageSampling;
+    use yu_shader::plan;
 
     static STAGES: OnceLock<Vec<(String, Vec<u8>)>> = OnceLock::new();
     let stages = STAGES.get_or_init(|| {
         let dir = std::env::var_os("YU_DKSH_DIR").map(std::path::PathBuf::from);
-        let stages = collect_program_stages(&pipeline_programs()).unwrap();
-        stages
+        let mut by_key: std::collections::BTreeMap<String, naga::ShaderStage> = Default::default();
+        for variant in plan::stages() {
+            let stage = plan::deko3d_glsl(variant, &mut StageSampling::default()).unwrap();
+            by_key.entry(stage.key).or_insert(variant.stage);
+        }
+        by_key
             .into_iter()
-            .map(|stage| {
+            .map(|(key, stage)| {
                 let data = if let Some(dir) = &dir {
-                    std::fs::read(dir.join(format!("{}.dksh", stage.key))).unwrap()
+                    std::fs::read(dir.join(format!("{key}.dksh"))).unwrap()
                 } else {
                     let mut data = vec![0u8; 512];
-                    let kind = match stage.stage {
+                    let kind = match stage {
                         naga::ShaderStage::Vertex => 0,
                         naga::ShaderStage::Fragment => 1,
                         naga::ShaderStage::Compute => 5,
@@ -925,7 +929,7 @@ pub(super) fn instance() -> euphoria_switch::deko3d::Instance {
                     }
                     data
                 };
-                (stage.key, data)
+                (key, data)
             })
             .collect()
     });
@@ -1106,7 +1110,7 @@ fn public_compute_pipeline_caches_shaders_and_dispatches_via_command_stream() {
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 "#;
-        let wgsl_for_mod = yu_render::wgpu::shaders::exact_compose_wgsl();
+        let wgsl_for_mod = yu_shader::shaders::EXACT_COMPOSE;
         let exact_entries = yu_render::wgpu::layout_entries::exact_composite_entries();
         let (pipe, pl, bgl, module) = create_cs_module_and_pipeline(
             &dev,

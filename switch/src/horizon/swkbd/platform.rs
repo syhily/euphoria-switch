@@ -1,20 +1,18 @@
 use core::ffi::CStr;
 use core::ffi::c_char;
 
+use yu_nx::bindings::swkbdClose;
+use yu_nx::bindings::swkbdConfigMakePresetDefault;
+use yu_nx::bindings::swkbdConfigSetGuideText;
+use yu_nx::bindings::swkbdConfigSetHeaderText;
+use yu_nx::bindings::swkbdConfigSetInitialText;
+use yu_nx::bindings::swkbdCreate;
+use yu_nx::bindings::swkbdShow;
+
 use crate::horizon::swkbd::LibnxSwkbdApi;
 use crate::horizon::swkbd::SwkbdApi;
 use crate::horizon::swkbd_abi::SwkbdConfig;
 use crate::horizon::swkbd_abi::SwkbdResult;
-
-unsafe extern "C" {
-    fn swkbdCreate(config: *mut SwkbdConfig, max_dictwords: i32) -> SwkbdResult;
-    fn swkbdClose(config: *mut SwkbdConfig);
-    fn swkbdConfigMakePresetDefault(config: *mut SwkbdConfig);
-    fn swkbdConfigSetHeaderText(config: *mut SwkbdConfig, text: *const c_char);
-    fn swkbdConfigSetGuideText(config: *mut SwkbdConfig, text: *const c_char);
-    fn swkbdConfigSetInitialText(config: *mut SwkbdConfig, text: *const c_char);
-    fn swkbdShow(config: *mut SwkbdConfig, out_string: *mut c_char, out_size: usize) -> SwkbdResult;
-}
 
 impl SwkbdApi for LibnxSwkbdApi {
     fn create(&mut self, config: &mut SwkbdConfig) -> SwkbdResult {
@@ -49,6 +47,6 @@ impl SwkbdApi for LibnxSwkbdApi {
 
     fn show(&mut self, config: &mut SwkbdConfig, out: &mut [u8]) -> SwkbdResult {
         // SAFETY: config is initialized and out is a non-empty writable byte slice.
-        unsafe { swkbdShow(config, out.as_mut_ptr().cast(), out.len()) }
+        unsafe { swkbdShow(config, out.as_mut_ptr().cast::<c_char>(), out.len()) }
     }
 }

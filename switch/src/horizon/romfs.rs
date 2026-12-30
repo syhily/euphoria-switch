@@ -1,10 +1,5 @@
-use core::ffi::c_char;
-
-#[link(name = "nx")]
-unsafe extern "C" {
-    fn romfsMountSelf(name: *const c_char) -> u32;
-    fn romfsUnmount(name: *const c_char) -> u32;
-}
+use yu_nx::bindings::romfsMountSelf;
+use yu_nx::bindings::romfsUnmount;
 
 pub struct RomFs;
 

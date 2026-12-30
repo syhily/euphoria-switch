@@ -10,7 +10,6 @@ pub(crate) mod plan;
 pub mod presenter;
 pub mod readback;
 mod render;
-pub mod shader_specs;
 pub mod shaders;
 pub mod surfaces;
 pub mod text_gpu;

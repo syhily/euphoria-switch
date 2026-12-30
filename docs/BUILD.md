@@ -189,13 +189,23 @@ no CPU cache invalidate.
 To audit shaders separately on a machine with `uam` available:
 
 ```bash
-UAM=/opt/devkitpro/tools/bin/uam cargo run --locked -p yu-render --features backend-wgpu     --bin shader-dksh -- target/switch-gpu-shaders
+UAM=/opt/devkitpro/tools/bin/uam cargo run --locked -p yu-render --features backend-wgpu --bin shader-dksh -- target/switch-gpu-shaders
+cargo run --locked -p yu-render --features shader-plan --bin shader-plan -- --verify target/switch-gpu-shaders --target dksh
 ```
+
+Every packaging script finishes its shader step with `shader-plan --verify`, which checks the generated pack against
+the pipeline plan ([PIPELINE-RENDER.md](PIPELINE-RENDER.md)): `--target dksh|metallib|dxil|spv` (or `all`) selects the
+pack format and `--expect-binaries` also requires every compiled module, not only its `.entries` row. `--print` lists
+every planned stage with its deko3d key and desktop stem, and `--check` validates every stage on SPIR-V, MSL, HLSL and
+GLSL without a GPU (the same checks as `cargo test -p yu-render --test pipeline_plan`). A stage that the runtime can
+request but the pack does not contain fails the build instead of falling back to runtime compilation on desktops or
+failing on Switch with `precompiled DKSH missing`.
 
 ## Switch host/libnx integration
 
 - `switch/src/horizon.rs` (`switch/src/horizon/`) holds libnx OS bindings (`RomFs` in `romfs.rs`,
-  `SystemSave`/`commit_save_device` — see `crates/yu-save/src/horizon.rs` `#[link(name = "nx")]` — plus
+  `SystemSave`/`commit_save_device` over the bindgen-generated `yu-nx` libnx bindings, which also link `libnx` on
+  Horizon — plus
   `install_exception_handler` and `InputDevices`). Horizon save commits call `fsdevCommitDevice("save")`
   directly via FFI in `crates/yu-save/src/horizon.rs` (safe wrapper `commit_save_device` used by
   `yu-save/src/fs.rs`); `yu-save` itself does not depend on `euphoria-switch`.
@@ -229,14 +239,15 @@ builds append to `sdmc:/switch/euphoria/switch.log` (override `EUPHORIA_SWITCH_L
 ## Packaging-time shader builds
 
 Shader binaries are never committed to source. Each packaging script compiles its own platform shaders
-into build outputs during packaging:
+into build outputs during packaging, enumerating the stages from the pipeline plan in `yu-shader` and verifying the
+result with `shader-plan --verify`:
 
 | Platform | Packaging step | Output used |
 | --- | --- | --- |
 | macOS | `build-macos.sh` (`EUPHORIA_MACOS_PRECOMPILE_SHADERS=1` default) runs `macos/tools/metallib-pack` via `xcrun metal`/`metallib` | `.metallib` + `.entries` copied to `Contents/Resources/metallib`, loaded via Metal `create_shader_module_passthrough`. Set `EUPHORIA_MACOS_PRECOMPILE_SHADERS=0` to skip precompiled shaders (WGSL runtime compilation). |
 | Windows | `build-windows.sh` (`EUPHORIA_WINDOWS_DXIL` default `auto`) runs `windows/tools/dxil-pack` then official `dxc` 1.8.2502 in Docker and verifies manifest coverage | `.dxil` + `.entries` in `target/windows-build/dxil`, embedded by `windows/build.rs` and loaded via DX12 passthrough. `EUPHORIA_WINDOWS_DXIL=0` falls back to runtime WGSL. |
 | Switch | `build-switch.sh` runs `shader-dksh` with devkitPro `uam` into `target/switch-gpu-shaders` | `manifest.tsv` + `.dksh` modules embedded by `switch/build.rs` from `YU_DKSH_DIR`. |
-| Linux | `build-linux.sh` runs `linux/tools/spv-pack` (naga `wgsl-in` + `spv-out` with wgpu Vulkan `binding_map` remapping, `lang_version (1,3)`, flags `LABEL_VARYINGS | FORCE_POINT_SIZE`) | `target/linux-build/spv/*.spv` + `.entries`, embedded by `linux/build.rs` into `Euphoria_HD` and loaded via Vulkan passthrough with WGSL fallback. `GpuContext` also honors `YU_SPV_DIR` for tests. |
+| Linux | `build-linux.sh` runs `linux/tools/spv-pack` (naga `wgsl-in` + `spv-out` with wgpu Vulkan `binding_map` remapping, `lang_version (1,3)`, flags `LABEL_VARYINGS \| FORCE_POINT_SIZE`) | `target/linux-build/spv/*.spv` + `.entries`, embedded by `linux/build.rs` into `Euphoria_HD` and loaded via Vulkan passthrough with WGSL fallback. `GpuContext` also honors `YU_SPV_DIR` for tests. |
 
 SPIR-V `spv-pack` is standalone source code in `linux/tools/spv-pack/` (no shader outputs committed); plain
 `cargo build` without `build-linux.sh` simply embeds no SPIR-V pack and compiles WGSL at runtime.

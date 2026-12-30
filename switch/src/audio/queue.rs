@@ -3,6 +3,19 @@ use std::alloc::alloc_zeroed;
 use std::alloc::dealloc;
 use std::ptr;
 
+use yu_nx::bindings::AudioOutBuffer;
+use yu_nx::bindings::AudioOutState;
+use yu_nx::bindings::PcmFormat;
+use yu_nx::bindings::audoutAppendAudioOutBuffer;
+use yu_nx::bindings::audoutExit;
+use yu_nx::bindings::audoutFlushAudioOutBuffers;
+use yu_nx::bindings::audoutGetReleasedAudioOutBuffer;
+use yu_nx::bindings::audoutInitialize;
+use yu_nx::bindings::audoutOpenAudioOut;
+use yu_nx::bindings::audoutStartAudioOut;
+use yu_nx::bindings::audoutStopAudioOut;
+use yu_nx::bindings::svcStoreProcessDataCache;
+
 use crate::audio::pump::BYTES_PER_FRAME;
 use crate::audio::pump::CHANNELS;
 use crate::audio::pump::DEVICE_FRAMES;
@@ -12,17 +25,7 @@ const SLOT_COUNT: usize = 4;
 const SLOT_FRAMES: usize = DEVICE_FRAMES;
 const SLOT_BYTES: usize = SLOT_FRAMES * BYTES_PER_FRAME;
 const ALIGNMENT: usize = 0x1000;
-const PCM_FORMAT_INT16: u32 = 2;
 const CUR_PROCESS_HANDLE: u32 = 0xffff8001;
-
-#[repr(C)]
-struct AudioOutBuffer {
-    next: *mut AudioOutBuffer,
-    buffer: *mut core::ffi::c_void,
-    buffer_size: u64,
-    data_size: u64,
-    data_offset: u64,
-}
 
 struct Slot {
     ptr: *mut u8,
@@ -32,28 +35,6 @@ struct Slot {
 
 // SAFETY: Slot pointers and headers are exclusively owned and accessed on the mixer thread.
 unsafe impl Send for Slot {}
-
-#[link(name = "nx")]
-unsafe extern "C" {
-    fn audoutInitialize() -> u32;
-    fn audoutExit();
-    fn audoutOpenAudioOut(
-        device_name_in: *const u8,
-        device_name_out: *mut u8,
-        sample_rate_in: u32,
-        channel_count_in: u32,
-        sample_rate_out: *mut u32,
-        channel_count_out: *mut u32,
-        format: *mut u32,
-        state: *mut u32,
-    ) -> u32;
-    fn audoutStartAudioOut() -> u32;
-    fn audoutStopAudioOut() -> u32;
-    fn audoutAppendAudioOutBuffer(buffer: *mut AudioOutBuffer) -> u32;
-    fn audoutGetReleasedAudioOutBuffer(released: *mut *mut AudioOutBuffer, count: *mut u32) -> u32;
-    fn audoutFlushAudioOutBuffers(flushed: *mut u8) -> u32;
-    fn svcStoreProcessDataCache(process: u32, address: usize, size: usize) -> u32;
-}
 
 pub(crate) struct AudioQueue {
     slots: Vec<Slot>,
@@ -68,17 +49,17 @@ impl AudioQueue {
             return Err(format!("audoutInitialize failed: 0x{rc:08x}"));
         }
 
-        let mut name_in = [0u8; 0x100];
+        let name_in = [0u8; 0x100];
         let mut name_out = [0u8; 0x100];
         let mut sample_rate = 0u32;
         let mut channel_count = 0u32;
-        let mut format = 0u32;
-        let mut state = 0u32;
+        let mut format = PcmFormat::PcmFormat_Int16;
+        let mut state = AudioOutState::AudioOutState_Started;
         // SAFETY: name_in and name_out are 0x100-byte buffers matching libnx DEVICE_NAME_LENGTH.
         let rc = unsafe {
             audoutOpenAudioOut(
-                name_in.as_mut_ptr(),
-                name_out.as_mut_ptr(),
+                name_in.as_ptr().cast(),
+                name_out.as_mut_ptr().cast(),
                 RATE,
                 CHANNELS as u32,
                 &mut sample_rate,
@@ -92,11 +73,11 @@ impl AudioQueue {
             unsafe { audoutExit() };
             return Err(format!("audoutOpenAudioOut failed: 0x{rc:08x}"));
         }
-        if sample_rate != RATE || channel_count != CHANNELS as u32 || format != PCM_FORMAT_INT16 {
+        if sample_rate != RATE || channel_count != CHANNELS as u32 || format != PcmFormat::PcmFormat_Int16 {
             // SAFETY: balances the successful audoutInitialize above.
             unsafe { audoutExit() };
             return Err(format!(
-                "audout opened {sample_rate} Hz {channel_count}ch format {format}"
+                "audout opened {sample_rate} Hz {channel_count}ch format {format:?}"
             ));
         }
 
@@ -170,7 +151,7 @@ impl AudioQueue {
         self.collect_released();
         // SAFETY: flushes queued audout buffers so they become reclaimable via audoutGetReleasedAudioOutBuffer.
         unsafe {
-            audoutFlushAudioOutBuffers(ptr::null_mut());
+            audoutFlushAudioOutBuffers(&mut false);
         }
         for _ in 0..50 {
             self.collect_released();
@@ -266,7 +247,7 @@ impl Drop for AudioQueue {
             unsafe { audoutStopAudioOut() };
         }
         // SAFETY: flush asks audout to return all queued buffers to the released list.
-        unsafe { audoutFlushAudioOutBuffers(ptr::null_mut()) };
+        unsafe { audoutFlushAudioOutBuffers(&mut false) };
         let mut waits = 0u32;
         let mut exited = false;
         while !self.slots.iter().all(|slot| !slot.queued) {
@@ -282,7 +263,7 @@ impl Drop for AudioQueue {
             }
             if waits % 32 == 31 {
                 // SAFETY: repeated flush requests recovery of buffers still held by the service.
-                unsafe { audoutFlushAudioOutBuffers(ptr::null_mut()) };
+                unsafe { audoutFlushAudioOutBuffers(&mut false) };
             }
             waits += 1;
             std::thread::sleep(std::time::Duration::from_millis(2));

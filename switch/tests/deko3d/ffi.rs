@@ -80,7 +80,7 @@ fn maker_defaults_match_c_header_values() {
     assert_eq!(lm.msMode, DkMsMode::DkMsMode_1x);
     assert_eq!(lm.mipLevels, 1);
     // SAFETY: stride union is initialized with pitchStride by defaults().
-    let pitch = unsafe { lm.stride.pitchStride };
+    let pitch = unsafe { lm.__bindgen_anon_1.pitchStride };
     assert_eq!(pitch, 0);
 }
 
@@ -121,21 +121,21 @@ fn bitfield_setters_isolate_their_bit_ranges() {
     let mut r = DkRasterizerState::default();
     r.set_cullMode(DkFace::DkFace_Front);
     r.set_depthBiasEnableMask(5);
-    assert_eq!((r.bits >> 7) & 3, DkFace::DkFace_Front as u32);
-    assert_eq!((r.bits >> 14) & 7, 5);
-    assert_eq!(r.bits & 1, 1);
-    assert_eq!((r.bits >> 11) & 7, 0);
+    assert_eq!(r.cullMode(), DkFace::DkFace_Front);
+    assert_eq!(r.depthBiasEnableMask(), 5);
+    assert_eq!(r.rasterizerEnable(), 1);
+    assert_eq!(r.polygonSmoothEnableMask(), 0);
 
     let mut ms = DkMultisampleState::default();
-    assert_eq!(ms.bits & 7, DkMsMode::DkMsMode_1x as u32);
+    assert_eq!(ms.mode(), DkMsMode::DkMsMode_1x);
     assert_eq!(ms.sampleLocations, [0x8888_8888; 4]);
     ms.set_alphaToCoverageEnable(1);
-    assert_eq!((ms.bits >> 6) & 1, 1);
-    assert_eq!((ms.bits >> 7) & 1, 1);
+    assert_eq!(ms.alphaToCoverageEnable(), 1);
+    assert_eq!(ms.alphaToCoverageDither(), 1);
 
     let mut c = DkColorState::default();
     assert_eq!(c.blendEnableMask(), 0);
-    assert_eq!((c.bits >> 8) & 255, DkLogicOp::DkLogicOp_Copy as u32);
+    assert_eq!(c.logicOp(), DkLogicOp::DkLogicOp_Copy);
     c.set_blend_enabled(2, true);
     assert_eq!(c.blendEnableMask(), 4);
     c.set_blend_enabled(2, false);
@@ -148,21 +148,21 @@ fn bitfield_setters_isolate_their_bit_ranges() {
 
     let mut b = DkBlendState::default();
     b.set_ops(DkBlendOp::DkBlendOp_Sub, DkBlendOp::DkBlendOp_Min);
-    assert_eq!(b.bits & 7, DkBlendOp::DkBlendOp_Sub as u32);
-    assert_eq!((b.bits >> 15) & 7, DkBlendOp::DkBlendOp_Min as u32);
+    assert_eq!(b.colorBlendOp(), DkBlendOp::DkBlendOp_Sub);
+    assert_eq!(b.alphaBlendOp(), DkBlendOp::DkBlendOp_Min);
     b.set_factors(
         DkBlendFactor::DkBlendFactor_One,
         DkBlendFactor::DkBlendFactor_Zero,
         DkBlendFactor::DkBlendFactor_SrcColor,
         DkBlendFactor::DkBlendFactor_DstColor,
     );
-    assert_eq!((b.bits >> 3) & 63, DkBlendFactor::DkBlendFactor_One as u32);
-    assert_eq!((b.bits >> 9) & 63, DkBlendFactor::DkBlendFactor_Zero as u32);
-    assert_eq!((b.bits >> 18) & 63, DkBlendFactor::DkBlendFactor_SrcColor as u32);
-    assert_eq!((b.bits >> 24) & 63, DkBlendFactor::DkBlendFactor_DstColor as u32);
+    assert_eq!(b.srcColorBlendFactor(), DkBlendFactor::DkBlendFactor_One);
+    assert_eq!(b.dstColorBlendFactor(), DkBlendFactor::DkBlendFactor_Zero);
+    assert_eq!(b.srcAlphaBlendFactor(), DkBlendFactor::DkBlendFactor_SrcColor);
+    assert_eq!(b.dstAlphaBlendFactor(), DkBlendFactor::DkBlendFactor_DstColor);
 
     let ds = DkDepthStencilState::default();
-    // SAFETY: DkDepthStencilState is #[repr(C)] two u32 words with no padding.
+    // SAFETY: DkDepthStencilState is #[repr(C)] eight bytes of bitfield storage with no padding.
     let words = unsafe { core::mem::transmute::<DkDepthStencilState, [u32; 2]>(ds) };
     assert_eq!(words, [0x0000_0023, 0x8131_8131]);
     assert_eq!(size_of::<DkDepthStencilState>(), 8);

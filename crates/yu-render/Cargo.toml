@@ -8,6 +8,7 @@ description = "Renderer contracts and shared core resources, plus the wgpu backe
 [features]
 test-support = ["backend-wgpu"]
 backend-wgpu = ["dep:wgpu", "dep:bytemuck", "dep:pollster", "dep:naga", "dep:yu-shader"]
+shader-plan = ["backend-wgpu", "yu-shader/codegen-check"]
 shader-compiler = ["backend-wgpu", "yu-shader/compiler"]
 
 [dependencies]
@@ -37,6 +38,7 @@ wgpu = { workspace = true, optional = true, features = ["vulkan"] }
 
 [dev-dependencies]
 yu-model = { path = "../yu-model" }
+yu-shader = { path = "../yu-shader", features = ["codegen-check"] }
 yu-test-support = { path = "../yu-test-support" }
 
 [lib]
@@ -47,6 +49,11 @@ path = "src/lib.rs"
 name = "shader-dksh"
 path = "src/bin/shader_dksh.rs"
 required-features = ["backend-wgpu"]
+
+[[bin]]
+name = "shader-plan"
+path = "src/bin/shader_plan.rs"
+required-features = ["shader-plan"]
 
 [lints]
 workspace = true

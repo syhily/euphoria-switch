@@ -37,7 +37,12 @@ fn embed_shaders(dir: &Path, out: &Path) {
     let mut pack = String::from("&[\n");
     let mut used = 0usize;
     for line in manifest.lines() {
-        let (key, name) = line.split_once('\t').expect("shader-dksh manifest row");
+        if line.starts_with('#') {
+            continue;
+        }
+        let mut columns = line.split('\t');
+        let key = columns.next().expect("shader-dksh manifest key");
+        let name = columns.next().expect("shader-dksh manifest row");
         assert!(key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()) && keys.insert(key));
         assert_eq!(name, format!("{key}.dksh"));
         let path = dir.join(name);

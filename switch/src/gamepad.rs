@@ -1,3 +1,5 @@
+pub use yu_nx::bindings::HidAnalogStickState;
+
 pub const PHYSICAL_BUTTONS: [(u8, u64); 17] = [
     (0, 1u64 << 0),
     (1, 1u64 << 1),
@@ -17,13 +19,6 @@ pub const PHYSICAL_BUTTONS: [(u8, u64); 17] = [
     (15, 1u64 << 8),
     (16, 1u64 << 9),
 ];
-
-#[repr(C)]
-#[derive(Clone, Copy, Default)]
-pub struct HidAnalogStickState {
-    pub x: i32,
-    pub y: i32,
-}
 
 pub fn button_transitions(held: u64, previous: u64) -> Vec<(u8, bool)> {
     let mut buttons = Vec::new();

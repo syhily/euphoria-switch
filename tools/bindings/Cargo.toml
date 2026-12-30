@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+members = ["."]
+
+[package]
+name = "yu-bindgen"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Regenerates the committed rust-bindgen FFI bindings for deko3d, libnx, AudioToolbox/CoreGraphics and ALSA"
+
+[dependencies]
+bindgen = { version = "0.73.2", default-features = false, features = ["runtime"] }

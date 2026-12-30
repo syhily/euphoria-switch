@@ -142,12 +142,3 @@ fn backends_name(backends: wgpu::Backends) -> &'static str {
         "custom"
     }
 }
-
-pub(crate) fn fnv1a_hex(text: &str) -> String {
-    let mut hash: u64 = 0xcbf29ce484222325;
-    for byte in text.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    format!("{hash:016x}")
-}

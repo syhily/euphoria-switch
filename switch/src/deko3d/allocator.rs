@@ -1,12 +1,15 @@
 use core::ffi::c_void;
+use core::ptr::null_mut;
 use core::sync::atomic::AtomicUsize;
 use core::sync::atomic::Ordering;
+use std::alloc::Layout;
 
 use crate::deko3d::ffi::DkDeviceMaker;
 use crate::deko3d::ffi::DkResult;
 
-const HEADER_WORDS: usize = 2;
+const HEADER_WORDS: usize = 3;
 const HEADER_BYTES: usize = HEADER_WORDS * core::mem::size_of::<usize>();
+const RAW_ALIGNMENT: usize = 16;
 const WARN_STEP_BYTES: usize = 128 * 1024 * 1024;
 const FIRST_WARN_BYTES: usize = 512 * 1024 * 1024;
 
@@ -16,11 +19,6 @@ static LIVE_ALLOCS: AtomicUsize = AtomicUsize::new(0);
 static TOTAL_ALLOCS: AtomicUsize = AtomicUsize::new(0);
 static FAILURES: AtomicUsize = AtomicUsize::new(0);
 static NEXT_WARN_BYTES: AtomicUsize = AtomicUsize::new(FIRST_WARN_BYTES);
-
-unsafe extern "C" {
-    fn malloc(size: usize) -> *mut c_void;
-    fn free(ptr: *mut c_void);
-}
 
 pub(crate) fn configure(maker: &mut DkDeviceMaker) {
     maker.cbAlloc = Some(cb_alloc);
@@ -100,24 +98,19 @@ fn report_failure(requested: usize, align: usize, live: usize, blocks: usize) {
 
 #[cfg(target_os = "horizon")]
 fn write_oom_file(bytes: &[u8]) {
-    unsafe extern "C" {
-        fn open(path: *const core::ffi::c_char, flags: core::ffi::c_int, ...) -> core::ffi::c_int;
-        fn write(fd: core::ffi::c_int, buf: *const c_void, len: usize) -> isize;
-        fn close(fd: core::ffi::c_int) -> core::ffi::c_int;
-    }
     const O_WRONLY_CREAT_APPEND: core::ffi::c_int = libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND;
     const NEWLINE: &[u8] = b"\n";
     unsafe {
         // SAFETY: fixed NUL-terminated path; fd is checked before write; buf and NEWLINE outlive the calls.
-        let fd = open(
+        let fd = libc::open(
             c"sdmc:/switch/euphoria/deko3d-oom.log".as_ptr(),
             O_WRONLY_CREAT_APPEND,
             0o666u32,
         );
         if fd >= 0 {
-            write(fd, bytes.as_ptr().cast(), bytes.len());
-            write(fd, NEWLINE.as_ptr().cast(), NEWLINE.len());
-            close(fd);
+            libc::write(fd, bytes.as_ptr().cast(), bytes.len());
+            libc::write(fd, NEWLINE.as_ptr().cast(), NEWLINE.len());
+            libc::close(fd);
         }
     }
 }
@@ -127,7 +120,7 @@ unsafe extern "C" fn cb_alloc(_user: *mut c_void, alignment: usize, size: usize,
         return DkResult::DkResult_OutOfMemory;
     }
     // SAFETY: out was checked non-null; writing a null sentinel is valid on failure return.
-    unsafe { *out = core::ptr::null_mut() };
+    unsafe { *out = null_mut() };
     let Some(align) = alignment.max(16).checked_next_power_of_two() else {
         return DkResult::DkResult_OutOfMemory;
     };
@@ -144,8 +137,10 @@ unsafe extern "C" fn cb_alloc(_user: *mut c_void, alignment: usize, size: usize,
         );
         return DkResult::DkResult_OutOfMemory;
     };
-    // SAFETY: raw_size fits in usize; malloc returns a block of at least raw_size bytes.
-    let raw = unsafe { malloc(raw_size) };
+    let layout =
+        Layout::from_size_align(raw_size, RAW_ALIGNMENT).expect("raw_size is non-zero and 16 is a power of two");
+    // SAFETY: layout has non-zero size and a power-of-two alignment, so the allocator returns raw_size bytes.
+    let raw = unsafe { std::alloc::alloc(layout) };
     if raw.is_null() {
         FAILURES.fetch_add(1, Ordering::Relaxed);
         report_failure(
@@ -158,12 +153,13 @@ unsafe extern "C" fn cb_alloc(_user: *mut c_void, alignment: usize, size: usize,
     }
     let base = raw as usize;
     let start = (base + HEADER_BYTES + align - 1) & !(align - 1);
-    // SAFETY: start - base >= HEADER_BYTES and is a multiple of usize size, so header = start - 2 words
-    // and header + 1 lie inside the allocated raw_size buffer aligned to usize.
+    // SAFETY: start - base >= HEADER_BYTES and is a multiple of usize size, so header = start - 3 words
+    // and header + 1, header + 2 lie inside the allocated raw_size buffer aligned to usize.
     unsafe {
-        let header = (start as *mut usize).sub(2);
+        let header = (start as *mut usize).sub(HEADER_WORDS);
         header.write(raw as usize);
         header.add(1).write(size);
+        header.add(2).write(raw_size);
         *out = start as *mut c_void;
     }
     let live = LIVE_BYTES.fetch_add(size, Ordering::Relaxed).saturating_add(size);
@@ -193,18 +189,21 @@ unsafe extern "C" fn cb_free(_user: *mut c_void, mem: *mut c_void) {
     if mem.is_null() {
         return;
     }
-    // SAFETY: mem was produced by cb_alloc, so the two usize header words immediately before it are
-    // the stored original malloc pointer and requested size.
-    let (raw, size) = unsafe {
-        let header = (mem as *mut usize).sub(2);
-        (header.read() as *mut c_void, header.add(1).read())
+    // SAFETY: mem was produced by cb_alloc, so the three usize header words immediately before it are
+    // the stored original allocation pointer, the requested size and the raw allocation size.
+    let (raw, size, raw_size) = unsafe {
+        let header = (mem as *mut usize).sub(HEADER_WORDS);
+        (header.read() as *mut c_void, header.add(1).read(), header.add(2).read())
     };
     let _ = LIVE_BYTES.try_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
         Some(cur.saturating_sub(size))
     });
     let _ = LIVE_ALLOCS.try_update(Ordering::Relaxed, Ordering::Relaxed, |cur| Some(cur.saturating_sub(1)));
-    // SAFETY: raw is the original non-null pointer returned by malloc in cb_alloc, freed once here.
-    unsafe { free(raw) };
+    let layout =
+        Layout::from_size_align(raw_size, RAW_ALIGNMENT).expect("raw_size is non-zero and 16 is a power of two");
+    // SAFETY: raw is the original non-null pointer returned by the allocator in cb_alloc with this layout, freed once
+    // here.
+    unsafe { std::alloc::dealloc(raw.cast(), layout) };
 }
 
 pub(crate) fn log_summary() {

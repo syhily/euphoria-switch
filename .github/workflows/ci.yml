@@ -240,6 +240,36 @@ jobs:
       - name: Audit Cargo.lock for vulnerabilities
         run: cargo audit --file Cargo.lock
 
+  bindings-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libclang-dev
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install nightly-2026-11-25 --profile minimal --component rustfmt
+          rustup default nightly-2026-11-25
+      - name: Cache cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-bindings-${{ hashFiles('tools/bindings/Cargo.lock') }}
+      - name: Regenerate deko3d, libnx and ALSA bindings
+        run: |
+          cargo run --locked --manifest-path tools/bindings/Cargo.toml -- fetch
+          cargo run --locked --manifest-path tools/bindings/Cargo.toml -- deko3d
+          cargo run --locked --manifest-path tools/bindings/Cargo.toml -- libnx
+          cargo run --locked --manifest-path tools/bindings/Cargo.toml -- alsa
+      - name: Committed bindings must match the pinned headers
+        run: |
+          git diff --exit-code -- switch/src/deko3d/ffi/bindings.rs crates/yu-nx/src/bindings.rs linux/src/bindings.rs
+
   switch-cross-check:
     runs-on: ubuntu-latest
     timeout-minutes: 90

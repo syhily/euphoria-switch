@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -8,314 +9,112 @@ use naga::back::hlsl::Options;
 use naga::back::hlsl::PipelineOptions;
 use naga::back::hlsl::SamplerHeapBindTargets;
 use naga::back::hlsl::ShaderModel;
+use wgpu_types::BindGroupLayoutEntry;
 use wgpu_types::BindingType;
 use wgpu_types::BufferBindingType;
-use wgpu_types::SamplerBindingType;
-use wgpu_types::ShaderStages;
 use wgpu_types::StorageTextureAccess;
-use wgpu_types::TextureSampleType;
-use wgpu_types::TextureViewDimension;
+use yu_shader::plan;
+use yu_shader::plan::StageVariant;
 
-type BgEntries = Vec<(u32, ShaderStages, BindingType)>;
-
-fn tex(b: u32, stages: ShaderStages) -> (u32, ShaderStages, BindingType) {
-    (
-        b,
-        stages,
-        BindingType::Texture {
-            sample_type: TextureSampleType::Float { filterable: false },
-            view_dimension: TextureViewDimension::D2,
-            multisampled: false,
-        },
-    )
-}
-
-fn tex_f(b: u32, stages: ShaderStages) -> (u32, ShaderStages, BindingType) {
-    (
-        b,
-        stages,
-        BindingType::Texture {
-            sample_type: TextureSampleType::Float { filterable: true },
-            view_dimension: TextureViewDimension::D2,
-            multisampled: false,
-        },
-    )
-}
-
-fn tex_u(b: u32, stages: ShaderStages) -> (u32, ShaderStages, BindingType) {
-    (
-        b,
-        stages,
-        BindingType::Texture {
-            sample_type: TextureSampleType::Uint,
-            view_dimension: TextureViewDimension::D2,
-            multisampled: false,
-        },
-    )
-}
-
-fn samp(b: u32, stages: ShaderStages) -> (u32, ShaderStages, BindingType) {
-    (b, stages, BindingType::Sampler(SamplerBindingType::Filtering))
-}
-
-fn uni(b: u32, stages: ShaderStages) -> (u32, ShaderStages, BindingType) {
-    (
-        b,
-        stages,
-        BindingType::Buffer {
-            ty: BufferBindingType::Uniform,
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-    )
-}
-
-fn sto_tex(b: u32, stages: ShaderStages, access: StorageTextureAccess) -> (u32, ShaderStages, BindingType) {
-    (
-        b,
-        stages,
-        BindingType::StorageTexture {
-            access,
-            format: wgpu_types::TextureFormat::Rgba8Unorm,
-            view_dimension: TextureViewDimension::D2,
-        },
-    )
-}
-
-fn bg_for(label: &str) -> BgEntries {
-    let f = ShaderStages::FRAGMENT;
-    let c = ShaderStages::COMPUTE;
-    match label {
-        "paint" => vec![uni(0, f)],
-        "quad" | "present" => vec![tex_f(0, f), samp(1, f)],
-        "lerp" | "merge" | "composite" => vec![tex(0, f), tex(1, f), uni(2, f)],
-        "transform" => vec![tex(0, f), uni(1, f)],
-        "resample" => {
-            vec![
-                tex(0, f),
-                uni(1, f),
-                (
-                    2,
-                    f,
-                    BindingType::Buffer {
-                        ty: BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                ),
-            ]
-        }
-        "transition" => vec![tex(0, f), tex(1, f), tex(2, f), tex(3, f), uni(4, f)],
-        "scale_psb" | "scale_psa" => vec![tex_f(0, f), samp(1, f), uni(2, f)],
-        "exact_compose" => vec![
-            sto_tex(0, c, StorageTextureAccess::WriteOnly),
-            tex(1, c),
-            tex(2, c),
-            uni(3, c),
-            tex_u(4, c),
-            tex_u(5, c),
-            tex_u(6, c),
-            tex_u(7, c),
-            tex(8, c),
-            (
-                9,
-                c,
-                BindingType::Buffer {
-                    ty: BufferBindingType::Storage { read_only: false },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-            ),
-        ],
-        "text_glyph" => vec![
-            sto_tex(0, c, StorageTextureAccess::ReadWrite),
-            tex_u(1, c),
-            (
-                2,
-                c,
-                BindingType::Buffer {
-                    ty: BufferBindingType::Storage { read_only: true },
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-            ),
-            uni(3, c),
-        ],
-        _ => panic!("unknown bg layout for {label}"),
+fn target(space: u8, register: u32) -> BindTarget {
+    BindTarget {
+        space,
+        register,
+        binding_array_size: None,
+        dynamic_storage_buffer_offsets_index: None,
+        restrict_indexing: false,
     }
 }
 
-fn hlsl_options(label: &str) -> Options {
-    let entries = bg_for(label);
-    let mut binding_map = naga::back::hlsl::BindingMap::default();
+fn hlsl_options(groups: &[Vec<BindGroupLayoutEntry>]) -> Options {
+    let mut binding_map = BTreeMap::default();
     let mut sampler_buffer_binding_map = naga::back::hlsl::SamplerIndexBufferBindingMap::default();
     let mut cbv: u32 = 0;
     let mut srv: u32 = 0;
     let mut uav: u32 = 0;
 
-    for (binding, _vis, ty) in &entries {
-        match ty {
-            BindingType::Buffer {
-                ty: BufferBindingType::Uniform,
-                ..
-            } => {
-                binding_map.insert(
-                    naga::ResourceBinding {
-                        group: 0,
-                        binding: *binding,
-                    },
-                    BindTarget {
-                        space: 0,
-                        register: cbv,
-                        binding_array_size: None,
-                        dynamic_storage_buffer_offsets_index: None,
-                        restrict_indexing: false,
-                    },
-                );
-                cbv += 1;
-            }
-            BindingType::Buffer {
-                ty: BufferBindingType::Storage { read_only },
-                ..
-            } => {
-                if *read_only {
-                    binding_map.insert(
-                        naga::ResourceBinding {
-                            group: 0,
-                            binding: *binding,
-                        },
-                        BindTarget {
-                            space: 0,
-                            register: srv,
-                            binding_array_size: None,
-                            dynamic_storage_buffer_offsets_index: None,
-                            restrict_indexing: false,
-                        },
-                    );
-                    srv += 1;
-                } else {
-                    binding_map.insert(
-                        naga::ResourceBinding {
-                            group: 0,
-                            binding: *binding,
-                        },
-                        BindTarget {
-                            space: 0,
-                            register: uav,
-                            binding_array_size: None,
-                            dynamic_storage_buffer_offsets_index: None,
-                            restrict_indexing: false,
-                        },
-                    );
-                    uav += 1;
+    for (group, entries) in groups.iter().enumerate() {
+        let group = group as u32;
+        for entry in entries {
+            let key = naga::ResourceBinding {
+                group,
+                binding: entry.binding,
+            };
+            let register = match entry.ty {
+                BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
+                    ..
+                } => {
+                    let register = cbv;
+                    cbv += 1;
+                    register
                 }
-            }
-            BindingType::Texture { .. } => {
-                binding_map.insert(
-                    naga::ResourceBinding {
-                        group: 0,
-                        binding: *binding,
-                    },
-                    BindTarget {
-                        space: 0,
-                        register: srv,
-                        binding_array_size: None,
-                        dynamic_storage_buffer_offsets_index: None,
-                        restrict_indexing: false,
-                    },
-                );
-                srv += 1;
-            }
-            BindingType::StorageTexture { access, .. } => {
-                let register = match access {
-                    StorageTextureAccess::ReadOnly => {
-                        let r = srv;
+                BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only },
+                    ..
+                } => {
+                    if read_only {
+                        let register = srv;
                         srv += 1;
-                        r
+                        register
+                    } else {
+                        let register = uav;
+                        uav += 1;
+                        register
+                    }
+                }
+                BindingType::Texture { .. } => {
+                    let register = srv;
+                    srv += 1;
+                    register
+                }
+                BindingType::StorageTexture { access, .. } => match access {
+                    StorageTextureAccess::ReadOnly => {
+                        let register = srv;
+                        srv += 1;
+                        register
                     }
                     _ => {
-                        let r = uav;
+                        let register = uav;
                         uav += 1;
-                        r
+                        register
                     }
-                };
+                },
+                BindingType::Sampler(_) | BindingType::ExternalTexture | BindingType::AccelerationStructure { .. } => {
+                    continue;
+                }
+            };
+            binding_map.insert(key, target(0, register));
+        }
+
+        let mut sampler_index = 0u32;
+        for entry in entries {
+            if matches!(entry.ty, BindingType::Sampler(_)) {
                 binding_map.insert(
                     naga::ResourceBinding {
-                        group: 0,
-                        binding: *binding,
+                        group,
+                        binding: entry.binding,
                     },
-                    BindTarget {
-                        space: 0,
-                        register,
-                        binding_array_size: None,
-                        dynamic_storage_buffer_offsets_index: None,
-                        restrict_indexing: false,
-                    },
+                    target(255, sampler_index),
                 );
+                sampler_index += 1;
             }
-            BindingType::Sampler(_) | BindingType::ExternalTexture | BindingType::AccelerationStructure { .. } => {}
         }
-    }
-
-    let mut sampler_index = 0u32;
-    for (binding, _, ty) in &entries {
-        if matches!(ty, BindingType::Sampler(_)) {
-            binding_map.insert(
-                naga::ResourceBinding {
-                    group: 0,
-                    binding: *binding,
-                },
-                BindTarget {
-                    space: 255,
-                    register: sampler_index,
-                    binding_array_size: None,
-                    dynamic_storage_buffer_offsets_index: None,
-                    restrict_indexing: false,
-                },
-            );
-            sampler_index += 1;
+        if sampler_index != 0 {
+            sampler_buffer_binding_map.insert(naga::back::hlsl::SamplerIndexBufferKey { group }, target(0, srv));
+            srv += 1;
         }
-    }
-    if sampler_index != 0 {
-        sampler_buffer_binding_map.insert(
-            naga::back::hlsl::SamplerIndexBufferKey { group: 0 },
-            BindTarget {
-                space: 0,
-                register: srv,
-                binding_array_size: None,
-                dynamic_storage_buffer_offsets_index: None,
-                restrict_indexing: false,
-            },
-        );
     }
 
     Options {
         shader_model: ShaderModel::V6_0,
         binding_map,
         fake_missing_bindings: false,
-        special_constants_binding: Some(BindTarget {
-            space: 0,
-            register: cbv,
-            binding_array_size: None,
-            dynamic_storage_buffer_offsets_index: None,
-            restrict_indexing: false,
-        }),
+        special_constants_binding: Some(target(0, cbv)),
         immediates_target: None,
         sampler_heap_target: SamplerHeapBindTargets {
-            standard_samplers: BindTarget {
-                space: 0,
-                register: 0,
-                binding_array_size: None,
-                dynamic_storage_buffer_offsets_index: None,
-                restrict_indexing: false,
-            },
-            comparison_samplers: BindTarget {
-                space: 0,
-                register: 2048,
-                binding_array_size: None,
-                dynamic_storage_buffer_offsets_index: None,
-                restrict_indexing: false,
-            },
+            standard_samplers: target(0, 0),
+            comparison_samplers: target(0, 2048),
         },
         sampler_buffer_binding_map,
         dynamic_storage_buffer_offsets_targets: Default::default(),
@@ -329,24 +128,72 @@ fn hlsl_options(label: &str) -> Options {
     }
 }
 
-fn fnv1a_hex(text: &str) -> String {
-    let mut hash: u64 = 0xcbf29ce484222325;
-    for byte in text.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    format!("{hash:016x}")
-}
+fn compile_stage(
+    variant: &StageVariant,
+    module: &naga::Module,
+    info: &naga::valid::ModuleInfo,
+    options: &Options,
+    stem: &str,
+    hlsl_dir: &Path,
+    out_dir: &Path,
+    manifest: &mut String,
+) -> String {
+    let constants = yu_shader::backend::constants(variant.constants);
+    let (m, mi) = plan::specialize(module, info, variant.stage, variant.entry, &constants)
+        .unwrap_or_else(|e| panic!("specialize {stem}:{}: {e}", variant.entry));
+    let pipeline_options = PipelineOptions {
+        entry_point: Some((variant.stage, variant.entry.to_string())),
+        multisampled: false,
+    };
+    let fragment_name = if variant.stage == naga::ShaderStage::Vertex {
+        m.entry_points
+            .iter()
+            .find(|e| e.stage == naga::ShaderStage::Fragment)
+            .map(|e| e.name.clone())
+    } else {
+        None
+    };
+    let fragment = fragment_name
+        .as_deref()
+        .and_then(|name| naga::back::hlsl::FragmentEntryPoint::new(&m, name));
+    let mut source = String::new();
+    let mut writer = naga::back::hlsl::Writer::new(&mut source, options, &pipeline_options);
+    let mut reflection = writer
+        .write(&m, &mi, fragment.as_ref())
+        .unwrap_or_else(|e| panic!("HLSL write {stem}: {e:?}"));
+    let hlsl_entry = reflection
+        .entry_point_names
+        .pop()
+        .expect("one entry point name")
+        .expect("entry point name ok");
 
-struct ShaderSource {
-    label: &'static str,
-    wgsl: String,
+    let file_id = format!("{stem}.{}", variant.entry);
+    let hlsl_path = hlsl_dir.join(format!("{file_id}.hlsl"));
+    fs::write(&hlsl_path, &source).expect("write hlsl");
+    let profile = match variant.stage {
+        naga::ShaderStage::Vertex => "vs_6_0",
+        naga::ShaderStage::Fragment => "ps_6_0",
+        naga::ShaderStage::Compute => "cs_6_0",
+        _ => panic!("unsupported stage for {stem}"),
+    };
+    let rel = hlsl_path
+        .strip_prefix(out_dir)
+        .unwrap()
+        .to_string_lossy()
+        .replace('\\', "/");
+    manifest.push_str(&format!("{rel}\t{hlsl_entry}\t{profile}\t{file_id}\n"));
+    let index = m
+        .entry_points
+        .iter()
+        .position(|e| e.stage == variant.stage && e.name == variant.entry)
+        .unwrap_or_else(|| panic!("entry {} not found after overrides", variant.entry));
+    let wg = m.entry_points[index].workgroup_size;
+    format!("{} {} {} {}", variant.entry, wg[0], wg[1], wg[2])
 }
 
 fn main() {
     let mut args = std::env::args_os().skip(1);
-    let shader_dir = PathBuf::from(args.next().expect("usage: dxil-pack <shader-dir> <out-dir>"));
-    let out_dir = PathBuf::from(args.next().expect("missing out-dir"));
+    let out_dir = PathBuf::from(args.next().expect("usage: dxil-pack <out-dir>"));
     fs::create_dir_all(&out_dir).expect("create out-dir");
     for entry in fs::read_dir(&out_dir).expect("list out-dir") {
         let path = entry.expect("dir entry").path();
@@ -355,193 +202,46 @@ fn main() {
         }
     }
 
-    let read_wgsl = |name: &str| {
-        fs::read_to_string(shader_dir.join(name))
-            .unwrap_or_else(|e| panic!("read {name} from {}: {e}", shader_dir.display()))
-    };
-    let exact_compose = format!(
-        "{}\n{}\n{}\n",
-        read_wgsl("exact_compose_head.wgsl"),
-        read_wgsl("exact_qword_kernels.wgsl"),
-        read_wgsl("exact_compose_tail.wgsl")
-    );
-
-    let sources = [
-        ShaderSource {
-            label: "paint",
-            wgsl: read_wgsl("paint.wgsl"),
-        },
-        ShaderSource {
-            label: "lerp",
-            wgsl: read_wgsl("lerp.wgsl"),
-        },
-        ShaderSource {
-            label: "merge",
-            wgsl: read_wgsl("merge.wgsl"),
-        },
-        ShaderSource {
-            label: "composite",
-            wgsl: read_wgsl("composite.wgsl"),
-        },
-        ShaderSource {
-            label: "transform",
-            wgsl: read_wgsl("transform.wgsl"),
-        },
-        ShaderSource {
-            label: "resample",
-            wgsl: read_wgsl("resample.wgsl"),
-        },
-        ShaderSource {
-            label: "transition",
-            wgsl: read_wgsl("transition.wgsl"),
-        },
-        ShaderSource {
-            label: "scale_psb",
-            wgsl: read_wgsl("scale_psb.wgsl"),
-        },
-        ShaderSource {
-            label: "scale_psa",
-            wgsl: read_wgsl("scale_psa.wgsl"),
-        },
-        ShaderSource {
-            label: "exact_compose",
-            wgsl: exact_compose,
-        },
-        ShaderSource {
-            label: "present",
-            wgsl: read_wgsl("present.wgsl"),
-        },
-    ];
-
     let hlsl_dir = out_dir.join("hlsl");
     let _ = fs::remove_dir_all(&hlsl_dir);
     fs::create_dir_all(&hlsl_dir).expect("create hlsl dir");
 
     let mut manifest = String::new();
     let mut written = BTreeSet::new();
-
-    for src in &sources {
-        if src.wgsl.trim().is_empty() {
-            panic!("empty WGSL source for {}", src.label);
-        }
-        let key = fnv1a_hex(&src.wgsl);
-        let entries = compile_module(&key, src, None, &hlsl_dir, &out_dir, &mut manifest, &mut written);
-        fs::write(out_dir.join(format!("{key}.entries")), entries.join("\n") + "\n").expect("write entries");
-    }
-
-    let quad_wgsl = read_wgsl("quad.wgsl");
-    let quad_key = fnv1a_hex(&quad_wgsl);
-    let quad_src = ShaderSource {
-        label: "quad",
-        wgsl: quad_wgsl,
-    };
-    for src_mode in 0u32..13 {
-        {
-            let constants = [("SRC_MODE", f64::from(src_mode))];
-            let stem = format!("{quad_key}_src{src_mode}");
-            let entries = compile_module(
+    let mut entries_by_stem: Vec<(String, Vec<String>)> = Vec::new();
+    for spec in plan::programs() {
+        let (module, info) = plan::parse(spec.program).unwrap_or_else(|e| panic!("{e}"));
+        let options = hlsl_options(&(spec.groups)());
+        for variant in plan::stages_of(spec.program) {
+            let stem = plan::desktop_stem(variant);
+            let row = compile_stage(
+                variant,
+                &module,
+                &info,
+                &options,
                 &stem,
-                &quad_src,
-                Some(&constants),
                 &hlsl_dir,
                 &out_dir,
                 &mut manifest,
-                &mut written,
             );
-            fs::write(out_dir.join(format!("{stem}.entries")), entries.join("\n") + "\n").expect("write quad entries");
+            written.insert(format!("{stem}.{}", variant.entry));
+            match entries_by_stem.iter_mut().find(|(existing, _)| *existing == stem) {
+                Some((_, rows)) => rows.push(row),
+                None => entries_by_stem.push((stem, vec![row])),
+            }
         }
+    }
+    for (stem, rows) in entries_by_stem {
+        let mut text = format!("# plan={}\n", plan::plan_hash());
+        text.push_str(&rows.join("\n"));
+        text.push('\n');
+        fs::write(out_dir.join(format!("{stem}.entries")), text).expect("write entries");
     }
 
     fs::write(out_dir.join("build-list.txt"), &manifest).expect("write build list");
     println!(
         "dxil-pack: wrote {} HLSL entry points into {}",
-        manifest.lines().count(),
+        written.len(),
         hlsl_dir.display()
     );
-}
-
-fn compile_module(
-    stem: &str,
-    src: &ShaderSource,
-    constants: Option<&[(&str, f64)]>,
-    hlsl_dir: &Path,
-    out_dir: &Path,
-    manifest: &mut String,
-    written: &mut BTreeSet<String>,
-) -> Vec<String> {
-    let module = naga::front::wgsl::parse_str(&src.wgsl).expect("parse WGSL");
-    let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
-        .validate(&module)
-        .expect("validate WGSL");
-
-    let mut names = Vec::new();
-    let mut seen_ep = BTreeSet::new();
-    for ep in &module.entry_points {
-        if !seen_ep.insert((ep.stage, ep.name.clone())) {
-            continue;
-        }
-        let (m, _mi) = if let Some(consts) = constants {
-            let map: naga::back::PipelineConstants =
-                consts.iter().map(|(name, value)| (name.to_string(), *value)).collect();
-            let (cm, ci) = naga::back::pipeline_constants::process_overrides(
-                &module,
-                &info,
-                Some((ep.stage, ep.name.as_str())),
-                &map,
-            )
-            .expect("process overrides");
-            (cm.into_owned(), ci.into_owned())
-        } else {
-            (module.clone(), info.clone())
-        };
-        let mi_owned =
-            naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
-                .validate(&m)
-                .expect("validate processed module");
-
-        let options = hlsl_options(src.label);
-        let pipeline_options = PipelineOptions {
-            entry_point: Some((ep.stage, ep.name.clone())),
-            multisampled: false,
-        };
-        let frag_ep = if ep.stage == naga::ShaderStage::Vertex {
-            module
-                .entry_points
-                .iter()
-                .find(|e| e.stage == naga::ShaderStage::Fragment)
-                .and_then(|e| naga::back::hlsl::FragmentEntryPoint::new(&m, e.name.as_str()))
-        } else {
-            None
-        };
-
-        let mut source = String::new();
-        let mut writer = naga::back::hlsl::Writer::new(&mut source, &options, &pipeline_options);
-        let mut refl = writer.write(&m, &mi_owned, frag_ep.as_ref()).expect("HLSL write");
-        let hlsl_entry = refl
-            .entry_point_names
-            .pop()
-            .expect("one entry point name")
-            .expect("entry point name ok");
-
-        let file_id = format!("{stem}.{}", ep.name);
-        let hlsl_path = hlsl_dir.join(format!("{file_id}.hlsl"));
-        if written.insert(file_id.clone()) {
-            fs::write(&hlsl_path, &source).expect("write hlsl");
-            let profile = match ep.stage {
-                naga::ShaderStage::Vertex => "vs_6_0",
-                naga::ShaderStage::Fragment => "ps_6_0",
-                naga::ShaderStage::Compute => "cs_6_0",
-                _ => continue,
-            };
-            let rel = hlsl_path
-                .strip_prefix(out_dir)
-                .unwrap()
-                .to_string_lossy()
-                .replace('\\', "/");
-            manifest.push_str(&format!("{rel}\t{hlsl_entry}\t{profile}\t{file_id}\n"));
-        }
-        let wg = ep.workgroup_size;
-        names.push(format!("{} {} {} {}", ep.name, wg[0], wg[1], wg[2]));
-    }
-    names
 }

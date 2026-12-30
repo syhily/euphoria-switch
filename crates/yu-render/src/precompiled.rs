@@ -1,6 +1,8 @@
 use std::path::Path;
 
-use crate::wgpu::pipelines::QUAD_SRC_MODES;
+use yu_shader::plan;
+use yu_shader::plan::Program;
+use yu_shader::plan::StageVariant;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Format {
@@ -27,53 +29,97 @@ impl Format {
     }
 }
 
-pub(crate) fn load_entries(
-    device: &wgpu::Device,
-    dir: &Path,
-    format: Format,
-    label: &str,
-    wgsl: &str,
-    key_suffix: Option<u32>,
-) -> Vec<(String, Option<u32>, wgpu::ShaderModule)> {
-    let hash = crate::wgpu::device::fnv1a_hex(wgsl);
-    let stem = match key_suffix {
-        Some(src_mode) => format!("{hash}_src{src_mode}"),
-        None => hash.clone(),
-    };
-    let mut stems = vec![(stem, key_suffix)];
-    if key_suffix.is_none() && label.contains("quad") {
-        for mode in QUAD_SRC_MODES {
-            stems.push((format!("{hash}_src{mode}"), Some(mode)));
+pub(crate) struct LoadedStage {
+    pub entry_name: String,
+    pub variant: &'static StageVariant,
+    pub module: wgpu::ShaderModule,
+}
+
+#[derive(Default)]
+pub(crate) struct LoadReport {
+    pub loaded: Vec<LoadedStage>,
+    pub missing: Vec<&'static StageVariant>,
+    pub plan_hash: Option<String>,
+}
+
+struct EntryRow {
+    name: String,
+    workgroup: (u32, u32, u32),
+}
+
+fn parse_entries(text: &str) -> (Option<String>, Vec<EntryRow>) {
+    let mut plan_hash = None;
+    let mut rows = Vec::new();
+    for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        if let Some(hash) = line.strip_prefix("# plan=") {
+            plan_hash = Some(hash.trim().to_string());
+            continue;
+        }
+        if line.starts_with('#') {
+            continue;
+        }
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        let Some(name) = parts.first().copied() else { continue };
+        let workgroup = if parts.len() >= 4 {
+            (
+                parts[1].parse().unwrap_or(1),
+                parts[2].parse().unwrap_or(1),
+                parts[3].parse().unwrap_or(1),
+            )
+        } else {
+            (1, 1, 1)
+        };
+        rows.push(EntryRow {
+            name: name.to_string(),
+            workgroup,
+        });
+    }
+    (plan_hash, rows)
+}
+
+pub(crate) fn load_program(device: &wgpu::Device, dir: &Path, format: Format, program: Program) -> LoadReport {
+    let mut report = LoadReport::default();
+    let label = plan::program_spec(program).name;
+    let mut stems: Vec<(String, Vec<&'static StageVariant>)> = Vec::new();
+    for variant in plan::stages_of(program) {
+        let stem = plan::desktop_stem(variant);
+        match stems.iter_mut().find(|(existing, _)| *existing == stem) {
+            Some((_, group)) => group.push(variant),
+            None => stems.push((stem, vec![variant])),
         }
     }
-    let mut loaded = Vec::new();
-    for (stem, ks) in stems {
+    for (stem, group) in stems {
         let Ok(list) = std::fs::read_to_string(dir.join(format!("{stem}.entries"))) else {
+            report.missing.extend(group);
             continue;
         };
-        let mut count = 0usize;
-        for line in list.lines().map(str::trim).filter(|l| !l.is_empty()) {
-            let parts: Vec<&str> = line.split_whitespace().collect();
-            let Some(name) = parts.first().copied() else { continue };
-            let wg = if parts.len() >= 4 {
-                (
-                    parts[1].parse::<u32>().unwrap_or(1),
-                    parts[2].parse::<u32>().unwrap_or(1),
-                    parts[3].parse::<u32>().unwrap_or(1),
-                )
-            } else {
-                (1, 1, 1)
+        let (hash, rows) = parse_entries(&list);
+        if hash.is_some() {
+            report.plan_hash = hash;
+        }
+        let mut covered = vec![false; group.len()];
+        for row in rows {
+            let Some((index, _)) = group.iter().enumerate().find(|(_, variant)| variant.entry == row.name) else {
+                continue;
             };
-            if let Some(module) = load_entry_module(device, dir, format, label, &stem, name, wg) {
-                loaded.push((name.to_string(), ks, module));
-                count += 1;
+            if let Some(module) = load_entry_module(device, dir, format, label, &stem, &row.name, row.workgroup) {
+                report.loaded.push(LoadedStage {
+                    entry_name: row.name,
+                    variant: group[index],
+                    module,
+                });
+                covered[index] = true;
             }
         }
-        if count > 0 {
-            log::debug!(target: "yu-render", "loaded precompiled {} shader {stem} ({count})", format.name());
-        }
+        report.missing.extend(
+            group
+                .into_iter()
+                .zip(covered)
+                .filter(|(_, hit)| !hit)
+                .map(|(variant, _)| variant),
+        );
     }
-    loaded
+    report
 }
 
 fn load_entry_module(

@@ -13,6 +13,7 @@ MANIFESTS=(
   macos/tools/metallib-pack/Cargo.toml
   windows/tools/dxil-pack/Cargo.toml
   linux/tools/spv-pack/Cargo.toml
+  tools/bindings/Cargo.toml
 )
 
 HOST_OS=$(uname -s)

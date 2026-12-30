@@ -3,8 +3,6 @@ pub use yu_gfx::fit_viewport_rect;
 
 use crate::wgpu::GpuContext;
 
-const PRESENT_WGSL: &str = include_str!("shaders/present.wgsl");
-
 pub struct WindowPresenter {
     pub surface: wgpu::Surface<'static>,
     pub config: wgpu::SurfaceConfiguration,
@@ -93,7 +91,7 @@ impl WindowPresenter {
             bind_group_layouts: &[Some(&bind_group_layout)],
             immediate_size: 0,
         });
-        let shader = ctx.create_shader_module("window present shader", PRESENT_WGSL);
+        let shader = ctx.create_program_shader_module(yu_shader::plan::Program::Present);
         let pipeline = Self::pipeline(ctx, &pipeline_layout, &shader, format, wgpu::BlendState::REPLACE)?;
         let sampler = ctx.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("window present sampler"),
@@ -158,7 +156,7 @@ impl WindowPresenter {
             bind_group_layouts: &[Some(&self.bind_group_layout)],
             immediate_size: 0,
         });
-        let shader = ctx.create_shader_module("window overlay shader", PRESENT_WGSL);
+        let shader = ctx.create_program_shader_module(yu_shader::plan::Program::Present);
         Self::pipeline(
             ctx,
             &layout,

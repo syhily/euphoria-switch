@@ -12,23 +12,13 @@ use objc2_foundation::NSPoint;
 use objc2_foundation::NSRect;
 use objc2_foundation::NSSize;
 
+use crate::bindings::CGPoint;
+use crate::bindings::CGWarpMouseCursorPosition;
 use crate::input::vk;
 use crate::window::MacWindow;
 use crate::window::RawInputEvent;
 use crate::window::WindowPoint;
 use crate::window_delegate::push_event;
-
-#[repr(C)]
-struct CGPoint {
-    x: f64,
-    y: f64,
-}
-
-#[link(name = "CoreGraphics", kind = "framework")]
-// SAFETY: CoreGraphics C ABI accepts a CGPoint by value and returns a status code.
-unsafe extern "C" {
-    fn CGWarpMouseCursorPosition(new_cursor_position: CGPoint) -> i32;
-}
 
 impl MacWindow {
     pub(crate) fn drain_appkit_events(&mut self) {
@@ -218,6 +208,6 @@ impl MacWindow {
             y_from_top: y_top,
         });
         // SAFETY: CoreGraphics accepts an arbitrary CGPoint and does not dereference caller pointers.
-        unsafe { CGWarpMouseCursorPosition(cg_point) };
+        let _ = unsafe { CGWarpMouseCursorPosition(cg_point) };
     }
 }

@@ -149,7 +149,7 @@ impl hal::Device for Device {
             let (_, block_height) = desc.format.block_dimensions();
             let gobs = desc.size.height.div_ceil(block_height).div_ceil(8);
             maker.flags |= DkImageFlags_CustomTileSize;
-            maker.stride.tileSize = match gobs {
+            maker.__bindgen_anon_1.tileSize = match gobs {
                 0..=1 => DkTileSize::DkTileSize_OneGob,
                 2 => DkTileSize::DkTileSize_TwoGobs,
                 3..=4 => DkTileSize::DkTileSize_FourGobs,

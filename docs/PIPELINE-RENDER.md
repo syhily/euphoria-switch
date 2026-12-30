@@ -1,0 +1,210 @@
+# Shader Pipeline Plan
+
+Design record for the shader **pipeline plan**: one declarative description of every shader program and
+pipeline stage variant the renderer can request, consumed by all four offline shader compilers (Switch DKSH,
+macOS Metallib, Windows DXIL, Vulkan SPIR-V), by the runtime `PipelineCache`, and by a host-side validator
+that needs no GPU. The idea is borrowed from upstream `yuris-kernel` `v2-rewrite`
+(`crates/yu-render/wgpu/src/pipeline_plan.rs`); the hand-written JSON serializer and string enums of that
+implementation are deliberately not copied.
+
+## Status
+
+- Phase 1 is implemented: `yu-shader` owns the WGSL assets, the layouts and the plan (`yu_shader::plan`);
+  `shader-dksh`, `metallib-pack`, `dxil-pack` and `spv-pack` iterate `plan::stages()`; the desktop runtime loads
+  precompiled stages per program through `GpuContext::create_program_shader_module`; every packaging script runs
+  `shader-plan --verify`; `crates/yu-render/tests/pipeline_plan.rs` validates the plan on every host.
+- The 35 deko3d GLSL keys of the Switch pack verified on hardware are byte-identical before and after the change.
+  A program added later (`glyph mask`, two bind groups) is registered in the plan and ships in every pack; its
+  fragment stage is the only new key.
+- Phase 2 (`PipelineCache` built from the plan) is not done; the runtime still creates shader modules through
+  `create_shader_module(label, wgsl)`, which resolves the program by comparing the WGSL text with the plan and
+  logs a warning for a module that is not planned.
+- Phase 3 (shared MSL/HLSL code generation between the tools and the validator) is not done.
+
+## Why
+
+Before this change the program inventory was hand-maintained in eight places that evolved independently:
+
+| Place | Held | Problem |
+| --- | --- | --- |
+| `crates/yu-render/src/wgpu/shader_specs.rs` | 13 programs, layouts (shared through `layout_entries`), stages, constants | only fed `shader-dksh` |
+| `pipelines/build/resources.rs`, `pipelines/build/resources/paint_families.rs` | the same programs at runtime, seven near-identical `build_*` functions, 27-field `PipelineResources`, 30-field `PipelineCache` | shader source and entry mirrored by hand; the vertex layout was duplicated twice in `pipelines/layout.rs` |
+| `crates/yu-render/src/precompiled.rs` | `fnv1a(wgsl)` stems, `label.contains("quad")`, the `"SRC_MODE"` literal, `QUAD_SRC_MODES` | string sniffing |
+| `macos/tools/metallib-pack/src/main.rs` | 10 programs, a `bg_for(label)` copy of the layouts, a vertex layout copy, `for src_mode in 0u32..13` | drifted |
+| `windows/tools/dxil-pack/src/main.rs` | 11 programs, the same three copies, `0u32..13` | drifted |
+| `linux/tools/spv-pack/src/main.rs` | 10 programs, `0u32..13` | drifted |
+| `tools/build/build-windows.sh` (embedded Python) | 10 file names, `range(13)`, entry names | a fourth inventory |
+| `tools/build/build-linux.sh` (embedded Python) | file-count check only | could not see the gap either |
+
+Two defects had already shipped from that drift:
+
+- `QUAD_SRC_MODES` is `[0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]`, but both desktop packs emitted
+  `0..=12`: `_src13` (constant blend) and `_src14` (glyph) were never precompiled on macOS/Windows and fell
+  back to runtime WGSL compilation through `remap_module`, while `_src2` was compiled, shipped and never
+  requested. The Python coverage check used `range(13)` too, so it could not see the gap.
+- `metallib-pack` omitted `present`.
+
+The two key schemes stay as they are: DKSH is content-addressed on the generated GLSL
+(`sha256(glsl)`, recomputed by the deko3d HAL at pipeline creation), the desktop packs are content-addressed
+on the WGSL input (`fnv1a(wgsl)` plus a `_src{N}` suffix). The plan does not change either key; it makes the
+enumeration that feeds them single-sourced and verifiable.
+
+## Goals and non-goals
+
+- One plan is the only enumeration of programs, stage variants and override constants. Every offline tool and
+  the runtime `PipelineCache` consume it; nothing mirrors it by hand.
+- Host-side validation without a GPU: naga IR validity, every `@binding` used by an entry is declared in the
+  program layout with a compatible type, every constant is a declared `override`, entry stages match, code
+  generation for SPIR-V, MSL, HLSL and GLSL, pack coverage, and the Switch budget class per program.
+- `plan_hash` is the single fingerprint of the shader set a build ships; it is written into every manifest
+  and logged at startup, and a mismatch with an embedded pack is a warning.
+- Not changed: the deko3d HAL lookup (`build_stage` → `sha256(glsl)` → embedded DKSH), the on-disk stem
+  format of the desktop packs, and the separate Cargo workspaces of `metallib-pack`/`dxil-pack` (they stay
+  separate for the macOS toolchain and the Docker `dxc` step, and depend on `yu-shader` by path).
+- No hand-written serializer. The plan is typed Rust; the only persisted artifacts are the manifest rows the
+  tools already write plus one header line.
+
+## Layout
+
+The plan must reference the WGSL sources, which lived in `yu-render`. Letting the desktop tools depend on
+`yu-render` would pull wgpu, `yu-gfx`, `yu-font` and `yu-vfs` into the macOS/Windows tool builds, so the
+shader assets and the layout types move down to `yu-shader` (workspace layer 0, already depending on `naga`,
+`sha2` and `wgpu-types`):
+
+```text
+crates/yu-shader/
+  shaders/*.wgsl       moved from crates/yu-render/src/wgpu/shaders/ (exact compose = head + qword + tail)
+  src/shaders.rs       pub const QUAD/PAINT/... and exact_compose_wgsl()
+  src/layouts.rs       the BindGroupLayoutEntry builders moved from yu-render/wgpu/layout_entries.rs
+  src/plan.rs          the plan model, enumeration, plan_hash, stems, deko3d GLSL
+  src/plan/validate.rs  structural checks and four-backend code generation per stage
+  src/backend.rs       naga code generation for Glsl/Spirv/Msl/Hlsl, each behind a Cargo feature
+  src/pipeline.rs      unchanged (deko3d GLSL generation)
+
+crates/yu-render/
+  wgpu/shaders.rs      explicit re-exports of yu_shader::shaders
+  wgpu/pipelines/      PipelineCache built from the plan
+  precompiled.rs       stems from the plan; no label sniffing; misses are logged
+  bin/shader-dksh.rs   iterates the plan; manifest header carries the plan hash
+  bin/shader-plan.rs   --print / --verify <dir> --target {dksh,metallib,dxil}
+  tests/pipeline_plan.rs
+
+macos/tools/metallib-pack, windows/tools/dxil-pack
+  main.rs              read the plan, generate MSL/HLSL, run xcrun/dxc; no inventories
+```
+
+## Model
+
+The plan is split in two because the offline compilers only need the **shader stage matrix**; blend factors,
+write masks and primitive state are fixed-function and never enter a compiled shader. The fixed-function
+matrix (`blend_state`, `src_mode`, `quad_blend_key`, glyph and constant blend states) is renderer policy and
+stays in `yu-render`; `PipelineCache` joins the two.
+
+```rust
+pub enum Program { Quad, Paint, Lerp, Merge, Composite, Transform, Resample, Transition, ScalePsB, ScalePsA, Present, ExactCompose }
+
+pub enum Budget { General, ExactCompose }   // thresholds live in one table in plan.rs
+
+pub struct StageVariant {
+    pub program: Program,
+    pub stage: naga::ShaderStage,
+    pub entry: &'static str,
+    pub constants: &'static [(&'static str, f64)],
+    pub budget: Budget,
+}
+
+pub fn programs() -> &'static [ProgramSpec];   // wgsl, groups() from layouts, vertex_buffers flag
+pub fn stages() -> Vec<StageVariant>;          // the one enumeration, deterministic order
+pub fn plan_hash() -> &'static str;            // sha256 over (program, wgsl sha256, layouts, stage, entry, constants)
+pub fn desktop_stem(v: &StageVariant) -> String;   // fnv1a(wgsl) + optional "_src{N}"
+pub fn deko3d_glsl(v: &StageVariant, sampling: &mut StageSampling) -> Result<StageOutput, String>;
+pub fn validate(v: &StageVariant, targets: &[Target]) -> Result<(), Vec<String>>;
+```
+
+`stages()` enumerates in the same order `collect_program_stages` used (quad over `QUAD_SRC_MODES`, then the
+`render_program` list, then the six exact compose entries), so the 35 GLSL keys of the Switch pack are
+unchanged and the pack verified on hardware keeps working.
+
+Because every pipeline's `(module, entry, constants)` comes from a `stages()` row, "compiled stages ⊇ stages
+the runtime can request" holds by construction; `prewarm` and the `ensure_*` paths consult the plan instead
+of carrying their own constants.
+
+## Phases
+
+### Phase 1 — the plan is the only enumeration (no runtime behaviour change)
+
+1. Move the 15 `.wgsl` files and the layout builders into `yu-shader`; `yu-render::wgpu::shaders` and
+   `layout_entries` become explicit re-exports; `yu-render/build.rs` (which only concatenated the exact compose
+   parts) is deleted in favour of `concat!`.
+2. `plan.rs` with the model above; `deko3d_glsl` wraps `pipeline::build_stage` with the layout slots and
+   binding map of the program.
+3. `backend.rs` with `write_spirv`, `write_msl`, `write_hlsl` behind the `codegen-check` feature
+   (`spv-out`, `msl-out`, `hlsl-out`). `yu-render` exposes it through the `shader-plan` feature (required by the
+   `shader-plan` bin) and through its dev-dependencies (so the host test always has it); Switch builds enable
+   neither and do not gain the extra naga backends.
+4. `shader-dksh` iterates `stages()`; the `"exact compose"` name comparison becomes `Budget::ExactCompose`;
+   `manifest.tsv` starts with `# plan=<hash> naga=<version> stages=<n>`.
+5. `metallib-pack` and `dxil-pack` depend on `yu-shader` by path and iterate the plan. Their layout copies,
+   vertex copies, `fnv1a_hex`, program lists, `0..13` loops and `#[test]`s inside `src/main.rs` are removed;
+   the Metal-specific `hide_unused_constants` IR pass stays in the tool for this phase.
+6. `precompiled.rs` loads stems from `desktop_stem` per program, `remap_module` keys on
+   `(module, entry, constants)` instead of the `"SRC_MODE"` literal, every miss is listed in one
+   `log::warn!` per program, and a `plan` header in `.entries` that differs from `plan_hash()` is reported.
+7. `shader-plan` prints the matrix (`--print`) and verifies a pack directory against the current plan
+   (`--verify <dir> --target <t> [--expect-entries|--expect-binaries]`). `build-switch.sh` and
+   `build-macos.sh` call it after their packs; `build-windows.sh` replaces the Python heredoc with it.
+8. `tests/pipeline_plan.rs` (every host, no GPU): enumeration is deterministic and free of duplicate
+   `(program, stage, entry, constants)`; bindings used by each entry are declared with compatible types;
+   constants are declared overrides and finite; entries exist with the declared stage; four-backend code
+   generation succeeds; the quad program built in HAL order (VS then FS sharing one `StageSampling`) yields
+   the same keys as `stages()`.
+
+### Phase 2 — `PipelineCache` consumes the plan
+
+`PipelineCache::new` builds a `BTreeMap<Program, ProgramResources>` from `programs()`; `PipelineResources`,
+`paint_families.rs` and the duplicated vertex layouts go away. Existing accessors (`lerp_pipeline()` and
+friends) stay as thin wrappers so `render/encode` is untouched.
+
+### Phase 3 — optional: shared code generation
+
+Move the MSL IR pass and the HLSL generation of the desktop tools into `yu-shader::backend` so that host
+validation generates byte-identical sources to what ships. Until then the validator's MSL/HLSL output may
+differ from the shipped one (the Metal pass hides constants unused by an entry point); that gap is known.
+
+## Implementation notes
+
+- `create_shader_module(label, wgsl)` must compare WGSL **content**, not pointers: `const` strings are inlined
+  into every crate that uses them, so `yu_shader::shaders::LERP` and a re-export of it have different addresses.
+  The pointer variant silently routed every runtime-created module to the unplanned fallback during development.
+- `.entries` files start with `# plan=<hash>` and list `entry wg_x wg_y wg_z` rows; the runtime parser skips
+  `#` lines and reports a header that differs from the running `plan_hash()`. `manifest.tsv` starts with the same
+  header and lists `key\tname\tprogram\tentry`; `switch/build.rs` reads the first two columns.
+- `metallib-pack` is a lib (`metallib_pack`: the Metal `hide_unused_constants` pass and the MSL entry-point
+  resource map) plus a bin; its unit tests live in `tests/msl.rs`. The HLSL binding map follows wgpu-hal DX12:
+  every bind group shares `space 0` with cbv/srv/uav counters continuing across groups, samplers live in
+  `space 255` with per-group indices, and the sampler index buffer takes the next `srv` register.
+- The deko3d HAL and the `shader-dksh` bin build every stage with a fresh `StageSampling`; the quad program built
+  in HAL order (vertex then fragment sharing one `StageSampling`) yields the same keys, which
+  `quad_hal_order_keys_match_the_plan` pins.
+
+## Verification
+
+- Phase 1 keeps behaviour: `bash tools/rust-lints.sh all`, `cargo test --workspace --tests --locked
+  --no-fail-fast`; `shader-plan --print` lists exactly the GLSL keys of the previous `manifest.tsv`.
+- `YU_REQUIRE_GPU=1 bash tools/run-tests.sh gpu`; after Phase 2 the `pipelines`, `raster_simple` and
+  `exact_composite_test` targets are the ones to watch.
+- macOS: `build-macos.sh` produces `_src13`, `_src14` and `present` entries in `Resources/metallib`; the
+  startup log reports `precompiled set plan=… missing=0`.
+- Windows: `shader-plan --verify` replaces the Python check; two more DXIL modules (the quad `_src13`/`_src14`
+  variants) and no `_src2`.
+- Switch: `build-switch.sh` runs `shader-plan --verify target/switch-gpu-shaders`; the on-device `gpu-check`
+  self-check still reports `PASS wgpu scene vectors` (keys unchanged).
+
+## Decisions
+
+- WGSL assets live in `yu-shader`; the alternative (tools depending on `yu-render`) was rejected for build
+  weight.
+- A precompiled miss on desktop stays a fallback to runtime compilation, now logged once per program with the
+  missing `(entry, constants)` list; the Switch path is precompiled-only as before.
+- `plan_hash` covers content (program name, WGSL digest, layouts, stage, entry, constants) and not the naga
+  version; the naga version is recorded separately in manifest headers for provenance.

@@ -44,6 +44,10 @@ Required checks before finishing (must exit 0; preserve `cargo test`'s exit code
 - Horizon-only code (`#[cfg(target_os = "horizon")]` in `switch/src/horizon/`, `switch/src/dk_present/window.rs`,
   `crates/yu-save/src/horizon.rs`) is not compiled by host checks. Cross-check
   in devkitPro when available, or state plainly in the report that it was only reviewed statically.
+- FFI declarations are rust-bindgen output committed as `bindings.rs` (`switch/src/deko3d/ffi/`,
+  `crates/yu-nx/`, `macos/src/`, `linux/src/`). Never edit or hand-write them: change the allowlists in
+  `tools/bindings/src/` and regenerate (`cargo run --locked --manifest-path tools/bindings/Cargo.toml -- fetch`,
+  then `-- deko3d|libnx|alsa|apple`); see `docs/DEVELOPMENT.md` ("FFI bindings").
 
 ## Rust 2024 hard rules
 

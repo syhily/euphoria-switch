@@ -3,36 +3,15 @@ mod platform;
 
 #[cfg(target_os = "horizon")]
 pub use platform::LibnxPadIo;
+pub use yu_nx::bindings::PadState;
 
-use crate::gamepad::HidAnalogStickState;
 use crate::gamepad::axis_events;
 use crate::gamepad::button_transitions;
 use crate::horizon::focus::FocusStateMachine;
 use crate::horizon::touch::TouchScreen;
 
 #[cfg(target_os = "horizon")]
-const HID_NPAD_STYLE_SET_STANDARD: u32 = 0x1f;
-#[cfg(target_os = "horizon")]
 const PAD_ANY_SINGLE_PLAYER_MASK: u64 = (1u64 << 0) | (1u64 << 32);
-
-#[repr(C)]
-#[derive(Clone, Copy, Default)]
-pub struct PadState {
-    pub id_mask: u8,
-    pub active_id_mask: u8,
-    pub read_handheld: bool,
-    pub active_handheld: bool,
-    pub style_set: u32,
-    pub attributes: u32,
-    pub buttons_cur: u64,
-    pub buttons_old: u64,
-    pub sticks: [HidAnalogStickState; 2],
-    pub gc_triggers: [u32; 2],
-}
-
-const _: () = assert!(core::mem::size_of::<PadState>() == 56);
-const _: () = assert!(core::mem::offset_of!(PadState, buttons_cur) == 16);
-const _: () = assert!(core::mem::offset_of!(PadState, sticks) == 32);
 
 pub trait PadIo {
     fn update(&mut self, state: &mut PadState);

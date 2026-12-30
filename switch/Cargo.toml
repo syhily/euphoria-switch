@@ -32,6 +32,7 @@ wgpu = { version = "31", default-features = false, features = ["std", "wgsl"], }
 wgpu-hal = { version = "31", default-features = false, }
 wgpu-types = { version = "31", default-features = false, }
 yu-shader = { path = "../crates/yu-shader", }
+yu-nx = { path = "../crates/yu-nx", }
 yu-vfs = { path = "../crates/yu-vfs", }
 log.workspace = true
 yu-engine = { path = "../crates/yu-engine", default-features = false, features = ["wgpu-backend"] }

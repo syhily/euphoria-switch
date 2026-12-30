@@ -1,5 +1,6 @@
 pub mod app;
 pub mod audio;
+mod bindings;
 #[cfg(target_os = "macos")]
 pub mod embedded_pack;
 pub mod input;

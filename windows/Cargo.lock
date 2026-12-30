@@ -1716,6 +1716,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "yu-nx"
+version = "2.2.0"
+
+[[package]]
 name = "yu-render"
 version = "2.2.0"
 dependencies = [
@@ -1742,6 +1746,7 @@ dependencies = [
  "yu-diag",
  "yu-format",
  "yu-model",
+ "yu-nx",
 ]
 
 [[package]]
@@ -1761,6 +1766,7 @@ dependencies = [
  "lewton",
  "log",
  "opus-pure",
+ "windows-sys 0.59.0",
  "yu-diag",
  "yu-format",
  "yu-model",

@@ -265,7 +265,10 @@ if [ "$PRECOMPILE_SHADERS" = "1" ]; then
     fi
     mkdir -p "$RESOURCES_DIR/metallib"
     (cd "$MACOS_DIR/tools/metallib-pack" && RUSTUP_TOOLCHAIN="$TOOLCHAIN" cargo run --release --quiet -- \
-        "$ROOT/crates/yu-render/src/wgpu/shaders" "$RESOURCES_DIR/metallib")
+        "$RESOURCES_DIR/metallib")
+    (cd "$ROOT" && RUSTUP_TOOLCHAIN="$TOOLCHAIN" cargo run --release --locked -p yu-render \
+        --features shader-plan --bin shader-plan --quiet -- \
+        --verify "$RESOURCES_DIR/metallib" --target metallib --expect-binaries)
 fi
 
 if [ -f "$ROOT/localization/icon.jpg" ]; then

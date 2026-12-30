@@ -1,6 +1,8 @@
 use wgpu_hal as hal;
 use wgpu_types as wgt;
 
+use crate::deko3d::ffi::DkCopyBuf;
+use crate::deko3d::ffi::DkGpuAddr;
 use crate::deko3d::ffi::DkImageFormat;
 use crate::deko3d::ffi::DkImageType;
 
@@ -117,5 +119,35 @@ pub fn ms_mode(count: u32) -> crate::deko3d::ffi::DkMsMode {
         4 => M::DkMsMode_4x,
         8 => M::DkMsMode_8x,
         _ => M::DkMsMode_1x,
+    }
+}
+
+impl DkCopyBuf {
+    pub fn from_texel_layout(
+        format: wgt::TextureFormat,
+        layout: wgt::TexelCopyBufferLayout,
+        width: u32,
+        height: u32,
+        stencil_only: bool,
+        addr: DkGpuAddr,
+    ) -> Self {
+        let (bw, bh) = format.block_dimensions();
+        let aspect = if stencil_only {
+            wgt::TextureAspect::StencilOnly
+        } else {
+            wgt::TextureAspect::All
+        };
+        let mem_block = u64::from(format.block_copy_size(Some(aspect)).unwrap_or(4));
+        let row = layout
+            .bytes_per_row
+            .map_or_else(|| u64::from(width.div_ceil(bw)) * mem_block, u64::from);
+        let rows = layout
+            .rows_per_image
+            .map_or_else(|| u64::from(height.div_ceil(bh)), u64::from);
+        Self {
+            addr,
+            rowLength: row as u32,
+            imageHeight: (row * rows) as u32,
+        }
     }
 }

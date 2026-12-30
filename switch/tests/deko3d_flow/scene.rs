@@ -152,9 +152,18 @@ fn streaming_scene_uses_exact_dksh_then_presents_without_cpu_round_trip() {
         let g = state().lock();
         assert_eq!(g.present_calls.len(), 5);
         assert_eq!(g.dispatches.len(), 13, "{:?}", g.dispatches);
+        let planned_keys: std::collections::BTreeSet<String> = yu_shader::plan::stages()
+            .iter()
+            .map(|variant| {
+                yu_shader::plan::deko3d_glsl(variant, &mut Default::default())
+                    .unwrap()
+                    .key
+            })
+            .collect();
         assert_eq!(
-            g.shader_init_calls, 35,
-            "quad fragment modes plus constant and glyph blending, aux, scale, paint, present and exact stages"
+            g.shader_init_calls,
+            planned_keys.len(),
+            "every distinct planned stage is initialized exactly once by prewarm and the scene"
         );
         assert_eq!(g.readbacks, 0);
         assert!(g.dispatch_barriers.windows(2).all(|b| b[0] < b[1]));

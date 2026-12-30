@@ -207,7 +207,9 @@ if [ "${EUPHORIA_WINDOWS_DXIL:-auto}" != "0" ] && command -v docker >/dev/null 2
         log "generating HLSL from WGSL for offline DXIL compilation"
         (cd "$WIN_DIR/tools/dxil-pack" && \
             CARGO_TARGET_DIR="$BUILD_ROOT/dxil-pack-target" cargo run --release --quiet -- \
-            "$ROOT/crates/yu-render/src/wgpu/shaders" "$DXIL_DIR")
+            "$DXIL_DIR")
+        (cd "$ROOT" && CARGO_TARGET_DIR="$BUILD_ROOT/dxil-pack-target" cargo run --release --locked -p yu-render \
+            --features shader-plan --bin shader-plan --quiet -- --verify "$DXIL_DIR" --target dxil) || die "offline DXIL manifest incomplete"
         rm -f "$DXIL_DIR"/*.dxil
         log "compiling DXIL via pinned dxc v1.8.2502 in Docker"
         if docker run --rm --platform linux/amd64 -v "$DXIL_DIR:/work" -v "$DXC_LINUX_DIR:/dxc:ro" ubuntu:latest bash -c '
@@ -221,53 +223,9 @@ done < build-list.txt
 '; then
             DXIL_COUNT=$(find "$DXIL_DIR" -maxdepth 1 -name '*.dxil' | wc -l | tr -d ' ')
             log "precompiled $DXIL_COUNT DXIL shader modules at packaging time"
-            python3 - "$DXIL_DIR" "$ROOT/crates/yu-render/src/wgpu/shaders" <<'PYEOF'
-import os, sys
-
-dxil_dir, shader_dir = sys.argv[1], sys.argv[2]
-
-def fnv1a(b):
-    h = 0xcbf29ce484222325
-    for x in b:
-        h ^= x
-        h = (h * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
-    return f"{h:016x}"
-
-missing = []
-for name in [
-    "paint.wgsl", "lerp.wgsl", "merge.wgsl", "composite.wgsl", "transform.wgsl",
-    "resample.wgsl", "transition.wgsl", "scale_psb.wgsl", "scale_psa.wgsl", "present.wgsl",
-]:
-    h = fnv1a(open(os.path.join(shader_dir, name), "rb").read())
-    if not os.path.isfile(os.path.join(dxil_dir, f"{h}.entries")):
-        missing.append(name)
-    for ep in ("vs_main", "fs_main"):
-        if not os.path.isfile(os.path.join(dxil_dir, f"{h}.{ep}.dxil")):
-            missing.append(f"{name}:{ep}")
-
-qh = fnv1a(open(os.path.join(shader_dir, "quad.wgsl"), "rb").read())
-for m in range(13):
-    stem = f"{qh}_src{m}"
-    if not os.path.isfile(os.path.join(dxil_dir, f"{stem}.entries")):
-        missing.append(stem)
-    for ep in ("vs_main", "fs_main"):
-        if not os.path.isfile(os.path.join(dxil_dir, f"{stem}.{ep}.dxil")):
-            missing.append(f"{stem}:{ep}")
-
-ex = (
-    open(os.path.join(shader_dir, "exact_compose_head.wgsl"), "rb").read() + b"\n"
-    + open(os.path.join(shader_dir, "exact_qword_kernels.wgsl"), "rb").read() + b"\n"
-    + open(os.path.join(shader_dir, "exact_compose_tail.wgsl"), "rb").read() + b"\n"
-)
-eh = fnv1a(ex)
-for ep in ("exact_compose_main", "exact_mask_main", "exact_tiles", "exact_rows", "exact_seeds", "exact_resolve"):
-    if not os.path.isfile(os.path.join(dxil_dir, f"{eh}.entries")) or not os.path.isfile(os.path.join(dxil_dir, f"{eh}.{ep}.dxil")):
-        missing.append(f"exact_compose:{ep}")
-
-if missing:
-    raise SystemExit(f"offline DXIL coverage incomplete: {missing}")
-print("offline DXIL manifest verified")
-PYEOF
+            (cd "$ROOT" && CARGO_TARGET_DIR="$BUILD_ROOT/dxil-pack-target" cargo run --release --locked -p yu-render \
+                --features shader-plan --bin shader-plan --quiet -- \
+                --verify "$DXIL_DIR" --target dxil --expect-binaries) || die "offline DXIL coverage incomplete"
         else
             rm -f "$DXIL_DIR"/*.dxil "$DXIL_DIR"/*.entries
             die "offline DXIL compilation via Docker dxc failed (set EUPHORIA_WINDOWS_DXIL=0 for runtime WGSL compilation)"

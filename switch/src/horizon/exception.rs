@@ -1,48 +1,12 @@
 use core::cell::UnsafeCell;
-use core::ffi::c_char;
-use core::ffi::c_int;
-use core::ffi::c_void;
 use core::sync::atomic::AtomicBool;
 use core::sync::atomic::Ordering;
 
-#[allow(dead_code)]
-#[repr(C)]
-pub(crate) struct ThreadExceptionDump {
-    pub error_desc: u32,
-    pub pad: [u32; 3],
-    pub cpu_gprs: [u64; 29],
-    pub fp: u64,
-    pub lr: u64,
-    pub sp: u64,
-    pub pc: u64,
-    pub fpu_gprs: [u8; 512],
-    pub fpcr: u32,
-    pub fpsr: u32,
-    pub pstate: u32,
-    pub afsr0: u32,
-    pub afsr1: u32,
-    pub esr: u32,
-    pub far: u64,
-    pub end_pad: u64,
-}
+use yu_nx::bindings::ThreadExceptionDump;
+use yu_nx::bindings::svcExitProcess;
 
-const _: () = assert!(core::mem::size_of::<ThreadExceptionDump>() == 832);
-const _: () = assert!(core::mem::offset_of!(ThreadExceptionDump, far) == 816);
-
-#[link(name = "nx")]
-unsafe extern "C" {
-    fn svcExitProcess() -> !;
-}
-
-unsafe extern "C" {
-    fn mkdir(path: *const c_char, mode: u32) -> c_int;
-    fn open(path: *const c_char, flags: c_int, ...) -> c_int;
-    fn write(fd: c_int, buf: *const c_void, len: usize) -> isize;
-    fn close(fd: c_int) -> c_int;
-}
-
-const O_WRONLY_CREAT_TRUNC: c_int = libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC;
-const O_WRONLY_CREAT_APPEND: c_int = libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND;
+const O_WRONLY_CREAT_TRUNC: core::ffi::c_int = libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC;
+const O_WRONLY_CREAT_APPEND: core::ffi::c_int = libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND;
 
 struct Buffer {
     bytes: [u8; 4096],
@@ -136,17 +100,17 @@ fn write_and_exit(buf: &Buffer, append: bool) -> ! {
     unsafe {
         // SAFETY: string literals are NUL-terminated, fd is checked before writing, and the static
         // buffer lives for the whole process.
-        mkdir(c"sdmc:/switch".as_ptr(), 0o777);
-        mkdir(c"sdmc:/switch/euphoria".as_ptr(), 0o777);
+        libc::mkdir(c"sdmc:/switch".as_ptr(), 0o777);
+        libc::mkdir(c"sdmc:/switch/euphoria".as_ptr(), 0o777);
         let flags = if append {
             O_WRONLY_CREAT_APPEND
         } else {
             O_WRONLY_CREAT_TRUNC
         };
-        let fd = open(c"sdmc:/switch/euphoria/error.txt".as_ptr(), flags, 0o666u32);
+        let fd = libc::open(c"sdmc:/switch/euphoria/error.txt".as_ptr(), flags, 0o666u32);
         if fd >= 0 {
-            write(fd, buf.bytes.as_ptr().cast(), buf.len);
-            close(fd);
+            libc::write(fd, buf.bytes.as_ptr().cast(), buf.len);
+            libc::close(fd);
         }
         immediate_exit()
     }
@@ -216,23 +180,27 @@ pub(super) unsafe extern "C" fn __libnx_exception_handler(dump: *const ThreadExc
     buf.push_str(" (");
     buf.push_str(crate::exception_kind_label(d.error_desc));
     buf.push_str(")\n");
-    buf.push_str("pc=");
-    buf.push_hex(d.pc);
-    buf.push_str("\nlr=");
-    buf.push_hex(d.lr);
-    buf.push_str("\nsp=");
-    buf.push_hex(d.sp);
-    buf.push_str("\nfar=");
-    buf.push_hex(d.far);
-    buf.push_str("\nesr=");
-    buf.push_hex(u64::from(d.esr));
-    buf.push_str("\n");
-    for (index, &value) in d.cpu_gprs.iter().enumerate() {
-        buf.push_str("x");
-        buf.push_usize_decimal(index);
-        buf.push_str("=");
-        buf.push_hex(value);
+    // SAFETY: libnx fills the register dump for the faulting AArch64 thread, so the 64-bit view of every
+    // CpuRegister is initialized.
+    unsafe {
+        buf.push_str("pc=");
+        buf.push_hex(d.pc.x);
+        buf.push_str("\nlr=");
+        buf.push_hex(d.lr.x);
+        buf.push_str("\nsp=");
+        buf.push_hex(d.sp.x);
+        buf.push_str("\nfar=");
+        buf.push_hex(d.far.x);
+        buf.push_str("\nesr=");
+        buf.push_hex(u64::from(d.esr));
         buf.push_str("\n");
+        for (index, reg) in d.cpu_gprs.iter().enumerate() {
+            buf.push_str("x");
+            buf.push_usize_decimal(index);
+            buf.push_str("=");
+            buf.push_hex(reg.x);
+            buf.push_str("\n");
+        }
     }
     write_and_exit(buf, false);
 }

@@ -22,17 +22,18 @@ pub(crate) use param_groups::create_uniform_buffer;
 pub use scale::ResampleBindGroupRequest;
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;
+pub use yu_shader::plan::CONSTANT_SRC_MODE;
+pub use yu_shader::plan::GLYPH_SRC_MODE;
+pub use yu_shader::plan::QUAD_SRC_MODES;
 
 use crate::wgpu::ScaleFilter;
 
 pub const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum FilterKind {
     Point = 0,
     Linear = 1,
 }
-
 impl FilterKind {
     pub const fn from_mode(mode: FilterMode) -> Self {
         match mode {
@@ -41,7 +42,6 @@ impl FilterKind {
         }
     }
 }
-
 pub(crate) fn quad_blend_key(mode: BlendMode, pixel_alpha: bool) -> (BlendMode, bool) {
     match mode {
         BlendMode::Normal
@@ -55,7 +55,6 @@ pub(crate) fn quad_blend_key(mode: BlendMode, pixel_alpha: bool) -> (BlendMode, 
         _ => (BlendMode::Normal, false),
     }
 }
-
 pub fn blend_state(mode: BlendMode, pixel_alpha: bool) -> wgpu::BlendState {
     pub(crate) use wgpu::BlendComponent;
     pub(crate) use wgpu::BlendFactor;
@@ -113,7 +112,6 @@ pub fn blend_state(mode: BlendMode, pixel_alpha: bool) -> wgpu::BlendState {
         ),
     }
 }
-
 pub fn src_mode(mode: BlendMode, pixel_alpha: bool) -> u32 {
     let (mode, pixel_alpha) = quad_blend_key(mode, pixel_alpha);
     match (mode, pixel_alpha) {
@@ -134,11 +132,6 @@ pub fn src_mode(mode: BlendMode, pixel_alpha: bool) -> u32 {
         _ => 0,
     }
 }
-
-pub const QUAD_SRC_MODES: [u32; 14] = [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, CONSTANT_SRC_MODE, GLYPH_SRC_MODE];
-pub const CONSTANT_SRC_MODE: u32 = 13;
-pub const GLYPH_SRC_MODE: u32 = 14;
-
 pub fn glyph_over_blend_state() -> wgpu::BlendState {
     pub(crate) use wgpu::BlendComponent;
     pub(crate) use wgpu::BlendFactor;
@@ -158,7 +151,6 @@ pub fn glyph_over_blend_state() -> wgpu::BlendState {
         alpha: color(BlendFactor::One, BlendFactor::OneMinusSrcAlpha, BlendOperation::Add),
     }
 }
-
 pub fn constant_blend_state() -> wgpu::BlendState {
     pub(crate) use wgpu::BlendComponent;
     pub(crate) use wgpu::BlendFactor;
@@ -178,15 +170,12 @@ pub fn constant_blend_state() -> wgpu::BlendState {
         alpha: color(BlendFactor::One, BlendFactor::OneMinusConstant, BlendOperation::Add),
     }
 }
-
 const PAINT_SHADER: &str = crate::wgpu::shaders::PAINT;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum ScaleVariant {
     PsB,
     PsA,
 }
-
 impl ScaleVariant {
     pub(crate) const fn from_filter(filter: ScaleFilter) -> Self {
         match filter {
@@ -209,7 +198,6 @@ impl ScaleVariant {
         }
     }
 }
-
 pub struct PipelineCache {
     quad_shader: wgpu::ShaderModule,
     bind_group_layout: wgpu::BindGroupLayout,
@@ -258,7 +246,6 @@ pub struct PipelineCache {
     pub total_pipelines_created: u64,
     pub total_bind_groups_created: u64,
 }
-
 impl PipelineCache {
     pub(crate) fn constant_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
         self.constant_pipeline.as_ref()

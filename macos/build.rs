@@ -14,6 +14,9 @@ fn main() {
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
 
     println!("cargo:rerun-if-env-changed=EUPHORIA_MACOS_UNIVERSAL");
+    for framework in ["AudioToolbox", "CoreAudio", "CoreGraphics"] {
+        println!("cargo:rustc-link-lib=framework={framework}");
+    }
 
     let sheet_fonts = [
         root.join("localization/fonts/OPPOSans.ttf"),

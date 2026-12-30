@@ -1,29 +1,4 @@
-#[repr(C)]
-#[derive(Clone, Copy, Default)]
-pub struct HidTouchState {
-    pub delta_time: u64,
-    pub attributes: u32,
-    pub finger_id: u32,
-    pub x: u32,
-    pub y: u32,
-    pub diameter_x: u32,
-    pub diameter_y: u32,
-    pub rotation_angle: u32,
-    pub reserved: u32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Default)]
-pub struct HidTouchScreenState {
-    pub sampling_number: u64,
-    pub count: i32,
-    pub reserved: u32,
-    pub touches: [HidTouchState; 16],
-}
-
-const _: () = assert!(core::mem::size_of::<HidTouchState>() == 40);
-const _: () = assert!(core::mem::offset_of!(HidTouchState, x) == 16);
-const _: () = assert!(core::mem::size_of::<HidTouchScreenState>() == 656);
+pub use yu_nx::bindings::HidTouchScreenState;
 
 pub trait TouchIo {
     fn read(&self) -> HidTouchScreenState;
@@ -91,25 +66,17 @@ struct LibnxTouchIo;
 #[cfg(target_os = "horizon")]
 impl LibnxTouchIo {
     fn initialize() {
-        #[link(name = "nx")]
-        unsafe extern "C" {
-            fn hidInitializeTouchScreen();
-        }
         // SAFETY: activates libnx touchscreen sampling; safe after hidInitialize in __appInit.
-        unsafe { hidInitializeTouchScreen() };
+        unsafe { yu_nx::bindings::hidInitializeTouchScreen() };
     }
 }
 
 #[cfg(target_os = "horizon")]
 impl TouchIo for LibnxTouchIo {
     fn read(&self) -> HidTouchScreenState {
-        #[link(name = "nx")]
-        unsafe extern "C" {
-            fn hidGetTouchScreenStates(states: *mut HidTouchScreenState, count: usize) -> usize;
-        }
         let mut state = HidTouchScreenState::default();
         // SAFETY: state is valid stack storage for a single HidTouchScreenState entry.
-        unsafe { hidGetTouchScreenStates(&mut state, 1) };
+        unsafe { yu_nx::bindings::hidGetTouchScreenStates(&mut state, 1) };
         state
     }
 }

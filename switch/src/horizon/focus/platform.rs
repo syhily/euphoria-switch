@@ -1,30 +1,20 @@
 use core::ffi::c_void;
+use core::ptr::null_mut;
 use std::sync::Arc;
+
+use yu_nx::bindings::AppletHookCookie;
+use yu_nx::bindings::AppletHookType;
+use yu_nx::bindings::appletGetFocusState;
+use yu_nx::bindings::appletHook;
+use yu_nx::bindings::appletUnhook;
 
 use crate::horizon::focus::FocusStateMachine;
 use crate::horizon::focus::HOOK_ON_FOCUS_STATE;
-use crate::horizon::focus::HOOK_ON_RESUME;
 
-#[repr(C)]
-struct AppletHookCookie {
-    next: *mut c_void,
-    callback: Option<unsafe extern "C" fn(u32, *mut c_void)>,
-    param: *mut c_void,
-}
-
-#[link(name = "nx")]
-unsafe extern "C" {
-    fn appletHook(
-        cookie: *mut AppletHookCookie,
-        callback: Option<unsafe extern "C" fn(u32, *mut c_void)>,
-        param: *mut c_void,
-    );
-    fn appletUnhook(cookie: *mut AppletHookCookie);
-    fn appletGetFocusState() -> u8;
-}
-
-unsafe extern "C" fn focus_hook(hook: u32, param: *mut c_void) {
-    if hook != HOOK_ON_FOCUS_STATE && hook != HOOK_ON_RESUME || param.is_null() {
+unsafe extern "C" fn focus_hook(hook: AppletHookType, param: *mut c_void) {
+    if hook != AppletHookType::AppletHookType_OnFocusState && hook != AppletHookType::AppletHookType_OnResume
+        || param.is_null()
+    {
         return;
     }
     // SAFETY: appletHook passes the registered param pointer to callbacks; it points into the
@@ -32,7 +22,7 @@ unsafe extern "C" fn focus_hook(hook: u32, param: *mut c_void) {
     let machine = unsafe { &*(param.cast::<FocusStateMachine>()) };
     // SAFETY: appletGetFocusState takes no arguments and is safe to call from applet hooks.
     let state = unsafe { appletGetFocusState() };
-    machine.apply_hook(hook, state);
+    machine.apply_hook(hook as u32, state as u8);
 }
 
 pub struct FocusMonitor {
@@ -49,13 +39,13 @@ impl FocusMonitor {
         let machine = Arc::new(FocusStateMachine::new(true));
         let param = Arc::as_ptr(&machine) as *mut FocusStateMachine;
         let mut cookie = Box::new(AppletHookCookie {
-            next: core::ptr::null_mut(),
+            next: null_mut(),
             callback: None,
-            param: core::ptr::null_mut(),
+            param: null_mut(),
         });
         // SAFETY: appletGetFocusState takes no arguments and is safe on the main thread.
         let initial = unsafe { appletGetFocusState() };
-        machine.apply_hook(HOOK_ON_FOCUS_STATE, initial);
+        machine.apply_hook(HOOK_ON_FOCUS_STATE, initial as u8);
         // SAFETY: cookie is heap-allocated and kept in self.cookie until Drop unhooks; param outlives the hook.
         unsafe {
             appletHook(&mut *cookie, Some(focus_hook), param.cast());

@@ -109,25 +109,10 @@ SPV_TOOL_TARGET="$BUILD_ROOT/spv-pack-target"
 (cd "$ROOT" && env -u PKG_CONFIG_LIBDIR -u PKG_CONFIG_ALLOW_CROSS -u FREETYPE2_STATIC -u RUSTFLAGS \
     CARGO_TARGET_DIR="$SPV_TOOL_TARGET" \
     cargo run --release --locked --manifest-path "$LINUX_DIR/tools/spv-pack/Cargo.toml" --quiet -- \
-    "$ROOT/crates/yu-render/src/wgpu/shaders" "$SPV_DIR")
-python3 - "$SPV_DIR" <<'PY'
-import glob, os, sys
-d = sys.argv[1]
-manifests = glob.glob(d + "/*.entries")
-assert manifests, "no SPIR-V .entries manifests generated"
-listed = 0
-for m in manifests:
-    stem = os.path.basename(m)[: -len(".entries")]
-    lines = [l.split()[0] for l in open(m).read().splitlines() if l.strip()]
-    assert lines, f"empty manifest {m}"
-    for entry in lines:
-        f = os.path.join(d, f"{stem}.{entry}.spv")
-        assert os.path.isfile(f) and os.path.getsize(f) > 16, f"missing module {f}"
-        listed += 1
-spv = glob.glob(d + "/*.spv")
-assert len(spv) == listed, f"SPIR-V file count {len(spv)} != manifest rows {listed}"
-print(f"[build-linux] packaging-time SPIR-V pack verified: {len(spv)} modules across {len(manifests)} manifests")
-PY
+    "$SPV_DIR")
+(cd "$ROOT" && CARGO_TARGET_DIR="$SPV_TOOL_TARGET" \
+    cargo run --release --locked -p yu-render --features shader-plan --bin shader-plan --quiet -- \
+    --verify "$SPV_DIR" --target spv --expect-binaries)
 
 for target in "${TARGETS[@]}"; do
     (

@@ -1,4 +1,19 @@
-use core::ffi::c_char;
+use yu_nx::bindings::AccountServiceType;
+use yu_nx::bindings::AccountUid;
+use yu_nx::bindings::FsSaveDataAttribute;
+use yu_nx::bindings::FsSaveDataCreationInfo;
+use yu_nx::bindings::FsSaveDataMetaInfo;
+use yu_nx::bindings::FsSaveDataMetaType;
+use yu_nx::bindings::FsSaveDataSpaceId;
+use yu_nx::bindings::FsSaveDataType;
+use yu_nx::bindings::accountExit;
+use yu_nx::bindings::accountGetPreselectedUser;
+use yu_nx::bindings::accountInitialize;
+use yu_nx::bindings::accountTrySelectUserWithoutInteraction;
+use yu_nx::bindings::fsCreateSaveDataFileSystem;
+use yu_nx::bindings::fsdevCommitDevice;
+use yu_nx::bindings::fsdevMountSaveData;
+use yu_nx::bindings::fsdevUnmountDevice;
 
 const DEVICE: &core::ffi::CStr = c"save";
 const TITLE_ID: u64 = 0x05e0f0a100000000;
@@ -6,69 +21,6 @@ const SAVE_DATA_SIZE: i64 = 0x3e0_0000;
 const SAVE_DATA_JOURNAL_SIZE: i64 = 0x18_0000;
 const SAVE_DATA_BLOCK_SIZE: u64 = 0x4000;
 const SAVE_DATA_META_SIZE: u32 = 0x40060;
-const SAVE_DATA_META_TYPE_THUMBNAIL: u8 = 1;
-const ACCOUNT_SERVICE_APPLICATION: u32 = 0;
-const SAVE_DATA_TYPE_ACCOUNT: u8 = 1;
-const SAVE_DATA_SPACE_ID_USER: u8 = 1;
-
-#[repr(C)]
-#[derive(Clone, Copy, Default)]
-pub(crate) struct AccountUid {
-    pub uid: [u64; 2],
-}
-
-#[repr(C)]
-#[derive(Default)]
-pub(crate) struct FsSaveDataAttribute {
-    pub application_id: u64,
-    pub uid: AccountUid,
-    pub system_save_data_id: u64,
-    pub save_data_type: u8,
-    pub save_data_rank: u8,
-    pub save_data_index: u16,
-    pub pad_x24: u32,
-    pub unk_x28: u64,
-    pub unk_x30: u64,
-    pub unk_x38: u64,
-}
-
-// Horizon FsSaveDataCreationInfo layout: offset 0x10 is block_size (0x4000), not free space.
-#[repr(C)]
-#[derive(Default)]
-pub(crate) struct FsSaveDataCreationInfo {
-    pub save_data_size: i64,
-    pub journal_size: i64,
-    pub block_size: u64,
-    pub owner_id: u64,
-    pub flags: u32,
-    pub save_data_space_id: u8,
-    pub unk: u8,
-    pub padding: [u8; 0x1a],
-}
-
-#[repr(C)]
-#[derive(Default)]
-pub(crate) struct FsSaveDataMetaInfo {
-    pub size: u32,
-    pub meta_type: u8,
-    pub reserved: [u8; 0x0b],
-}
-
-#[link(name = "nx")]
-unsafe extern "C" {
-    fn accountInitialize(service_type: u32) -> u32;
-    fn accountExit();
-    fn accountGetPreselectedUser(uid: *mut AccountUid) -> u32;
-    fn accountTrySelectUserWithoutInteraction(uid: *mut AccountUid, network_account_required: bool) -> u32;
-    fn fsCreateSaveDataFileSystem(
-        attribute: *const FsSaveDataAttribute,
-        creation: *const FsSaveDataCreationInfo,
-        meta: *const FsSaveDataMetaInfo,
-    ) -> u32;
-    fn fsdevCommitDevice(name: *const c_char) -> u32;
-    fn fsdevMountSaveData(name: *const c_char, application_id: u64, uid: AccountUid) -> u32;
-    fn fsdevUnmountDevice(name: *const c_char) -> i32;
-}
 
 static SAVE_MOUNTED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 
@@ -77,7 +29,7 @@ pub struct SystemSave;
 impl SystemSave {
     pub fn mount() -> Result<Self, u32> {
         // SAFETY: accountInitialize is a process-global libnx account service init paired with accountExit below.
-        let result = unsafe { accountInitialize(ACCOUNT_SERVICE_APPLICATION) };
+        let result = unsafe { accountInitialize(AccountServiceType::AccountServiceType_Application) };
         if result != 0 {
             return Err(result);
         }
@@ -110,20 +62,20 @@ impl SystemSave {
         let attribute = FsSaveDataAttribute {
             application_id: TITLE_ID,
             uid,
-            save_data_type: SAVE_DATA_TYPE_ACCOUNT,
+            save_data_type: FsSaveDataType::FsSaveDataType_Account as u8,
             ..Default::default()
         };
         let creation = FsSaveDataCreationInfo {
             save_data_size: SAVE_DATA_SIZE,
             journal_size: SAVE_DATA_JOURNAL_SIZE,
-            block_size: SAVE_DATA_BLOCK_SIZE,
+            available_size: SAVE_DATA_BLOCK_SIZE,
             owner_id: TITLE_ID,
-            save_data_space_id: SAVE_DATA_SPACE_ID_USER,
+            save_data_space_id: FsSaveDataSpaceId::FsSaveDataSpaceId_User as u8,
             ..Default::default()
         };
         let meta = FsSaveDataMetaInfo {
             size: SAVE_DATA_META_SIZE,
-            meta_type: SAVE_DATA_META_TYPE_THUMBNAIL,
+            type_: FsSaveDataMetaType::FsSaveDataMetaType_Thumbnail as u8,
             ..Default::default()
         };
         let create_result = unsafe {

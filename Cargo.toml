@@ -17,6 +17,7 @@ members = [
     "crates/yu-vfs",
     "crates/yu-model",
     "crates/yu-shader",
+    "crates/yu-nx",
 ]
 
 [workspace.package]

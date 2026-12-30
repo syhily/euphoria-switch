@@ -57,8 +57,8 @@ fn show_opened(
     }
     api.set_initial(config, initial);
     let max_chars = if max_chars == 0 { 64 } else { max_chars };
-    config.arg.arg.string_len_max = max_chars;
-    config.arg.arg.return_button_flag = 0;
+    config.arg.arg.arg.stringLenMax = max_chars;
+    config.arg.arg.arg.returnButtonFlag = 0;
 
     let mut out = [0u8; 4096];
     let rc = api.show(config, &mut out);

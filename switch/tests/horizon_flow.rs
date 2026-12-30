@@ -245,8 +245,8 @@ fn swkbd_run_keyboard_drives_trait_contracts_and_always_closes_after_create() {
                 .push(format!("initial={}", text.to_str().unwrap()));
         }
         fn show(&mut self, cfg: &mut SwkbdConfig, out: &mut [u8]) -> u32 {
-            *self.seen_max_chars.lock().unwrap() = cfg.arg.arg.string_len_max;
-            *self.seen_ret_btn.lock().unwrap() = cfg.arg.arg.return_button_flag;
+            *self.seen_max_chars.lock().unwrap() = cfg.arg.arg.arg.stringLenMax;
+            *self.seen_ret_btn.lock().unwrap() = cfg.arg.arg.arg.returnButtonFlag;
             self.events.lock().unwrap().push("show".into());
             let n = self.show_payload.len().min(out.len());
             out[..n].copy_from_slice(&self.show_payload[..n]);

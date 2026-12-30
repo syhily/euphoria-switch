@@ -6,10 +6,12 @@ use core::sync::atomic::Ordering;
 
 #[cfg(target_os = "horizon")]
 pub use platform::FocusMonitor;
+use yu_nx::bindings::AppletFocusState;
+use yu_nx::bindings::AppletHookType;
 
-pub const HOOK_ON_FOCUS_STATE: u32 = 0;
-pub const HOOK_ON_RESUME: u32 = 4;
-pub const FOCUS_STATE_IN_FOCUS: u8 = 1;
+pub const HOOK_ON_FOCUS_STATE: u32 = AppletHookType::AppletHookType_OnFocusState as u32;
+pub const HOOK_ON_RESUME: u32 = AppletHookType::AppletHookType_OnResume as u32;
+pub const FOCUS_STATE_IN_FOCUS: u8 = AppletFocusState::AppletFocusState_InFocus as u8;
 
 #[derive(Debug)]
 pub struct FocusStateMachine {

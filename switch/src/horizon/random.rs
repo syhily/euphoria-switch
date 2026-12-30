@@ -1,9 +1,4 @@
-use core::ffi::c_void;
-
-#[link(name = "nx")]
-unsafe extern "C" {
-    fn randomGet(buf: *mut c_void, len: usize);
-}
+use yu_nx::bindings::randomGet;
 
 fn random_fill(buf: &mut [u8]) -> Result<(), getrandom::Error> {
     // SAFETY: libnx randomGet writes exactly len bytes into the provided mutable slice pointer.
@@ -20,7 +15,7 @@ unsafe extern "Rust" fn __getrandom_v03_custom(dest: *mut u8, len: usize) -> Res
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn getrandom(buf: *mut c_void, len: usize, _flags: u32) -> libc::c_int {
+extern "C" fn getrandom(buf: *mut core::ffi::c_void, len: usize, _flags: u32) -> libc::c_int {
     // SAFETY: POSIX getrandom caller supplies a writable buffer of at least len bytes.
     unsafe { randomGet(buf, len) };
     len as libc::c_int

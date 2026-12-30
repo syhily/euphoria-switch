@@ -2,6 +2,7 @@ pub mod ui_draw;
 
 pub mod app;
 pub mod audio;
+mod bindings;
 pub mod dialog;
 pub mod dialog_ui;
 pub mod input;

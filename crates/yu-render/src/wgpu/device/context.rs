@@ -189,20 +189,35 @@ impl GpuContext {
 #[derive(Clone)]
 pub(crate) struct PrecompiledEntry {
     pub base: wgpu::ShaderModule,
-    pub key_suffix: Option<u32>,
     pub entry_name: String,
+    pub constants: &'static [(&'static str, f64)],
     pub module: wgpu::ShaderModule,
 }
 
 impl GpuContext {
     pub fn create_shader_module(&self, label: &str, wgsl: &str) -> wgpu::ShaderModule {
-        self.create_shader_module_inner(label, wgsl, None)
+        let program = yu_shader::plan::programs()
+            .iter()
+            .find(|spec| spec.wgsl == wgsl)
+            .map(|spec| spec.program);
+        match program {
+            Some(program) => self.create_program_shader_module(program),
+            None => {
+                log::warn!(target: "yu-render", "shader module {label} is not part of the pipeline plan");
+                self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some(label),
+                    source: wgpu::ShaderSource::Wgsl(wgsl.into()),
+                })
+            }
+        }
     }
 
-    fn create_shader_module_inner(&self, label: &str, wgsl: &str, key_suffix: Option<u32>) -> wgpu::ShaderModule {
+    pub fn create_program_shader_module(&self, program: yu_shader::plan::Program) -> wgpu::ShaderModule {
+        let spec = yu_shader::plan::program_spec(program);
+        let label = format!("yu-backend-wgpu {}", spec.name);
         let base = self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some(label),
-            source: wgpu::ShaderSource::Wgsl(wgsl.into()),
+            label: Some(&label),
+            source: wgpu::ShaderSource::Wgsl(spec.wgsl.into()),
         });
         let target = match self.backend {
             wgpu::Backend::Dx12 => self.dxil_dir.clone().map(|dir| (dir, Format::Dxil)),
@@ -211,17 +226,48 @@ impl GpuContext {
             _ => None,
         };
         if let Some((dir, format)) = target {
-            let entries = crate::precompiled::load_entries(&self.device, &dir, format, label, wgsl, key_suffix);
-            if !entries.is_empty() {
+            let report = crate::precompiled::load_program(&self.device, &dir, format, program);
+            let loaded = report.loaded.len();
+            if !report.loaded.is_empty() {
                 let mut guard = self.precompiled_modules.lock().unwrap_or_else(|e| e.into_inner());
-                for (entry_name, ks, module) in entries {
-                    guard.push(PrecompiledEntry {
-                        base: base.clone(),
-                        key_suffix: ks,
-                        entry_name,
-                        module,
-                    });
-                }
+                guard.extend(report.loaded.into_iter().map(|stage| PrecompiledEntry {
+                    base: base.clone(),
+                    entry_name: stage.entry_name,
+                    constants: stage.variant.constants,
+                    module: stage.module,
+                }));
+            }
+            if !report.missing.is_empty() {
+                let missing: Vec<String> = report
+                    .missing
+                    .iter()
+                    .map(|variant| format!("{}{:?}", variant.entry, variant.constants))
+                    .collect();
+                log::warn!(
+                    target: "yu-render",
+                    "precompiled {} set for {label}: loaded {loaded}, missing {} stage(s): {}",
+                    format.name(),
+                    missing.len(),
+                    missing.join(", ")
+                );
+            }
+            if let Some(hash) = report.plan_hash.as_deref()
+                && hash != yu_shader::plan::plan_hash()
+            {
+                log::warn!(
+                    target: "yu-render",
+                    "precompiled {} set was built from plan {hash}, this binary is plan {}",
+                    format.name(),
+                    yu_shader::plan::plan_hash()
+                );
+            }
+            if loaded > 0 {
+                log::debug!(
+                    target: "yu-render",
+                    "loaded {loaded} precompiled {} stages for {label} (plan {})",
+                    format.name(),
+                    report.plan_hash.as_deref().unwrap_or("unversioned")
+                );
             }
         }
         base
@@ -233,13 +279,18 @@ impl GpuContext {
         entry_point: &str,
         constants: &[(&str, f64)],
     ) -> wgpu::ShaderModule {
-        let key_suffix = constants.iter().find(|(k, _)| *k == "SRC_MODE").map(|(_, v)| *v as u32);
         if self.precompiled_disabled.load(Ordering::Relaxed) {
             return module.clone();
         }
         let guard = self.precompiled_modules.lock().unwrap_or_else(|e| e.into_inner());
         for entry in guard.iter() {
-            if &entry.base == module && entry.entry_name == entry_point && entry.key_suffix == key_suffix {
+            let same_constants = entry.constants.len() == constants.len()
+                && entry
+                    .constants
+                    .iter()
+                    .zip(constants)
+                    .all(|((name, value), (other_name, other_value))| name == other_name && value == other_value);
+            if &entry.base == module && entry.entry_name == entry_point && same_constants {
                 return entry.module.clone();
             }
         }

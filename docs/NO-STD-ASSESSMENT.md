@@ -33,7 +33,7 @@ The historical software-only Switch variant used for this estimate (no longer a 
   `getrandom` libc symbol; `sysconf.rs`; `exception.rs` panic/exception wrappers; `pad.rs`/`touch.rs`
   `InputDevices`; `thread.rs` `__wrap_pthread_create`/`__real_pthread_create` wrapper, `tpidr_el0`
   trampoline, applet exit hook; `focus/`, `swkbd.rs`, `swkbd_abi.rs`), plus `crates/yu-save/src/horizon.rs`
-  (`SystemSave`, `commit_save_device`, `#[link(name = "nx")]`, `fsdevMountSaveData`/`fsdevCommitDevice`) and
+  (`SystemSave`, `commit_save_device`, `fsdevMountSaveData`/`fsdevCommitDevice` through `yu-nx`) and
   `switch/src/dk_present/{gpu,ffi}.rs`. Horizon modules use only `libc` and `getrandom` under
   `target_os = "horizon"` (plus pure logic compiling on host).
 

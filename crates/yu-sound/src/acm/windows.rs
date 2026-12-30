@@ -1,7 +1,18 @@
 #![allow(unsafe_code)]
 
-use std::os::raw::c_void;
+use std::ptr::null_mut;
 
+use windows_sys::Win32::Media::Audio::ACM_FORMATSUGGESTF_WFORMATTAG;
+use windows_sys::Win32::Media::Audio::ACM_STREAMOPENF_NONREALTIME;
+use windows_sys::Win32::Media::Audio::ACMSTREAMHEADER;
+use windows_sys::Win32::Media::Audio::HACMSTREAM;
+use windows_sys::Win32::Media::Audio::acmFormatSuggest;
+use windows_sys::Win32::Media::Audio::acmStreamClose;
+use windows_sys::Win32::Media::Audio::acmStreamConvert;
+use windows_sys::Win32::Media::Audio::acmStreamOpen;
+use windows_sys::Win32::Media::Audio::acmStreamPrepareHeader;
+use windows_sys::Win32::Media::Audio::acmStreamSize;
+use windows_sys::Win32::Media::Audio::acmStreamUnprepareHeader;
 use yu_diag::Diag;
 
 use crate::acm::WinFormat;
@@ -12,60 +23,13 @@ use crate::decode::Pcm;
 use crate::error;
 use crate::error::code;
 
-const ACM_FORMATSUGGESTF_WFORMATTAG: u32 = 0x0001_0000;
-const ACM_STREAMOPENF_NONREALTIME: u32 = 0x0000_0004;
 const OFFICIAL_BUFFER_SLACK: usize = 0x400;
-
-type Mmresult = u32;
-type Hacmstream = *mut c_void;
 
 pub(crate) fn decode_acm_wave(name: &[u8], fmt_chunk: &[u8], data: &[u8]) -> Result<Pcm, Diag> {
     let src = src_format(fmt_chunk);
     let dst = suggest_pcm_format(&src, name)?;
     let out = convert(&src, &dst.to_bytes(), data).map_err(|d| attach(name, d))?;
     build_pcm(name, &dst, &out)
-}
-
-#[repr(C)]
-struct AcmStreamHeader {
-    cb_struct: u32,
-    fdw_status: u32,
-    dw_user: usize,
-    pb_src: *mut u8,
-    cb_src_length: u32,
-    cb_src_length_used: u32,
-    dw_src_user: usize,
-    pb_dst: *mut u8,
-    cb_dst_length: u32,
-    cb_dst_length_used: u32,
-    dw_dst_user: usize,
-    dw_reserved_driver: [usize; 10],
-}
-
-#[link(name = "msacm32")]
-unsafe extern "system" {
-    fn acmFormatSuggest(
-        had: Hacmstream,
-        pwfx_src: *const c_void,
-        pwfx_dst: *mut c_void,
-        cbwfx: u32,
-        fdw_suggest: u32,
-    ) -> Mmresult;
-    fn acmStreamOpen(
-        phas: *mut Hacmstream,
-        had: Hacmstream,
-        pwfx_src: *const c_void,
-        pwfx_dst: *const c_void,
-        pwfltr: *const c_void,
-        dw_callback: usize,
-        dw_instance: usize,
-        fdw_open: u32,
-    ) -> Mmresult;
-    fn acmStreamSize(has: Hacmstream, cb_input: u32, pdw_output_byte_size: *mut u32, fdw_size: u32) -> Mmresult;
-    fn acmStreamPrepareHeader(has: Hacmstream, pash: *mut AcmStreamHeader, fdw_prepare: u32) -> Mmresult;
-    fn acmStreamConvert(has: Hacmstream, pash: *mut AcmStreamHeader, fdw_convert: u32) -> Mmresult;
-    fn acmStreamUnprepareHeader(has: Hacmstream, pash: *mut AcmStreamHeader, fdw_unprepare: u32) -> Mmresult;
-    fn acmStreamClose(has: Hacmstream, fdw_close: u32) -> Mmresult;
 }
 
 pub(crate) fn src_format(fmt_chunk: &[u8]) -> Vec<u8> {
@@ -86,11 +50,11 @@ pub(crate) fn suggest_pcm_format(src: &[u8], name: &[u8]) -> Result<WinFormat, D
     // system search.
     let rc = unsafe {
         acmFormatSuggest(
-            std::ptr::null_mut(),
-            src.as_ptr().cast(),
-            std::ptr::addr_of_mut!(dst).cast(),
+            null_mut(),
+            src.as_ptr().cast_mut().cast(),
+            std::ptr::from_mut(&mut dst).cast(),
             18,
-            ACM_FORMATSUGGESTF_WFORMATTAG,
+            ACM_FORMATSUGGESTF_WFORMATTAG as u32,
         )
     };
     if rc != 0 {
@@ -106,15 +70,15 @@ pub(crate) fn suggest_pcm_format(src: &[u8], name: &[u8]) -> Result<WinFormat, D
 }
 
 pub(crate) fn convert(src: &[u8], dst: &[u8], data: &[u8]) -> Result<Vec<u8>, Diag> {
-    let mut has: Hacmstream = std::ptr::null_mut();
+    let mut has: HACMSTREAM = null_mut();
     // SAFETY: src and dst format structs live through the call and has points to valid writable handle storage.
     let rc = unsafe {
         acmStreamOpen(
             &mut has,
-            std::ptr::null_mut(),
-            src.as_ptr().cast(),
-            dst.as_ptr().cast(),
-            std::ptr::null(),
+            null_mut(),
+            src.as_ptr().cast_mut().cast(),
+            dst.as_ptr().cast_mut().cast(),
+            null_mut(),
             0,
             0,
             ACM_STREAMOPENF_NONREALTIME,
@@ -135,7 +99,7 @@ pub(crate) fn convert(src: &[u8], dst: &[u8], data: &[u8]) -> Result<Vec<u8>, Di
     result
 }
 
-fn stream_convert(has: Hacmstream, data: &[u8]) -> Result<Vec<u8>, Diag> {
+fn stream_convert(has: HACMSTREAM, data: &[u8]) -> Result<Vec<u8>, Diag> {
     let mut out_size: u32 = 0;
     // SAFETY: has is a valid open ACM stream handle and out_size points to stack storage.
     let rc = unsafe { acmStreamSize(has, data.len() as u32, &mut out_size, 0) };
@@ -146,20 +110,13 @@ fn stream_convert(has: Hacmstream, data: &[u8]) -> Result<Vec<u8>, Diag> {
         ));
     }
     let mut out = vec![0u8; out_size as usize + OFFICIAL_BUFFER_SLACK];
-    let mut header = AcmStreamHeader {
-        cb_struct: std::mem::size_of::<AcmStreamHeader>() as u32,
-        fdw_status: 0,
-        dw_user: 0,
-        pb_src: data.as_ptr() as *mut u8,
-        cb_src_length: data.len() as u32,
-        cb_src_length_used: 0,
-        dw_src_user: 0,
-        pb_dst: out.as_mut_ptr(),
-        cb_dst_length: out.len() as u32,
-        cb_dst_length_used: 0,
-        dw_dst_user: 0,
-        dw_reserved_driver: [0; 10],
-    };
+    // SAFETY: ACMSTREAMHEADER is plain integer, pointer and array storage, so all-zero bytes are valid.
+    let mut header: ACMSTREAMHEADER = unsafe { std::mem::zeroed() };
+    header.cbStruct = std::mem::size_of::<ACMSTREAMHEADER>() as u32;
+    header.pbSrc = data.as_ptr() as *mut u8;
+    header.cbSrcLength = data.len() as u32;
+    header.pbDst = out.as_mut_ptr();
+    header.cbDstLength = out.len() as u32;
     // SAFETY: header references non-null src/data and out buffers sized to cb_src_length/cb_dst_length for the stream
     // duration.
     let rc = unsafe { acmStreamPrepareHeader(has, &mut header, 0) };
@@ -173,7 +130,7 @@ fn stream_convert(has: Hacmstream, data: &[u8]) -> Result<Vec<u8>, Diag> {
     // conversion.
     let rc = unsafe { acmStreamConvert(has, &mut header, 0) };
     let converted = if rc == 0 {
-        let used = header.cb_dst_length_used as usize;
+        let used = header.cbDstLengthUsed as usize;
         if used <= out.len() {
             out.truncate(used);
             Ok(out)
