@@ -125,6 +125,8 @@ fn pump_rate_and_format_constants_match_48khz_stereo_design() {
 
 #[test]
 fn mixer_quantum_keeps_sound_state_lock_below_one_audio_buffer() {
-    assert!(MIX_QUANTUM_FRAMES < TARGET_FRAMES);
-    assert!(MIX_QUANTUM_FRAMES <= DEVICE_FRAMES);
+    const {
+        assert!(MIX_QUANTUM_FRAMES < TARGET_FRAMES);
+        assert!(MIX_QUANTUM_FRAMES <= DEVICE_FRAMES);
+    }
 }
