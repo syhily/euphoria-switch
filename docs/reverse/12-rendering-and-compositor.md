@@ -479,6 +479,13 @@ Verified by
 `wgpu_exact_compositor_matches_soft_on_carry_and_subpixel_stress` (masked cases with varied `T`, `TA`,
 `flag7e`, and alpha across 48 scenarios plus 12-layer stacks vs `SoftRenderer`).
 
+Port `[P]` frame builder: `GfxState::transition_skips_layer` (`crates/yu-gfx/src/state/frame/emit.rs`) applies the
+`0x421b52` pre-check before the mask is resolved — a layer or group whose `TID` names a non-empty id with live
+`T == 0` is omitted from the frame even when that `TID` layer does not exist. `es.L.LOAD` redraws `SPLn` with
+`TID=SPLTRn` (`es.SP.DRAW` pc5358) without re-running `es.SP.LOADTR`, so the `SPLTRn` mask is absent after a load and
+the fade layer must still be hidden by its `T` (#6). `0 < T < 256` with a missing mask keeps the unmasked
+`Op::Layer` fallback. Regression: `transition_skip` in `crates/yu-gfx/tests/state/`.
+
 ### 8.5 `CGINFO` hit testing and keyword slots [U]
 
 `CGINFO` (`0x437600` SDK / `0x437114` game) with `ONMOUSE`/`ONMOUSE2`/`ONMOUSE3`

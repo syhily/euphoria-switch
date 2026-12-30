@@ -11,6 +11,18 @@ use crate::transition::MaskTransform;
 use crate::transition::TransitionDraw;
 
 impl GfxState {
+    pub(crate) fn transition_skips_layer(layer: &Layer) -> bool {
+        let Some(t) = layer.transition.as_ref() else {
+            return false;
+        };
+        let Some(tid) = t.tid.as_ref() else {
+            return false;
+        };
+        // 474 compositor pre-check (0x421b52): a non-empty TID with T == 0 skips the layer before the
+        // mask image is resolved (docs/reverse/12-rendering-and-compositor.md §8.4).
+        !tid.0.is_empty() && t.fade_value().is_some() && t.t == 0
+    }
+
     pub(crate) fn surface_producers(&self) -> rustc_hash::FxHashSet<&LayerId> {
         let mut produced = rustc_hash::FxHashSet::default();
         for image in &self.image_log {

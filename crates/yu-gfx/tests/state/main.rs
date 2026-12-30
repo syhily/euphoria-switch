@@ -33,5 +33,6 @@ mod size4;
 mod snapshot_index;
 mod subtitle_overlay;
 mod support;
+mod transition_skip;
 mod unsized_set;
 mod window;

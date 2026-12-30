@@ -197,7 +197,7 @@ impl<'a, 's> FrameTree<'a, 's> {
     fn emit_group(&self, i: usize, out: &mut Vec<Op>, emitted: &[bool], cache: &mut ProbeCache<'a>) {
         let id = self.keys[i];
         let layer = &self.entries[i].layer;
-        if layer.visible && emitted.get(i).copied().unwrap_or(false) {
+        if layer.visible && emitted.get(i).copied().unwrap_or(false) && !GfxState::transition_skips_layer(layer) {
             if let Some(op) = self.state.group_transition_op(id, layer, cache) {
                 out.push(op);
             } else {
@@ -286,7 +286,7 @@ impl<'a, 's> FrameTree<'a, 's> {
         let id = self.keys[i];
         let layer = &self.entries[i].layer;
         let has_surface = !matches!(layer.texture, TextureRef::None) || produced.contains(id);
-        if layer.visible && has_surface && layer.alpha > 0 {
+        if layer.visible && has_surface && layer.alpha > 0 && !GfxState::transition_skips_layer(layer) {
             out.push(self.state.op_for_layer(layer, cache));
         }
     }
