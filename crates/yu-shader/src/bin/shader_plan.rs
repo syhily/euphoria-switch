@@ -8,9 +8,7 @@ use std::path::PathBuf;
 
 use naga::ShaderStage;
 use yu_shader::backend::Target;
-use yu_shader::pipeline::StageSampling;
 use yu_shader::plan;
-use yu_shader::plan::StageVariant;
 
 enum Mode {
     Print,
@@ -82,17 +80,13 @@ fn stage_label(stage: ShaderStage) -> &'static str {
     }
 }
 
-fn dksh_key(variant: &StageVariant) -> Result<String, String> {
-    let mut sampling = StageSampling::default();
-    plan::deko3d_glsl(variant, &mut sampling).map(|stage| stage.key)
-}
-
 fn run_print() -> Result<(), Box<dyn Error>> {
     println!("plan {}", plan::plan_hash());
     let mut keys = BTreeSet::new();
-    for variant in plan::stages() {
-        let key = dksh_key(variant)?;
-        let fresh = keys.insert(key.clone());
+    let pack = plan::deko3d_pack()?;
+    for stage in &pack {
+        let variant = stage.variant;
+        let fresh = keys.insert(stage.output.key.clone());
         println!(
             "{}\t{}\t{}\t{:?}\t{}\t{}\t{}",
             plan::program_spec(variant.program).name,
@@ -100,11 +94,11 @@ fn run_print() -> Result<(), Box<dyn Error>> {
             stage_label(variant.stage),
             variant.constants,
             plan::desktop_stem(variant),
-            key,
+            stage.output.key,
             if fresh { "" } else { "duplicate" }
         );
     }
-    println!("{} stages, {} distinct GLSL keys", plan::stages().len(), keys.len());
+    println!("{} stages, {} distinct GLSL keys", pack.len(), keys.len());
     Ok(())
 }
 
@@ -139,12 +133,13 @@ fn verify_dir(dir: &Path, targets: &[Target], binaries: bool) -> Result<(), Box<
     let mut missing = Vec::new();
     let mut checked = 0usize;
     let mut seen = BTreeSet::new();
-    for variant in plan::stages() {
+    for stage in plan::deko3d_pack()? {
+        let variant = stage.variant;
         let label = format!("{} / {}", plan::program_spec(variant.program).name, variant.entry);
         for target in targets {
             match target {
                 Target::Glsl => {
-                    let key = dksh_key(variant)?;
+                    let key = &stage.output.key;
                     if !seen.insert(key.clone()) {
                         continue;
                     }
