@@ -1,6 +1,9 @@
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;
+use yu_render::wgpu::pipelines::CONSTANT_SRC_MODE;
 use yu_render::wgpu::pipelines::FilterKind;
+use yu_render::wgpu::pipelines::GLYPH_SRC_MODE;
+use yu_render::wgpu::pipelines::QUAD_SRC_MODES;
 use yu_render::wgpu::pipelines::blend_state;
 use yu_render::wgpu::pipelines::src_mode;
 use yu_test_support::evidence;
@@ -76,14 +79,27 @@ fn sampler_filters_match_the_presentation_vectors() {
 
 #[test]
 fn blend_state_covers_row_kernel_modes_and_normal_fallback() {
+    let mut routed = std::collections::BTreeSet::new();
     for mode in BlendMode::ALL {
         for pa in [false, true] {
             let state = blend_state(mode, pa);
             let _ = state;
             let sm = src_mode(mode, pa);
-            assert!(sm < 13, "{} pa={pa} src_mode {sm} out of range", mode.name());
+            assert!(
+                QUAD_SRC_MODES.contains(&sm),
+                "{} pa={pa} routes src_mode {sm} outside the plan",
+                mode.name()
+            );
+            routed.insert(sm);
         }
     }
+    routed.insert(CONSTANT_SRC_MODE);
+    routed.insert(GLYPH_SRC_MODE);
+    let planned = QUAD_SRC_MODES.iter().copied().collect();
+    assert_eq!(
+        routed, planned,
+        "the blend policy must route every planned quad SRC_MODE and nothing else"
+    );
 }
 
 #[test]

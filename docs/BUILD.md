@@ -101,8 +101,12 @@ Switch always uses `WgpuRenderer` with the deko3d HAL (`switch/src/deko3d.rs`); 
 renderer variants on the Switch package. Desktop (macOS Metal / Windows DX12) and Switch share the scene
 planner, exact compute kernels, snapshots and `WindowPresenter`. Switch enables five `RenderTuning` switches that
 desktops leave off (`yu_host::create_engine_configured`): `raster_simple_layers` draws Normal-blend layers without
-a mask transition through hardware blending (a constant-colour blend reproduces the CPU alpha formula; the alpha
-channel under alpha-aware layers is not compared), `exact_carry_relaxed` runs the per-pixel exact kernel instead of
+a mask transition through hardware blending (the fast path covers every such layer, including those with pixel
+alpha: without pixel alpha the constant-colour blend reproduces the CPU alpha formula; with pixel alpha the
+hardware blend rounds differently, and the `raster_simple` tests measure at most 2 RGB steps over four stacked
+layers and 1 alpha step on pixels an alpha-aware layer leaves uncovered; frames that read the screen fall back
+to the exact path),
+`exact_carry_relaxed` runs the per-pixel exact kernel instead of
 the carry scan for unmasked draws, `screen_prefix_reuse` keeps the persistent screen target and redraws only the
 layers after the first changed draw (`Load` instead of `Clear`; frames that read the screen are fully redrawn), and
 `text_gpu` renders text through the glyph atlas (`text_gpu.rs`: glyphs are drawn as hardware-blended quads into a

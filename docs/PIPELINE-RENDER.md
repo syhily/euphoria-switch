@@ -116,8 +116,8 @@ crates/yu-render/
 
 The plan is split in two because the offline compilers only need the **shader stage matrix**; blend factors,
 write masks and primitive state are fixed-function and never enter a compiled shader. The fixed-function
-matrix (`blend_state`, `src_mode`, `quad_blend_key`, glyph and constant blend states) is renderer policy and
-stays in `yu-render` (`wgpu/pipelines/blend.rs`); `PipelineCache` joins the two.
+matrix (`quad_mode` behind `blend_state` and `src_mode`, `quad_blend_key`, glyph and constant blend states) is
+renderer policy and stays in `yu-render` (`wgpu/pipelines/blend.rs`); `PipelineCache` joins the two.
 
 ```rust
 pub enum Program { Quad, Paint, Lerp, Merge, Composite, Transform, Resample, Transition, ScalePsB, ScalePsA, Present, ExactCompose }
@@ -147,6 +147,21 @@ unchanged and the pack verified on hardware keeps working.
 Because every pipeline's `(module, entry, constants)` comes from a `stages()` row, "compiled stages ⊇ stages
 the runtime can request" holds by construction; `prewarm` and the `ensure_*` paths consult the plan instead
 of carrying their own constants.
+
+### Raster fast path
+
+`raster_simple_layers` (on for Switch, off on desktops) routes a layer draw to hardware blending when
+`blend == Normal && !transition_mask` (`frame/passes/planner/draw.rs`). `pixel_alpha` is not part of that test, so
+layers with pixel alpha take the fast path too: without pixel alpha the constant-colour blend is the CPU alpha
+formula; with pixel alpha the hardware blend rounds differently. `tests/wgpu/raster_simple.rs` pins both the
+tolerance (`raster_simple_layers_match_exact_output_within_rounding`: at most 2 RGB steps over four stacked layers,
+1 alpha step on pixels an alpha-aware layer leaves uncovered) and the fallback
+(`raster_routing_backs_off_when_the_frame_reads_the_screen`: frames that read the screen take the exact path).
+
+The quad `SRC_MODE` branches in `quad.wgsl`, the `quad_mode()` table in `wgpu/pipelines/blend.rs` and the
+`ExactKernel` set are three landing points of one blend semantics. `tests/wgpu/pipelines.rs` guards that the
+table routes exactly `QUAD_SRC_MODES` (plus `CONSTANT_SRC_MODE` and `GLYPH_SRC_MODE`, which have their own draw
+kinds), and the `exact_composite_test` cases guard the kernels against the soft compositor.
 
 ## Phases
 
