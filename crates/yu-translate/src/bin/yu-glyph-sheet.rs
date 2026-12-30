@@ -8,10 +8,12 @@ use yu_font::SheetStyle;
 use yu_translate::sheet::DEFAULT_STYLES;
 use yu_translate::sheet::GlyphSheetRequest;
 use yu_translate::sheet::build_glyph_sheet;
+use yu_translate::sheet::collect_corpus;
 use yu_translate::sheet::parse_styles;
 use yu_translate::sheet::read_sheet;
 use yu_translate::sheet::script_font_styles;
 use yu_translate::sheet::styles_from_log;
+use yu_translate::sheet::subset_font;
 use yu_translate::sheet::write_sheet;
 
 fn main() {
@@ -28,6 +30,7 @@ fn run(args: Vec<PathBuf>) -> Result<(), String> {
     let mut subtitles: Option<PathBuf> = None;
     let mut watch = Vec::new();
     let mut styles_file: Option<PathBuf> = None;
+    let mut subset: Option<(PathBuf, PathBuf)> = None;
     let mut iter = args.into_iter();
     while let Some(arg) = iter.next() {
         match arg.to_string_lossy().as_ref() {
@@ -42,14 +45,24 @@ fn run(args: Vec<PathBuf>) -> Result<(), String> {
             "--styles-file" => styles_file = Some(iter.next().ok_or("--styles-file needs a path")?),
             "--subtitles" => subtitles = Some(iter.next().ok_or("--subtitles needs a directory")?),
             "--watch" => watch.push(iter.next().ok_or("--watch needs a path")?),
+            "--subset-source" => {
+                let source = iter.next().ok_or("--subset-source needs a path")?;
+                let out = iter
+                    .next()
+                    .ok_or("--subset-source needs --subset-font OUT right after it")?;
+                if out.to_string_lossy() != "--subset-font" {
+                    return Err("--subset-source PATH must be followed by --subset-font OUT".to_string());
+                }
+                subset = Some((source, iter.next().ok_or("--subset-font needs a path")?));
+            }
             _ => positional.push(arg),
         }
     }
     if positional.len() < 2 || positional.len() > 3 {
         return Err(format!(
-            "usage: yu-glyph-sheet <GAME_DATA_ROOT> <OUTPUT.yugs[.z]> [TRANSLATE_DIR] [--font PATH]... \
-             [--styles 26x27b,24,24b] [--styles-file STYLES_LOG] [--subtitles DIR] [--watch PATH]...  \
-             (default styles: {DEFAULT_STYLES})"
+            "usage: yu-glyph-sheet <GAME_DATA_ROOT> <OUT.yugs> [TRANSLATE_DIR] [--font PATH]... \
+             [--styles 26x27b,24] [--styles-file STYLES_LOG] [--subtitles DIR] [--watch PATH]...  \
+             [--subset-source FONT --subset-font OUT.ttf]  (default styles: {DEFAULT_STYLES})"
         ));
     }
     let mut iter = positional.into_iter();
@@ -70,32 +83,57 @@ fn run(args: Vec<PathBuf>) -> Result<(), String> {
     styles.extend(script_font_styles(&game)?);
     styles.sort();
     styles.dedup();
-    if let Some(reason) = stale_reason(&out, &styles, &watch) {
-        println!("yu-glyph-sheet: regenerating {} ({reason})", out.display());
-    } else {
-        println!("yu-glyph-sheet: {} is up to date", out.display());
-        return Ok(());
+    match stale_reason(&out, &styles, &watch) {
+        Some(reason) => {
+            println!("yu-glyph-sheet: regenerating {} ({reason})", out.display());
+            let (sheet, report) = build_glyph_sheet(GlyphSheetRequest {
+                game: &game,
+                translate_dir: translate_dir.as_deref(),
+                subtitles_dir: subtitles.as_deref(),
+                fonts: &fonts,
+                styles: &styles,
+            })?;
+            let written = write_sheet(&out, &sheet)?;
+            println!(
+                "yu-glyph-sheet: wrote {} ({} file bytes, {} index + {} blocks; {} chars, {} groups, {} glyphs; script styles {:?}; sheet styles {:?})",
+                out.display(),
+                written,
+                report.index_bytes,
+                report.blocks,
+                report.chars,
+                report.groups,
+                report.glyphs,
+                report.script_styles,
+                report.styles
+            );
+        }
+        None => println!("yu-glyph-sheet: {} is up to date", out.display()),
     }
-    let (sheet, report) = build_glyph_sheet(GlyphSheetRequest {
-        game: &game,
-        translate_dir: translate_dir.as_deref(),
-        subtitles_dir: subtitles.as_deref(),
-        fonts: &fonts,
-        styles: &styles,
-    })?;
-    let compressed = write_sheet(&out, &sheet)?;
-    println!(
-        "yu-glyph-sheet: wrote {} ({} raw bytes, {} file bytes; {} chars, {} groups, {} glyphs; script styles {:?}; sheet styles {:?})",
-        out.display(),
-        report.raw_bytes,
-        compressed,
-        report.chars,
-        report.groups,
-        report.glyphs,
-        report.script_styles,
-        report.styles
-    );
+    if let Some((source, subset_out)) = subset
+        && subset_stale(&subset_out, &source, &watch)
+    {
+        let corpus = collect_corpus(&game, translate_dir.as_deref(), subtitles.as_deref())?;
+        let written = subset_font(&source, &subset_out, corpus.chars)?;
+        println!(
+            "yu-glyph-sheet: wrote {} ({written} bytes; CP932 repertoire plus the corpus, static instance)",
+            subset_out.display()
+        );
+    }
     Ok(())
+}
+
+fn subset_stale(out: &Path, source: &Path, watch: &[PathBuf]) -> bool {
+    if !out.is_file() {
+        return true;
+    }
+    let Ok(baked) = std::fs::metadata(out).and_then(|meta| meta.modified()) else {
+        return true;
+    };
+    let mut newest = newest_mtime(source);
+    for path in watch {
+        newest = newest.max(newest_mtime(path));
+    }
+    baked <= newest
 }
 
 fn stale_reason(out: &Path, styles: &[SheetStyle], watch: &[PathBuf]) -> Option<String> {

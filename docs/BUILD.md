@@ -105,10 +105,15 @@ a mask transition through hardware blending (a constant-colour blend reproduces 
 channel under alpha-aware layers is not compared), `exact_carry_relaxed` runs the per-pixel exact kernel instead of
 the carry scan for unmasked draws, `screen_prefix_reuse` keeps the persistent screen target and redraws only the
 layers after the first changed draw (`Load` instead of `Clear`; frames that read the screen are fully redrawn), and
-`text_gpu` renders text through the glyph atlas (`text_gpu.rs`: glyphs are rasterized on the CPU, uploaded to
-1024² `Rgba8Unorm` atlas pages and drawn as hardware-blended quads into a per-layer target; empty glyphs and glyphs
-crossing the layer edge are skipped like the CPU painter, and glyphs over translucent destination pixels differ
-from the CPU `over` by a few RGB steps). `glyph_prefetch_workers` (2 on Switch) moves that first rasterization off
+`text_gpu` renders text through the glyph atlas (`text_gpu.rs`: glyphs are drawn as hardware-blended quads into a
+per-layer target; empty glyphs and glyphs crossing the layer edge are skipped like the CPU painter, and glyphs over
+translucent destination pixels differ from the CPU `over` by a few RGB steps). A glyph whose style is a plain tint
+(equal `COLOR`/`COLOR2`, no outline, shadow or rotation — what `FontRenderer::render_glyph_mask` reports) is
+uploaded once as 8-bit coverage to an `R8Unorm` atlas page and tinted in `glyph_mask.wgsl` through a per-colour
+uniform bind group, so the black-shadow/white-fill pairs of a message page share one atlas entry and every entry
+is a quarter of the former `Rgba8Unorm` size; gradient, outlined, shadowed or rotated glyphs keep the composed
+RGBA path. Atlas pages are budgeted by bytes (`ATLAS_BUDGET_BYTES`), evicting the least recently used page first.
+`glyph_prefetch_workers` (2 on Switch, idle once a glyph sheet is attached) moves that first rasterization off
 the main thread: `yu_font::GlyphPrefetch` workers own their own FreeType faces and publish into a shared
 `yu_font::GlyphStore`; the engine submits the whole pending page (`prefetch_text_page`) as soon as a text page starts
 and every constant `_`/`WORD` string in the VM prefetch window (`Vm::prefetch_scan`, including translated `WORD`
@@ -122,13 +127,18 @@ composited with premultiplied alpha directly from the GPU screen target (normal 
 ### Pre-rendered glyph sheet
 
 `yu-font` serves glyphs from a build-time rasterized **glyph sheet** (`GlyphSheet`, blob magic `YUGS`) before
-touching FreeType. `cargo run -p yu-translate --bin yu-glyph-sheet -- <GAME_ROOT> <OUT.yugs[.z]> [TRANSLATE_DIR]
---font PATH... [--styles LIST] [--styles-file LOG] [--subtitles DIR] [--watch PATH]...` rasterizes every character of
-the game corpus (script window payloads, variable string defaults, translation table entries, `.ass` subtitles and
-the ASCII/Latin-1/Japanese punctuation/fullwidth/symbol set `BASE_CHARSET`) for every `(font, sx, sy, bold)` style
-and stores the coverage plus each family's `units_per_em`/`ascender` in one flat blob. `GlyphSheet::parse` indexes
-that blob without copying (sorted per-group arrays, binary search, coverage copied per lookup), so the Switch embeds
-the raw blob as a static slice and parses it in place while the desktops zlib it into the localized pack.
+touching FreeType. `cargo run -p yu-translate --bin yu-glyph-sheet -- <GAME_ROOT> <OUT.yugs> [TRANSLATE_DIR]
+--font PATH... [--styles LIST] [--styles-file LOG] [--subtitles DIR] [--watch PATH]...
+[--subset-source FONT --subset-font OUT.ttf]` rasterizes every character of the game corpus (script window
+payloads, variable string defaults, translation table entries, `.ass` subtitles and the ASCII/Latin-1/Japanese
+punctuation/fullwidth/symbol set `BASE_CHARSET`) for every `(font, sx, sy, bold)` style. The blob holds each
+family's `units_per_em`/`ascender`, a block table, one 24-byte entry per glyph (`ch`, box, bearings, advance,
+`block`/`offset`) and the coverage split into ≈64 KiB blocks that are zlib-compressed independently (256-glyph
+blocks compress within 2% of the whole-blob ratio, so random access costs nothing). `GlyphSheet::parse` indexes
+the entries without copying; a block is inflated on first touch into an LRU block cache (`set_block_budget`,
+6 MiB by default, one block over budget at most) and presence checks (`contains`) never decompress. A lookup costs
+≈0.08 µs on a desktop core versus ≈25 µs for FreeType at `26×27` bold, and a 3600-tick message-window run touches
+38 blocks (2.5 MiB) of a 3.7 MiB blob.
 
 The sheet is the only carrier of `OPPO Sans 4.0` and `OPPO Serif SC`: every binary embeds exactly one TTF,
 `MiSans.ttf`, and `yu_host::create_engine_configured` / `EmbeddedEngineSpec` hand the sheet to `EngineOptions`
@@ -137,28 +147,39 @@ resolve by family name (`FONT NAME`/`NO`, the in-game font selector lists all th
 `DEFAULT_HOST_FONT_FAMILY` = `OPPO Sans 4.0`), keep their own ascent, and read glyph data through the MiSans face.
 `FontRenderer::rasterize_base` checks the sheet first: a hit never calls FreeType; a miss (synthetic italic, a style
 or character that was not baked, a kana in `OPPO Sans 4.0` text) rasterizes through the proxy, i.e. with the MiSans
-TTF, exactly like the sheet's own cross-family borrow (`lookup_any_family`) does for baked kana. System fonts are
-never loaded: `FontSource` only knows the embedded TTFs plus sheet families.
+TTF, exactly like the sheet's own cross-family borrow (`lookup_any_family`) does for baked kana. With a sheet
+attached the renderer drops the redundancy that exists to hide FreeType latency: no per-shape coverage cache, no
+`GlyphStore`, no prefetch workers, and `RenderTuning::glyph_cache_mp` (2 MiB pixels on Switch, 8 elsewhere) caps
+the composed-image cache because recomposing from the sheet is cheap. System fonts are never loaded: `FontSource`
+only knows the embedded TTF plus sheet families.
 
-- `build-switch.sh` writes `target/switch-translate/glyph-sheet.yugs` from the three repository TTFs and exports
-  `YU_GLYPH_SHEET`; `switch/build.rs` embeds the file `YU_GLYPH_SHEET` points at (empty when unset).
-  `EUPHORIA_GLYPH_SHEET=0` skips it and `EUPHORIA_GLYPH_SHEET_STYLES="26x27b,24"` overrides the style list.
-- `macos/`, `linux/` and `windows/` `build.rs` run the tool into `target/<platform>-build/glyph-sheet.yugs.z`
-  whenever `game/pac/bn.ypf` exists; `EUPHORIA_{MACOS,LINUX,WINDOWS}_GLYPH_SHEET=0` disables and
-  `..._GLYPH_SHEET_STYLES` overrides. The tool skips regeneration when the output is newer than every `--watch`
-  input (game data, translations, subtitles, fonts, a styles log) and bakes exactly the requested styles, so a
-  smaller style list also triggers a rebuild; delete the file after changing the generator itself.
-- Runtime overrides for testing: `YU_GLYPH_SHEET=<path>` (`.z` suffix means zlib) replaces the embedded sheet
-  (the renderer logs `[glyph-sheet] attached: families [...], N groups, N glyphs, N bytes, styles [...]` once it is
-  parsed), and `YU_GLYPH_STYLES_LOG=<file>` appends one line per `family  sx  sy  bold  char  U+XXXX` the sheet
-  could not serve. Feed that file back through `--styles-file` (styles are `SIZE`, `SIZExSIZE`, with a trailing `b`
-  for bold) to bake what the game really asks for.
+- `build-switch.sh` writes `target/switch-translate/glyph-sheet.yugs` and `misans-subset.ttf` from the three
+  repository TTFs, copies the sheet to `<romfs>/fonts/glyph-sheet.yugs` and points `YU_FONT_FILE` at the subset;
+  `switch/src/lib.rs` reads `romfs:/fonts/glyph-sheet.yugs` at engine start, so neither the compressed blocks nor
+  the sheet index live in the NSO and the resident cost is the 3.7 MiB file plus the decompressed working set.
+  `EUPHORIA_GLYPH_SHEET=0` skips generation and `EUPHORIA_GLYPH_SHEET_STYLES="26x27b,24"` overrides the styles.
+- `macos/`, `linux/` and `windows/` `build.rs` run the same tool into `target/<platform>-build/glyph-sheet.yugs`
+  and `misans-subset.ttf` whenever `game/pac/bn.ypf` exists; the sheet is embedded byte-for-byte (its blocks are
+  already compressed) next to the subset TTF. `EUPHORIA_{MACOS,LINUX,WINDOWS}_GLYPH_SHEET=0` disables generation
+  and `..._GLYPH_SHEET_STYLES` overrides the styles. The tool skips regeneration when the output is newer than every
+  `--watch` input (game data, translations, subtitles, fonts, a styles log) and bakes exactly the requested styles,
+  so a smaller style list also triggers a rebuild; delete the files after changing the generator itself.
+- `--subset-source`/`--subset-font` run `pyftsubset` (fonttools) on the fallback TTF, keeping the whole CP932
+  repertoire plus the corpus and dropping the variation tables (`fvar`/`gvar`/`HVAR`/`MVAR`/`STAT`/`avar`/`cvar`):
+  MiSans shrinks from 20.1 MB to 2.3 MB while rasterizing every covered glyph bit-identically to the full font.
+  Without `pyftsubset` on `PATH` the tool copies the full font, so builds without fonttools still succeed.
+- Runtime overrides for testing: `YU_GLYPH_SHEET=<path>` replaces the embedded sheet (the renderer logs
+  `[glyph-sheet] attached: families [...], N groups, N glyphs, N bytes, styles [...]` once it is parsed), and
+  `YU_GLYPH_STYLES_LOG=<file>` appends one line per `family  sx  sy  bold  char  U+XXXX` the sheet could not
+  serve. Feed that file back through `--styles-file` (styles are `SIZE`, `SIZExSIZE`, with a trailing `b` for
+  bold) to bake what the game really asks for.
 
-Defaults and cost: `DEFAULT_STYLES` is `26x27b,26x27,24b,24,20b,20` (`26x27b` is the message-window style the game
-requests at runtime; its script sizes come from variables, so the static `FONT` scan finds nothing) across the three
-sheet families: 18 groups, ≈39 MB raw / 18 MB zlib, roughly a second per group on an Apple-silicon host. Each extra
-style costs ≈2.2 MB raw per family. Synthetic italic, outlines and shadows (composed from the base coverage) and
-glyphs outside the corpus still rasterize on demand through MiSans.
+Defaults and cost: `DEFAULT_STYLES` is `26x27b` (the message-window style the game requests at runtime; its
+script sizes come from variables, so the static `FONT` scan finds nothing) across the three sheet families:
+3 groups, 12.8k glyphs, 3.7 MB (0.3 MB index + 128 compressed blocks), roughly ten seconds to generate on an
+Apple-silicon host. Each extra style costs ≈1.1 MB per family compressed. Synthetic italic, outlines and shadows
+(composed from the base coverage) and glyphs outside the CP932 repertoire still rasterize on demand through the
+subset MiSans.
 
 ```bash
 EUPHORIA_BUNDLE_GAME=0 bash tools/build/build-switch.sh
@@ -214,9 +235,10 @@ failing on Switch with `precompiled DKSH missing`.
   decoded in `switch/src/gamepad.rs`, polled via `InputDevices::poll()` in `switch/src/display.rs`. Audio
   (`switch/src/audio/output.rs`, `audio/queue.rs`) uses libnx `audout` FFI (`AudioOut` PCM16, 48 kHz, 2 channels);
   no SDL2 or C sources are built.
-- `switch/build.rs` compresses `MiSans.ttf` with zlib into `OUT_DIR`; `host_fonts` in `switch/src/lib.rs`
-  decompresses it once into a cached `OnceLock` and passes it into `yu_host::create_engine_configured` next to the
-  raw glyph sheet (`glyph_sheet_bytes`, parsed in place). `OPPO Sans`/`OPPO Serif` ship only as sheet families.
+- `switch/build.rs` compresses `YU_FONT_FILE` (the `pyftsubset` MiSans subset from `build-switch.sh`, else
+  `MiSans.ttf`) with zlib into `OUT_DIR`; `host_fonts` in `switch/src/lib.rs` decompresses it once into a cached
+  `OnceLock` and passes it into `yu_host::create_engine_configured` next to the glyph sheet read from
+  `romfs:/fonts/glyph-sheet.yugs`. `OPPO Sans`/`OPPO Serif` ship only as sheet families.
 - `switch/src/app.rs` presents the embedded `localization/assets/cgsys/splash.png` before mounting saves/RomFS.
   `SplashGate` holds it while game frames are black. Startup checks rendered GPU screen textures for visible
   content, then presents the live GPU target through `ScenePresenter`.

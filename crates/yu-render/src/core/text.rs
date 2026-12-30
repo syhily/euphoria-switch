@@ -143,6 +143,13 @@ pub struct GlyphPlacement {
     pub y: i32,
     pub image: std::sync::Arc<yu_font::GlyphImage>,
     pub blend: bool,
+    pub mask: Option<GlyphMask>,
+}
+
+#[derive(Clone)]
+pub struct GlyphMask {
+    pub coverage: std::sync::Arc<yu_font::GlyphBitmap>,
+    pub tint: yu_font::Rgb,
 }
 
 #[derive(Clone)]

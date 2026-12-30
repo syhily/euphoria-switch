@@ -15,6 +15,8 @@ use crate::wgpu::pipelines::layout::make_sampler;
 pub(super) struct PipelineResources {
     pub bind_group_layout: wgpu::BindGroupLayout,
     pub layout: wgpu::PipelineLayout,
+    pub glyph_mask_tint_layout: wgpu::BindGroupLayout,
+    pub glyph_mask_pipeline_layout: wgpu::PipelineLayout,
     pub paint_shader: wgpu::ShaderModule,
     pub paint_layout: wgpu::BindGroupLayout,
     pub paint_pipeline_layout: wgpu::PipelineLayout,
@@ -74,6 +76,16 @@ impl PipelineResources {
             bind_group_layouts: &[Some(&bind_group_layout)],
             immediate_size: 0,
         });
+        let glyph_mask_tint_layout = crate::wgpu::layout_entries::create_layout(
+            &ctx.device,
+            "yu-backend-wgpu glyph tint",
+            &crate::wgpu::layout_entries::glyph_tint_entries(),
+        );
+        let glyph_mask_pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("yu-backend-wgpu glyph mask pipeline layout"),
+            bind_group_layouts: &[Some(&bind_group_layout), Some(&glyph_mask_tint_layout)],
+            immediate_size: 0,
+        });
         let transform_shader = ctx.create_shader_module("yu-backend-wgpu transform", crate::wgpu::shaders::TRANSFORM);
         let transform_layout = crate::wgpu::layout_entries::create_layout(
             &ctx.device,
@@ -127,6 +139,8 @@ impl PipelineResources {
         Self {
             bind_group_layout,
             layout,
+            glyph_mask_tint_layout,
+            glyph_mask_pipeline_layout,
             paint_shader,
             paint_layout,
             paint_pipeline_layout,

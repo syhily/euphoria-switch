@@ -64,9 +64,12 @@ impl PipelineCache {
     }
     pub fn new(ctx: &GpuContext) -> Result<Self, Diag> {
         let quad_shader = ctx.create_shader_module("yu-backend-wgpu quad", crate::wgpu::shaders::QUAD);
+        let glyph_mask_shader = ctx.create_shader_module("yu-backend-wgpu glyph mask", yu_shader::shaders::GLYPH_MASK);
         let PipelineResources {
             bind_group_layout,
             layout,
+            glyph_mask_tint_layout,
+            glyph_mask_pipeline_layout,
             paint_shader,
             paint_layout,
             paint_pipeline_layout,
@@ -103,6 +106,12 @@ impl PipelineCache {
             constant_pipeline: None,
             glyph_over_pipeline: None,
             glyph_replace_pipeline: None,
+            glyph_mask_shader,
+            glyph_mask_pipeline_layout,
+            glyph_mask_tint_layout,
+            glyph_mask_over_pipeline: None,
+            glyph_mask_replace_pipeline: None,
+            tint_bind_groups: BTreeMap::new(),
             bind_groups: crate::wgpu::pipelines::BoundedGroupCache::new(4096),
             param_groups: crate::wgpu::pipelines::ParamGroupCache::default(),
             scale_layout,
@@ -168,7 +177,39 @@ impl PipelineCache {
             )?);
             self.total_pipelines_created += 1;
         }
+        if self.glyph_mask_over_pipeline.is_none() {
+            self.glyph_mask_over_pipeline = Some(self.mask_pipeline(
+                ctx,
+                "yu-backend-wgpu glyph mask over",
+                crate::wgpu::pipelines::glyph_over_blend_state(),
+            )?);
+            self.total_pipelines_created += 1;
+        }
+        if self.glyph_mask_replace_pipeline.is_none() {
+            self.glyph_mask_replace_pipeline =
+                Some(self.mask_pipeline(ctx, "yu-backend-wgpu glyph mask replace", wgpu::BlendState::REPLACE)?);
+            self.total_pipelines_created += 1;
+        }
         Ok(true)
+    }
+
+    fn mask_pipeline(
+        &self,
+        ctx: &GpuContext,
+        label: &str,
+        blend: wgpu::BlendState,
+    ) -> Result<wgpu::RenderPipeline, Diag> {
+        ctx.checked(code::TARGET, "render pipeline", || {
+            crate::wgpu::pipelines::layout::quad_render_pipeline(
+                ctx,
+                label,
+                &self.glyph_mask_pipeline_layout,
+                &self.glyph_mask_shader,
+                &[],
+                Some(blend),
+                wgpu::ColorWrites::ALL,
+            )
+        })?
     }
 
     fn glyph_pipeline(

@@ -27,6 +27,10 @@ fn pack_z(range: (usize, usize)) -> Result<Vec<u8>, String> {
     read_pack_range(range.0, range.1).and_then(|z| decompress_z(&z))
 }
 
+fn pack_range(range: (usize, usize)) -> Result<Vec<u8>, String> {
+    read_pack_range(range.0, range.1)
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct RunOptions {
     pub launch: LaunchOptions,
@@ -424,7 +428,7 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
         fonts: embedded_font_bytes()?,
         subtitles,
         yusub,
-        glyph_sheet: GLYPH_SHEET_Z.map(pack_z).transpose()?.map(yu_font::SheetBytes::new),
+        glyph_sheet: GLYPH_SHEET.map(pack_range).transpose()?.map(yu_font::SheetBytes::new),
         font_fallback: true,
         text_gpu: false,
         asset_cache_mb: 384,

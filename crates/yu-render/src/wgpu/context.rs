@@ -95,6 +95,13 @@ impl WgpuRenderer {
     }
 
     #[must_use]
+    pub fn text_atlas_pages(&self) -> (usize, usize) {
+        self.text_gpu
+            .as_ref()
+            .map_or((0, 0), text_gpu::TextGpuRenderer::mask_pages)
+    }
+
+    #[must_use]
     pub fn render_phases(&self) -> crate::core::RenderPhases {
         self.last_phases
     }

@@ -170,7 +170,8 @@ version 1):
 - `yu-engine` and `yu-host` expose feature `wgpu-backend` (enabled by default; enables
   `yu-render/backend-wgpu`, `Engine::wgpu_renderer[_mut]` and `EngineOptions::gpu_context`). Switch enables
   `wgpu-backend` and `yu-render/backend-wgpu` unconditionally and has no Cargo features. `yu-render` has only the
-  `backend-wgpu` GPU backend feature (plus `shader-compiler` and the dev-test `test-support` feature); its
+  `backend-wgpu` GPU backend feature (plus `shader-plan` for the `shader-plan` bin, `shader-compiler` and the
+  dev-test `test-support` feature); its
   `backend-soft` feature was removed.
   `WgpuRenderer` is constructed only from an existing `GpuContext` via
   `new_with_context[_and_tuning]` (`GpuBackend` and `new_with_options*` constructors were removed).
@@ -189,6 +190,15 @@ version 1):
   `(units_per_em, ascender)`, and `FontRenderer::set_sheet` registers the sheet's families as catalog faces
   (`GlyphSheet::families() -> &[SheetFamily { name, units_per_em, ascender }]`, magic `YUGS`) that read glyph
   data through the default TTF face, so a glyph the sheet did not bake rasterizes from MiSans.
+  `YUGS` stores coverage as independently zlib-compressed blocks: `GlyphSheet::parse`/`with_block_budget` index
+  without copying, `lookup`/`lookup_any_family` inflate a block on first touch into an LRU cache
+  (`set_block_budget`, `block_cache_bytes`, `block_decompressions`), `contains` answers presence without
+  decompressing, and `peek` returns a `SheetSummary { families, groups, glyphs, byte_len, index_bytes, blocks,
+  styles }`. With a sheet attached `TextComposer` spawns no glyph prefetch workers and uses no `GlyphStore`,
+  `FontRenderer` skips its per-shape cache, and `RenderTuning::glyph_cache_mp` (2 on Switch, 8 elsewhere) caps
+  the composed-image cache. `FontRenderer::render_glyph_mask(ch, style)` returns `(coverage, color)` when a
+  style is a plain tint (equal `color`/`color2`, no outline/shadow/rotation, not `WholeRun` gradation), which
+  `GlyphPlacement::mask` carries for the GPU text pass.
   `preferred_host_font_choice` falls back to `FontChoice::Family(DEFAULT_HOST_FONT_FAMILY)` when no font bytes
   carry that family. Switch keeps exact
   composition enabled with CPU-rasterized text; Switch `install_host_assets` inserts `HOST_ASSETS` (the three
@@ -301,13 +311,13 @@ version 1):
     works on any target (`TouchScreen::default()` returns `None`).
   - `swkbd::run_keyboard(api, header, guide, initial, max_chars) -> Result<Option<String>, String>`: `create`
     error → `Err` without `close`/`show`; after `create` `close` runs exactly once. Calls `preset_default`,
-    `set_header`, `set_guide`, `set_initial`, sets `string_len_max` (`0 -> 64`, else `max_chars`) and
-    `return_button_flag = 0` (`config.arg.arg.*` fields), then `show`. `show == 0` → `Ok(Some(text))` up to
+    `set_header`, `set_guide`, `set_initial`, sets `stringLenMax` (`0 -> 64`, else `max_chars`) and
+    `returnButtonFlag = 0` (`config.arg.arg.arg.*` fields), then `show`. `show == 0` → `Ok(Some(text))` up to
     first NUL in `out` (or full slice), else `Ok(None)`. NULs in `header`/`guide`/`initial` become spaces.
-  - `swkbd_abi` asserts `size_of`/`align_of`/`offset_of` at compile time for `SwkbdConfig` and nested structs;
-    non-inline libnx calls (`swkbdCreate`, `swkbdConfigMakePresetDefault`, `swkbdConfigSetHeaderText`,
-    `swkbdConfigSetGuideText`, `swkbdConfigSetInitialText`, `swkbdShow`, `swkbdClose`) link via
-    `unsafe extern "C"` (`libnx.a`); no C sources.
+  - `swkbd_abi` re-exports the bindgen-generated `SwkbdConfig` and nested libnx types from `yu-nx` (see
+    [FFI bindings](DEVELOPMENT.md#ffi-bindings)); the libnx calls (`swkbdCreate`,
+    `swkbdConfigMakePresetDefault`, `swkbdConfigSetHeaderText`, `swkbdConfigSetGuideText`,
+    `swkbdConfigSetInitialText`, `swkbdShow`, `swkbdClose`) are the generated `yu-nx` declarations; no C sources.
 - `dialogs` (`src/dialogs.rs`):
   - Helpers: `non_input_answer(bc, db) = db.clamp(1, bc.max(1))`; `cancel_button(db, bc)` = `count` when
     `count = bc.max(1)` >= 2 else `db.clamp(1, count)`; `truncate_to_char_limit(s, n)` keeps first `n` chars

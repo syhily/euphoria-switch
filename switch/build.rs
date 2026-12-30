@@ -15,7 +15,6 @@ fn main() {
     bake_pointers(&manifest.join("../localization/assets/pointers"), &out);
     bake_localization_pack(&manifest, &out);
     bake_yusub(&out);
-    bake_glyph_sheet(&out);
     println!("cargo:rerun-if-env-changed=DEVKITPRO");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("horizon") {
         let devkitpro = env::var("DEVKITPRO").unwrap_or_else(|_| "/opt/devkitpro".into());
@@ -85,29 +84,10 @@ fn bake_yusub(out: &Path) {
     fs::write(out.join("yusub.rs"), content).expect("write translation AOT metadata");
 }
 
-fn bake_glyph_sheet(out: &Path) {
-    println!("cargo:rerun-if-env-changed=YU_GLYPH_SHEET");
-    let empty = "pub(crate) const GLYPH_SHEET: &[u8] = &[];\n".to_string();
-    let content = match env::var_os("YU_GLYPH_SHEET") {
-        Some(path) => {
-            let path = PathBuf::from(path);
-            if path.is_file() {
-                println!("cargo:rerun-if-changed={}", path.display());
-                format!(
-                    "pub(crate) const GLYPH_SHEET: &[u8] = include_bytes!({:?}).as_slice();\n",
-                    path.to_string_lossy()
-                )
-            } else {
-                empty
-            }
-        }
-        None => empty,
-    };
-    fs::write(out.join("glyph_sheet.rs"), content).expect("write glyph sheet metadata");
-}
-
 fn bake_fonts(fonts_dir: &Path, out: &Path) {
-    let source = fonts_dir.join("MiSans.ttf");
+    let subset = env::var_os("YU_FONT_FILE").map(PathBuf::from);
+    let source = subset.unwrap_or_else(|| fonts_dir.join("MiSans.ttf"));
+    println!("cargo:rerun-if-env-changed=YU_FONT_FILE");
     println!("cargo:rerun-if-changed={}", source.display());
     let raw = fs::read(&source).unwrap_or_else(|error| panic!("read {}: {error}", source.display()));
     let mut enc = ZlibEncoder::new(Vec::new(), Compression::best());

@@ -7,6 +7,7 @@ use yu_font::StylePolicy;
 use yu_gfx::TextDraw;
 
 use crate::core::text::FaceFallback;
+use crate::core::text::GlyphMask;
 use crate::core::text::GlyphPlacement;
 use crate::core::text::Rc;
 use crate::core::text::TextComposer;
@@ -136,6 +137,11 @@ impl TextComposer {
         let mut out = Vec::new();
         let mut missing = 0usize;
         for ch in &decoded.chars {
+            let mask = renderer
+                .render_glyph_mask(*ch, &font_style)
+                .ok()
+                .flatten()
+                .map(|(coverage, tint)| GlyphMask { coverage, tint });
             let image = match renderer.render_glyph(*ch, &font_style, StylePolicy::Reference) {
                 Ok(image) => image,
 
@@ -153,6 +159,7 @@ impl TextComposer {
                     y: gy + dy,
                     image: std::sync::Arc::clone(&image),
                     blend: blended,
+                    mask: mask.clone(),
                 });
             }
             let step = ((image.advance as f32) / 256.0).round() as i32;
@@ -191,12 +198,18 @@ impl TextComposer {
             style.gradation =
                 Gradation::from_script(i64::from(glyph.style.gradation)).unwrap_or(Gradation::Direction { octant: 1 });
             let blended = style.draw_mode == DrawMode::Blend;
+            let mask = renderer
+                .render_glyph_mask(ch, &style)
+                .ok()
+                .flatten()
+                .map(|(coverage, tint)| GlyphMask { coverage, tint });
             match renderer.render_glyph(ch, &style, StylePolicy::Reference) {
                 Ok(image) => out.push(GlyphPlacement {
                     x: glyph.x as i32 + image.left,
                     y: glyph.y as i32 + ascent + image.top,
                     image: std::sync::Arc::clone(&image),
                     blend: blended,
+                    mask,
                 }),
                 Err(diag) if Self::is_skippable_glyph_error(&diag.detail) => missing += 1,
                 Err(diag) => return Err(diag.detail.clone()),

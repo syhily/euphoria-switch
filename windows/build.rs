@@ -13,10 +13,8 @@ fn main() {
     let root = manifest.parent().expect("repo root").to_path_buf();
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
 
-    let fonts = [("MISANS_Z", root.join("localization/fonts/MiSans.ttf"))];
-    for (_, path) in &fonts {
-        println!("cargo:rerun-if-changed={}", path.display());
-    }
+    let misans = root.join("localization/fonts/MiSans.ttf");
+    println!("cargo:rerun-if-changed={}", misans.display());
     let sheet_fonts = [
         root.join("localization/fonts/OPPOSans.ttf"),
         root.join("localization/fonts/OPPOSerif.ttf"),
@@ -58,7 +56,8 @@ fn main() {
         println!("cargo:rerun-if-changed={}", prebuilt_yusub.display());
     }
 
-    let glyph_sheet = root.join("target/windows-build/glyph-sheet.yugs.z");
+    let glyph_sheet = root.join("target/windows-build/glyph-sheet.yugs");
+    let misans_subset = root.join("target/windows-build/misans-subset.ttf");
     println!("cargo:rerun-if-env-changed=EUPHORIA_WINDOWS_GLYPH_SHEET");
     println!("cargo:rerun-if-env-changed=EUPHORIA_WINDOWS_GLYPH_SHEET_STYLES");
     if root.join("game/pac/bn.ypf").is_file()
@@ -70,9 +69,12 @@ fn main() {
             &tool_target,
             &glyph_sheet,
             &sheet_fonts,
+            Some((misans.clone(), misans_subset.clone())),
             std::env::var_os("EUPHORIA_WINDOWS_GLYPH_SHEET_STYLES"),
         );
     }
+    let embedded_misans = if misans_subset.is_file() { misans_subset } else { misans };
+    let fonts = [("MISANS_Z", embedded_misans)];
     if glyph_sheet.is_file() {
         println!("cargo:rerun-if-changed={}", glyph_sheet.display());
     }
@@ -100,11 +102,11 @@ fn main() {
     }
     if glyph_sheet.is_file() {
         codegen.push_str(&format!(
-            "pub static GLYPH_SHEET_Z: &[u8] = include_bytes!({});\n",
+            "pub static GLYPH_SHEET: &[u8] = include_bytes!({});\n",
             rust_string_literal(&glyph_sheet)
         ));
     } else {
-        codegen.push_str("pub static GLYPH_SHEET_Z: &[u8] = &[];\n");
+        codegen.push_str("pub static GLYPH_SHEET: &[u8] = &[];\n");
     }
     for (sym, rel) in [
         ("POINTER_NORMAL_Z", "localization/assets/pointers/pointer.png"),
@@ -317,7 +319,14 @@ fn build_av_link_stubs() {
     }
 }
 
-fn run_glyph_sheet(root: &Path, tool_target: &Path, out: &Path, fonts: &[PathBuf], styles: Option<std::ffi::OsString>) {
+fn run_glyph_sheet(
+    root: &Path,
+    tool_target: &Path,
+    out: &Path,
+    fonts: &[PathBuf],
+    subset: Option<(PathBuf, PathBuf)>,
+    styles: Option<std::ffi::OsString>,
+) {
     let mut command = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
     command
         .current_dir(root)
@@ -342,9 +351,11 @@ fn run_glyph_sheet(root: &Path, tool_target: &Path, out: &Path, fonts: &[PathBuf
     if let Some(styles) = styles {
         command.arg("--styles").arg(styles);
     }
+    command.arg("--subtitles").arg(root.join("localization/subtitles"));
+    if let Some((source, out)) = subset {
+        command.arg("--subset-source").arg(source).arg("--subset-font").arg(out);
+    }
     command
-        .arg("--subtitles")
-        .arg(root.join("localization/subtitles"))
         .arg("--watch")
         .arg(root.join("game"))
         .arg("--watch")

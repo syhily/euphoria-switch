@@ -37,7 +37,11 @@ impl TextComposer {
             Ok(source) => {
                 let summary = font_source_summary(&source, 0);
                 log::info!(target: "yu-font", "{}", summary);
-                let mut renderer = FontRenderer::new(source, CacheLimits::default());
+                let limits = CacheLimits {
+                    max_entries: 4096,
+                    max_pixels: u64::from(self.tuning.glyph_cache_mp) * 1024 * 1024,
+                };
+                let mut renderer = FontRenderer::new(source, limits);
                 renderer.set_trace(false);
                 renderer.set_fallback(self.tuning.font_fallback);
                 self.renderer = Some(renderer);

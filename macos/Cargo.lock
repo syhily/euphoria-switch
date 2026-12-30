@@ -1745,6 +1745,7 @@ name = "yu-font"
 version = "2.2.0"
 dependencies = [
  "encoding_rs",
+ "flate2",
  "fontdb",
  "freetype-rs",
  "log",

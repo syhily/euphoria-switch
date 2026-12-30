@@ -56,6 +56,15 @@ impl TextComposer {
         if self.host_font_bytes.is_empty() {
             return;
         }
+        if self.glyph_sheet.is_some() {
+            self.prefetch = None;
+            self.prefetch_fonts = self.host_font_bytes.clone();
+            self.queued.clear();
+            if let Some(renderer) = self.renderer.as_mut() {
+                renderer.set_store(None);
+            }
+            return;
+        }
         let unchanged = self
             .prefetch_fonts
             .iter()

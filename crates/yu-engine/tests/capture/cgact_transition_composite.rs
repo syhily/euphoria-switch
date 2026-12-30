@@ -38,6 +38,7 @@ pub(super) fn cgact_transition_composite_state(set: i64, anchored: bool, source:
                 x: draw.x as i32,
                 y: draw.y as i32,
                 blend: false,
+                mask: None,
                 image: Arc::new(yu_font::GlyphImage {
                     width: 1,
                     height: 1,

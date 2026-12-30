@@ -52,6 +52,10 @@ pub(super) const TEXT_GPU_BUDGET_BYTES: usize = 128 * 1024 * 1024;
 pub(super) const TEXT_GPU_MAX_ENTRIES: usize = 32;
 const GLYPH_VERTEX_BYTES: usize = 6 * 20;
 
+fn tint_rgb(tint: yu_font::Rgb) -> [u8; 3] {
+    [tint.r, tint.g, tint.b]
+}
+
 impl TextGpuRenderer {
     pub(crate) fn new() -> Self {
         Self {
@@ -81,6 +85,10 @@ impl TextGpuRenderer {
     pub(crate) fn clear(&mut self) {
         self.cache.clear();
         self.atlas = GlyphAtlas::new();
+    }
+
+    pub(crate) fn mask_pages(&self) -> (usize, usize) {
+        self.atlas.mask_pages()
     }
 
     pub(crate) fn live_texture_ids(&self, out: &mut std::collections::BTreeSet<u64>) {
@@ -155,8 +163,22 @@ impl TextGpuRenderer {
         let page = atlas::ATLAS_PAGE as f32;
         let mut glyph_keys = GlyphKeyCache::with_capacity(placements.len());
         for placement in placements {
-            let key = glyph_keys.key_for(&placement.image);
-            let glyph = self.atlas.ensure(ctx, key, &placement.image)?;
+            let mask = placement.mask.as_ref().map(|mask| {
+                (
+                    glyph_keys.mask_key_for(&mask.coverage),
+                    mask.coverage.as_ref(),
+                    mask.tint,
+                )
+            });
+            let glyph = match mask {
+                Some((key, coverage, tint)) => {
+                    pipelines.ensure_tint_bind_group(ctx, tint_rgb(tint))?;
+                    self.atlas.ensure_mask(ctx, key, coverage)?
+                }
+                None => self
+                    .atlas
+                    .ensure(ctx, glyph_keys.key_for(&placement.image), &placement.image)?,
+            };
             pipelines.ensure_bind_group(ctx, glyph.page_id, &glyph.view, FilterKind::Point)?;
             push_quad_uv(
                 vertices,
@@ -183,7 +205,13 @@ impl TextGpuRenderer {
                 alpha: 1.0,
                 texture_id: glyph.page_id,
                 filter: FilterKind::Point,
-                kind: DrawKind::Glyph { over: placement.blend },
+                kind: match placement.mask.as_ref() {
+                    Some(mask) => DrawKind::GlyphMask {
+                        over: placement.blend,
+                        tint: tint_rgb(mask.tint),
+                    },
+                    None => DrawKind::Glyph { over: placement.blend },
+                },
                 exact: None,
                 sig: None,
             });

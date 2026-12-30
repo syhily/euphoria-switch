@@ -11,6 +11,7 @@ yu-diag = { path = "../yu-diag" }
 freetype-rs = "0.38"
 fontdb = { version = "0.24", default-features = false, features = ["std", "fs"] }
 encoding_rs.workspace = true
+flate2.workspace = true
 ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
 
 

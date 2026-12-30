@@ -1,5 +1,10 @@
 use std::collections::BTreeMap;
+use std::collections::HashMap;
+use std::io::Read;
+use std::io::Write;
 use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::PoisonError;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 
@@ -18,55 +23,18 @@ use crate::style::Italic;
 const MAGIC: &[u8; 4] = b"YUGS";
 const MAX_SIZE: u16 = 0x100;
 const FAMILY_BYTES: usize = 6;
+const BLOCK_ENTRY_BYTES: usize = 12;
 const GROUP_BYTES: usize = 11;
-const GLYPH_BYTES: usize = 16;
+const GLYPH_ENTRY_BYTES: usize = 24;
+const BLOCK_TARGET_BYTES: usize = 64 * 1024;
+const MAX_BLOCK_RAW_BYTES: usize = BLOCK_TARGET_BYTES + MAX_SIZE as usize * MAX_SIZE as usize;
+const DEFAULT_BLOCK_BUDGET_BYTES: usize = 6 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SheetStyle {
     pub sx: u16,
     pub sy: u16,
     pub bold: bool,
-}
-
-#[derive(Clone)]
-pub struct SheetBytes(Arc<dyn AsRef<[u8]> + Send + Sync>);
-
-impl SheetBytes {
-    pub fn new(bytes: impl AsRef<[u8]> + Send + Sync + 'static) -> Self {
-        Self(Arc::new(bytes))
-    }
-
-    #[must_use]
-    pub fn as_slice(&self) -> &[u8] {
-        self.0.as_ref().as_ref()
-    }
-}
-
-impl std::fmt::Debug for SheetBytes {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SheetBytes")
-            .field("len", &self.as_slice().len())
-            .finish()
-    }
-}
-
-impl From<Vec<u8>> for SheetBytes {
-    fn from(bytes: Vec<u8>) -> Self {
-        Self::new(bytes)
-    }
-}
-
-impl From<Arc<Vec<u8>>> for SheetBytes {
-    fn from(bytes: Arc<Vec<u8>>) -> Self {
-        Self(bytes)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SheetFamily {
-    pub name: String,
-    pub units_per_em: u16,
-    pub ascender: i16,
 }
 
 impl SheetStyle {
@@ -102,6 +70,47 @@ impl std::str::FromStr for SheetStyle {
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         Self::parse(text).ok_or_else(|| format!("bad glyph style {text:?}: expected SIZE, SIZExSIZE or SIZExSIZEb"))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SheetFamily {
+    pub name: String,
+    pub units_per_em: u16,
+    pub ascender: i16,
+}
+
+#[derive(Clone)]
+pub struct SheetBytes(Arc<dyn AsRef<[u8]> + Send + Sync>);
+
+impl SheetBytes {
+    pub fn new(bytes: impl AsRef<[u8]> + Send + Sync + 'static) -> Self {
+        Self(Arc::new(bytes))
+    }
+
+    #[must_use]
+    pub fn as_slice(&self) -> &[u8] {
+        self.0.as_ref().as_ref()
+    }
+}
+
+impl std::fmt::Debug for SheetBytes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SheetBytes")
+            .field("len", &self.as_slice().len())
+            .finish()
+    }
+}
+
+impl From<Vec<u8>> for SheetBytes {
+    fn from(bytes: Vec<u8>) -> Self {
+        Self::new(bytes)
+    }
+}
+
+impl From<Arc<Vec<u8>>> for SheetBytes {
+    fn from(bytes: Arc<Vec<u8>>) -> Self {
+        Self(bytes)
     }
 }
 
@@ -172,6 +181,17 @@ impl GlyphSheetBuilder {
     }
 
     pub fn finish(self) -> GlyphSheet {
+        let mut blocks = BlockWriter::default();
+        let mut placed: Vec<Vec<(char, (u32, u32))>> = Vec::with_capacity(self.groups.len());
+        for group in &self.groups {
+            let mut entries = Vec::with_capacity(group.glyphs.len());
+            for (ch, bitmap) in &group.glyphs {
+                entries.push((*ch, blocks.push(&bitmap.coverage)));
+            }
+            placed.push(entries);
+        }
+        blocks.flush();
+
         let mut out = Vec::new();
         out.extend_from_slice(MAGIC);
         out.extend_from_slice(&(self.families.len() as u32).to_le_bytes());
@@ -180,20 +200,74 @@ impl GlyphSheetBuilder {
             out.extend_from_slice(&family.units_per_em.to_le_bytes());
             out.extend_from_slice(&family.ascender.to_le_bytes());
         }
+        out.extend_from_slice(&(blocks.table.len() as u32).to_le_bytes());
+        for entry in &blocks.table {
+            out.extend_from_slice(&entry.raw_len.to_le_bytes());
+            out.extend_from_slice(&entry.offset.to_le_bytes());
+            out.extend_from_slice(&entry.comp_len.to_le_bytes());
+        }
         out.extend_from_slice(&(self.groups.len() as u32).to_le_bytes());
-        for group in &self.groups {
+        for (group, entries) in self.groups.iter().zip(&placed) {
             write_str(&mut out, &group.family);
             out.extend_from_slice(&group.style.sx.to_le_bytes());
             out.extend_from_slice(&group.style.sy.to_le_bytes());
             out.push(u8::from(group.style.bold));
-            out.extend_from_slice(&(group.glyphs.len() as u32).to_le_bytes());
-            for (ch, bitmap) in &group.glyphs {
+            out.extend_from_slice(&(entries.len() as u32).to_le_bytes());
+            for ((ch, bitmap), (_, (block, offset))) in group.glyphs.iter().zip(entries) {
                 out.extend_from_slice(&(*ch as u32).to_le_bytes());
-                write_bitmap(&mut out, bitmap);
+                out.extend_from_slice(&u16::try_from(bitmap.width).unwrap_or(u16::MAX).to_le_bytes());
+                out.extend_from_slice(&u16::try_from(bitmap.height).unwrap_or(u16::MAX).to_le_bytes());
+                out.extend_from_slice(&(bitmap.bearing_x as i16).to_le_bytes());
+                out.extend_from_slice(&(bitmap.bearing_y as i16).to_le_bytes());
+                out.extend_from_slice(&bitmap.advance.to_le_bytes());
+                out.extend_from_slice(&block.to_le_bytes());
+                out.extend_from_slice(&offset.to_le_bytes());
             }
         }
+        out.extend_from_slice(&blocks.payload);
         GlyphSheet::parse(SheetBytes::new(out)).expect("freshly built glyph sheet")
     }
+}
+
+#[derive(Default)]
+struct BlockWriter {
+    table: Vec<BlockEntry>,
+    payload: Vec<u8>,
+    current: Vec<u8>,
+}
+
+impl BlockWriter {
+    fn push(&mut self, coverage: &[u8]) -> (u32, u32) {
+        if !self.current.is_empty() && self.current.len() + coverage.len() > BLOCK_TARGET_BYTES {
+            self.flush();
+        }
+        let placed = (self.table.len() as u32, self.current.len() as u32);
+        self.current.extend_from_slice(coverage);
+        placed
+    }
+
+    fn flush(&mut self) {
+        if self.current.is_empty() {
+            return;
+        }
+        let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+        encoder.write_all(&self.current).expect("compress glyph block");
+        let compressed = encoder.finish().expect("finish glyph block");
+        self.table.push(BlockEntry {
+            raw_len: self.current.len() as u32,
+            offset: self.payload.len() as u32,
+            comp_len: compressed.len() as u32,
+        });
+        self.payload.extend_from_slice(&compressed);
+        self.current.clear();
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct BlockEntry {
+    raw_len: u32,
+    offset: u32,
+    comp_len: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -204,21 +278,8 @@ struct SheetGlyph {
     bearing_x: i32,
     bearing_y: i32,
     advance: i32,
+    block: u32,
     offset: u32,
-}
-
-impl SheetGlyph {
-    fn bitmap(&self, bytes: &[u8]) -> GlyphBitmap {
-        let len = self.width as usize * self.height as usize;
-        GlyphBitmap {
-            width: self.width,
-            height: self.height,
-            bearing_x: self.bearing_x,
-            bearing_y: self.bearing_y,
-            advance: self.advance,
-            coverage: bytes[self.offset as usize..][..len].to_vec(),
-        }
-    }
 }
 
 struct SheetGroup {
@@ -236,10 +297,27 @@ impl SheetGroup {
     }
 }
 
+struct CachedBlock {
+    data: Arc<[u8]>,
+    last_use: u64,
+}
+
+#[derive(Default)]
+struct BlockCache {
+    entries: HashMap<u32, CachedBlock>,
+    bytes: usize,
+    budget: usize,
+    clock: u64,
+    decompressions: u64,
+}
+
 pub struct GlyphSheet {
     bytes: SheetBytes,
     families: Vec<SheetFamily>,
+    blocks: Vec<BlockEntry>,
+    payload_start: usize,
     groups: Vec<SheetGroup>,
+    cache: Mutex<BlockCache>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -248,27 +326,49 @@ pub struct SheetSummary {
     pub groups: usize,
     pub glyphs: usize,
     pub byte_len: usize,
+    pub index_bytes: usize,
+    pub blocks: usize,
     pub styles: Vec<SheetStyle>,
 }
 
 struct SheetIndex {
     families: Vec<SheetFamily>,
+    blocks: Vec<BlockEntry>,
+    payload_start: usize,
     groups: Vec<SheetGroup>,
 }
 
 impl GlyphSheet {
     pub fn parse(bytes: SheetBytes) -> Result<Self, Diag> {
+        Self::with_block_budget(bytes, DEFAULT_BLOCK_BUDGET_BYTES)
+    }
+
+    pub fn with_block_budget(bytes: SheetBytes, budget_bytes: usize) -> Result<Self, Diag> {
         let index = Self::index(bytes.as_slice())?;
+        let cache = BlockCache {
+            budget: budget_bytes,
+            ..BlockCache::default()
+        };
         Ok(Self {
             bytes,
             families: index.families,
+            blocks: index.blocks,
+            payload_start: index.payload_start,
             groups: index.groups,
+            cache: Mutex::new(cache),
         })
     }
 
     pub fn peek(bytes: &[u8]) -> Result<SheetSummary, Diag> {
         let index = Self::index(bytes)?;
         Ok(summarize(&index, bytes.len()))
+    }
+
+    pub fn set_block_budget(&mut self, budget_bytes: usize) {
+        self.cache
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .set_budget(budget_bytes);
     }
 
     fn index(bytes: &[u8]) -> Result<SheetIndex, Diag> {
@@ -288,6 +388,19 @@ impl GlyphSheet {
                 ascender,
             });
         }
+        let block_count = reader.u32()?;
+        let mut blocks = Vec::with_capacity(capped(block_count, reader.remaining() / BLOCK_ENTRY_BYTES));
+        for _ in 0..block_count {
+            let entry = BlockEntry {
+                raw_len: reader.u32()?,
+                offset: reader.u32()?,
+                comp_len: reader.u32()?,
+            };
+            if entry.raw_len as usize > MAX_BLOCK_RAW_BYTES {
+                return Err(bad("glyph sheet block size"));
+            }
+            blocks.push(entry);
+        }
         let group_count = reader.u32()?;
         let mut groups = Vec::with_capacity(capped(group_count, reader.remaining() / GROUP_BYTES));
         for _ in 0..group_count {
@@ -298,20 +411,32 @@ impl GlyphSheet {
                 bold: reader.u8()? != 0,
             };
             let glyph_count = reader.u32()?;
-            let mut glyphs = Vec::with_capacity(capped(glyph_count, reader.remaining() / GLYPH_BYTES));
+            let mut glyphs = Vec::with_capacity(capped(glyph_count, reader.remaining() / GLYPH_ENTRY_BYTES));
             for _ in 0..glyph_count {
                 let ch = char::from_u32(reader.u32()?).ok_or_else(|| bad("glyph sheet code point"))?;
                 let width = u32::from(reader.u16()?);
                 let height = u32::from(reader.u16()?);
-                let metrics = read_bitmap(&mut reader, width, height)?;
+                let bearing_x = i32::from(reader.i16()?);
+                let bearing_y = i32::from(reader.i16()?);
+                let advance = reader.i32()?;
+                let block = reader.u32()?;
+                let offset = reader.u32()?;
+                let entry = *blocks
+                    .get(block as usize)
+                    .ok_or_else(|| bad("glyph sheet block reference"))?;
+                let end = offset as usize + width as usize * height as usize;
+                if end > entry.raw_len as usize || end < offset as usize {
+                    return Err(bad("glyph sheet coverage range"));
+                }
                 glyphs.push(SheetGlyph {
                     ch,
                     width,
                     height,
-                    bearing_x: metrics.0,
-                    bearing_y: metrics.1,
-                    advance: metrics.2,
-                    offset: metrics.3,
+                    bearing_x,
+                    bearing_y,
+                    advance,
+                    block,
+                    offset,
                 });
             }
             if glyphs.windows(2).any(|pair| pair[0].ch >= pair[1].ch) {
@@ -319,10 +444,51 @@ impl GlyphSheet {
             }
             groups.push(SheetGroup { family, style, glyphs });
         }
-        if reader.pos != bytes.len() {
-            return Err(bad("glyph sheet trailing bytes"));
+        let payload_start = reader.pos;
+        let payload_len = bytes.len() - payload_start;
+        for entry in &blocks {
+            let end = entry.offset as usize + entry.comp_len as usize;
+            if end > payload_len {
+                return Err(bad("glyph sheet block range"));
+            }
         }
-        Ok(SheetIndex { families, groups })
+        Ok(SheetIndex {
+            families,
+            blocks,
+            payload_start,
+            groups,
+        })
+    }
+
+    fn block(&self, index: u32) -> Option<Arc<[u8]>> {
+        let entry = *self.blocks.get(index as usize)?;
+        let bytes = self.bytes.as_slice();
+        let start = self.payload_start + entry.offset as usize;
+        let compressed = bytes.get(start..start + entry.comp_len as usize)?;
+        let mut cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
+        cache.clock += 1;
+        let clock = cache.clock;
+        if let Some(hit) = cache.entries.get_mut(&index) {
+            hit.last_use = clock;
+            return Some(Arc::clone(&hit.data));
+        }
+        let mut raw = Vec::with_capacity(entry.raw_len as usize);
+        flate2::read::ZlibDecoder::new(compressed).read_to_end(&mut raw).ok()?;
+        if raw.len() != entry.raw_len as usize {
+            return None;
+        }
+        cache.decompressions += 1;
+        let data: Arc<[u8]> = raw.into();
+        cache.bytes += data.len();
+        cache.entries.insert(
+            index,
+            CachedBlock {
+                data: Arc::clone(&data),
+                last_use: clock,
+            },
+        );
+        cache.evict();
+        Some(data)
     }
 
     #[must_use]
@@ -340,9 +506,8 @@ impl GlyphSheet {
         self.groups.iter().map(|group| group.glyphs.len()).sum()
     }
 
-    #[must_use]
     pub fn byte_len(&self) -> usize {
-        self.bytes().len()
+        self.bytes.as_slice().len()
     }
 
     #[must_use]
@@ -354,21 +519,44 @@ impl GlyphSheet {
     }
 
     #[must_use]
+    pub fn block_cache_bytes(&self) -> usize {
+        self.cache.lock().unwrap_or_else(PoisonError::into_inner).bytes
+    }
+
+    #[must_use]
+    pub fn block_decompressions(&self) -> u64 {
+        self.cache.lock().unwrap_or_else(PoisonError::into_inner).decompressions
+    }
+
+    #[must_use]
     pub fn lookup(&self, family: &str, style: SheetStyle, ch: char) -> Option<GlyphBitmap> {
-        self.group(family, style)?
-            .find(ch)
-            .map(|glyph| glyph.bitmap(self.bytes()))
+        let glyph = self.group(family, style)?.find(ch)?;
+        let block = self.block(glyph.block)?;
+        let len = glyph.width as usize * glyph.height as usize;
+        Some(GlyphBitmap {
+            width: glyph.width,
+            height: glyph.height,
+            bearing_x: glyph.bearing_x,
+            bearing_y: glyph.bearing_y,
+            advance: glyph.advance,
+            coverage: block[glyph.offset as usize..][..len].to_vec(),
+        })
     }
 
     #[must_use]
     pub fn lookup_any_family(&self, family: &str, style: SheetStyle, ch: char) -> Option<(&str, GlyphBitmap)> {
         let group = self.resolve(family, style, ch)?;
-        let glyph = group.find(ch)?;
-        Some((group.family.as_str(), glyph.bitmap(self.bytes())))
+        let bitmap = self.lookup(&group.family, style, ch)?;
+        Some((group.family.as_str(), bitmap))
+    }
+
+    #[must_use]
+    pub fn contains(&self, family: &str, style: SheetStyle, ch: char) -> bool {
+        self.resolve(family, style, ch).is_some()
     }
 
     pub(crate) fn covers(&self, family: &str, style: SheetStyle, ch: char) -> bool {
-        self.resolve(family, style, ch).is_some()
+        self.contains(family, style, ch)
     }
 
     fn group(&self, family: &str, style: SheetStyle) -> Option<&SheetGroup> {
@@ -385,18 +573,28 @@ impl GlyphSheet {
             .or_else(|| styled().find(has_glyph))
     }
 
-    fn bytes(&self) -> &[u8] {
-        self.bytes.as_slice()
-    }
-
     #[must_use]
     pub fn to_bytes(&self) -> &[u8] {
-        self.bytes()
+        self.bytes.as_slice()
     }
 }
 
-fn capped(count: u32, budget: usize) -> usize {
-    (count as usize).min(budget)
+impl BlockCache {
+    fn set_budget(&mut self, budget: usize) {
+        self.budget = budget;
+        self.evict();
+    }
+
+    fn evict(&mut self) {
+        while self.bytes > self.budget && self.entries.len() > 1 {
+            let Some((&victim, _)) = self.entries.iter().min_by_key(|(_, block)| block.last_use) else {
+                break;
+            };
+            if let Some(removed) = self.entries.remove(&victim) {
+                self.bytes = self.bytes.saturating_sub(removed.data.len());
+            }
+        }
+    }
 }
 
 fn summarize(index: &SheetIndex, byte_len: usize) -> SheetSummary {
@@ -408,6 +606,8 @@ fn summarize(index: &SheetIndex, byte_len: usize) -> SheetSummary {
         groups: index.groups.len(),
         glyphs: index.groups.iter().map(|group| group.glyphs.len()).sum(),
         byte_len,
+        index_bytes: index.payload_start,
+        blocks: index.blocks.len(),
         styles,
     }
 }
@@ -455,27 +655,13 @@ fn bad(detail: &str) -> Diag {
     Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail(detail)
 }
 
+fn capped(count: u32, budget: usize) -> usize {
+    (count as usize).min(budget)
+}
+
 fn write_str(out: &mut Vec<u8>, value: &str) {
     out.extend_from_slice(&(value.len() as u16).to_le_bytes());
     out.extend_from_slice(value.as_bytes());
-}
-
-fn write_bitmap(out: &mut Vec<u8>, bitmap: &GlyphBitmap) {
-    out.extend_from_slice(&u16::try_from(bitmap.width).unwrap_or(u16::MAX).to_le_bytes());
-    out.extend_from_slice(&u16::try_from(bitmap.height).unwrap_or(u16::MAX).to_le_bytes());
-    out.extend_from_slice(&(bitmap.bearing_x as i16).to_le_bytes());
-    out.extend_from_slice(&(bitmap.bearing_y as i16).to_le_bytes());
-    out.extend_from_slice(&bitmap.advance.to_le_bytes());
-    out.extend_from_slice(&bitmap.coverage);
-}
-
-fn read_bitmap(reader: &mut Reader<'_>, width: u32, height: u32) -> Result<(i32, i32, i32, u32), Diag> {
-    let bearing_x = i32::from(reader.i16()?);
-    let bearing_y = i32::from(reader.i16()?);
-    let advance = reader.i32()?;
-    let offset = u32::try_from(reader.pos).map_err(|_| bad("glyph sheet length"))?;
-    reader.take(width as usize * height as usize)?;
-    Ok((bearing_x, bearing_y, advance, offset))
 }
 
 struct Reader<'a> {
@@ -528,8 +714,6 @@ impl Reader<'_> {
 }
 
 pub fn record_sheet_miss(family: &str, style: SheetStyle, ch: char) {
-    use std::io::Write;
-    use std::sync::Mutex;
     use std::sync::OnceLock;
 
     GLOBAL_MISSES.fetch_add(1, Ordering::Relaxed);

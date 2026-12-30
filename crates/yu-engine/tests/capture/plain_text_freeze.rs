@@ -34,6 +34,7 @@ pub(super) fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>
             x: draw.x as i32,
             y: draw.y as i32,
             blend: false,
+            mask: None,
             image: Arc::new(yu_font::GlyphImage {
                 width: 2,
                 height: 2,

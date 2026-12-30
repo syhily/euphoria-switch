@@ -25,7 +25,8 @@ use crate::compile::open_game_source;
 use crate::compile::read_table_file;
 use crate::compile::walk_files;
 
-pub const DEFAULT_STYLES: &str = "26x27b,26x27,24b,24,20b,20";
+pub const DEFAULT_STYLES: &str = "26x27b";
+pub const PYFTSUBSET: &str = "pyftsubset";
 pub const BASE_CHARSET: &str = concat!(
     " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
     "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿",
@@ -48,6 +49,8 @@ pub struct GlyphSheetReport {
     pub script_styles: Vec<SheetStyle>,
     pub missing_fonts: Vec<String>,
     pub raw_bytes: usize,
+    pub index_bytes: usize,
+    pub blocks: usize,
 }
 
 pub struct GlyphSheetRequest<'a> {
@@ -98,14 +101,23 @@ pub fn script_font_styles(game: &Path) -> Result<Vec<SheetStyle>, String> {
         .map_err(|d| d.to_string())
 }
 
-pub fn build_glyph_sheet(request: GlyphSheetRequest<'_>) -> Result<(GlyphSheet, GlyphSheetReport), String> {
-    let source = open_game_source(request.game)?;
+pub struct Corpus {
+    pub chars: BTreeSet<char>,
+    pub script_styles: BTreeSet<SheetStyle>,
+}
+
+pub fn collect_corpus(
+    game: &Path,
+    translate_dir: Option<&Path>,
+    subtitles_dir: Option<&Path>,
+) -> Result<Corpus, String> {
+    let source = open_game_source(game)?;
     let mut chars = BTreeSet::new();
     for ch in BASE_CHARSET.chars() {
         chars.insert(ch);
     }
     let script_bytes = collect_script_bytes(source.as_ref()).map_err(|d| d.to_string())?;
-    let loaded = match request.translate_dir {
+    let loaded = match translate_dir {
         Some(translate_dir) => Some(
             compile_dir(translate_dir, source.as_ref(), SCRIPT_KEY, false)
                 .map_err(|e| format!("compile translation {}: {e}", translate_dir.display()))?,
@@ -128,10 +140,94 @@ pub fn build_glyph_sheet(request: GlyphSheetRequest<'_>) -> Result<(GlyphSheet, 
             chars.insert(ch);
         }
     }
-    if let Some(dir) = request.subtitles_dir {
+    if let Some(dir) = subtitles_dir {
         collect_subtitle_chars(dir, &mut chars)?;
     }
     let script_styles = collect_font_styles(source.as_ref()).map_err(|d| d.to_string())?;
+    Ok(Corpus { chars, script_styles })
+}
+
+pub fn cp932_repertoire() -> BTreeSet<char> {
+    let mut chars = BTreeSet::new();
+    let mut feed = |bytes: &[u8]| {
+        let (decoded, invalid) = yu_format::codec::decode_lossy(bytes);
+        if invalid == 0
+            && let [ch] = decoded[..]
+        {
+            chars.insert(ch);
+        }
+    };
+    for lead in (0x81..0xa0).chain(0xe0..0xf0) {
+        for trail in (0x40..0x7f).chain(0x80..0xfd) {
+            feed(&[lead as u8, trail as u8]);
+        }
+    }
+    for byte in (0x20..0x7f).chain(0xa1..0xe0) {
+        feed(&[byte as u8]);
+    }
+    chars
+}
+
+pub fn subset_font(font: &Path, out: &Path, extra: impl IntoIterator<Item = char>) -> Result<usize, String> {
+    let mut chars = cp932_repertoire();
+    chars.extend(extra);
+    let ranges = unicode_ranges(&chars);
+    if let Some(parent) = out.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("create {}: {e}", parent.display()))?;
+    }
+    let tmp = out.with_extension("subsetting");
+    let unicodes = out.with_extension("unicodes");
+    std::fs::write(&unicodes, ranges).map_err(|e| format!("write {}: {e}", unicodes.display()))?;
+    let status = std::process::Command::new(PYFTSUBSET)
+        .arg(font)
+        .arg(format!("--unicodes-file={}", unicodes.display()))
+        .arg("--layout-features=*")
+        .arg("--drop-tables+=fvar,gvar,HVAR,MVAR,STAT,avar,cvar")
+        .arg(format!("--output-file={}", tmp.display()))
+        .status();
+    let written = match status {
+        Ok(status) if status.success() => std::fs::metadata(&tmp)
+            .map(|meta| meta.len() as usize)
+            .map_err(|e| format!("stat {}: {e}", tmp.display()))?,
+        Ok(status) => return Err(format!("{PYFTSUBSET} failed: {status}")),
+        Err(_) => {
+            eprintln!("yu-glyph-sheet: {PYFTSUBSET} not found; embedding the full font");
+            std::fs::copy(font, &tmp).map_err(|e| format!("copy {}: {e}", font.display()))? as usize
+        }
+    };
+    std::fs::rename(&tmp, out).map_err(|e| format!("rename {} -> {}: {e}", tmp.display(), out.display()))?;
+    let _ = std::fs::remove_file(&unicodes);
+    Ok(written)
+}
+
+fn unicode_ranges(chars: &BTreeSet<char>) -> String {
+    let points: Vec<u32> = chars.iter().map(|ch| *ch as u32).collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < points.len() {
+        let start = points[i];
+        let mut end = start;
+        while i + 1 < points.len() && points[i + 1] == end + 1 {
+            i += 1;
+            end = points[i];
+        }
+        if !out.is_empty() {
+            out.push(',');
+        }
+        if start == end {
+            out.push_str(&format!("U+{start:04X}"));
+        } else {
+            out.push_str(&format!("U+{start:04X}-{end:04X}"));
+        }
+        i += 1;
+    }
+    out
+}
+
+pub fn build_glyph_sheet(request: GlyphSheetRequest<'_>) -> Result<(GlyphSheet, GlyphSheetReport), String> {
+    let corpus = collect_corpus(request.game, request.translate_dir, request.subtitles_dir)?;
+    let chars = corpus.chars;
+    let script_styles = corpus.script_styles;
     let mut styles: BTreeSet<SheetStyle> = request.styles.iter().copied().collect();
     styles.extend(script_styles.iter().copied());
 
@@ -163,6 +259,9 @@ pub fn build_glyph_sheet(request: GlyphSheetRequest<'_>) -> Result<(GlyphSheet, 
         }
     }
     let sheet = builder.finish();
+    let summary = GlyphSheet::peek(sheet.to_bytes()).map_err(|d| format!("peek fresh sheet: {d:?}"))?;
+    report.index_bytes = summary.index_bytes;
+    report.blocks = summary.blocks;
     report.styles = seen_groups.into_iter().collect();
     report.script_styles = script_styles.into_iter().collect();
     report.raw_bytes = sheet.byte_len();
@@ -318,49 +417,15 @@ pub fn collect_font_styles(source: &dyn DataSource) -> Result<BTreeSet<SheetStyl
 
 pub fn read_sheet(path: &Path) -> Result<GlyphSheet, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
-    let raw = if is_compressed_sheet(path) {
-        decompress(&bytes)?
-    } else {
-        bytes
-    };
-    GlyphSheet::parse(SheetBytes::new(raw)).map_err(|d| format!("parse {}: {d:?}", path.display()))
-}
-
-pub fn is_compressed_sheet(path: &Path) -> bool {
-    path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("z"))
+    GlyphSheet::parse(SheetBytes::new(bytes)).map_err(|d| format!("parse {}: {d:?}", path.display()))
 }
 
 pub fn write_sheet(path: &Path, sheet: &GlyphSheet) -> Result<usize, String> {
-    use std::io::Write;
-
-    let raw = sheet.to_bytes();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("create {}: {e}", parent.display()))?;
     }
-    let bytes = if is_compressed_sheet(path) {
-        let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
-        encoder
-            .write_all(raw)
-            .map_err(|e| format!("compress {}: {e}", path.display()))?;
-        encoder
-            .finish()
-            .map_err(|e| format!("finish {}: {e}", path.display()))?
-    } else {
-        raw.to_vec()
-    };
     let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, &bytes).map_err(|e| format!("write {}: {e}", tmp.display()))?;
+    std::fs::write(&tmp, sheet.to_bytes()).map_err(|e| format!("write {}: {e}", tmp.display()))?;
     std::fs::rename(&tmp, path).map_err(|e| format!("rename {} -> {}: {e}", tmp.display(), path.display()))?;
-    Ok(bytes.len())
-}
-
-fn decompress(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    use std::io::Read;
-
-    let mut decoder = flate2::read::ZlibDecoder::new(bytes);
-    let mut out = Vec::new();
-    decoder
-        .read_to_end(&mut out)
-        .map_err(|e| format!("decompress glyph sheet: {e}"))?;
-    Ok(out)
+    Ok(sheet.byte_len())
 }

@@ -69,6 +69,7 @@ pub(crate) enum DrawKind {
     Quad,
     GroupQuad,
     Glyph { over: bool },
+    GlyphMask { over: bool, tint: [u8; 3] },
     Aux { bind_index: u32, pipeline: AuxPipeline },
 }
 

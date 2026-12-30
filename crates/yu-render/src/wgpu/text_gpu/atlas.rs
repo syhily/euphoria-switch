@@ -13,6 +13,7 @@ pub struct GlyphAtlasKey {
     width: u32,
     height: u32,
     pixels: u64,
+    mask: bool,
 }
 
 impl GlyphAtlasKey {
@@ -31,18 +32,34 @@ impl GlyphAtlasKey {
             width: image.width,
             height: image.height,
             pixels: hash,
+            mask: false,
+        }
+    }
+
+    fn of_mask(bitmap: &yu_font::GlyphBitmap) -> Self {
+        let mut hash = 0xcbf2_9ce4_8422_2325u64;
+        fnv_mix(&mut hash, u64::from(bitmap.width));
+        fnv_mix(&mut hash, u64::from(bitmap.height));
+        crate::wgpu::plan::fnv_bytes(&mut hash, &bitmap.coverage);
+        Self {
+            width: bitmap.width,
+            height: bitmap.height,
+            pixels: hash,
+            mask: true,
         }
     }
 }
 
 pub struct GlyphKeyCache {
     pub by_ptr: HashMap<usize, GlyphAtlasKey>,
+    mask_by_ptr: HashMap<usize, GlyphAtlasKey>,
 }
 
 impl GlyphKeyCache {
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             by_ptr: HashMap::with_capacity(capacity),
+            mask_by_ptr: HashMap::with_capacity(capacity),
         }
     }
 
@@ -53,6 +70,16 @@ impl GlyphKeyCache {
         }
         let key = GlyphAtlasKey::of(image);
         self.by_ptr.insert(ptr, key);
+        key
+    }
+
+    pub fn mask_key_for(&mut self, bitmap: &Arc<yu_font::GlyphBitmap>) -> GlyphAtlasKey {
+        let ptr = Arc::as_ptr(bitmap) as usize;
+        if let Some(key) = self.mask_by_ptr.get(&ptr) {
+            return *key;
+        }
+        let key = GlyphAtlasKey::of_mask(bitmap);
+        self.mask_by_ptr.insert(ptr, key);
         key
     }
 }
@@ -68,6 +95,8 @@ pub(super) struct AtlasPage {
     pub id: u64,
     pub view: wgpu::TextureView,
     texture: wgpu::Texture,
+    format: wgpu::TextureFormat,
+    bytes: usize,
     x: u32,
     y: u32,
     row_h: u32,
@@ -124,8 +153,7 @@ impl GlyphAtlas {
             };
             self.evict_page(victim);
         }
-        let budget_pages = ATLAS_BUDGET_BYTES / atlas_page_bytes();
-        while self.pages.len() > budget_pages {
+        while self.page_bytes() > ATLAS_BUDGET_BYTES {
             let victim = self
                 .pages
                 .iter()
@@ -138,6 +166,15 @@ impl GlyphAtlas {
             };
             self.evict_page(victim);
         }
+    }
+
+    fn page_bytes(&self) -> usize {
+        self.pages.iter().map(|page| page.bytes).sum()
+    }
+
+    pub(super) fn mask_pages(&self) -> (usize, usize) {
+        let masks = self.pages.iter().filter(|page| page.bytes == mask_page_bytes()).count();
+        (masks, self.pages.len() - masks)
     }
 
     fn evict_page(&mut self, index: usize) {
@@ -173,7 +210,7 @@ impl GlyphAtlas {
         if width > ATLAS_PAGE || height > ATLAS_PAGE {
             return Err(code_diag("text.gpu.atlas_glyph_too_large"));
         }
-        let (page_index, x, y) = self.allocate(ctx, width, height)?;
+        let (page_index, x, y) = self.allocate(ctx, width, height, wgpu::TextureFormat::Rgba8Unorm)?;
         let page = &mut self.pages[page_index];
         ctx.queue.write_texture(
             wgpu::TexelCopyTextureInfo {
@@ -186,6 +223,58 @@ impl GlyphAtlas {
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(width * 4),
+                rows_per_image: Some(height),
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+        page.generation = self.generation;
+        let entry = AtlasEntry {
+            page: page_index,
+            x,
+            y,
+            width,
+            height,
+        };
+        self.entries.insert(key, entry);
+        Ok(self.glyph(&entry))
+    }
+
+    pub(super) fn ensure_mask(
+        &mut self,
+        ctx: &GpuContext,
+        key: GlyphAtlasKey,
+        bitmap: &yu_font::GlyphBitmap,
+    ) -> Result<AtlasGlyph, Diag> {
+        debug_assert!(key.mask, "mask keys come from mask_key_for");
+        debug_assert_eq!((key.width, key.height), (bitmap.width, bitmap.height));
+        if let Some(entry) = self.entries.get(&key) {
+            self.pages[entry.page].generation = self.generation;
+            return Ok(self.glyph(entry));
+        }
+        let (width, height) = (bitmap.width, bitmap.height);
+        if width == 0 || height == 0 {
+            return Err(code_diag("text.gpu.atlas_empty_glyph"));
+        }
+        if width > ATLAS_PAGE || height > ATLAS_PAGE {
+            return Err(code_diag("text.gpu.atlas_glyph_too_large"));
+        }
+        let (page_index, x, y) = self.allocate(ctx, width, height, wgpu::TextureFormat::R8Unorm)?;
+        let page = &mut self.pages[page_index];
+        ctx.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &page.texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d { x, y, z: 0 },
+                aspect: wgpu::TextureAspect::All,
+            },
+            &bitmap.coverage,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(width),
                 rows_per_image: Some(height),
             },
             wgpu::Extent3d {
@@ -222,8 +311,22 @@ impl GlyphAtlas {
         out.extend(self.pages.iter().map(|page| page.id));
     }
 
-    fn allocate(&mut self, ctx: &GpuContext, width: u32, height: u32) -> Result<(usize, u32, u32), Diag> {
+    fn allocate(
+        &mut self,
+        ctx: &GpuContext,
+        width: u32,
+        height: u32,
+        format: wgpu::TextureFormat,
+    ) -> Result<(usize, u32, u32), Diag> {
+        let page_bytes = if format == wgpu::TextureFormat::R8Unorm {
+            mask_page_bytes()
+        } else {
+            rgba_page_bytes()
+        };
         for (index, page) in self.pages.iter_mut().enumerate() {
+            if page.format != format {
+                continue;
+            }
             if page.x + width > ATLAS_PAGE {
                 page.y += page.row_h;
                 page.x = 0;
@@ -237,8 +340,7 @@ impl GlyphAtlas {
             page.row_h = page.row_h.max(height);
             return Ok((index, x, y));
         }
-        let budget_pages = ATLAS_BUDGET_BYTES / atlas_page_bytes();
-        if self.pages.len() >= budget_pages {
+        if self.page_bytes() + page_bytes > ATLAS_BUDGET_BYTES {
             let victim = self
                 .pages
                 .iter()
@@ -250,7 +352,7 @@ impl GlyphAtlas {
                 self.evict_page(victim);
             }
         }
-        if self.pages.len() >= budget_pages {
+        if self.page_bytes() + page_bytes > ATLAS_BUDGET_BYTES {
             return Err(code_diag("text.gpu.atlas_full"));
         }
         let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
@@ -264,7 +366,7 @@ impl GlyphAtlas {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
+            format,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
@@ -274,6 +376,8 @@ impl GlyphAtlas {
             id: crate::wgpu::textures::allocate_texture_id(),
             view,
             texture,
+            format,
+            bytes: page_bytes,
             x: width,
             y: 0,
             row_h: height,
@@ -283,6 +387,10 @@ impl GlyphAtlas {
     }
 }
 
-pub(super) fn atlas_page_bytes() -> usize {
+fn rgba_page_bytes() -> usize {
     (ATLAS_PAGE as usize) * (ATLAS_PAGE as usize) * 4
+}
+
+fn mask_page_bytes() -> usize {
+    (ATLAS_PAGE as usize) * (ATLAS_PAGE as usize)
 }

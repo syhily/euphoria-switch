@@ -203,3 +203,32 @@ fn gpu_glyph_atlas_matches_cpu_text_composition() {
         "a cached text layer keeps its GPU target"
     );
 }
+
+fn plain_draw(text: &str, x: i64, y: i64, color: u32) -> TextDraw {
+    let mut draw = draw(text, x, y, 1, color);
+    draw.style.color2 = Some(color);
+    draw
+}
+
+#[test]
+fn plain_text_glyphs_land_in_a_shared_r8_mask_atlas() {
+    if !crate::support::gpu_adapter_available() {
+        return;
+    }
+    let ctx = crate::support::test_gpu_context().unwrap();
+    let mut gpu = renderer(&ctx, true);
+    assert_eq!(gpu.text_atlas_pages(), (0, 0), "nothing is uploaded before a frame");
+    let mixed = frame(
+        7,
+        vec![
+            plain_draw("影付き", 10, 10, 0x0000_0000),
+            plain_draw("影付き", 11, 11, 0x00ff_ffff),
+            plain_draw("Hello", 10, 60, 0x00ff_3030),
+            draw("勾配", 100, 10, 1, 0x0000_0000),
+        ],
+    );
+    gpu.render_frame_streaming(&mixed).unwrap();
+    let (masks, rgba) = gpu.text_atlas_pages();
+    assert_eq!(masks, 1, "black, white and red tints share one R8 coverage page");
+    assert_eq!(rgba, 1, "the gradient glyph keeps a composed RGBA page");
+}

@@ -23,7 +23,8 @@ fn main() {
         root.join("localization/fonts/OPPOSerif.ttf"),
         root.join("localization/fonts/MiSans.ttf"),
     ];
-    let embedded_fonts = [root.join("localization/fonts/MiSans.ttf")];
+    let misans = root.join("localization/fonts/MiSans.ttf");
+    let misans_subset = root.join("target/macos-build/misans-subset.ttf");
     for path in &sheet_fonts {
         println!("cargo:rerun-if-changed={}", path.display());
     }
@@ -70,31 +71,17 @@ fn main() {
         root.join("localization/translate").display()
     );
 
-    let mut pack = Vec::new();
-    let mut push_z = |data: &[u8]| -> (usize, usize) {
-        let compressed = compress_bytes(data);
-        let range = (pack.len(), compressed.len());
-        pack.extend_from_slice(&compressed);
-        range
-    };
+    let mut pack = Pack::default();
 
-    let pointer_normal = push_z(&read(&root.join("localization/assets/pointers/pointer.png")));
-    let pointer_click = push_z(&read(&root.join("localization/assets/pointers/hand.png")));
+    let pointer_normal = pack.push_z(&read(&root.join("localization/assets/pointers/pointer.png")));
+    let pointer_click = pack.push_z(&read(&root.join("localization/assets/pointers/hand.png")));
     for rel in [
         "localization/assets/pointers/pointer.png",
         "localization/assets/pointers/hand.png",
     ] {
         println!("cargo:rerun-if-changed={}", root.join(rel).display());
     }
-    let fonts_z = [push_z(&read(&embedded_fonts[0]))];
-
-    let yusub_z = if yusub_src.is_file() {
-        format!("Some({:?})", push_z(&read(&yusub_src)))
-    } else {
-        "None".to_string()
-    };
-
-    let sheet = root.join("target/macos-build/glyph-sheet.yugs.z");
+    let sheet = root.join("target/macos-build/glyph-sheet.yugs");
     println!("cargo:rerun-if-env-changed=EUPHORIA_MACOS_GLYPH_SHEET");
     println!("cargo:rerun-if-env-changed=EUPHORIA_MACOS_GLYPH_SHEET_STYLES");
     if std::env::var_os("EUPHORIA_MACOS_GLYPH_SHEET").is_none_or(|value| value != "0")
@@ -105,14 +92,24 @@ fn main() {
             &tool_target,
             &sheet,
             &sheet_fonts,
+            Some((misans.clone(), misans_subset.clone())),
             std::env::var_os("EUPHORIA_MACOS_GLYPH_SHEET_STYLES"),
         );
     }
+    let embedded_fonts = [if misans_subset.is_file() { misans_subset } else { misans }];
+    let fonts_z = [pack.push_z(&read(&embedded_fonts[0]))];
+
+    let yusub_z = if yusub_src.is_file() {
+        format!("Some({:?})", pack.push_z(&read(&yusub_src)))
+    } else {
+        "None".to_string()
+    };
+
     if sheet.is_file() {
         println!("cargo:rerun-if-changed={}", sheet.display());
     }
-    let glyph_sheet_z = if sheet.is_file() {
-        format!("Some({:?})", push_z(&read(&sheet)))
+    let glyph_sheet = if sheet.is_file() {
+        format!("Some({:?})", pack.push_raw(&read(&sheet)))
     } else {
         "None".to_string()
     };
@@ -127,7 +124,7 @@ fn main() {
         if !rel.to_ascii_lowercase().ends_with(".png") || rel.starts_with("pointers/") {
             continue;
         }
-        asset_entries.push((rel.clone(), push_z(&read(path))));
+        asset_entries.push((rel.clone(), pack.push_z(&read(path))));
     }
 
     let subtitles_root = root.join("localization/subtitles");
@@ -140,11 +137,11 @@ fn main() {
         if !rel.to_ascii_lowercase().ends_with(".ass") {
             continue;
         }
-        subtitle_entries.push((rel.clone(), push_z(&read(path))));
+        subtitle_entries.push((rel.clone(), pack.push_z(&read(path))));
     }
 
     let pack_path = out_dir.join("localization_pack.bin");
-    fs::write(&pack_path, &pack).expect("write localization_pack.bin");
+    fs::write(&pack_path, &pack.bytes).expect("write localization_pack.bin");
 
     let mut codegen = String::new();
     codegen.push_str(&format!(
@@ -159,7 +156,7 @@ fn main() {
     ));
     codegen.push_str(&format!("pub static YUSUB_Z: Option<(usize, usize)> = {yusub_z};\n"));
     codegen.push_str(&format!(
-        "pub static GLYPH_SHEET_Z: Option<(usize, usize)> = {glyph_sheet_z};\n"
+        "pub static GLYPH_SHEET: Option<(usize, usize)> = {glyph_sheet};\n"
     ));
     codegen.push_str("pub static ASSETS: &[(&str, (usize, usize))] = &[\n");
     for (rel, range) in &asset_entries {
@@ -175,7 +172,7 @@ fn main() {
     let universal = std::env::var_os("EUPHORIA_MACOS_UNIVERSAL").is_some_and(|value| value == "1");
     let target_arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
     if !universal || target_arch == "aarch64" {
-        codegen.push_str(&format!("const PACK_LEN: usize = {};\n", pack.len()));
+        codegen.push_str(&format!("const PACK_LEN: usize = {};\n", pack.bytes.len()));
         codegen.push_str(
             "#[used]\n\
              #[unsafe(link_section = \"__DATA_CONST,__yulocal\")]\n\
@@ -224,7 +221,14 @@ fn compress_bytes(data: &[u8]) -> Vec<u8> {
     enc.finish().unwrap()
 }
 
-fn run_glyph_sheet(root: &Path, tool_target: &Path, out: &Path, fonts: &[PathBuf], styles: Option<std::ffi::OsString>) {
+fn run_glyph_sheet(
+    root: &Path,
+    tool_target: &Path,
+    out: &Path,
+    fonts: &[PathBuf],
+    subset: Option<(PathBuf, PathBuf)>,
+    styles: Option<std::ffi::OsString>,
+) {
     let mut command = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
     command
         .current_dir(root)
@@ -255,9 +259,11 @@ fn run_glyph_sheet(root: &Path, tool_target: &Path, out: &Path, fonts: &[PathBuf
     if let Some(styles) = styles {
         command.arg("--styles").arg(styles);
     }
+    command.arg("--subtitles").arg(root.join("localization/subtitles"));
+    if let Some((source, out)) = subset {
+        command.arg("--subset-source").arg(source).arg("--subset-font").arg(out);
+    }
     command
-        .arg("--subtitles")
-        .arg(root.join("localization/subtitles"))
         .arg("--watch")
         .arg(root.join("game"))
         .arg("--watch")
@@ -269,4 +275,24 @@ fn run_glyph_sheet(root: &Path, tool_target: &Path, out: &Path, fonts: &[PathBuf
     }
     let status = command.status().expect("run yu-glyph-sheet");
     assert!(status.success(), "yu-glyph-sheet failed: {status}");
+}
+
+#[derive(Default)]
+struct Pack {
+    bytes: Vec<u8>,
+}
+
+impl Pack {
+    fn push_z(&mut self, data: &[u8]) -> (usize, usize) {
+        let compressed = compress_bytes(data);
+        let range = (self.bytes.len(), compressed.len());
+        self.bytes.extend_from_slice(&compressed);
+        range
+    }
+
+    fn push_raw(&mut self, data: &[u8]) -> (usize, usize) {
+        let range = (self.bytes.len(), data.len());
+        self.bytes.extend_from_slice(data);
+        range
+    }
 }

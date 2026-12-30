@@ -12,6 +12,8 @@ use crate::GlyphKey;
 use crate::GradationScope;
 use crate::RasterParams;
 use crate::Rasterizer;
+use crate::Rgb;
+use crate::Rotation;
 use crate::StylePolicy;
 use crate::TextStyle;
 use crate::code;
@@ -37,6 +39,14 @@ fn shape_key(style: &TextStyle, ch: char) -> ShapeKey {
         style.italic.quantized(),
         style.aa,
     )
+}
+
+fn mask_eligible(style: &TextStyle) -> bool {
+    style.color == style.color2
+        && style.outline.is_none()
+        && style.shadow.is_none()
+        && style.rotation == Rotation::None
+        && style.gradation_scope != GradationScope::WholeRun
 }
 
 fn sheet_style_of(style: &TextStyle) -> SheetStyle {
@@ -147,6 +157,13 @@ impl FontRenderer {
         Some(arc)
     }
 
+    pub fn render_glyph_mask(&mut self, ch: char, style: &TextStyle) -> Result<Option<(Arc<GlyphBitmap>, Rgb)>, Diag> {
+        if !mask_eligible(style) {
+            return Ok(None);
+        }
+        Ok(Some((self.rasterize_base(ch, style)?, style.color)))
+    }
+
     #[must_use]
     pub fn sheet_hits(&self) -> u64 {
         self.sheet_hits
@@ -247,11 +264,12 @@ impl FontRenderer {
             italic: style.italic,
             aa: style.aa,
         };
-        let shape = shape_key(style, ch);
-        if let Some(hit) = self.shapes.get(&shape) {
-            return Ok(Arc::clone(hit));
-        }
-        if let Some(hit) = self.sheet_lookup(style, ch) {
+        if self.sheet.is_none() {
+            let shape = shape_key(style, ch);
+            if let Some(hit) = self.shapes.get(&shape) {
+                return Ok(Arc::clone(hit));
+            }
+        } else if let Some(hit) = self.sheet_lookup(style, ch) {
             return Ok(hit);
         }
         if self.sheet.is_some()
@@ -273,10 +291,13 @@ impl FontRenderer {
             Err(diag) => return Err(diag),
         };
         let base = Arc::new(base);
-        if self.shapes.len() >= SHAPE_CACHE_MAX_ENTRIES {
-            self.shapes.clear();
+        if self.sheet.is_none() {
+            let shape = shape_key(style, ch);
+            if self.shapes.len() >= SHAPE_CACHE_MAX_ENTRIES {
+                self.shapes.clear();
+            }
+            self.shapes.insert(shape, Arc::clone(&base));
         }
-        self.shapes.insert(shape, Arc::clone(&base));
         Ok(base)
     }
 

@@ -73,10 +73,10 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
     } else {
         Some(pack_z(YUSUB_Z)?)
     };
-    let glyph_sheet = if GLYPH_SHEET_Z.is_empty() {
+    let glyph_sheet = if GLYPH_SHEET.is_empty() {
         None
     } else {
-        Some(yu_font::SheetBytes::new(pack_z(GLYPH_SHEET_Z)?))
+        Some(yu_font::SheetBytes::new(GLYPH_SHEET.to_vec()))
     };
     let subtitles = SUBTITLES
         .iter()

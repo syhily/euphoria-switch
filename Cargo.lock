@@ -2008,6 +2008,7 @@ name = "yu-font"
 version = "2.2.0"
 dependencies = [
  "encoding_rs",
+ "flate2",
  "fontdb",
  "freetype-rs",
  "log",
@@ -2147,7 +2148,6 @@ dependencies = [
  "anyhow",
  "base64",
  "encoding_rs",
- "flate2",
  "getrandom",
  "pulldown-cmark",
  "regex",

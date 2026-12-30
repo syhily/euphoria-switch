@@ -62,10 +62,10 @@ pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<
     } else {
         Some(decompress_z(YUSUB_Z)?)
     };
-    let glyph_sheet = if GLYPH_SHEET_Z.is_empty() {
+    let glyph_sheet = if GLYPH_SHEET.is_empty() {
         None
     } else {
-        Some(yu_font::SheetBytes::new(decompress_z(GLYPH_SHEET_Z)?))
+        Some(yu_font::SheetBytes::new(GLYPH_SHEET.to_vec()))
     };
     let subtitles = SUBTITLES
         .iter()

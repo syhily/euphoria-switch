@@ -92,7 +92,8 @@ else
 fi
 
 GLYPH_SHEET_FILE="$STAGE_TRANSLATE/glyph-sheet.yugs"
-GLYPH_SHEET_ARGS=()
+MISANS_SUBSET_FILE="$STAGE_TRANSLATE/misans-subset.ttf"
+GLYPH_SHEET_ARGS=(--subset-source "$ROOT/localization/fonts/MiSans.ttf" --subset-font "$MISANS_SUBSET_FILE")
 for font in OPPOSans MiSans OPPOSerif; do
     GLYPH_SHEET_ARGS+=(--font "$ROOT/localization/fonts/$font.ttf" --watch "$ROOT/localization/fonts/$font.ttf")
 done
@@ -104,15 +105,15 @@ if [[ -f "$ROOT/game/pac/bn.ypf" && "${EUPHORIA_GLYPH_SHEET:-1}" != "0" ]]; then
         "$ROOT/game" "$GLYPH_SHEET_FILE" "$ROOT/localization/translate" "${GLYPH_SHEET_ARGS[@]}" \
         --subtitles "$ROOT/localization/subtitles" \
         --watch "$ROOT/game" --watch "$ROOT/localization/translate" --watch "$ROOT/localization/subtitles"
-    export YU_GLYPH_SHEET="$GLYPH_SHEET_FILE"
-else
-    unset YU_GLYPH_SHEET
 fi
 
+if [[ -f "$MISANS_SUBSET_FILE" ]]; then
+    export YU_FONT_FILE="$MISANS_SUBSET_FILE"
+fi
 cargo build --manifest-path "$SWITCH_DIR/Cargo.toml" --locked -p euphoria-switch --bin euphoria-switch --release $BUILD_STD "$@"
+unset YU_FONT_FILE
 unset YU_AOT_RS
 unset YU_YUSUB
-unset YU_GLYPH_SHEET
 "$TOOLS/nacptool" --create "Euphoria HD" "CLOCKUP" "$APP_VERSION" "$NACPP_FILE" --titleid="$TITLE_ID"
 
 KEYSET=${SWITCH_KEYSET:-"$HOME/.switch/prod.keys"}
@@ -147,6 +148,10 @@ cp "$ROOT/localization/icon.jpg" "$BUILD/control/icon_AmericanEnglish.dat"
 
 ROMFS="$BUILD/romfs"
 mkdir -p "$ROMFS/licenses" "$ROMFS/game"
+if [[ -f "$GLYPH_SHEET_FILE" && "${EUPHORIA_GLYPH_SHEET:-1}" != "0" ]]; then
+    mkdir -p "$ROMFS/fonts"
+    cp "$GLYPH_SHEET_FILE" "$ROMFS/fonts/glyph-sheet.yugs"
+fi
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROMFS/licenses/"
 cp -a "$ROOT/licenses/." "$ROMFS/licenses/"
 

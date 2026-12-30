@@ -136,18 +136,21 @@ pub fn splash_surface() -> Result<yu_render::core::Surface, String> {
     })
 }
 
+pub const SWITCH_GLYPH_SHEET: &str = "romfs:/fonts/glyph-sheet.yugs";
+
 pub fn glyph_sheet_bytes() -> Option<yu_font::SheetBytes> {
-    mod embedded {
-        include!(concat!(env!("OUT_DIR"), "/glyph_sheet.rs"));
-    }
-    if embedded::GLYPH_SHEET.is_empty() {
+    let bytes = match std::fs::read(SWITCH_GLYPH_SHEET) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            log::warn!("glyph sheet {SWITCH_GLYPH_SHEET} unavailable: {error}; text falls back to the TTF");
+            return None;
+        }
+    };
+    if let Err(error) = yu_host::create::log_sheet(std::ffi::OsStr::new(SWITCH_GLYPH_SHEET), &bytes) {
+        log::warn!("glyph sheet {SWITCH_GLYPH_SHEET} unusable: {error}");
         return None;
     }
-    if let Err(error) = yu_host::create::log_sheet(std::ffi::OsStr::new("embedded"), embedded::GLYPH_SHEET) {
-        log::warn!("embedded glyph sheet unusable: {error}");
-        return None;
-    }
-    Some(yu_font::SheetBytes::new(embedded::GLYPH_SHEET))
+    Some(yu_font::SheetBytes::new(bytes))
 }
 
 pub fn yusub_bytes() -> Option<Vec<u8>> {

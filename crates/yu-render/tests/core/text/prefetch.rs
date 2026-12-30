@@ -131,3 +131,31 @@ fn sheet_pages_compose_identically_without_touching_freetype() {
         assert_eq!(with_sheet.glyph_sheet_misses(), 0);
     }
 }
+
+#[test]
+fn plain_tints_collect_masks_and_gradients_do_not() {
+    let mut text = composer(0);
+    assert!(text.available());
+    let mut plain = draw("地獄");
+    plain.style.color2 = Some(plain.style.color);
+    let items = text.collect_glyphs(&plain).unwrap();
+    assert!(!items.is_empty());
+    assert!(
+        items.iter().all(|item| item.mask.is_some()),
+        "equal color/color2 yields coverage masks"
+    );
+    let mut gradient = draw("地獄");
+    gradient.style.color2 = Some(0x0000_0000);
+    let items = text.collect_glyphs(&gradient).unwrap();
+    assert!(
+        items.iter().all(|item| item.mask.is_none()),
+        "a gradient keeps composed pixels"
+    );
+    let mut black = draw("地獄");
+    black.style.color = 0x0000_0000;
+    let items = text.collect_glyphs(&black).unwrap();
+    assert!(
+        items.iter().all(|item| item.mask.is_none()),
+        "black ink under the default white color2 is a gradient"
+    );
+}

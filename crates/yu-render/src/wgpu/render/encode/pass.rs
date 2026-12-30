@@ -344,6 +344,7 @@ impl WgpuRenderer {
         let mut current_pipeline: Option<(BlendMode, bool, bool, u8)> = None;
         let mut current_bind = None;
         let mut current_constant: Option<f32> = None;
+        let mut current_tint: Option<[u8; 3]> = None;
         while index < pass.draws.len() && pass.draws[index].exact.is_none() {
             let draw = &pass.draws[index];
             let (pipeline, pipe_kind) = match &draw.kind {
@@ -353,6 +354,8 @@ impl WgpuRenderer {
                 passes::DrawKind::GroupQuad => (pipelines.pipeline(draw.blend, draw.pixel_alpha), 4u8),
                 passes::DrawKind::Glyph { over: true } => (pipelines.glyph_over_pipeline(), 13u8),
                 passes::DrawKind::Glyph { over: false } => (pipelines.glyph_replace_pipeline(), 14u8),
+                passes::DrawKind::GlyphMask { over: true, .. } => (pipelines.glyph_mask_over_pipeline(), 15u8),
+                passes::DrawKind::GlyphMask { over: false, .. } => (pipelines.glyph_mask_replace_pipeline(), 16u8),
                 passes::DrawKind::Aux { pipeline, .. } => match pipeline {
                     passes::AuxPipeline::LayerMerge => (pipelines.layer_merge_pipeline(), 10),
                     passes::AuxPipeline::Composite => (pipelines.composite_pipeline(), 6),
@@ -386,7 +389,10 @@ impl WgpuRenderer {
             }
             let bind = match &draw.kind {
                 passes::DrawKind::Aux { bind_index, .. } => &plan.aux_bind_groups[*bind_index as usize],
-                passes::DrawKind::Quad | passes::DrawKind::GroupQuad | passes::DrawKind::Glyph { .. } => {
+                passes::DrawKind::Quad
+                | passes::DrawKind::GroupQuad
+                | passes::DrawKind::Glyph { .. }
+                | passes::DrawKind::GlyphMask { .. } => {
                     pipelines.bind_group(draw.texture_id, draw.filter).ok_or_else(|| {
                         Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform).with_detail(format!(
                             "missing the bind group for texture {} / {:?}",
@@ -397,13 +403,24 @@ impl WgpuRenderer {
             };
             let bind_key = match &draw.kind {
                 passes::DrawKind::Aux { bind_index, .. } => (u64::MAX / 2 - u64::from(*bind_index), draw.filter),
-                passes::DrawKind::Quad | passes::DrawKind::GroupQuad | passes::DrawKind::Glyph { .. } => {
-                    (draw.texture_id, draw.filter)
-                }
+                passes::DrawKind::Quad
+                | passes::DrawKind::GroupQuad
+                | passes::DrawKind::Glyph { .. }
+                | passes::DrawKind::GlyphMask { .. } => (draw.texture_id, draw.filter),
             };
             if current_bind != Some(bind_key) {
                 render_pass.set_bind_group(0, bind, &[]);
                 current_bind = Some(bind_key);
+            }
+            if let passes::DrawKind::GlyphMask { tint, .. } = &draw.kind
+                && current_tint != Some(*tint)
+            {
+                let tint_bind = pipelines.tint_bind_group(*tint).ok_or_else(|| {
+                    Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
+                        .with_detail(format!("missing the glyph tint bind group for {tint:?}"))
+                })?;
+                render_pass.set_bind_group(1, tint_bind, &[]);
+                current_tint = Some(*tint);
             }
             if matches!(draw.kind, passes::DrawKind::Aux { .. }) {
                 render_pass.draw(0..3, 0..1);
@@ -411,7 +428,10 @@ impl WgpuRenderer {
                 index += 1;
             } else if matches!(
                 draw.kind,
-                passes::DrawKind::Quad | passes::DrawKind::GroupQuad | passes::DrawKind::Glyph { .. }
+                passes::DrawKind::Quad
+                    | passes::DrawKind::GroupQuad
+                    | passes::DrawKind::Glyph { .. }
+                    | passes::DrawKind::GlyphMask { .. }
             ) {
                 let mut end = index + 1;
                 while end < pass.draws.len() {
@@ -423,6 +443,10 @@ impl WgpuRenderer {
                         (passes::DrawKind::Quad, passes::DrawKind::Quad)
                         | (passes::DrawKind::GroupQuad, passes::DrawKind::GroupQuad) => true,
                         (passes::DrawKind::Glyph { over: a }, passes::DrawKind::Glyph { over: b }) => a == b,
+                        (
+                            passes::DrawKind::GlyphMask { over: a, tint: ta },
+                            passes::DrawKind::GlyphMask { over: b, tint: tb },
+                        ) => a == b && ta == tb,
                         _ => false,
                     };
                     if same_kind

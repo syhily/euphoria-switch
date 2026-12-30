@@ -355,3 +355,95 @@ fn sheet_families_join_the_catalog_and_rasterize_through_the_embedded_face() {
         .unwrap();
     assert_ne!(&*kanji, &*direct, "baked glyphs keep the OPPO Sans shapes");
 }
+
+#[test]
+fn sheet_blocks_decompress_lazily_within_the_cache_budget() {
+    let source = FontSource::from_bytes(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec()).unwrap();
+    let face = source.catalog()[0].face;
+    let mut builder = GlyphSheetBuilder::new();
+    let group = builder.group(&source, face, TALL_BOLD).unwrap();
+    let chars: Vec<char> = (0x4e00..0x4e00 + 400).filter_map(char::from_u32).collect();
+    for &ch in &chars {
+        builder.add(&source, group, ch);
+    }
+    let sheet = builder.finish();
+    let bytes = sheet.to_bytes().to_vec();
+    let summary = GlyphSheet::peek(&bytes).unwrap();
+    assert!(
+        summary.blocks >= 3,
+        "400 bold kanji span several blocks: {}",
+        summary.blocks
+    );
+    assert!(summary.byte_len < 400 * 26 * 27, "blocks are zlib compressed");
+    assert!(
+        summary.index_bytes < bytes.len(),
+        "index precedes the compressed payload"
+    );
+
+    let sheet = GlyphSheet::with_block_budget(SheetBytes::new(bytes.clone()), 2 * 1024).unwrap();
+    assert_eq!(sheet.block_cache_bytes(), 0, "nothing is decompressed at parse time");
+    assert!(sheet.lookup("MiSans VF", TALL_BOLD, chars[0]).is_some());
+    assert_eq!(
+        sheet.block_decompressions(),
+        1,
+        "the first touch decompresses one block"
+    );
+    let first_block_bytes = sheet.block_cache_bytes();
+    assert!(
+        sheet.contains("MiSans VF", TALL_BOLD, chars[399]),
+        "presence checks never decompress"
+    );
+    assert_eq!(sheet.block_decompressions(), 1);
+    assert!(sheet.lookup("MiSans VF", TALL_BOLD, chars[399]).is_some());
+    assert_eq!(sheet.block_decompressions(), 2, "a far glyph lands in another block");
+    assert!(
+        sheet.block_cache_bytes() <= 2 * 1024 + first_block_bytes,
+        "the cache stays within one block over the 2 KiB budget: {}",
+        sheet.block_cache_bytes()
+    );
+    assert!(sheet.lookup("MiSans VF", TALL_BOLD, chars[0]).is_some());
+    assert_eq!(
+        sheet.block_decompressions(),
+        3,
+        "the evicted block is decompressed again"
+    );
+    let reparse = GlyphSheet::parse(SheetBytes::new(bytes)).unwrap();
+    for &ch in &chars {
+        assert_eq!(
+            reparse.lookup("MiSans VF", TALL_BOLD, ch).unwrap().coverage,
+            sheet.lookup("MiSans VF", TALL_BOLD, ch).unwrap().coverage,
+            "eviction never changes pixels"
+        );
+    }
+}
+
+#[test]
+fn glyph_masks_are_offered_only_for_plain_tints() {
+    let fonts = source();
+    let mut renderer = FontRenderer::new(fonts, CacheLimits::default());
+    let plain = style(renderer.source(), REGULAR, true);
+    let (coverage, tint) = renderer.render_glyph_mask('地', &plain).unwrap().unwrap();
+    assert_eq!(tint, plain.color);
+    let composed = renderer.render_glyph('地', &plain, StylePolicy::Reference).unwrap();
+    assert_eq!((coverage.width, coverage.height), (composed.width, composed.height));
+    for (i, px) in composed.rgba.chunks_exact(4).enumerate() {
+        let a = coverage.coverage[i];
+        let rgb = if a == 0 { [0, 0, 0] } else { [tint.r, tint.g, tint.b] };
+        assert_eq!(px, [rgb[0], rgb[1], rgb[2], a], "pixel {i}");
+    }
+    let mut shadowed = plain;
+    shadowed.shadow = Some(yu_font::Shadow {
+        dx: 1,
+        dy: 1,
+        color: yu_font::Rgb::BLACK,
+        blur: 0,
+        include_outline: false,
+    });
+    assert!(renderer.render_glyph_mask('地', &shadowed).unwrap().is_none());
+    let mut gradient = plain;
+    gradient.color2 = yu_font::Rgb::BLACK;
+    assert!(renderer.render_glyph_mask('地', &gradient).unwrap().is_none());
+    let mut rotated = plain;
+    rotated.rotation = yu_font::style::Rotation::Octant(1);
+    assert!(renderer.render_glyph_mask('地', &rotated).unwrap().is_none());
+}

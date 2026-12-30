@@ -25,16 +25,8 @@ pub fn load_glyph_sheet_env() -> Result<Option<yu_font::SheetBytes>, String> {
         return Ok(None);
     };
     let bytes = std::fs::read(&path).map_err(|e| format!("read glyph sheet {:?}: {e}", path))?;
-    let is_zlib = std::path::Path::new(&path)
-        .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("z"));
-    let raw = if is_zlib {
-        decompress_z(&bytes).map_err(|e| format!("decompress glyph sheet {:?}: {e}", path))?
-    } else {
-        bytes
-    };
-    log_sheet(&path, &raw)?;
-    Ok(Some(yu_font::SheetBytes::new(raw)))
+    log_sheet(std::path::Path::new(&path).as_os_str(), &bytes)?;
+    Ok(Some(yu_font::SheetBytes::new(bytes)))
 }
 
 pub fn log_sheet(path: &std::ffi::OsStr, raw: &[u8]) -> Result<(), String> {
@@ -42,12 +34,14 @@ pub fn log_sheet(path: &std::ffi::OsStr, raw: &[u8]) -> Result<(), String> {
         yu_font::GlyphSheet::peek(raw).map_err(|diag| format!("parse glyph sheet {:?}: {:?}", path, diag.code))?;
     log::info!(
         target: "yu-host",
-        "[glyph-sheet] loaded {:?}: families {:?}, {} groups, {} glyphs, {} bytes, styles {:?}",
+        "[glyph-sheet] loaded {:?}: families {:?}, {} groups, {} glyphs, {} blocks, {} bytes ({} index), styles {:?}",
         path,
         sheet.families,
         sheet.groups,
         sheet.glyphs,
+        sheet.blocks,
         sheet.byte_len,
+        sheet.index_bytes,
         sheet.styles
     );
     Ok(())
@@ -155,6 +149,7 @@ pub fn create_engine_configured(
         raster_simple_layers: cfg!(target_os = "horizon"),
         screen_prefix_reuse: cfg!(target_os = "horizon"),
         glyph_prefetch_workers: if cfg!(target_os = "horizon") { 2 } else { 0 },
+        glyph_cache_mp: if cfg!(target_os = "horizon") { 2 } else { 8 },
         ..yu_render::core::RenderTuning::default()
     };
     let font = yu_engine::engine::preferred_host_font_choice(&config.font_bytes);

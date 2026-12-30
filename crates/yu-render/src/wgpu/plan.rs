@@ -169,7 +169,7 @@ pub(crate) fn fnv_mix(hash: &mut u64, value: u64) {
     *hash = hash.wrapping_mul(0x100_0000_01b3);
 }
 
-fn fnv_bytes(hash: &mut u64, bytes: &[u8]) {
+pub(crate) fn fnv_bytes(hash: &mut u64, bytes: &[u8]) {
     for byte in bytes {
         fnv_mix(hash, u64::from(*byte));
     }

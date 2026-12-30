@@ -20,6 +20,7 @@ pub(crate) use param_groups::ParamKind;
 pub(crate) use param_groups::create_group;
 pub(crate) use param_groups::create_uniform_buffer;
 pub use scale::ResampleBindGroupRequest;
+use yu_diag::Diag;
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;
 pub use yu_shader::plan::CONSTANT_SRC_MODE;
@@ -27,6 +28,7 @@ pub use yu_shader::plan::GLYPH_SRC_MODE;
 pub use yu_shader::plan::QUAD_SRC_MODES;
 
 use crate::wgpu::ScaleFilter;
+use crate::wgpu::device::GpuContext;
 
 pub const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -207,6 +209,12 @@ pub struct PipelineCache {
     constant_pipeline: Option<wgpu::RenderPipeline>,
     glyph_over_pipeline: Option<wgpu::RenderPipeline>,
     glyph_replace_pipeline: Option<wgpu::RenderPipeline>,
+    glyph_mask_shader: wgpu::ShaderModule,
+    glyph_mask_pipeline_layout: wgpu::PipelineLayout,
+    glyph_mask_tint_layout: wgpu::BindGroupLayout,
+    glyph_mask_over_pipeline: Option<wgpu::RenderPipeline>,
+    glyph_mask_replace_pipeline: Option<wgpu::RenderPipeline>,
+    tint_bind_groups: BTreeMap<[u8; 3], wgpu::BindGroup>,
     bind_groups: BoundedGroupCache<(u64, FilterKind)>,
     param_groups: ParamGroupCache,
     scale_layout: wgpu::BindGroupLayout,
@@ -257,5 +265,42 @@ impl PipelineCache {
 
     pub(crate) fn glyph_replace_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
         self.glyph_replace_pipeline.as_ref()
+    }
+
+    pub(crate) fn glyph_mask_over_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
+        self.glyph_mask_over_pipeline.as_ref()
+    }
+
+    pub(crate) fn glyph_mask_replace_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
+        self.glyph_mask_replace_pipeline.as_ref()
+    }
+
+    pub(crate) fn tint_bind_group(&self, tint: [u8; 3]) -> Option<&wgpu::BindGroup> {
+        self.tint_bind_groups.get(&tint)
+    }
+
+    pub(crate) fn ensure_tint_bind_group(&mut self, ctx: &GpuContext, tint: [u8; 3]) -> Result<(), Diag> {
+        if self.tint_bind_groups.contains_key(&tint) {
+            return Ok(());
+        }
+        let [r, g, b] = tint;
+        let data = [f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0, 1.0];
+        let buffer = ctx.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("yu-backend-wgpu glyph tint"),
+            size: 16,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        ctx.queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&data));
+        let bind_group = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("yu-backend-wgpu glyph tint"),
+            layout: &self.glyph_mask_tint_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            }],
+        });
+        self.tint_bind_groups.insert(tint, bind_group);
+        Ok(())
     }
 }

@@ -53,8 +53,13 @@ impl Planner<'_> {
             return None;
         }
         let mut hasher = rustc_hash::FxHasher::default();
-        if let DrawKind::Glyph { over } = draw.kind {
-            over.hash(&mut hasher);
+        match draw.kind {
+            DrawKind::Glyph { over } => over.hash(&mut hasher),
+            DrawKind::GlyphMask { over, tint } => {
+                over.hash(&mut hasher);
+                tint.hash(&mut hasher);
+            }
+            _ => {}
         }
         draw.blend.code().hash(&mut hasher);
         draw.pixel_alpha.hash(&mut hasher);

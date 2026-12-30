@@ -11,6 +11,8 @@ impl PipelineCache {
             + usize::from(self.constant_pipeline.is_some())
             + usize::from(self.glyph_over_pipeline.is_some())
             + usize::from(self.glyph_replace_pipeline.is_some())
+            + usize::from(self.glyph_mask_over_pipeline.is_some())
+            + usize::from(self.glyph_mask_replace_pipeline.is_some())
     }
 
     pub(crate) fn pipeline(&self, mode: BlendMode, pixel_alpha: bool) -> Option<&wgpu::RenderPipeline> {
