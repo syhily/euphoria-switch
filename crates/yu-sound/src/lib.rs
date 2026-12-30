@@ -16,6 +16,7 @@ pub use host::SoundHost;
 pub use loader::MemoryLoader;
 pub use loader::SoundLoader;
 pub use meta::AudioMeta;
+pub use mixer::SoundMixer;
 pub use state::FileType;
 pub use state::Layer;
 pub use state::PlayState;

@@ -1,5 +1,12 @@
+mod sound_mixer;
+
+use std::sync::atomic::AtomicU64;
+
+pub use sound_mixer::SoundMixer;
+
 use crate::state::Layer;
 use crate::state::SoundState;
+use crate::stream::Stream;
 
 const PAN_FULL: i64 = 10_000;
 
@@ -29,11 +36,7 @@ pub fn volume_gain(volume: i64) -> f32 {
 }
 
 impl SoundState {
-    pub fn render(&self, out: &mut [f32], out_rate: u32, channels: usize) {
-        self.render_with(out, out_rate, channels, true)
-    }
-
-    pub(crate) fn render_with(&self, out: &mut [f32], out_rate: u32, channels: usize, allow_decode: bool) {
+    pub(crate) fn render_with(&self, out: &mut [f32], out_rate: u32, channels: usize) {
         for v in out.iter_mut() {
             *v = 0.0;
         }
@@ -57,7 +60,6 @@ impl SoundState {
                 frames,
                 out_rate,
                 channels,
-                allow_decode,
                 rt_silence: &self.rt_silence_samples,
             });
         }
@@ -78,7 +80,7 @@ impl SoundState {
     }
 }
 
-fn note_rt_silence(counter: &std::sync::atomic::AtomicU64, frames: usize, channels: usize) {
+fn note_rt_silence(counter: &AtomicU64, frames: usize, channels: usize) {
     counter.fetch_add(
         frames.saturating_mul(channels) as u64,
         std::sync::atomic::Ordering::Relaxed,
@@ -92,8 +94,7 @@ struct MixLayerInput<'a> {
     frames: usize,
     out_rate: u32,
     channels: usize,
-    allow_decode: bool,
-    rt_silence: &'a std::sync::atomic::AtomicU64,
+    rt_silence: &'a AtomicU64,
 }
 
 fn mix_layer(input: MixLayerInput<'_>) {
@@ -104,7 +105,6 @@ fn mix_layer(input: MixLayerInput<'_>) {
         frames,
         out_rate,
         channels,
-        allow_decode,
         rt_silence,
     } = input;
     if !layer.state().audible() || layer.paused() {
@@ -117,8 +117,9 @@ fn mix_layer(input: MixLayerInput<'_>) {
 
     let pitch = (layer.pitch().clamp(0, 512) + 256) as f64 / 512.0;
 
-    let mut guard = layer.stream_mut();
-    let Some(stream) = guard.as_mut() else { return };
+    let Some(shared) = layer.stream.as_ref() else { return };
+    let mut guard = Stream::lock(shared);
+    let stream = &mut *guard;
     let src_rate = stream.sample_rate();
     let src_channels = usize::from(stream.channels());
     let total = stream.total_frames();
@@ -126,7 +127,6 @@ fn mix_layer(input: MixLayerInput<'_>) {
         return;
     }
     let end_ms = layer.end_ms().max(0) as f64;
-    let restart_ms = layer.restart_ms().max(0) as f64;
     let mut pos_ms = layer.playhead_ms();
     let step_ms = 1000.0 / out_rate as f64;
 
@@ -136,7 +136,7 @@ fn mix_layer(input: MixLayerInput<'_>) {
         0
     };
 
-    if !allow_decode && silent_frames < frames {
+    if silent_frames < frames {
         if stream.seek_pending() {
             note_rt_silence(rt_silence, frames - silent_frames, channels);
             return;
@@ -156,12 +156,7 @@ fn mix_layer(input: MixLayerInput<'_>) {
         }
 
         if end_ms > 0.0 && pos_ms >= end_ms {
-            if allow_decode {
-                pos_ms = restart_ms;
-                stream.request_seek_ms(restart_ms as i64);
-            } else {
-                break;
-            }
+            break;
         }
         let src_pos = pos_ms * src_rate as f64 / 1000.0;
         if src_pos >= total as f64 {
@@ -171,11 +166,7 @@ fn mix_layer(input: MixLayerInput<'_>) {
         let frac = (src_pos - i0 as f64) as f32;
         let i1 = (i0 + 1).min(total - 1);
 
-        if let Some((l0, l1)) = if allow_decode {
-            stream.sample_pair(i0, i1)
-        } else {
-            stream.peek_pair(i0, i1)
-        } {
+        if let Some((l0, l1)) = stream.peek_pair(i0, i1) {
             let o = f * channels;
             if channels == 1 {
                 out[o] += lerp(l0, l1, frac) * gain;
@@ -192,9 +183,7 @@ fn mix_layer(input: MixLayerInput<'_>) {
                 out[o + 1] += lerp(r0, r1, frac) * gain * right_gain;
             }
         } else {
-            if !allow_decode {
-                note_rt_silence(rt_silence, 1, channels);
-            }
+            note_rt_silence(rt_silence, 1, channels);
             pos_ms += step_ms * pitch;
             continue;
         }

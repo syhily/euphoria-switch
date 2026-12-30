@@ -40,10 +40,10 @@ fn prewarmed_vorbis_stream_preserves_decoder_position() {
 
     let mut direct_state = SoundState::new(Box::new(prewarm_loader()));
     let direct = loaded_layer(&mut direct_state);
-    let mut cached_stream = cached.stream.borrow_mut();
-    let mut direct_stream = direct.stream.borrow_mut();
-    let cached_stream = cached_stream.as_mut().unwrap();
-    let direct_stream = direct_stream.as_mut().unwrap();
+    let mut cached_stream = cached.stream.as_ref().unwrap().lock().unwrap();
+    let mut direct_stream = direct.stream.as_ref().unwrap().lock().unwrap();
+    let cached_stream = &mut *cached_stream;
+    let direct_stream = &mut *direct_stream;
     assert!(cached_stream.covers(72_000));
     assert_eq!(cached_stream.total_frames(), 96_000);
     assert_eq!(direct_stream.total_frames(), 96_000);
@@ -143,4 +143,32 @@ fn has_active_audio_tracks_play_pause_stop_and_movie() {
     assert!(state.has_active_audio(), "playing movie audio must be active");
     state.movie_audio_clear();
     assert!(!state.has_active_audio(), "clearing movie audio must stop activity");
+}
+
+#[test]
+fn sound_host_periodic_events_never_wait_for_the_mixer_lock() {
+    let state = std::sync::Arc::new(std::sync::Mutex::new(SoundState::new(Box::new(MemoryLoader::new()))));
+    let yscm = yu_model::tables::YscmTable::from_format(yu_format::script::yscm::CommandTable {
+        version: 0,
+        commands: Vec::new(),
+        messages: Vec::new(),
+        key_table: Box::new([0u8; yu_format::script::yscm::KEY_TABLE_BYTES]),
+    })
+    .unwrap();
+    let mut host = yu_sound::SoundHost::new(std::sync::Arc::clone(&state), yscm);
+    let held = state.lock().unwrap();
+    let (done, finished) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        use yu_model::event::SoundHost as _;
+
+        host.apply_event(&yu_model::event::VmEvent::FrameStart { frame: 7 });
+        host.advance(16);
+        done.send(()).unwrap();
+    });
+    assert!(
+        finished.recv_timeout(std::time::Duration::from_secs(2)).is_ok(),
+        "frame and clock events must skip a busy mixer instead of waiting for its lock"
+    );
+    drop(held);
+    worker.join().unwrap();
 }

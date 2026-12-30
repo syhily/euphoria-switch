@@ -1,6 +1,3 @@
-use std::cell::RefCell;
-use std::cell::RefMut;
-
 use crate::state::Fade;
 use crate::state::PlayState;
 use crate::state::layer::FileType;
@@ -26,7 +23,8 @@ impl Layer {
             pitch: 256,
             volume_current: 256,
             volume_target: 256,
-            stream: RefCell::new(None),
+            stream: None,
+            pending_seek_ms: None,
             position_ms: 0,
             playhead_ms: 0.0,
             total_ms: 0,
@@ -68,10 +66,7 @@ impl Layer {
     pub(crate) fn set_position(&mut self, ms: i64) {
         self.position_ms = ms;
         self.playhead_ms = ms as f64;
-
-        if let Some(stream) = self.stream.get_mut() {
-            stream.request_seek_ms(ms);
-        }
+        self.pending_seek_ms = Some(ms);
     }
 
     pub fn total_ms(&self) -> i64 {
@@ -82,12 +77,14 @@ impl Layer {
         self.loop_setting
     }
 
-    pub(crate) fn stream_mut(&self) -> RefMut<'_, Option<Box<Stream>>> {
-        self.stream.borrow_mut()
+    pub(crate) fn deliver_pending_seek(&mut self, stream: &mut Stream) {
+        if let Some(ms) = self.pending_seek_ms.take() {
+            stream.request_seek_ms(ms);
+        }
     }
 
     pub(crate) fn has_stream(&self) -> bool {
-        self.stream.borrow().is_some()
+        self.stream.is_some()
     }
 
     pub(crate) fn paused(&self) -> bool {
@@ -104,10 +101,6 @@ impl Layer {
 
     pub(crate) fn end_ms(&self) -> i64 {
         self.end_ms
-    }
-
-    pub(crate) fn restart_ms(&self) -> i64 {
-        self.restart_ms
     }
 
     pub(crate) fn delay_ms(&self) -> f64 {

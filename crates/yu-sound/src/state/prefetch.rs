@@ -1,32 +1,39 @@
+use std::sync::Arc;
+
 use crate::error;
 use crate::error::code;
 use crate::state::PlayState;
 use crate::state::SoundState;
 use crate::stream::LEAD_MS;
+use crate::stream::Stream;
 
 impl SoundState {
     pub(super) fn prefetch_layers(&mut self) {
-        for layer in self.layers.values() {
+        for layer in self.layers.values_mut() {
             if !layer.state.audible() || layer.paused {
                 continue;
             }
-            if let Some(stream) = layer.stream.borrow_mut().as_mut() {
-                stream.prefetch(layer.position_ms, LEAD_MS);
-            }
+            let Some(shared) = layer.stream.as_ref().map(Arc::clone) else {
+                continue;
+            };
+            let mut stream = Stream::lock(&shared);
+            layer.deliver_pending_seek(&mut stream);
+            stream.prefetch(layer.position_ms, LEAD_MS);
         }
     }
 
-    pub(super) fn drain_stream_errors(&mut self) {
+    pub(crate) fn drain_stream_errors(&mut self) {
         let mut errors = Vec::new();
         for layer in self.layers.values_mut() {
-            let mut note = None;
-            let error = match layer.stream.get_mut().as_mut() {
-                Some(stream) => {
-                    note = stream.take_underrun_note();
-                    stream.take_error()
-                }
-                None => None,
+            let Some(shared) = layer.stream.as_ref() else {
+                continue;
             };
+            let Some(mut stream) = Stream::try_lock(shared) else {
+                continue;
+            };
+            let note = stream.take_underrun_note();
+            let error = stream.take_error();
+            drop(stream);
             if let Some(note) = note {
                 errors.push(error::info(
                     code::STREAM_UNDERRUN,
@@ -34,7 +41,7 @@ impl SoundState {
                 ));
             }
             if let Some(diag) = error {
-                layer.stream.replace(None);
+                layer.stream = None;
                 layer.end_ms = 0;
                 layer.set_position(0);
                 layer.state = PlayState::Stopped;

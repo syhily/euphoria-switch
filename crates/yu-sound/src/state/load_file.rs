@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::Mutex;
 
 use crate::decode::Codec;
 use crate::decode::Pcm;
@@ -75,7 +76,7 @@ impl SoundState {
             if layer.state != PlayState::Stopped {
                 layer.file_arg.clear();
                 layer.resolved.clear();
-                layer.stream.replace(None);
+                layer.stream = None;
                 layer.start_ms = 0;
                 layer.restart_ms = 0;
                 layer.fade = Fade::none();
@@ -97,7 +98,7 @@ impl SoundState {
         if let Some(stream) = self.prewarmed_streams.remove(&resolved) {
             self.prewarm_hits = self.prewarm_hits.saturating_add(1);
             reset_for_load(layer);
-            layer.stream.replace(None);
+            layer.stream = None;
             layer.file_arg = resolved.clone();
             layer.resolved = resolved;
             install_stream(layer, stream);
@@ -107,7 +108,7 @@ impl SoundState {
         let prev = (layer.meta.clone(), layer.total_ms);
 
         reset_for_load(layer);
-        layer.stream.replace(None);
+        layer.stream = None;
         layer.file_arg = resolved.clone();
         layer.resolved = resolved.clone();
 
@@ -116,7 +117,7 @@ impl SoundState {
             Ok(header) if header.codec == Codec::Ogg && header.is_exact() => {
                 let stream = Stream::ogg(resolved, bytes, &header);
                 match stream {
-                    Ok(stream) => install_stream(layer, stream),
+                    Ok(stream) => install_stream(layer, Arc::new(Mutex::new(stream))),
                     Err(diag) => {
                         fail_load(layer, prev);
                         self.report(diag);
@@ -143,14 +144,14 @@ impl SoundState {
     ) {
         if let Some(hit) = self.pcm_cache.get(&key) {
             let pcm = Arc::clone(hit);
-            install_stream(layer, Stream::pcm(key, pcm));
+            install_stream(layer, Arc::new(Mutex::new(Stream::pcm(key, pcm))));
             return;
         }
         match decode(&key, &bytes) {
             Ok(pcm) => {
                 let pcm = Arc::new(pcm);
                 self.cache_put(key.clone(), Arc::clone(&pcm));
-                install_stream(layer, Stream::pcm(key, pcm));
+                install_stream(layer, Arc::new(Mutex::new(Stream::pcm(key, pcm))));
             }
             Err(diag) => {
                 fail_load(layer, prev);
@@ -182,28 +183,31 @@ impl SoundState {
     }
 }
 
-fn install_stream(layer: &mut Layer, stream: Stream) {
+fn install_stream(layer: &mut Layer, stream: Arc<Mutex<Stream>>) {
+    let guard = Stream::lock(&stream);
     layer.meta = Some(SoundMeta {
-        file_type: match stream.codec() {
+        file_type: match guard.codec() {
             Codec::Ogg => FileType::Ogg,
             Codec::Wav | Codec::Acm => FileType::Wav,
         },
-        codec: stream.codec(),
-        channels: stream.channels(),
-        bits: stream.bits(),
-        sample_rate: stream.sample_rate(),
+        codec: guard.codec(),
+        channels: guard.channels(),
+        bits: guard.bits(),
+        sample_rate: guard.sample_rate(),
     });
-    layer.total_ms = stream.total_ms();
+    layer.total_ms = guard.total_ms();
+    drop(guard);
     layer.end_ms = layer.total_ms;
+    layer.stream = Some(stream);
     layer.set_position(0);
+    layer.pending_seek_ms = None;
     layer.state = PlayState::Loaded;
-    layer.stream.replace(Some(Box::new(stream)));
 }
 
 fn fail_load(layer: &mut Layer, prev: (Option<SoundMeta>, i64)) {
     layer.meta = prev.0;
     layer.total_ms = prev.1;
-    layer.stream.replace(None);
+    layer.stream = None;
     layer.end_ms = 0;
     layer.set_position(0);
     layer.state = PlayState::Stopped;

@@ -40,7 +40,9 @@ impl SoundHostTrait for SoundHost {
     fn apply_event(&mut self, ev: &VmEvent) {
         match ev {
             VmEvent::FrameStart { frame } => {
-                SoundState::lock(&self.state).set_frame(*frame);
+                if let Some(mut state) = SoundState::try_lock(&self.state) {
+                    state.set_frame(*frame);
+                }
             }
             VmEvent::DomainCall {
                 domain: Domain::Sound,
@@ -102,7 +104,9 @@ impl SoundHostTrait for SoundHost {
     }
 
     fn advance(&mut self, now_ms: u32) {
-        SoundState::lock(&self.state).advance(now_ms);
+        if let Some(mut state) = SoundState::try_lock(&self.state) {
+            state.advance(now_ms);
+        }
     }
 
     fn query(&mut self, command: &str, args: &[ArgValue]) -> Result<Value, Diag> {

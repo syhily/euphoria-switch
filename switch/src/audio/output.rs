@@ -7,11 +7,13 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use yu_engine::engine::AudioOut;
+use yu_sound::SoundMixer;
 use yu_sound::SoundState;
 
 use crate::audio::AudioInner;
 use crate::audio::Slot;
 use crate::audio::pump::CHANNELS;
+use crate::audio::pump::MIX_QUANTUM_FRAMES;
 use crate::audio::pump::PumpTracker;
 use crate::audio::pump::RATE;
 use crate::audio::pump::TARGET_FRAMES;
@@ -95,6 +97,7 @@ fn spawn_mixer(mixer: Mixer) -> Result<JoinHandle<()>, String> {
             let mut scratch = [0.0f32; TARGET_FRAMES * CHANNELS];
             let mut samples = [0i16; TARGET_FRAMES * CHANNELS];
             let mut tracker = PumpTracker::default();
+            let mut mixer = SoundMixer::default();
             let mut paused = false;
             let mut idle_cleared = false;
             while running.load(Ordering::Acquire) {
@@ -125,18 +128,26 @@ fn spawn_mixer(mixer: Mixer) -> Result<JoinHandle<()>, String> {
                     continue;
                 };
                 idle_cleared = false;
-                let mut guard = yu_sound::SoundState::lock(&state);
-                let action = tracker.plan(
-                    Arc::as_ptr(&state) as usize,
-                    guard.has_active_audio(),
-                    queue.size() as usize,
-                );
+                let action = {
+                    let guard = yu_sound::SoundState::lock(&state);
+                    tracker.plan(
+                        Arc::as_ptr(&state) as usize,
+                        guard.has_active_audio(),
+                        queue.size() as usize,
+                    )
+                };
                 if action.clear {
                     queue.clear();
                 }
                 if action.render_frames > 0 {
                     let count = action.render_frames * CHANNELS;
-                    guard.render_and_advance(&mut scratch[..count], RATE, CHANNELS);
+                    for chunk_start in (0..action.render_frames).step_by(MIX_QUANTUM_FRAMES) {
+                        let frames = MIX_QUANTUM_FRAMES.min(action.render_frames - chunk_start);
+                        let first = chunk_start * CHANNELS;
+                        let last = first + frames * CHANNELS;
+                        mixer.render_and_advance(&state, &mut scratch[first..last], RATE, CHANNELS);
+                        std::thread::yield_now();
+                    }
                     for (output, sample) in samples[..count].iter_mut().zip(&scratch[..count]) {
                         *output = (sample.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16;
                     }

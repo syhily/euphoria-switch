@@ -2,6 +2,7 @@
 
 use euphoria_switch::audio::pump::CHANNELS;
 use euphoria_switch::audio::pump::DEVICE_FRAMES;
+use euphoria_switch::audio::pump::MIX_QUANTUM_FRAMES;
 use euphoria_switch::audio::pump::PumpTracker;
 use euphoria_switch::audio::pump::RATE;
 use euphoria_switch::audio::pump::TARGET_FRAMES;
@@ -120,4 +121,10 @@ fn pump_rate_and_format_constants_match_48khz_stereo_design() {
     assert_eq!(CHANNELS, 2);
     assert_eq!(TARGET_QUEUE_MS, 50);
     assert_eq!(RATE as usize * TARGET_QUEUE_MS as usize / 1000, TARGET_FRAMES);
+}
+
+#[test]
+fn mixer_quantum_keeps_sound_state_lock_below_one_audio_buffer() {
+    assert!(MIX_QUANTUM_FRAMES < TARGET_FRAMES);
+    assert!(MIX_QUANTUM_FRAMES <= DEVICE_FRAMES);
 }

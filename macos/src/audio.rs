@@ -7,6 +7,7 @@ use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 
 use yu_engine::engine::AudioOut;
+use yu_sound::SoundMixer;
 use yu_sound::SoundState;
 
 use crate::bindings::AURenderCallbackStruct;
@@ -314,6 +315,7 @@ impl MacAudio {
                     let cb = &*(cb_state_ptr as *const CallbackState);
                     let mut last_sound_id = 0usize;
                     let mut scratch = vec![0.0f32; CHUNK_FRAMES * CHANNELS];
+                    let mut mixer = SoundMixer::default();
                     while !stop_clone.load(Ordering::Acquire) {
                         let (queued, is_primed) = {
                             let r = cb.ring.lock().unwrap_or_else(|e| e.into_inner());
@@ -342,7 +344,7 @@ impl MacAudio {
                             continue;
                         }
                         let len = want * CHANNELS;
-                        yu_sound::SoundState::lock(&sound).render_and_advance(&mut scratch[..len], RATE, CHANNELS);
+                        mixer.render_and_advance(&sound, &mut scratch[..len], RATE, CHANNELS);
                         cb.ring.lock().unwrap_or_else(|e| e.into_inner()).push(&scratch[..len]);
                         if !is_primed && queued + want >= TARGET_FRAMES {
                             cb.primed.store(true, Ordering::Release);

@@ -25,6 +25,7 @@ use windows_sys::Win32::System::Threading::CreateEventW;
 use windows_sys::Win32::System::Threading::SetEvent;
 use windows_sys::Win32::System::Threading::WaitForSingleObject;
 use yu_engine::engine::AudioOut;
+use yu_sound::SoundMixer;
 use yu_sound::SoundState;
 
 const RATE: u32 = 48_000;
@@ -201,6 +202,7 @@ impl WinAudio {
                     slot.prepare(handle);
                 }
                 let mut block_floats = vec![0f32; FRAMES_PER_BUFFER * CHANNELS];
+                let mut mixer = SoundMixer::default();
                 let mut paused = true;
                 let mut last_sound_ptr: usize = 0;
 
@@ -244,9 +246,8 @@ impl WinAudio {
                             .min(slots.iter().filter(|s| !s.in_queue).count())
                     };
                     if need > 0 {
-                        let mut st = yu_sound::SoundState::lock(&sound);
                         for slot in slots.iter_mut().filter(|s| !s.in_queue).take(need) {
-                            st.render_and_advance(&mut block_floats, RATE, CHANNELS);
+                            mixer.render_and_advance(&sound, &mut block_floats, RATE, CHANNELS);
                             slot.submit_rendered(handle, &block_floats);
                         }
                     }

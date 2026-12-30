@@ -169,8 +169,9 @@ impl Engine {
     }
 
     fn drain_sound_diags(&mut self) {
-        if let Some(sound) = &self.sound {
-            let mut guard = sound.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(sound) = &self.sound
+            && let Some(mut guard) = yu_sound::SoundState::try_lock(sound)
+        {
             let mut fresh = guard.take_diags();
             self.sound_diags.append(&mut fresh);
             if self.sound_diags.len() > SOUND_DIAG_CAP {

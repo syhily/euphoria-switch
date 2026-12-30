@@ -12,6 +12,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use yu_engine::engine::AudioOut;
+use yu_sound::SoundMixer;
 use yu_sound::SoundState;
 
 use crate::bindings::Alsa;
@@ -117,6 +118,7 @@ impl PcmWorker {
 
     fn run(mut self, state: SoundSlot, stop: Arc<AtomicBool>, suspended: Arc<AtomicBool>, latency: Arc<AtomicU32>) {
         let mut scratch = vec![0.0f32; CHUNK_FRAMES * CHANNELS];
+        let mut mixer = SoundMixer::default();
         let mut was_suspended = false;
         latency.store(LATENCY_US / 1000, Ordering::Relaxed);
 
@@ -154,7 +156,7 @@ impl PcmWorker {
             }
 
             let len = CHUNK_FRAMES * CHANNELS;
-            yu_sound::SoundState::lock(&sound).render_and_advance(&mut scratch[..len], RATE, CHANNELS);
+            mixer.render_and_advance(&sound, &mut scratch[..len], RATE, CHANNELS);
             self.write_samples(&scratch[..len]);
         }
 

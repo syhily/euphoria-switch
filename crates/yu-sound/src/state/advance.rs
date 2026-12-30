@@ -115,13 +115,6 @@ impl SoundState {
         }
     }
 
-    pub fn render_and_advance(&mut self, out: &mut [f32], out_rate: u32, channels: usize) {
-        self.render_with(out, out_rate, channels, self.async_decode);
-        if let Some(frames) = out.len().checked_div(channels) {
-            self.advance_samples(frames, out_rate);
-        }
-    }
-
     pub(super) fn advance_delta(&mut self, delta: i64) {
         if delta <= 0 {
             return;
@@ -141,7 +134,7 @@ fn release_layer(layers: &mut BTreeMap<Vec<u8>, Layer>, key: &[u8]) {
     }
     layer.file_arg.clear();
     layer.resolved.clear();
-    layer.stream.replace(None);
+    layer.stream = None;
     layer.start_ms = 0;
     layer.restart_ms = 0;
     layer.fade = Fade::none();

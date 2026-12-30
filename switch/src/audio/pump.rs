@@ -5,6 +5,7 @@ pub const CHANNELS: usize = 2;
 pub const DEVICE_FRAMES: usize = 1024;
 pub const TARGET_QUEUE_MS: u32 = 50;
 pub const TARGET_FRAMES: usize = (RATE as usize) * (TARGET_QUEUE_MS as usize) / 1000;
+pub const MIX_QUANTUM_FRAMES: usize = (RATE as usize) / 100;
 
 pub const BYTES_PER_FRAME: usize = CHANNELS * size_of::<i16>();
 

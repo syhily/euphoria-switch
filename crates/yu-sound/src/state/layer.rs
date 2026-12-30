@@ -1,6 +1,7 @@
 mod access;
 mod query_field;
-use std::cell::RefCell;
+use std::sync::Arc;
+use std::sync::Mutex;
 
 pub use query_field::QueryField;
 
@@ -27,7 +28,8 @@ pub struct Layer {
     pub(crate) pitch: i64,
     pub(crate) volume_current: i64,
     pub(crate) volume_target: i64,
-    pub stream: RefCell<Option<Box<Stream>>>,
+    pub stream: Option<Arc<Mutex<Stream>>>,
+    pub(crate) pending_seek_ms: Option<i64>,
     pub(crate) position_ms: i64,
     pub(crate) playhead_ms: f64,
     pub(crate) total_ms: i64,
@@ -49,7 +51,7 @@ impl FileType {
 }
 
 pub(super) fn start_play(layer: &mut Layer, fade_ms: i64) {
-    if layer.stream.borrow().is_none() {
+    if layer.stream.is_none() {
         return;
     }
     match layer.state {
@@ -194,8 +196,10 @@ pub(super) fn pcm_data_sample_inner(layer: &Layer, right: bool) -> i64 {
     if !matches!(meta.channels, 1 | 2) || !matches!(meta.bits, 8 | 16) {
         return -1;
     }
-    let mut guard = layer.stream_mut();
-    let Some(stream) = guard.as_mut() else {
+    let Some(shared) = layer.stream.as_ref() else {
+        return -1;
+    };
+    let Some(stream) = Stream::try_lock(shared) else {
         return -1;
     };
     let rate = stream.sample_rate() as f64;
@@ -211,20 +215,20 @@ pub(super) fn pcm_data_sample_inner(layer: &Layer, right: bool) -> i64 {
 
     let abs16 = |v: i16| -> i64 { i64::from(i32::from(v).wrapping_abs() as i16) };
     if !right {
-        return stream.sample(frame as u64, 0).map_or(-1, abs16);
+        return stream.peek(frame as u64, 0).map_or(-1, abs16);
     }
     if meta.channels == 1 {
         return -1;
     }
     if meta.bits == 8 {
-        return stream.sample(frame as u64, 1).map_or(-1, abs16);
+        return stream.peek(frame as u64, 1).map_or(-1, abs16);
     }
 
     let next = frame as u64 + 1;
     if next >= total {
         return -1;
     }
-    stream.sample(next, 0).map_or(-1, abs16)
+    stream.peek(next, 0).map_or(-1, abs16)
 }
 
 fn div_round(num: i64, den: i64) -> i64 {

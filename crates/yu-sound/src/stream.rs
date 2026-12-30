@@ -4,6 +4,9 @@ mod window;
 
 use std::io::Cursor;
 use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::MutexGuard;
+use std::sync::TryLockError;
 
 use opus_pure::OggOpusReader;
 use opus_pure::OggPacket;
@@ -153,6 +156,18 @@ impl Stream {
 
     pub(crate) fn take_error(&mut self) -> Option<Diag> {
         self.error.take()
+    }
+
+    pub(crate) fn lock(mutex: &Mutex<Self>) -> MutexGuard<'_, Self> {
+        mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub(crate) fn try_lock(mutex: &Mutex<Self>) -> Option<MutexGuard<'_, Self>> {
+        match mutex.try_lock() {
+            Ok(guard) => Some(guard),
+            Err(TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
+            Err(TryLockError::WouldBlock) => None,
+        }
     }
 }
 

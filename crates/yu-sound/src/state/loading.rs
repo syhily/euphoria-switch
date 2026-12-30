@@ -81,10 +81,7 @@ impl SoundState {
         };
 
         let same_file_reuse = cmd.file.as_ref().is_some_and(|file| {
-            layer.file_arg == *file
-                && !layer.resolved.is_empty()
-                && layer.meta.is_some()
-                && layer.stream.borrow().is_some()
+            layer.file_arg == *file && !layer.resolved.is_empty() && layer.meta.is_some() && layer.has_stream()
         });
         if let Some(file) = &cmd.file {
             if same_file_reuse {
@@ -178,14 +175,14 @@ impl SoundState {
             layer.paused = p != 0;
         }
 
-        if cmd.file.is_some() && cmd.play.is_none() && layer.stream.borrow().is_some() {
+        if cmd.file.is_some() && cmd.play.is_none() && layer.has_stream() {
             layer.state = PlayState::Loaded;
         }
         let should_prefetch = layer.state.audible() && !layer.paused;
         let position = layer.position_ms;
 
         if should_prefetch && !self.async_decode {
-            prefetch_stream(&layer, position);
+            prefetch_stream(&mut layer, position);
         }
         self.layers.insert(key, layer);
     }

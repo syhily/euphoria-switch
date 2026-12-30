@@ -1,3 +1,6 @@
+use std::sync::Arc;
+use std::sync::Mutex;
+
 use crate::state::PREWARMED_STREAM_CAP;
 use crate::state::SoundState;
 use crate::state::layer::Layer;
@@ -11,19 +14,14 @@ impl SoundState {
         if self.load_file(&mut layer, file) != LoadOutcome::Loaded {
             return None;
         }
-        if !layer
-            .stream
-            .borrow()
-            .as_ref()
-            .is_some_and(|stream| stream.is_windowed())
-        {
+        let shared = Arc::clone(layer.stream.as_ref()?);
+        if !Stream::lock(&shared).is_windowed() {
             return None;
         }
-        prefetch_stream(&layer, 0);
-        let stream = layer.stream.replace(None)?;
+        prefetch_stream(&mut layer, 0);
         Some(PrewarmedStream {
             resolved: layer.resolved.clone(),
-            stream: *stream,
+            stream: layer.stream.take()?,
         })
     }
 
@@ -44,5 +42,5 @@ impl SoundState {
 
 pub struct PrewarmedStream {
     pub(super) resolved: Vec<u8>,
-    pub(super) stream: Stream,
+    pub(super) stream: Arc<Mutex<Stream>>,
 }

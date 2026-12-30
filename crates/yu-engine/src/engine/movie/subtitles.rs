@@ -14,6 +14,13 @@ impl Engine {
         if self.subtitles.is_none() {
             return;
         }
+        if self
+            .sound
+            .as_ref()
+            .is_some_and(|sound| yu_sound::SoundState::try_lock(sound).is_none())
+        {
+            return;
+        }
 
         let Some((key, index, text)) = self.pick_subtitle_line() else {
             self.clear_subtitle_overlay();

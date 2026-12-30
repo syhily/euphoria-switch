@@ -154,39 +154,6 @@ impl Stream {
         }
     }
 
-    pub(crate) fn sample_pair(&mut self, frame0: u64, frame1: u64) -> Option<(i16, i16)> {
-        if frame0 >= self.total_frames {
-            return None;
-        }
-        if let Some(target) = self.pending_seek.take() {
-            self.apply_seek(target);
-        }
-        match &self.kind {
-            Kind::Pcm(pcm) => {
-                let channels = usize::from(self.channels);
-                let i0 = (frame0 as usize).checked_mul(channels)?;
-                let i1 = (frame1 as usize).checked_mul(channels)?;
-                Some((*pcm.samples.get(i0)?, *pcm.samples.get(i1)?))
-            }
-            Kind::Ogg { .. } | Kind::Opus { .. } => {
-                if !self.ensure(frame1.max(frame0)) {
-                    self.note_underrun(frame1.max(frame0));
-                    return None;
-                }
-                let channels = usize::from(self.channels);
-                let a = self.window_index(frame0, 0, channels);
-                let b = self.window_index(frame1, 0, channels);
-                match (a, b) {
-                    (Some(a), Some(b)) => Some((a, b)),
-                    _ => {
-                        self.note_underrun(frame0);
-                        None
-                    }
-                }
-            }
-        }
-    }
-
     pub(crate) fn peek_pair(&self, frame0: u64, frame1: u64) -> Option<(i16, i16)> {
         self.peek_pair_ch(frame0, frame1, 0)
     }

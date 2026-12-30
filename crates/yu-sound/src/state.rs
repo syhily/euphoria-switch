@@ -9,6 +9,8 @@ mod prewarm;
 mod query;
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::sync::Mutex;
 
 pub use layer::FileType;
 pub use layer::Layer;
@@ -28,7 +30,7 @@ use crate::stream::Stream;
 pub struct SoundState {
     pub(super) layers: BTreeMap<Vec<u8>, Layer>,
     pub(super) loader: Box<dyn SoundLoader>,
-    pub(super) prewarmed_streams: BTreeMap<Vec<u8>, Stream>,
+    pub(super) prewarmed_streams: BTreeMap<Vec<u8>, Arc<Mutex<Stream>>>,
     pub(super) prewarm_hits: u64,
     pub(super) pcm_cache: BTreeMap<Vec<u8>, std::sync::Arc<Pcm>>,
     pub(super) pcm_cache_bytes: usize,
@@ -55,6 +57,14 @@ impl SoundState {
             }
             poisoned.into_inner()
         })
+    }
+
+    pub fn try_lock(mutex: &std::sync::Mutex<Self>) -> Option<std::sync::MutexGuard<'_, Self>> {
+        match mutex.try_lock() {
+            Ok(guard) => Some(guard),
+            Err(std::sync::TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => None,
+        }
     }
 
     pub fn new(loader: Box<dyn SoundLoader>) -> Self {
@@ -98,9 +108,10 @@ impl SoundState {
 
     #[must_use]
     pub fn has_active_audio(&self) -> bool {
-        self.layers.values().any(|layer| {
-            (!layer.container || layer.stream.borrow().is_some()) && layer.state.audible() && !layer.paused
-        }) || self.movie.borrow().is_playing()
+        self.layers
+            .values()
+            .any(|layer| (!layer.container || layer.has_stream()) && layer.state.audible() && !layer.paused)
+            || self.movie.borrow().is_playing()
     }
 }
 
@@ -181,10 +192,13 @@ fn reset_for_load(layer: &mut Layer) {
     layer.fade = Fade::none();
 }
 
-fn prefetch_stream(layer: &Layer, position_ms: i64) {
-    if let Some(stream) = layer.stream.borrow_mut().as_mut() {
-        stream.prefetch(position_ms, LEAD_MS);
-    }
+fn prefetch_stream(layer: &mut Layer, position_ms: i64) {
+    let Some(shared) = layer.stream.as_ref().map(Arc::clone) else {
+        return;
+    };
+    let mut stream = Stream::lock(&shared);
+    layer.deliver_pending_seek(&mut stream);
+    stream.prefetch(position_ms, LEAD_MS);
 }
 
 fn display(bytes: &[u8]) -> String {
