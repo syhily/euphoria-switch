@@ -1,7 +1,8 @@
 use wgpu_hal as hal;
 use wgpu_types as wgt;
-use yu_shader::pipeline::StageBuildOptions;
-use yu_shader::pipeline::StageOutput;
+use yu_shader::backend::glsl;
+use yu_shader::backend::glsl::Options;
+use yu_shader::backend::glsl::Source;
 
 use crate::deko3d::Device;
 use crate::deko3d::PipelineLayout;
@@ -17,13 +18,13 @@ impl Device {
         naga_stage: naga::ShaderStage,
         layout: &PipelineLayout,
         sampling: &mut Sampling,
-    ) -> Result<StageOutput, hal::PipelineError> {
+    ) -> Result<Source, hal::PipelineError> {
         let slots: Vec<Box<[u8]>> = layout.groups.iter().map(|g| g.slots.clone()).collect();
-        yu_shader::pipeline::build_stage(
+        glsl::write(
             &stage.module.naga.module,
             &stage.module.naga.info,
             naga_stage,
-            StageBuildOptions {
+            Options {
                 entry_point: stage.entry_point,
                 constants: stage.constants,
                 slots: &slots,
@@ -38,7 +39,7 @@ impl Device {
 
     pub(super) fn compile(
         &self,
-        stage: &StageOutput,
+        stage: &Source,
         naga_stage: naga::ShaderStage,
     ) -> Result<CompiledStage, hal::PipelineError> {
         let mut code = self.shared.code.lock();

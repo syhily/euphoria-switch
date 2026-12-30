@@ -1,16 +1,20 @@
+mod rect;
+
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::exact_compose::BindGroupKey;
 use crate::wgpu::exact_compose::EXACT_UNIFORM_STRIDE;
 use crate::wgpu::exact_compose::ExactComposer;
 use crate::wgpu::exact_compose::ExactDrawCall;
 use crate::wgpu::exact_compose::ExactGpuParams;
+use crate::wgpu::exact_compose::sequence::rect::SeqRect;
+use crate::wgpu::exact_compose::sequence::rect::seq_diff;
+use crate::wgpu::exact_compose::sequence::rect::seq_valid_after_write;
 
 pub(crate) struct ExactSequenceSurface<'a> {
     pub tex: &'a wgpu::Texture,
     pub view: &'a wgpu::TextureView,
     pub key: u64,
 }
-
 #[derive(Clone, Debug)]
 pub(crate) struct ExactBatchItem {
     pub params: ExactGpuParams,
@@ -19,11 +23,10 @@ pub(crate) struct ExactBatchItem {
     pub mask_key: u64,
     pub mask_view: Option<wgpu::TextureView>,
 }
-
 pub(crate) fn exact_gpu_params(
     dst_w: u32,
     dst_h: u32,
-    exact: &crate::wgpu::passes::ExactDrawParams,
+    exact: &crate::wgpu::frame::passes::ExactDrawParams,
     mask_view: Option<&wgpu::TextureView>,
 ) -> ExactGpuParams {
     let mask_active = mask_view.is_some();
@@ -98,89 +101,6 @@ pub(crate) fn exact_gpu_params(
         uv3: exact.uv[3],
     }
 }
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct SeqRect {
-    x0: u32,
-    y0: u32,
-    x1: u32,
-    y1: u32,
-}
-
-impl SeqRect {
-    fn area(&self) -> u64 {
-        u64::from(self.x1.saturating_sub(self.x0)) * u64::from(self.y1.saturating_sub(self.y0))
-    }
-
-    fn minus_into(&self, hole: SeqRect, out: &mut Vec<SeqRect>) {
-        let ix0 = self.x0.max(hole.x0);
-        let iy0 = self.y0.max(hole.y0);
-        let ix1 = self.x1.min(hole.x1);
-        let iy1 = self.y1.min(hole.y1);
-        if ix1 <= ix0 || iy1 <= iy0 {
-            out.push(*self);
-            return;
-        }
-        if self.y0 < iy0 {
-            out.push(SeqRect {
-                x0: self.x0,
-                x1: self.x1,
-                y0: self.y0,
-                y1: iy0,
-            });
-        }
-        if iy1 < self.y1 {
-            out.push(SeqRect {
-                x0: self.x0,
-                x1: self.x1,
-                y0: iy1,
-                y1: self.y1,
-            });
-        }
-        if self.x0 < ix0 {
-            out.push(SeqRect {
-                x0: self.x0,
-                x1: ix0,
-                y0: iy0,
-                y1: iy1,
-            });
-        }
-        if ix1 < self.x1 {
-            out.push(SeqRect {
-                x0: ix1,
-                x1: self.x1,
-                y0: iy0,
-                y1: iy1,
-            });
-        }
-    }
-}
-
-fn seq_diff(rect: SeqRect, covered: &[SeqRect]) -> Vec<SeqRect> {
-    if covered.is_empty() {
-        return vec![rect];
-    }
-    let mut pieces = vec![rect];
-    let mut spare: Vec<SeqRect> = Vec::new();
-    for c in covered {
-        spare.clear();
-        for p in &pieces {
-            p.minus_into(*c, &mut spare);
-        }
-        std::mem::swap(&mut pieces, &mut spare);
-    }
-    pieces
-}
-
-fn seq_valid_after_write(prev_valid_on_out: &[SeqRect], written: SeqRect) -> Vec<SeqRect> {
-    let mut out = Vec::with_capacity(prev_valid_on_out.len() * 4 + 1);
-    for r in prev_valid_on_out {
-        r.minus_into(written, &mut out);
-    }
-    out.push(written);
-    out
-}
-
 fn clear_batch_texture(encoder: &mut wgpu::CommandEncoder, view: &wgpu::TextureView, color: wgpu::Color) {
     let attachments = [Some(wgpu::RenderPassColorAttachment {
         view,
@@ -200,7 +120,6 @@ fn clear_batch_texture(encoder: &mut wgpu::CommandEncoder, view: &wgpu::TextureV
         occlusion_query_set: None,
     }));
 }
-
 impl ExactComposer {
     pub(crate) fn encode_sequence(
         &self,

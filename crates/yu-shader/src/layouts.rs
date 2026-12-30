@@ -6,6 +6,28 @@ use wgpu_types::ShaderStages;
 use wgpu_types::TextureFormat;
 use wgpu_types::TextureSampleType;
 use wgpu_types::TextureViewDimension;
+use wgpu_types::VertexAttribute;
+use wgpu_types::VertexFormat;
+
+pub const VERTEX_STRIDE: u64 = 20;
+
+pub const VERTEX_ATTRIBUTES: [VertexAttribute; 3] = [
+    VertexAttribute {
+        format: VertexFormat::Float32x2,
+        offset: 0,
+        shader_location: 0,
+    },
+    VertexAttribute {
+        format: VertexFormat::Float32x2,
+        offset: 8,
+        shader_location: 1,
+    },
+    VertexAttribute {
+        format: VertexFormat::Float32,
+        offset: 16,
+        shader_location: 2,
+    },
+];
 
 fn entry(binding: u32, visibility: ShaderStages, ty: BindingType) -> BindGroupLayoutEntry {
     BindGroupLayoutEntry {

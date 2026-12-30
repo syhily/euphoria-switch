@@ -49,7 +49,7 @@ impl WgpuRenderer {
         }
         let mut fresh: Vec<Vec<u8>> = Vec::new();
         for key in keys {
-            if self.gpu_textures.asset_id(key).is_some() || known.contains(key.as_slice()) {
+            if self.gpu.gpu_textures.asset_id(key).is_some() || known.contains(key.as_slice()) {
                 continue;
             }
             known.insert(key.as_slice());
@@ -88,7 +88,7 @@ impl WgpuRenderer {
         let Some(key) = self.warm_uploads.pop_front() else {
             return;
         };
-        if self.gpu_textures.asset_id(&key).is_some() {
+        if self.gpu.gpu_textures.asset_id(&key).is_some() {
             return;
         }
         if self.textures.try_promote_for_upload(&key) {
@@ -99,7 +99,11 @@ impl WgpuRenderer {
                 log::debug!(target:"yu-render", "warm upload skipped: byte budget exceeded");
                 return;
             }
-            if let Err(error) = self.gpu_textures.ensure_asset(&self.ctx, &mut self.textures, &key) {
+            if let Err(error) = self
+                .gpu
+                .gpu_textures
+                .ensure_asset(&self.gpu.ctx, &mut self.textures, &key)
+            {
                 log::debug!(target:"yu-render", "warm upload skipped: {error}");
             }
         } else if self.textures.prefetch_pending(&key) {
@@ -129,21 +133,21 @@ impl WgpuRenderer {
     }
 
     pub fn set_defer_snapshots(&mut self, enabled: bool) {
-        self.targets.set_defer_enabled(enabled);
+        self.gpu.targets.set_defer_enabled(enabled);
     }
 
     pub fn refresh_snapshot_registry(&self) {
-        let rev = self.targets.snapshot_rev();
+        let rev = self.gpu.targets.snapshot_rev();
         if self.snapshot_registry_rev.get() == rev {
             return;
         }
-        *self.snapshot_registry.borrow_mut() = self.targets.snapshot_refs();
+        *self.snapshot_registry.borrow_mut() = self.gpu.targets.snapshot_refs();
         self.snapshot_registry_rev.set(rev);
     }
 
     pub fn snapshot_source(&self) -> Box<dyn crate::core::SnapshotSource> {
         Box::new(WgpuSnapshotSource {
-            ctx: self.ctx.clone(),
+            ctx: self.gpu.ctx.clone(),
             readback: readback::ReadbackCache::new(),
             registry: Rc::clone(&self.snapshot_registry),
             screen_surface: Rc::clone(&self.screen_surface),

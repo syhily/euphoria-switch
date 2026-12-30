@@ -15,7 +15,7 @@ pub(crate) fn compile(
     info: &ModuleInfo,
     dirs: Dirs<'_>,
 ) -> Result<String, Box<dyn Error>> {
-    let stem = yu_shader::plan::desktop_stem(variant);
+    let stem = variant.desktop_stem();
     let (module, info) = specialize(variant, module, info)?;
     let source = backend::spirv::write(&module, &info, variant.stage, variant.entry)?;
     let mut bytes = Vec::with_capacity(source.words.len() * 4);

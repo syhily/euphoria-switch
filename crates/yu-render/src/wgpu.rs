@@ -3,12 +3,12 @@
 mod context;
 pub mod device;
 mod exact_compose;
-pub mod passes;
+pub(crate) mod frame;
 pub mod pipelines;
-pub(crate) mod plan;
 pub mod presenter;
 pub mod readback;
 mod render;
+mod resources;
 pub mod surfaces;
 pub mod text_gpu;
 pub mod textures;
@@ -33,9 +33,6 @@ pub use crate::core::RenderReport;
 pub use crate::core::SkippedOp;
 pub use crate::core::Surface;
 pub use crate::core::TextureStore;
-use crate::wgpu::pipelines::PipelineCache;
-use crate::wgpu::surfaces::LayerSurfaces;
-use crate::wgpu::textures::TargetSet;
 
 #[derive(Clone, Debug)]
 pub struct GpuStats {
@@ -117,12 +114,9 @@ impl crate::core::SnapshotSource for WgpuSnapshotSource {
 }
 
 pub struct WgpuRenderer {
-    ctx: GpuContext,
     pub textures: TextureStore,
-    pub gpu_textures: TextureCache,
-    pipelines: PipelineCache,
+    gpu: resources::GpuResources,
     exact_composer: Option<exact_compose::ExactComposer>,
-    pub targets: TargetSet,
     vertex_buffer: Option<VertexBufferSlot>,
     readback: ReadbackCache,
     scale_readback: ReadbackCache,
@@ -130,9 +124,8 @@ pub struct WgpuRenderer {
     frame_copy_bytes: u64,
     frame_copy_count: u64,
     total_draw_calls: u64,
-    surfaces: LayerSurfaces,
-    text_uploads: plan::TextUploads,
-    source_text_uploads: plan::TextUploads,
+    text_uploads: frame::TextUploads,
+    source_text_uploads: frame::TextUploads,
     backbuffer: Option<Arc<Surface>>,
     backbuffer_gpu: Option<(u64, u64)>,
     screen_surface: Rc<RefCell<Option<surfaces::TexRef>>>,
@@ -141,13 +134,13 @@ pub struct WgpuRenderer {
     snapshot_registry: Rc<RefCell<BTreeMap<CopyId, Rc<surfaces::TexRef>>>>,
     snapshot_registry_rev: std::cell::Cell<u64>,
     live_tex_scratch: std::collections::BTreeSet<u64>,
-    plan_scratch: plan::PlanScratch,
+    plan_scratch: frame::PlanScratch,
     last_surface_released: u64,
     pub warm_requests: std::vec::IntoIter<Vec<u8>>,
     pub warm_uploads: std::collections::VecDeque<Vec<u8>>,
     last_phases: crate::core::RenderPhases,
     pub tuning: crate::core::RenderTuning,
-    screen_content: Option<plan::ScreenContent>,
+    screen_content: Option<frame::ScreenContent>,
 }
 
 fn frame_needs_cpu_backbuffer(frame: &yu_gfx::CompositorFrame) -> bool {

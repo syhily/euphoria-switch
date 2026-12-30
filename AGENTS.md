@@ -69,7 +69,9 @@ policy"). Every package uses `edition = "2024"`, `style_edition = "2024"`, and e
   `super(...)` are fine. Do not widen visibility to `pub` for imports.
 - **Layering**: cross-crate callers import types from the defining crate (`yu_model`, `yu_format`,
   `yu_diag`), not re-exports through `yu_vm`/`yu_engine`, and respect the acyclic layer table in
-  `docs/DEVELOPMENT.md`.
+  `docs/DEVELOPMENT.md`. Place each item in the lowest crate and module that satisfies its imports (a tool
+  importing only `yu-shader` is a `yu-shader` bin), and give each kind of artifact one home: a backend's code
+  generation, a pack file format, the vertex layout.
 - **Tests**: only in `tests/` (flat `tests/<name>.rs` with child modules in `tests/<name>/`, or grouped
   `tests/<name>/main.rs` with sibling submodules) — never `#[cfg(test)]` or `#[test]` in `src/`. Exercise
   private/`pub(crate)` internals through public APIs, test-tree/`yu-test-support` helpers, or an explicit

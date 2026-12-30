@@ -2,12 +2,11 @@
 
 use naga::ShaderStage;
 use naga::back::PipelineConstants;
-use yu_shader::pipeline::StageBuildOptions;
-use yu_shader::pipeline::StageSampling;
-use yu_shader::pipeline::build_stage;
-use yu_shader::pipeline::group_slots;
-use yu_shader::pipeline::layout_binding_map;
-use yu_shader::pipeline::split_shared_images;
+use yu_shader::backend::glsl::Options;
+use yu_shader::backend::glsl::Sampling;
+use yu_shader::backend::glsl::group_slots;
+use yu_shader::backend::glsl::layout_binding_map;
+use yu_shader::backend::glsl::write;
 
 fn entries_for_sources(sources: &[(u32, u32, u32, wgpu_types::BindingType)]) -> Vec<wgpu_types::BindGroupLayoutEntry> {
     sources
@@ -61,20 +60,11 @@ fn fs_main(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 "#;
 
 #[test]
-fn split_shared_images_and_build_stage_produce_deterministic_keys() {
+fn glsl_write_splits_shared_textures_deterministically() {
     let parsed = naga::front::wgsl::parse_str(SHARED_TEX_WGSL).expect("valid wgsl");
     let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
         .validate(&parsed)
         .expect("valid module");
-
-    let mut raw_map = naga::back::glsl::BindingMap::default();
-    raw_map.insert(naga::ResourceBinding { group: 0, binding: 0 }, 0);
-    raw_map.insert(naga::ResourceBinding { group: 0, binding: 1 }, 0);
-    raw_map.insert(naga::ResourceBinding { group: 0, binding: 2 }, 1);
-    let mut module = parsed.clone();
-    let mut spare = (0..=31u8).rev();
-    let splits = split_shared_images(&mut module, &mut raw_map, &mut spare);
-    assert_eq!(splits.len(), 1, "one texture shared by two samplers must split once");
 
     let group = vec![
         wgpu_types::BindGroupLayoutEntry {
@@ -103,12 +93,12 @@ fn split_shared_images_and_build_stage_produce_deterministic_keys() {
     let slots = vec![group_slots(Some(&group))];
     let map = layout_binding_map([(0, group.as_slice())]);
 
-    let mut sampling_a = StageSampling::default();
-    let a = build_stage(
+    let mut sampling_a = Sampling::default();
+    let a = write(
         &parsed,
         &info,
         ShaderStage::Fragment,
-        StageBuildOptions {
+        Options {
             entry_point: "fs_main",
             constants: &PipelineConstants::new(),
             slots: &slots,
@@ -120,12 +110,12 @@ fn split_shared_images_and_build_stage_produce_deterministic_keys() {
     )
     .expect("build stage succeeds");
 
-    let mut sampling_b = StageSampling::default();
-    let b = build_stage(
+    let mut sampling_b = Sampling::default();
+    let b = write(
         &parsed,
         &info,
         ShaderStage::Fragment,
-        StageBuildOptions {
+        Options {
             entry_point: "fs_main",
             constants: &Default::default(),
             slots: &slots,
@@ -138,9 +128,9 @@ fn split_shared_images_and_build_stage_produce_deterministic_keys() {
     .expect("build stage succeeds");
 
     assert_eq!(a.key, b.key);
-    assert_eq!(a.glsl, b.glsl);
+    assert_eq!(a.text, b.text);
     assert!(
-        a.glsl.contains("_group_65535_binding_0_fs"),
+        a.text.contains("_group_65535_binding_0_fs"),
         "GLSL must contain the split texture binding"
     );
     assert_eq!(sampling_a.textures.len(), 2);

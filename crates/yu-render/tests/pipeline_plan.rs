@@ -5,12 +5,12 @@ use std::collections::BTreeSet;
 use naga::ShaderStage;
 use yu_render::core::exact::ExactKernel;
 use yu_shader::backend::Target;
-use yu_shader::pipeline::StageSampling;
+use yu_shader::backend::glsl::Sampling;
 use yu_shader::plan;
 use yu_shader::plan::Program;
 use yu_shader::plan::StageVariant;
 
-fn key_of(variant: &StageVariant, sampling: &mut StageSampling) -> String {
+fn key_of(variant: &StageVariant, sampling: &mut Sampling) -> String {
     plan::deko3d_glsl(variant, sampling)
         .unwrap_or_else(|error| panic!("{}: {error}", variant.entry))
         .key
@@ -67,7 +67,7 @@ fn quad_variants_follow_src_modes_and_legacy_stems() {
         !fragment.contains(&2.0),
         "src mode 2 is never requested and must not be compiled"
     );
-    let stems: BTreeSet<String> = plan::stages_of(Program::Quad).map(plan::desktop_stem).collect();
+    let stems: BTreeSet<String> = plan::stages_of(Program::Quad).map(StageVariant::desktop_stem).collect();
     assert_eq!(stems.len(), plan::QUAD_SRC_MODES.len());
     for mode in plan::QUAD_SRC_MODES {
         assert!(
@@ -77,7 +77,7 @@ fn quad_variants_follow_src_modes_and_legacy_stems() {
     }
     for variant in plan::stages().iter().filter(|variant| variant.program != Program::Quad) {
         assert_eq!(
-            plan::desktop_stem(variant),
+            variant.desktop_stem(),
             plan::fnv1a_hex(plan::program_spec(variant.program).wgsl)
         );
     }
@@ -135,12 +135,12 @@ fn quad_hal_order_keys_match_the_plan() {
         let constants = [("SRC_MODE", f64::from(mode))];
         let vertex = plan::stage(Program::Quad, ShaderStage::Vertex, "vs_main", &constants).unwrap();
         let fragment = plan::stage(Program::Quad, ShaderStage::Fragment, "fs_main", &constants).unwrap();
-        let mut shared = StageSampling::default();
+        let mut shared = Sampling::default();
         let vertex_hal = key_of(vertex, &mut shared);
         let fragment_hal = key_of(fragment, &mut shared);
-        let mut fresh = StageSampling::default();
+        let mut fresh = Sampling::default();
         assert_eq!(vertex_hal, key_of(vertex, &mut fresh));
-        let mut fresh = StageSampling::default();
+        let mut fresh = Sampling::default();
         assert_eq!(fragment_hal, key_of(fragment, &mut fresh));
     }
 }
@@ -149,10 +149,10 @@ fn quad_hal_order_keys_match_the_plan() {
 fn deko3d_keys_are_content_addresses() {
     let mut keys = BTreeSet::new();
     for variant in plan::stages() {
-        let mut sampling = StageSampling::default();
+        let mut sampling = Sampling::default();
         let stage = plan::deko3d_glsl(variant, &mut sampling).unwrap_or_else(|error| panic!("{error}"));
-        assert!(!stage.glsl.is_empty());
-        assert_eq!(stage.key, plan::sha256_hex(stage.glsl.as_bytes()));
+        assert!(!stage.text.is_empty());
+        assert_eq!(stage.key, plan::sha256_hex(stage.text.as_bytes()));
         assert_eq!(stage.stage, variant.stage);
         keys.insert(stage.key);
     }
@@ -167,4 +167,20 @@ fn glyph_mask_uses_two_bind_groups() {
     assert_eq!(groups[0], yu_shader::layouts::quad_entries());
     assert_eq!(groups[1], yu_shader::layouts::glyph_tint_entries());
     assert!(spec.vertex_buffers);
+}
+
+#[test]
+fn vertex_layout_matches_the_gpu_vertex() {
+    use yu_render::wgpu::textures::Vertex;
+
+    assert_eq!(yu_shader::layouts::VERTEX_STRIDE, Vertex::SIZE);
+    assert_eq!(yu_shader::layouts::VERTEX_ATTRIBUTES.len(), 3);
+    let offsets = [
+        std::mem::offset_of!(Vertex, position),
+        std::mem::offset_of!(Vertex, uv),
+        std::mem::offset_of!(Vertex, alpha),
+    ];
+    for (attribute, offset) in yu_shader::layouts::VERTEX_ATTRIBUTES.iter().zip(offsets) {
+        assert_eq!(attribute.offset, offset as u64);
+    }
 }

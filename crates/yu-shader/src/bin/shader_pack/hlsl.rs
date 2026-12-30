@@ -19,9 +19,9 @@ pub(crate) fn compile(
     dirs: Dirs<'_>,
     manifest: &mut String,
 ) -> Result<String, Box<dyn Error>> {
-    let stem = yu_shader::plan::desktop_stem(variant);
+    let stem = variant.desktop_stem();
     let (module, info) = specialize(variant, module, info)?;
-    let source = backend::hlsl::write(&module, &info, variant.stage, variant.entry, &(spec.groups)())?;
+    let source = backend::hlsl::write(&module, &info, variant.stage, variant.entry, &spec.layout())?;
     let file_id = format!("{stem}.{}", variant.entry);
     let hlsl_path = dirs.work.join(format!("{file_id}.hlsl"));
     fs::write(&hlsl_path, &source.text)?;

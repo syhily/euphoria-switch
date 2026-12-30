@@ -8,10 +8,11 @@ use naga::back::hlsl::PipelineOptions;
 use naga::back::hlsl::SamplerHeapBindTargets;
 use naga::back::hlsl::ShaderModel;
 use naga::valid::ModuleInfo;
-use wgpu_types::BindGroupLayoutEntry;
 use wgpu_types::BindingType;
 use wgpu_types::BufferBindingType;
 use wgpu_types::StorageTextureAccess;
+
+use crate::backend::Layout;
 
 pub struct Source {
     pub text: String,
@@ -29,7 +30,7 @@ fn target(space: u8, register: u32) -> BindTarget {
     }
 }
 
-fn options(groups: &[Vec<BindGroupLayoutEntry>]) -> Options {
+fn options(groups: &[Vec<wgpu_types::BindGroupLayoutEntry>]) -> Options {
     let mut binding_map = BTreeMap::default();
     let mut sampler_buffer_binding_map = hlsl::SamplerIndexBufferBindingMap::default();
     let mut cbv: u32 = 0;
@@ -136,7 +137,7 @@ pub fn write(
     info: &ModuleInfo,
     stage: ShaderStage,
     entry: &str,
-    groups: &[Vec<BindGroupLayoutEntry>],
+    layout: &Layout,
 ) -> Result<Source, String> {
     let pipeline_options = PipelineOptions {
         entry_point: Some((stage, entry.to_string())),
@@ -155,7 +156,7 @@ pub fn write(
         .as_deref()
         .and_then(|name| hlsl::FragmentEntryPoint::new(module, name));
     let mut text = String::new();
-    let options = options(groups);
+    let options = options(&layout.groups);
     let mut writer = hlsl::Writer::new(&mut text, &options, &pipeline_options);
     let mut reflection = writer
         .write(module, info, fragment.as_ref())

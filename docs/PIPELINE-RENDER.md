@@ -84,19 +84,31 @@ crates/yu-shader/
   shaders/*.wgsl       moved from crates/yu-render/src/wgpu/shaders/ (exact compose = head + qword + tail)
   src/shaders.rs       pub const QUAD/PAINT/... and exact_compose_wgsl()
   src/layouts.rs       the BindGroupLayoutEntry builders moved from yu-render/wgpu/layout_entries.rs
-  src/plan.rs          the plan model, enumeration, plan_hash, stems, render_stage
+  src/layouts.rs      the BindGroupLayoutEntry builders and VERTEX_ATTRIBUTES / VERTEX_STRIDE (the one vertex layout)
+  src/pack.rs          the .entries and manifest.tsv formats (parse_entries, entries_text, manifest_text)
+  src/plan.rs          the plan model, enumeration, plan_hash, stems, render_stage, ProgramSpec::layout
   src/plan/deko3d.rs   deko3d_glsl and deko3d_pack (the HAL-order enumeration every DKSH consumer shares)
   src/plan/validate.rs  structural checks and four-backend code generation per stage
-  src/backend.rs       Target, constants, check_codegen dispatching to the writers below
+  src/backend.rs       Target, Layout, constants, check_codegen dispatching to the writers below
+  src/backend/glsl.rs  write() (overrides, shared-image split, GLSL emission, sampling tracking) with
+                       glsl/bindings.rs (slots, binding map) and glsl/shadows.rs (deko3d text fixups)
   src/backend/         msl.rs (entry-point resources, vertex mappings, write), msl/constants.rs (hide_unused
                        IR pass), hlsl.rs (wgpu-hal DX12 binding map, write), spirv.rs (binding map, write)
-  src/pipeline.rs      unchanged (deko3d GLSL generation)
   bin/shader_plan.rs   --print / --check / --verify <dir> --target {dksh,metallib,dxil,spv,all}
   bin/shader_pack/     main.rs (<dksh|msl|hlsl|spv> <out-dir>, shared pack skeleton), dksh.rs (devkitPro uam,
                        DKSH header parsing, budgets, manifest.tsv), msl.rs, hlsl.rs, spv.rs
 
 crates/yu-render/
-  wgpu/pipelines.rs    PipelineCache: ProgramResources from the plan, RenderKey, one build_render
+  wgpu/pipelines.rs    PipelineCache: ProgramResources from the plan (base module plus the precompiled
+                       stage modules), RenderKey, the bind-group caches
+  wgpu/pipelines/      blend.rs (fixed-function blend policy), bind_groups.rs (quad texture and glyph tint
+                       groups), build.rs (prewarm and the one build_render with the precompiled→WGSL retry),
+                       per-program param groups (paint, scale, composite, lerp, transform, param_groups)
+  wgpu/device/         context.rs (device, adapter, error scopes, ProgramModules) and code.rs
+  wgpu/resources.rs    GpuResources: the device context, pipeline cache, GPU texture cache, targets and
+                       layer surfaces that every frame phase borrows
+  wgpu/frame/          the frame plan builders (build/, pixel_op/, text/, copy/ ...) with frame/passes/
+                       (the plan model and Planner); yu_shader::plan stays the shader plan
   tests/pipeline_plan.rs
 ```
 
@@ -105,7 +117,7 @@ crates/yu-render/
 The plan is split in two because the offline compilers only need the **shader stage matrix**; blend factors,
 write masks and primitive state are fixed-function and never enter a compiled shader. The fixed-function
 matrix (`blend_state`, `src_mode`, `quad_blend_key`, glyph and constant blend states) is renderer policy and
-stays in `yu-render`; `PipelineCache` joins the two.
+stays in `yu-render` (`wgpu/pipelines/blend.rs`); `PipelineCache` joins the two.
 
 ```rust
 pub enum Program { Quad, Paint, Lerp, Merge, Composite, Transform, Resample, Transition, ScalePsB, ScalePsA, Present, ExactCompose }
@@ -123,8 +135,8 @@ pub struct StageVariant {
 pub fn programs() -> &'static [ProgramSpec];   // wgsl, groups() from layouts, vertex_buffers flag
 pub fn stages() -> Vec<StageVariant>;          // the one enumeration, deterministic order
 pub fn plan_hash() -> &'static str;            // sha256 over (program, wgsl sha256, layouts, stage, entry, constants)
-pub fn desktop_stem(v: &StageVariant) -> String;   // fnv1a(wgsl) + optional "_src{N}"
-pub fn deko3d_glsl(v: &StageVariant, sampling: &mut StageSampling) -> Result<StageOutput, String>;
+impl StageVariant { pub fn desktop_stem(&self) -> String }   // fnv1a(wgsl) + optional "_src{N}"
+pub fn deko3d_glsl(v: &StageVariant, sampling: &mut glsl::Sampling) -> Result<glsl::Source, String>;
 pub fn validate(v: &StageVariant, targets: &[Target]) -> Result<(), Vec<String>>;
 ```
 
@@ -143,7 +155,7 @@ of carrying their own constants.
 1. Move the 15 `.wgsl` files and the layout builders into `yu-shader`; `yu-render::wgpu::shaders` and
    `layout_entries` become explicit re-exports; `yu-render/build.rs` (which only concatenated the exact compose
    parts) is deleted in favour of `concat!`.
-2. `plan.rs` with the model above; `deko3d_glsl` wraps `pipeline::build_stage` with the layout slots and
+2. `plan.rs` with the model above; `deko3d_glsl` wraps `backend::glsl::write` with the layout slots and
    binding map of the program.
 3. `backend.rs` with `write_spirv`, `write_msl`, `write_hlsl` behind the `codegen-check` feature
    (`spv-out`, `msl-out`, `hlsl-out`; renamed `codegen` in Phase 3). `yu-render` exposes it through its
@@ -165,7 +177,7 @@ of carrying their own constants.
 8. `tests/pipeline_plan.rs` (every host, no GPU): enumeration is deterministic and free of duplicate
    `(program, stage, entry, constants)`; bindings used by each entry are declared with compatible types;
    constants are declared overrides and finite; entries exist with the declared stage; four-backend code
-   generation succeeds; the quad program built in HAL order (VS then FS sharing one `StageSampling`) yields
+   generation succeeds; the quad program built in HAL order (VS then FS sharing one `glsl::Sampling`) yields
    the same keys as `stages()`.
 
 ### Phase 2 — `PipelineCache` consumes the plan
@@ -205,7 +217,7 @@ only needs `yu-shader` lives there: the three tool crates and the `shader-dksh` 
   writers). The HLSL binding map follows wgpu-hal DX12: every bind group shares `space 0` with cbv/srv/uav
   counters continuing across groups, samplers live in `space 255` with per-group indices, and the sampler index
   buffer takes the next `srv` register.
-- `plan::deko3d_pack()` mirrors the deko3d HAL: every render pipeline starts from a fresh `StageSampling` and
+- `plan::deko3d_pack()` mirrors the deko3d HAL: every render pipeline starts from a fresh `glsl::Sampling` and
   builds its vertex stage before its fragment stage with that one sampling. `shader-plan --print`,
   `--verify --target dksh` and `shader-pack dksh` share the enumeration, and `quad_hal_order_keys_match_the_plan`
   pins that the HAL order yields the same keys as a fresh sampling per stage.
@@ -234,3 +246,46 @@ only needs `yu-shader` lives there: the three tool crates and the `shader-dksh` 
   missing `(entry, constants)` list; the Switch path is precompiled-only as before.
 - `plan_hash` covers content (program name, WGSL digest, layouts, stage, entry, constants) and not the naga
   version; the naga version is recorded separately in manifest headers for provenance.
+
+## Organization review
+
+Rule (also in `AGENTS.md`, "Layering"): each item lives in the lowest crate and module that satisfies its
+imports, and each kind of artifact has one home. The findings below are every place `yu-shader` and
+`yu-render` broke that rule when the review ran; the order is the order to fix them in.
+
+### `yu-shader`
+
+| Id | Finding | Fix |
+| --- | --- | --- |
+| S1 (done) | GLSL generation was not shaped like the other backends: `--check` called `lib.rs::write_glsl`, the deko3d path went through `pipeline::build_stage`, and the text fixups sat in `lib.rs` and `shadows.rs` | `backend/glsl.rs` holds the one `write()` with `backend/glsl/{bindings,shadows}.rs`; the HAL, `plan::deko3d_glsl` and `check_codegen(Glsl)` all call it |
+| S2 (done) | `pipeline` was the deko3d GLSL generator under a name that suggested layouts | folded into `backend::glsl`; the HAL imports `yu_shader::backend::glsl` |
+| S3 (done) | The vertex layout was written three times (`Vertex`, `pipelines/layout.rs`, `backend/msl.rs`) | `yu_shader::layouts::VERTEX_ATTRIBUTES` and `VERTEX_STRIDE` are the one source; `tests/pipeline_plan.rs` pins them to `Vertex` |
+| S4 (done) | `check_codegen` carried seven arguments and a `cfg_attr(unused_variables)` patch | `backend::Layout { groups, vertex_buffers }` from `ProgramSpec::layout()`; the writers and `check_codegen` take `&Layout` |
+| S7 (done) | `.entries` and `manifest.tsv` were parsed in three places | `yu_shader::pack` parses and formats both files; `shader-plan` and `yu-render::precompiled` use it. `switch/build.rs` keeps reading the first two manifest columns itself: its build script has no `yu-shader` build-dependency, and adding one would compile naga on the host during the Switch build |
+| S5 (done) | `desktop_stem` embeds the quad `_src{N}` rule and the quad mode count is written as `14` three times | `StageVariant::desktop_stem()` next to the variant type; `QUAD_SRC_MODE_COUNT` is the one length behind `QUAD_SRC_MODES`, `quad_constants` and `QUAD_CONSTANTS` |
+| S6 (done) | `shader-plan --target glsl` and `--target dksh` were two names for one target | the CLI accepts `dksh` only |
+
+### `yu-render`
+
+| Id | Finding | Fix |
+| --- | --- | --- |
+| R1 (done) | `WgpuRenderer` is a 30-field borrow bag: nine environment structs (`TexturePassEnv` 25 fields, `CopyInput` 19, `TextPassInput` 18, `PlanInput` 18, ...) peel the same resources off it every frame | `WgpuRenderer.gpu: GpuResources { ctx, pipelines, gpu_textures, targets, surfaces }` (`wgpu/resources.rs`); `PlanInput` and `prepare_frozen` take `&mut GpuResources` and destructure it once, so the frame-internal environment structs receive the five reborrows from one place; `FrozenPrepareCaches` is gone and the public `gpu_textures`/`targets` fields became accessors. Grouping the three readback caches or the two text upload caches would add a level of indirection without removing any environment field, so they stay as they are |
+| R3 (done) | Precompiled stages are attached by rewriting descriptors: a global `precompiled_modules` registry, `with_remap_render` swapping modules by `(module, entry, constants)` scan, then a `precompiled_disabled` fallback; `precompiled::Format` mirrors `backend::Target` | `ProgramResources` owns `ProgramModules { base, stages }` (stage modules found by variant identity; `StageVariant` cannot be `Ord` because of its `f64` slice) and `build_render` picks the stage's module; the precompiled→WGSL retry is `GpuContext::retry_without_precompiled`, shared by render, compute and present; `device/context.rs` keeps device, adapter and error scopes only; `Format` became `backend::Target` |
+| R2 (done) | Three "plans": `wgpu::plan` (frame plan builders), `wgpu::passes` (the frame plan model and `Planner`), `yu_shader::plan` | `wgpu::frame/` holds the builders with `frame/passes/` under it; `yu_shader::plan` is the only `plan` module |
+| R4 (done) | `pipelines.rs` mixes fixed-function blend policy with `PipelineCache`, `RenderKey` and tint groups; `ensure_bind_group` lives in `paint.rs`; `ParamGroupCache` wraps `BoundedGroupCache` without adding anything | `pipelines/blend.rs` (policy), `pipelines/bind_groups.rs` (texture and tint groups), `PipelineCache.param_groups` is a `BoundedGroupCache<ParamKey>`; per-program files keep their param groups |
+| R5 (done) | `AuxPipeline` is a runtime alias of the single-variant `Program`s | `DrawKind::Aux { bind_index, program: Program }` |
+| R7 (done) | `device::code::TARGET` reports every pipeline, bind group and target failure | `PIPELINE` for pipeline creation, lookup and precompiled failures; `BIND_GROUP` for bind group creation and lookup; `TARGET` for render targets and textures; the two readback map failures use the existing `READBACK` |
+| R8 (done) | Five files exceed 450 lines (`device/context.rs`, `exact_compose.rs`, `exact_compose/sequence.rs`, `plan/prepare_frozen.rs`, `render/encode/pass.rs`) | R3 shrank `context.rs`; `frame/prepare_frozen/composite.rs` holds the GPU composite build, `render/encode/pass/exact.rs` the exact draw run and `exact_compose/sequence/rect.rs` the rectangle algebra; `exact_compose.rs` sits at 451 lines |
+
+`core::exact::ExactKernel` mirrors `EXACT_COMPOSE_ENTRIES` across crates on purpose (`core` stays free of
+GPU crates) and `tests/pipeline_plan.rs` guards it.
+
+### Order
+
+1. S1-S4, S6 and S7 (done): no behaviour change; `shader-plan --print` and the three desktop packs stayed
+   byte-identical, and a fake `uam` showed the DKSH manifest path still writes 36 rows with the same key set.
+2. R3, R4, R2 and R5 (done): covered by the Metal GPU tests with a real metallib pack; the frame builders
+   moved under `wgpu/frame/` without a behaviour change.
+3. R1 (done): one mechanical pass introducing `GpuResources`.
+4. S5, R7 and R8 (done): no behaviour change; `shader-plan --check` still validates the same
+   56 stages and plan hash, and the metallib pack built before the change still verifies.

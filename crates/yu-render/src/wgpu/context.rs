@@ -12,8 +12,9 @@ use crate::wgpu::TextureCache;
 use crate::wgpu::TextureStore;
 use crate::wgpu::WgpuRenderer;
 use crate::wgpu::exact_compose;
+use crate::wgpu::frame;
 use crate::wgpu::pipelines::PipelineCache;
-use crate::wgpu::plan;
+use crate::wgpu::resources;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::text_gpu;
 use crate::wgpu::textures::TargetSet;
@@ -56,12 +57,15 @@ impl WgpuRenderer {
             None
         };
         Ok(Self {
-            ctx,
             textures,
-            gpu_textures,
-            pipelines,
+            gpu: resources::GpuResources {
+                ctx,
+                pipelines,
+                gpu_textures,
+                targets,
+                surfaces: LayerSurfaces::new(),
+            },
             exact_composer,
-            targets,
             vertex_buffer: None,
             readback: ReadbackCache::new(),
             scale_readback: ReadbackCache::new(),
@@ -69,9 +73,8 @@ impl WgpuRenderer {
             frame_copy_bytes: 0,
             frame_copy_count: 0,
             total_draw_calls: 0,
-            surfaces: LayerSurfaces::new(),
-            text_uploads: plan::TextUploads::default(),
-            source_text_uploads: plan::TextUploads::default(),
+            text_uploads: frame::TextUploads::default(),
+            source_text_uploads: frame::TextUploads::default(),
             backbuffer: None,
             backbuffer_gpu: None,
             screen_surface: Rc::new(RefCell::new(None)),
@@ -80,7 +83,7 @@ impl WgpuRenderer {
             snapshot_registry: Rc::new(RefCell::new(BTreeMap::new())),
             snapshot_registry_rev: std::cell::Cell::new(0),
             live_tex_scratch: std::collections::BTreeSet::new(),
-            plan_scratch: plan::PlanScratch::default(),
+            plan_scratch: frame::PlanScratch::default(),
             last_surface_released: 0,
             warm_requests: Default::default(),
             warm_uploads: Default::default(),
@@ -108,20 +111,30 @@ impl WgpuRenderer {
 
     #[must_use]
     pub fn surface_stats(&self) -> crate::wgpu::surfaces::SurfaceStats {
-        self.surfaces.stats()
+        self.gpu.surfaces.stats()
     }
 
     #[must_use]
     pub fn has_snapshot(&self, id: CopyId) -> bool {
-        self.targets.snapshot(id).is_some()
+        self.gpu.targets.snapshot(id).is_some()
     }
 
     pub fn context(&self) -> &GpuContext {
-        &self.ctx
+        &self.gpu.ctx
+    }
+
+    #[must_use]
+    pub fn gpu_textures(&self) -> &TextureCache {
+        &self.gpu.gpu_textures
+    }
+
+    #[must_use]
+    pub fn targets(&self) -> &TargetSet {
+        &self.gpu.targets
     }
 
     pub fn adapter(&self) -> &AdapterSummary {
-        &self.ctx.adapter_info
+        &self.gpu.ctx.adapter_info
     }
 
     pub fn reset(&mut self) {
@@ -129,22 +142,22 @@ impl WgpuRenderer {
         self.backbuffer_gpu = None;
         self.screen_content = None;
         *self.screen_surface.borrow_mut() = None;
-        self.surfaces.reset();
+        self.gpu.surfaces.reset();
         for id in self.source_text_uploads.clear() {
-            self.gpu_textures.remove(id, &mut self.pipelines);
+            self.gpu.gpu_textures.remove(id, &mut self.gpu.pipelines);
         }
         for id in self.text_uploads.clear() {
-            self.gpu_textures.remove(id, &mut self.pipelines);
+            self.gpu.gpu_textures.remove(id, &mut self.gpu.pipelines);
         }
         if let Some(text_gpu) = &mut self.text_gpu {
             text_gpu.clear();
         }
         self.snapshot_registry.borrow_mut().clear();
-        self.targets.clear_snapshots(&mut self.pipelines);
-        self.targets.clear_offscreen(&mut self.pipelines);
+        self.gpu.targets.clear_snapshots(&mut self.gpu.pipelines);
+        self.gpu.targets.clear_offscreen(&mut self.gpu.pipelines);
 
-        self.gpu_textures.clear_transient(&mut self.pipelines);
-        self.pipelines.clear_runtime_groups();
+        self.gpu.gpu_textures.clear_transient(&mut self.gpu.pipelines);
+        self.gpu.pipelines.clear_runtime_groups();
         self.readback = ReadbackCache::new();
 
         self.text.clear_text_caches();

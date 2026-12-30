@@ -11,12 +11,12 @@ use yu_gfx::LayerId;
 
 use crate::core::report::code_diag;
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::passes::Draw;
-use crate::wgpu::passes::DrawKind;
-use crate::wgpu::passes::PlannedPass;
-use crate::wgpu::passes::PlannedTarget;
-use crate::wgpu::passes::QuadRectF;
-use crate::wgpu::passes::push_quad_uv;
+use crate::wgpu::frame::passes::Draw;
+use crate::wgpu::frame::passes::DrawKind;
+use crate::wgpu::frame::passes::PlannedPass;
+use crate::wgpu::frame::passes::PlannedTarget;
+use crate::wgpu::frame::passes::QuadRectF;
+use crate::wgpu::frame::passes::push_quad_uv;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::LayerSurfaces;

@@ -9,7 +9,7 @@ use std::vec::Vec;
 
 use wgpu_hal as hal;
 use wgpu_types as wgt;
-pub(crate) use yu_shader::pipeline::StageSampling as Sampling;
+pub(crate) use yu_shader::backend::glsl::Sampling;
 
 use crate::deko3d::ffi::DK_NUM_TEXTURE_BINDINGS;
 use crate::deko3d::ffi::DkBlendState;
@@ -24,8 +24,8 @@ use crate::deko3d::ffi::DkShader;
 use crate::deko3d::ffi::DkVtxAttribState;
 use crate::deko3d::ffi::DkVtxBufferState;
 
-pub(crate) const FIRST_INSTANCE_SLOT: u32 = yu_shader::FIRST_INSTANCE_SLOT;
-pub(crate) const PUSH_CONSTANT_SLOT: u32 = yu_shader::PUSH_CONSTANT_SLOT;
+pub(crate) const FIRST_INSTANCE_SLOT: u32 = yu_shader::backend::glsl::FIRST_INSTANCE_SLOT;
+pub(crate) const PUSH_CONSTANT_SLOT: u32 = yu_shader::backend::glsl::PUSH_CONSTANT_SLOT;
 pub(crate) const PUSH_CONSTANT_OFFSET: u64 = 256;
 pub(crate) const PUSH_CONSTANT_SIZE: u32 = 256;
 

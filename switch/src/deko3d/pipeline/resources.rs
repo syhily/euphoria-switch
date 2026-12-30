@@ -35,13 +35,14 @@ impl Device {
             .iter()
             .map(|bgl| bgl.map_or_default(|b| b.entries.to_vec()))
             .collect();
-        let binding_map =
-            yu_shader::pipeline::layout_binding_map(entries.iter().enumerate().map(|(i, g)| (i as u32, g.as_slice())));
+        let binding_map = yu_shader::backend::glsl::layout_binding_map(
+            entries.iter().enumerate().map(|(i, g)| (i as u32, g.as_slice())),
+        );
         let groups: Vec<GroupLayout> = entries
             .iter()
             .enumerate()
             .map(|(group, entries)| {
-                let mut slots = yu_shader::pipeline::group_slots(Some(entries));
+                let mut slots = yu_shader::backend::glsl::group_slots(Some(entries));
                 for entry in entries {
                     let key = naga::ResourceBinding {
                         group: group as u32,

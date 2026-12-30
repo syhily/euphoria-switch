@@ -18,16 +18,9 @@ pub(crate) fn compile(
     info: &ModuleInfo,
     dirs: Dirs<'_>,
 ) -> Result<String, Box<dyn Error>> {
-    let stem = yu_shader::plan::desktop_stem(variant);
+    let stem = variant.desktop_stem();
     let (module, info) = specialize(variant, module, info)?;
-    let source = backend::msl::write(
-        &module,
-        &info,
-        variant.stage,
-        variant.entry,
-        &(spec.groups)(),
-        spec.vertex_buffers,
-    )?;
+    let source = backend::msl::write(&module, &info, variant.stage, variant.entry, &spec.layout())?;
     let metal_path = dirs.work.join(format!("{stem}.{}.metal", source.entry_name));
     let air_path = dirs.work.join(format!("{stem}.{}.air", source.entry_name));
     let lib_path = dirs.out.join(format!("{stem}.{}.metallib", source.entry_name));

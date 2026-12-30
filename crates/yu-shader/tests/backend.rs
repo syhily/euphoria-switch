@@ -23,9 +23,18 @@ fn emit_msl(
     let (module, info) =
         naga::back::pipeline_constants::process_overrides(&module, &info, Some((stage, name)), &constants)
             .expect("process overrides");
-    msl::write(&module, &info, stage, name, &groups, false)
-        .expect("write MSL")
-        .text
+    msl::write(
+        &module,
+        &info,
+        stage,
+        name,
+        &yu_shader::backend::Layout {
+            groups,
+            vertex_buffers: false,
+        },
+    )
+    .expect("write MSL")
+    .text
 }
 
 #[test]

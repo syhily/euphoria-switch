@@ -1,9 +1,10 @@
 use yu_shader::plan::ProgramSpec;
 
 use crate::wgpu::device::GpuContext;
+use crate::wgpu::device::ProgramModules;
 
 pub(super) struct ProgramResources {
-    pub shader: wgpu::ShaderModule,
+    pub modules: ProgramModules,
     pub group_layouts: Vec<wgpu::BindGroupLayout>,
     pub layout: wgpu::PipelineLayout,
 }
@@ -11,7 +12,7 @@ pub(super) struct ProgramResources {
 impl ProgramResources {
     pub(super) fn build(ctx: &GpuContext, spec: &ProgramSpec) -> Self {
         let name = format!("yu-backend-wgpu {}", spec.name);
-        let shader = ctx.create_program_shader_module(spec.program);
+        let modules = ctx.create_program_shader_module(spec.program);
         let group_layouts: Vec<wgpu::BindGroupLayout> = (spec.groups)()
             .into_iter()
             .enumerate()
@@ -29,7 +30,7 @@ impl ProgramResources {
             immediate_size: 0,
         });
         Self {
-            shader,
+            modules,
             group_layouts,
             layout,
         }

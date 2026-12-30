@@ -116,7 +116,7 @@ impl ReadbackCache {
         let surface = {
             let slice = buffer.slice(..);
             let mapped = slice.get_mapped_range().map_err(|error| {
-                Diag::fatal(code::TARGET, yu_diag::Boundary::Platform)
+                Diag::fatal(code::READBACK, yu_diag::Boundary::Platform)
                     .with_detail(format!("readback buffer map failed: {error}"))
             })?;
             let unpadded_row = u64::from(width) * 4;

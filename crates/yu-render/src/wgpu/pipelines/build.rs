@@ -12,7 +12,7 @@ use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
 use crate::wgpu::pipelines::BoundedGroupCache;
 use crate::wgpu::pipelines::FilterKind;
-use crate::wgpu::pipelines::ParamGroupCache;
+use crate::wgpu::pipelines::MAX_PARAM_GROUPS;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::RenderKey;
 use crate::wgpu::pipelines::TARGET_FORMAT;
@@ -38,9 +38,10 @@ impl PipelineCache {
             programs,
             samplers,
             renders: BTreeMap::new(),
+            precompiled_disabled: false,
             tint_bind_groups: BTreeMap::new(),
             bind_groups: BoundedGroupCache::new(4096),
-            param_groups: ParamGroupCache::default(),
+            param_groups: BoundedGroupCache::new(MAX_PARAM_GROUPS),
             scale_groups: BoundedGroupCache::new(MAX_SCALE_GROUPS),
             paint_groups: BoundedGroupCache::new(MAX_PAINT_GROUPS),
             total_pipelines_created: 0,
@@ -130,22 +131,17 @@ impl PipelineCache {
         Ok(())
     }
 
-    fn build_render(&self, ctx: &GpuContext, key: RenderKey) -> Result<wgpu::RenderPipeline, Diag> {
-        let resources = self.resources(key.program())?;
+    fn build_render(&mut self, ctx: &GpuContext, key: RenderKey) -> Result<wgpu::RenderPipeline, Diag> {
         let program = key.program();
         let src_mode = key.src_mode();
         let stage = |stage: ShaderStage| {
             plan::render_stage(program, stage, src_mode).ok_or_else(|| {
-                Diag::fatal(code::TARGET, Boundary::Platform)
+                Diag::fatal(code::PIPELINE, Boundary::Platform)
                     .with_detail(format!("{} has no planned {stage:?} stage", key.label()))
             })
         };
         let vertex = stage(ShaderStage::Vertex)?;
         let fragment = stage(ShaderStage::Fragment)?;
-        let options = |variant: &'static StageVariant| wgpu::PipelineCompilationOptions {
-            constants: variant.constants,
-            ..Default::default()
-        };
         let vertex_buffers = vertex_buffers();
         let buffers: &[Option<wgpu::VertexBufferLayout<'_>>] = if plan::program_spec(program).vertex_buffers {
             &vertex_buffers
@@ -153,32 +149,81 @@ impl PipelineCache {
             &[]
         };
         let label = key.label();
-        ctx.checked(code::TARGET, &label, || {
-            ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                multiview_mask: None,
-                label: Some(&label),
-                layout: Some(&resources.layout),
-                vertex: wgpu::VertexState {
-                    module: &resources.shader,
-                    entry_point: Some(vertex.entry),
-                    compilation_options: options(vertex),
-                    buffers,
-                },
-                primitive: primitive_state(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &resources.shader,
-                    entry_point: Some(fragment.entry),
-                    compilation_options: options(fragment),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: TARGET_FORMAT,
-                        blend: key.blend(),
-                        write_mask: key.write_mask(),
-                    })],
-                }),
-                cache: None,
+        let targets = [Some(wgpu::ColorTargetState {
+            format: TARGET_FORMAT,
+            blend: key.blend(),
+            write_mask: key.write_mask(),
+        })];
+        let resources = self.resources(program)?;
+        let layout = resources.layout.clone();
+        let base = resources.modules.base.clone();
+        let precompiled = (!self.precompiled_disabled)
+            .then(|| {
+                resources
+                    .modules
+                    .precompiled(vertex)
+                    .cloned()
+                    .zip(resources.modules.precompiled(fragment).cloned())
             })
-        })?
+            .flatten();
+        let descriptor = |vertex_module, fragment_module| {
+            render_descriptor(
+                &label,
+                &layout,
+                buffers,
+                &targets,
+                (vertex_module, vertex),
+                (fragment_module, fragment),
+            )
+        };
+        let Some((vertex_module, fragment_module)) = precompiled else {
+            return ctx.create_render_pipeline(&descriptor(&base, &base));
+        };
+        match ctx.create_render_pipeline(&descriptor(&vertex_module, &fragment_module)) {
+            Ok(pipeline) => Ok(pipeline),
+            Err(first) => {
+                if !ctx.is_precompiled_only() {
+                    self.precompiled_disabled = true;
+                }
+                ctx.retry_without_precompiled(&label, first, || {
+                    ctx.create_render_pipeline_fallback(&descriptor(&base, &base))
+                })
+            }
+        }
+    }
+}
+
+fn render_descriptor<'a>(
+    label: &'a str,
+    layout: &'a wgpu::PipelineLayout,
+    buffers: &'a [Option<wgpu::VertexBufferLayout<'a>>],
+    targets: &'a [Option<wgpu::ColorTargetState>],
+    vertex: (&'a wgpu::ShaderModule, &'static StageVariant),
+    fragment: (&'a wgpu::ShaderModule, &'static StageVariant),
+) -> wgpu::RenderPipelineDescriptor<'a> {
+    let options = |variant: &'static StageVariant| wgpu::PipelineCompilationOptions {
+        constants: variant.constants,
+        ..Default::default()
+    };
+    wgpu::RenderPipelineDescriptor {
+        multiview_mask: None,
+        label: Some(label),
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: vertex.0,
+            entry_point: Some(vertex.1.entry),
+            compilation_options: options(vertex.1),
+            buffers,
+        },
+        primitive: primitive_state(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: fragment.0,
+            entry_point: Some(fragment.1.entry),
+            compilation_options: options(fragment.1),
+            targets,
+        }),
+        cache: None,
     }
 }

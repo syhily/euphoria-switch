@@ -197,9 +197,9 @@ RGB channel difference against soft rendering:
 | With masked transition | 76 | 76 | 76 | 255 |
 
 These counts describe synthetic coverage. The [quad path](../crates/yu-render/src/wgpu/pipelines.rs#L45-L56)
-collapses 11 modes to normal. [Disabling exact](../crates/yu-render/src/wgpu/passes/planner/draw.rs#L135-L141)
-also drops the record that [receives the transition mask](../crates/yu-render/src/wgpu/passes/planner.rs#L147-L162)
-and [disables deferred GPU composites](../crates/yu-render/src/wgpu/plan/prepare_frozen.rs#L245-L259).
+collapses 11 modes to normal. [Disabling exact](../crates/yu-render/src/wgpu/frame/passes/planner/draw.rs#L135-L141)
+also drops the record that [receives the transition mask](../crates/yu-render/src/wgpu/frame/passes/planner.rs#L147-L162)
+and [disables deferred GPU composites](../crates/yu-render/src/wgpu/frame/prepare_frozen.rs#L245-L259).
 Use quad-only rendering to isolate graphics bring-up. Require exact output for the shared scene renderer.
 
 ## Implementation and acceptance order

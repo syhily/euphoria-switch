@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use naga::ShaderStage;
 use yu_shader::backend::Target;
+use yu_shader::pack;
 use yu_shader::plan;
 
 enum Mode {
@@ -22,7 +23,7 @@ enum Mode {
 
 fn parse_target(name: &str) -> Result<Target, Box<dyn Error>> {
     match name {
-        "dksh" | "glsl" => Ok(Target::Glsl),
+        "dksh" => Ok(Target::Glsl),
         "metallib" | "msl" => Ok(Target::Msl),
         "dxil" | "hlsl" => Ok(Target::Hlsl),
         "spv" | "spirv" => Ok(Target::Spirv),
@@ -93,7 +94,7 @@ fn run_print() -> Result<(), Box<dyn Error>> {
             variant.entry,
             stage_label(variant.stage),
             variant.constants,
-            plan::desktop_stem(variant),
+            variant.desktop_stem(),
             stage.output.key,
             if fresh { "" } else { "duplicate" }
         );
@@ -151,15 +152,16 @@ fn verify_dir(dir: &Path, targets: &[Target], binaries: bool) -> Result<(), Box<
                     }
                 }
                 Target::Msl | Target::Hlsl | Target::Spirv => {
-                    let stem = plan::desktop_stem(variant);
+                    let stem = variant.desktop_stem();
                     let entries = dir.join(format!("{stem}.entries"));
                     let Ok(list) = fs::read_to_string(&entries) else {
                         missing.push(format!("{label}: {}", entries.display()));
                         continue;
                     };
-                    let listed = list
-                        .lines()
-                        .any(|line| line.split_whitespace().next() == Some(variant.entry));
+                    let listed = pack::parse_entries(&list)
+                        .rows
+                        .iter()
+                        .any(|row| row.name == variant.entry);
                     if !listed {
                         missing.push(format!(
                             "{label}: {} is not listed in {}",

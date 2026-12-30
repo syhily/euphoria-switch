@@ -10,7 +10,10 @@ use naga::valid::ModuleInfo;
 use wgpu_types::BindGroupLayoutEntry;
 use wgpu_types::BindingType;
 use wgpu_types::ShaderStages;
-use wgpu_types::VertexFormat;
+
+use crate::backend::Layout;
+use crate::layouts::VERTEX_ATTRIBUTES;
+use crate::layouts::VERTEX_STRIDE;
 
 pub struct Source {
     pub text: String,
@@ -87,25 +90,16 @@ pub fn entry_point_resources(
 fn vertex_mappings() -> Vec<VertexBufferMapping> {
     vec![VertexBufferMapping {
         id: 30,
-        stride: 20,
+        stride: VERTEX_STRIDE as u32,
         step_mode: VertexBufferStepMode::ByVertex,
-        attributes: vec![
-            msl::AttributeMapping {
-                shader_location: 0,
-                offset: 0,
-                format: VertexFormat::Float32x2,
-            },
-            msl::AttributeMapping {
-                shader_location: 1,
-                offset: 8,
-                format: VertexFormat::Float32x2,
-            },
-            msl::AttributeMapping {
-                shader_location: 2,
-                offset: 16,
-                format: VertexFormat::Float32,
-            },
-        ],
+        attributes: VERTEX_ATTRIBUTES
+            .iter()
+            .map(|attribute| msl::AttributeMapping {
+                shader_location: attribute.shader_location,
+                offset: attribute.offset as u32,
+                format: attribute.format,
+            })
+            .collect(),
     }]
 }
 
@@ -114,8 +108,7 @@ pub fn write(
     info: &ModuleInfo,
     stage: ShaderStage,
     entry: &str,
-    groups: &[Vec<BindGroupLayoutEntry>],
-    vertex_buffers: bool,
+    layout: &Layout,
 ) -> Result<Source, String> {
     let ep_index = module
         .entry_points
@@ -125,7 +118,7 @@ pub fn write(
     let mut module = module.clone();
     constants::hide_unused(&mut module, info, ep_index);
     let mut per_entry_map = msl::EntryPointResourceMap::new();
-    per_entry_map.insert(entry.to_string(), entry_point_resources(groups, stage)?);
+    per_entry_map.insert(entry.to_string(), entry_point_resources(&layout.groups, stage)?);
     let options = msl::Options {
         lang_version: (2, 4),
         fake_missing_bindings: false,
@@ -136,7 +129,7 @@ pub fn write(
         entry_point: Some((stage, entry.to_string())),
         allow_and_force_point_size: false,
         vertex_pulling_transform: false,
-        vertex_buffer_mappings: if stage == ShaderStage::Vertex && vertex_buffers {
+        vertex_buffer_mappings: if stage == ShaderStage::Vertex && layout.vertex_buffers {
             vertex_mappings()
         } else {
             Vec::new()

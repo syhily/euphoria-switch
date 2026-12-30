@@ -14,9 +14,8 @@ use crate::wgpu::Surface;
 use crate::wgpu::WgpuRenderOutput;
 use crate::wgpu::WgpuRenderer;
 use crate::wgpu::device;
+use crate::wgpu::frame;
 use crate::wgpu::frame_needs_cpu_backbuffer;
-use crate::wgpu::plan;
-use crate::wgpu::plan::FrozenPrepareCaches;
 use crate::wgpu::surfaces;
 use crate::wgpu::textures::Vertex;
 
@@ -55,7 +54,7 @@ impl WgpuRenderer {
 
         let evicted = self.textures.take_evicted_keys();
         if !evicted.is_empty() {
-            let released = self.gpu_textures.release_evicted(&evicted, &mut self.pipelines);
+            let released = self.gpu.gpu_textures.release_evicted(&evicted, &mut self.gpu.pipelines);
             log::debug!(
                 target: "yu-render",
                 "[asset] gpu textures released={released} (cache evicted={})",
@@ -64,51 +63,39 @@ impl WgpuRenderer {
         }
         self.frame_copy_bytes = 0;
         self.frame_copy_count = 0;
-        let snapshots_before = self.targets.snapshot_count();
-        let uploads_before = self.gpu_textures.total_uploads;
-        let bytes_before = self.gpu_textures.total_upload_bytes;
-        let asset_before = self.gpu_textures.asset_upload_bytes;
-        let asset_us_before = self.gpu_textures.asset_upload_us;
+        let snapshots_before = self.gpu.targets.snapshot_count();
+        let uploads_before = self.gpu.gpu_textures.total_uploads;
+        let bytes_before = self.gpu.gpu_textures.total_upload_bytes;
+        let asset_before = self.gpu.gpu_textures.asset_upload_bytes;
+        let asset_us_before = self.gpu.gpu_textures.asset_upload_us;
 
-        let reads = plan::plan_reads(frame, &self.targets);
+        let reads = frame::plan_reads(frame, &self.gpu.targets);
         let mut prepared = Vec::new();
-        let frozen = plan::prepare_frozen(
-            &self.ctx,
-            frame,
-            &reads,
-            FrozenPrepareCaches {
-                gpu: &mut self.gpu_textures,
-                pipelines: &mut self.pipelines,
-                targets: &mut self.targets,
-                surfaces: &mut self.surfaces,
-                exact_compute: self.tuning.exact_compute,
-            },
-            &mut prepared,
-        )?;
+        let frozen = frame::prepare_frozen(&mut self.gpu, frame, &reads, self.tuning.exact_compute, &mut prepared)?;
         if !prepared.is_empty() {
             if !frozen.vertices.is_empty() {
                 self.upload_vertices(bytemuck::cast_slice(&frozen.vertices))?;
             }
-            let mut encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("yu-backend-wgpu frozen surfaces"),
-            });
+            let mut encoder = self
+                .gpu
+                .ctx
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("yu-backend-wgpu frozen surfaces"),
+                });
             self.encode_passes(&frozen, &mut encoder)?;
-            self.ctx.queue.submit(Some(encoder.finish()));
+            self.gpu.ctx.queue.submit(Some(encoder.finish()));
             for (id, tex) in prepared {
-                self.gpu_textures.bump(tex.id);
-                self.targets.set_snapshot(id, tex);
+                self.gpu.gpu_textures.bump(tex.id);
+                self.gpu.targets.set_snapshot(id, tex);
             }
         }
         let mut pending_screen = None;
-        let (plan, report, mut phases) = plan::plan(plan::PlanInput {
-            ctx: &self.ctx,
+        let (plan, report, mut phases) = frame::plan(frame::PlanInput {
+            gpu: &mut self.gpu,
             frame,
             reads: &reads,
             textures: &mut self.textures,
-            gpu: &mut self.gpu_textures,
-            pipelines: &mut self.pipelines,
-            targets: &mut self.targets,
-            surfaces: &mut self.surfaces,
             text_uploads: &mut self.text_uploads,
             source_text_uploads: &mut self.source_text_uploads,
             backbuffer: self.backbuffer.as_deref(),
@@ -118,7 +105,7 @@ impl WgpuRenderer {
             text_gpu: &mut self.text_gpu,
             tuning: self.tuning,
             scratch: &mut self.plan_scratch,
-            screen_content: plan::ScreenContentInput {
+            screen_content: frame::ScreenContentInput {
                 previous: self.screen_content.as_ref(),
                 pending: &mut pending_screen,
                 reuse: self.tuning.screen_prefix_reuse,
@@ -135,29 +122,33 @@ impl WgpuRenderer {
         if !plan.vertices.is_empty() {
             self.upload_vertices(vertex_bytes)?;
         }
-        let mut encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("yu-backend-wgpu frame"),
-        });
+        let mut encoder = self
+            .gpu
+            .ctx
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("yu-backend-wgpu frame"),
+            });
         let encoded_draws = self.encode_passes(&plan, &mut encoder)?;
         let draw_calls = encoded_draws + u64::from(scale.is_some());
         self.total_draw_calls += draw_calls;
 
         let t_encode = started.elapsed() - t_plan;
 
-        let surface_released = self.surfaces.stats().released;
+        let surface_released = self.gpu.surfaces.stats().released;
         if !evicted.is_empty() || surface_released != self.last_surface_released || frame.frame % 60 == 0 {
             self.last_surface_released = surface_released;
             self.live_tex_scratch.clear();
-            self.surfaces.live_texture_ids(&mut self.live_tex_scratch);
-            self.targets.live_texture_ids(&mut self.live_tex_scratch);
-            self.gpu_textures.live_texture_ids(&mut self.live_tex_scratch);
+            self.gpu.surfaces.live_texture_ids(&mut self.live_tex_scratch);
+            self.gpu.targets.live_texture_ids(&mut self.live_tex_scratch);
+            self.gpu.gpu_textures.live_texture_ids(&mut self.live_tex_scratch);
             self.source_text_uploads.live_texture_ids(&mut self.live_tex_scratch);
             self.text_uploads.live_texture_ids(&mut self.live_tex_scratch);
             if let Some(text_gpu) = &self.text_gpu {
                 text_gpu.live_texture_ids(&mut self.live_tex_scratch);
             }
-            self.pipelines.retain_textures(&self.live_tex_scratch);
-            self.gpu_textures.retain_versions(&self.live_tex_scratch);
+            self.gpu.pipelines.retain_textures(&self.live_tex_scratch);
+            self.gpu.gpu_textures.retain_versions(&self.live_tex_scratch);
         }
 
         let screen_width = frame.viewport.width;
@@ -166,31 +157,31 @@ impl WgpuRenderer {
 
         let t_read0 = started.elapsed();
         let (screen_surface, screen_readback_bytes) = if !needs_cpu_screen {
-            self.ctx.queue.submit(Some(encoder.finish()));
+            self.gpu.ctx.queue.submit(Some(encoder.finish()));
             let reused = match &self.backbuffer {
                 Some(prev) => Arc::clone(prev),
                 None => Arc::new(Surface::new(screen_width, screen_height, [0, 0, 0, 255])),
             };
             (reused, 0u64)
         } else {
-            let screen = self.targets.screen().ok_or_else(|| {
+            let screen = self.gpu.targets.screen().ok_or_else(|| {
                 Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                     .with_detail("no screen target at frame end")
             })?;
             let out = if streaming {
                 self.readback
-                    .read_shared(&self.ctx, &screen.texture, screen_width, screen_height, encoder)?
+                    .read_shared(&self.gpu.ctx, &screen.texture, screen_width, screen_height, encoder)?
             } else {
                 self.readback
-                    .read_now_shared(&self.ctx, &screen.texture, screen_width, screen_height, encoder)?
+                    .read_now_shared(&self.gpu.ctx, &screen.texture, screen_width, screen_height, encoder)?
             };
 
             let bytes = out.rgba.len() as u64;
             (ensure_opaque_surface_alpha(out), bytes)
         };
-        self.surfaces.after_submit(&self.ctx.queue);
+        self.gpu.surfaces.after_submit(&self.gpu.ctx.queue);
 
-        *self.screen_surface.borrow_mut() = self.targets.screen().map(surfaces::TexRef::from_target);
+        *self.screen_surface.borrow_mut() = self.gpu.targets.screen().map(surfaces::TexRef::from_target);
         let t_readback = started.elapsed() - t_read0;
         phases.timing.plan_us = t_plan.as_micros() as u64;
         phases.timing.encode_us = t_encode.as_micros() as u64;
@@ -199,30 +190,34 @@ impl WgpuRenderer {
         } else {
             phases.timing.submit_us = t_readback.as_micros() as u64;
         }
-        phases.timing.asset_upload_us = self.gpu_textures.asset_upload_us.saturating_sub(asset_us_before);
+        phases.timing.asset_upload_us = self.gpu.gpu_textures.asset_upload_us.saturating_sub(asset_us_before);
         phases.draw_calls = draw_calls;
         phases.transfer.copy_bytes = self.frame_copy_bytes;
         phases.copy_count = self.frame_copy_count;
-        phases.snapshot_alloc = self.targets.snapshot_count().saturating_sub(snapshots_before) as u64;
-        phases.transfer.uploads = self.gpu_textures.total_uploads - uploads_before;
-        phases.transfer.upload_bytes = self.gpu_textures.total_upload_bytes - bytes_before;
-        phases.transfer.upload_asset_bytes = self.gpu_textures.asset_upload_bytes.saturating_sub(asset_before);
+        phases.snapshot_alloc = self.gpu.targets.snapshot_count().saturating_sub(snapshots_before) as u64;
+        phases.transfer.uploads = self.gpu.gpu_textures.total_uploads - uploads_before;
+        phases.transfer.upload_bytes = self.gpu.gpu_textures.total_upload_bytes - bytes_before;
+        phases.transfer.upload_asset_bytes = self.gpu.gpu_textures.asset_upload_bytes.saturating_sub(asset_before);
 
         let readback_bytes;
         let surface = match scale {
             Some((output, filter)) => {
-                let mut encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("yu-backend-wgpu display scale"),
-                });
+                let mut encoder = self
+                    .gpu
+                    .ctx
+                    .device
+                    .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                        label: Some("yu-backend-wgpu display scale"),
+                    });
                 self.encode_scale(filter, output, &mut encoder)?;
-                let target = self.targets.scale().ok_or_else(|| {
+                let target = self.gpu.targets.scale().ok_or_else(|| {
                     Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                         .with_detail("missing the display scale target")
                 })?;
 
                 let scale_start = started.elapsed();
                 let surface = self.scale_readback.read_now_shared(
-                    &self.ctx,
+                    &self.gpu.ctx,
                     &target.texture,
                     output.width,
                     output.height,
@@ -243,7 +238,8 @@ impl WgpuRenderer {
             surface
         };
         let screen_handle = if streaming {
-            self.targets
+            self.gpu
+                .targets
                 .screen()
                 .map(|target| (target.id, target.width, target.height))
         } else {
@@ -258,15 +254,15 @@ impl WgpuRenderer {
         phases.transfer.readback_bytes = readback_bytes;
         self.last_phases = phases;
         let stats = GpuStats {
-            adapter: self.ctx.adapter_info.clone(),
+            adapter: self.gpu.ctx.adapter_info.clone(),
             draw_calls,
-            upload_bytes: self.gpu_textures.total_upload_bytes - bytes_before,
-            total_upload_bytes: self.gpu_textures.total_upload_bytes,
-            pipelines_created: self.pipelines.total_pipelines_created,
-            bind_groups_created: self.pipelines.total_bind_groups_created,
-            pipelines: self.pipelines.pipelines(),
-            bind_groups: self.pipelines.bind_group_count(),
-            cached_textures: self.gpu_textures.cached_textures(),
+            upload_bytes: self.gpu.gpu_textures.total_upload_bytes - bytes_before,
+            total_upload_bytes: self.gpu.gpu_textures.total_upload_bytes,
+            pipelines_created: self.gpu.pipelines.total_pipelines_created,
+            bind_groups_created: self.gpu.pipelines.total_bind_groups_created,
+            pipelines: self.gpu.pipelines.pipelines(),
+            bind_groups: self.gpu.pipelines.bind_group_count(),
+            cached_textures: self.gpu.gpu_textures.cached_textures(),
             vertex_bytes: vertex_bytes.len() as u64,
             readback_bytes,
         };

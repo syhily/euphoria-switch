@@ -1,10 +1,10 @@
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::Ordering;
-
 use yu_diag::Boundary;
 use yu_diag::Diag;
+use yu_shader::backend::Target;
+use yu_shader::plan;
+use yu_shader::plan::Program;
+use yu_shader::plan::StageVariant;
 
-use crate::precompiled::Format;
 use crate::wgpu::device::AdapterSummary;
 use crate::wgpu::device::DeviceOptions;
 use crate::wgpu::device::backend_name;
@@ -25,8 +25,6 @@ pub struct GpuContext {
     pub metallib_dir: Option<std::path::PathBuf>,
     pub dxil_dir: Option<std::path::PathBuf>,
     pub spv_dir: Option<std::path::PathBuf>,
-    pub(crate) precompiled_disabled: std::sync::Arc<AtomicBool>,
-    pub(crate) precompiled_modules: std::sync::Arc<std::sync::Mutex<Vec<PrecompiledEntry>>>,
     pub error_file: Option<std::path::PathBuf>,
 }
 
@@ -124,8 +122,6 @@ impl GpuContext {
             metallib_dir: None,
             dxil_dir: None,
             spv_dir: std::env::var_os("YU_SPV_DIR").map(std::path::PathBuf::from),
-            precompiled_disabled: std::sync::Arc::new(AtomicBool::new(false)),
-            precompiled_modules: std::sync::Arc::new(std::sync::Mutex::new(Vec::new())),
             error_file: options.error_file.clone(),
         })
     }
@@ -187,97 +183,152 @@ impl GpuContext {
 }
 
 #[derive(Clone)]
-pub(crate) struct PrecompiledEntry {
+pub struct ProgramModules {
     pub base: wgpu::ShaderModule,
-    pub entry_name: String,
-    pub constants: &'static [(&'static str, f64)],
-    pub module: wgpu::ShaderModule,
+    stages: Vec<(&'static StageVariant, wgpu::ShaderModule)>,
+}
+
+impl ProgramModules {
+    pub fn precompiled(&self, variant: &'static StageVariant) -> Option<&wgpu::ShaderModule> {
+        self.stages
+            .iter()
+            .find(|(planned, _)| std::ptr::eq(*planned, variant))
+            .map(|(_, module)| module)
+    }
+
+    pub fn stage(&self, variant: &'static StageVariant) -> &wgpu::ShaderModule {
+        self.precompiled(variant).unwrap_or(&self.base)
+    }
 }
 
 impl GpuContext {
-    pub fn create_program_shader_module(&self, program: yu_shader::plan::Program) -> wgpu::ShaderModule {
-        let spec = yu_shader::plan::program_spec(program);
+    pub fn create_program_shader_module(&self, program: Program) -> ProgramModules {
+        let spec = plan::program_spec(program);
         let label = format!("yu-backend-wgpu {}", spec.name);
         let base = self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(&label),
             source: wgpu::ShaderSource::Wgsl(spec.wgsl.into()),
         });
+        let mut modules = ProgramModules {
+            base,
+            stages: Vec::new(),
+        };
         let target = match self.backend {
-            wgpu::Backend::Dx12 => self.dxil_dir.clone().map(|dir| (dir, Format::Dxil)),
-            wgpu::Backend::Metal => self.metallib_dir.clone().map(|dir| (dir, Format::Metallib)),
-            wgpu::Backend::Vulkan => self.spv_dir.clone().map(|dir| (dir, Format::Spirv)),
+            wgpu::Backend::Dx12 => self.dxil_dir.clone().map(|dir| (dir, Target::Hlsl)),
+            wgpu::Backend::Metal => self.metallib_dir.clone().map(|dir| (dir, Target::Msl)),
+            wgpu::Backend::Vulkan => self.spv_dir.clone().map(|dir| (dir, Target::Spirv)),
             _ => None,
         };
-        if let Some((dir, format)) = target {
-            let report = crate::precompiled::load_program(&self.device, &dir, format, program);
-            let loaded = report.loaded.len();
-            if !report.loaded.is_empty() {
-                let mut guard = self.precompiled_modules.lock().unwrap_or_else(|e| e.into_inner());
-                guard.extend(report.loaded.into_iter().map(|stage| PrecompiledEntry {
-                    base: base.clone(),
-                    entry_name: stage.entry_name,
-                    constants: stage.variant.constants,
-                    module: stage.module,
-                }));
-            }
-            if !report.missing.is_empty() {
-                let missing: Vec<String> = report
-                    .missing
-                    .iter()
-                    .map(|variant| format!("{}{:?}", variant.entry, variant.constants))
-                    .collect();
-                log::warn!(
-                    target: "yu-render",
-                    "precompiled {} set for {label}: loaded {loaded}, missing {} stage(s): {}",
-                    format.name(),
-                    missing.len(),
-                    missing.join(", ")
-                );
-            }
-            if let Some(hash) = report.plan_hash.as_deref()
-                && hash != yu_shader::plan::plan_hash()
-            {
-                log::warn!(
-                    target: "yu-render",
-                    "precompiled {} set was built from plan {hash}, this binary is plan {}",
-                    format.name(),
-                    yu_shader::plan::plan_hash()
-                );
-            }
-            if loaded > 0 {
-                log::debug!(
-                    target: "yu-render",
-                    "loaded {loaded} precompiled {} stages for {label} (plan {})",
-                    format.name(),
-                    report.plan_hash.as_deref().unwrap_or("unversioned")
-                );
-            }
+        let Some((dir, kind)) = target else {
+            return modules;
+        };
+        let report = crate::precompiled::load_program(&self.device, &dir, kind, program);
+        let loaded = report.loaded.len();
+        modules
+            .stages
+            .extend(report.loaded.into_iter().map(|stage| (stage.variant, stage.module)));
+        if !report.missing.is_empty() {
+            let missing: Vec<String> = report
+                .missing
+                .iter()
+                .map(|variant| format!("{}{:?}", variant.entry, variant.constants))
+                .collect();
+            log::warn!(
+                target: "yu-render",
+                "precompiled {} set for {label}: loaded {loaded}, missing {} stage(s): {}",
+                kind.name(),
+                missing.len(),
+                missing.join(", ")
+            );
         }
-        base
+        if let Some(hash) = report.plan_hash.as_deref()
+            && hash != plan::plan_hash()
+        {
+            log::warn!(
+                target: "yu-render",
+                "precompiled {} set was built from plan {hash}, this binary is plan {}",
+                kind.name(),
+                plan::plan_hash()
+            );
+        }
+        if loaded > 0 {
+            log::debug!(
+                target: "yu-render",
+                "loaded {loaded} precompiled {} stages for {label} (plan {})",
+                kind.name(),
+                report.plan_hash.as_deref().unwrap_or("unversioned")
+            );
+        }
+        modules
     }
 
-    fn remap_module(
+    pub(crate) fn is_precompiled_only(&self) -> bool {
+        self.adapter_info.driver == "deko3d"
+    }
+
+    pub(crate) fn retry_without_precompiled<T>(
         &self,
-        module: &wgpu::ShaderModule,
-        entry_point: &str,
-        constants: &[(&str, f64)],
-    ) -> wgpu::ShaderModule {
-        if self.precompiled_disabled.load(Ordering::Relaxed) {
-            return module.clone();
+        label: &str,
+        first: Diag,
+        fallback: impl FnOnce() -> Result<T, Diag>,
+    ) -> Result<T, Diag> {
+        let detail = format!("precompiled {label} failed ({first}); retrying the WGSL module");
+        if self.is_precompiled_only() {
+            log::warn!(target: "yu-render", "{detail}");
+        } else {
+            log::error!(target: "yu-render", "{detail}");
         }
-        let guard = self.precompiled_modules.lock().unwrap_or_else(|e| e.into_inner());
-        for entry in guard.iter() {
-            let same_constants = entry.constants.len() == constants.len()
-                && entry
-                    .constants
-                    .iter()
-                    .zip(constants)
-                    .all(|((name, value), (other_name, other_value))| name == other_name && value == other_value);
-            if &entry.base == module && entry.entry_name == entry_point && same_constants {
-                return entry.module.clone();
+        fallback().map_err(|fallback| {
+            Diag::recoverable(code::PIPELINE, Boundary::Platform).with_detail(format!(
+                "{label}: precompiled pipeline failed ({first}); fallback failed ({fallback})"
+            ))
+        })
+    }
+
+    pub(crate) fn create_render_pipeline(
+        &self,
+        desc: &wgpu::RenderPipelineDescriptor<'_>,
+    ) -> Result<wgpu::RenderPipeline, Diag> {
+        self.pipeline_result(desc.label.unwrap_or("render pipeline"), || {
+            self.device.create_render_pipeline(desc)
+        })
+    }
+
+    pub(crate) fn create_render_pipeline_fallback(
+        &self,
+        desc: &wgpu::RenderPipelineDescriptor<'_>,
+    ) -> Result<wgpu::RenderPipeline, Diag> {
+        self.pipeline_result(desc.label.unwrap_or("render pipeline"), || {
+            with_expected_precompiled_panic_hook(|| self.device.create_render_pipeline(desc))
+        })
+    }
+
+    pub fn create_compute_pipeline(
+        &self,
+        desc: &wgpu::ComputePipelineDescriptor<'_>,
+    ) -> Result<wgpu::ComputePipeline, Diag> {
+        self.pipeline_result(desc.label.unwrap_or("compute pipeline"), || {
+            self.device.create_compute_pipeline(desc)
+        })
+    }
+
+    pub(crate) fn create_compute_pipeline_fallback(
+        &self,
+        desc: &wgpu::ComputePipelineDescriptor<'_>,
+    ) -> Result<wgpu::ComputePipeline, Diag> {
+        self.pipeline_result(desc.label.unwrap_or("compute pipeline"), || {
+            with_expected_precompiled_panic_hook(|| self.device.create_compute_pipeline(desc))
+        })
+    }
+
+    fn pipeline_result<T>(&self, label: &str, create: impl FnOnce() -> T) -> Result<T, Diag> {
+        let (value, error) = self.with_pipeline_scopes(create);
+        match error {
+            Some(error) => {
+                Err(Diag::recoverable(code::PIPELINE, Boundary::Platform).with_detail(format!("{label}: {error}")))
             }
+            None => Ok(value),
         }
-        module.clone()
     }
 
     fn with_pipeline_scopes<T>(&self, f: impl FnOnce() -> T) -> (T, Option<wgpu::Error>) {
@@ -290,174 +341,13 @@ impl GpuContext {
         let oom_error = pollster::block_on(oom.pop());
         (value, validation_error.or(internal_error).or(oom_error))
     }
-
-    pub(crate) fn is_precompiled_only(&self) -> bool {
-        self.adapter_info.driver == "deko3d"
-    }
-
-    pub(crate) fn create_render_pipeline(
-        &self,
-        orig: &wgpu::RenderPipelineDescriptor<'_>,
-    ) -> Result<wgpu::RenderPipeline, Diag> {
-        self.with_remap_render(orig, |mapped| {
-            let (pipeline, error) = self.with_pipeline_scopes(|| self.device.create_render_pipeline(mapped));
-            let Some(first_error) = error else {
-                return Ok(pipeline);
-            };
-            let precompiled = mapped.vertex.module != orig.vertex.module
-                || orig
-                    .fragment
-                    .as_ref()
-                    .zip(mapped.fragment.as_ref())
-                    .is_some_and(|(o, m)| m.module != o.module);
-            let label = orig.label.unwrap_or("render pipeline");
-            if precompiled {
-                if self.is_precompiled_only() {
-                    log::warn!(
-                        target: "yu-render",
-                        "precompiled render pipeline failed ({label}); trying original module without disabling precompiled set: {first_error}"
-                    );
-                    let (fallback, fallback_error) = self
-                        .with_pipeline_scopes(|| with_expected_precompiled_panic(|| self.device.create_render_pipeline(orig)));
-                    if fallback_error.is_none() {
-                        return Ok(fallback);
-                    }
-                    let fallback_detail = fallback_error.map_or_else(String::new, |e| e.to_string());
-                    return Err(Diag::recoverable(code::TARGET, Boundary::Platform).with_detail(format!(
-                        "{label}: precompiled pipeline failed ({first_error}); fallback failed ({fallback_detail})"
-                    )));
-                }
-                self.precompiled_disabled.store(true, Ordering::Relaxed);
-                log::error!(
-                    target: "yu-render",
-                    "precompiled shader pipeline failed; disabling precompiled shaders and retrying WGSL: {label} ({first_error})"
-                );
-                let (fallback, fallback_error) = self
-                    .with_pipeline_scopes(|| with_expected_precompiled_panic(|| self.device.create_render_pipeline(orig)));
-                if let Some(fallback_error) = fallback_error {
-                    return Err(Diag::recoverable(code::TARGET, Boundary::Platform)
-                        .with_detail(format!("{label}: {fallback_error}")));
-                }
-                return Ok(fallback);
-            }
-            Err(Diag::recoverable(code::TARGET, Boundary::Platform).with_detail(format!("{label}: {first_error}")))
-        })
-    }
-
-    pub fn create_compute_pipeline(
-        &self,
-        orig: &wgpu::ComputePipelineDescriptor<'_>,
-    ) -> Result<wgpu::ComputePipeline, Diag> {
-        self.with_remap_compute(orig, |mapped| {
-            let (pipeline, error) = self.with_pipeline_scopes(|| self.device.create_compute_pipeline(mapped));
-            let Some(first_error) = error else {
-                return Ok(pipeline);
-            };
-            let precompiled = mapped.module != orig.module;
-            let label = orig.label.unwrap_or("compute pipeline");
-            if precompiled {
-                if self.is_precompiled_only() {
-                    log::warn!(
-                        target: "yu-render",
-                        "precompiled compute pipeline failed ({label}); trying original module without disabling precompiled set: {first_error}"
-                    );
-                    let (fallback, fallback_error) = self
-                        .with_pipeline_scopes(|| with_expected_precompiled_panic(|| self.device.create_compute_pipeline(orig)));
-                    if fallback_error.is_none() {
-                        return Ok(fallback);
-                    }
-                    let fallback_detail = fallback_error.map_or_else(String::new, |e| e.to_string());
-                    return Err(Diag::recoverable(code::TARGET, Boundary::Platform).with_detail(format!(
-                        "{label}: precompiled pipeline failed ({first_error}); fallback failed ({fallback_detail})"
-                    )));
-                }
-                self.precompiled_disabled.store(true, Ordering::Relaxed);
-                log::error!(
-                    target: "yu-render",
-                    "precompiled compute pipeline failed; disabling precompiled shaders and retrying WGSL: {label} ({first_error})"
-                );
-                let (fallback, fallback_error) = self
-                    .with_pipeline_scopes(|| with_expected_precompiled_panic(|| self.device.create_compute_pipeline(orig)));
-                if let Some(fallback_error) = fallback_error {
-                    return Err(Diag::recoverable(code::TARGET, Boundary::Platform)
-                        .with_detail(format!("{label}: {fallback_error}")));
-                }
-                return Ok(fallback);
-            }
-            Err(Diag::recoverable(code::TARGET, Boundary::Platform).with_detail(format!("{label}: {first_error}")))
-        })
-    }
-
-    fn with_remap_render<R>(
-        &self,
-        desc: &wgpu::RenderPipelineDescriptor<'_>,
-        f: impl FnOnce(&wgpu::RenderPipelineDescriptor<'_>) -> R,
-    ) -> R {
-        let v_mod = self.remap_module(
-            desc.vertex.module,
-            desc.vertex.entry_point.unwrap_or(""),
-            desc.vertex.compilation_options.constants,
-        );
-        let f_mod = desc.fragment.as_ref().map(|frag| {
-            self.remap_module(
-                frag.module,
-                frag.entry_point.unwrap_or(""),
-                frag.compilation_options.constants,
-            )
-        });
-        let new_desc = wgpu::RenderPipelineDescriptor {
-            label: desc.label,
-            layout: desc.layout,
-            vertex: wgpu::VertexState {
-                module: &v_mod,
-                entry_point: desc.vertex.entry_point,
-                compilation_options: desc.vertex.compilation_options.clone(),
-                buffers: desc.vertex.buffers,
-            },
-            primitive: desc.primitive,
-            depth_stencil: desc.depth_stencil.clone(),
-            multisample: desc.multisample,
-            fragment: desc.fragment.as_ref().and_then(|frag| {
-                f_mod.as_ref().map(|m| wgpu::FragmentState {
-                    module: m,
-                    entry_point: frag.entry_point,
-                    compilation_options: frag.compilation_options.clone(),
-                    targets: frag.targets,
-                })
-            }),
-            multiview_mask: desc.multiview_mask,
-            cache: desc.cache,
-        };
-        f(&new_desc)
-    }
-
-    fn with_remap_compute<R>(
-        &self,
-        desc: &wgpu::ComputePipelineDescriptor<'_>,
-        f: impl FnOnce(&wgpu::ComputePipelineDescriptor<'_>) -> R,
-    ) -> R {
-        let c_mod = self.remap_module(
-            desc.module,
-            desc.entry_point.unwrap_or(""),
-            desc.compilation_options.constants,
-        );
-        let new_desc = wgpu::ComputePipelineDescriptor {
-            label: desc.label,
-            layout: desc.layout,
-            module: &c_mod,
-            entry_point: desc.entry_point,
-            compilation_options: desc.compilation_options.clone(),
-            cache: desc.cache,
-        };
-        f(&new_desc)
-    }
 }
 
 thread_local! {
     static SUPPRESS_PRECOMPILED_PANIC_HOOK: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
-fn with_expected_precompiled_panic<R>(f: impl FnOnce() -> R) -> R {
+fn with_expected_precompiled_panic_hook<R>(f: impl FnOnce() -> R) -> R {
     struct Reset;
     impl Drop for Reset {
         fn drop(&mut self) {

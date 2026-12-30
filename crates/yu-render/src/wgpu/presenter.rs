@@ -1,7 +1,11 @@
+use naga::ShaderStage;
 pub use yu_gfx::ViewportRect;
 pub use yu_gfx::fit_viewport_rect;
+use yu_shader::plan;
+use yu_shader::plan::Program;
 
 use crate::wgpu::GpuContext;
+use crate::wgpu::device::ProgramModules;
 
 pub struct WindowPresenter {
     pub surface: wgpu::Surface<'static>,
@@ -74,8 +78,8 @@ impl WindowPresenter {
             bind_group_layouts: &[Some(&bind_group_layout)],
             immediate_size: 0,
         });
-        let shader = ctx.create_program_shader_module(yu_shader::plan::Program::Present);
-        let pipeline = Self::pipeline(ctx, &pipeline_layout, &shader, format, wgpu::BlendState::REPLACE)?;
+        let modules = ctx.create_program_shader_module(yu_shader::plan::Program::Present);
+        let pipeline = Self::pipeline(ctx, &pipeline_layout, &modules, format, wgpu::BlendState::REPLACE)?;
         let sampler = ctx.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("window present sampler"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -101,36 +105,70 @@ impl WindowPresenter {
     fn pipeline(
         ctx: &GpuContext,
         layout: &wgpu::PipelineLayout,
-        shader: &wgpu::ShaderModule,
+        modules: &ProgramModules,
         format: wgpu::TextureFormat,
         blend: wgpu::BlendState,
     ) -> Result<wgpu::RenderPipeline, String> {
-        ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        const LABEL: &str = "window present pipeline";
+        let stage = |stage: ShaderStage, entry: &'static str| {
+            plan::render_stage(Program::Present, stage, None).filter(|variant| variant.entry == entry)
+        };
+        let precompiled = stage(ShaderStage::Vertex, "vs_main")
+            .and_then(|variant| modules.precompiled(variant))
+            .zip(stage(ShaderStage::Fragment, "fs_main").and_then(|variant| modules.precompiled(variant)));
+        let targets = [Some(wgpu::ColorTargetState {
+            format,
+            blend: Some(blend),
+            write_mask: wgpu::ColorWrites::ALL,
+        })];
+        let descriptor =
+            |vertex_module, fragment_module| Self::descriptor(layout, &targets, vertex_module, fragment_module);
+        let pipeline = match precompiled {
+            Some((vertex_module, fragment_module)) => {
+                match ctx.create_render_pipeline(&descriptor(vertex_module, fragment_module)) {
+                    Ok(pipeline) => pipeline,
+                    Err(first) => {
+                        let fallback =
+                            || ctx.create_render_pipeline_fallback(&descriptor(&modules.base, &modules.base));
+                        ctx.retry_without_precompiled(LABEL, first, fallback)
+                            .map_err(|error| error.to_string())?
+                    }
+                }
+            }
+            None => ctx
+                .create_render_pipeline(&descriptor(&modules.base, &modules.base))
+                .map_err(|error| error.to_string())?,
+        };
+        Ok(pipeline)
+    }
+
+    fn descriptor<'a>(
+        layout: &'a wgpu::PipelineLayout,
+        targets: &'a [Option<wgpu::ColorTargetState>],
+        vertex_module: &'a wgpu::ShaderModule,
+        fragment_module: &'a wgpu::ShaderModule,
+    ) -> wgpu::RenderPipelineDescriptor<'a> {
+        wgpu::RenderPipelineDescriptor {
             label: Some("window present pipeline"),
             layout: Some(layout),
             vertex: wgpu::VertexState {
-                module: shader,
+                module: vertex_module,
                 entry_point: Some("vs_main"),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
                 buffers: &[],
             },
             fragment: Some(wgpu::FragmentState {
-                module: shader,
+                module: fragment_module,
                 entry_point: Some("fs_main"),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    blend: Some(blend),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
+                targets,
             }),
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
             cache: None,
-        })
-        .map_err(|error| error.to_string())
+        }
     }
 
     pub fn overlay_pipeline(&self, ctx: &GpuContext) -> Result<wgpu::RenderPipeline, String> {
@@ -139,11 +177,11 @@ impl WindowPresenter {
             bind_group_layouts: &[Some(&self.bind_group_layout)],
             immediate_size: 0,
         });
-        let shader = ctx.create_program_shader_module(yu_shader::plan::Program::Present);
+        let modules = ctx.create_program_shader_module(Program::Present);
         Self::pipeline(
             ctx,
             &layout,
-            &shader,
+            &modules,
             self.config.format,
             wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING,
         )

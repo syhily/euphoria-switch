@@ -3,7 +3,6 @@ mod validate;
 
 use std::sync::OnceLock;
 
-pub use deko3d::DEKO3D_LAST_TEXTURE_UNIT;
 pub use deko3d::Deko3dStage;
 pub use deko3d::deko3d_glsl;
 pub use deko3d::deko3d_pack;
@@ -19,13 +18,16 @@ pub use validate::validate;
 use wgpu_types::BindGroupLayoutEntry;
 use wgpu_types::ShaderStages;
 
+use crate::backend::Layout;
+use crate::backend::glsl::needs_override_processing;
 use crate::layouts;
-use crate::pipeline::needs_override_processing;
 use crate::shaders;
 
 pub const CONSTANT_SRC_MODE: u32 = 13;
 pub const GLYPH_SRC_MODE: u32 = 14;
-pub const QUAD_SRC_MODES: [u32; 14] = [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, CONSTANT_SRC_MODE, GLYPH_SRC_MODE];
+pub const QUAD_SRC_MODE_COUNT: usize = 14;
+pub const QUAD_SRC_MODES: [u32; QUAD_SRC_MODE_COUNT] =
+    [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, CONSTANT_SRC_MODE, GLYPH_SRC_MODE];
 pub const EXACT_COMPOSE_ENTRIES: [&str; 6] = [
     "exact_compose_main",
     "exact_mask_main",
@@ -89,6 +91,15 @@ pub struct ProgramSpec {
     pub wgsl: &'static str,
     pub groups: fn() -> Vec<Vec<BindGroupLayoutEntry>>,
     pub vertex_buffers: bool,
+}
+
+impl ProgramSpec {
+    pub fn layout(&self) -> Layout {
+        Layout {
+            groups: (self.groups)(),
+            vertex_buffers: self.vertex_buffers,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -238,17 +249,17 @@ static PROGRAMS: [ProgramSpec; 13] = [
     },
 ];
 
-const fn quad_constants(modes: &[u32; 14]) -> [[(&'static str, f64); 1]; 14] {
-    let mut out = [[("SRC_MODE", 0.0)]; 14];
+const fn quad_constants(modes: &[u32; QUAD_SRC_MODE_COUNT]) -> [[(&'static str, f64); 1]; QUAD_SRC_MODE_COUNT] {
+    let mut out = [[("SRC_MODE", 0.0)]; QUAD_SRC_MODE_COUNT];
     let mut index = 0;
-    while index < 14 {
+    while index < QUAD_SRC_MODE_COUNT {
         out[index] = [("SRC_MODE", modes[index] as f64)];
         index += 1;
     }
     out
 }
 
-static QUAD_CONSTANTS: [[(&str, f64); 1]; 14] = quad_constants(&QUAD_SRC_MODES);
+static QUAD_CONSTANTS: [[(&str, f64); 1]; QUAD_SRC_MODE_COUNT] = quad_constants(&QUAD_SRC_MODES);
 
 pub fn programs() -> &'static [ProgramSpec] {
     &PROGRAMS
@@ -360,11 +371,13 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     out
 }
 
-pub fn desktop_stem(variant: &StageVariant) -> String {
-    let base = fnv1a_hex(program_spec(variant.program).wgsl);
-    match variant.constants {
-        [(_, value)] => format!("{base}_src{}", *value as u32),
-        _ => base,
+impl StageVariant {
+    pub fn desktop_stem(&self) -> String {
+        let base = fnv1a_hex(program_spec(self.program).wgsl);
+        match self.constants {
+            [(_, value)] => format!("{base}_src{}", *value as u32),
+            _ => base,
+        }
     }
 }
 

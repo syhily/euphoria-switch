@@ -42,7 +42,7 @@ impl PipelineCache {
             },
         );
         let layout = self.group_layout(filter.program(), 0)?;
-        let group = ctx.checked(code::TARGET, "scale bind group", || {
+        let group = ctx.checked(code::BIND_GROUP, "scale bind group", || {
             ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("yu-backend-wgpu scale bind group"),
                 layout,
@@ -130,7 +130,7 @@ impl PipelineCache {
             },
         );
         let layout = self.group_layout(Program::Resample, 0)?;
-        let group = ctx.checked(code::TARGET, "resample bind group", || {
+        let group = ctx.checked(code::BIND_GROUP, "resample bind group", || {
             ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("yu-backend-wgpu resample bind group"),
                 layout,

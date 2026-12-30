@@ -47,7 +47,7 @@ fn warm_upload_off_and_oversize_skip_real_requests() {
     renderer.queue_warm_uploads(vec![b"asset".to_vec()]);
     renderer.warm_one_texture();
     assert!(renderer.warm_uploads.is_empty());
-    assert!(renderer.gpu_textures.asset_id(b"asset").is_none());
+    assert!(renderer.gpu_textures().asset_id(b"asset").is_none());
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn warm_uploads_refill_after_worker_queue_saturates() {
     }
     assert_eq!(
         keys.iter()
-            .filter(|k| renderer.gpu_textures.asset_id(k).is_some())
+            .filter(|k| renderer.gpu_textures().asset_id(k).is_some())
             .count(),
         keys.len()
     );

@@ -101,7 +101,7 @@ fn deferred_crops_share_only_identical_pixels() {
         frame.passes.push(pass);
     }
     renderer.render_frame_streaming(&frame).unwrap();
-    assert_eq!(renderer.targets.deferred_ids().len(), 4);
+    assert_eq!(renderer.targets().deferred_ids().len(), 4);
     frame.frame = 2;
     for id in 2..=5 {
         frame.text_revisions.insert(LayerId::new(format!("copy-{id}")), 1);

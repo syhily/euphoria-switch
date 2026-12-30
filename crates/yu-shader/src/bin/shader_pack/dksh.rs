@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 use std::error::Error;
-use std::fmt::Write;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
 use naga::ShaderStage;
+use yu_shader::pack;
 use yu_shader::plan;
 use yu_shader::plan::Budget;
 use yu_shader::plan::StageVariant;
@@ -51,7 +51,7 @@ fn within_budget(variant: &StageVariant, code: u32, gprs: u32, scratch: u32) -> 
 pub(crate) fn pack(dir: &Path) -> Result<(), Box<dyn Error>> {
     let uam = std::env::var_os("UAM").unwrap_or_else(|| "uam".into());
     fs::create_dir_all(dir)?;
-    let mut index = format!("# plan={} stages={}\n", plan::plan_hash(), plan::stages().len());
+    let mut rows = Vec::new();
     let mut seen = BTreeSet::new();
     let mut code_bytes = 0u64;
     let mut queue_bytes = 2048;
@@ -65,7 +65,7 @@ pub(crate) fn pack(dir: &Path) -> Result<(), Box<dyn Error>> {
         let name = plan::program_spec(variant.program).name;
         let input = dir.join(format!("{}.{}", shader.key, kind));
         let output = dir.join(format!("{}.dksh", shader.key));
-        fs::write(&input, &shader.glsl)?;
+        fs::write(&input, &shader.text)?;
         let status = Command::new(&uam)
             .args(["-s", kind, "-o"])
             .arg(&output)
@@ -100,9 +100,17 @@ pub(crate) fn pack(dir: &Path) -> Result<(), Box<dyn Error>> {
         }
         code_bytes += u64::from(code);
         queue_bytes = queue_bytes.max(scratch.next_multiple_of(512));
-        writeln!(index, "{}\t{}.dksh\t{name}\t{}", shader.key, shader.key, variant.entry)?;
+        rows.push(pack::ManifestRow {
+            key: shader.key.clone(),
+            file: format!("{}.dksh", shader.key),
+            program: name,
+            entry: variant.entry,
+        });
     }
-    fs::write(dir.join("manifest.tsv"), index)?;
+    fs::write(
+        dir.join("manifest.tsv"),
+        pack::manifest_text(plan::plan_hash(), plan::stages().len(), &rows),
+    )?;
     println!(
         "{} stages, {code_bytes} code bytes, {queue_bytes} scratch bytes/warp",
         seen.len()

@@ -1,30 +1,11 @@
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::pipelines::FilterKind;
-use crate::wgpu::textures::Vertex;
-
-const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 3] = [
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x2,
-        offset: 0,
-        shader_location: 0,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x2,
-        offset: 8,
-        shader_location: 1,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32,
-        offset: 16,
-        shader_location: 2,
-    },
-];
 
 pub(super) fn vertex_buffers() -> [Option<wgpu::VertexBufferLayout<'static>>; 1] {
     [Some(wgpu::VertexBufferLayout {
-        array_stride: Vertex::SIZE,
+        array_stride: yu_shader::layouts::VERTEX_STRIDE,
         step_mode: wgpu::VertexStepMode::Vertex,
-        attributes: &VERTEX_ATTRIBUTES,
+        attributes: &yu_shader::layouts::VERTEX_ATTRIBUTES,
     })]
 }
 

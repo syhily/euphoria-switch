@@ -2,6 +2,7 @@ pub mod code;
 mod context;
 
 pub use context::GpuContext;
+pub use context::ProgramModules;
 pub use context::suppress_precompiled_panic_hook_active;
 use yu_diag::Boundary;
 use yu_diag::Diag;

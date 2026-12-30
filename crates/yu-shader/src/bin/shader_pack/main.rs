@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use naga::valid::ModuleInfo;
 use yu_shader::backend::Target;
 use yu_shader::backend::constants;
+use yu_shader::pack;
 use yu_shader::plan;
 use yu_shader::plan::StageVariant;
 
@@ -102,7 +103,7 @@ fn pack(target: Target, out_dir: &Path) -> Result<(), Box<dyn Error>> {
                 Target::Spirv => spv::compile(variant, &module, &info, dirs),
                 Target::Glsl => return Err("DKSH is packed before the desktop targets".into()),
             }?;
-            let stem = plan::desktop_stem(variant);
+            let stem = variant.desktop_stem();
             match entries_by_stem.iter_mut().find(|(existing, _)| *existing == stem) {
                 Some((_, rows)) => rows.push(row),
                 None => entries_by_stem.push((stem, vec![row])),
@@ -111,10 +112,10 @@ fn pack(target: Target, out_dir: &Path) -> Result<(), Box<dyn Error>> {
         }
     }
     for (stem, rows) in entries_by_stem {
-        let mut text = format!("# plan={}\n", plan::plan_hash());
-        text.push_str(&rows.join("\n"));
-        text.push('\n');
-        fs::write(out_dir.join(format!("{stem}.entries")), text)?;
+        fs::write(
+            out_dir.join(format!("{stem}.entries")),
+            pack::entries_text(plan::plan_hash(), &rows),
+        )?;
     }
     if let Some(scratch) = &scratch {
         if target == Target::Hlsl {
