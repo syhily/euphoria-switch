@@ -6,8 +6,10 @@ mod frozen;
 pub mod glyph;
 pub mod kernels;
 pub mod merge;
+pub mod noise;
 pub mod rotation;
 pub mod scale;
+pub mod transition;
 
 use std::rc::Rc;
 use std::rc::Weak;

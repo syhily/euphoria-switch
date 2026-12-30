@@ -1,3 +1,7 @@
+mod bitwise;
+
+pub use bitwise::apply_bitwise_at;
+
 use crate::surface::frozen::FrozenSurface;
 
 #[derive(Clone, Copy)]

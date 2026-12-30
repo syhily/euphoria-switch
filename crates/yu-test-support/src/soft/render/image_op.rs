@@ -8,6 +8,7 @@ mod source;
 mod transition_op;
 
 pub(super) use apply::apply_image_op;
+use yu_gfx::surface::RgbaView;
 use yu_render::core::Surface;
 
 use crate::soft::texture::Texture;
@@ -17,6 +18,20 @@ pub struct ImageRef<'a> {
     pub width: u32,
     pub height: u32,
     pub rgba: &'a [u8],
+}
+
+impl RgbaView for ImageRef<'_> {
+    fn rgba_width(&self) -> u32 {
+        self.width
+    }
+
+    fn rgba_height(&self) -> u32 {
+        self.height
+    }
+
+    fn rgba_bytes(&self) -> &[u8] {
+        self.rgba
+    }
 }
 
 impl<'a> ImageRef<'a> {
