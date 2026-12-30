@@ -130,7 +130,7 @@ Normal and target dependencies between workspace `yu-*` crates are acyclic (dev-
 | 0 | `yu-diag` (`Diag` records; none), `yu-shader` (GLSL generation and libuam bindings; none) |
 | 1 | `yu-font` (`yu-diag`), `yu-format` (`yu-diag`) |
 | 2 | `yu-model` (`yu-diag`, `yu-format`), `yu-vfs` (`yu-diag`, `yu-format`) |
-| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`; Horizon `save` commit via libnx FFI in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-format`, `yu-model`), `yu-translate` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bins `yu-translate`, `yu-yusub`) |
+| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`; Horizon `save` commit via libnx FFI in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-format`, `yu-model`), `yu-translate` (`yu-diag`, `yu-font`, `yu-format`, `yu-model`, `yu-vfs`; bins `yu-translate`, `yu-yusub`, `yu-glyph-sheet`) |
 | 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bin `yu-aot`) |
 | 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu` (also via feature `wgpu-backend`), `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`), `yu-test-support` (`yu-diag`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `test-support`, `yu-vfs`; dev-dependency-only test fixtures and reference compositor, owns `aot-fixture` bin) |
 | 6 | `yu-host` (`yu-engine`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu` via feature `wgpu-backend`, `yu-sound`, `yu-vfs`; platform-neutral helpers) |

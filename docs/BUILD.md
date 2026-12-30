@@ -119,6 +119,47 @@ composited with premultiplied alpha directly from the GPU screen target (normal 
 `switch/build.rs` embeds the `shader-dksh` pack from `YU_DKSH_DIR`; `build-switch.sh` generates it with devkitPro
 `uam` into `target/switch-gpu-shaders` before the Horizon build.
 
+### Pre-rendered glyph sheet
+
+`yu-font` serves glyphs from a build-time rasterized **glyph sheet** (`GlyphSheet`, blob magic `YUGS`) before
+touching FreeType. `cargo run -p yu-translate --bin yu-glyph-sheet -- <GAME_ROOT> <OUT.yugs[.z]> [TRANSLATE_DIR]
+--font PATH... [--styles LIST] [--styles-file LOG] [--subtitles DIR] [--watch PATH]...` rasterizes every character of
+the game corpus (script window payloads, variable string defaults, translation table entries, `.ass` subtitles and
+the ASCII/Latin-1/Japanese punctuation/fullwidth/symbol set `BASE_CHARSET`) for every `(font, sx, sy, bold)` style
+and stores the coverage plus each family's `units_per_em`/`ascender` in one flat blob. `GlyphSheet::parse` indexes
+that blob without copying (sorted per-group arrays, binary search, coverage copied per lookup), so the Switch embeds
+the raw blob as a static slice and parses it in place while the desktops zlib it into the localized pack.
+
+The sheet is the only carrier of `OPPO Sans 4.0` and `OPPO Serif SC`: every binary embeds exactly one TTF,
+`MiSans.ttf`, and `yu_host::create_engine_configured` / `EmbeddedEngineSpec` hand the sheet to `EngineOptions`
+so engine init registers the sheet families as catalog faces before `FONTINFO` is populated. Those proxy faces
+resolve by family name (`FONT NAME`/`NO`, the in-game font selector lists all three families, the default stays
+`DEFAULT_HOST_FONT_FAMILY` = `OPPO Sans 4.0`), keep their own ascent, and read glyph data through the MiSans face.
+`FontRenderer::rasterize_base` checks the sheet first: a hit never calls FreeType; a miss (synthetic italic, a style
+or character that was not baked, a kana in `OPPO Sans 4.0` text) rasterizes through the proxy, i.e. with the MiSans
+TTF, exactly like the sheet's own cross-family borrow (`lookup_any_family`) does for baked kana. System fonts are
+never loaded: `FontSource` only knows the embedded TTFs plus sheet families.
+
+- `build-switch.sh` writes `target/switch-translate/glyph-sheet.yugs` from the three repository TTFs and exports
+  `YU_GLYPH_SHEET`; `switch/build.rs` embeds the file `YU_GLYPH_SHEET` points at (empty when unset).
+  `EUPHORIA_GLYPH_SHEET=0` skips it and `EUPHORIA_GLYPH_SHEET_STYLES="26x27b,24"` overrides the style list.
+- `macos/`, `linux/` and `windows/` `build.rs` run the tool into `target/<platform>-build/glyph-sheet.yugs.z`
+  whenever `game/pac/bn.ypf` exists; `EUPHORIA_{MACOS,LINUX,WINDOWS}_GLYPH_SHEET=0` disables and
+  `..._GLYPH_SHEET_STYLES` overrides. The tool skips regeneration when the output is newer than every `--watch`
+  input (game data, translations, subtitles, fonts, a styles log) and bakes exactly the requested styles, so a
+  smaller style list also triggers a rebuild; delete the file after changing the generator itself.
+- Runtime overrides for testing: `YU_GLYPH_SHEET=<path>` (`.z` suffix means zlib) replaces the embedded sheet
+  (the renderer logs `[glyph-sheet] attached: families [...], N groups, N glyphs, N bytes, styles [...]` once it is
+  parsed), and `YU_GLYPH_STYLES_LOG=<file>` appends one line per `family  sx  sy  bold  char  U+XXXX` the sheet
+  could not serve. Feed that file back through `--styles-file` (styles are `SIZE`, `SIZExSIZE`, with a trailing `b`
+  for bold) to bake what the game really asks for.
+
+Defaults and cost: `DEFAULT_STYLES` is `26x27b,26x27,24b,24,20b,20` (`26x27b` is the message-window style the game
+requests at runtime; its script sizes come from variables, so the static `FONT` scan finds nothing) across the three
+sheet families: 18 groups, ≈39 MB raw / 18 MB zlib, roughly a second per group on an Apple-silicon host. Each extra
+style costs ≈2.2 MB raw per family. Synthetic italic, outlines and shadows (composed from the base coverage) and
+glyphs outside the corpus still rasterize on demand through MiSans.
+
 ```bash
 EUPHORIA_BUNDLE_GAME=0 bash tools/build/build-switch.sh
 ```
@@ -163,10 +204,9 @@ UAM=/opt/devkitpro/tools/bin/uam cargo run --locked -p yu-render --features back
   decoded in `switch/src/gamepad.rs`, polled via `InputDevices::poll()` in `switch/src/display.rs`. Audio
   (`switch/src/audio/output.rs`, `audio/queue.rs`) uses libnx `audout` FFI (`AudioOut` PCM16, 48 kHz, 2 channels);
   no SDL2 or C sources are built.
-- `switch/build.rs` compresses `OPPOSans.ttf`, `MiSans.ttf`, and `OPPOSerif.ttf` with zlib into `OUT_DIR`;
-  `host_fonts` in `switch/src/lib.rs` decompresses them once into a cached `OnceLock` of `Arc<Vec<u8>>` and
-  passes them (`host_fonts_only: true`) into `yu_host::create_engine_configured`. Compressing shrinks the
-  NSO `.rodata` section loaded by the system loader, and caching avoids re-copying ~79 MiB per engine build.
+- `switch/build.rs` compresses `MiSans.ttf` with zlib into `OUT_DIR`; `host_fonts` in `switch/src/lib.rs`
+  decompresses it once into a cached `OnceLock` and passes it into `yu_host::create_engine_configured` next to the
+  raw glyph sheet (`glyph_sheet_bytes`, parsed in place). `OPPO Sans`/`OPPO Serif` ship only as sheet families.
 - `switch/src/app.rs` presents the embedded `localization/assets/cgsys/splash.png` before mounting saves/RomFS.
   `SplashGate` holds it while game frames are black. Startup checks rendered GPU screen textures for visible
   content, then presents the live GPU target through `ScenePresenter`.

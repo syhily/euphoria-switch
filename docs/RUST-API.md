@@ -177,8 +177,20 @@ version 1):
 - `yu_host::create_engine(data_root, save_root)` and
   `yu_host::create_engine_configured(data_root, save_root, local_time, &EngineFactoryConfig)` build a
   `Project` engine backed by `WgpuRenderer` (`EngineFactoryConfig::gpu_context` required when `wgpu-backend`
-  is enabled; `prefer_cpu`, `Backend` and `EngineOptions.backend` have been removed; `subtitles` supplies
-  `(name, bytes)` `.ass` files parsed into `SubtitleStore` when non-empty). Switch keeps exact
+  is enabled; `prefer_cpu`, `Backend`, `EngineOptions.backend`, `EngineFactoryConfig::host_fonts_only`,
+  `EmbeddedEngineSpec::prefer_font_family` have been removed; `subtitles` supplies `(name, bytes)` `.ass` files
+  parsed into `SubtitleStore` when non-empty). `EngineFactoryConfig::glyph_sheet: Option<yu_font::SheetBytes>`
+  (or `YU_GLYPH_SHEET=<path>` when unset) goes through `EngineOptions::glyph_sheet` so the sheet is attached
+  during engine init, before `FONTINFO` is populated; `load_glyph_sheet_env`/`log_sheet` load and summarize it.
+- Fonts are embedded only: `yu_font::FaceOrigin`, `FontSource::load_system_fonts`,
+  `FontSource::load_with_extra_bytes`, `find_family_prefer`, `FrameRenderer::set_host_fonts_only` and
+  `TextComposer::load_ms`/`font_init` notes are gone (`from_bytes(bytes)` takes no origin,
+  `embedded_families()` lists every catalog family). `FontSource::face_metrics(face)` returns
+  `(units_per_em, ascender)`, and `FontRenderer::set_sheet` registers the sheet's families as catalog faces
+  (`GlyphSheet::families() -> &[SheetFamily { name, units_per_em, ascender }]`, magic `YUGS`) that read glyph
+  data through the default TTF face, so a glyph the sheet did not bake rasterizes from MiSans.
+  `preferred_host_font_choice` falls back to `FontChoice::Family(DEFAULT_HOST_FONT_FAMILY)` when no font bytes
+  carry that family. Switch keeps exact
   composition enabled with CPU-rasterized text; Switch `install_host_assets` inserts `HOST_ASSETS` (the three
   raw emergency PNGs) plus compressed non-pointer `localization/assets` PNGs from generated
   `localization_pack.rs` into `project.overlay()`; `host_subtitles()` decompresses embedded
