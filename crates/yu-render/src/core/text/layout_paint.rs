@@ -63,7 +63,7 @@ impl TextComposer {
         stats
     }
 
-    pub(crate) fn paint_layout(&mut self, dst: &mut [u8], w: u32, h: u32, layout: &TextLayoutFrame) -> TextPaintStats {
+    pub fn paint_layout(&mut self, dst: &mut [u8], w: u32, h: u32, layout: &TextLayoutFrame) -> TextPaintStats {
         self.paint_layout_with(dst, w, h, layout, None)
     }
 

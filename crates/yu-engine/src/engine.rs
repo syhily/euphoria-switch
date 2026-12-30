@@ -91,6 +91,7 @@ pub struct Engine {
     pub last_frame: Option<CompositorFrame>,
     pub last_surface: Option<Arc<Surface>>,
     pub(crate) last_report: FrameReport,
+    pub(crate) last_catch_up: yu_gfx::state::CatchUpStats,
     pub(crate) last_render: Option<Arc<yu_render::core::RenderReport>>,
     pub(crate) last_frame_build_ms: f64,
     pub(crate) main_finished: bool,

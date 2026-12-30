@@ -1,3 +1,4 @@
+pub mod catch_up;
 pub mod cg;
 mod cgact;
 pub mod config;
@@ -17,6 +18,9 @@ mod window;
 pub use core::GfxState;
 pub use core::SnapshotMeta;
 
+pub use catch_up::CatchUpBudget;
+pub use catch_up::CatchUpStats;
+pub use catch_up::FallbackReason;
 pub use cg::ScaleEdit;
 pub use cg::paint_flag;
 pub use cg::region_covers_whole;
@@ -38,11 +42,16 @@ use crate::text::TextStyle;
 
 type PixelPaint<'a> = dyn Fn(&mut [u8], u32, u32) + 'a;
 pub type TextPaint = Box<PixelPaint<'static>>;
-type TextRasterizer = Box<dyn FnMut(&TextDraw) -> Option<TextPaint>>;
+pub(crate) type TextRasterizer = Box<dyn FnMut(TextPaintRequest<'_>) -> Option<TextPaint>>;
 type GlyphLoader = Box<dyn Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>>>;
 type AssetLoader = Box<dyn Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>>>;
 
 pub type TextView<'a> = (&'a [u8], Option<&'a [u8]>, &'a TextStyle, (i64, i64));
+
+pub enum TextPaintRequest<'a> {
+    Draw(&'a TextDraw),
+    Layout(&'a crate::text::TextLayoutFrame),
+}
 
 pub const CAMOUFLAGE_ASSETS: [(&[u8], &[u8]); 3] = [
     (

@@ -323,7 +323,7 @@ impl GfxState {
     }
 }
 
-fn exact_cgact_filter_op(
+pub(crate) fn exact_cgact_filter_op(
     action: &ImageAction,
     set: Option<i64>,
     set2: Option<i64>,

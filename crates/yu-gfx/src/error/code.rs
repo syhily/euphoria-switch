@@ -32,3 +32,4 @@ pub const TABLE_MISSING: &str = "gfx.table.missing";
 pub const CONFIG_PROBE_ORDER_MISSING: &str = "gfx.config.probe_order_missing";
 pub const COPY_SOURCE_GONE: &str = "gfx.copy.source.gone";
 pub const COPY_SNAPSHOT_MISSING: &str = "gfx.copy.source.snapshot_missing";
+pub const CATCH_UP_FALLBACK: &str = "gfx.catchup.fallback";

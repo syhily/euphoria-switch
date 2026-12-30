@@ -20,6 +20,7 @@ pub struct FrameReport {
     pub drawable: bool,
     pub clock_ms: u32,
     pub commands: u32,
+    pub catch_up: yu_gfx::state::CatchUpStats,
 }
 
 impl FrameReport {

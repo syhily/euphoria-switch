@@ -115,6 +115,7 @@ impl GfxState {
             .collect();
         let mut log = std::mem::take(&mut self.image_log);
         let before = log.len();
+        let mut lost: Vec<LayerId> = Vec::new();
         log.retain(|op| {
             let target = op.target.as_ref().unwrap_or(&op.source);
 
@@ -124,13 +125,20 @@ impl GfxState {
             if protected.contains(target) {
                 return true;
             }
-            !baked.get(target).is_some_and(|(tex, alpha, seq)| {
+            let compacted = baked.get(target).is_some_and(|(tex, alpha, seq)| {
                 *tex == node.layer.texture && *alpha == node.layer.alpha && op.seq <= *seq
-            })
+            });
+            if compacted {
+                lost.push(target.clone());
+            }
+            !compacted
         });
         self.image_log = log;
         if self.image_log.len() != before {
             self.rebuild_log_indices();
+        }
+        for target in lost {
+            self.mark_pixel_history_lost(&target);
         }
     }
 

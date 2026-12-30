@@ -203,5 +203,8 @@ impl GfxState {
         self.glyph_chains.retain(|id, _| !removed.contains(id));
 
         self.layer_tail.retain(|id, _| !removed.contains(id));
+        for id in &removed {
+            self.forget_pixels(id);
+        }
     }
 }

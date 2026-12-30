@@ -90,6 +90,9 @@ impl GfxState {
                 _ => None,
             };
             let resets_size = empty_file || matches!(&texture, TextureRef::Asset(_));
+            if self.nodes.contains_key(path) {
+                self.forget_pixels(path);
+            }
             if let Some(node) = self.nodes.get_mut(path) {
                 let layer = Rc::make_mut(&mut node.layer);
                 layer.texture = texture;

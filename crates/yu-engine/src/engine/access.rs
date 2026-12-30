@@ -37,6 +37,10 @@ impl Engine {
         &self.last_report
     }
 
+    pub fn catch_up_stats(&self) -> yu_gfx::state::CatchUpStats {
+        self.last_catch_up
+    }
+
     pub fn gfx_state(&self) -> Option<std::cell::Ref<'_, yu_gfx::GfxState>> {
         self.state.as_ref().map(|state| state.borrow())
     }

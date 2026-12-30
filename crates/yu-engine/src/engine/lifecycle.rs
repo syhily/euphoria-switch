@@ -201,6 +201,7 @@ impl Engine {
         self.last_frame = None;
         self.last_surface = None;
         self.last_report = FrameReport::empty(0);
+        self.last_catch_up = Default::default();
         self.last_render = None;
         self.last_frame_build_ms = 0.0;
         self.prefetch_scripts.clear();

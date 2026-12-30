@@ -1,10 +1,10 @@
 use yu_model::event::ArgValue;
 use yu_model::value::Value;
 
-use crate::TextDraw;
 use crate::error;
 use crate::state::GfxState;
 use crate::state::TextPaint;
+use crate::state::TextPaintRequest;
 use crate::state::query::clamp_color;
 use crate::state::query::flag_value;
 use crate::state::query::int_arg;
@@ -20,8 +20,8 @@ impl GfxState {
         self.font_engine_families = engine_families;
     }
 
-    pub fn set_text_rasterizer(&mut self, rasterize: impl FnMut(&TextDraw) -> Option<TextPaint> + 'static) {
-        self.text_rasterizer = Some(Box::new(rasterize));
+    pub fn set_text_rasterizer(&mut self, rasterize: impl FnMut(TextPaintRequest<'_>) -> Option<TextPaint> + 'static) {
+        *self.text_rasterizer.borrow_mut() = Some(Box::new(rasterize));
     }
 
     pub(crate) fn apply_font(&mut self, args: &[ArgValue]) {

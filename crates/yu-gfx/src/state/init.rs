@@ -61,7 +61,7 @@ impl GfxState {
             None => Vec::new(),
         };
         let mut s = Self {
-            text_rasterizer: None,
+            text_rasterizer: std::cell::RefCell::new(None),
             glyph_loader: None,
             asset_loader: None,
             params,
@@ -147,6 +147,12 @@ impl GfxState {
             image_results: BTreeMap::new(),
             pending_baked: std::cell::RefCell::new(BTreeMap::new()),
             baked_copies: std::cell::RefCell::new(BTreeSet::new()),
+            pixel_last_seq: rustc_hash::FxHashMap::default(),
+            pixel_history_lost: rustc_hash::FxHashSet::default(),
+            catch_up_cache: std::cell::RefCell::new(Default::default()),
+            catch_up_counters: Default::default(),
+            catch_up_reported: std::cell::RefCell::new(Default::default()),
+            catch_up_diags: std::cell::RefCell::new(std::collections::VecDeque::new()),
             pending_copies: std::cell::RefCell::new(BTreeMap::new()),
             snapshot_meta: BTreeMap::new(),
             preload_pending: BTreeSet::new(),

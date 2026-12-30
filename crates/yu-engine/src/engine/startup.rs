@@ -137,6 +137,7 @@ impl Engine {
             last_frame: None,
             last_surface: None,
             last_report: FrameReport::empty(0),
+            last_catch_up: Default::default(),
             last_render: None,
             last_frame_build_ms: 0.0,
             main_finished: false,

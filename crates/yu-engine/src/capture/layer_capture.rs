@@ -27,75 +27,89 @@ impl LayerCapture for GfxCapture {
         }
 
         let size = intended_size(state, layer);
-        let frozen = state.layer_surface(&parsed.path);
-        let surface = match &texture {
-            _ if frozen.is_some() => frozen.as_ref().map(Surface::from_frozen),
-            TextureRef::Snapshot(copy_id) => {
-                let mirror = self
-                    .snapshot_pixels(*copy_id)
-                    .or_else(|| self.chain_snapshot(*copy_id, state));
-                if mirror.is_none() {
-                    self.wanted.insert(*copy_id);
-                    self.missing_pixels += 1;
-                    log::warn!(
-                        target: "yu-engine",
-                        "[caption] snapshot {} pixels not materialized (readback + copy chain failed); deferred",
-                        copy_id.0
-                    );
-                }
-                mirror.map(|mirror| mirror.to_surface())
-            }
-            TextureRef::Asset(key) => self.textures_mut().resolve(key).ok().map(|texture| Surface {
+        let mut catch_up = None;
+        if state.layer_needs_catch_up(&parsed.path)
+            && let Some(texture) = state.processed_layer_pixels(&parsed.path)
+        {
+            catch_up = Some(Surface {
                 width: texture.width,
                 height: texture.height,
                 rgba: texture.rgba.clone(),
-            }),
-            TextureRef::Movie { asset, frame } => {
-                self.textures_mut()
-                    .resolve_movie(asset, *frame)
-                    .ok()
-                    .map(|texture| Surface {
-                        width: texture.width,
-                        height: texture.height,
-                        rgba: texture.rgba.clone(),
-                    })
-            }
-            TextureRef::SolidBlack1x1 => {
-                if let (None, Some((width, height))) = (layer.fill, size) {
-                    if !(1..=128 * 1024 * 1024 / 4).contains(&(u64::from(width) * u64::from(height))) {
-                        return Ok(None);
+            });
+        }
+        let frozen = state.layer_surface(&parsed.path);
+        let surface = if catch_up.is_some() {
+            catch_up
+        } else {
+            match &texture {
+                _ if frozen.is_some() => frozen.as_ref().map(Surface::from_frozen),
+                TextureRef::Snapshot(copy_id) => {
+                    let mirror = self
+                        .snapshot_pixels(*copy_id)
+                        .or_else(|| self.chain_snapshot(*copy_id, state));
+                    if mirror.is_none() {
+                        self.wanted.insert(*copy_id);
+                        self.missing_pixels += 1;
+                        log::warn!(
+                            target: "yu-engine",
+                            "[caption] snapshot {} pixels not materialized (readback + copy chain failed); deferred",
+                            copy_id.0
+                        );
                     }
-                    return Ok(Some(CapturedImage {
-                        width,
-                        height,
-                        rgba: Surface::new(width, height, [0, 0, 0, 255]).rgba,
-                    }));
+                    mirror.map(|mirror| mirror.to_surface())
                 }
-                let traces: Vec<String> = state
-                    .copies()
-                    .iter()
-                    .filter(|copy| {
-                        copy.dest == parsed.path || copy.source.layer().is_some_and(|source| *source == parsed.path)
-                    })
-                    .map(|copy| {
-                        format!(
-                            "id={} kind={:?} status={:?} source={:?} src_tex={:?} region={:?}",
-                            copy.id.0, copy.kind, copy.status, copy.source, copy.source_texture, copy.region
-                        )
-                    })
-                    .collect();
-                log::warn!(
-                    target: "yu-engine",
-                    "[caption] SAVE[ID] target {} is the 1x1 black placeholder \
-                     (COPY missing?) layer_texture={:?} copies[{}]={:?}",
-                    parsed.path.display(),
-                    texture,
-                    traces.len(),
-                    traces
-                );
-                Some(Surface::new(1, 1, [0, 0, 0, 255]))
+                TextureRef::Asset(key) => self.textures_mut().resolve(key).ok().map(|texture| Surface {
+                    width: texture.width,
+                    height: texture.height,
+                    rgba: texture.rgba.clone(),
+                }),
+                TextureRef::Movie { asset, frame } => {
+                    self.textures_mut()
+                        .resolve_movie(asset, *frame)
+                        .ok()
+                        .map(|texture| Surface {
+                            width: texture.width,
+                            height: texture.height,
+                            rgba: texture.rgba.clone(),
+                        })
+                }
+                TextureRef::SolidBlack1x1 => {
+                    if let (None, Some((width, height))) = (layer.fill, size) {
+                        if !(1..=128 * 1024 * 1024 / 4).contains(&(u64::from(width) * u64::from(height))) {
+                            return Ok(None);
+                        }
+                        return Ok(Some(CapturedImage {
+                            width,
+                            height,
+                            rgba: Surface::new(width, height, [0, 0, 0, 255]).rgba,
+                        }));
+                    }
+                    let traces: Vec<String> = state
+                        .copies()
+                        .iter()
+                        .filter(|copy| {
+                            copy.dest == parsed.path || copy.source.layer().is_some_and(|source| *source == parsed.path)
+                        })
+                        .map(|copy| {
+                            format!(
+                                "id={} kind={:?} status={:?} source={:?} src_tex={:?} region={:?}",
+                                copy.id.0, copy.kind, copy.status, copy.source, copy.source_texture, copy.region
+                            )
+                        })
+                        .collect();
+                    log::warn!(
+                        target: "yu-engine",
+                        "[caption] SAVE[ID] target {} is the 1x1 black placeholder \
+                         (COPY missing?) layer_texture={:?} copies[{}]={:?}",
+                        parsed.path.display(),
+                        texture,
+                        traces.len(),
+                        traces
+                    );
+                    Some(Surface::new(1, 1, [0, 0, 0, 255]))
+                }
+                TextureRef::None | TextureRef::Offscreen(_) => None,
             }
-            TextureRef::None | TextureRef::Offscreen(_) => None,
         };
         let surface = surface.map(|surface| match size {
             Some((width, height))

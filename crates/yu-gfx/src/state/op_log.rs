@@ -2,6 +2,7 @@ use std::rc::Rc;
 
 use crate::error;
 use crate::layer::EngineValue;
+use crate::layer::LayerId;
 use crate::layer::TextureRef;
 use crate::op::CopyOp;
 use crate::op::ImageOp;
@@ -55,9 +56,16 @@ impl GfxState {
         self.supersede_full_paint(&op);
         if self.image_log.len() >= MAX_OP_LOG {
             let drop = self.image_log.len() / 2;
+            let dropped: Vec<LayerId> = self.image_log[..drop]
+                .iter()
+                .map(|op| op.target.clone().unwrap_or_else(|| op.source.clone()))
+                .collect();
             self.image_log.drain(..drop);
             self.baked_images.borrow_mut().clear();
             self.rebuild_log_indices();
+            for target in dropped {
+                self.mark_pixel_history_lost(&target);
+            }
             self.push_diag(
                 "CGACT",
                 error::unimplemented(
@@ -75,6 +83,7 @@ impl GfxState {
             self.note_snapshot_read(op.source_texture.as_ref(), op.seq);
         }
         *self.copy_dest_counts.entry(op.dest.clone()).or_insert(0) += 1;
+        self.note_pixel_seq(&op.dest, op.seq);
     }
 
     pub(crate) fn index_note_image(&mut self, op: &ImageOp) {
@@ -87,6 +96,7 @@ impl GfxState {
         for extra in [&op.source2, &op.source3].into_iter().flatten() {
             *self.image_source2_3_counts.entry(extra.clone()).or_insert(0) += 1;
         }
+        self.note_pixel_seq(target, op.seq);
         let tail = self.layer_tail.entry(target.clone()).or_default();
         if op.status != OpStatus::Executable || !op.action.is_meido() || target != &op.source {
             tail.last_non_meido_seq = op.seq;
@@ -175,6 +185,7 @@ impl GfxState {
     pub(crate) fn rebuild_log_indices(&mut self) {
         let image_log = std::mem::take(&mut self.image_log);
         let copy_log = std::mem::take(&mut self.copy_log);
+        self.pixel_last_seq.clear();
         self.snapshot_reads.clear();
         self.image_target_counts.clear();
         self.copy_dest_counts.clear();

@@ -48,7 +48,7 @@ pub struct SnapshotMeta {
 }
 
 pub struct GfxState {
-    pub(super) text_rasterizer: Option<TextRasterizer>,
+    pub(super) text_rasterizer: std::cell::RefCell<Option<TextRasterizer>>,
     pub(super) glyph_loader: Option<GlyphLoader>,
     pub(super) asset_loader: Option<AssetLoader>,
     pub params: ParamTable,
@@ -136,6 +136,12 @@ pub struct GfxState {
     pub(super) image_results: BTreeMap<LayerId, ImageResult>,
     pub(super) pending_baked: std::cell::RefCell<BTreeMap<LayerId, (TextureRef, i16, u64)>>,
     pub baked_copies: std::cell::RefCell<BTreeSet<CopyId>>,
+    pub(super) pixel_last_seq: rustc_hash::FxHashMap<LayerId, u64>,
+    pub(super) pixel_history_lost: rustc_hash::FxHashSet<LayerId>,
+    pub(super) catch_up_cache: std::cell::RefCell<crate::state::catch_up::CatchUpCache>,
+    pub(super) catch_up_counters: crate::state::catch_up::CatchUpCounters,
+    pub(super) catch_up_reported: std::cell::RefCell<crate::state::catch_up::CatchUpReported>,
+    pub(super) catch_up_diags: std::cell::RefCell<std::collections::VecDeque<yu_diag::Diag>>,
     pub(super) pending_copies: std::cell::RefCell<BTreeMap<CopyId, LayerId>>,
     pub snapshot_meta: BTreeMap<CopyId, SnapshotMeta>,
     pub(super) pointer: (i64, i64),

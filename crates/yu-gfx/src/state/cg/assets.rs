@@ -70,6 +70,7 @@ impl GfxState {
                 ),
             ),
         );
+        self.forget_pixels(id);
         let Some(node) = self.nodes.get_mut(id) else {
             return false;
         };

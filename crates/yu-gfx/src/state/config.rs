@@ -15,6 +15,7 @@ pub struct GfxConfig {
     pub scale_profile: crate::ScaleProfile,
     pub compact_image_log: bool,
     pub window_title: Vec<u8>,
+    pub catch_up: crate::state::catch_up::CatchUpBudget,
 }
 
 impl GfxConfig {
@@ -29,6 +30,7 @@ impl GfxConfig {
             scale_profile: crate::ScaleProfile::default(),
             compact_image_log: false,
             window_title: Vec::new(),
+            catch_up: crate::state::catch_up::CatchUpBudget::default(),
         }
     }
 

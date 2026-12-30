@@ -93,6 +93,7 @@ impl Engine {
             drawable,
             clock_ms: now_ms,
             commands: u32::try_from(pump.commands_pumped).unwrap_or(u32::MAX),
+            catch_up: self.catch_up_frame_delta(),
         };
         self.accumulate_frame_diags(&frame);
         self.viewport = frame.viewport;
@@ -103,6 +104,16 @@ impl Engine {
         self.last_report = out.clone();
         self.last_render = Some(Arc::clone(&report));
         Ok(RenderedFrame { surface, report: out })
+    }
+
+    fn catch_up_frame_delta(&mut self) -> yu_gfx::state::CatchUpStats {
+        let current = match self.state.as_ref() {
+            Some(state) => state.borrow().catch_up_stats(),
+            None => Default::default(),
+        };
+        let delta = current.since(&self.last_catch_up);
+        self.last_catch_up = current;
+        delta
     }
 
     fn prefetch_active_scripts(&mut self, periodic: bool) {

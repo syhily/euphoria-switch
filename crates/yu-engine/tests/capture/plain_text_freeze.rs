@@ -23,7 +23,10 @@ use crate::screen_copy_table;
 pub(super) fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>) {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
-    gfx.set_text_rasterizer(|draw| {
+    gfx.set_text_rasterizer(|request| {
+        let yu_gfx::state::TextPaintRequest::Draw(draw) = request else {
+            return None;
+        };
         assert!(draw.image.is_none());
         let pixel = match draw.bytes.as_slice() {
             b"A" => [230, 50, 90, 128],

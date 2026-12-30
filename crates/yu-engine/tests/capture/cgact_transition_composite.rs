@@ -28,7 +28,10 @@ pub(super) fn cgact_transition_composite_state(set: i64, anchored: bool, source:
     config.clear = yu_gfx::Clear::explicit([9, 11, 13, 255]);
     let mut gfx = GfxState::new(table.clone(), config);
     if matches!(source, TransitionSource::Text) {
-        gfx.set_text_rasterizer(|draw| {
+        gfx.set_text_rasterizer(|request| {
+            let yu_gfx::state::TextPaintRequest::Draw(draw) = request else {
+                return None;
+            };
             let pixel = match draw.bytes.as_slice() {
                 b"A" => [0, 0, 255, 255],
                 b"B" => [255, 0, 0, 255],

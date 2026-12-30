@@ -11,6 +11,16 @@ use crate::state::GfxState;
 use crate::state::TextureSampler;
 use crate::state::query::display_key;
 
+fn pixel_value(flag: &str, px: [u8; 4]) -> Value {
+    let rgb = i64::from(px[2]) | (i64::from(px[1]) << 8) | (i64::from(px[0]) << 16);
+    let result = match flag {
+        "ONMOUSE2" => i64::from(px[3]),
+        "ONMOUSE3" => i64::from((rgb as i32) | (i64::from(px[3]) as i32) << 24),
+        _ => rgb,
+    };
+    Value::Int(result)
+}
+
 impl GfxState {
     pub fn query_info_with(
         &self,
@@ -171,6 +181,18 @@ impl GfxState {
             return Ok(Value::Int(-1));
         }
 
+        if self.layer_needs_catch_up(&layer.id)
+            && let Some(texture) = self.processed_layer_pixels(&layer.id)
+        {
+            let tx = lx * i64::from(texture.width) / i64::from(display.width);
+            let ty = ly * i64::from(texture.height) / i64::from(display.height);
+            let px = u32::try_from(tx)
+                .ok()
+                .zip(u32::try_from(ty).ok())
+                .and_then(|(tx, ty)| texture.pixel(tx, ty));
+            return Ok(px.map_or(Value::Int(-1), |px| pixel_value(flag, px)));
+        }
+
         let (tx, ty) = match (snapshot, asset_snapshot) {
             (Some(id), true) => {
                 let (region, (ox, oy)) = self
@@ -199,14 +221,7 @@ impl GfxState {
         let Some(px) = sampled else {
             return Ok(Value::Int(-1));
         };
-        let rgb = i64::from(px[2]) | (i64::from(px[1]) << 8) | (i64::from(px[0]) << 16);
-        let result = match flag {
-            "ONMOUSE2" => i64::from(px[3]),
-            "ONMOUSE3" => i64::from((rgb as i32) | (i64::from(px[3]) as i32) << 24),
-
-            _ => rgb,
-        };
-        Ok(Value::Int(result))
+        Ok(pixel_value(flag, px))
     }
 
     pub fn query_layer_size(&self, layer: &Layer, width: bool) -> Result<i64, Diag> {

@@ -55,6 +55,7 @@ impl GfxState {
     }
 
     pub fn on_event(&mut self, ev: &VmEvent) {
+        self.flush_catch_up_diags();
         self.invalidate_frame();
         match ev {
             VmEvent::FrameStart { frame } => {
