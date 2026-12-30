@@ -7,6 +7,9 @@ use crate::engine::Engine;
 
 impl Engine {
     pub fn set_input(&mut self, button: &str, pressed: bool) {
+        if pressed || button.starts_with("MOUSE_") {
+            eprintln!("[DEBUG-inp] frame={} set_input({button}, {pressed})", self.frame);
+        }
         if pressed {
             self.deferred_release.remove(button);
             if self.released_for_next.remove(button) {
