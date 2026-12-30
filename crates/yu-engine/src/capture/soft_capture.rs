@@ -17,7 +17,7 @@ use crate::capture::TextureRef;
 use crate::capture::crop_mirror_region;
 
 pub struct GfxCapture {
-    pub(crate) textures: TextureStore,
+    pub(crate) textures: Rc<std::cell::RefCell<TextureStore>>,
     pub(crate) last_screen: Option<Arc<Surface>>,
     pub(crate) overlay: SharedMem,
     pub(crate) seen: BTreeSet<CopyId>,
@@ -30,6 +30,10 @@ pub struct GfxCapture {
 
 impl GfxCapture {
     pub fn new(textures: TextureStore, overlay: SharedMem) -> Self {
+        Self::with_store(Rc::new(std::cell::RefCell::new(textures)), overlay)
+    }
+
+    pub fn with_store(textures: Rc<std::cell::RefCell<TextureStore>>, overlay: SharedMem) -> Self {
         Self {
             textures,
             last_screen: None,
@@ -107,12 +111,12 @@ impl GfxCapture {
 }
 
 impl GfxCapture {
-    pub fn textures(&self) -> &TextureStore {
-        &self.textures
+    pub fn textures(&self) -> std::cell::Ref<'_, TextureStore> {
+        self.textures.borrow()
     }
 
-    pub fn textures_mut(&mut self) -> &mut TextureStore {
-        &mut self.textures
+    pub fn textures_mut(&self) -> std::cell::RefMut<'_, TextureStore> {
+        self.textures.borrow_mut()
     }
 
     pub fn set_source(&mut self, source: Box<dyn yu_render::core::SnapshotSource>) {
@@ -181,12 +185,14 @@ impl GfxCapture {
                     current = *prev;
                 }
                 TextureRef::Asset(key) => {
-                    base = Some(MirrorPixels::Texture(self.textures.resolve_shared(key).ok()?));
+                    base = Some(MirrorPixels::Texture(
+                        self.textures.borrow_mut().resolve_shared(key).ok()?,
+                    ));
                     break;
                 }
                 TextureRef::Movie { asset, frame } => {
                     base = Some(MirrorPixels::Texture(
-                        self.textures.resolve_movie_shared(asset, *frame).ok()?,
+                        self.textures.borrow_mut().resolve_movie_shared(asset, *frame).ok()?,
                     ));
                     break;
                 }

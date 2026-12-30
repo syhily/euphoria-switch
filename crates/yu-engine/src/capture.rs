@@ -69,8 +69,8 @@ impl SharedCapture {
     pub fn connect_glyph_loader(&self, state: &mut GfxState) {
         let capture = self.clone();
         state.set_glyph_loader(move |key| {
-            let mut capture = capture.0.try_borrow_mut().ok()?;
-            let store = capture.textures_mut();
+            let capture = capture.0.try_borrow_mut().ok()?;
+            let mut store = capture.textures_mut();
             if !store.cached(key) {
                 store.begin_frame();
             }

@@ -126,13 +126,14 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         asset_cache_mb: opts.tuning.asset_cache_mb.min(16),
         ..opts.tuning
     };
-    let mut sampler_store = TextureStore::new_with_tuning(
+    let mut auxiliary_store = TextureStore::new_with_tuning(
         Box::new(std::sync::Arc::clone(&mount)),
         probe_order.clone(),
         auxiliary_tuning,
     );
-    sampler_store.set_resident_assets(state.borrow().resident_assets());
-    let sampler = Rc::new(RefCell::new(sampler_store));
+    auxiliary_store.set_resident_assets(state.borrow().resident_assets());
+    let auxiliary_store = Rc::new(RefCell::new(auxiliary_store));
+    let sampler = Rc::clone(&auxiliary_store);
     {
         let loader = Rc::clone(&sampler);
         state.borrow_mut().set_asset_loader(move |key| {
@@ -142,10 +143,8 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     }
     gfx_host.set_texture_sampler(Box::new(StoreSampler { store: sampler }));
 
-    let mut capture_store = TextureStore::new_with_tuning(Box::new(mount), probe_order.clone(), auxiliary_tuning);
-    capture_store.set_resident_assets(state.borrow().resident_assets());
-    let capture = Rc::new(RefCell::new(crate::capture::GfxCapture::new(
-        capture_store,
+    let capture = Rc::new(RefCell::new(crate::capture::GfxCapture::with_store(
+        auxiliary_store,
         project.overlay().clone(),
     )));
     let bridge = crate::capture::SharedCapture(capture);
