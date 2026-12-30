@@ -324,29 +324,24 @@ impl hal::CommandEncoder for CommandEncoder {
             None
         };
         let c = self.cmd();
-        let views: Vec<Option<DkImageView>> = desc
-            .color_attachments
-            .iter()
-            .map(|a| {
-                a.as_ref().map(|a| {
-                    let mut v = a.target.view.view;
-                    if let Some(slice) = a.depth_slice {
-                        v.layerOffset = slice as u16;
-                        v.layerCount = 1;
-                    }
-                    v
-                })
+        self.color_views.clear();
+        self.color_views.extend(desc.color_attachments.iter().map(|a| {
+            a.as_ref().map(|a| {
+                let mut v = a.target.view.view;
+                if let Some(slice) = a.depth_slice {
+                    v.layerOffset = slice as u16;
+                    v.layerCount = 1;
+                }
+                v
             })
-            .collect();
-
-        let colors: Vec<*const DkImageView> = views
-            .iter()
-            .map(|v| match (v.as_ref(), dummy.as_ref()) {
+        }));
+        self.color_targets.clear();
+        self.color_targets
+            .extend(self.color_views.iter().map(|v| match (v.as_ref(), dummy.as_ref()) {
                 (Some(view), _) => core::ptr::from_ref(view),
                 (None, Some(fallback)) => core::ptr::from_ref(fallback),
                 (None, None) => core::ptr::null(),
-            })
-            .collect();
+            }));
         self.state.resolves = desc
             .color_attachments
             .iter()
@@ -358,8 +353,8 @@ impl hal::CommandEncoder for CommandEncoder {
         unsafe {
             dkCmdBufBindRenderTargets(
                 c,
-                colors.as_ptr(),
-                colors.len() as u32,
+                self.color_targets.as_ptr(),
+                self.color_targets.len() as u32,
                 depth.as_ref().map_or(core::ptr::null(), core::ptr::from_ref),
             );
             let (w, h) = (desc.extent.width, desc.extent.height);
@@ -578,7 +573,6 @@ impl hal::CommandEncoder for CommandEncoder {
             self.bind_push_constants();
         }
         let e = &mut self.state;
-        e.sampling = p.sampling.clone();
         e.primitive = Some(p.primitive);
         e.strip = p.strip;
         e.first_instance = p.first_instance;

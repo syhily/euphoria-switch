@@ -1,24 +1,13 @@
 use core::ffi::c_void;
 use core::ptr::null_mut;
-use core::sync::atomic::AtomicUsize;
-use core::sync::atomic::Ordering;
 use std::alloc::Layout;
 
 use crate::deko3d::ffi::DkDeviceMaker;
 use crate::deko3d::ffi::DkResult;
 
-const HEADER_WORDS: usize = 3;
+const HEADER_WORDS: usize = 2;
 const HEADER_BYTES: usize = HEADER_WORDS * core::mem::size_of::<usize>();
 const RAW_ALIGNMENT: usize = 16;
-const WARN_STEP_BYTES: usize = 128 * 1024 * 1024;
-const FIRST_WARN_BYTES: usize = 512 * 1024 * 1024;
-
-static LIVE_BYTES: AtomicUsize = AtomicUsize::new(0);
-static PEAK_BYTES: AtomicUsize = AtomicUsize::new(0);
-static LIVE_ALLOCS: AtomicUsize = AtomicUsize::new(0);
-static TOTAL_ALLOCS: AtomicUsize = AtomicUsize::new(0);
-static FAILURES: AtomicUsize = AtomicUsize::new(0);
-static NEXT_WARN_BYTES: AtomicUsize = AtomicUsize::new(FIRST_WARN_BYTES);
 
 pub(crate) fn configure(maker: &mut DkDeviceMaker) {
     maker.cbAlloc = Some(cb_alloc);
@@ -26,18 +15,11 @@ pub(crate) fn configure(maker: &mut DkDeviceMaker) {
 }
 
 struct StackText {
-    bytes: [u8; 512],
+    bytes: [u8; 96],
     len: usize,
 }
 
 impl StackText {
-    fn new() -> Self {
-        Self {
-            bytes: [0; 512],
-            len: 0,
-        }
-    }
-
     fn push_str(&mut self, text: &str) {
         for &b in text.as_bytes() {
             if self.len < self.bytes.len() {
@@ -72,22 +54,12 @@ impl StackText {
     }
 }
 
-fn report_failure(requested: usize, align: usize, live: usize, blocks: usize) {
-    let mut text = StackText::new();
+fn report_failure(requested: usize, align: usize) {
+    let mut text = StackText { bytes: [0; 96], len: 0 };
     text.push_str("deko3d cbAlloc failed: requested=");
     text.push_num(requested);
     text.push_str(" align=");
     text.push_num(align);
-    text.push_str(" live_bytes=");
-    text.push_num(live);
-    text.push_str(" peak_bytes=");
-    text.push_num(PEAK_BYTES.load(Ordering::Relaxed));
-    text.push_str(" live_allocs=");
-    text.push_num(blocks);
-    text.push_str(" total_allocs=");
-    text.push_num(TOTAL_ALLOCS.load(Ordering::Relaxed));
-    text.push_str(" failures=");
-    text.push_num(FAILURES.load(Ordering::Relaxed));
     let bytes = text.as_bytes();
     if let Ok(s) = core::str::from_utf8(bytes) {
         log::error!("{s}");
@@ -128,13 +100,7 @@ unsafe extern "C" fn cb_alloc(_user: *mut c_void, alignment: usize, size: usize,
         .checked_add(align - 1)
         .and_then(|overhead| size.checked_add(overhead))
     else {
-        FAILURES.fetch_add(1, Ordering::Relaxed);
-        report_failure(
-            size,
-            align,
-            LIVE_BYTES.load(Ordering::Relaxed),
-            LIVE_ALLOCS.load(Ordering::Relaxed),
-        );
+        report_failure(size, align);
         return DkResult::DkResult_OutOfMemory;
     };
     let layout =
@@ -142,45 +108,18 @@ unsafe extern "C" fn cb_alloc(_user: *mut c_void, alignment: usize, size: usize,
     // SAFETY: layout has non-zero size and a power-of-two alignment, so the allocator returns raw_size bytes.
     let raw = unsafe { std::alloc::alloc(layout) };
     if raw.is_null() {
-        FAILURES.fetch_add(1, Ordering::Relaxed);
-        report_failure(
-            size,
-            align,
-            LIVE_BYTES.load(Ordering::Relaxed),
-            LIVE_ALLOCS.load(Ordering::Relaxed),
-        );
+        report_failure(size, align);
         return DkResult::DkResult_OutOfMemory;
     }
     let base = raw as usize;
     let start = (base + HEADER_BYTES + align - 1) & !(align - 1);
-    // SAFETY: start - base >= HEADER_BYTES and is a multiple of usize size, so header = start - 3 words
-    // and header + 1, header + 2 lie inside the allocated raw_size buffer aligned to usize.
+    // SAFETY: start - base >= HEADER_BYTES and is a multiple of usize size, so header = start - 2 words and
+    // header + 1 lies inside the allocated raw_size buffer aligned to usize.
     unsafe {
         let header = (start as *mut usize).sub(HEADER_WORDS);
         header.write(raw as usize);
-        header.add(1).write(size);
-        header.add(2).write(raw_size);
+        header.add(1).write(raw_size);
         *out = start as *mut c_void;
-    }
-    let live = LIVE_BYTES.fetch_add(size, Ordering::Relaxed).saturating_add(size);
-    LIVE_ALLOCS.fetch_add(1, Ordering::Relaxed);
-    TOTAL_ALLOCS.fetch_add(1, Ordering::Relaxed);
-    PEAK_BYTES.fetch_max(live, Ordering::Relaxed);
-    let next = NEXT_WARN_BYTES.load(Ordering::Relaxed);
-    if live >= next {
-        let advanced = next.saturating_add(WARN_STEP_BYTES);
-        if NEXT_WARN_BYTES
-            .compare_exchange(next, advanced, Ordering::Relaxed, Ordering::Relaxed)
-            .is_ok()
-        {
-            log::warn!(
-                "deko3d cbAlloc pressure: live={} MiB peak={} MiB live_allocs={} requested={} bytes",
-                live / (1024 * 1024),
-                PEAK_BYTES.load(Ordering::Relaxed) / (1024 * 1024),
-                LIVE_ALLOCS.load(Ordering::Relaxed),
-                size
-            );
-        }
     }
     DkResult::DkResult_Success
 }
@@ -189,30 +128,15 @@ unsafe extern "C" fn cb_free(_user: *mut c_void, mem: *mut c_void) {
     if mem.is_null() {
         return;
     }
-    // SAFETY: mem was produced by cb_alloc, so the three usize header words immediately before it are
-    // the stored original allocation pointer, the requested size and the raw allocation size.
-    let (raw, size, raw_size) = unsafe {
+    // SAFETY: mem was produced by cb_alloc, so the two usize header words immediately before it are the stored
+    // original allocation pointer and the raw allocation size.
+    let (raw, raw_size) = unsafe {
         let header = (mem as *mut usize).sub(HEADER_WORDS);
-        (header.read() as *mut c_void, header.add(1).read(), header.add(2).read())
+        (header.read() as *mut c_void, header.add(1).read())
     };
-    let _ = LIVE_BYTES.try_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
-        Some(cur.saturating_sub(size))
-    });
-    let _ = LIVE_ALLOCS.try_update(Ordering::Relaxed, Ordering::Relaxed, |cur| Some(cur.saturating_sub(1)));
     let layout =
         Layout::from_size_align(raw_size, RAW_ALIGNMENT).expect("raw_size is non-zero and 16 is a power of two");
     // SAFETY: raw is the original non-null pointer returned by the allocator in cb_alloc with this layout, freed once
     // here.
     unsafe { std::alloc::dealloc(raw.cast(), layout) };
-}
-
-pub(crate) fn log_summary() {
-    log::info!(
-        "deko3d cbAlloc summary: live={} MiB peak={} MiB live_allocs={} total_allocs={} failures={}",
-        LIVE_BYTES.load(Ordering::Relaxed) / (1024 * 1024),
-        PEAK_BYTES.load(Ordering::Relaxed) / (1024 * 1024),
-        LIVE_ALLOCS.load(Ordering::Relaxed),
-        TOTAL_ALLOCS.load(Ordering::Relaxed),
-        FAILURES.load(Ordering::Relaxed)
-    );
 }

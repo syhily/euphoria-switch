@@ -56,6 +56,8 @@ impl Device {
             }
             None => None,
         };
+        sampling.textures.sort_unstable();
+        sampling.images.sort_unstable();
 
         let label = desc.label.unwrap_or("unlabelled");
         match &fs {
@@ -223,6 +225,8 @@ impl Device {
     ) -> Result<ComputePipeline, hal::PipelineError> {
         let mut sampling = Sampling::default();
         let g = self.glsl(&desc.stage, naga::ShaderStage::Compute, desc.layout, &mut sampling)?;
+        sampling.textures.sort_unstable();
+        sampling.images.sort_unstable();
         Ok(ComputePipeline {
             push_constants: g.push_constants,
             cs: self.compile(&g, naga::ShaderStage::Compute)?,

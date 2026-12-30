@@ -120,6 +120,7 @@ pub(super) struct MockState {
     pub(super) compute_storage: Vec<(u32, u64, u32)>,
     pub(super) image_handles: Vec<u32>,
     pub(super) sampled_handles: Vec<u32>,
+    pub(super) texture_binds: Vec<(DkStage, u32, u32)>,
     pub(super) readbacks: usize,
     pub(super) dispatch_barriers: Vec<usize>,
     pub(super) cache_flushes: Vec<(usize, u32, u32, bool)>,
@@ -274,9 +275,11 @@ pub unsafe extern "C" fn dkCmdBufBindTextures(
     handles: *const DkResHandle,
     numHandles: u32,
 ) {
+    let mut g = state().lock();
+    g.texture_binds.push((stage, firstId, numHandles));
     if stage == DkStage::DkStage_Compute && numHandles == 1 {
         // SAFETY: deko3d requires one live handle for a single binding.
-        state().lock().sampled_handles.push(unsafe { *handles } & 0xfffff);
+        g.sampled_handles.push(unsafe { *handles } & 0xfffff);
     }
 }
 
@@ -2007,6 +2010,259 @@ fn targeted_graphics_barriers_coalesce_without_l2_sysmem_flush() {
         drop(cmd);
         drop(enc);
         dev.destroy_texture(tex);
+        drop(queue);
+        drop(dev);
+    }
+    assert_no_leaks();
+}
+
+type RenderBundle = (
+    <Api as hal::Api>::RenderPipeline,
+    <Api as hal::Api>::PipelineLayout,
+    <Api as hal::Api>::BindGroupLayout,
+    <Api as hal::Api>::ShaderModule,
+);
+
+fn create_render_module_and_pipeline(
+    dev: &<Api as hal::Api>::Device,
+    program: yu_shader::plan::Program,
+    label: &str,
+    src_mode: Option<u32>,
+    vertex_buffers: &[Option<hal::VertexBufferLayout<'_>>],
+) -> Result<RenderBundle, hal::PipelineError> {
+    let spec = yu_shader::plan::program_spec(program);
+    let parsed = naga::front::wgsl::parse_str(spec.wgsl).unwrap();
+    let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+        .validate(&parsed)
+        .unwrap();
+    let fragment = yu_shader::plan::render_stage(program, naga::ShaderStage::Fragment, src_mode).unwrap();
+    let mut constants = naga::back::PipelineConstants::default();
+    for &(name, value) in fragment.constants {
+        constants.insert(name.into(), value);
+    }
+    // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
+    unsafe {
+        use hal::Device as _;
+
+        let module = dev
+            .create_shader_module(
+                &hal::ShaderModuleDescriptor {
+                    label: Some(label),
+                    runtime_checks: wgt::ShaderRuntimeChecks::unchecked(),
+                },
+                hal::ShaderInput::Naga(hal::NagaShader {
+                    module: std::borrow::Cow::Owned(parsed),
+                    info,
+                    debug_source: None,
+                }),
+            )
+            .unwrap();
+        let groups = (spec.groups)();
+        let bgl = dev
+            .create_bind_group_layout(&hal::BindGroupLayoutDescriptor {
+                label: None,
+                flags: hal::BindGroupLayoutFlags::empty(),
+                entries: &groups[0],
+            })
+            .unwrap();
+        let bl = [Some(&bgl)];
+        let pl = dev
+            .create_pipeline_layout(&hal::PipelineLayoutDescriptor {
+                label: None,
+                flags: hal::PipelineLayoutFlags::empty(),
+                bind_group_layouts: &bl,
+                immediate_size: 0,
+            })
+            .unwrap();
+        let vertex_stage = hal::ProgrammableStage {
+            module: &module,
+            entry_point: "vs_main",
+            constants: &constants,
+            zero_initialize_workgroup_memory: false,
+        };
+        let fragment_stage = hal::ProgrammableStage {
+            module: &module,
+            entry_point: "fs_main",
+            constants: &constants,
+            zero_initialize_workgroup_memory: false,
+        };
+        let desc: hal::RenderPipelineDescriptor<'_, _, _, euphoria_switch::deko3d::Resource> =
+            hal::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: &pl,
+                vertex_processor: hal::VertexProcessor::Standard {
+                    vertex_buffers,
+                    vertex_stage,
+                },
+                primitive: wgt::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgt::MultisampleState::default(),
+                fragment_stage: Some(fragment_stage),
+                color_targets: &[Some(wgt::ColorTargetState {
+                    format: wgt::TextureFormat::Rgba8Unorm,
+                    blend: None,
+                    write_mask: wgt::ColorWrites::ALL,
+                })],
+                multiview_mask: None,
+                cache: None,
+            };
+        dev.create_render_pipeline(&desc).map(|pipe| (pipe, pl, bgl, module))
+    }
+}
+
+#[test]
+fn pipeline_switch_to_new_sampled_units_rebinds_textures() {
+    let _guard = serial_lock();
+    // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
+    let open = unsafe { public_open() }.expect("open");
+    let dev = open.device;
+    let queue = open.queue;
+
+    // SAFETY: pipelines, bind group and encoder state use the public HAL contracts with mock FFI.
+    unsafe {
+        use hal::CommandEncoder as _;
+        use hal::Device as _;
+
+        let quad_vertices = hal::VertexBufferLayout {
+            array_stride: yu_shader::layouts::VERTEX_STRIDE,
+            step_mode: wgt::VertexStepMode::Vertex,
+            attributes: &yu_shader::layouts::VERTEX_ATTRIBUTES,
+        };
+        let (quad, quad_pl, quad_bgl, quad_module) = create_render_module_and_pipeline(
+            &dev,
+            yu_shader::plan::Program::Quad,
+            "quad",
+            Some(0),
+            &[Some(quad_vertices)],
+        )
+        .expect("quad pipeline compiles from DKSH");
+        let (merge, merge_pl, merge_bgl, merge_module) =
+            create_render_module_and_pipeline(&dev, yu_shader::plan::Program::Merge, "merge", None, &[])
+                .expect("merge pipeline compiles from DKSH");
+
+        let lower = dev.create_texture(&texture_desc(wgt::TextureUses::RESOURCE)).unwrap();
+        let upper = dev.create_texture(&texture_desc(wgt::TextureUses::RESOURCE)).unwrap();
+        let lower_view = dev
+            .create_texture_view(&lower, &view_desc(wgt::TextureUses::RESOURCE))
+            .unwrap();
+        let upper_view = dev
+            .create_texture_view(&upper, &view_desc(wgt::TextureUses::RESOURCE))
+            .unwrap();
+        let (params, _) = dev
+            .create_buffer(&hal::BufferDescriptor {
+                label: Some("merge params"),
+                size: 256,
+                usage: wgt::BufferUses::UNIFORM,
+                memory_flags: wgpu_hal::MemoryFlags::empty(),
+            })
+            .unwrap();
+        let buffers = [hal::BufferBinding::new_unchecked(
+            &params,
+            0,
+            wgt::BufferSize::new(256).unwrap(),
+        )];
+        let textures = [
+            hal::TextureBinding {
+                view: &lower_view,
+                usage: wgt::TextureUses::RESOURCE,
+            },
+            hal::TextureBinding {
+                view: &upper_view,
+                usage: wgt::TextureUses::RESOURCE,
+            },
+        ];
+        let merge_group = dev
+            .create_bind_group(&hal::BindGroupDescriptor {
+                label: Some("merge group"),
+                layout: &merge_bgl,
+                buffers: &buffers,
+                samplers: &[],
+                textures: &textures,
+                entries: &[
+                    hal::BindGroupEntry {
+                        binding: 0,
+                        resource_index: 0,
+                        count: 0,
+                    },
+                    hal::BindGroupEntry {
+                        binding: 1,
+                        resource_index: 1,
+                        count: 0,
+                    },
+                    hal::BindGroupEntry {
+                        binding: 2,
+                        resource_index: 0,
+                        count: 0,
+                    },
+                ],
+                acceleration_structures: &[],
+                external_textures: &[],
+            })
+            .unwrap();
+
+        let mut enc = dev
+            .create_command_encoder(&hal::CommandEncoderDescriptor {
+                label: None,
+                queue: &queue,
+            })
+            .unwrap();
+        enc.begin_encoding(Some("rebind")).unwrap();
+        let atts: [Option<hal::ColorAttachment<'_, <Api as hal::Api>::TextureView>>; 1] = [None];
+        enc.begin_render_pass(&hal::RenderPassDescriptor {
+            label: Some("rebind"),
+            extent: wgt::Extent3d {
+                width: 64,
+                height: 64,
+                depth_or_array_layers: 1,
+            },
+            sample_count: 1,
+            color_attachments: &atts,
+            depth_stencil_attachment: None,
+            multiview_mask: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+        })
+        .unwrap();
+
+        enc.set_render_pipeline(&merge);
+        enc.set_bind_group(&merge_pl, 0, &merge_group, &[]);
+        enc.draw(0, 3, 0, 1);
+        {
+            let binds = state().lock().texture_binds.clone();
+            assert!(
+                binds.contains(&(DkStage::DkStage_Fragment, 0, 2)),
+                "merge binds units 0 and 1 in one run: {binds:?}"
+            );
+        }
+        enc.set_render_pipeline(&quad);
+        enc.draw(0, 3, 0, 1);
+        enc.set_render_pipeline(&merge);
+        let before = state().lock().texture_binds.len();
+        enc.draw(0, 3, 0, 1);
+        let rebound = state().lock().texture_binds[before..].to_vec();
+        assert!(
+            rebound.contains(&(DkStage::DkStage_Fragment, 0, 2)),
+            "switching back to a pipeline that samples unit 1 must rebind it: {rebound:?}"
+        );
+        enc.end_render_pass();
+        let cmd = enc.end_encoding().unwrap();
+
+        drop(cmd);
+        drop(enc);
+        dev.destroy_bind_group(merge_group);
+        dev.destroy_render_pipeline(quad);
+        dev.destroy_render_pipeline(merge);
+        dev.destroy_pipeline_layout(quad_pl);
+        dev.destroy_pipeline_layout(merge_pl);
+        dev.destroy_bind_group_layout(quad_bgl);
+        dev.destroy_bind_group_layout(merge_bgl);
+        dev.destroy_shader_module(quad_module);
+        dev.destroy_shader_module(merge_module);
+        dev.destroy_texture_view(lower_view);
+        dev.destroy_texture_view(upper_view);
+        dev.destroy_texture(lower);
+        dev.destroy_texture(upper);
+        dev.destroy_buffer(params);
         drop(queue);
         drop(dev);
     }

@@ -57,6 +57,9 @@ pub struct CommandEncoder {
     pub(crate) addrs: DeviceAddrs,
     pub(crate) state: DrawState,
     pub(crate) pending_barrier: Option<(ffi::DkBarrier, u32)>,
+    color_views: Vec<Option<ffi::DkImageView>>,
+    color_targets: Vec<*const ffi::DkImageView>,
+    handles: Vec<ffi::DkResHandle>,
 }
 
 // SAFETY: Box<Recording> keeps its allocation address fixed while deko3d owns userData.
@@ -78,6 +81,9 @@ impl CommandEncoder {
             addrs,
             state: DrawState::default(),
             pending_barrier: None,
+            color_views: Vec::new(),
+            color_targets: Vec::new(),
+            handles: Vec::with_capacity(8),
         })
     }
 
@@ -194,20 +200,19 @@ impl CommandEncoder {
         let textures = self.state.textures;
         let samplers = self.state.samplers;
         let images = self.state.images;
-        let mut sampling = self.state.sampling.clone();
-        sampling.textures.sort_unstable();
-        sampling.images.sort_unstable();
-        let mut handles = std::vec::Vec::with_capacity(8);
+        self.handles.clear();
         for &stage in self.stages() {
             let mut run_unit: Option<u32> = None;
-            for &(unit, t, m) in &sampling.textures {
+            for &(unit, t, m) in &self.state.sampling.textures {
                 let unit_u32 = u32::from(unit);
-                if run_unit.is_some_and(|first| first + handles.len() as u32 != unit_u32) {
+                if run_unit.is_some_and(|first| first + self.handles.len() as u32 != unit_u32) {
                     if let Some(first) = run_unit {
                         // SAFETY: handles are contiguous starting at first and valid for this stage.
-                        unsafe { dkCmdBufBindTextures(c, stage, first, handles.as_ptr(), handles.len() as u32) };
+                        unsafe {
+                            dkCmdBufBindTextures(c, stage, first, self.handles.as_ptr(), self.handles.len() as u32)
+                        };
                     }
-                    handles.clear();
+                    self.handles.clear();
                     run_unit = None;
                 }
                 if run_unit.is_none() {
@@ -217,34 +222,36 @@ impl CommandEncoder {
                 let sampler = m
                     .and_then(|m| samplers.get(usize::from(m)).copied().flatten())
                     .unwrap_or(0);
-                handles.push(make_texture_handle(image, sampler));
+                self.handles.push(make_texture_handle(image, sampler));
             }
             if let Some(first) = run_unit {
                 // SAFETY: trailing contiguous texture handle run for this stage.
-                unsafe { dkCmdBufBindTextures(c, stage, first, handles.as_ptr(), handles.len() as u32) };
+                unsafe { dkCmdBufBindTextures(c, stage, first, self.handles.as_ptr(), self.handles.len() as u32) };
             }
 
-            handles.clear();
+            self.handles.clear();
             let mut image_run: Option<u32> = None;
-            for &i in &sampling.images {
+            for &i in &self.state.sampling.images {
                 let unit_u32 = u32::from(i);
-                if image_run.is_some_and(|first| first + handles.len() as u32 != unit_u32) {
+                if image_run.is_some_and(|first| first + self.handles.len() as u32 != unit_u32) {
                     if let Some(first) = image_run {
                         // SAFETY: contiguous image handle run for this stage.
-                        unsafe { dkCmdBufBindImages(c, stage, first, handles.as_ptr(), handles.len() as u32) };
+                        unsafe {
+                            dkCmdBufBindImages(c, stage, first, self.handles.as_ptr(), self.handles.len() as u32)
+                        };
                     }
-                    handles.clear();
+                    self.handles.clear();
                     image_run = None;
                 }
                 if image_run.is_none() {
                     image_run = Some(unit_u32);
                 }
                 let descriptor = images.get(usize::from(i)).copied().flatten().unwrap_or(0);
-                handles.push(make_image_handle(descriptor));
+                self.handles.push(make_image_handle(descriptor));
             }
             if let Some(first) = image_run {
                 // SAFETY: trailing contiguous image handle run for this stage.
-                unsafe { dkCmdBufBindImages(c, stage, first, handles.as_ptr(), handles.len() as u32) };
+                unsafe { dkCmdBufBindImages(c, stage, first, self.handles.as_ptr(), self.handles.len() as u32) };
             }
         }
     }

@@ -96,7 +96,7 @@ impl hal::Queue for Queue {
             dkQueueSignalFence(queue, &mut *dk, true);
             dkQueueFlush(queue);
         }
-        fence.state.lock().in_flight.push((fence_value, dk));
+        fence.state.lock().in_flight.push_back((fence_value, dk));
         Ok(())
     }
     unsafe fn wait_for_idle(&self) -> DeviceResult<()> {
@@ -123,9 +123,15 @@ impl hal::Queue for Queue {
             if unsafe { dkQueueIsInErrorState(c.queue) } {
                 return Err(hal::SurfaceError::Lost);
             }
-            // SAFETY: dkQueuePresentImage internally signals and flushes its own completion fence before enqueueing.
-            unsafe { dkQueuePresentImage(c.queue, c.dk, slot) };
+            let mut done = Box::<DkFence>::default();
+            // SAFETY: dkQueuePresentImage flushes the queue itself, so the unflushed signal recorded ahead of it is
+            // submitted together with the present; both calls target the live queue of the locked swapchain.
+            unsafe {
+                dkQueueSignalFence(c.queue, &mut *done, false);
+                dkQueuePresentImage(c.queue, c.dk, slot);
+            }
             q.add(FLUSH_ENTRIES);
+            q.fenced(done);
         }
         let mut acquired_slot = surface.acquired_slot.lock();
         if acquired_slot.as_ref() == Some(&slot) {
@@ -152,14 +158,14 @@ pub struct Fence {
 impl Fence {
     pub(crate) fn poll(&self) -> hal::FenceValue {
         let mut state = self.state.lock();
-        while let Some((value, fence)) = state.in_flight.first_mut() {
+        while let Some((value, fence)) = state.in_flight.front_mut() {
             // SAFETY: The pending fence was signaled by this queue and is exclusively borrowed under its mutex.
             if unsafe { dkFenceWait(&mut **fence, 0) } != DkResult::DkResult_Success {
                 break;
             }
             let value = *value;
             state.completed = state.completed.max(value);
-            state.in_flight.remove(0);
+            state.in_flight.pop_front();
         }
         state.completed
     }

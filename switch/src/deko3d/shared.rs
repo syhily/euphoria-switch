@@ -1,5 +1,6 @@
 use core::ptr;
 use std::boxed::Box;
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::vec::Vec;
 
@@ -208,7 +209,6 @@ impl Drop for Shared {
             dkMemBlockDestroy(self.placeholder_mem);
             dkDeviceDestroy(self.device);
         }
-        crate::deko3d::allocator::log_summary();
         log::warn!("deko3d: device destroyed");
     }
 }
@@ -283,5 +283,5 @@ const RETIRED_RECORDINGS: usize = 6;
 #[derive(Debug, Default)]
 pub(crate) struct Pending {
     pub(crate) completed: hal::FenceValue,
-    pub(crate) in_flight: Vec<(hal::FenceValue, Box<DkFence>)>,
+    pub(crate) in_flight: VecDeque<(hal::FenceValue, Box<DkFence>)>,
 }
