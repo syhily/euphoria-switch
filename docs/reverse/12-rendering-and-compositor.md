@@ -359,7 +359,16 @@ evidence generator and on `kernel_edges` by `masked_row_kernel_matches_p0_transi
     `uc_compositor.py`'s `add_node` sets `img+0x4c` to `mask_str`, which is empty `""` when `mask_name=""`
     and non-empty `"M"` when a mask layer name is set).
   - If byte at `[img+0x4c]` is non-zero: `word [img+0x7a]` (`T`) is tested and `T == 0` skips the layer
-    (`0x421b52`–`0x421b5d`).
+    (`0x421b52`–`0x421b5d`). Game twin `[S]`: `0x4220e9`–`0x422122` (`E` `+0x89`, `A` `+0x80`, name byte
+    `[+0x4c]`, `T` `+0x82`; the skip is `mov ebp,[ebp+0xc]; jmp 0x422233` at `0x42211f`). The skip needs
+    only the name string, never the mask image `[U]`: on the game build (`uc_compositor_game.Compositor`,
+    2×2 canvas, layer `FD` with `E=1`, `A=256`, `TA=4` and opaque black pixels over `BG`), `TID="MISSING"`
+    with no such layer in the tree and `T=0` yields no job for `FD` and the canvas keeps the `BG` pixel;
+    the same holds with the mask layer present (`E=1` or `E=0`). `TID=""` with `T=0` draws `FD` (job
+    `0x65`, `mask` `None`). With the mask layer absent, `T=256` and `T=128` both draw `FD` through job
+    `0x65` (unmasked blend, `mask` `None`), so a missing mask image degrades to the unmasked job and
+    only `T == 0` hides the layer. (`add_node`'s `ta`/`t_param` keywords land in `+0x7a`/`+0x7c`, i.e.
+    `T`/`TA`.)
 - After dirty-rect and bounds checks (`0x421b62`–`0x421c11` area), on the non-`flag7e` path (`byte [img+0x7e] != 1`
   at `0x421da7`, where `+0x7e` is `flag7e` in engine while harness writes `flag7e` there too):
   - If `T >= 256` (`movsx ecx, word [ebx+0x7a]; cmp ecx, 0x100; jl 0x421f04` at `0x421db9`–`0x421dc3`):
@@ -481,10 +490,16 @@ Verified by
 
 Port `[P]` frame builder: `GfxState::transition_skips_layer` (`crates/yu-gfx/src/state/frame/emit.rs`) applies the
 `0x421b52` pre-check before the mask is resolved — a layer or group whose `TID` names a non-empty id with live
-`T == 0` is omitted from the frame even when that `TID` layer does not exist. `es.L.LOAD` redraws `SPLn` with
-`TID=SPLTRn` (`es.SP.DRAW` pc5358) without re-running `es.SP.LOADTR`, so the `SPLTRn` mask is absent after a load and
-the fade layer must still be hidden by its `T` (#6). `0 < T < 256` with a missing mask keeps the unmasked
-`Op::Layer` fallback. Regression: `transition_skip` in `crates/yu-gfx/tests/state/`.
+`T == 0` is omitted from the frame even when that `TID` layer does not exist. The game reaches exactly that state
+after every load (#6): `es.Load` calls `ES.SCENARIO.END` (s18 pc295), whose `es.SP.DELALL2.SET` (s26 pc2382)
+deletes every sprite slot — unlike `es.SP.DELALL.SET` (s26 pc2375), which keeps `LNO_FD` — so the fade layer's
+`SPLTRn`/`SPLTRBUFn` are gone; `es.L.LOAD` then redraws `SPLn` and `es.SP.DRAW` issues
+`CGACT[ID=SPLTRBUFn ID2=SPLTRn SIZE=1 SX SY]` (pc5353) followed by `CG[SPLn TID=SPLTRn T TA]` (pc5358), and in
+the port `SPLTRn` stays absent after that `CGACT` (whether the official handler creates a missing `ID2` when
+`ID` is also missing is not recorded in `cgact_implicit_vectors_game.json`, which only covers a present `ID`).
+The fade layer therefore has to be hidden by its `T` alone. `0 < T < 256` with a missing mask keeps the
+unmasked `Op::Layer` fallback, matching job `0x65` above. Regression: `transition_skip` in
+`crates/yu-gfx/tests/state/`.
 
 ### 8.5 `CGINFO` hit testing and keyword slots [U]
 
