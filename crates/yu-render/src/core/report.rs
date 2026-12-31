@@ -111,6 +111,32 @@ pub struct RenderPhases {
     pub reused_layers: u64,
     pub materialized: u64,
     pub cpu_fallbacks: u64,
+    pub surface: SurfacePhases,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SurfacePhases {
+    pub command_apply_us: u64,
+
+    pub versions_created: u64,
+
+    pub cow_bytes: u64,
+
+    pub flush_count: u64,
+
+    pub executed: u64,
+
+    pub readback_bytes: u64,
+
+    pub readback_us: u64,
+
+    pub readback_p50_us: u64,
+
+    pub readback_p95_us: u64,
+
+    pub readback_p99_us: u64,
+
+    pub retired_after_fence: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

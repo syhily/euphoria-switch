@@ -51,6 +51,16 @@ pub struct SurfaceSinkStats {
     pub upload_bytes: u64,
 
     pub readback_bytes: u64,
+
+    pub readback_us: u64,
+
+    pub readback_p50_us: u64,
+
+    pub readback_p95_us: u64,
+
+    pub readback_p99_us: u64,
+
+    pub retired: u64,
 }
 
 struct VertexSlot {
@@ -77,6 +87,7 @@ pub struct SinkShared {
     inputs: HashMap<usize, (u64, Weak<TexRef>)>,
     produced: Vec<(usize, Rc<TexRef>)>,
     pending: Option<(usize, Rc<TexRef>)>,
+    readback_samples: std::collections::VecDeque<u64>,
     tick: u64,
     next_identity: u64,
     owner: Weak<RefCell<SinkShared>>,
@@ -1057,6 +1068,7 @@ impl SinkShared {
     }
 
     fn read_back(&mut self, texture: &TexRef) -> Option<Rc<Texture>> {
+        let started = std::time::Instant::now();
         self.submit();
         let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("yu-backend-wgpu surface sink readback"),
@@ -1067,6 +1079,25 @@ impl SinkShared {
             .ok()?;
         self.stats.readbacks = self.stats.readbacks.saturating_add(1);
         self.stats.readback_bytes = self.stats.readback_bytes.saturating_add(surface.rgba.len() as u64);
+        self.readback_samples.push_back(started.elapsed().as_micros() as u64);
+        if self.readback_samples.len() > 256 {
+            self.readback_samples.pop_front();
+        }
+        let mut sorted: Vec<u64> = self.readback_samples.iter().copied().collect();
+        sorted.sort_unstable();
+        let percentile = |q: usize| {
+            sorted
+                .get((sorted.len().saturating_sub(1)) * q / 100)
+                .copied()
+                .unwrap_or(0)
+        };
+        self.stats.readback_p50_us = percentile(50);
+        self.stats.readback_p95_us = percentile(95);
+        self.stats.readback_p99_us = percentile(99);
+        self.stats.readback_us = self
+            .stats
+            .readback_us
+            .saturating_add(started.elapsed().as_micros() as u64);
         Some(Rc::new(Texture {
             width: surface.width,
             height: surface.height,
@@ -1076,6 +1107,12 @@ impl SinkShared {
 
     pub fn take_produced(&mut self) -> Vec<(usize, Rc<TexRef>)> {
         std::mem::take(&mut self.produced)
+    }
+
+    pub fn stats(shared: &RefCell<Self>) -> SurfaceSinkStats {
+        let mut stats = shared.borrow().stats;
+        stats.retired = shared.borrow().surfaces.stats().retirement_completed;
+        stats
     }
 }
 
@@ -1132,6 +1169,7 @@ impl WgpuSurfaceSink {
                 inputs: HashMap::new(),
                 produced: Vec::new(),
                 pending: None,
+                readback_samples: std::collections::VecDeque::new(),
                 tick: 0,
                 next_identity: 0,
                 owner: owner.clone(),
@@ -1148,7 +1186,7 @@ impl WgpuSurfaceSink {
     }
 
     pub fn stats(&self) -> SurfaceSinkStats {
-        self.shared.borrow().stats
+        SinkShared::stats(&self.shared)
     }
 }
 

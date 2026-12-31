@@ -120,6 +120,57 @@ fn main() {
             println!("  text: {diag}");
         }
     }
+    if let Some(surface) = engine.wgpu_renderer().map(|renderer| renderer.render_phases().surface) {
+        println!(
+            "surface: apply_us={} versions={} cow_bytes={} flushes={} executed={} readback_bytes={} readback_us={} p50={} p95={} p99={} retired={}",
+            surface.command_apply_us,
+            surface.versions_created,
+            surface.cow_bytes,
+            surface.flush_count,
+            surface.executed,
+            surface.readback_bytes,
+            surface.readback_us,
+            surface.readback_p50_us,
+            surface.readback_p95_us,
+            surface.readback_p99_us,
+            surface.retired_after_fence
+        );
+    }
+    if let Some(state) = engine.gfx_state() {
+        let table = state.surface_table();
+        println!("surface table: {} slots", table.len());
+        for entry in &table {
+            match entry.version.as_ref() {
+                Some(version) => println!(
+                    "  layer={} epoch={} authority={:?} version={} seq={} kind={} canvas={}x{} display={}x{} base={:?} sources={:?} snapshot={:?}",
+                    String::from_utf8_lossy(entry.layer.as_bytes()),
+                    entry.epoch,
+                    entry.authority,
+                    version.id.as_u64(),
+                    version.seq,
+                    version.kind.name(),
+                    version.canvas().width,
+                    version.canvas().height,
+                    version.size().width,
+                    version.size().height,
+                    version.kind,
+                    version.sources,
+                    version.snapshot
+                ),
+                None => println!(
+                    "  layer={} epoch={} authority={:?} version=none",
+                    String::from_utf8_lossy(entry.layer.as_bytes()),
+                    entry.epoch,
+                    entry.authority
+                ),
+            }
+        }
+        let stats = state.surface_stats();
+        println!(
+            "surface totals: commands={} versions={} resident_layers={} installed_bytes={} pinned_bytes={}",
+            stats.commands, stats.versions_created, stats.resident_layers, stats.installed_bytes, stats.pinned_bytes
+        );
+    }
     match engine.dump_layers(Path::new("../target/layers"), "") {
         Ok(count) => println!("dumped {count} layers"),
         Err(error) => println!("dump_layers failed: {error}"),

@@ -244,6 +244,16 @@ fn gpu_sink_paint_matches_the_cpu_kernel_and_present_adopts_the_texture() {
         cpu_upload,
         "present adopted the gpu texture instead of uploading it"
     );
+    let surface = renderer.render_phases().surface;
+    assert_eq!(surface.executed, 1, "the paint executed on the sink this frame");
+    assert_eq!(surface.versions_created, 1);
+    assert!(surface.command_apply_us > 0, "command apply time is recorded");
+    assert!(
+        surface.readback_bytes > 0 && surface.readback_us > 0,
+        "the readback is timed"
+    );
+    assert!(surface.readback_p50_us > 0 && surface.readback_p95_us >= surface.readback_p50_us);
+    assert_eq!(surface.flush_count, 0, "the readback submitted the tick itself");
     assert_eq!(
         gpu_frame.surface.rgba, cpu_frame.surface.rgba,
         "present is pixel-identical"

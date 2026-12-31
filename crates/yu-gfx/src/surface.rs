@@ -26,6 +26,7 @@ pub use frozen::FrozenSurface;
 pub use session::SurfaceSession;
 pub use session::SurfaceSink;
 pub use store::SurfaceAuthority;
+pub use store::SurfaceEntry;
 pub use store::SurfaceStats;
 pub use store::SurfaceStore;
 pub use version::SurfaceKey;

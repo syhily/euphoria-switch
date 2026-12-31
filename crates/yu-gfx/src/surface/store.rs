@@ -47,6 +47,16 @@ impl SurfaceSlot {
     }
 }
 
+pub struct SurfaceEntry {
+    pub layer: LayerId,
+
+    pub epoch: u64,
+
+    pub authority: SurfaceAuthority,
+
+    pub version: Option<Rc<SurfaceVersion>>,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SurfaceStats {
     pub commands: u64,
@@ -62,6 +72,10 @@ pub struct SurfaceStats {
     pub cow_bytes: u64,
 
     pub flushes: u64,
+
+    pub apply_us: u64,
+
+    pub retired: u64,
 }
 
 #[derive(Default)]
@@ -72,6 +86,8 @@ pub struct SurfaceStore {
     next_stamp: u64,
     versions_created: u64,
     cow_bytes: u64,
+    apply_us: u64,
+    retired: u64,
 }
 
 impl SurfaceStore {
@@ -184,7 +200,10 @@ impl SurfaceStore {
     }
 
     pub fn execute(&mut self, command: &SurfaceCommand, input: &[SurfaceInput]) -> SurfaceOutcome {
-        self.session.execute(command, input)
+        let started = std::time::Instant::now();
+        let outcome = self.session.execute(command, input);
+        self.apply_us = self.apply_us.saturating_add(started.elapsed().as_micros() as u64);
+        outcome
     }
 
     pub fn supports(&self, op: &SurfaceOp) -> bool {
@@ -227,6 +246,7 @@ impl SurfaceStore {
             if version.snapshot.is_some() && !keep(version) {
                 slot.current = None;
                 slot.authority = SurfaceAuthority::Legacy;
+                self.retired = self.retired.saturating_add(1);
             }
         }
     }
@@ -239,6 +259,15 @@ impl SurfaceStore {
         self.session.end_tick();
     }
 
+    pub fn entries(&self) -> impl Iterator<Item = SurfaceEntry> + '_ {
+        self.slots.iter().map(|(layer, slot)| SurfaceEntry {
+            layer: layer.clone(),
+            epoch: slot.epoch,
+            authority: slot.authority,
+            version: slot.current.clone(),
+        })
+    }
+
     pub fn commands(&self) -> &[SurfaceCommand] {
         self.session.commands()
     }
@@ -249,6 +278,8 @@ impl SurfaceStore {
             versions_created: self.versions_created,
             cow_bytes: self.cow_bytes,
             flushes: self.session.flushes(),
+            apply_us: self.apply_us,
+            retired: self.retired,
             ..SurfaceStats::default()
         };
         for slot in self.slots.values() {

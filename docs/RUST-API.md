@@ -314,8 +314,14 @@ version 1):
   produced textures at frame start and registers them with `TextureCache::insert_frozen_gpu`, so
   `prepare_frozen` reuses the GPU texture (`cached_frozen`) instead of
   reading back and uploading. `WgpuRenderer::surface_sink_stats()` reports `executed`, `flushes`, `readbacks`,
-  `upload_bytes` and `readback_bytes`; `yu-render/tests/wgpu/surface_sink.rs` pins GPU/CPU pixel and
-  `alpha_aware` parity for every executed op and zero-upload adoption.
+  `upload_bytes`, `readback_bytes`, `readback_us`, the p50/p95/p99 of the last 256 readbacks and `retired`
+  (textures recycled after their fence); `yu-render/tests/wgpu/surface_sink.rs` pins GPU/CPU pixel and
+  `alpha_aware` parity for every executed op, zero-upload adoption and the phase accounting.
+  `RenderPhases.surface` (`SurfacePhases`) carries the per-frame deltas `command_apply_us`,
+  `versions_created`, `cow_bytes`, `flush_count`, `executed`, `readback_bytes`, `readback_us`, the readback
+  percentiles and `retired_after_fence`; the renderer reads them from the store and sink it was installed
+  with. `GfxState::surface_table()` lists every slot (layer, epoch, authority, current version) for probes;
+  `yu-devtools`' `wgpu_probe` prints the surface phases and the version table beside the pass counts.
 - `yu_host::create_engine(data_root, save_root)` and
   `yu_host::create_engine_configured(data_root, save_root, local_time, &EngineFactoryConfig)` build a
   `Project` engine backed by `WgpuRenderer` (`EngineFactoryConfig::gpu_context` required when `wgpu-backend`

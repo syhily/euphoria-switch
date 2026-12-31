@@ -91,6 +91,8 @@ impl WgpuRenderer {
             tuning,
             screen_content: None,
             surface_sink: None,
+            surface_state: None,
+            last_surface: None,
         })
     }
 

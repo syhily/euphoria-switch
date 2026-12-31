@@ -89,6 +89,7 @@ pub use surface::ResidentAssets;
 pub use surface::SurfaceAuthority;
 pub use surface::SurfaceCommand;
 pub use surface::SurfaceCommandKind;
+pub use surface::SurfaceEntry;
 pub use surface::SurfaceKey;
 pub use surface::SurfaceSink;
 pub use surface::SurfaceSource;

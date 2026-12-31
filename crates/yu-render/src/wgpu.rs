@@ -146,6 +146,8 @@ pub struct WgpuRenderer {
     pub tuning: crate::core::RenderTuning,
     screen_content: Option<frame::ScreenContent>,
     surface_sink: Option<Rc<RefCell<surface_sink::SinkShared>>>,
+    surface_state: Option<Rc<RefCell<yu_gfx::GfxState>>>,
+    last_surface: Option<(yu_gfx::SurfaceStats, SurfaceSinkStats)>,
 }
 
 fn frame_needs_cpu_backbuffer(frame: &yu_gfx::CompositorFrame) -> bool {

@@ -12,6 +12,7 @@ use crate::state::GfxState;
 use crate::state::cg::SurfaceEdit;
 use crate::surface::SurfaceAuthority;
 use crate::surface::SurfaceCommand;
+use crate::surface::SurfaceEntry;
 use crate::surface::SurfaceKey;
 use crate::surface::SurfaceSink;
 use crate::surface::SurfaceSource;
@@ -28,6 +29,12 @@ impl GfxState {
 
     pub fn surface_authority(&self, layer: &LayerId) -> SurfaceAuthority {
         self.surfaces.borrow().authority(layer)
+    }
+
+    pub fn surface_table(&self) -> Vec<SurfaceEntry> {
+        let mut entries: Vec<SurfaceEntry> = self.surfaces.borrow().entries().collect();
+        entries.sort_by(|a, b| a.layer.cmp(&b.layer));
+        entries
     }
 
     pub fn surface_version(&self, layer: &LayerId) -> Option<Rc<SurfaceVersion>> {

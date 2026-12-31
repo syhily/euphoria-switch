@@ -6,6 +6,7 @@ use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 
+use crate::wgpu::SinkShared;
 use crate::wgpu::Surface;
 use crate::wgpu::SurfaceSinkStats;
 use crate::wgpu::VertexBufferSlot;
@@ -111,12 +112,43 @@ impl WgpuRenderer {
         let sink =
             surface_sink::WgpuSurfaceSink::new(self.gpu.ctx.clone(), self.text_shared(), self.text_gpu_shared())?;
         self.surface_sink = Some(sink.shared());
+        self.surface_state = Some(Rc::clone(state));
+        self.last_surface = None;
         state.borrow_mut().set_surface_sink(Box::new(sink));
         Ok(())
     }
 
     pub fn surface_sink_stats(&self) -> Option<SurfaceSinkStats> {
-        self.surface_sink.as_ref().map(|shared| shared.borrow().stats)
+        self.surface_sink.as_ref().map(|shared| SinkShared::stats(shared))
+    }
+
+    pub(crate) fn record_surface_phases(&mut self, phases: &mut crate::core::RenderPhases) {
+        let (Some(shared), Some(state)) = (&self.surface_sink, &self.surface_state) else {
+            return;
+        };
+        let Ok(state) = state.try_borrow() else {
+            return;
+        };
+        let store = state.surface_stats();
+        let sink = SinkShared::stats(shared);
+        let (store_before, sink_before) = self
+            .last_surface
+            .take()
+            .unwrap_or_else(|| (yu_gfx::SurfaceStats::default(), SurfaceSinkStats::default()));
+        phases.surface = crate::core::SurfacePhases {
+            command_apply_us: store.apply_us.saturating_sub(store_before.apply_us),
+            versions_created: store.versions_created.saturating_sub(store_before.versions_created),
+            cow_bytes: store.cow_bytes.saturating_sub(store_before.cow_bytes),
+            flush_count: store.flushes.saturating_sub(store_before.flushes),
+            executed: sink.executed.saturating_sub(sink_before.executed),
+            readback_bytes: sink.readback_bytes.saturating_sub(sink_before.readback_bytes),
+            readback_us: sink.readback_us.saturating_sub(sink_before.readback_us),
+            readback_p50_us: sink.readback_p50_us,
+            readback_p95_us: sink.readback_p95_us,
+            readback_p99_us: sink.readback_p99_us,
+            retired_after_fence: sink.retired.saturating_sub(sink_before.retired),
+        };
+        self.last_surface = Some((store, sink));
     }
 
     pub(crate) fn adopt_surface_textures(&mut self, frame: &CompositorFrame) {

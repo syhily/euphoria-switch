@@ -194,6 +194,7 @@ impl WgpuRenderer {
             phases.timing.submit_us = t_readback.as_micros() as u64;
         }
         phases.timing.asset_upload_us = self.gpu.gpu_textures.asset_upload_us.saturating_sub(asset_us_before);
+        self.record_surface_phases(&mut phases);
         phases.draw_calls = draw_calls;
         phases.transfer.copy_bytes = self.frame_copy_bytes;
         phases.copy_count = self.frame_copy_count;

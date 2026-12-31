@@ -25,6 +25,7 @@ pub use report::RenderReport;
 pub use report::RenderTiming;
 pub use report::RenderTransfer;
 pub use report::SkippedOp;
+pub use report::SurfacePhases;
 pub use scale::scale_region;
 pub use scale::scale_region_display;
 pub use scale::scale_region_hundredths;
