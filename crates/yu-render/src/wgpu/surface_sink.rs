@@ -939,6 +939,123 @@ impl SinkShared {
         })
     }
 
+    fn geometry(&mut self, program: Program, bind: wgpu::BindGroup, size: yu_gfx::SizeU32) -> Result<GpuSurface, Diag> {
+        if size.width == 0 || size.height == 0 {
+            return Err(Diag::recoverable("gpu.surface_sink.zero_size", Boundary::Platform)
+                .with_detail("a zero-size geometry result keeps the cpu kernel"));
+        }
+        let out = self
+            .surfaces
+            .acquire(&self.ctx, size.width, size.height, "surface sink geometry")?;
+        self.pipelines.ensure_render(&self.ctx, RenderKey::Program(program))?;
+        let SinkShared { pipelines, encoder, .. } = self;
+        let encoder = encoder.get_or_insert_with(|| {
+            self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("yu-backend-wgpu surface sink"),
+            })
+        });
+        let pipeline = pipelines
+            .render(RenderKey::Program(program))
+            .ok_or_else(|| Diag::fatal("gpu.surface_sink.pipeline", Boundary::Platform))?;
+        let attachments = [Some(wgpu::RenderPassColorAttachment {
+            view: &out.view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                store: wgpu::StoreOp::Store,
+            },
+        })];
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            multiview_mask: None,
+            label: Some("yu-backend-wgpu surface sink geometry"),
+            color_attachments: &attachments,
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+        });
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, &bind, &[]);
+        pass.draw(0..3, 0..1);
+        drop(pass);
+        self.stats.executed = self.stats.executed.saturating_add(1);
+        let owner = Weak::clone(&self.owner);
+        let readable = Rc::clone(&out);
+        let read = Rc::new(move || {
+            owner
+                .upgrade()
+                .and_then(|shared| shared.borrow_mut().read_back(&readable))
+        });
+        let surface = Rc::new(gpu_surface(size, size, read));
+        self.pending = Some((identity_of(&surface).unwrap_or(0), out));
+        Ok(GpuSurface {
+            surface,
+            alpha_aware: None,
+        })
+    }
+
+    fn size4(
+        &mut self,
+        source: &Rc<FrozenSurface>,
+        pixels: Option<&Texture>,
+        size: yu_gfx::SizeU32,
+        region: Option<[i32; 4]>,
+        supersample: bool,
+    ) -> Result<GpuSurface, Diag> {
+        let canvas = source.canvas();
+        let [left, top, right, bottom] = region.unwrap_or([0, 0, canvas.width as i32 - 1, canvas.height as i32 - 1]);
+        let ratio = if supersample {
+            1
+        } else {
+            let ratio = canvas.width / size.width.max(1);
+            if ratio == 0 {
+                return Err(Diag::recoverable("gpu.surface_sink.size4", Boundary::Platform)
+                    .with_detail("an upscale keeps the cpu kernel"));
+            }
+            ratio as i32
+        };
+        let base = self.input_texture(source, pixels)?;
+        let bind = self.pipelines.create_size4_bind_group(
+            &self.ctx,
+            &base.view,
+            &crate::wgpu::pipelines::Size4Params {
+                mode: if supersample {
+                    2
+                } else if ratio == 2 {
+                    1
+                } else {
+                    0
+                },
+                ratio,
+                left,
+                top,
+                dst_w: size.width as i32,
+                dst_h: size.height as i32,
+                region_w: right - left + 1,
+                region_h: bottom - top + 1,
+            },
+            base.id,
+        )?;
+        self.geometry(Program::Size4, bind, size)
+    }
+
+    fn rotate(
+        &mut self,
+        source: &Rc<FrozenSurface>,
+        pixels: Option<&Texture>,
+        degrees: i64,
+    ) -> Result<GpuSurface, Diag> {
+        let canvas = source.canvas();
+        let fixed = yu_gfx::surface::rotation::fixed_point(degrees, canvas.width, canvas.height).ok_or_else(|| {
+            Diag::recoverable("gpu.surface_sink.rotate", Boundary::Platform).with_detail("unsupported rotation")
+        })?;
+        let base = self.input_texture(source, pixels)?;
+        let bind = self
+            .pipelines
+            .create_rotate_bind_group(&self.ctx, &base.view, &fixed, base.id)?;
+        self.geometry(Program::Rotate, bind, canvas)
+    }
+
     fn read_back(&mut self, texture: &TexRef) -> Option<Rc<Texture>> {
         self.submit();
         let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -1123,7 +1240,8 @@ impl SurfaceSink for WgpuSurfaceSink {
             | SurfaceOp::Merge(_)
             | SurfaceOp::Resize { .. }
             | SurfaceOp::Transform(_) => true,
-            SurfaceOp::Rotation { degrees, reuse } => degrees % 360 < 0 && !reuse,
+            SurfaceOp::Size4 { size, .. } => size.width > 0 && size.height > 0,
+            SurfaceOp::Rotation { degrees, .. } => degrees % 360 >= 0,
             SurfaceOp::Scale { .. } | SurfaceOp::ScaleHundredths { .. } => true,
             SurfaceOp::Filter { region: None, op } => transform_passes(op).is_some(),
             SurfaceOp::Text(_) | SurfaceOp::Meido(_) => true,
@@ -1207,6 +1325,42 @@ impl SurfaceSink for WgpuSurfaceSink {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] filter falls back to the cpu kernel: {diag}");
+                        SurfaceOutcome::Cpu
+                    }
+                };
+            }
+            SurfaceOp::Size4 {
+                size,
+                region,
+                supersample,
+            } => {
+                let pixels = if self.shared.borrow().resident(source) {
+                    None
+                } else {
+                    Some(source.to_texture())
+                };
+                return match self
+                    .shared
+                    .borrow_mut()
+                    .size4(source, pixels.as_ref(), *size, *region, *supersample)
+                {
+                    Ok(outcome) => SurfaceOutcome::Gpu(outcome),
+                    Err(diag) => {
+                        log::warn!(target: "yu-render", "[surface-sink] size4 falls back to the cpu kernel: {diag}");
+                        SurfaceOutcome::Cpu
+                    }
+                };
+            }
+            SurfaceOp::Rotation { degrees, .. } if degrees % 360 >= 0 => {
+                let pixels = if self.shared.borrow().resident(source) {
+                    None
+                } else {
+                    Some(source.to_texture())
+                };
+                return match self.shared.borrow_mut().rotate(source, pixels.as_ref(), *degrees) {
+                    Ok(outcome) => SurfaceOutcome::Gpu(outcome),
+                    Err(diag) => {
+                        log::warn!(target: "yu-render", "[surface-sink] rotation falls back to the cpu kernel: {diag}");
                         SurfaceOutcome::Cpu
                     }
                 };

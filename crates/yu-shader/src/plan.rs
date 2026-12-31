@@ -53,6 +53,8 @@ pub enum Program {
     Present,
     GlyphMask,
     ExactCompose,
+    Size4,
+    Rotate,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,7 +157,7 @@ fn exact_groups() -> Vec<Vec<BindGroupLayoutEntry>> {
     vec![layouts::exact_composite_entries()]
 }
 
-static PROGRAMS: [ProgramSpec; 13] = [
+static PROGRAMS: [ProgramSpec; 15] = [
     ProgramSpec {
         program: Program::Quad,
         name: "quad",
@@ -245,6 +247,20 @@ static PROGRAMS: [ProgramSpec; 13] = [
         name: "exact compose",
         wgsl: shaders::EXACT_COMPOSE,
         groups: exact_groups,
+        vertex_buffers: false,
+    },
+    ProgramSpec {
+        program: Program::Size4,
+        name: "size4",
+        wgsl: shaders::SIZE4,
+        groups: transform_groups,
+        vertex_buffers: false,
+    },
+    ProgramSpec {
+        program: Program::Rotate,
+        name: "rotate",
+        wgsl: shaders::ROTATE,
+        groups: transform_groups,
         vertex_buffers: false,
     },
 ];

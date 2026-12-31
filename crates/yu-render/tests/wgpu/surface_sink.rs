@@ -77,6 +77,7 @@ fn table() -> ParamTable {
                         "ROTATION",
                         "TEXT",
                         "SETSTR",
+                        "SIZE4",
                     ],
                 ),
             ],
@@ -744,11 +745,10 @@ fn gpu_sink_transforms_and_rotation_match_the_cpu_kernel() {
                 .or_else(|| state.processed_layer_pixels(&t).map(|pixels| pixels.rgba.clone()))
                 .unwrap_or_else(|| panic!("{action} keeps a cpu reference"))
         };
-        let gpu_executed = !matches!(action, "ROTATION") || set.is_some_and(|degrees| degrees < 0);
         assert_eq!(
             renderer.surface_sink_stats().map(|s| s.executed),
-            Some(if gpu_executed { 2 } else { 1 }),
-            "{action} {set:?}: only ops that match the cpu kernel byte for byte run on the gpu"
+            Some(2),
+            "{action} {set:?} runs on the gpu and matches the cpu kernel byte for byte"
         );
         assert_eq!(gpu_pixels, cpu_pixels, "{action} {set:?} matches the cpu kernel");
         drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
@@ -865,4 +865,120 @@ fn gpu_sink_paints_text_into_the_layer_version() {
         "present adopts the text version; only the two plain 4x4 assets upload"
     );
     drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
+}
+
+fn size4(state: &Rc<std::cell::RefCell<GfxState>>, set: i64, sx: i64, sy: i64, region: Option<[i64; 4]>) {
+    let arg = |name: &str, v: Value| {
+        ArgValue::new(
+            table()
+                .params("CGACT")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == name)
+                .unwrap() as u8,
+            v,
+        )
+    };
+    let mut args = vec![
+        arg("ID", Value::Str(b"T".to_vec())),
+        arg("SIZE4", Value::Int(set)),
+        arg("SX", Value::Int(sx)),
+        arg("SY", Value::Int(sy)),
+    ];
+    if let Some([x, y, x2, y2]) = region {
+        args.extend([
+            arg("X", Value::Int(x)),
+            arg("Y", Value::Int(y)),
+            arg("X2", Value::Int(x2)),
+            arg("Y2", Value::Int(y2)),
+        ]);
+    }
+    state.borrow_mut().on_event(&VmEvent::DomainCall {
+        frame: 1,
+        domain: Domain::Graphics,
+        name: "CGACT".into(),
+        args,
+        script: None,
+        pc: None,
+    });
+}
+
+fn rotation(state: &Rc<std::cell::RefCell<GfxState>>, set: i64) {
+    let arg = |name: &str, v: Value| {
+        ArgValue::new(
+            table()
+                .params("CGACT")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == name)
+                .unwrap() as u8,
+            v,
+        )
+    };
+    state.borrow_mut().on_event(&VmEvent::DomainCall {
+        frame: 1,
+        domain: Domain::Graphics,
+        name: "CGACT".into(),
+        args: vec![
+            arg("ID", Value::Str(b"T".to_vec())),
+            arg("ROTATION", Value::Int(1)),
+            arg("SET", Value::Int(set)),
+        ],
+        script: None,
+        pc: None,
+    });
+}
+
+fn geometry_parity(renderer: &mut yu_render::wgpu::WgpuRenderer, apply: impl Fn(&Rc<std::cell::RefCell<GfxState>>)) {
+    let (cpu_state, _cpu_assets, cpu_keep) = scene();
+    let (gpu_state, _gpu_assets, gpu_keep) = scene();
+    assert!(yu_render::driver::FrameRenderer::install_surface_sink(
+        renderer, &gpu_state
+    ));
+    paint(&cpu_state);
+    paint(&gpu_state);
+    apply(&cpu_state);
+    apply(&gpu_state);
+    let t = normalize(b"T", None, false).path;
+    let gpu_pixels = gpu_state.borrow().layer_surface(&t).unwrap().to_texture();
+    let cpu_pixels = cpu_state.borrow().layer_surface(&t).unwrap().to_texture();
+    assert_eq!(
+        (gpu_pixels.width, gpu_pixels.height),
+        (cpu_pixels.width, cpu_pixels.height)
+    );
+    let mismatched = gpu_pixels
+        .rgba
+        .chunks_exact(4)
+        .zip(cpu_pixels.rgba.chunks_exact(4))
+        .filter(|(a, b)| a != b)
+        .count();
+    assert_eq!(
+        mismatched, 0,
+        "gpu geometry matches the cpu kernel byte for byte: gpu={:?} cpu={:?}",
+        gpu_pixels.rgba, cpu_pixels.rgba
+    );
+    assert_eq!(renderer.surface_sink_stats().map(|s| s.executed), Some(2));
+    drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
+}
+
+#[test]
+fn gpu_sink_size4_matches_the_cpu_kernel() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    geometry_parity(&mut renderer, |state| size4(state, 4, 2, 2, None));
+    geometry_parity(&mut renderer, |state| size4(state, 4, 1, 2, None));
+    geometry_parity(&mut renderer, |state| size4(state, 1, 4, 4, Some([0, 0, 3, 3])));
+    geometry_parity(&mut renderer, |state| size4(state, 1, 3, 3, Some([1, 1, 3, 3])));
+    geometry_parity(&mut renderer, |state| size4(state, 4, 4, 4, None));
+}
+
+#[test]
+fn gpu_sink_rotation_matches_the_cpu_kernel() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    for degrees in [0, 90, 180, 270, 45, 30, 200, 1] {
+        geometry_parity(&mut renderer, |state| rotation(state, degrees));
+    }
 }

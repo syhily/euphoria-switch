@@ -131,3 +131,90 @@ pub fn rotated(source: &Texture, degrees: i64) -> Texture {
     apply(source, &mut target, degrees);
     target
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RotationFixed {
+    pub mode: u32,
+
+    pub lt180: u32,
+
+    pub w: i32,
+
+    pub h: i32,
+
+    pub s: i32,
+
+    pub c: i32,
+
+    pub base_x: i32,
+
+    pub base_y: i32,
+
+    pub p0x: i32,
+
+    pub p0y: i32,
+
+    pub p1x: i32,
+
+    pub p1y: i32,
+}
+
+pub fn fixed_point(degrees: i64, width: u32, height: u32) -> Option<RotationFixed> {
+    let angle = degrees % 360;
+    if angle < 0 || width == 0 || height == 0 || width > 0x7fff || height > 0x7fff {
+        return None;
+    }
+    let (w, h) = (i64::from(width), i64::from(height));
+    let theta = angle as f64 * PI / 180.0;
+    let (sin, cos) = theta.sin_cos();
+    let s = (65536.0 * sin).trunc() as i64;
+    let c = (65536.0 * cos).trunc() as i64;
+    let cx = w / 2;
+    let cy = h / 2;
+    let (mode, pair) = if angle == 0 {
+        (1, None)
+    } else if angle == 180 {
+        (2, None)
+    } else if angle == 90 || angle == 270 {
+        (3, None)
+    } else {
+        let pair = if angle < 90 || (angle > 180 && angle < 270) {
+            vec![
+                corner(
+                    cx as f64 - cos * cx as f64 + sin * cy as f64,
+                    cy as f64 - sin * cx as f64 - cos * cy as f64,
+                ),
+                corner(
+                    (w - cx - 1) as f64 * cos + cx as f64 - sin * (h - cy - 1) as f64,
+                    (w - cx - 1) as f64 * sin + cy as f64 + cos * (h - cy - 1) as f64,
+                ),
+            ]
+        } else {
+            vec![
+                corner(
+                    (w - cx - 1) as f64 * cos + cx as f64 + sin * cy as f64,
+                    (w - cx - 1) as f64 * sin + cy as f64 - cos * cy as f64,
+                ),
+                corner(
+                    cx as f64 - cos * cx as f64 - sin * (h - cy - 1) as f64,
+                    cy as f64 - sin * cx as f64 + cos * (h - cy - 1) as f64,
+                ),
+            ]
+        };
+        (0, Some(pair))
+    };
+    Some(RotationFixed {
+        mode,
+        lt180: u32::from(angle < 180),
+        w: w as i32,
+        h: h as i32,
+        s: s as i32,
+        c: c as i32,
+        base_x: (cx * 65536 + s * cy - c * cx) as i32,
+        base_y: (cy * 65536 - cx * s - c * cy) as i32,
+        p0x: pair.as_ref().map_or(0, |p| p[0].0 as i32),
+        p0y: pair.as_ref().map_or(0, |p| p[0].1 as i32),
+        p1x: pair.as_ref().map_or(0, |p| p[1].0 as i32),
+        p1y: pair.as_ref().map_or(0, |p| p[1].1 as i32),
+    })
+}

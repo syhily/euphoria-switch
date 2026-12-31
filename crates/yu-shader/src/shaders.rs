@@ -10,6 +10,8 @@ pub const COMPOSITE: &str = include_str!("../shaders/composite.wgsl");
 pub const TRANSFORM: &str = include_str!("../shaders/transform.wgsl");
 pub const RESAMPLE: &str = include_str!("../shaders/resample.wgsl");
 pub const PRESENT: &str = include_str!("../shaders/present.wgsl");
+pub const SIZE4: &str = include_str!("../shaders/size4.wgsl");
+pub const ROTATE: &str = include_str!("../shaders/rotate.wgsl");
 
 pub const EXACT_COMPOSE: &str = concat!(
     include_str!("../shaders/exact_compose_head.wgsl"),

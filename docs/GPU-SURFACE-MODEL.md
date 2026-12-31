@@ -559,12 +559,14 @@ without letting the old and new paths both be pixel sources of truth.
 - **Phase 3 (W0 and groups)**: `freeze_composite` materializes children with pending log ops or text through
   the store before compositing, so `COPY2 :/W0/` freezes an independent version at command time and the
   whole-frame `ScreenSnapshot` is left to external overlays (movie/subtitle) and hidden windows.
-- **Phase 2f (`SIZE4` and positive `ROTATION`)**: kept on the CPU kernels. Both already produce versions at
-  command time (`SurfaceEdit::Size4`, `try_fast_rotation`); taking them on the GPU needs new integer-sampled
-  shaders (box/supersampling, quarter-turn rotation) that match the kernels byte for byte, each added to the
-  `yu-shader` pipeline plan and regenerated for DKSH/MSL/HLSL/SPIR-V. The corpus uses `SIZE4` twice and
-  `ROTATION` once, so the shaders are deferred; the GPU mode-9 rotation stays off the version path because it
-  disagrees with the CPU kernel.
+- **Phase 2f (`SIZE4` and positive `ROTATION`)**: landed with new integer shaders. `Program::Size4` replicates
+  the box kernels (ratio-2 modern average, general sum with `i16` wrapping, supersample) and `Program::Rotate`
+  replicates the 16.16 fixed-point rotation with its per-row span clipping; both are in the `yu-shader`
+  pipeline plan (validated on SPIR-V/MSL/HLSL/GLSL by `pipeline_plan`) and match the CPU kernels byte for byte
+  on Metal across ratios, regions and angles (0/90/180/270/45/30/200/1). The host-side trig constants come from
+  `yu_gfx::surface::rotation::fixed_point`, shared by both sides. The Switch DKSH pack must be regenerated for
+  the two new programs (phase 5); until then a Switch sink falls back to the CPU kernel when the pipeline is
+  missing.
 - **Phase 6 (replay bookkeeping)**: the bake bookkeeping is gone. `baked_images`, `pending_baked`,
   `baked_copies`, `pending_copies`, `image_prefixes`, `GfxConfig::compact_image_log`, the renderer's retry-prefix
   cache and the engine's `commit_baked`/`discard_baked` are deleted; the planner emits every logged op for live

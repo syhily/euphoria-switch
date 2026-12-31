@@ -291,9 +291,12 @@ version 1):
   Source surfaces are reused through their storage identity or uploaded once, vertex data is appended per
   command within the tick, and a read point submits the tick encoder before `ReadbackCache::read_now`. Pixel
   transforms (`HORIZONTAL`/`VERTICAL`/`REVERSE`, Transform modes 1/2/0) and the official negative-angle
-  `Rotation` fill (`0xcc` on every channel when `degrees % 360 < 0` without reuse) also execute; a positive
-  `Rotation` answers `Cpu` because the GPU mode-9 shader differs from the CPU `rotated` kernel. `Size4` and
-  glyph blits answer `Cpu`, as do a `Fill` source and a zero-size canvas. `SurfaceSink::supports(&SurfaceOp)`
+  `Size4` (`Program::Size4`: the ratio-2 modern average, the general box sum with `i16` wrapping and the
+  supersample kernel) and `Rotation` (`Program::Rotate`: the 16.16 fixed-point kernel with the per-row span
+  clipping, right angles and 180° as exact mappings; `yu_gfx::surface::rotation::fixed_point` computes the
+  host-side constants so both sides share the same f64 trig) also execute and match the CPU kernels byte for
+  byte, as does the negative-angle `Rotation` fill (`0xcc` on every channel when `degrees % 360 < 0` without
+  reuse). Glyph blits answer `Cpu`, as do a `Fill` source and a zero-size canvas. `SurfaceSink::supports(&SurfaceOp)`
   (default `false`) lets `cgact_image` keep a whole-surface filter on the replay log unless the installed sink
   executes it, so a CPU-only host never gains command-time filter work. The sink also executes `Text` and
   `Meido`: `WgpuRenderer` shares its `TextComposer` and `TextGpuRenderer` through `Rc<RefCell<..>>` handles
