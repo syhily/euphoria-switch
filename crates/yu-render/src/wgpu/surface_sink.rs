@@ -711,6 +711,65 @@ impl SinkShared {
         })
     }
 
+    fn fill(
+        &mut self,
+        source: &Rc<FrozenSurface>,
+        pixels: Option<&Texture>,
+        rgba: [u8; 4],
+    ) -> Result<GpuSurface, Diag> {
+        let canvas = source.canvas();
+        if canvas.width == 0 || canvas.height == 0 {
+            return Err(Diag::recoverable("gpu.surface_sink.zero_size", Boundary::Platform)
+                .with_detail("a zero-size fill keeps the cpu kernel"));
+        }
+        let _ = self.input_texture(source, pixels)?;
+        let out = self
+            .surfaces
+            .acquire(&self.ctx, canvas.width, canvas.height, "surface sink fill")?;
+        let SinkShared { ctx, encoder, .. } = self;
+        let encoder = encoder.get_or_insert_with(|| {
+            ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("yu-backend-wgpu surface sink"),
+            })
+        });
+        let attachments = [Some(wgpu::RenderPassColorAttachment {
+            view: &out.view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color {
+                    r: f64::from(rgba[0]) / 255.0,
+                    g: f64::from(rgba[1]) / 255.0,
+                    b: f64::from(rgba[2]) / 255.0,
+                    a: f64::from(rgba[3]) / 255.0,
+                }),
+                store: wgpu::StoreOp::Store,
+            },
+        })];
+        drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            multiview_mask: None,
+            label: Some("yu-backend-wgpu surface sink fill"),
+            color_attachments: &attachments,
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+        }));
+        self.stats.executed = self.stats.executed.saturating_add(1);
+        let owner = Weak::clone(&self.owner);
+        let readable = Rc::clone(&out);
+        let read = Rc::new(move || {
+            owner
+                .upgrade()
+                .and_then(|shared| shared.borrow_mut().read_back(&readable))
+        });
+        let surface = Rc::new(gpu_surface(canvas, source.size(), read));
+        self.pending = Some((identity_of(&surface).unwrap_or(0), out));
+        Ok(GpuSurface {
+            surface,
+            alpha_aware: None,
+        })
+    }
+
     fn transform(
         &mut self,
         source: &Rc<FrozenSurface>,
@@ -943,13 +1002,32 @@ impl WgpuSurfaceSink {
     }
 }
 
+impl WgpuSurfaceSink {
+    fn transform(&mut self, source: &Rc<FrozenSurface>, passes: Vec<TransformPass>) -> SurfaceOutcome {
+        let pixels = if self.shared.borrow().resident(source) {
+            None
+        } else {
+            Some(source.to_texture())
+        };
+        match self.shared.borrow_mut().transform(source, pixels.as_ref(), &passes) {
+            Ok(outcome) => SurfaceOutcome::Gpu(outcome),
+            Err(diag) => {
+                log::warn!(target: "yu-render", "[surface-sink] transform falls back to the cpu kernel: {diag}");
+                SurfaceOutcome::Cpu
+            }
+        }
+    }
+}
+
 impl SurfaceSink for WgpuSurfaceSink {
     fn supports(&self, op: &SurfaceOp) -> bool {
         match op {
             SurfaceOp::Repaint { region: Some(_), .. }
             | SurfaceOp::Copy { .. }
             | SurfaceOp::Merge(_)
-            | SurfaceOp::Resize { .. } => true,
+            | SurfaceOp::Resize { .. }
+            | SurfaceOp::Transform(_) => true,
+            SurfaceOp::Rotation { degrees, reuse } => degrees % 360 < 0 && !reuse,
             SurfaceOp::Scale { .. } | SurfaceOp::ScaleHundredths { .. } => true,
             SurfaceOp::Filter { region: None, op } => transform_passes(op).is_some(),
             SurfaceOp::Filter {
@@ -961,7 +1039,7 @@ impl SurfaceSink for WgpuSurfaceSink {
     }
 
     fn execute(&mut self, command: &SurfaceCommand, input: &[SurfaceInput]) -> SurfaceOutcome {
-        let [SurfaceInput::Surface(source)] = input else {
+        let Some(SurfaceInput::Surface(source)) = input.first() else {
             return SurfaceOutcome::Cpu;
         };
         let (paint, region, alpha_rule) = match &command.op {
@@ -1015,6 +1093,24 @@ impl SurfaceSink for WgpuSurfaceSink {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] filter falls back to the cpu kernel: {diag}");
+                        SurfaceOutcome::Cpu
+                    }
+                };
+            }
+            SurfaceOp::Transform(transform) => {
+                let mode = match transform {
+                    yu_gfx::surface::PixelTransform::Reverse => 0,
+                    yu_gfx::surface::PixelTransform::Horizontal => 1,
+                    yu_gfx::surface::PixelTransform::Vertical => 2,
+                };
+                return self.transform(source, vec![([mode, 0, 0, 0], [0.0; 4], [0; 4])]);
+            }
+            SurfaceOp::Rotation { degrees, reuse } if degrees % 360 < 0 && !reuse => {
+                let pixels = (!self.shared.borrow().resident(source)).then(|| source.to_texture());
+                return match self.shared.borrow_mut().fill(source, pixels.as_ref(), [0xcc; 4]) {
+                    Ok(outcome) => SurfaceOutcome::Gpu(outcome),
+                    Err(diag) => {
+                        log::warn!(target: "yu-render", "[surface-sink] rotation falls back to the cpu kernel: {diag}");
                         SurfaceOutcome::Cpu
                     }
                 };

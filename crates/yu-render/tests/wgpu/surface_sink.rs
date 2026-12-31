@@ -74,6 +74,7 @@ fn table() -> ParamTable {
                         "BLUR2",
                         "BLUR3",
                         "RESIZE",
+                        "ROTATION",
                     ],
                 ),
             ],
@@ -607,10 +608,9 @@ fn gpu_sink_filters_match_the_cpu_kernel() {
         filter(&cpu_state, action, set, set2);
         filter(&gpu_state, action, set, set2);
         let t = normalize(b"T", None, false).path;
-        let transform_only = matches!(action, "HORIZONTAL" | "VERTICAL" | "REVERSE");
         assert_eq!(
             renderer.surface_sink_stats().map(|s| s.executed),
-            Some(if transform_only { 1 } else { 2 }),
+            Some(2),
             "{action} executes on the gpu beside the paint"
         );
         let gpu_pixels = gpu_state.borrow().layer_surface(&t).unwrap().to_texture().rgba;
@@ -704,4 +704,51 @@ fn gpu_sink_resize_matches_the_cpu_kernel() {
         drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
     }
     assert_eq!(renderer.surface_sink_stats().map(|s| s.executed), Some(2));
+}
+
+#[test]
+fn gpu_sink_transforms_and_rotation_match_the_cpu_kernel() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    let cases: [(&str, Option<i64>); 8] = [
+        ("HORIZONTAL", None),
+        ("VERTICAL", None),
+        ("REVERSE", None),
+        ("ROTATION", Some(90)),
+        ("ROTATION", Some(180)),
+        ("ROTATION", Some(270)),
+        ("ROTATION", Some(45)),
+        ("ROTATION", Some(-90)),
+    ];
+    for (action, set) in cases {
+        let (cpu_state, _cpu_assets, cpu_keep) = scene();
+        let (gpu_state, _gpu_assets, gpu_keep) = scene();
+        assert!(yu_render::driver::FrameRenderer::install_surface_sink(
+            &mut renderer,
+            &gpu_state
+        ));
+        paint(&cpu_state);
+        paint(&gpu_state);
+        filter(&cpu_state, action, set, None);
+        filter(&gpu_state, action, set, None);
+        let t = normalize(b"T", None, false).path;
+        let gpu_pixels = gpu_state.borrow().layer_surface(&t).unwrap().to_texture().rgba;
+        let cpu_pixels = {
+            let state = cpu_state.borrow();
+            state
+                .layer_surface(&t)
+                .map(|surface| surface.to_texture().rgba)
+                .or_else(|| state.processed_layer_pixels(&t).map(|pixels| pixels.rgba.clone()))
+                .unwrap_or_else(|| panic!("{action} keeps a cpu reference"))
+        };
+        let gpu_executed = !matches!(action, "ROTATION") || set.is_some_and(|degrees| degrees < 0);
+        assert_eq!(
+            renderer.surface_sink_stats().map(|s| s.executed),
+            Some(if gpu_executed { 2 } else { 1 }),
+            "{action} {set:?}: only ops that match the cpu kernel byte for byte run on the gpu"
+        );
+        assert_eq!(gpu_pixels, cpu_pixels, "{action} {set:?} matches the cpu kernel");
+        drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
+    }
 }

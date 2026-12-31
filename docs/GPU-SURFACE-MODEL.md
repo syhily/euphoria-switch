@@ -536,13 +536,16 @@ without letting the old and new paths both be pixel sources of truth.
 - **Phase 2d (resize)**: landed. `Resize` runs on the sink as a gray-transparent clear plus the clipped base
   blit, with the new size as canvas and display; Metal pins parity with the CPU kernel for expand, crop and
   out-of-range-clipped cases.
-- **Phase 2e (remaining wgpu ops)**: pending. `Size4` (box/supersample, no GPU kernel), `Rotation` (Transform
-  mode 9 exists on the frame path but its parity with the CPU `rotated` kernel is unverified), pixel
-  transforms (flip/reverse need a UV-mirrored quad) and GPU text still answer `Cpu`. GPU text is the Phase 3
-  item: the glyph atlas lives in the renderer's `TextGpuRenderer` and glyph rasterization in its
-  `TextComposer`, so the sink needs handles to those (shared through `Rc<RefCell<..>>` at install time) rather
-  than a second font stack. Switch adaptation (phase 5) then measures the tick encoder's
-  submit/fence/readback cost on deko3d.
+- **Phase 2e (pixel transforms and rotation)**: landed for the exact cases. `HORIZONTAL`/`VERTICAL`/`REVERSE`
+  run on the sink (Transform modes 1/2/0) with byte-for-byte parity; the negative-angle `Rotation` fill runs as a
+  constant clear. A positive `Rotation` stays on the CPU kernel: the frame-time Transform mode-9 shader already
+  disagrees with the CPU `rotated` kernel (14 of 16 pixels at 90° on the Metal test), so taking it would change
+  pixels; matching the CPU kernel needs a new rotation shader (an integer-sampled quarter-turn path at least).
+- **Phase 2f (remaining wgpu ops)**: pending. `Size4` (box/supersample, no GPU kernel), exact `Rotation` and GPU
+  text still answer `Cpu`. GPU text is the Phase 3 item: the glyph atlas lives in the renderer's
+  `TextGpuRenderer` and glyph rasterization in its `TextComposer`, so the sink needs handles to those (shared
+  through `Rc<RefCell<..>>` at install time) rather than a second font stack. Switch adaptation (phase 5) then
+  measures the tick encoder's submit/fence/readback cost on deko3d.
 
 ## 9. What to Borrow from Upstream
 

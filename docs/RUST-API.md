@@ -270,12 +270,15 @@ version 1):
   whole-surface filters (`Program::Transform`: SEPIA, MONO, SAIDO, AKARUSA, MOSAIC, RASTER/2/3, BLUR/2/3 with
   the frame path's mode codes; BLUR4 and region filters answer `Cpu` because the GPU kernel is whole-surface).
   Source surfaces are reused through their storage identity or uploaded once, vertex data is appended per
-  command within the tick, and a read point submits the tick encoder before `ReadbackCache::read_now`. Any
-  other op (`Size4`, `Rotation`, pixel transforms, text, glyph blits), a `Fill` source or a zero-size canvas
-  answers `Cpu`. `SurfaceSink::supports(&SurfaceOp)` (default `false`) lets `cgact_image` keep a whole-surface
-  filter on the replay log unless the installed sink executes it, so a CPU-only host never gains command-time
-  filter work. `WgpuRenderer` drains the sink's produced textures at frame start and registers them with
-  `TextureCache::insert_frozen_gpu`, so `prepare_frozen` reuses the GPU texture (`cached_frozen`) instead of
+  command within the tick, and a read point submits the tick encoder before `ReadbackCache::read_now`. Pixel
+  transforms (`HORIZONTAL`/`VERTICAL`/`REVERSE`, Transform modes 1/2/0) and the official negative-angle
+  `Rotation` fill (`0xcc` on every channel when `degrees % 360 < 0` without reuse) also execute; a positive
+  `Rotation` answers `Cpu` because the GPU mode-9 shader differs from the CPU `rotated` kernel. `Size4`, text
+  and glyph blits answer `Cpu`, as do a `Fill` source and a zero-size canvas. `SurfaceSink::supports(&SurfaceOp)`
+  (default `false`) lets `cgact_image` keep a whole-surface filter on the replay log unless the installed sink
+  executes it, so a CPU-only host never gains command-time filter work. `WgpuRenderer` drains the sink's
+  produced textures at frame start and registers them with `TextureCache::insert_frozen_gpu`, so
+  `prepare_frozen` reuses the GPU texture (`cached_frozen`) instead of
   reading back and uploading. `WgpuRenderer::surface_sink_stats()` reports `executed`, `flushes`, `readbacks`,
   `upload_bytes` and `readback_bytes`; `yu-render/tests/wgpu/surface_sink.rs` pins GPU/CPU pixel and
   `alpha_aware` parity for every executed op and zero-upload adoption.
