@@ -3,6 +3,8 @@ mod scale;
 
 use std::rc::Rc;
 
+use yu_diag::Diag;
+
 use crate::FrozenFill;
 use crate::SizeU32;
 use crate::surface::FrozenAsset;
@@ -64,29 +66,45 @@ impl FrozenSurface {
     }
 
     pub fn to_texture(&self) -> Texture {
-        let SizeU32 { width, height } = self.canvas();
+        match self {
+            Self::Asset(asset) => Self::expand(asset, asset.pixels()),
+            Self::Fill(fill) => Self::fill_texture(fill),
+        }
+    }
+
+    pub fn read_pixels(&self) -> Result<Rc<Texture>, Diag> {
+        match self {
+            Self::Asset(asset) if asset.is_full() => asset.read_pixels(),
+            Self::Asset(asset) => asset.read_pixels().map(|pixels| Rc::new(Self::expand(asset, &pixels))),
+            Self::Fill(fill) => Ok(Rc::new(Self::fill_texture(fill))),
+        }
+    }
+
+    fn fill_texture(fill: &FrozenFill) -> Texture {
+        let SizeU32 { width, height } = fill.canvas;
         let stride = width as usize * 4;
         let mut rgba = vec![0; stride * height as usize];
-        match self {
-            Self::Asset(asset) => {
-                let (x, y) = asset.origin;
-                let len = asset.covered.width as usize * 4;
-                for row in 0..asset.covered.height as usize {
-                    let start = ((y as usize + row) * asset.pixels().width as usize + x as usize) * 4;
-                    rgba[row * stride..row * stride + len].copy_from_slice(&asset.pixels().rgba[start..start + len]);
-                }
+        if fill.padding != [0; 4] {
+            for pixel in rgba.as_chunks_mut::<4>().0 {
+                pixel.copy_from_slice(&fill.padding);
             }
-            Self::Fill(fill) => {
-                if fill.padding != [0; 4] {
-                    for pixel in rgba.as_chunks_mut::<4>().0 {
-                        pixel.copy_from_slice(&fill.padding);
-                    }
-                }
-                let row = fill.rgba.repeat(fill.covered.width as usize);
-                for dst in rgba.chunks_exact_mut(stride).take(fill.covered.height as usize) {
-                    dst[..row.len()].copy_from_slice(&row);
-                }
-            }
+        }
+        let row = fill.rgba.repeat(fill.covered.width as usize);
+        for dst in rgba.chunks_exact_mut(stride).take(fill.covered.height as usize) {
+            dst[..row.len()].copy_from_slice(&row);
+        }
+        Texture { width, height, rgba }
+    }
+
+    fn expand(asset: &FrozenAsset, pixels: &Texture) -> Texture {
+        let SizeU32 { width, height } = asset.canvas;
+        let stride = width as usize * 4;
+        let mut rgba = vec![0; stride * height as usize];
+        let (x, y) = asset.origin;
+        let len = asset.covered.width as usize * 4;
+        for row in 0..asset.covered.height as usize {
+            let start = ((y as usize + row) * pixels.width as usize + x as usize) * 4;
+            rgba[row * stride..row * stride + len].copy_from_slice(&pixels.rgba[start..start + len]);
         }
         Texture { width, height, rgba }
     }
@@ -178,7 +196,11 @@ impl FrozenSurface {
         let (x, y) = (u32::try_from(x).ok()?, u32::try_from(y).ok()?);
         match self {
             Self::Asset(asset) if x < asset.covered.width && y < asset.covered.height => {
-                asset.pixels().pixel(asset.origin.0 + x, asset.origin.1 + y)
+                let pixels = asset
+                    .read_pixels()
+                    .inspect_err(|diag| crate::surface::composite::note_readback_failure(diag.clone()))
+                    .ok()?;
+                pixels.pixel(asset.origin.0 + x, asset.origin.1 + y)
             }
             Self::Asset(asset) if x < asset.canvas.width && y < asset.canvas.height => Some([0; 4]),
             Self::Asset(_) => None,

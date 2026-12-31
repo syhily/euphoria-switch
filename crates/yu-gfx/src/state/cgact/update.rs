@@ -142,7 +142,11 @@ impl GfxState {
                 ((*gpu.surface).clone(), new_size, gpu.alpha_aware)
             }
             SurfaceOutcome::Cpu => {
-                match self.apply_surface_edit(target, surface, &edit, shared, cross_file, rotation_source) {
+                let parts = self.apply_surface_edit(target, surface, &edit, shared, cross_file, rotation_source);
+                if self.drain_readback_failure("CGACT") {
+                    return false;
+                }
+                match parts {
                     Some(parts) => parts,
                     None => return false,
                 }

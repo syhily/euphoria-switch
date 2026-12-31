@@ -324,10 +324,7 @@ impl PixelStorage {
                 unreachable!()
             };
             let pixels = match Rc::get_mut(&mut op) {
-                Some(deferred) => {
-                    let _ = deferred.pixels();
-                    deferred.result.take().expect("pixels initialized")
-                }
+                Some(deferred) => Rc::clone(deferred.pixels()),
                 None => op.pixels().clone(),
             };
             *self = Self::Ready(pixels);

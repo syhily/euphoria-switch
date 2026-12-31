@@ -4,6 +4,7 @@ use std::rc::Weak;
 
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
+use yu_diag::Diag;
 
 use crate::SizeU32;
 use crate::surface::PixelStorage;
@@ -51,6 +52,13 @@ impl FrozenAsset {
         match &self.storage {
             PixelStorage::Ready(pixels) => pixels,
             PixelStorage::Composite(op) => op.pixels(),
+        }
+    }
+
+    pub fn read_pixels(&self) -> Result<Rc<Texture>, Diag> {
+        match &self.storage {
+            PixelStorage::Ready(pixels) => Ok(Rc::clone(pixels)),
+            PixelStorage::Composite(op) => op.read_pixels(),
         }
     }
 

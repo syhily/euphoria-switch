@@ -109,9 +109,24 @@ impl GfxState {
 
                     _ => {}
                 }
+                self.drain_readback_failure(name);
                 self.cur_call = None;
             }
         }
+        self.drain_readback_failure("");
+    }
+
+    pub(crate) fn drain_readback_failure(&mut self, command: &str) -> bool {
+        let Some(diag) = crate::surface::composite::take_readback_failure() else {
+            return false;
+        };
+        let label = match (command, self.cur_call_cmd.as_str()) {
+            ("", "") => std::borrow::Cow::Borrowed("CGACT"),
+            ("", current) => std::borrow::Cow::Owned(current.to_string()),
+            (command, _) => std::borrow::Cow::Borrowed(command),
+        };
+        self.push_diag(&label, diag);
+        true
     }
 
     pub(crate) fn diag_at(&self) -> Option<error::DiagAt> {

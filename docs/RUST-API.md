@@ -133,13 +133,18 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   `SurfaceSink` (`GfxState::set_surface_sink`) is a two-phase decision point: `execute(&command,
   &[SurfaceInput])` runs before the CPU kernel and answers `SurfaceOutcome::Cpu` (kernel runs) or
   `SurfaceOutcome::Gpu(GpuSurface { surface, alpha_aware })` (kernel skipped; the sink builds `surface` with
-  `yu_gfx::surface::version::gpu_surface`, a `Deferred::Lazy` storage whose first `pixels()` call invokes the
-  sink's readback once and memoizes — a failed read yields transparent pixels — so the sink owns the storage
-  identity present uses to adopt its texture; `alpha_aware` reproduces the kernel's `flag7e` when the op has
-  one); `published(&command)` then binds the final version id for the sink and `flush()` runs at `FrameEnd`.
-  A failed sink readback logs one warning per attempt (`[surface-sink] readback .. failed`), counts
-  `SurfaceSinkStats::readback_failures`, and the lazy storage keeps transparent pixels so no previous-frame
-  result is passed off as the current version. `WgpuRenderer::set_gpu_budget(bytes)` pins the total GPU
+  `yu_gfx::surface::version::gpu_surface`, a `Deferred::Lazy` storage whose `read_pixels()` invokes the sink's
+  `GpuReadback` (`Result<Rc<Texture>, Diag>`) and memoizes success only; `pixels()`/`to_texture()` fall back
+  to a transparent texture for that single call and record the failure, so the sink owns the storage identity
+  present uses to adopt its texture and nothing caches a failed read; `alpha_aware` reproduces the kernel's
+  `flag7e` when the op has one); `published(&command)` then binds the final version id for the sink and
+  `flush()` runs at `FrameEnd`. A failed readback — a `read_now` error, or `gpu.surface_sink.released` once
+  the sink that produced the surface is gone (a reinstall or restart) — logs one warning per attempt,
+  counts `SurfaceSinkStats::readback_failures` and reaches the semantic layer as a recoverable diag: a CPU
+  kernel that could not read its GPU source publishes nothing (`update_surface` keeps the old version),
+  `CGINFO` answers the diag, `GfxCapture::capture` (`SAVE`) answers `Err` so the saved slot keeps its image,
+  and a present-time read fails the frame so the previous one stays.
+  `WgpuRenderer::set_gpu_budget(bytes)` pins the total GPU
   budget for both the `TargetSet` (screen/offscreen/snapshot targets) and the sink's `LayerSurfaces`
   (`0` restores the platform default: 192 MiB on Horizon, 2 GiB elsewhere); an allocation over budget
   makes the sink refuse the op, the CPU kernel runs instead and a recoverable diag is logged.

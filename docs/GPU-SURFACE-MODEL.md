@@ -587,6 +587,12 @@ SurfaceStore is the only pixel source of truth.
   showed the CPU `TRANSITION` kernel costs about 6.5 ms per 720p blend on an Apple Silicon host, so a
   full-screen `TRANSITION` command on Switch is expected to take tens of milliseconds (a one-shot command
   in the corpus; a GPU transition pass would remove it).
+- **Readback failure policy (§7)**: landed. `GpuReadback` is fallible and a failed read is never memoized
+  (`Deferred`, `SurfaceVersion::pixels`): the next read retries. CPU kernels that cannot read their GPU
+  source keep the old version and report a recoverable diag, `CGINFO` answers the diag, `SAVE` keeps the
+  saved slot and a present-time read keeps the previous frame. `yu-gfx/tests/state/surface_store.rs`,
+  `yu-render/tests/wgpu/surface_sink.rs` and `yu-engine/tests/capture/readback_failure.rs` pin it with an
+  injected failure and a released sink.
 - **Phase 6 (replay removal)**: landed. `image_log`, `copy_log`, `Op::Image`/`Op::Copy`,
   `PassTarget::Texture`, `ScreenSnapshot`/`screen_snapshots`, the `readers` closure, `baked_images`,
   `pending_baked`, `baked_copies`, `pending_copies`, `image_prefixes`, `snapshot_reads`/`snapshot_meta`,

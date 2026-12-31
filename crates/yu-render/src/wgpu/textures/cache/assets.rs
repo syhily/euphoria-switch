@@ -76,7 +76,7 @@ impl TextureCache {
         if let Some(cached) = self.cached_frozen(asset) {
             return Ok(cached);
         }
-        let pixels = asset.pixels();
+        let pixels = asset.read_pixels()?;
         let started = std::time::Instant::now();
         let id = self.upload(ctx, pixels.width, pixels.height, &pixels.rgba, "frozen asset")?;
         self.asset_upload_us = self

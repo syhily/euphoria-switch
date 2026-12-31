@@ -19,6 +19,7 @@ mod pending_ea;
 mod plain_text_freeze;
 mod png_alpha_flag;
 mod prefetch_retry;
+mod readback_failure;
 mod repaint;
 mod resident_copy;
 mod same_frame_copy;

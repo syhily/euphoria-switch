@@ -357,13 +357,7 @@ impl SinkShared {
             vertices.as_ref().map(|(buffer, _)| buffer),
         )?;
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let owner = Weak::clone(&self.owner);
-        let readable = Rc::clone(&out);
-        let read = Rc::new(move || {
-            owner
-                .upgrade()
-                .and_then(|shared| shared.borrow_mut().read_back(&readable))
-        });
+        let read = self.readable(&out);
         let surface = Rc::new(gpu_surface(canvas, source.size(), read));
         self.pending = Some((identity_of(&surface).unwrap_or(0), out));
         Ok(GpuSurface { surface, alpha_aware })
@@ -456,13 +450,7 @@ impl SinkShared {
             )?;
         }
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let owner = Weak::clone(&self.owner);
-        let readable = Rc::clone(&out);
-        let read = Rc::new(move || {
-            owner
-                .upgrade()
-                .and_then(|shared| shared.borrow_mut().read_back(&readable))
-        });
+        let read = self.readable(&out);
         let surface = Rc::new(gpu_surface(display, display, read));
         self.pending = Some((identity_of(&surface).unwrap_or(0), out));
         Ok(GpuSurface {
@@ -532,13 +520,7 @@ impl SinkShared {
         pass.draw(0..3, 0..1);
         drop(pass);
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let owner = Weak::clone(&self.owner);
-        let readable = Rc::clone(&out);
-        let read = Rc::new(move || {
-            owner
-                .upgrade()
-                .and_then(|shared| shared.borrow_mut().read_back(&readable))
-        });
+        let read = self.readable(&out);
         let surface = Rc::new(gpu_surface(dst, dst, read));
         self.pending = Some((identity_of(&surface).unwrap_or(0), out));
         Ok(GpuSurface {
@@ -611,13 +593,7 @@ impl SinkShared {
         };
         self.draw_fullscreen(&out, program, &bind)?;
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let owner = Weak::clone(&self.owner);
-        let readable = Rc::clone(&out);
-        let read = Rc::new(move || {
-            owner
-                .upgrade()
-                .and_then(|shared| shared.borrow_mut().read_back(&readable))
-        });
+        let read = self.readable(&out);
         let surface = Rc::new(gpu_surface(canvas, lower.size(), read));
         self.pending = Some((identity_of(&surface).unwrap_or(0), out));
         Ok(GpuSurface {
@@ -715,13 +691,7 @@ impl SinkShared {
             )?;
         }
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let owner = Weak::clone(&self.owner);
-        let readable = Rc::clone(&out);
-        let read = Rc::new(move || {
-            owner
-                .upgrade()
-                .and_then(|shared| shared.borrow_mut().read_back(&readable))
-        });
+        let read = self.readable(&out);
         let size = yu_gfx::SizeU32 {
             width: new_w as u32,
             height: new_h as u32,
@@ -778,13 +748,7 @@ impl SinkShared {
             occlusion_query_set: None,
         }));
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let owner = Weak::clone(&self.owner);
-        let readable = Rc::clone(&out);
-        let read = Rc::new(move || {
-            owner
-                .upgrade()
-                .and_then(|shared| shared.borrow_mut().read_back(&readable))
-        });
+        let read = self.readable(&out);
         let surface = Rc::new(gpu_surface(canvas, source.size(), read));
         self.pending = Some((identity_of(&surface).unwrap_or(0), out));
         Ok(GpuSurface {
@@ -824,13 +788,7 @@ impl SinkShared {
             current = out;
         }
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let owner = Weak::clone(&self.owner);
-        let readable = Rc::clone(&current);
-        let read = Rc::new(move || {
-            owner
-                .upgrade()
-                .and_then(|shared| shared.borrow_mut().read_back(&readable))
-        });
+        let read = self.readable(&current);
         let surface = Rc::new(gpu_surface(canvas, source.size(), read));
         self.pending = Some((identity_of(&surface).unwrap_or(0), current));
         Ok(GpuSurface {
@@ -942,13 +900,7 @@ impl SinkShared {
             encoder,
         )?;
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let owner = Weak::clone(&self.owner);
-        let readable = Rc::clone(&target);
-        let read = Rc::new(move || {
-            owner
-                .upgrade()
-                .and_then(|shared| shared.borrow_mut().read_back(&readable))
-        });
+        let read = self.readable(&target);
         let surface = Rc::new(gpu_surface(canvas, source.size(), read));
         self.pending = Some((identity_of(&surface).unwrap_or(0), target));
         Ok(GpuSurface {
@@ -997,13 +949,7 @@ impl SinkShared {
         pass.draw(0..3, 0..1);
         drop(pass);
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let owner = Weak::clone(&self.owner);
-        let readable = Rc::clone(&out);
-        let read = Rc::new(move || {
-            owner
-                .upgrade()
-                .and_then(|shared| shared.borrow_mut().read_back(&readable))
-        });
+        let read = self.readable(&out);
         let surface = Rc::new(gpu_surface(size, size, read));
         self.pending = Some((identity_of(&surface).unwrap_or(0), out));
         Ok(GpuSurface {
@@ -1074,7 +1020,21 @@ impl SinkShared {
         self.geometry(Program::Rotate, bind, canvas)
     }
 
-    fn read_back(&mut self, texture: &TexRef) -> Option<Rc<Texture>> {
+    fn readable(&self, texture: &Rc<TexRef>) -> yu_gfx::surface::composite::GpuReadback {
+        let owner = Weak::clone(&self.owner);
+        let readable = Rc::clone(texture);
+        Rc::new(move || {
+            owner.upgrade().map_or_else(
+                || {
+                    Err(Diag::recoverable("gpu.surface_sink.released", Boundary::Platform)
+                        .with_detail("the surface sink was released before this read"))
+                },
+                |shared| shared.borrow_mut().read_back(&readable),
+            )
+        })
+    }
+
+    fn read_back(&mut self, texture: &TexRef) -> Result<Rc<Texture>, Diag> {
         let started = std::time::Instant::now();
         if self.submit() {
             self.stats.readpoint_submits = self.stats.readpoint_submits.saturating_add(1);
@@ -1090,7 +1050,7 @@ impl SinkShared {
             Err(diag) => {
                 self.stats.readback_failures = self.stats.readback_failures.saturating_add(1);
                 log::warn!(target: "yu-render", "[surface-sink] readback {}x{} failed: {diag}", texture.width, texture.height);
-                return None;
+                return Err(diag);
             }
         };
         self.stats.readbacks = self.stats.readbacks.saturating_add(1);
@@ -1114,7 +1074,7 @@ impl SinkShared {
             .stats
             .readback_us
             .saturating_add(started.elapsed().as_micros() as u64);
-        Some(Rc::new(Texture {
+        Ok(Rc::new(Texture {
             width: surface.width,
             height: surface.height,
             rgba: surface.rgba,
@@ -1227,6 +1187,13 @@ impl WgpuSurfaceSink {
 }
 
 impl WgpuSurfaceSink {
+    fn source_pixels(&self, surface: &Rc<FrozenSurface>) -> Result<Option<Rc<Texture>>, Diag> {
+        if self.shared.borrow().resident(surface) {
+            return Ok(None);
+        }
+        surface.read_pixels().map(Some)
+    }
+
     fn scale(
         &mut self,
         source: &Rc<FrozenSurface>,
@@ -1270,15 +1237,13 @@ impl WgpuSurfaceSink {
             table
         };
         let map_mode = if linear { 2 } else { 1 };
-        let pixels = if self.shared.borrow().resident(source) {
-            None
-        } else {
-            Some(source.to_texture())
+        let Ok(pixels) = self.source_pixels(source) else {
+            return SurfaceOutcome::Cpu;
         };
         match self
             .shared
             .borrow_mut()
-            .resample(source, pixels.as_ref(), dst, map_mode, &table)
+            .resample(source, pixels.as_deref(), dst, map_mode, &table)
         {
             Ok(outcome) => SurfaceOutcome::Gpu(outcome),
             Err(diag) => {
@@ -1291,12 +1256,10 @@ impl WgpuSurfaceSink {
 
 impl WgpuSurfaceSink {
     fn transform(&mut self, source: &Rc<FrozenSurface>, passes: Vec<TransformPass>) -> SurfaceOutcome {
-        let pixels = if self.shared.borrow().resident(source) {
-            None
-        } else {
-            Some(source.to_texture())
+        let Ok(pixels) = self.source_pixels(source) else {
+            return SurfaceOutcome::Cpu;
         };
-        match self.shared.borrow_mut().transform(source, pixels.as_ref(), &passes) {
+        match self.shared.borrow_mut().transform(source, pixels.as_deref(), &passes) {
             Ok(outcome) => SurfaceOutcome::Gpu(outcome),
             Err(diag) => {
                 log::warn!(target: "yu-render", "[surface-sink] transform falls back to the cpu kernel: {diag}");
@@ -1352,15 +1315,13 @@ impl SurfaceSink for WgpuSurfaceSink {
                 (paint, *region, Some((rule, set)))
             }
             SurfaceOp::Copy { region, display } => {
-                let pixels = if self.shared.borrow().resident(source) {
-                    None
-                } else {
-                    Some(source.to_texture())
+                let Ok(pixels) = self.source_pixels(source) else {
+                    return SurfaceOutcome::Cpu;
                 };
                 return match self
                     .shared
                     .borrow_mut()
-                    .copy_crop(source, pixels.as_ref(), *region, *display)
+                    .copy_crop(source, pixels.as_deref(), *region, *display)
                 {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
@@ -1370,12 +1331,10 @@ impl SurfaceSink for WgpuSurfaceSink {
                 };
             }
             SurfaceOp::Text(draw) => {
-                let pixels = if self.shared.borrow().resident(source) {
-                    None
-                } else {
-                    Some(source.to_texture())
+                let Ok(pixels) = self.source_pixels(source) else {
+                    return SurfaceOutcome::Cpu;
                 };
-                return match self.shared.borrow_mut().text(source, pixels.as_ref(), draw) {
+                return match self.shared.borrow_mut().text(source, pixels.as_deref(), draw) {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] text falls back to the cpu kernel: {diag}");
@@ -1390,12 +1349,10 @@ impl SurfaceSink for WgpuSurfaceSink {
                 let Some(passes) = transform_passes(op) else {
                     return SurfaceOutcome::Cpu;
                 };
-                let pixels = if self.shared.borrow().resident(source) {
-                    None
-                } else {
-                    Some(source.to_texture())
+                let Ok(pixels) = self.source_pixels(source) else {
+                    return SurfaceOutcome::Cpu;
                 };
-                return match self.shared.borrow_mut().transform(source, pixels.as_ref(), &passes) {
+                return match self.shared.borrow_mut().transform(source, pixels.as_deref(), &passes) {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] filter falls back to the cpu kernel: {diag}");
@@ -1408,15 +1365,13 @@ impl SurfaceSink for WgpuSurfaceSink {
                 region,
                 supersample,
             } => {
-                let pixels = if self.shared.borrow().resident(source) {
-                    None
-                } else {
-                    Some(source.to_texture())
+                let Ok(pixels) = self.source_pixels(source) else {
+                    return SurfaceOutcome::Cpu;
                 };
                 return match self
                     .shared
                     .borrow_mut()
-                    .size4(source, pixels.as_ref(), *size, *region, *supersample)
+                    .size4(source, pixels.as_deref(), *size, *region, *supersample)
                 {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
@@ -1426,12 +1381,10 @@ impl SurfaceSink for WgpuSurfaceSink {
                 };
             }
             SurfaceOp::Rotation { degrees, .. } if degrees % 360 >= 0 => {
-                let pixels = if self.shared.borrow().resident(source) {
-                    None
-                } else {
-                    Some(source.to_texture())
+                let Ok(pixels) = self.source_pixels(source) else {
+                    return SurfaceOutcome::Cpu;
                 };
-                return match self.shared.borrow_mut().rotate(source, pixels.as_ref(), *degrees) {
+                return match self.shared.borrow_mut().rotate(source, pixels.as_deref(), *degrees) {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] rotation falls back to the cpu kernel: {diag}");
@@ -1448,8 +1401,10 @@ impl SurfaceSink for WgpuSurfaceSink {
                 return self.transform(source, vec![([mode, 0, 0, 0], [0.0; 4], [0; 4])]);
             }
             SurfaceOp::Rotation { degrees, reuse } if degrees % 360 < 0 && !reuse => {
-                let pixels = (!self.shared.borrow().resident(source)).then(|| source.to_texture());
-                return match self.shared.borrow_mut().fill(source, pixels.as_ref(), [0xcc; 4]) {
+                let Ok(pixels) = self.source_pixels(source) else {
+                    return SurfaceOutcome::Cpu;
+                };
+                return match self.shared.borrow_mut().fill(source, pixels.as_deref(), [0xcc; 4]) {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] rotation falls back to the cpu kernel: {diag}");
@@ -1458,15 +1413,13 @@ impl SurfaceSink for WgpuSurfaceSink {
                 };
             }
             SurfaceOp::Resize { x, y, x2, y2 } => {
-                let pixels = if self.shared.borrow().resident(source) {
-                    None
-                } else {
-                    Some(source.to_texture())
+                let Ok(pixels) = self.source_pixels(source) else {
+                    return SurfaceOutcome::Cpu;
                 };
                 return match self
                     .shared
                     .borrow_mut()
-                    .resize(source, pixels.as_ref(), (*x, *y, *x2, *y2))
+                    .resize(source, pixels.as_deref(), (*x, *y, *x2, *y2))
                 {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
@@ -1479,13 +1432,15 @@ impl SurfaceSink for WgpuSurfaceSink {
                 let [SurfaceInput::Surface(_), SurfaceInput::Surface(upper)] = input else {
                     return SurfaceOutcome::Cpu;
                 };
-                let source_pixels = (!self.shared.borrow().resident(source)).then(|| source.to_texture());
-                let upper_pixels = (!self.shared.borrow().resident(upper)).then(|| upper.to_texture());
+                let (Ok(source_pixels), Ok(upper_pixels)) = (self.source_pixels(source), self.source_pixels(upper))
+                else {
+                    return SurfaceOutcome::Cpu;
+                };
                 return match self.shared.borrow_mut().merge(
                     source,
-                    source_pixels.as_ref(),
+                    source_pixels.as_deref(),
                     upper,
-                    upper_pixels.as_ref(),
+                    upper_pixels.as_deref(),
                     *blend,
                 ) {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
@@ -1518,15 +1473,13 @@ impl SurfaceSink for WgpuSurfaceSink {
             && region.2 >= region.0
             && region.3 >= region.1;
         let alpha_aware = alpha_rule.and_then(|(rule, set)| rule.alpha_aware(set, covers_whole));
-        let pixels = if self.shared.borrow().resident(source) {
-            None
-        } else {
-            Some(source.to_texture())
+        let Ok(pixels) = self.source_pixels(source) else {
+            return SurfaceOutcome::Cpu;
         };
         match self
             .shared
             .borrow_mut()
-            .paint(source, pixels.as_ref(), paint, region, alpha_aware)
+            .paint(source, pixels.as_deref(), paint, region, alpha_aware)
         {
             Ok(outcome) => SurfaceOutcome::Gpu(outcome),
             Err(diag) => {

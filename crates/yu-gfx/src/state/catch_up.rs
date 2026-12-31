@@ -113,7 +113,9 @@ impl GfxState {
             return None;
         }
         self.catch_up_counters.bump_attempt();
-        match self.catch_up_pixels(id) {
+        let pixels = self.catch_up_pixels(id);
+        self.drain_readback_failure("");
+        match pixels {
             Ok(texture) => Some(texture),
             Err(reason) => {
                 self.note_catch_up_fallback(id, reason);

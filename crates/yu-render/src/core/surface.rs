@@ -38,6 +38,19 @@ impl Surface {
         }
     }
 
+    pub fn read_frozen(surface: &yu_gfx::FrozenSurface) -> Result<Self, yu_diag::Diag> {
+        if let yu_gfx::FrozenSurface::Fill(fill) = surface
+            && fill.canvas == fill.covered
+        {
+            return Ok(Self::new(fill.canvas.width, fill.canvas.height, fill.rgba));
+        }
+        surface.read_pixels().map(|pixels| Self {
+            width: pixels.width,
+            height: pixels.height,
+            rgba: pixels.rgba.clone(),
+        })
+    }
+
     pub fn pixel(&self, x: u32, y: u32) -> Option<[u8; 4]> {
         if x >= self.width || y >= self.height {
             return None;

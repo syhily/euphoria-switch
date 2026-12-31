@@ -117,7 +117,18 @@ impl SurfaceVersion {
         if let Some(hit) = self.pixels.borrow().as_ref() {
             return Rc::clone(hit);
         }
-        let texture = Rc::new(self.content.to_texture());
+        let texture = match self.content.read_pixels() {
+            Ok(texture) => texture,
+            Err(diag) => {
+                crate::surface::composite::note_readback_failure(diag);
+                let canvas = self.content.canvas();
+                return Rc::new(Texture {
+                    width: canvas.width,
+                    height: canvas.height,
+                    rgba: vec![0; canvas.width as usize * canvas.height as usize * 4],
+                });
+            }
+        };
         *self.pixels.borrow_mut() = Some(Rc::clone(&texture));
         texture
     }

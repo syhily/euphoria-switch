@@ -12,6 +12,7 @@ pub use blend::blend_pixel;
 pub use blend::blend_pixel_shader;
 pub use blend::layer_alpha;
 pub use blend::mul255;
+use yu_diag::Diag;
 
 use crate::BlendMode;
 use crate::FilterMode;
@@ -31,12 +32,25 @@ const MAX_PENDING_DEPTH: u8 = 16;
 #[derive(Default)]
 pub struct PendingCache(RefCell<Weak<Deferred>>);
 
-pub type GpuReadback = Rc<dyn Fn() -> Option<Rc<Texture>>>;
+pub type GpuReadback = Rc<dyn Fn() -> Result<Rc<Texture>, Diag>>;
+
+thread_local! {
+    static READBACK_FAILURE: RefCell<Option<Diag>> = const { RefCell::new(None) };
+}
+
+pub(crate) fn note_readback_failure(diag: Diag) {
+    READBACK_FAILURE.with(|slot| *slot.borrow_mut() = Some(diag));
+}
+
+pub(crate) fn take_readback_failure() -> Option<Diag> {
+    READBACK_FAILURE.with(|slot| slot.borrow_mut().take())
+}
 
 pub struct Deferred {
     depth: u8,
     kind: DeferredKind,
     pub(super) result: OnceCell<Rc<Texture>>,
+    fallback: OnceCell<Rc<Texture>>,
 }
 
 enum DeferredKind {
@@ -61,6 +75,7 @@ impl Deferred {
             depth: 0,
             kind: DeferredKind::Lazy { size, read },
             result: OnceCell::new(),
+            fallback: OnceCell::new(),
         })
     }
 
@@ -76,31 +91,54 @@ impl Deferred {
             depth: base.depth,
             kind: DeferredKind::Patched { base, paints: merged },
             result: OnceCell::new(),
+            fallback: OnceCell::new(),
         })
     }
 
-    pub(super) fn pixels(&self) -> &Rc<Texture> {
-        self.result.get_or_init(|| match &self.kind {
+    fn materialize(&self) -> Result<Rc<Texture>, Diag> {
+        match &self.kind {
             DeferredKind::Composite(op) => {
                 let op = op.borrow_mut().take().expect("acyclic composite");
-                Rc::new(op.execute())
+                Ok(Rc::new(op.execute()))
             }
             DeferredKind::Patched { base, paints } => {
-                let mut texture = (**base.pixels()).clone();
+                let mut texture = (*base.read_pixels()?).clone();
                 for &(paint, region) in paints {
                     paint.apply(&mut texture, region);
                 }
-                Rc::new(texture)
+                Ok(Rc::new(texture))
             }
-            DeferredKind::Lazy { size, read } => match read() {
-                Some(pixels) => pixels,
-                None => Rc::new(Texture {
-                    width: size.width,
-                    height: size.height,
-                    rgba: vec![0; size.width as usize * size.height as usize * 4],
-                }),
-            },
-        })
+            DeferredKind::Lazy { read, .. } => read(),
+        }
+    }
+
+    pub(super) fn read_pixels(&self) -> Result<Rc<Texture>, Diag> {
+        if let Some(hit) = self.result.get() {
+            return Ok(Rc::clone(hit));
+        }
+        let pixels = self.materialize()?;
+        let _ = self.result.set(Rc::clone(&pixels));
+        Ok(pixels)
+    }
+
+    pub(super) fn pixels(&self) -> &Rc<Texture> {
+        if let Some(hit) = self.result.get() {
+            return hit;
+        }
+        match self.materialize() {
+            Ok(pixels) => self.result.get_or_init(|| pixels),
+            Err(diag) => {
+                note_readback_failure(diag);
+                self.fallback.get_or_init(|| {
+                    let size = self.size();
+                    Rc::new(Texture {
+                        width: size.width,
+                        height: size.height,
+                        rgba: vec![0; size.width as usize * size.height as usize * 4],
+                    })
+                })
+            }
+        }
     }
 
     pub(super) fn size(&self) -> SizeU32 {
@@ -406,6 +444,7 @@ impl Composite {
                     depth: depth + 1,
                     kind: DeferredKind::Composite(RefCell::new(Some(Box::new(self)))),
                     result: OnceCell::new(),
+                    fallback: OnceCell::new(),
                 });
                 cache.0.replace(Rc::downgrade(&op));
                 op

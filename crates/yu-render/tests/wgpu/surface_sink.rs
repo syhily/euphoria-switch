@@ -1127,3 +1127,27 @@ fn renderer_reset_releases_the_sink_command_textures() {
     assert!(stats.resident_bytes > 0);
     drop((keep, fresh_keep, gpu_state, fresh_state));
 }
+
+#[test]
+fn a_released_sink_reports_readbacks_instead_of_caching_transparent_pixels() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    let (gpu_state, _assets, keep) = scene();
+    assert!(
+        yu_render::driver::FrameRenderer::install_surface_sink(&mut renderer, &gpu_state),
+        "the wgpu renderer installs its command sink"
+    );
+    paint(&gpu_state);
+    let path = normalize(b"T", None, false).path;
+    let surface = gpu_state.borrow().layer_surface(&path).expect("gpu version");
+    drop((gpu_state, keep, renderer));
+    let diag = surface.read_pixels().expect_err("the sink died with the renderer");
+    assert_eq!(diag.code, "gpu.surface_sink.released");
+    assert_eq!(
+        surface.to_texture().rgba,
+        vec![0; 4 * 4 * 4],
+        "the infallible read falls back once"
+    );
+    assert!(surface.read_pixels().is_err(), "nothing cached the fallback");
+}

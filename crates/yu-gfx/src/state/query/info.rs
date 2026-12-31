@@ -28,7 +28,7 @@ impl GfxState {
         args: &[ArgValue],
         sampler: Option<&mut dyn TextureSampler>,
     ) -> Result<Value, Diag> {
-        match command {
+        let value = match command {
             "CGINFO" => self.query_cginfo(args, sampler),
             "FONTINFO" => self.query_fontinfo(args),
             "WINDOWINFO" => self.query_windowinfo(args),
@@ -38,7 +38,11 @@ impl GfxState {
                 error::code::INFO_UNSUPPORTED,
                 format!("unknown INFO command `{other}`"),
             )),
+        };
+        if let Some(diag) = crate::surface::composite::take_readback_failure() {
+            return Err(diag);
         }
+        value
     }
 
     pub(crate) fn query_onmouse(

@@ -40,7 +40,7 @@ impl LayerCapture for GfxCapture {
             catch_up
         } else {
             match &texture {
-                _ if frozen.is_some() => frozen.as_ref().map(Surface::from_frozen),
+                _ if frozen.is_some() => frozen.as_ref().map(Surface::read_frozen).transpose()?,
                 TextureRef::Asset(key) => self.textures_mut().resolve(key).ok().map(|texture| Surface {
                     width: texture.width,
                     height: texture.height,
@@ -76,7 +76,9 @@ impl LayerCapture for GfxCapture {
                     );
                     Some(Surface::new(1, 1, [0, 0, 0, 255]))
                 }
-                TextureRef::Snapshot(copy_id) => state.frozen_surface(*copy_id).map(Surface::from_frozen),
+                TextureRef::Snapshot(copy_id) => {
+                    state.frozen_surface(*copy_id).map(Surface::read_frozen).transpose()?
+                }
                 TextureRef::None | TextureRef::Offscreen(_) => None,
             }
         };
