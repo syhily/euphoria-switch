@@ -460,6 +460,65 @@ fn swap_moves_the_slot_with_the_layer_identity() {
 }
 
 #[test]
+fn swap_keeps_both_resident_versions_through_frame_end() {
+    let mut scene = Scene::new();
+    scene.cg("A", "a.png", 10);
+    scene.cg("B", "b.png", 20);
+    scene.publish(b"a.png", &HALF_RED);
+    scene.publish(b"b.png", &BLUE);
+    scene.paint("A", PAINT_SET);
+    scene.paint("B", 0xff00_ff00);
+    let painted_a = scene
+        .state
+        .surface_version(&layer_id("A"))
+        .expect("A published a version");
+    let painted_b = scene
+        .state
+        .surface_version(&layer_id("B"))
+        .expect("B published a version");
+    scene.swap("A", "B");
+    scene.flush();
+    assert_eq!(
+        scene.state.surface_version(&layer_id("A")).map(|v| v.id),
+        Some(painted_b.id),
+        "A keeps B's version through FrameEnd"
+    );
+    assert_eq!(
+        scene.state.surface_version(&layer_id("B")).map(|v| v.id),
+        Some(painted_a.id),
+        "B keeps A's version through FrameEnd"
+    );
+    assert_eq!(
+        scene.state.surface_authority(&layer_id("A")),
+        SurfaceAuthority::Resident
+    );
+    assert_eq!(
+        scene.state.surface_authority(&layer_id("B")),
+        SurfaceAuthority::Resident
+    );
+    assert_eq!(scene.version_pixels("A").as_deref(), Some([0, 255, 0, 255].as_slice()));
+    assert_eq!(scene.version_pixels("B").as_deref(), Some(PAINT_RGBA.as_slice()));
+
+    scene.state.on_event(&VmEvent::FrameStart { frame: 2 });
+    scene.paint("A", 0xff00_ffff);
+    let edited = scene
+        .state
+        .surface_version(&layer_id("A"))
+        .expect("A publishes a new version");
+    assert_eq!(
+        edited.sources.as_slice(),
+        [SurfaceSource::Version(painted_b.id)],
+        "the edit chains from the swapped version"
+    );
+    assert_eq!(scene.pixels("A").as_deref(), Some([0, 255, 255, 255].as_slice()));
+    assert_eq!(
+        scene.state.surface_version(&layer_id("B")).map(|v| v.id),
+        Some(painted_a.id),
+        "B is untouched"
+    );
+}
+
+#[test]
 fn frame_end_retires_versions_that_no_longer_back_the_layer() {
     let mut scene = Scene::new();
     scene.cg("A", "a.png", 10);

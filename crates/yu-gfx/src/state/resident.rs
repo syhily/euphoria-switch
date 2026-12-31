@@ -168,10 +168,10 @@ impl GfxState {
 
     pub(crate) fn retire_surface_versions(&mut self) {
         let nodes = &self.nodes;
-        self.surfaces.borrow_mut().retire_stale(|version| {
+        self.surfaces.borrow_mut().retire_stale(|layer, version| {
             version.snapshot.is_some_and(|id| {
                 nodes
-                    .get(&version.key.layer)
+                    .get(layer)
                     .is_some_and(|node| node.layer.texture == TextureRef::Snapshot(id))
             })
         });

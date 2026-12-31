@@ -242,12 +242,12 @@ impl SurfaceStore {
         }
     }
 
-    pub fn retire_stale(&mut self, keep: impl Fn(&SurfaceVersion) -> bool) {
-        for slot in self.slots.values_mut() {
+    pub fn retire_stale(&mut self, keep: impl Fn(&LayerId, &SurfaceVersion) -> bool) {
+        for (layer, slot) in self.slots.iter_mut() {
             let Some(version) = &slot.current else {
                 continue;
             };
-            if version.snapshot.is_some() && !keep(version) {
+            if version.snapshot.is_some() && !keep(layer, version) {
                 slot.current = None;
                 slot.authority = SurfaceAuthority::Legacy;
                 self.retired = self.retired.saturating_add(1);
