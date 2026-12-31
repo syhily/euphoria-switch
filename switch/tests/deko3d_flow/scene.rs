@@ -25,6 +25,7 @@ use yu_gfx::Viewport;
 use yu_render::core::RenderTuning;
 use yu_render::core::Surface;
 use yu_render::core::TextureStore;
+use yu_render::driver::FrameRenderer;
 use yu_render::wgpu::DeviceOptions;
 use yu_render::wgpu::GpuContext;
 use yu_render::wgpu::WgpuRenderer;
@@ -63,7 +64,6 @@ fn streaming_scene_uses_exact_dksh_then_presents_without_cpu_round_trip() {
         ctx.clone(),
         RenderTuning {
             exact_compute: true,
-            snapshot_defer: true,
             ..Default::default()
         },
     )
@@ -308,8 +308,7 @@ fn gpu_text_layers_render_glyph_quads_through_the_hal() {
         },
     )
     .unwrap();
-    let text = renderer.text_composer();
-    text.add_font_bytes(&euphoria_switch::host_fonts());
+    renderer.add_font_bytes(&euphoria_switch::host_fonts());
     let layer = Rc::new(Layer {
         id: LayerId::new("window"),
         texture: TextureRef::Asset(b"window".to_vec().into()),

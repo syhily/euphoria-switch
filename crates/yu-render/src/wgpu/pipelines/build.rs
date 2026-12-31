@@ -85,6 +85,8 @@ impl PipelineCache {
             RenderKey::Program(Program::Transition),
             RenderKey::Program(Program::Transform),
             RenderKey::Program(Program::Resample),
+            RenderKey::Program(Program::Size4),
+            RenderKey::Program(Program::Rotate),
         ];
         keys.extend(Self::glyph_keys());
         for mode in BlendMode::ALL {
