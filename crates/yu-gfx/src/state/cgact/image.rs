@@ -181,17 +181,23 @@ impl GfxState {
             }
             let has_region_args = [x, y, x2, y2].iter().any(Option::is_some);
             let cross_target = target.as_ref().is_some_and(|t| t != source);
+            let filter_op = exact_cgact_filter_op(
+                &image_action,
+                set.as_ref().and_then(EngineValue::as_int),
+                set2.as_ref().and_then(EngineValue::as_int),
+                source_flag7e,
+            );
+            let sink_filter = filter_op.as_ref().is_some_and(|fop| {
+                self.surface_sink_supports(&crate::surface::command::SurfaceOp::Filter {
+                    region: if has_region_args { Some((0, 0, 0, 0)) } else { None },
+                    op: *fop,
+                })
+            });
             let use_exact_bake = cross_target
                 || image_action == ImageAction::Trim
+                || sink_filter
                 || (has_region_args && !matches!(image_action, ImageAction::Resize | ImageAction::Rotation));
-            if use_exact_bake
-                && let Some(fop) = exact_cgact_filter_op(
-                    &image_action,
-                    set.as_ref().and_then(EngineValue::as_int),
-                    set2.as_ref().and_then(EngineValue::as_int),
-                    source_flag7e,
-                )
-            {
+            if use_exact_bake && let Some(fop) = filter_op {
                 let src_dims = self.layer_surface_size(source);
                 let def_x2 = src_dims.map_or(i64::MAX, |s| i64::from(s.width) - 1) as f64;
                 let def_y2 = src_dims.map_or(i64::MAX, |s| i64::from(s.height) - 1) as f64;

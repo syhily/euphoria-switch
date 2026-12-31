@@ -9,6 +9,7 @@ use yu_gfx::FrozenSurface;
 use yu_gfx::SurfaceCommand;
 use yu_gfx::surface::Paint;
 use yu_gfx::surface::Texture;
+use yu_gfx::surface::cgact_filter::CgactBlurKind;
 use yu_gfx::surface::cgact_filter::CgactFilterOp;
 use yu_gfx::surface::command::SurfaceOp;
 use yu_gfx::surface::session::GpuSurface;
@@ -80,6 +81,51 @@ pub struct SinkShared {
     owner: Weak<RefCell<SinkShared>>,
 
     pub stats: SurfaceSinkStats,
+}
+
+type TransformPass = ([i32; 4], [f32; 4], [u32; 4]);
+
+fn transform_passes(op: &CgactFilterOp) -> Option<Vec<TransformPass>> {
+    let blur = |mode: i32, radius: i64, alpha_aware: bool| {
+        ([mode, radius as i32, 0, i32::from(alpha_aware)], [0.0; 4], [0; 4])
+    };
+    Some(match op {
+        CgactFilterOp::Reverse => vec![([0, 0, 0, 0], [0.0; 4], [0; 4])],
+        CgactFilterOp::Horizontal => vec![([1, 0, 0, 0], [0.0; 4], [0; 4])],
+        CgactFilterOp::Vertical => vec![([2, 0, 0, 0], [0.0; 4], [0; 4])],
+        CgactFilterOp::Meido(set) => vec![([3, *set as i32, 0, 0], [0.0; 4], [0; 4])],
+        CgactFilterOp::Saido(set) => vec![([4, *set as i32, 0, 0], [0.0; 4], [0; 4])],
+        CgactFilterOp::Akarusa(set) => vec![([5, *set as i32, 0, 0], [0.0; 4], [0; 4])],
+        CgactFilterOp::Mono(set) => vec![([6, *set as i32, 0, 0], [0.0; 4], [0; 4])],
+        CgactFilterOp::Sepia => vec![([7, 0, 0, 0], [0.0; 4], [0; 4])],
+        CgactFilterOp::Mosaic(set) => vec![([8, *set as i32, 0, 0], [0.0; 4], [0; 4])],
+        CgactFilterOp::Raster {
+            sin_amp,
+            cos_amp,
+            phase,
+        } => {
+            let mode = match (sin_amp, cos_amp) {
+                (0, _) => 17,
+                (_, 0) => 16,
+                _ => 18,
+            };
+            let amplitude = if *sin_amp == 0 { *cos_amp } else { *sin_amp };
+            vec![([mode, amplitude as i32, *phase as i32, 0], [0.0; 4], [0; 4])]
+        }
+        CgactFilterOp::Blur { kind, set, alpha_aware } => {
+            let radius = (*set).max(1);
+            match kind {
+                CgactBlurKind::HorizontalSliding => vec![blur(10, radius, *alpha_aware)],
+                CgactBlurKind::VerticalSliding => vec![blur(11, radius, *alpha_aware)],
+                CgactBlurKind::Box => vec![blur(10, radius, *alpha_aware), blur(11, radius, *alpha_aware)],
+                CgactBlurKind::MultiScale => return None,
+            }
+        }
+        CgactFilterOp::RectPaint(_)
+        | CgactFilterOp::RectPaint2(_)
+        | CgactFilterOp::RectPaint3(_)
+        | CgactFilterOp::Trim(_) => return None,
+    })
 }
 
 fn clip_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {
@@ -557,6 +603,52 @@ impl SinkShared {
         })
     }
 
+    fn transform(
+        &mut self,
+        source: &Rc<FrozenSurface>,
+        pixels: Option<&Texture>,
+        passes: &[TransformPass],
+    ) -> Result<GpuSurface, Diag> {
+        let canvas = source.canvas();
+        if canvas.width == 0 || canvas.height == 0 {
+            return Err(Diag::recoverable("gpu.surface_sink.zero_size", Boundary::Platform)
+                .with_detail("a zero-size filter keeps the cpu kernel"));
+        }
+        let base = self.input_texture(source, pixels)?;
+        self.pipelines
+            .ensure_render(&self.ctx, RenderKey::Program(Program::Transform))?;
+        let mut current = base;
+        let last = passes.len().saturating_sub(1);
+        for (index, (params, m, n)) in passes.iter().enumerate() {
+            let out = if index == last {
+                self.surfaces
+                    .acquire(&self.ctx, canvas.width, canvas.height, "surface sink filter")?
+            } else {
+                self.surfaces
+                    .acquire(&self.ctx, canvas.width, canvas.height, "surface sink filter pass")?
+            };
+            let bind =
+                self.pipelines
+                    .create_transform_bind_group(&self.ctx, &current.view, *params, *m, *n, current.id)?;
+            self.draw_fullscreen(&out, Program::Transform, &bind)?;
+            current = out;
+        }
+        self.stats.executed = self.stats.executed.saturating_add(1);
+        let owner = Weak::clone(&self.owner);
+        let readable = Rc::clone(&current);
+        let read = Rc::new(move || {
+            owner
+                .upgrade()
+                .and_then(|shared| shared.borrow_mut().read_back(&readable))
+        });
+        let surface = Rc::new(gpu_surface(canvas, source.size(), read));
+        self.pending = Some((identity_of(&surface).unwrap_or(0), current));
+        Ok(GpuSurface {
+            surface,
+            alpha_aware: None,
+        })
+    }
+
     fn draw_fullscreen(&mut self, out: &Rc<TexRef>, program: Program, bind: &wgpu::BindGroup) -> Result<(), Diag> {
         let pipeline = self
             .pipelines
@@ -744,6 +836,19 @@ impl WgpuSurfaceSink {
 }
 
 impl SurfaceSink for WgpuSurfaceSink {
+    fn supports(&self, op: &SurfaceOp) -> bool {
+        match op {
+            SurfaceOp::Repaint { region: Some(_), .. } | SurfaceOp::Copy { .. } | SurfaceOp::Merge(_) => true,
+            SurfaceOp::Scale { .. } | SurfaceOp::ScaleHundredths { .. } => true,
+            SurfaceOp::Filter { region: None, op } => transform_passes(op).is_some(),
+            SurfaceOp::Filter {
+                region: Some(_),
+                op: CgactFilterOp::RectPaint(_) | CgactFilterOp::RectPaint2(_) | CgactFilterOp::RectPaint3(_),
+            } => true,
+            _ => false,
+        }
+    }
+
     fn execute(&mut self, command: &SurfaceCommand, input: &[SurfaceInput]) -> SurfaceOutcome {
         let [SurfaceInput::Surface(source)] = input else {
             return SurfaceOutcome::Cpu;
@@ -782,6 +887,23 @@ impl SurfaceSink for WgpuSurfaceSink {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] copy falls back to the cpu kernel: {diag}");
+                        SurfaceOutcome::Cpu
+                    }
+                };
+            }
+            SurfaceOp::Filter { region: None, op } => {
+                let Some(passes) = transform_passes(op) else {
+                    return SurfaceOutcome::Cpu;
+                };
+                let pixels = if self.shared.borrow().resident(source) {
+                    None
+                } else {
+                    Some(source.to_texture())
+                };
+                return match self.shared.borrow_mut().transform(source, pixels.as_ref(), &passes) {
+                    Ok(outcome) => SurfaceOutcome::Gpu(outcome),
+                    Err(diag) => {
+                        log::warn!(target: "yu-render", "[surface-sink] filter falls back to the cpu kernel: {diag}");
                         SurfaceOutcome::Cpu
                     }
                 };

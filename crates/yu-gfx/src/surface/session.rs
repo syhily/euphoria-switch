@@ -25,6 +25,10 @@ pub enum SurfaceOutcome {
 }
 
 pub trait SurfaceSink {
+    fn supports(&self, _op: &crate::surface::command::SurfaceOp) -> bool {
+        false
+    }
+
     fn execute(&mut self, command: &SurfaceCommand, input: &[SurfaceInput]) -> SurfaceOutcome;
 
     fn published(&mut self, command: &SurfaceCommand);
@@ -50,6 +54,10 @@ impl SurfaceSession {
             Some(sink) => sink.execute(command, input),
             None => SurfaceOutcome::Cpu,
         }
+    }
+
+    pub fn supports(&self, op: &crate::surface::command::SurfaceOp) -> bool {
+        self.sink.as_ref().is_some_and(|sink| sink.supports(op))
     }
 
     pub fn record(&mut self, command: SurfaceCommand) {

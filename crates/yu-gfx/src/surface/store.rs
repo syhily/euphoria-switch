@@ -187,6 +187,10 @@ impl SurfaceStore {
         self.session.execute(command, input)
     }
 
+    pub fn supports(&self, op: &SurfaceOp) -> bool {
+        self.session.supports(op)
+    }
+
     pub fn touch(&mut self, layer: &LayerId) {
         self.next_stamp = self.next_stamp.wrapping_add(1);
         if let Some(slot) = self.slots.get_mut(layer) {

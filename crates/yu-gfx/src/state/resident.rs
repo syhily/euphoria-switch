@@ -106,6 +106,10 @@ impl GfxState {
         }
     }
 
+    pub(crate) fn surface_sink_supports(&self, op: &SurfaceOp) -> bool {
+        self.surfaces.borrow().supports(op)
+    }
+
     pub(crate) fn execute_surface(&mut self, command: &SurfaceCommand, inputs: &[SurfaceInput]) -> SurfaceOutcome {
         self.surfaces.borrow_mut().execute(command, inputs)
     }

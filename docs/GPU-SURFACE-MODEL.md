@@ -529,10 +529,14 @@ without letting the old and new paths both be pixel sources of truth.
   and `alpha_aware` parity for every executed op and zero-upload adoption. `SurfaceOp::Text(TextDraw)` makes
   the text command carry the full style (including `vertical` and the punctuation nudge) for the GPU text
   stage; text itself still runs the CPU kernel (`paint_command_text`).
-- **Phase 2c (remaining wgpu ops)**: pending. Filters (`pixel_op/filters.rs` multi-pass), `Size4`, `Rotation`,
-  `Resize` and GPU text (`TextGpuRenderer` atlas) still answer `Cpu`; each needs its frame-time encoder lifted
-  onto the sink's own caches the way paint, resample and merge were. Switch adaptation (phase 5) then measures
-  the tick encoder's submit/fence/readback cost on deko3d.
+- **Phase 2c (filters)**: landed. Whole-surface `Program::Transform` filters (SEPIA, MONO, SAIDO, AKARUSA,
+  MOSAIC, RASTER/2/3, BLUR/2/3) execute on the sink with the frame path's mode codes and match the CPU kernel
+  byte for byte on Metal; `SurfaceSink::supports` keeps them on the replay log for hosts without a GPU sink.
+  BLUR4 (multi-scale) and region filters stay on the CPU kernel because the GPU filter path is whole-surface.
+- **Phase 2d (remaining wgpu ops)**: pending. `Size4`, `Rotation`, `Resize`, pixel transforms and GPU text
+  (`TextGpuRenderer` atlas) still answer `Cpu`; each needs its frame-time encoder lifted onto the sink's own
+  caches the way paint, resample, merge and filters were. Switch adaptation (phase 5) then measures the tick
+  encoder's submit/fence/readback cost on deko3d.
 
 ## 9. What to Borrow from Upstream
 

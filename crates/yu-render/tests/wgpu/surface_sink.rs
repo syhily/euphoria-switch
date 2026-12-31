@@ -58,6 +58,21 @@ fn table() -> ParamTable {
                         "SIZE2",
                         "MERGE",
                         "MERGE2",
+                        "SET2",
+                        "SEPIA",
+                        "MONO",
+                        "SAIDO",
+                        "AKARUSA",
+                        "MOSAIC",
+                        "HORIZONTAL",
+                        "VERTICAL",
+                        "REVERSE",
+                        "RASTER",
+                        "RASTER2",
+                        "RASTER3",
+                        "BLUR",
+                        "BLUR2",
+                        "BLUR3",
                     ],
                 ),
             ],
@@ -524,6 +539,91 @@ fn gpu_sink_merge_matches_the_cpu_kernel() {
         assert_eq!(
             gpu_state.borrow().layer(&u).map(|l| l.alpha_aware),
             cpu_state.borrow().layer(&u).map(|l| l.alpha_aware)
+        );
+        drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
+    }
+}
+
+fn filter(state: &Rc<std::cell::RefCell<GfxState>>, action: &str, set: Option<i64>, set2: Option<i64>) {
+    let arg = |name: &str, v: Value| {
+        ArgValue::new(
+            table()
+                .params("CGACT")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == name)
+                .unwrap() as u8,
+            v,
+        )
+    };
+    let mut args = vec![arg("ID", Value::Str(b"T".to_vec())), arg(action, Value::Int(1))];
+    if let Some(set) = set {
+        args.push(arg("SET", Value::Int(set)));
+    }
+    if let Some(set2) = set2 {
+        args.push(arg("SET2", Value::Int(set2)));
+    }
+    state.borrow_mut().on_event(&VmEvent::DomainCall {
+        frame: 1,
+        domain: Domain::Graphics,
+        name: "CGACT".into(),
+        args,
+        script: None,
+        pc: None,
+    });
+}
+
+#[test]
+fn gpu_sink_filters_match_the_cpu_kernel() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    let cases: [(&str, Option<i64>, Option<i64>); 14] = [
+        ("SEPIA", Some(128), None),
+        ("MONO", Some(128), None),
+        ("SAIDO", Some(200), None),
+        ("AKARUSA", Some(128), None),
+        ("MOSAIC", Some(4), None),
+        ("HORIZONTAL", None, None),
+        ("VERTICAL", None, None),
+        ("REVERSE", None, None),
+        ("RASTER", Some(8), Some(2)),
+        ("RASTER2", Some(8), Some(2)),
+        ("RASTER3", Some(6), Some(1)),
+        ("BLUR", Some(2), None),
+        ("BLUR2", Some(3), None),
+        ("BLUR3", Some(3), None),
+    ];
+    for (action, set, set2) in cases {
+        let (cpu_state, _cpu_assets, cpu_keep) = scene();
+        let (gpu_state, _gpu_assets, gpu_keep) = scene();
+        assert!(yu_render::driver::FrameRenderer::install_surface_sink(
+            &mut renderer,
+            &gpu_state
+        ));
+        paint(&cpu_state);
+        paint(&gpu_state);
+        filter(&cpu_state, action, set, set2);
+        filter(&gpu_state, action, set, set2);
+        let t = normalize(b"T", None, false).path;
+        let transform_only = matches!(action, "HORIZONTAL" | "VERTICAL" | "REVERSE");
+        assert_eq!(
+            renderer.surface_sink_stats().map(|s| s.executed),
+            Some(if transform_only { 1 } else { 2 }),
+            "{action} executes on the gpu beside the paint"
+        );
+        let gpu_pixels = gpu_state.borrow().layer_surface(&t).unwrap().to_texture().rgba;
+        let cpu_pixels = {
+            let state = cpu_state.borrow();
+            state
+                .layer_surface(&t)
+                .map(|surface| surface.to_texture().rgba)
+                .or_else(|| state.processed_layer_pixels(&t).map(|pixels| pixels.rgba.clone()))
+                .unwrap_or_else(|| panic!("{action} keeps a cpu reference"))
+        };
+        assert_eq!(
+            gpu_pixels, cpu_pixels,
+            "{action} {set:?} {set2:?} matches the cpu kernel"
         );
         drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
     }
