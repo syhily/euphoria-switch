@@ -559,11 +559,20 @@ without letting the old and new paths both be pixel sources of truth.
 - **Phase 3 (W0 and groups)**: `freeze_composite` materializes children with pending log ops or text through
   the store before compositing, so `COPY2 :/W0/` freezes an independent version at command time and the
   whole-frame `ScreenSnapshot` is left to external overlays (movie/subtitle) and hidden windows.
-- **Phase 2f (remaining wgpu ops)**: pending. `Size4` (box/supersample, no GPU kernel), exact `Rotation` and GPU
-  text still answer `Cpu`. GPU text is the Phase 3 item: the glyph atlas lives in the renderer's
-  `TextGpuRenderer` and glyph rasterization in its `TextComposer`, so the sink needs handles to those (shared
-  through `Rc<RefCell<..>>` at install time) rather than a second font stack. Switch adaptation (phase 5) then
-  measures the tick encoder's submit/fence/readback cost on deko3d.
+- **Phase 2f (`SIZE4` and positive `ROTATION`)**: kept on the CPU kernels. Both already produce versions at
+  command time (`SurfaceEdit::Size4`, `try_fast_rotation`); taking them on the GPU needs new integer-sampled
+  shaders (box/supersampling, quarter-turn rotation) that match the kernels byte for byte, each added to the
+  `yu-shader` pipeline plan and regenerated for DKSH/MSL/HLSL/SPIR-V. The corpus uses `SIZE4` twice and
+  `ROTATION` once, so the shaders are deferred; the GPU mode-9 rotation stays off the version path because it
+  disagrees with the CPU kernel.
+- **Phase 6 (replay bookkeeping)**: narrowed, not removed. Every op the corpus uses now publishes a version at
+  command time when its sources resolve, so `image_log`/`copy_log` only receive what could not execute there:
+  writes blocked by log readers or pending text, sources that are groups with external overlays, movies, or
+  layers whose history was lost. Those cases still present through `CompositorFrame.passes`, so the logs, the
+  `readers` closure, `baked_images` and the remaining `ScreenSnapshot` entries stay as the present-time replay
+  for them. Removing them needs movie/overlay sources as `ExternalSurface` versions first (phase 5 territory on
+  deko3d). `SIZE3`/`SIZE5` and E-mote stay explicit `Unimplemented` (zero corpus uses). Switch adaptation
+  (phase 5) still has to measure the tick encoder's submit/fence/readback cost on deko3d.
 
 ## 9. What to Borrow from Upstream
 
