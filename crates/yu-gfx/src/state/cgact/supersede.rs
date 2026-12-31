@@ -60,7 +60,6 @@ impl GfxState {
         }
         let removed = self.image_log.remove(pos);
         self.index_forget_image(&removed);
-        self.baked_images.borrow_mut().remove(target);
     }
 
     pub(crate) fn supersede_full_paint(&mut self, op: &ImageOp) {
@@ -169,6 +168,5 @@ impl GfxState {
         if self.image_log.len() != before {
             self.rebuild_log_indices();
         }
-        self.baked_images.borrow_mut().remove(target);
     }
 }

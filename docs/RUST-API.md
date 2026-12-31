@@ -107,9 +107,13 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   the first command-time read (`processed_layer_pixels`) installs one version through the bounded catch-up and
   switches the slot to `Resident`. A `Resident` edit (`update_surface`) whose target has no outstanding log
   readers (`image_log`/`copy_log` ops from other layers) and no pending text publishes a new version instead of
-  logging, rebinds the layer texture to the new snapshot, and prunes the target's stale image ops plus its
-  `baked_images` entry, so the GPU uploads the version instead of replaying; any other command takes the legacy
-  log path and the version goes stale (`seq < pixel_last_seq`) until the next read re-materializes it.
+  logging, rebinds the layer texture to the new snapshot, and prunes the target's stale image ops, so the GPU
+  uploads the version instead of replaying; any other command takes the legacy log path and the version goes
+  stale (`seq < pixel_last_seq`) until the next read re-materializes it. The replay log has no bake bookkeeping:
+  `image_log`/`copy_log` only hold ops that could not execute at command time, the frame planner emits all of
+  them for live layers every frame (the renderer's private `applied_at` chain cache dedups repeated
+  sequences), and `FrameStart` promotes each deferred op once its source surface resolves
+  (`retry_deferred_image_ops`, one shot per op: a re-logged op is never retried again).
   `layer_surface` returns the current version when it is fresh and no text is pending. `freeze_composite`
   (group and `:/W0/` sources of `COPY`/`COPY2`) materializes each child that still has log ops or pending text
   through one bounded catch-up (`materialize_leaf`) before compositing, so a screen or group copy freezes into

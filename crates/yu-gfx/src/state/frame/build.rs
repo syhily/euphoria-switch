@@ -69,15 +69,6 @@ impl GfxState {
 
         f.image_probe_order.clone_from(&self.config.image_probe_order);
         f.color_space = ColorSpace::GammaEncodedSrgb8;
-        f.image_prefixes.extend(
-            self.baked_images
-                .borrow()
-                .iter()
-                .filter_map(|(id, (texture, alpha, seq))| {
-                    let layer = &self.nodes.get(id)?.layer;
-                    (&layer.texture == texture && layer.alpha == *alpha).then(|| (id.clone(), *seq))
-                }),
-        );
     }
 
     fn build_screen_passes<'a>(&'a self, parts: &mut FrameParts<'a>, passes: &mut Vec<Pass>) {

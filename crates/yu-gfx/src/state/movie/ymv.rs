@@ -103,7 +103,6 @@ impl GfxState {
         self.prune_copy_log(|c| c.dest == *path);
         self.image_log
             .retain(|i| i.source != *path && i.target.as_ref() != Some(path));
-        self.baked_images.borrow_mut().remove(path);
         self.clear_layer_texts(path);
         self.invalidate_frame();
     }

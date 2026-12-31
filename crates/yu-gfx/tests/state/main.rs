@@ -20,7 +20,7 @@ mod frame_tree_prune;
 mod group_sxsy;
 mod layer_order;
 mod load_image;
-mod log_compaction;
+mod log_pruning;
 mod numbered_cg;
 mod p3_cg_parity;
 mod p3_cg_vectors;

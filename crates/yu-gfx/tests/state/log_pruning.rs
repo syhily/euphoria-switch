@@ -15,7 +15,6 @@ use yu_gfx::table::ParamTable;
 use yu_gfx::text::TextDraw;
 use yu_gfx::text::TextStyle;
 use yu_model::event::ArgValue;
-use yu_model::event::VmEvent;
 use yu_model::tables::YscmTable;
 use yu_model::value::Value;
 
@@ -30,30 +29,6 @@ pub(super) fn state() -> GfxState {
     };
     let params = ParamTable::new(YscmTable::from_format(table).unwrap());
     GfxState::new(params, GfxConfig::new(Viewport::new(1024, 768)))
-}
-
-#[test]
-fn image_log_compaction_is_explicit_per_state_config() {
-    fn remaining(compact: bool) -> usize {
-        let mut state = state();
-        state.config.compact_image_log = compact;
-        let source = LayerId::new(b"src");
-        state.create_image(&source, TextureRef::SolidBlack1x1, None);
-        state
-            .baked_images
-            .borrow_mut()
-            .insert(source.clone(), (TextureRef::SolidBlack1x1, 256, 1));
-        for _ in 0..4_096 {
-            let mut op = snapshot_image_op(1, &source, CopyId(1));
-            op.target = Some(source.clone());
-            state.push_image_log(op);
-        }
-        state.on_event(&VmEvent::FrameStart { frame: 60 });
-        state.image_log.len()
-    }
-
-    assert_eq!(remaining(false), 4_096);
-    assert_eq!(remaining(true), 0);
 }
 
 #[test]
@@ -78,11 +53,9 @@ fn replacing_copy_keeps_readers_and_releases_unreferenced_metadata() {
         state.copy_log.last().unwrap().id
     };
     let first = copy(&mut state, &source, &dest);
-    state.baked_copies.borrow_mut().insert(first);
     let next = copy(&mut state, &source, &dest);
     assert_eq!(state.copy_dest_counts[&dest], 1);
     assert!(!state.snapshot_meta.contains_key(&first));
-    assert!(!state.baked_copies.borrow().contains(&first));
     assert!(state.snapshot_meta.contains_key(&next));
     copy(&mut state, &dest, &other);
     copy(&mut state, &source, &dest);

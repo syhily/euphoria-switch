@@ -99,16 +99,8 @@ impl GfxState {
             layer
         };
         f.layers = ordered.iter().map(|id| project(&self.nodes[id])).collect();
-        let baked = self.baked_images.borrow();
-        let copies = self.baked_copies.borrow();
         let mut extra = rustc_hash::FxHashSet::default();
-        for id in parts
-            .active_ids
-            .iter()
-            .copied()
-            .chain(baked.keys())
-            .chain(self.copy_log.iter().filter(|c| copies.contains(&c.id)).map(|c| &c.dest))
-        {
+        for id in parts.active_ids.iter().copied() {
             if let Some(node) = self.nodes.get(id)
                 && node.hidden_leaf()
                 && extra.insert(id)

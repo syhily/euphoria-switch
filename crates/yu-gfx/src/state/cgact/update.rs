@@ -39,8 +39,7 @@ impl GfxState {
         if layer.texture_status != LayerStatus::Executable || !resident && self.image_pending(target) {
             return false;
         }
-        let pending_image_ops =
-            self.image_target_counts.contains_key(target) || self.baked_images.borrow().contains_key(target);
+        let pending_image_ops = self.image_target_counts.contains_key(target);
         let layer_texture = layer.texture.clone();
         let solid = matches!(layer_texture, TextureRef::SolidBlack1x1);
         let previous = match layer_texture {
@@ -214,7 +213,6 @@ impl GfxState {
         }
         if resident && pending_image_ops {
             self.prune_rebound_image_ops(target, false);
-            self.baked_images.borrow_mut().remove(target);
         }
         self.clear_layer_texts(target);
         true

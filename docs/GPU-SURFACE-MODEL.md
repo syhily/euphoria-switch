@@ -443,7 +443,7 @@ Tests that need rewriting:
 
 - `crates/yu-gfx/tests/state/command_time_reads.rs`, `cginfo_color.rs`, `copy2.rs`, `load_image.rs`,
   `swap_bindings.rs`: assert SurfaceVersion and command-time readback.
-- `crates/yu-gfx/tests/state/log_compaction.rs`, `catch_up.rs`: switch to version recycling/COW/fence
+- `crates/yu-gfx/tests/state/log_pruning.rs`, `catch_up.rs`: switch to version recycling/COW/fence
   semantics and stop asserting log compaction.
 - `crates/yu-render/tests/wgpu/screen_prefix.rs`, `raster_simple.rs`: keep the present optimization and
   accuracy comparisons, but change inputs from hand-built `CompositorFrame` passes to versioned present
@@ -565,14 +565,17 @@ without letting the old and new paths both be pixel sources of truth.
   `yu-shader` pipeline plan and regenerated for DKSH/MSL/HLSL/SPIR-V. The corpus uses `SIZE4` twice and
   `ROTATION` once, so the shaders are deferred; the GPU mode-9 rotation stays off the version path because it
   disagrees with the CPU kernel.
-- **Phase 6 (replay bookkeeping)**: narrowed, not removed. Every op the corpus uses now publishes a version at
-  command time when its sources resolve, so `image_log`/`copy_log` only receive what could not execute there:
-  writes blocked by log readers or pending text, sources that are groups with external overlays, movies, or
-  layers whose history was lost. Those cases still present through `CompositorFrame.passes`, so the logs, the
-  `readers` closure, `baked_images` and the remaining `ScreenSnapshot` entries stay as the present-time replay
-  for them. Removing them needs movie/overlay sources as `ExternalSurface` versions first (phase 5 territory on
-  deko3d). `SIZE3`/`SIZE5` and E-mote stay explicit `Unimplemented` (zero corpus uses). Switch adaptation
-  (phase 5) still has to measure the tick encoder's submit/fence/readback cost on deko3d.
+- **Phase 6 (replay bookkeeping)**: the bake bookkeeping is gone. `baked_images`, `pending_baked`,
+  `baked_copies`, `pending_copies`, `image_prefixes`, `GfxConfig::compact_image_log`, the renderer's retry-prefix
+  cache and the engine's `commit_baked`/`discard_baked` are deleted; the planner emits every logged op for live
+  layers each frame and the renderer's private `applied_at` chain cache dedups repeated sequences. Dead-write
+  elimination through the `readers` set is gone (the set stays as the composited-layer input for present).
+  `retry_deferred_image_ops` keeps only the one-shot promotion of a deferred op once its source surface
+  resolves (asset arrival), in log order with later overlapping ops re-queued. What still reaches the log is
+  what could not execute at command time: writes blocked by log readers or pending text, movie or overlay
+  sources, and layers whose history was lost; those still present through `CompositorFrame.passes` and the
+  remaining `ScreenSnapshot` entries, which need movie/overlay sources as `ExternalSurface` versions first
+  (phase 5 on deko3d). `SIZE3`/`SIZE5` and E-mote stay explicit `Unimplemented` (zero corpus uses).
 
 ## 9. What to Borrow from Upstream
 

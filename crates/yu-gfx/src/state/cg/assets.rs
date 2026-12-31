@@ -148,7 +148,6 @@ impl GfxState {
         );
         self.prune_rebound_image_ops(id, true);
         self.prune_copy_log(|copy| copy.dest == *id);
-        self.baked_images.borrow_mut().remove(id);
         self.glyph_chains.remove(id);
         self.layer_tail.remove(id);
         self.clear_layer_texts(id);

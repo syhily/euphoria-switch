@@ -109,17 +109,7 @@ impl LayerSurfaces {
     pub(crate) fn live_bytes(&self) -> usize {
         self.layers
             .values()
-            .map(|state| {
-                let current = state.content.as_ref();
-                let retry_bytes = state.retry_prefix.as_ref().map_or(0, |(_, _, saved)| {
-                    if current.is_some_and(|c| c.tex.id == saved.tex.id) {
-                        0
-                    } else {
-                        saved.tex.bytes()
-                    }
-                });
-                current.map_or(0, |c| c.tex.bytes()) + retry_bytes
-            })
+            .map(|state| state.content.as_ref().map_or(0, |c| c.tex.bytes()))
             .sum()
     }
     pub(crate) fn bump_hash(&mut self) -> u64 {

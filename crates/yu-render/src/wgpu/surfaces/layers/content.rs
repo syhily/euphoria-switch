@@ -33,12 +33,7 @@ impl LayerSurfaces {
 
     pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
         for state in self.layers.values() {
-            for content in state
-                .content
-                .iter()
-                .chain(&state.raw)
-                .chain(state.retry_prefix.iter().map(|(_, _, saved)| saved))
-            {
+            for content in state.content.iter().chain(&state.raw) {
                 visit(content.tex.id, content.tex.bytes());
             }
         }
@@ -50,36 +45,6 @@ impl LayerSurfaces {
             .chain(self.pending.iter().map(|(_, tex)| tex))
         {
             visit(tex.id, tex.bytes());
-        }
-    }
-
-    pub(crate) fn prepare_image_suffix(&mut self, id: &LayerId, prefix: u64) -> Option<(usize, Content)> {
-        let state = self.layers.get_mut(id)?;
-        if state.applied.last().is_some_and(|&(seq, _)| seq == prefix) {
-            let content = state.raw.as_ref().or(state.content.as_ref())?.clone();
-            let len = state.applied.len();
-            state.retry_prefix = Some((prefix, len, content.clone()));
-            return Some((len, content));
-        }
-        let (saved_prefix, len, content) = state.retry_prefix.as_ref()?;
-        if *saved_prefix != prefix || state.applied.get(len - 1)?.0 != prefix {
-            return None;
-        }
-        let (len, content) = (*len, content.clone());
-        state.applied.truncate(len);
-        state.content = Some(content.clone());
-        state.raw = None;
-        state.text_rev = 0;
-        state.text_sig = 0;
-        state.raw_hash = 0;
-        Some((len, content))
-    }
-
-    pub(crate) fn retain_failed_image_prefixes(&mut self, failed: &BTreeSet<Vec<u8>>) {
-        for (id, state) in &mut self.layers {
-            if !failed.contains(id.as_bytes()) {
-                state.retry_prefix = None;
-            }
         }
     }
 

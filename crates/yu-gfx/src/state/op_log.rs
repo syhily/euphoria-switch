@@ -61,7 +61,6 @@ impl GfxState {
                 .map(|op| op.target.clone().unwrap_or_else(|| op.source.clone()))
                 .collect();
             self.image_log.drain(..drop);
-            self.baked_images.borrow_mut().clear();
             self.rebuild_log_indices();
             for target in dropped {
                 self.mark_pixel_history_lost(&target);

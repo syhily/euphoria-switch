@@ -13,7 +13,6 @@ pub struct GfxConfig {
     pub main_layer_set: LayerId,
     pub button_number_info: bool,
     pub scale_profile: crate::ScaleProfile,
-    pub compact_image_log: bool,
     pub window_title: Vec<u8>,
     pub catch_up: crate::state::catch_up::CatchUpBudget,
 }
@@ -28,7 +27,6 @@ impl GfxConfig {
             main_layer_set: LayerId::new(b":/W0"),
             button_number_info: false,
             scale_profile: crate::ScaleProfile::default(),
-            compact_image_log: false,
             window_title: Vec::new(),
             catch_up: crate::state::catch_up::CatchUpBudget::default(),
         }

@@ -70,7 +70,6 @@ impl Content {
 struct LayerState {
     base: u64,
     applied: Vec<(u64, u64)>,
-    retry_prefix: Option<(u64, usize, Content)>,
     content: Option<Content>,
     text_rev: u64,
     text_sig: u64,
@@ -82,7 +81,6 @@ struct LayerState {
 impl LayerState {
     fn clear(&mut self) {
         self.applied.clear();
-        self.retry_prefix = None;
         self.content = None;
         self.text_rev = 0;
         self.text_sig = 0;

@@ -33,7 +33,6 @@ pub struct CompositorFrame {
     pub layers: Vec<Rc<Layer>>,
     pub active_layers: Option<Vec<Rc<Layer>>>,
     pub passes: Vec<Pass>,
-    pub image_prefixes: BTreeMap<LayerId, u64>,
     pub text: Vec<TextRun>,
     pub text_layout: Option<TextLayoutFrame>,
     pub text_draws: std::sync::Arc<[TextDraw]>,
@@ -58,7 +57,6 @@ impl CompositorFrame {
                 _ => false,
             }
             && passes_same(&self.passes, &other.passes)
-            && self.image_prefixes == other.image_prefixes
             && self.text == other.text
             && self.text_layout == other.text_layout
             && (Arc::ptr_eq(&self.text_draws, &other.text_draws) || self.text_draws == other.text_draws)
@@ -81,7 +79,6 @@ impl CompositorFrame {
             layers: Vec::new(),
             active_layers: None,
             passes: Vec::new(),
-            image_prefixes: BTreeMap::new(),
             text: Vec::new(),
             text_layout: None,
             text_draws: std::sync::Arc::from(Vec::new()),

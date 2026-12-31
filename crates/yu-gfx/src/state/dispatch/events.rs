@@ -68,10 +68,6 @@ impl GfxState {
 
                 self.last_screen_capture = None;
                 self.surfaces.borrow_mut().begin_tick();
-
-                if self.config.compact_image_log {
-                    self.compact_baked_image_log();
-                }
                 self.retry_deferred_image_ops();
             }
             VmEvent::FrameEnd { frame } => {

@@ -1,4 +1,3 @@
-mod baked;
 mod build;
 mod collect;
 mod emit;
@@ -7,6 +6,7 @@ mod layer;
 mod order;
 mod projection;
 mod readers;
+mod retry;
 mod texture_ops;
 mod transition;
 pub(in crate::state) mod tree;
@@ -27,7 +27,7 @@ use crate::transition::MaskTransform;
 
 impl GfxState {
     pub(crate) fn image_pending(&self, id: &LayerId) -> bool {
-        self.image_target_counts.contains_key(id) || self.baked_images.borrow().contains_key(id)
+        self.image_target_counts.contains_key(id)
     }
 
     pub(crate) fn text_pending(&self, id: &LayerId) -> bool {

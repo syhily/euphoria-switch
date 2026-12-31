@@ -153,8 +153,7 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
     let mut bases = std::mem::take(&mut scratch.bases);
     let mut contents = std::mem::take(&mut scratch.contents);
     let mut chain_index = std::mem::take(&mut scratch.chain_index);
-    let force_materialize =
-        sync_layers_and_force_materialize(&mut chain_index, &mut contents, frame, plan_layers, surfaces, targets);
+    let force_materialize = sync_layers_and_force_materialize(&mut contents, frame, plan_layers, surfaces, targets);
     let layer_index: HashMap<&LayerId, &Layer> = plan_layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
     prepare_deferred_targets(defer_plan::DeferredTargetsInput {
         aux: &mut aux,
@@ -295,7 +294,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         },
         screen_content,
     )?;
-    surfaces.retain_failed_image_prefixes(&acc.failed_targets);
     merge_patches.clear();
     scratch.merge_patches = merge_patches;
     surfaces.end_frame(&live_ids);

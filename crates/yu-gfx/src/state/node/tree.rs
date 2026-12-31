@@ -117,7 +117,6 @@ impl GfxState {
         if self.nodes.contains_key(path) {
             return;
         }
-        self.baked_images.borrow_mut().remove(path);
         let layer = Layer {
             id: path.clone(),
             seq: self.next_seq(),

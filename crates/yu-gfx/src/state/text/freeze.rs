@@ -58,7 +58,6 @@ impl GfxState {
     }
 
     pub(crate) fn release_copy_metadata(&mut self, copy_id: CopyId) {
-        self.baked_copies.borrow_mut().remove(&copy_id);
         self.snapshot_meta.remove(&copy_id);
     }
 

@@ -203,7 +203,6 @@ impl GfxState {
         self.rebuild_log_indices();
 
         let live: rustc_hash::FxHashSet<CopyId> = self.copy_log.iter().map(|c| c.id).collect();
-        self.baked_copies.borrow_mut().retain(|id| live.contains(id));
         self.screen_snapshots
             .retain(|id, snapshot| live.contains(id) || snapshot.frame == self.frame);
         self.snapshot_layers_rev = self.snapshot_layers_rev.wrapping_add(1);

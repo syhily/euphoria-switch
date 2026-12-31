@@ -109,13 +109,6 @@ impl Engine {
                 .map(|(surface, report)| (Arc::clone(surface), Arc::clone(report), false))
                 .ok_or_else(|| Failure::runtime("no cached render output"))?
         };
-        if let Some(state) = &self.state {
-            if rendered_now && self.renderer.as_wgpu().is_some() {
-                state.borrow().commit_baked(&report.failed_targets);
-            } else {
-                state.borrow().discard_baked();
-            }
-        }
         let render_ms = render_started.elapsed().as_secs_f64() * 1000.0;
         Ok((frame, tick_ms, surface, report, rendered_now, render_ms, drawable))
     }

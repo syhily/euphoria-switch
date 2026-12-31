@@ -153,8 +153,6 @@ impl GfxState {
         self.glyph_chains.remove(path);
         self.layer_tail.remove(path);
 
-        self.baked_images.borrow_mut().remove(path);
-
         let frame_start = self.frame_start_seq;
         if self.image_target_counts.contains_key(path) || self.image_source_counts.contains_key(path) {
             let previous_len = self.image_log.len();

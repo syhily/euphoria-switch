@@ -27,12 +27,11 @@ impl GfxState {
 
     pub(super) fn plan_snapshots<'a>(&'a self, parts: &mut FrameParts<'a>) {
         let pin_snap_tex = self.snapshot_texture_ids();
-        let baked_copies = self.baked_copies.borrow();
         let mut consumed_snapshots = rustc_hash::FxHashSet::default();
         for node in self.nodes.values() {
             if let TextureRef::Snapshot(id) = node.layer.texture {
                 parts.needed_snapshots.insert(id);
-                if self.screen_snapshots.contains_key(&id) && !baked_copies.contains(&id) {
+                if self.screen_snapshots.contains_key(&id) {
                     consumed_snapshots.insert(id);
                 }
             }
@@ -43,20 +42,6 @@ impl GfxState {
                 return None;
             }
 
-            let target = i.target.as_ref().unwrap_or(&i.source);
-
-            let node = self.nodes.get(target)?;
-
-            let baked = self
-                .baked_images
-                .borrow()
-                .get(target)
-                .is_some_and(|(texture, alpha, seq)| {
-                    *texture == node.layer.texture && *alpha == node.layer.alpha && i.seq <= *seq
-                });
-            if baked {
-                return None;
-            }
             match &i.source_texture {
                 Some(TextureRef::Snapshot(id)) => Some(*id),
                 _ => None,
@@ -81,7 +66,6 @@ impl GfxState {
             if let Some(TextureRef::Snapshot(id)) = &copy.source_texture
                 && (self.nodes.contains_key(&copy.dest) || parts.needed_snapshots.contains(&copy.id))
                 && self.screen_snapshots.contains_key(id)
-                && !baked_copies.contains(id)
             {
                 consumed_snapshots.insert(*id);
             }
@@ -158,9 +142,6 @@ impl GfxState {
                 continue;
             }
 
-            if dest_holds && self.baked_copies.borrow().contains(&c.id) {
-                continue;
-            }
             let source_live = match &c.source {
                 CopySource::Layer(id) | CopySource::Group(id) => self.nodes.contains_key(id),
 
@@ -168,9 +149,6 @@ impl GfxState {
             };
             if c.status == OpStatus::Executable && !source_live && c.source_texture.is_none() {
                 continue;
-            }
-            if c.status == OpStatus::Executable {
-                self.pending_copies.borrow_mut().insert(c.id, c.dest.clone());
             }
 
             match &c.source {
@@ -184,67 +162,25 @@ impl GfxState {
     }
 
     pub(super) fn plan_image_ops<'a>(&'a self, parts: &mut FrameParts<'a>) {
-        let baked_flags: Vec<bool> = {
-            let baked = self.baked_images.borrow();
-            self.image_log
-                .iter()
-                .map(|i| {
-                    let target = i.target.as_ref().unwrap_or(&i.source);
-
-                    match self.nodes.get(target) {
-                        Some(node) => baked.get(target).is_some_and(|(texture, alpha, seq)| {
-                            *texture == node.layer.texture && *alpha == node.layer.alpha && i.seq <= *seq
-                        }),
-                        None => {
-                            !parts.snapshot_layers.contains(target)
-                                && !parts.needed_sources.contains(target)
-                                && baked.get(target).is_some_and(|(_, _, seq)| i.seq <= *seq)
-                        }
-                    }
-                })
-                .collect()
-        };
-        let mut emit_flags: Vec<bool> = vec![false; self.image_log.len()];
-        for (idx, i) in self.image_log.iter().enumerate().rev() {
-            if baked_flags[idx] {
-                continue;
-            }
+        let mut emit_flags: Vec<bool> = Vec::with_capacity(self.image_log.len());
+        for i in self.image_log.iter().rev() {
             let target = i.target.as_ref().unwrap_or(&i.source);
             if self
                 .frame_old_copy_base(i)
                 .is_some_and(|id| !parts.needed_snapshots.contains(&id))
                 && !parts.snapshot_layers.contains(target)
             {
+                emit_flags.push(false);
                 continue;
             }
-
-            let target_live = parts.snapshot_layers.contains(target)
-                || parts.readers.contains(target)
-                || parts.needed_sources.contains(target);
             let replayable = self.nodes.contains_key(&i.source) || i.source_texture.is_some();
-
-            let base_ok = target_live || i.target_base.is_some() || (target == &i.source && i.source_texture.is_some());
-            if replayable && base_ok && (target_live || parts.needed_sources.contains(target)) {
-                emit_flags[idx] = true;
-                parts.needed_sources.insert(&i.source);
-                if let Some(source2) = &i.source2 {
-                    parts.needed_sources.insert(source2);
-                }
-            }
+            let live = self.nodes.contains_key(target) || parts.snapshot_layers.contains(target);
+            emit_flags.push(replayable && live);
         }
+        emit_flags.reverse();
         for (idx, i) in self.image_log.iter().enumerate() {
-            let target = i.target.as_ref().unwrap_or(&i.source);
-
-            if baked_flags[idx] {
-                continue;
-            }
             if emit_flags[idx] {
                 let op = i.clone();
-                if let Some(node) = self.nodes.get(target) {
-                    self.pending_baked
-                        .borrow_mut()
-                        .insert(target.clone(), (node.layer.texture.clone(), node.layer.alpha, op.seq));
-                }
                 parts.texture_ops.push((op.seq, Op::Image(op)));
             }
         }

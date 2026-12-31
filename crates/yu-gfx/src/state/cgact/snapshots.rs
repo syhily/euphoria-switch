@@ -31,7 +31,7 @@ impl GfxState {
     }
 
     pub(crate) fn snapshot_materializable(&self, id: CopyId, depth: u8) -> bool {
-        if self.frozen_pixels.contains_key(&id) || self.baked_copies.borrow().contains(&id) {
+        if self.frozen_pixels.contains_key(&id) {
             return true;
         }
         if self.screen_snapshots.contains_key(&id) {

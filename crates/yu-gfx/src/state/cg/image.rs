@@ -113,7 +113,6 @@ impl GfxState {
             }
             let released = self.prune_rebound_image_ops(path, true);
             self.prune_copy_log(|c| c.dest == *path || released.contains(&c.id));
-            self.baked_images.borrow_mut().remove(path);
 
             self.glyph_chains.remove(path);
 

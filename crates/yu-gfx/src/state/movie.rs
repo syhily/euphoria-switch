@@ -29,11 +29,7 @@ impl GfxState {
             return;
         }
 
-        let leaving_movie = self.movie_overlay.is_some() && overlay.is_none();
         self.movie_overlay = overlay;
-        if leaving_movie {
-            self.baked_copies.borrow_mut().clear();
-        }
         self.invalidate_frame();
     }
 

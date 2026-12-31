@@ -219,5 +219,17 @@ fn deferred_image_op_retries_after_target_creation() {
     assert_eq!(state.image_log[0].seq, 10);
     state.create_image(&target, TextureRef::SolidBlack1x1, None);
     state.on_event(&VmEvent::FrameStart { frame: 2 });
-    assert!(state.image_log.iter().all(|entry| entry.seq != 10));
+    assert_eq!(
+        state.image_log.len(),
+        1,
+        "an op whose source still has no pixels is not promoted"
+    );
+    assert_eq!(state.image_log[0].seq, 10);
+    assert!(
+        state.frame().passes.iter().any(|pass| pass
+            .ops
+            .iter()
+            .any(|op| matches!(op, yu_gfx::Op::Image(image) if image.seq == 10))),
+        "once the target exists the op replays at frame time"
+    );
 }

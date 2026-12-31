@@ -228,9 +228,6 @@ impl GfxState {
                 draw.target = renamed(&draw.target, a, b);
             }
         }
-        for owner in self.pending_copies.borrow_mut().values_mut() {
-            *owner = renamed(owner, a, b);
-        }
         swap_entries(&mut self.glyph_chains, a, b);
         swap_entries(&mut self.image_target_counts, a, b);
         swap_entries(&mut self.image_source_counts, a, b);
@@ -247,8 +244,6 @@ impl GfxState {
             self.pixel_history_lost.insert(a.clone());
         }
         swap_entries(&mut self.image_results, a, b);
-        swap_entries(&mut *self.baked_images.borrow_mut(), a, b);
-        swap_entries(&mut *self.pending_baked.borrow_mut(), a, b);
         self.surfaces.borrow_mut().swap(a, b);
     }
 }

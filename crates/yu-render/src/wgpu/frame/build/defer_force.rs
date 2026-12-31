@@ -16,7 +16,6 @@ use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::textures::TargetSet;
 
 pub(crate) fn sync_layers_and_force_materialize(
-    chain_index: &mut BTreeMap<LayerId, usize>,
     contents: &mut Contents,
     frame: &CompositorFrame,
     plan_layers: &[Rc<Layer>],
@@ -78,14 +77,6 @@ pub(crate) fn sync_layers_and_force_materialize(
         for (layer, seqs) in chain_seqs {
             let applied = surfaces.applied_len(&layer);
             if applied == 0 {
-                continue;
-            }
-            if let Some(&prefix) = frame.image_prefixes.get(&layer)
-                && seqs.first().is_some_and(|&seq| seq > prefix)
-                && let Some((len, content)) = surfaces.prepare_image_suffix(&layer, prefix)
-            {
-                contents.insert(layer.clone(), content);
-                chain_index.insert(layer, len);
                 continue;
             }
             let mut common = 0usize;
