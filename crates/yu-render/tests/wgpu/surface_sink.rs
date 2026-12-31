@@ -42,7 +42,23 @@ fn table() -> ParamTable {
                 command("CG", &["ID", "FILE", "Z"]),
                 command(
                     "CGACT",
-                    &["ID", "SET", "X", "Y", "X2", "Y2", "RECTPAINT2", "RECTPAINT3"],
+                    &[
+                        "ID",
+                        "ID2",
+                        "SET",
+                        "X",
+                        "Y",
+                        "X2",
+                        "Y2",
+                        "SX",
+                        "SY",
+                        "RECTPAINT2",
+                        "RECTPAINT3",
+                        "SIZE",
+                        "SIZE2",
+                        "MERGE",
+                        "MERGE2",
+                    ],
                 ),
             ],
             messages: Vec::new(),
@@ -66,7 +82,13 @@ fn scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<Rc<Texture>
         height: 4,
         rgba: pattern(),
     });
+    let upper = Rc::new(Texture {
+        width: 4,
+        height: 4,
+        rgba: (0..16).flat_map(|i| [255 - i * 7, i * 11, 255 - i * 13, 255]).collect(),
+    });
     assets.publish(Rc::from(&b"t.png"[..]), &texture);
+    assets.publish(Rc::from(&b"u.png"[..]), &upper);
     state.set_resident_assets(assets.clone());
     let arg = |cmd: &str, name: &str, v: Value| {
         ArgValue::new(
@@ -91,7 +113,21 @@ fn scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<Rc<Texture>
         script: None,
         pc: None,
     });
-    (Rc::new(std::cell::RefCell::new(state)), assets, vec![texture])
+    for (name, file) in [("U", "u.png"), ("V", "u.png")] {
+        state.on_event(&VmEvent::DomainCall {
+            frame: 1,
+            domain: Domain::Graphics,
+            name: "CG".into(),
+            args: vec![
+                arg("CG", "ID", Value::Str(name.as_bytes().to_vec())),
+                arg("CG", "FILE", Value::Str(file.as_bytes().to_vec())),
+                arg("CG", "Z", Value::Int(2)),
+            ],
+            script: None,
+            pc: None,
+        });
+    }
+    (Rc::new(std::cell::RefCell::new(state)), assets, vec![texture, upper])
 }
 
 fn paint(state: &Rc<std::cell::RefCell<GfxState>>) {
@@ -174,17 +210,19 @@ fn gpu_sink_paint_matches_the_cpu_kernel_and_present_adopts_the_texture() {
         crate::support::try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())).unwrap();
     cpu_renderer.textures_mut().set_resident_assets(cpu_assets);
     let cpu_frame = cpu_renderer.render_frame(&cpu_state.borrow().frame()).unwrap();
-    assert!(
-        cpu_renderer.render_phases().transfer.upload_bytes >= 64,
-        "the cpu path uploads the painted pixels"
+    let cpu_upload = cpu_renderer.render_phases().transfer.upload_bytes;
+    assert_eq!(
+        cpu_upload,
+        2 * 64,
+        "the cpu path uploads the painted pixels beside the shared plain asset"
     );
 
     renderer.textures_mut().set_resident_assets(gpu_assets);
     let gpu_frame = renderer.render_frame(&gpu_state.borrow().frame()).unwrap();
     assert_eq!(
-        renderer.render_phases().transfer.upload_bytes,
-        0,
-        "present adopted the gpu texture instead of uploading"
+        renderer.render_phases().transfer.upload_bytes + 64,
+        cpu_upload,
+        "present adopted the gpu texture instead of uploading it"
     );
     assert_eq!(
         gpu_frame.surface.rgba, cpu_frame.surface.rgba,
@@ -277,4 +315,216 @@ fn gpu_sink_alpha_paint_matches_the_cpu_kernel_and_its_alpha_flag() {
         Some((2, 1)),
         "the second paint reads the first gpu texture in place; only the final version reads back"
     );
+}
+
+#[test]
+fn gpu_sink_copies_a_gpu_painted_source_without_touching_the_cpu() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    let (cpu_state, cpu_assets, cpu_keep) = scene();
+    let (gpu_state, gpu_assets, gpu_keep) = scene();
+    assert!(yu_render::driver::FrameRenderer::install_surface_sink(
+        &mut renderer,
+        &gpu_state
+    ));
+    paint(&cpu_state);
+    paint(&gpu_state);
+    let (t, c) = (normalize(b"T", None, false).path, normalize(b"C", None, false).path);
+    for state in [&cpu_state, &gpu_state] {
+        state.borrow_mut().cgact_copy(
+            yu_gfx::CopyKind::Copy2,
+            &t,
+            &c,
+            yu_gfx::state::CopyOffsetPair {
+                x: Some(1.0),
+                y: Some(0.0),
+                x2: Some(3.0),
+                y2: Some(1.0),
+            },
+        );
+    }
+    let gpu_pixels = gpu_state.borrow().layer_surface(&c).unwrap().to_texture().rgba;
+    let cpu_pixels = cpu_state.borrow().layer_surface(&c).unwrap().to_texture().rgba;
+    assert_eq!(gpu_pixels, cpu_pixels, "the gpu crop equals the cpu copy kernel");
+    let mut expected = Vec::new();
+    for y in 0..=1 {
+        for x in 1..=3 {
+            let px = if (1..=2).contains(&x) && y == 1 {
+                [0, 0, 255, 255]
+            } else {
+                let i = (y * 4 + x) * 4;
+                pattern()[i..i + 4].try_into().unwrap()
+            };
+            expected.extend_from_slice(&px);
+        }
+    }
+    assert_eq!(gpu_pixels, expected);
+    assert_eq!(
+        renderer
+            .surface_sink_stats()
+            .map(|s| (s.executed, s.upload_bytes, s.readbacks)),
+        Some((2, 64, 1)),
+        "the copy reads the painted texture in place; one upload for the asset and one readback for the result"
+    );
+
+    let mut cpu_renderer =
+        crate::support::try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())).unwrap();
+    cpu_renderer.textures_mut().set_resident_assets(cpu_assets);
+    let cpu_frame = cpu_renderer.render_frame(&cpu_state.borrow().frame()).unwrap();
+    let cpu_upload = cpu_renderer.render_phases().transfer.upload_bytes;
+    renderer.textures_mut().set_resident_assets(gpu_assets);
+    let gpu_frame = renderer.render_frame(&gpu_state.borrow().frame()).unwrap();
+    assert_eq!(
+        renderer.render_phases().transfer.upload_bytes + 64,
+        cpu_upload,
+        "present adopts both gpu textures"
+    );
+    assert_eq!(gpu_frame.surface.rgba, cpu_frame.surface.rgba);
+    drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
+}
+
+fn scale(state: &Rc<std::cell::RefCell<GfxState>>, action: &str, sx: i64, sy: i64, region: Option<[i64; 4]>) {
+    let arg = |name: &str, v: Value| {
+        ArgValue::new(
+            table()
+                .params("CGACT")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == name)
+                .unwrap() as u8,
+            v,
+        )
+    };
+    let mut args = vec![
+        arg("ID", Value::Str(b"T".to_vec())),
+        arg(action, Value::Int(1)),
+        arg("SX", Value::Int(sx)),
+        arg("SY", Value::Int(sy)),
+    ];
+    if let Some([x, y, x2, y2]) = region {
+        args.extend([
+            arg("X", Value::Int(x)),
+            arg("Y", Value::Int(y)),
+            arg("X2", Value::Int(x2)),
+            arg("Y2", Value::Int(y2)),
+        ]);
+    }
+    state.borrow_mut().on_event(&VmEvent::DomainCall {
+        frame: 1,
+        domain: Domain::Graphics,
+        name: "CGACT".into(),
+        args,
+        script: None,
+        pc: None,
+    });
+}
+
+fn gpu_vs_cpu(renderer: &mut yu_render::wgpu::WgpuRenderer, action: &str, sx: i64, sy: i64, region: Option<[i64; 4]>) {
+    let (cpu_state, _cpu_assets, cpu_keep) = scene();
+    let (gpu_state, _gpu_assets, gpu_keep) = scene();
+    assert!(yu_render::driver::FrameRenderer::install_surface_sink(
+        renderer, &gpu_state
+    ));
+    paint(&cpu_state);
+    paint(&gpu_state);
+    scale(&cpu_state, action, sx, sy, region);
+    scale(&gpu_state, action, sx, sy, region);
+    let t = normalize(b"T", None, false).path;
+    let gpu_pixels = gpu_state.borrow().layer_surface(&t).unwrap().to_texture();
+    let cpu_pixels = cpu_state.borrow().layer_surface(&t).unwrap().to_texture();
+    assert_eq!(
+        (gpu_pixels.width, gpu_pixels.height),
+        (cpu_pixels.width, cpu_pixels.height),
+        "{action}"
+    );
+    assert_eq!(
+        gpu_pixels.rgba, cpu_pixels.rgba,
+        "{action} {sx}x{sy} {region:?} matches the cpu kernel"
+    );
+    assert_eq!(
+        gpu_state.borrow().layer_surface_size(&t),
+        cpu_state.borrow().layer_surface_size(&t),
+        "{action} display size"
+    );
+    drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
+}
+
+#[test]
+fn gpu_sink_scale_matches_the_cpu_kernel() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    gpu_vs_cpu(&mut renderer, "SIZE2", 8, 8, None);
+    gpu_vs_cpu(&mut renderer, "SIZE2", 3, 5, None);
+    gpu_vs_cpu(&mut renderer, "SIZE2", 6, 4, Some([1, 1, 3, 3]));
+    gpu_vs_cpu(&mut renderer, "SIZE", 8, 8, None);
+    gpu_vs_cpu(&mut renderer, "SIZE", 3, 5, None);
+    gpu_vs_cpu(&mut renderer, "SIZE", 6, 4, Some([0, 1, 2, 3]));
+}
+
+fn merge(state: &Rc<std::cell::RefCell<GfxState>>, action: &str, upper: &str, lower: &str, offset: Option<(i64, i64)>) {
+    let arg = |name: &str, v: Value| {
+        ArgValue::new(
+            table()
+                .params("CGACT")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == name)
+                .unwrap() as u8,
+            v,
+        )
+    };
+    let mut args = vec![
+        arg("ID", Value::Str(upper.as_bytes().to_vec())),
+        arg("ID2", Value::Str(lower.as_bytes().to_vec())),
+        arg(action, Value::Int(1)),
+    ];
+    if let Some((x, y)) = offset {
+        args.extend([arg("X", Value::Int(x)), arg("Y", Value::Int(y))]);
+    }
+    state.borrow_mut().on_event(&VmEvent::DomainCall {
+        frame: 1,
+        domain: Domain::Graphics,
+        name: "CGACT".into(),
+        args,
+        script: None,
+        pc: None,
+    });
+}
+
+#[test]
+fn gpu_sink_merge_matches_the_cpu_kernel() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    for (action, offset) in [
+        ("MERGE", None),
+        ("MERGE2", None),
+        ("MERGE", Some((1, 2))),
+        ("MERGE2", Some((-1, 1))),
+    ] {
+        let (cpu_state, _cpu_assets, cpu_keep) = scene();
+        let (gpu_state, _gpu_assets, gpu_keep) = scene();
+        assert!(yu_render::driver::FrameRenderer::install_surface_sink(
+            &mut renderer,
+            &gpu_state
+        ));
+        paint(&cpu_state);
+        paint(&gpu_state);
+        merge(&cpu_state, action, "T", "U", offset);
+        merge(&gpu_state, action, "T", "U", offset);
+        let u = normalize(b"U", None, false).path;
+        let gpu_pixels = gpu_state.borrow().layer_surface(&u).unwrap().to_texture();
+        let cpu_pixels = cpu_state.borrow().layer_surface(&u).unwrap().to_texture();
+        assert_eq!(
+            gpu_pixels.rgba, cpu_pixels.rgba,
+            "{action} {offset:?} matches the cpu kernel"
+        );
+        assert_eq!(
+            gpu_state.borrow().layer(&u).map(|l| l.alpha_aware),
+            cpu_state.borrow().layer(&u).map(|l| l.alpha_aware)
+        );
+        drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
+    }
 }

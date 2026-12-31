@@ -260,16 +260,20 @@ version 1):
   (default `false`; `WgpuRenderer` creates the sink from a clone of its `GpuContext` and installs it into the
   `GfxState`; `yu-engine` calls it right after the renderer is built) returns whether a GPU command sink is
   active. The sink owns its own `PipelineCache`, `TextureCache`, `LayerSurfaces` and `ReadbackCache` on the
-  shared device, keeps one command encoder per tick, and executes `Filter { RectPaint/RectPaint2/RectPaint3 }`
-  and region `Repaint` ops: the source surface is reused through its storage identity or uploaded once, the
-  result is a copy-on-write texture (base blit plus the paint quad through the renderer's
-  `encode_command_pass`), vertex data is appended per command within the tick, and a read point submits the
-  tick encoder before `ReadbackCache::read_now`. Any other op, a `Fill` source or a zero-size canvas answers
+  shared device, keeps one command encoder per tick, and executes these ops at command time: region
+  `Filter { RectPaint/RectPaint2/RectPaint3 }` and region `Repaint` (base blit plus the paint quad through the
+  renderer's `encode_command_pass`), `Copy` (clear plus region blit; `cgact_copy` asks the sink before
+  freezing), `Scale`/`ScaleHundredths` (`Program::Resample` with the frame path's per-pixel map tables, so the
+  no-region case now produces a real resampled texture instead of a sampled alias) and `Merge`/`Merge2`
+  (`Program::Merge` / `Program::Composite` mode 0 with the CPU blend's layer alphas and offset). Source
+  surfaces are reused through their storage identity or uploaded once, vertex data is appended per command
+  within the tick, and a read point submits the tick encoder before `ReadbackCache::read_now`. Any other op
+  (filters, `Size4`, `Rotation`, `Resize`, text, glyph blits), a `Fill` source or a zero-size canvas answers
   `Cpu`. `WgpuRenderer` drains the sink's produced textures at frame start and registers them with
   `TextureCache::insert_frozen_gpu`, so `prepare_frozen` reuses the GPU texture (`cached_frozen`) instead of
   reading back and uploading. `WgpuRenderer::surface_sink_stats()` reports `executed`, `flushes`, `readbacks`,
   `upload_bytes` and `readback_bytes`; `yu-render/tests/wgpu/surface_sink.rs` pins GPU/CPU pixel and
-  `alpha_aware` parity and zero-upload adoption.
+  `alpha_aware` parity for every executed op and zero-upload adoption.
 - `yu_host::create_engine(data_root, save_root)` and
   `yu_host::create_engine_configured(data_root, save_root, local_time, &EngineFactoryConfig)` build a
   `Project` engine backed by `WgpuRenderer` (`EngineFactoryConfig::gpu_context` required when `wgpu-backend`

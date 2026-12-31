@@ -16,6 +16,8 @@ use crate::state::GfxState;
 use crate::state::SnapshotMeta;
 use crate::state::cg::snapshot_region_display;
 use crate::state::resident::copy_op;
+use crate::surface::session::SurfaceInput;
+use crate::surface::session::SurfaceOutcome;
 
 #[derive(Clone, Debug)]
 pub struct CopyOffsetPair {
@@ -126,6 +128,7 @@ impl GfxState {
         } else {
             None
         };
+        let mut copy_command = None;
         let frozen = if texture_copy {
             None
         } else if source_missing {
@@ -138,7 +141,17 @@ impl GfxState {
                 .or_else(|| self.freeze_cold_copy_input(source))
                 .and_then(|surface| {
                     let (display, _) = snapshot_region_display(surface.size(), region)?;
-                    Some(surface.copy_region(region, display))
+                    let command = self.surface_command(
+                        dest,
+                        crate::surface::command::SurfaceOp::Copy { region, display },
+                        Some(source),
+                    );
+                    copy_command = Some(command.clone());
+                    let inputs = [SurfaceInput::Surface(Rc::new(surface.clone()))];
+                    match self.execute_surface(&command, &inputs) {
+                        SurfaceOutcome::Gpu(gpu) => Some((*gpu.surface).clone()),
+                        SurfaceOutcome::Cpu => Some(surface.copy_region(region, display)),
+                    }
                 })
         };
         if !self.nodes.contains_key(dest) && !self.create_cgact_target(dest, TextureRef::None, None) {
@@ -162,7 +175,8 @@ impl GfxState {
             if let Some(surface) = frozen {
                 self.glyph_chains.remove(dest);
                 self.prune_rebound_image_ops(dest, false);
-                let command = self.surface_command(dest, copy_op(region, surface.size()), Some(source));
+                let command = copy_command
+                    .unwrap_or_else(|| self.surface_command(dest, copy_op(region, surface.size()), Some(source)));
                 self.publish_surface(command, copy_id, Rc::new(surface.clone()));
                 self.frozen_pixels.insert(
                     copy_id,
