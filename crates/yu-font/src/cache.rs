@@ -27,7 +27,8 @@ pub struct GlyphKey {
     pub shadow_color: Rgb,
     pub shadow_blur: u8,
     pub shadow_outline: bool,
-    pub rotation_octant: u8,
+    pub rotation: Rotation,
+    pub vertical: bool,
     pub color: Rgb,
     pub color2: Rgb,
     pub gradation_octant: u8,
@@ -54,10 +55,8 @@ impl GlyphKey {
             shadow_color: shadow.map_or(Rgb::BLACK, |s| s.color),
             shadow_blur: shadow.map_or(0, |s| s.blur),
             shadow_outline: shadow.is_some_and(|s| s.include_outline),
-            rotation_octant: match style.rotation {
-                Rotation::None => 0,
-                Rotation::Octant(n) => n,
-            },
+            rotation: style.rotation,
+            vertical: style.vertical,
             color: style.color,
             color2: style.color2,
             gradation_octant: match style.gradation {

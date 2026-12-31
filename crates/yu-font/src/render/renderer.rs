@@ -18,6 +18,7 @@ use crate::StylePolicy;
 use crate::TextStyle;
 use crate::code;
 use crate::image::GlyphImage;
+use crate::render::CellRect;
 use crate::render::FALLBACK_MEMO_CAP;
 use crate::render::compose::compose_glyph;
 use crate::sheet::GlyphSheet;
@@ -26,6 +27,7 @@ use crate::sheet::sheet_bitmap;
 use crate::sheet::sheet_eligible;
 use crate::store::Claim;
 use crate::store::GlyphStore;
+use crate::vertical_form::vertical_form;
 
 type ShapeKey = (FaceId, char, u16, u16, bool, i16, crate::style::AaMode);
 
@@ -161,7 +163,8 @@ impl FontRenderer {
         if !mask_eligible(style) {
             return Ok(None);
         }
-        Ok(Some((self.rasterize_base(ch, style)?, style.color)))
+        let (ch, style) = self.resolve_vertical(ch, *style);
+        Ok(Some((self.rasterize_base(ch, &style)?, style.color)))
     }
 
     #[must_use]
@@ -215,10 +218,13 @@ impl FontRenderer {
     }
 
     pub fn render_glyph(&mut self, ch: char, style: &TextStyle, policy: StylePolicy) -> Result<Arc<GlyphImage>, Diag> {
+        let (ch, style) = self.resolve_vertical(ch, *style);
+        let style = &style;
         style.validate(policy)?;
+        let cell = self.cell_rect(style);
         if style.gradation_scope == GradationScope::WholeRun {
             let base = self.rasterize_base(ch, style)?;
-            return Ok(Arc::new(compose_glyph(&base, style, None)));
+            return Ok(Arc::new(compose_glyph(&base, style, None, cell)));
         }
         let key = GlyphKey::from_style(ch, style);
         if let Some(hit) = self.cache.get(&key) {
@@ -252,8 +258,39 @@ impl FontRenderer {
     }
 
     fn render_owned(&mut self, ch: char, style: &TextStyle) -> Result<Arc<GlyphImage>, Diag> {
+        let cell = self.cell_rect(style);
         let base = self.rasterize_base(ch, style)?;
-        Ok(Arc::new(compose_glyph(&base, style, None)))
+        Ok(Arc::new(compose_glyph(&base, style, None, cell)))
+    }
+
+    fn cell_rect(&self, style: &TextStyle) -> CellRect {
+        let ascent = if style.rotation == Rotation::QuarterClockwise {
+            self.source
+                .ascent_px(style.face, style.sy)
+                .map_or(0, |a| a.round() as i32)
+        } else {
+            0
+        };
+        CellRect {
+            x: 0,
+            y: -ascent,
+            width: i32::from(style.sx),
+            height: i32::from(style.sy),
+        }
+    }
+
+    fn resolve_vertical(&self, ch: char, mut style: TextStyle) -> (char, TextStyle) {
+        if !style.vertical {
+            return (ch, style);
+        }
+        let Some(form) = vertical_form(ch) else {
+            return (ch, style);
+        };
+        if !self.source.face_has_char(style.face, form) {
+            return (ch, style);
+        }
+        style.rotation = Rotation::None;
+        (form, style)
     }
 
     pub(super) fn rasterize_base(&mut self, ch: char, style: &TextStyle) -> Result<Arc<GlyphBitmap>, Diag> {

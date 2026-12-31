@@ -9,6 +9,7 @@ pub mod sheet;
 pub mod source;
 mod store;
 pub mod style;
+pub mod vertical_form;
 
 pub use cache::CacheLimits;
 pub use cache::GlyphCache;
@@ -56,3 +57,4 @@ pub use style::Shadow;
 pub use style::StylePolicy;
 pub use style::Support;
 pub use style::TextStyle;
+pub use vertical_form::vertical_form;

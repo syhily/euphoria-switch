@@ -444,6 +444,6 @@ fn glyph_masks_are_offered_only_for_plain_tints() {
     gradient.color2 = yu_font::Rgb::BLACK;
     assert!(renderer.render_glyph_mask('地', &gradient).unwrap().is_none());
     let mut rotated = plain;
-    rotated.rotation = yu_font::style::Rotation::Octant(1);
+    rotated.rotation = yu_font::style::Rotation::QuarterClockwise;
     assert!(renderer.render_glyph_mask('地', &rotated).unwrap().is_none());
 }

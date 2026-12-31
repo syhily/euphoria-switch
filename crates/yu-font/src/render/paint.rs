@@ -1,7 +1,6 @@
 use crate::TextStyle;
 use crate::color::Rgb;
 use crate::color::Rgba;
-use crate::image::GlyphImage;
 use crate::render::gradation_t;
 
 pub(super) struct Blit<'a> {
@@ -133,47 +132,4 @@ pub(super) fn paint_gradient(
             rgba[di..di + 4].copy_from_slice(&o.to_array());
         }
     }
-}
-
-pub(super) fn sample_bilinear(img: &GlyphImage, x: f32, y: f32) -> Option<(Rgba, f32)> {
-    let fx = x - img.left as f32;
-    let fy = y - img.top as f32;
-    if fx < 0.0 || fy < 0.0 || fx >= img.width as f32 || fy >= img.height as f32 {
-        return None;
-    }
-    let x0 = fx.floor() as i32;
-    let y0 = fy.floor() as i32;
-    let tx = fx - x0 as f32;
-    let ty = fy - y0 as f32;
-    let mut acc = [0f32; 4];
-    let mut wsum = 0f32;
-    for (ox, oy, w) in [
-        (0, 0, (1.0 - tx) * (1.0 - ty)),
-        (1, 0, tx * (1.0 - ty)),
-        (0, 1, (1.0 - tx) * ty),
-        (1, 1, tx * ty),
-    ] {
-        let px = x0 + ox;
-        let py = y0 + oy;
-        if px < 0 || py < 0 || px >= img.width as i32 || py >= img.height as i32 {
-            continue;
-        }
-        let i = ((py as u32 * img.width + px as u32) * 4) as usize;
-        let a = img.rgba[i + 3] as f32 / 255.0;
-
-        acc[0] += img.rgba[i] as f32 * a * w;
-        acc[1] += img.rgba[i + 1] as f32 * a * w;
-        acc[2] += img.rgba[i + 2] as f32 * a * w;
-        acc[3] += a * w;
-        wsum += w;
-    }
-    if wsum <= 0.0 || acc[3] <= 0.0 {
-        return Some((Rgba::TRANSPARENT, wsum));
-    }
-    let a = acc[3] / wsum;
-    let un = |v: f32| (v / wsum / a).round().clamp(0.0, 255.0) as u8;
-    Some((
-        Rgba::new(un(acc[0]), un(acc[1]), un(acc[2]), (a * 255.0).round() as u8),
-        wsum,
-    ))
 }

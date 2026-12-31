@@ -31,6 +31,7 @@ pub struct TextStyle {
     pub gradation_scope: GradationScope,
     pub draw_mode: DrawMode,
     pub rotation: Rotation,
+    pub vertical: bool,
     pub outline: Option<Outline>,
     pub shadow: Option<Shadow>,
     pub kerning: Kerning,
@@ -52,6 +53,7 @@ impl TextStyle {
             gradation_scope: GradationScope::PerGlyph,
             draw_mode: DrawMode::Replace,
             rotation: Rotation::None,
+            vertical: false,
             outline: None,
             shadow: None,
             kerning: Kerning::None,
@@ -113,12 +115,6 @@ impl TextStyle {
         }
         if self.shadow.is_some() {
             out.push(unverified("shadow", "FONT has no shadow parameter in 474"));
-        }
-        if self.rotation != Rotation::None {
-            out.push(unverified(
-                "ROTATION",
-                "parameter exists but no 474 text rendering use was observed",
-            ));
         }
         let visible_gradient = self.gradation != Gradation::None && self.color != self.color2;
         if visible_gradient {

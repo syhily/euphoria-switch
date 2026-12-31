@@ -109,24 +109,15 @@ pub enum DrawMode {
 pub enum Rotation {
     #[default]
     None,
-    Octant(u8),
+    QuarterClockwise,
 }
 
 impl Rotation {
     #[must_use]
     pub fn from_script(value: i64) -> Option<Self> {
         match value {
-            0 => Some(Self::None),
-            1..=8 => Some(Self::Octant(value as u8)),
+            0..=8 => Some(if value == 1 { Self::QuarterClockwise } else { Self::None }),
             _ => None,
-        }
-    }
-
-    #[must_use]
-    pub fn degrees(self) -> f32 {
-        match self {
-            Self::None => 0.0,
-            Self::Octant(n) => f32::from(n) * 45.0,
         }
     }
 }

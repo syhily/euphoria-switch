@@ -1,14 +1,21 @@
 use crate::GlyphBitmap;
 use crate::TextStyle;
 use crate::image::GlyphImage;
+use crate::render::CellRect;
 use crate::render::paint::Blit;
 use crate::render::paint::dilate;
 use crate::render::paint::paint_gradient;
 use crate::render::paint::paint_solid;
-use crate::render::rotate_image;
+use crate::render::rotate_quarter;
+use crate::style::Rotation;
 
 #[must_use]
-pub(crate) fn compose_glyph(base: &GlyphBitmap, style: &TextStyle, gradient_range: Option<(f32, f32)>) -> GlyphImage {
+pub(crate) fn compose_glyph(
+    base: &GlyphBitmap,
+    style: &TextStyle,
+    gradient_range: Option<(f32, f32)>,
+    cell: CellRect,
+) -> GlyphImage {
     if base.is_empty() {
         return GlyphImage::empty(base.advance);
     }
@@ -142,8 +149,8 @@ pub(crate) fn compose_glyph(base: &GlyphBitmap, style: &TextStyle, gradient_rang
         advance: base.advance,
         rgba,
     };
-    if let crate::style::Rotation::Octant(n) = style.rotation {
-        image = rotate_image(&image, f32::from(n) * 45.0);
+    if style.rotation == Rotation::QuarterClockwise {
+        image = rotate_quarter(&image, cell);
     }
     image
 }

@@ -46,7 +46,8 @@ fn key(ch: char) -> GlyphKey {
         shadow_color: Rgb::BLACK,
         shadow_blur: 0,
         shadow_outline: false,
-        rotation_octant: 0,
+        rotation: Rotation::None,
+        vertical: false,
         color: Rgb::WHITE,
         color2: Rgb::WHITE,
         gradation_octant: 1,
@@ -72,7 +73,7 @@ fn font_changes_and_character_edits_never_reuse_a_glyph() {
         ("color2", Box::new(|s| s.color2 = Rgb::new(1, 2, 3))),
         ("gradation", Box::new(|s| s.gradation = Gradation::None)),
         ("draw mode", Box::new(|s| s.draw_mode = DrawMode::Blend)),
-        ("rotation", Box::new(|s| s.rotation = Rotation::Octant(1))),
+        ("rotation", Box::new(|s| s.rotation = Rotation::QuarterClockwise)),
         ("outline", Box::new(|s| s.outline = Some(Outline::new(1, Rgb::BLACK)))),
         (
             "shadow",
