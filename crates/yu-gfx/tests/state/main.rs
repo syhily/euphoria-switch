@@ -38,4 +38,5 @@ mod surface_store;
 mod swap_bindings;
 mod transition_skip;
 mod unsized_set;
+mod vertical_text;
 mod window;

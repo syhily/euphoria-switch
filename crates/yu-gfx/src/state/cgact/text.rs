@@ -1,3 +1,7 @@
+mod vertical;
+
+use vertical::vertical_nudge;
+
 use crate::error;
 use crate::layer::EngineValue;
 use crate::layer::LayerId;
@@ -50,13 +54,23 @@ impl GfxState {
 
         let set = set.as_ref().and_then(EngineValue::as_int).unwrap_or(0);
 
+        let mut style = self.style.clone();
+        let mut x = x.map_or(0, |v| v.round() as i64);
+        let mut y = y.map_or(0, |v| v.round() as i64);
+        if self.vertical_text {
+            style.vertical = true;
+            if let Some(nudge) = vertical_nudge(&bytes) {
+                x += style.size_x * nudge.dx / 100;
+                y += style.size_y * nudge.dy / 100;
+            }
+        }
+
         let draw = TextDraw {
             target: target.clone(),
             bytes,
-
-            x: x.map_or(0, |v| v.round() as i64),
-            y: y.map_or(0, |v| v.round() as i64),
-            style: self.style.clone(),
+            x,
+            y,
+            style,
             set,
             bno,
             image: None,

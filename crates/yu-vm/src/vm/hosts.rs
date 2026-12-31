@@ -3,6 +3,7 @@ use crate::vm::Vm;
 impl Vm {
     pub fn set_graphics_host(&mut self, host: Box<dyn yu_model::event::GraphicsHost>) {
         self.graphics_host = Some(host);
+        self.vertical_text_active = None;
     }
 
     pub fn set_movie_host(&mut self, host: Box<dyn yu_model::event::MovieHost>) {

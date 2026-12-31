@@ -97,6 +97,13 @@ impl Vm {
                 .get_bytes(name)
                 .map(|l| (u32::from(l.script_id), l.pc))
         });
+        let vertical_output_site = crate::vm::vertical_text::resolve_vertical_output_site(|name| {
+            tables
+                .boot
+                .labels
+                .get_bytes(name)
+                .map(|l| (u32::from(l.script_id), l.pc))
+        });
         let sys_count = tables.boot.sysvars.len() as u16;
         let screen = (tables.boot.config.width, tables.boot.config.height);
         let binding = InputBinding::from_sysvars(&tables.boot.sysvars);
@@ -177,6 +184,8 @@ impl Vm {
             screen_state: crate::screen_state::ScreenState::default(),
             screen_label_map,
             last_screen_site: None,
+            vertical_output_site,
+            vertical_text_active: None,
             background_exec: true,
             screensaver_allowed: true,
             window_exec_max: 0,

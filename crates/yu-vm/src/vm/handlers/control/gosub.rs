@@ -69,6 +69,7 @@ impl Vm {
         let mut frame = st.alloc_frame(st.script_id, st.pc, st.base_a);
         frame.if_depth = st.if_stack.len();
         frame.loop_depth = st.loops.len();
+        frame.vertical_text = self.enters_vertical_output(target.script_id, target.pc);
         st.frames.push(frame);
         let result = self.jump_to(&mut st, target.script_id, target.pc, base_a);
         self.note_screen_site(st.script_id, st.pc);
@@ -127,6 +128,7 @@ impl Vm {
 
         frame.if_depth = st.if_stack.len();
         frame.loop_depth = st.loops.len();
+        frame.vertical_text = self.enters_vertical_output(label.script_id, label.pc);
         st.frames.push(frame);
 
         let base_a = st.base_a;

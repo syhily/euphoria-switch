@@ -103,6 +103,7 @@ impl Vm {
                 }
                 frame.if_depth = st.if_stack.len();
                 frame.loop_depth = st.loops.len();
+                frame.vertical_text = self.enters_vertical_output(plan.target.script_id, plan.target.pc);
                 st.frames.push(frame);
                 let base_a = st.base_a;
                 self.fast_jump(st, plan.target.script_id, plan.target.pc, base_a)?;

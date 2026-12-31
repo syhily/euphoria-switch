@@ -165,6 +165,7 @@ impl Vm {
                     if domain == Domain::Graphics && cmd.name == "CG" {
                         self.note_cg_asset_size(cmd, &scratch);
                     }
+                    self.sync_vertical_text(st);
                     self.emit_domain_slice(domain, &cmd.name, &scratch);
                     scratch.clear();
                     self.domain_args_scratch = scratch;
@@ -175,6 +176,7 @@ impl Vm {
                 if domain == Domain::Graphics && cmd.name == "CG" {
                     self.note_cg_asset_size(cmd, &args);
                 }
+                self.sync_vertical_text(st);
                 self.emit_domain_borrowed(domain, &cmd.name, args);
 
                 let handled = (self.graphics_host.is_some() && matches!(domain, Domain::Graphics | Domain::Window))

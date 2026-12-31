@@ -61,6 +61,7 @@ impl ExecState {
             frame.base_a = base_a;
             frame.if_depth = 0;
             frame.loop_depth = 0;
+            frame.vertical_text = false;
             frame
         } else {
             Box::new(GosubFrame::new(return_script, return_pc, base_a))

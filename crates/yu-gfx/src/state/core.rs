@@ -65,6 +65,7 @@ pub struct GfxState {
     pub style: TextStyle,
     pub(super) style_slots: [TextStyle; 8],
     pub(super) style_slot: usize,
+    pub(super) vertical_text: bool,
     pub(super) text_pending: Option<TextPending>,
     pub(super) current_text: LayerId,
     pub(super) text_surface: TextSurface,

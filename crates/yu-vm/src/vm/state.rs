@@ -86,6 +86,8 @@ pub struct Vm {
     pub(crate) screen_state: crate::screen_state::ScreenState,
     pub(crate) screen_label_map: std::collections::BTreeMap<(u32, u32), crate::screen_state::ScreenTransition>,
     pub(crate) last_screen_site: Option<(u32, u32)>,
+    pub(crate) vertical_output_site: Option<(u32, u32)>,
+    pub(crate) vertical_text_active: Option<bool>,
     pub(super) background_exec: bool,
     pub(super) screensaver_allowed: bool,
     pub(super) window_exec_max: i64,

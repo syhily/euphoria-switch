@@ -15,6 +15,10 @@ impl GfxState {
         self.font_families = families;
     }
 
+    pub fn set_vertical_text(&mut self, active: bool) {
+        self.vertical_text = active;
+    }
+
     pub fn set_font_selection_meta(&mut self, default_name: Option<Vec<u8>>, engine_families: Vec<Vec<u8>>) {
         self.font_default_name = default_name;
         self.font_engine_families = engine_families;

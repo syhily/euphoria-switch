@@ -14,6 +14,7 @@ mod table_set;
 mod task_executor;
 mod tasks;
 mod vars;
+mod vertical_text;
 
 pub use config::BootConfig;
 pub use config::HostLocalTime;

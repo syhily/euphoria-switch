@@ -13,6 +13,7 @@ mod scalar_forwarding;
 mod screen_and_host_call;
 mod shift_block;
 mod support;
+mod vertical_text;
 
 #[cfg(yu_aot)]
 pub(crate) use support::scalar;

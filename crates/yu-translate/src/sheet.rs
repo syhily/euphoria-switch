@@ -7,6 +7,7 @@ use yu_font::GlyphSheetBuilder;
 use yu_font::SheetBytes;
 use yu_font::SheetStyle;
 use yu_font::source::FontSource;
+use yu_font::vertical_form;
 use yu_format::key::SCRIPT_KEY;
 use yu_format::script::yscm::CommandTable;
 use yu_format::script::ysvr::VarDecls;
@@ -143,6 +144,8 @@ pub fn collect_corpus(
     if let Some(dir) = subtitles_dir {
         collect_subtitle_chars(dir, &mut chars)?;
     }
+    let vertical: Vec<char> = chars.iter().filter_map(|&ch| vertical_form(ch)).collect();
+    chars.extend(vertical);
     let script_styles = collect_font_styles(source.as_ref()).map_err(|d| d.to_string())?;
     Ok(Corpus { chars, script_styles })
 }

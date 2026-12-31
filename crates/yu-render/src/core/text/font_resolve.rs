@@ -186,6 +186,7 @@ impl TextComposer {
         s.color2 = Rgb::from_rgb_u32(style.color2.unwrap_or(style.color) & 0x00ff_ffff);
         s.gradation = Gradation::from_script(style.gradation).unwrap_or(Gradation::Direction { octant: 1 });
         s.rotation = Rotation::from_script(style.rotation).unwrap_or(Rotation::None);
+        s.vertical = style.vertical;
         s.draw_mode = if style.draw_mode != 0 {
             DrawMode::Blend
         } else {

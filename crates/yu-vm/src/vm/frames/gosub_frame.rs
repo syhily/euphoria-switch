@@ -13,6 +13,7 @@ pub struct GosubFrame {
     pub(crate) ret_mask: u16,
     pub if_depth: usize,
     pub loop_depth: usize,
+    pub vertical_text: bool,
 }
 
 impl GosubFrame {

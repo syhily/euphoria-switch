@@ -328,8 +328,11 @@ impl Vm {
                 script: Some(script_id),
                 pc: Some(pc),
             };
-            if let Some(host) = self.graphics_host.as_mut() {
-                host.apply_cgact_prebound(&call);
+            if valid {
+                self.sync_vertical_text(st);
+                if let Some(host) = self.graphics_host.as_mut() {
+                    host.apply_cgact_prebound(&call);
+                }
             }
         }
         self.domain_args_small = args;

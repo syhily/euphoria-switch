@@ -103,6 +103,8 @@ pub trait GraphicsHost {
 
     fn note_asset_size(&mut self, _key: &[u8], _width: u32, _height: u32) {}
 
+    fn set_vertical_text(&mut self, _active: bool) {}
+
     fn note_movie(&mut self, _key: &[u8], _info: MovieInfo) {}
 
     fn set_pointer(&mut self, _x: i64, _y: i64) {}

@@ -65,6 +65,23 @@ selects slot via `BNO` and installed GDI face via `NO`/`NAME` (`0x403670`/`0x403
 style fields. Character mapping is OS CP932 font mapping — **no pre-baked bitmap atlas exists**. Port's
 proportional/bitmap font stack and any port-side cache are port-owned contracts with their own metrics.
 
+**`FONT ROTATION` is a per-glyph switch, not an angle** `[S]` (game build, Capstone): the handler clamps
+kw 7 `ROTATION` to `0..8` (`0x43d8a8`–`0x43d8b4`) and stores it as a byte at `[slot + 0x5b45e8]` (SDK
+`0x5b35e8`). The font-object builder (`0x43e4f5`) writes only `lfHeight`, `lfWidth = 0`, `lfWeight`
+(`0x190`/`0x2bc`) and `lfFaceName` into the slot `LOGFONTA` (`[slot*4 + 0x7e4738]`); `lfEscapement` and
+`lfOrientation` are never written, so GDI itself never rotates a glyph. The sole consumer is the
+`CGACT[TEXT]` per-character loop (`0x4283fd`), which passes the slot byte to `0x405604`; there
+`cmp rotation, 1 / je 0x405b8a` (`0x405641`): value `1` routes every pass (fill `0x40605b`, outline
+`0x405cdd`, fixed outline `0x405ba3`) through blitter `0x4060d0` instead of the ordinary blitter
+`0x407c3c`, while `0` and `2..8` take the ordinary path. `0x4060d0` resamples the `size×size` DIB with four
+row-direction taps and the x87 constants `0.0/1.0/0.5/2.0` (`0x5722b0`–`0x5722c8`, never written); whether
+its loop order transposes the cell was not established statically, so the exact official placement of a
+`ROTATION=1` glyph is an open `[U]` item. The corpus only reaches this path from the game's vertical-text
+routine `es.TX.OUTPUT.ONE.W`, which sets `ROTATION=1` for its hard-coded punctuation list `[C]`. Port:
+`yu_font::style::Rotation::from_script` maps `1` to `QuarterClockwise` and `0`, `2..8` to `None`; for the
+localization a `vertical` text style substitutes the font's Unicode vertical presentation forms
+(U+FE10–U+FE48) for every mark that has one and only falls back to the quarter turn otherwise.
+
 `font_slot_vectors.json` (`run_font_slots.py`, **9/9 cases identical on game** in `font_slot_vectors_game_diff.json`):
 
 - `FONT[BNO=n COLOR COLOR2]` (corpus set) returns `0` with no GDI call.

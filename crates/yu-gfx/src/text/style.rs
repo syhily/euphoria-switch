@@ -13,6 +13,7 @@ pub struct TextStyle {
     pub draw_mode: i64,
     pub gradation: i64,
     pub rotation: i64,
+    pub vertical: bool,
 }
 
 impl Default for TextStyle {
@@ -29,6 +30,7 @@ impl Default for TextStyle {
             draw_mode: 0,
             gradation: 1,
             rotation: 0,
+            vertical: false,
         }
     }
 }

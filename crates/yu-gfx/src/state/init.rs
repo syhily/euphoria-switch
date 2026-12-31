@@ -78,6 +78,7 @@ impl GfxState {
             style: TextStyle::default(),
             style_slots: std::array::from_fn(|_| TextStyle::default()),
             style_slot: 0,
+            vertical_text: false,
             text_pending: None,
             current_text: LayerId::new(Vec::new()),
             text_surface: TextSurface::default(),

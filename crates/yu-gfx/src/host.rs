@@ -98,6 +98,10 @@ impl GraphicsHost for GfxHost {
             .set_asset_size(key, crate::layer::SizeU32 { width, height });
     }
 
+    fn set_vertical_text(&mut self, active: bool) {
+        self.state.borrow_mut().set_vertical_text(active);
+    }
+
     fn note_movie(&mut self, key: &[u8], info: yu_model::event::MovieInfo) {
         self.state.borrow_mut().set_movie_meta(key, info);
     }
