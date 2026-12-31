@@ -104,6 +104,11 @@ fn table() -> ParamTable {
                         "SWAP2",
                         "TEXT",
                         "SETSTR",
+                        "SET2",
+                        "ID3",
+                        "ID4",
+                        "TRANSITION",
+                        "TRANSITION2",
                     ],
                 ),
                 command("CGEND", &["ID"]),
@@ -1067,5 +1072,130 @@ fn load_installs_the_image_as_a_version_in_a_new_epoch() {
             .map(|v| v.key.epoch),
         Some(1),
         "LOAD always establishes a new epoch, also for a layer it just created"
+    );
+}
+
+fn transition(scene: &mut Scene, args: Vec<(&str, Value)>) {
+    let mut values = vec![scene.arg("CGACT", "ID", Value::Str(b"T".to_vec()))];
+    values.extend(args.iter().map(|(name, value)| scene.arg("CGACT", name, value.clone())));
+    scene.call("CGACT", values);
+}
+
+#[test]
+fn transitions_produce_the_target_version_at_command_time() {
+    let mut scene = Scene::new();
+    for (name, file, rgba) in [
+        ("T", &b"t.png"[..], [0u8, 0, 0, 0]),
+        ("U", &b"u.png"[..], [10, 20, 30, 200]),
+        ("V", &b"v.png"[..], [0, 0, 255, 128]),
+        ("W", &b"w.png"[..], [60, 90, 120, 255]),
+    ] {
+        scene.cg(name, String::from_utf8_lossy(file).as_ref(), 10);
+        scene.publish_sized(file, &rgba.repeat(16), 4, 4);
+    }
+    scene.paint("T", PAINT_SET);
+    let w = layer_id("W");
+    let surface = |name: &str| scene.state.layer_surface(&layer_id(name)).unwrap().to_texture();
+    let (t, u, v) = (surface("T"), surface("U"), surface("V"));
+
+    transition(
+        &mut scene,
+        vec![
+            ("ID2", Value::Str(b"U".to_vec())),
+            ("ID3", Value::Str(b"W".to_vec())),
+            ("TRANSITION", Value::Int(1)),
+            ("SET", Value::Int(128)),
+        ],
+    );
+    let blended = yu_gfx::surface::transition::blend_transition_images(&t, &u, 128, Some((4, 4)));
+    assert_eq!(scene.version_pixels("W").as_deref(), Some(blended.rgba.as_slice()));
+    assert_eq!(
+        scene.state.surface_version(&w).map(|version| version.kind),
+        Some(SurfaceCommandKind::Transition)
+    );
+
+    transition(
+        &mut scene,
+        vec![
+            ("ID2", Value::Str(b"U".to_vec())),
+            ("ID3", Value::Str(b"W".to_vec())),
+            ("TRANSITION", Value::Int(1)),
+            ("SET", Value::Int(200)),
+            ("X", Value::Int(1)),
+            ("Y", Value::Int(1)),
+        ],
+    );
+    let anchored = yu_gfx::surface::transition::transition_into(blended, &t, &u, 1, 1, 200);
+    assert_eq!(scene.version_pixels("W").as_deref(), Some(anchored.rgba.as_slice()));
+
+    transition(
+        &mut scene,
+        vec![
+            ("ID2", Value::Str(b"U".to_vec())),
+            ("ID3", Value::Str(b"V".to_vec())),
+            ("ID4", Value::Str(b"W".to_vec())),
+            ("TRANSITION2", Value::Int(1)),
+            ("SET", Value::Int(100)),
+            ("SET2", Value::Int(50)),
+        ],
+    );
+    let masked = yu_gfx::surface::transition::transition2_into(
+        anchored,
+        &t,
+        &u,
+        &v,
+        yu_gfx::surface::transition::Transition2Params {
+            dx: 0,
+            dy: 0,
+            set: 100,
+            set2: 50,
+        },
+    );
+    assert_eq!(scene.version_pixels("W").as_deref(), Some(masked.rgba.as_slice()));
+    assert!(scene.state.images().is_empty(), "no transition stays on the replay log");
+    assert_eq!(
+        scene
+            .state
+            .surface_commands()
+            .iter()
+            .map(|command| command.op.kind())
+            .collect::<Vec<_>>(),
+        vec![
+            SurfaceCommandKind::Paint,
+            SurfaceCommandKind::Transition,
+            SurfaceCommandKind::Transition,
+            SurfaceCommandKind::Transition
+        ]
+    );
+
+    scene.state.push_text_draw(
+        &layer_id("T"),
+        TextDraw {
+            target: layer_id("T"),
+            bytes: vec![b'A'],
+            x: 0,
+            y: 0,
+            style: yu_gfx::text::TextStyle::default(),
+            set: 0,
+            bno: None,
+            image: None,
+        },
+    );
+    transition(
+        &mut scene,
+        vec![
+            ("ID2", Value::Str(b"U".to_vec())),
+            ("ID3", Value::Str(b"W".to_vec())),
+            ("TRANSITION", Value::Int(1)),
+            ("SET", Value::Int(64)),
+        ],
+    );
+    assert!(
+        scene
+            .state
+            .images()
+            .iter()
+            .any(|op| op.action == yu_gfx::ImageAction::Other("transition")),
+        "a source with pending text falls back to the replay log"
     );
 }

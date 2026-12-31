@@ -30,6 +30,8 @@ pub enum SurfaceCommandKind {
 
     Copy,
 
+    Transition,
+
     Blank,
 
     Load,
@@ -49,6 +51,7 @@ impl SurfaceCommandKind {
             Self::Transform => "transform",
             Self::Rotation => "rotation",
             Self::Copy => "copy",
+            Self::Transition => "transition",
             Self::Blank => "blank",
             Self::Load => "load",
             Self::CatchUp => "catch_up",
@@ -130,6 +133,18 @@ pub enum SurfaceOp {
         display: SizeU32,
     },
 
+    Transition {
+        masked: bool,
+
+        dx: i64,
+
+        dy: i64,
+
+        blend: i64,
+
+        blend2: Option<i64>,
+    },
+
     CatchUp,
 }
 
@@ -147,6 +162,7 @@ impl SurfaceOp {
             Self::Resize { .. } => SurfaceCommandKind::Resize,
             Self::Transform(_) => SurfaceCommandKind::Transform,
             Self::Copy { .. } => SurfaceCommandKind::Copy,
+            Self::Transition { .. } => SurfaceCommandKind::Transition,
             Self::CatchUp => SurfaceCommandKind::CatchUp,
         }
     }

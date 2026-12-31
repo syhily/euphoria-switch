@@ -123,6 +123,56 @@ impl GfxState {
         self.surfaces.borrow_mut().publish(command, Some(snapshot), surface)
     }
 
+    pub(crate) fn publish_layer_version(
+        &mut self,
+        target: &LayerId,
+        op: SurfaceOp,
+        source: Option<&LayerId>,
+        surface: FrozenSurface,
+        alpha_aware: bool,
+        clear_texts: bool,
+    ) -> bool {
+        let Some(node) = self.nodes.get(target) else {
+            return false;
+        };
+        let previous = match &node.layer.texture {
+            TextureRef::Snapshot(id) => Some(*id),
+            _ => None,
+        };
+        let command = self.surface_command(target, op, source);
+        let copy_id = CopyId(self.next_copy());
+        self.publish_surface(command, copy_id, Rc::new(surface.clone()));
+        self.frozen_pixels.insert(
+            copy_id,
+            crate::state::FrozenVersion {
+                owner: target.clone(),
+                surface,
+                tinted_glyph: false,
+            },
+        );
+        if let Some(previous) = previous {
+            let pinned = self.snapshot_reads.contains_key(&previous);
+            if !pinned {
+                self.frozen_pixels.remove(&previous);
+            }
+        }
+        let Some(node) = self.nodes.get_mut(target) else {
+            return false;
+        };
+        let layer = Rc::make_mut(&mut node.layer);
+        layer.texture = TextureRef::Snapshot(copy_id);
+        if previous.is_some() && layer.display_rect == previous {
+            layer.display_rect = Some(copy_id);
+        }
+        layer.fill = None;
+        layer.alpha_aware = alpha_aware;
+        self.invalidate_order(target);
+        if clear_texts {
+            self.clear_layer_texts(target);
+        }
+        true
+    }
+
     pub(crate) fn surface_source(&self, layer: &LayerId) -> SurfaceSource {
         self.resident_version(layer).map_or_else(
             || {

@@ -546,6 +546,18 @@ without letting the old and new paths both be pixel sources of truth.
   `SAVE[ID]` reads the current version first and keeps the snapshot mirror/copy chain only for copies still on
   the replay log. Remaining: the tests that still assert `CompositorFrame.passes` structure move to version
   and pixel assertions together with the replay removal in phase 6.
+- **Phase 3 (transitions)**: landed on the CPU kernel. `cgact_transition` publishes the output version at
+  command time (`SurfaceOp::Transition`; unanchored lerp, anchored `transition_into`, `TRANSITION2` with the
+  mask) whenever the sources resolve and the output has no log readers; `yu-gfx/tests/state/surface_store.rs`
+  pins the pixels against the kernels and the fallback to the replay log.
+- **Phase 3 (text and MEIDO)**: text writes the target version at command time through the CPU kernel
+  (`paint_command_text` → `SurfaceOp::Text`), so reads no longer depend on frame-time text replay. The GPU
+  glyph path is not taken for versions: `yu-render/tests/wgpu/text_gpu.rs` pins it within two rounding steps
+  over opaque bases (24 over translucent ones) of the `TextComposer`, so a GPU-painted version would change
+  `SAVE`/`CGINFO` bytes. Taking it needs the glyph quads routed through the exact integer-blend composer
+  (`exact_compose`) first; the shared `TextComposer`/`TextGpuRenderer` handles are the plumbing for that step.
+  `MEIDO` stays on the CPU `tint_glyph` kernel (it tints glyph-sheet pixels; a GPU parity fixture needs a
+  sheet-backed layer).
 - **Phase 2f (remaining wgpu ops)**: pending. `Size4` (box/supersample, no GPU kernel), exact `Rotation` and GPU
   text still answer `Cpu`. GPU text is the Phase 3 item: the glyph atlas lives in the renderer's
   `TextGpuRenderer` and glyph rasterization in its `TextComposer`, so the sink needs handles to those (shared

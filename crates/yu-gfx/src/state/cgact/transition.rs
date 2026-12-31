@@ -21,6 +21,109 @@ pub(crate) struct CgactTransitionBlend {
 }
 
 impl GfxState {
+    fn transition_version(
+        &mut self,
+        from: &LayerId,
+        to: &LayerId,
+        dst: &LayerId,
+        params: &CgactTransitionBlend,
+    ) -> bool {
+        let CgactTransitionBlend {
+            mask,
+            blend,
+            blend2,
+            x,
+            y,
+            is_t2,
+        } = params;
+        let (blend, blend2, is_t2) = (*blend, *blend2, *is_t2);
+        if self.has_log_readers(dst) || self.text_pending(dst) {
+            return false;
+        }
+        let anchored = is_t2 || x.is_some() || y.is_some();
+        let (dx, dy) = (x.unwrap_or(0.0).round() as i64, y.unwrap_or(0.0).round() as i64);
+        let Some(mut from_surface) = self.layer_surface(from) else {
+            return false;
+        };
+        if from != dst
+            && let Some(texts) = self.text_draws.get(from)
+            && !texts.draws.is_empty()
+        {
+            let draws: Vec<_> = texts.draws.iter().cloned().collect();
+            from_surface = match self.paint_frozen_texts(from_surface, &draws) {
+                Ok(painted) => painted,
+                Err(_) => return false,
+            };
+        }
+        let Some(to_surface) = self.layer_surface(to) else {
+            return false;
+        };
+        let Some(base_surface) = self.layer_surface(dst) else {
+            return false;
+        };
+        let from_tex = from_surface.to_texture();
+        let to_tex = to_surface.to_texture();
+        let display = base_surface.size();
+        let surface = if anchored {
+            let base = base_surface.to_texture();
+            let out = match mask.as_ref() {
+                Some(mask_id) => {
+                    let Some(mask_surface) = self.layer_surface(mask_id) else {
+                        return false;
+                    };
+                    let mask_tex = mask_surface.to_texture();
+                    crate::surface::transition::transition2_into(
+                        base,
+                        &from_tex,
+                        &to_tex,
+                        &mask_tex,
+                        crate::surface::transition::Transition2Params {
+                            dx,
+                            dy,
+                            set: blend,
+                            set2: blend2.unwrap_or(0),
+                        },
+                    )
+                }
+                None => crate::surface::transition::transition_into(base, &from_tex, &to_tex, dx, dy, blend),
+            };
+            crate::FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
+                Rc::default(),
+                None,
+                Rc::new(out),
+            ))
+            .with_display(display)
+        } else {
+            let size = base_surface.canvas();
+            let blended = crate::surface::transition::blend_transition_images(
+                &from_tex,
+                &to_tex,
+                blend,
+                Some((size.width, size.height)),
+            );
+            crate::FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
+                Rc::default(),
+                None,
+                Rc::new(blended),
+            ))
+            .with_display(display)
+        };
+        self.publish_layer_version(
+            dst,
+            crate::surface::command::SurfaceOp::Transition {
+                masked: mask.is_some(),
+                dx: if anchored { dx } else { 0 },
+                dy: if anchored { dy } else { 0 },
+                blend,
+                blend2: if anchored { blend2 } else { None },
+            },
+            Some(from),
+            surface,
+            true,
+            false,
+        )
+    }
+
     pub(crate) fn cgact_transition(
         &mut self,
         from: &LayerId,
@@ -137,6 +240,21 @@ impl GfxState {
                 );
                 return;
             }
+        }
+        if self.transition_version(
+            from,
+            &to,
+            &dst,
+            &CgactTransitionBlend {
+                mask: mask.clone(),
+                blend,
+                blend2,
+                x,
+                y,
+                is_t2,
+            },
+        ) {
+            return;
         }
         let seq = self.next_texture_seq();
         let target_base = self.image_target_base(&dst);

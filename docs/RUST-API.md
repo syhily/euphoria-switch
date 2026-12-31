@@ -111,6 +111,12 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   `baked_images` entry, so the GPU uploads the version instead of replaying; any other command takes the legacy
   log path and the version goes stale (`seq < pixel_last_seq`) until the next read re-materializes it.
   `layer_surface` returns the current version when it is fresh and no text is pending. CG file reset,
+  `CGACT[TRANSITION]`/`[TRANSITION2]` produce the output version at command time when every source resolves
+  (`layer_surface`) and the output has no log readers or pending text: an unanchored `TRANSITION` is
+  `blend_transition_images(from, to, blend)` over the output size, an anchored one is
+  `transition_into(output, from, to, dx, dy, blend)`, and `TRANSITION2` is
+  `transition2_into(output, from, to, mask, params)` with the `from` layer's pending text painted into the
+  source first (`SurfaceOp::Transition`); otherwise the op stays on the replay log as before.
   `LOAD[ID]` and CGEND bump the slot `epoch` (`forget_pixels`), `SWAP` exchanges slots, and `FrameEnd` retires
   published versions whose snapshot no longer backs the layer texture, then flushes the sink. Installed
   (catch-up) versions are evicted LRU beyond 32 MiB; published ones stay pinned by the layer. The

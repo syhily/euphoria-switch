@@ -187,4 +187,12 @@ impl FrozenSurface {
             Self::Asset(asset) => asset.display,
         }
     }
+
+    pub(crate) fn with_display(mut self, display: SizeU32) -> Self {
+        match &mut self {
+            Self::Fill(fill) => fill.display = display,
+            Self::Asset(asset) => asset.display = display,
+        }
+        self
+    }
 }
