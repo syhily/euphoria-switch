@@ -11,6 +11,7 @@ mod cginfo_color;
 mod command_time_reads;
 mod composite_mask;
 mod copy2;
+mod deferred_order;
 mod dirty_rect;
 mod ea_lifecycle;
 mod ea_sequence;

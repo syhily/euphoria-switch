@@ -48,6 +48,8 @@ pub struct SurfaceSinkStats {
 
     pub readbacks: u64,
 
+    pub readback_failures: u64,
+
     pub upload_bytes: u64,
 
     pub readback_bytes: u64,
@@ -1071,10 +1073,17 @@ impl SinkShared {
         let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("yu-backend-wgpu surface sink readback"),
         });
-        let surface = self
+        let surface = match self
             .readback
             .read_now(&self.ctx, &texture.texture, texture.width, texture.height, encoder)
-            .ok()?;
+        {
+            Ok(surface) => surface,
+            Err(diag) => {
+                self.stats.readback_failures = self.stats.readback_failures.saturating_add(1);
+                log::warn!(target: "yu-render", "[surface-sink] readback {}x{} failed: {diag}", texture.width, texture.height);
+                return None;
+            }
+        };
         self.stats.readbacks = self.stats.readbacks.saturating_add(1);
         self.stats.readback_bytes = self.stats.readback_bytes.saturating_add(surface.rgba.len() as u64);
         self.readback_samples.push_back(started.elapsed().as_micros() as u64);

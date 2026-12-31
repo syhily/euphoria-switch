@@ -223,6 +223,10 @@ impl GfxState {
     }
 
     pub(crate) fn forget_pixels(&mut self, id: &LayerId) {
+        self.deferred_ops.retain(|op| match op {
+            crate::state::deferred::DeferredOp::Image(image) => image.target.as_ref().is_none_or(|target| target != id),
+            crate::state::deferred::DeferredOp::Copy(copy) => &copy.dest != id,
+        });
         self.catch_up_cache.borrow_mut().forget_layer(id);
         self.surfaces.borrow_mut().reset(id);
         let mut reported = self.catch_up_reported.borrow_mut();

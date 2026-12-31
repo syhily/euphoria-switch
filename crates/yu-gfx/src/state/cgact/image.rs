@@ -25,6 +25,28 @@ impl GfxState {
         if self.prepare_cgact_image_target(&input).is_none() {
             return;
         }
+        let waits = self.has_deferred_ops(&input.source)
+            || input
+                .target
+                .as_ref()
+                .is_some_and(|dest| !self.nodes.contains_key(dest) || self.has_deferred_ops(dest));
+        if waits {
+            if let Some(dest) = input.target.as_ref().filter(|dest| !self.nodes.contains_key(*dest)) {
+                self.push_diag(
+                    "CGACT",
+                    error::recoverable(
+                        error::code::LAYER_MISSING,
+                        format!(
+                            "image op `{}` waits for its target `{}` to exist and retries when it is created",
+                            input.name,
+                            dest.display()
+                        ),
+                    ),
+                );
+            }
+            self.defer_image(&input);
+            return;
+        }
         let action = input.action.clone();
         let source = &input.source;
         let target = input.target.clone();
@@ -46,27 +68,6 @@ impl GfxState {
             return;
         };
 
-        if self.nodes.contains_key(source)
-            && let Some(dest) = target.as_ref()
-            && !self.nodes.contains_key(dest)
-        {
-            self.push_diag(
-                "CGACT",
-                error::recoverable(
-                    error::code::LAYER_MISSING,
-                    format!(
-                        "image op `{name}` waits for its target `{}` to exist and retries when it is created",
-                        dest.display()
-                    ),
-                ),
-            );
-            self.defer_image(&input);
-            return;
-        }
-        if target.as_ref().is_some_and(|dest| self.has_deferred_ops(dest)) {
-            self.defer_image(&input);
-            return;
-        }
         let Some(status) = self.compute_image_op_status(&input, &target, explicit_target) else {
             return;
         };

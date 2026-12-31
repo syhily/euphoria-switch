@@ -124,10 +124,44 @@ impl GfxState {
             return true;
         }
 
+        if !source_missing && self.has_deferred_ops(source) {
+            if let CopyRequest::Kind(_) = request {
+                self.defer_copy(kind, source, dest, CopyOffsetPair { x, y, x2, y2 });
+                self.copy_deferred_attributes(kind, source, dest);
+                self.push_diag(
+                    "CGACT",
+                    error::recoverable(
+                        error::code::COPY_SOURCE_GONE,
+                        format!(
+                            "copy source `{}` is queued behind a pending op; the copy waits for it to run",
+                            source.display()
+                        ),
+                    ),
+                );
+            }
+            return false;
+        }
         let frozen = if texture_copy || source_missing {
             None
         } else if source_is_group {
             self.retry_deferred_ops();
+            if self.subtree_has_deferred_ops(source) {
+                if let CopyRequest::Kind(_) = request {
+                    self.defer_copy(kind, source, dest, CopyOffsetPair { x, y, x2, y2 });
+                    self.copy_deferred_attributes(kind, source, dest);
+                    self.push_diag(
+                        "CGACT",
+                        error::recoverable(
+                            error::code::COPY_SOURCE_GONE,
+                            format!(
+                                "copy source `{}` has a child queued behind a pending op; the copy waits for the next tick",
+                                source.display()
+                            ),
+                        ),
+                    );
+                }
+                return false;
+            }
             let frozen = self.freeze_composite(source, CopyRegion::Full);
             if frozen.is_none()
                 && let CopyRequest::Kind(_) = request

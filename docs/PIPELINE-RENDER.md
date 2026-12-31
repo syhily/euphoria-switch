@@ -107,8 +107,8 @@ crates/yu-render/
   wgpu/device/         context.rs (device, adapter, error scopes, ProgramModules) and code.rs
   wgpu/resources.rs    GpuResources: the device context, pipeline cache, GPU texture cache, targets and
                        layer surfaces that every frame phase borrows
-  wgpu/frame/          the frame plan builders (build/, pixel_op/, text/, copy/ ...) with frame/passes/
-                       (the plan model and Planner); yu_shader::plan stays the shader plan
+  wgpu/frame/          the frame plan builders (build/, text/, prepare_frozen/, content.rs) with
+                       frame/passes/ (the plan model and Planner); yu_shader::plan stays the shader plan
   tests/pipeline_plan.rs
 ```
 

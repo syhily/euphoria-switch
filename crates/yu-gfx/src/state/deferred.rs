@@ -74,6 +74,19 @@ impl GfxState {
         self.deferred_ops.len()
     }
 
+    pub(crate) fn subtree_has_deferred_ops(&self, root: &LayerId) -> bool {
+        let mut stack = vec![root.clone()];
+        while let Some(id) = stack.pop() {
+            if self.has_deferred_ops(&id) {
+                return true;
+            }
+            if let Some(node) = self.nodes.get(&id) {
+                stack.extend(self.child_order(node).iter().cloned());
+            }
+        }
+        false
+    }
+
     pub(crate) fn has_deferred_ops(&self, id: &LayerId) -> bool {
         self.deferred_ops.iter().any(|op| match op {
             DeferredOp::Image(image) => &image.source == id || image.target.as_ref() == Some(id),

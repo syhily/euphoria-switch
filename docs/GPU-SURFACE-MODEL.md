@@ -575,7 +575,10 @@ SurfaceStore is the only pixel source of truth.
   `layer_tail`, `CatchUpBudget` and the `SnapshotSource` plumbing are deleted. Every CGACT op executes at
   command time or waits on `GfxState`'s deferred list (`pending_op_count`) until its source pixels or target
   layer exist; the list is retried at `FrameStart` (before the frame is built) and before any later CGACT on
-  the same layer, and an op that cannot execute reports an explicit `Unimplemented` diagnostic. Edits on a
+  the same layer, and an op that cannot execute reports an explicit `Unimplemented` diagnostic. Reads wait
+  behind queued ops: an image op, `COPY`/`COPY2` or transition whose source (or target subtree) still has a
+  queued op is deferred too, and `CGEND`, `LOAD[ID]` and `CG[FILE]` drop the ops queued on the layer they
+  reset (`yu-gfx/tests/state/deferred_order.rs`). Edits on a
   layer with pending text run on the text-less version and the text stays pending for read time; a copy of a
   text-bearing source freezes the text-less base and moves the text draws to the target; `PageClear` clears
   the page's text draws. `CompositorFrame.passes` only carries screen/offscreen passes of

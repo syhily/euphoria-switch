@@ -176,7 +176,7 @@ impl GfxState {
             );
             return;
         }
-
+        self.retry_deferred_ops();
         let sources = {
             let mut sources = vec![from, &to];
             if let Some(mask) = &mask {
@@ -184,6 +184,16 @@ impl GfxState {
             }
             sources
         };
+        if sources.iter().any(|id| self.has_deferred_ops(id)) {
+            self.push_diag(
+                "CGACT",
+                error::recoverable(
+                    error::code::IMAGEOP_UNSUPPORTED,
+                    format!("{label} source pixels are still queued behind a pending op; the output keeps its pixels"),
+                ),
+            );
+            return;
+        }
         for id in &sources {
             if !self.nodes.contains_key(*id) {
                 self.push_diag(

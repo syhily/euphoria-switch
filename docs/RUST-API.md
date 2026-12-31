@@ -78,7 +78,10 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   An op whose source or target has no pixels yet (asset undecoded, target layer not created) is kept on
   `GfxState`'s deferred list (`GfxState::pending_op_count()`) and retried at the next `FrameStart`, before
   the frame is built (`GfxState::retry_pending_ops()`), and before any later CGACT on the same layer, so ops
-  on one layer keep their order. An op that reaches the end of `cgact_image` without executing reports an
+  on one layer keep their order. A read of a layer that still has a queued op (image op, `COPY`/`COPY2`,
+  `TRANSITION`/`TRANSITION2`, or a group/screen copy whose subtree has one) waits behind it with a
+  recoverable diagnostic instead of reading pre-op pixels; `CGEND`, `LOAD[ID]` and `CG[FILE]` drop the ops
+  queued on the layer they reset. An op that reaches the end of `cgact_image` without executing reports an
   explicit `Unimplemented` diagnostic (`gfx.imageop.unsupported`, "no command-time kernel") instead of being
   replayed later; DIFFUSION and WHIRLPOOL take that path. `GfxState::processed_layer_pixels(&mut self, &LayerId)
   -> Option<Rc<Texture>>` retries pending ops, then returns the layer's current version pixels with its
@@ -134,8 +137,11 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   sink's readback once and memoizes — a failed read yields transparent pixels — so the sink owns the storage
   identity present uses to adopt its texture; `alpha_aware` reproduces the kernel's `flag7e` when the op has
   one); `published(&command)` then binds the final version id for the sink and `flush()` runs at `FrameEnd`.
+  A failed sink readback logs one warning per attempt (`[surface-sink] readback .. failed`), counts
+  `SurfaceSinkStats::readback_failures`, and the lazy storage keeps transparent pixels so no previous-frame
+  result is passed off as the current version.
   GPU-backed versions feed every CPU reader
-  (`layer_surface`, catch-up replay, CGINFO, later CPU edits) through that readback and present reuses the
+  (`layer_surface`, CGINFO, later CPU edits) through that readback and present reuses the
   sink's texture through `TextureCache::cached_frozen` when the renderer adopted its storage identity,
   otherwise it uploads the read-back pixels. `CGACT[TRIM]` always takes the command-time path and, as a read
   point, materializes a `Legacy` target first (`materialize_resident`) so the crop is complete when the
