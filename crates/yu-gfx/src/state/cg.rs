@@ -65,6 +65,7 @@ pub enum SurfaceEdit<'a> {
     PageClear,
     Meido(i64),
     Draw(&'a PixelPaint<'a>),
+    Text(&'a crate::text::TextDraw, &'a PixelPaint<'a>),
     Mask(&'a LayerId, &'a crate::FrozenSurface),
     Merge(&'a LayerId, &'a crate::FrozenSurface, crate::surface::merge::Blend),
     Scale(&'a LayerId, SizeU32, bool, Option<[i32; 4]>),

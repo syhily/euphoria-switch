@@ -18,6 +18,10 @@ pub struct FrameRenderOutput {
 
 pub trait FrameRenderer {
     fn text_composer(&mut self) -> &mut TextComposer;
+
+    fn install_surface_sink(&mut self, _state: &std::rc::Rc<std::cell::RefCell<yu_gfx::GfxState>>) -> bool {
+        false
+    }
     fn reset(&mut self);
     fn preload_assets(&mut self, keys: &[Vec<u8>]) -> (u64, u64);
     fn asset_cached(&self, key: &[u8]) -> bool;
@@ -91,6 +95,16 @@ pub trait FrameRenderer {
 impl FrameRenderer for WgpuRenderer {
     fn text_composer(&mut self) -> &mut TextComposer {
         WgpuRenderer::text_composer(self)
+    }
+
+    fn install_surface_sink(&mut self, state: &std::rc::Rc<std::cell::RefCell<yu_gfx::GfxState>>) -> bool {
+        match WgpuRenderer::install_surface_sink(self, state) {
+            Ok(()) => true,
+            Err(diag) => {
+                log::warn!(target: "yu-render", "[surface-sink] gpu command sink unavailable: {diag}");
+                false
+            }
+        }
     }
 
     fn reset(&mut self) {

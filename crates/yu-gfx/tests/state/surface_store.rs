@@ -30,6 +30,7 @@ use yu_gfx::surface::session::GpuSurface;
 use yu_gfx::surface::session::SurfaceInput;
 use yu_gfx::surface::session::SurfaceOutcome;
 use yu_gfx::surface::version::SurfaceVersionId;
+use yu_gfx::surface::version::gpu_surface;
 use yu_gfx::table::ParamTable;
 use yu_gfx::text::TextDraw;
 use yu_model::event::ArgValue;
@@ -101,6 +102,8 @@ fn table() -> ParamTable {
                         "TRIM",
                         "COPY2",
                         "SWAP2",
+                        "TEXT",
+                        "SETSTR",
                     ],
                 ),
                 command("CGEND", &["ID"]),
@@ -596,17 +599,19 @@ impl SurfaceSink for FakeGpuSink {
         self.pending.borrow_mut().replace((rgba, canvas));
         let readbacks = Rc::clone(&self.readbacks);
         SurfaceOutcome::Gpu(GpuSurface {
-            canvas,
-            display: canvas,
+            surface: Rc::new(gpu_surface(
+                canvas,
+                canvas,
+                Rc::new(move || {
+                    readbacks.set(readbacks.get() + 1);
+                    Some(Rc::new(Texture {
+                        width: 1,
+                        height: 1,
+                        rgba: FakeGpuSink::OUTPUT.to_vec(),
+                    }))
+                }),
+            )),
             alpha_aware: Some(true),
-            read: Rc::new(move || {
-                readbacks.set(readbacks.get() + 1);
-                Some(Rc::new(Texture {
-                    width: 1,
-                    height: 1,
-                    rgba: Self::OUTPUT.to_vec(),
-                }))
-            }),
         })
     }
 
@@ -944,4 +949,44 @@ fn trim_materializes_a_legacy_layer_before_it_crops() {
 
 fn name_of(name: &str) -> String {
     String::from_utf8_lossy(layer_id(name).as_bytes()).into_owned()
+}
+
+#[test]
+fn text_paint_is_a_surface_command_carrying_the_vertical_style() {
+    let mut scene = Scene::new();
+    scene.cg("T", "t.png", 10);
+    scene.publish_sized(b"t.png", &[0; 4].repeat(64), 8, 8);
+    scene.state.set_vertical_text(true);
+    scene.state.set_text_rasterizer(|_| Some(Box::new(|_, _, _| {})));
+    scene.call(
+        "CGACT",
+        vec![
+            scene.arg("CGACT", "ID", Value::Str(b"T".to_vec())),
+            scene.arg("CGACT", "TEXT", Value::Int(1)),
+            scene.arg("CGACT", "SETSTR", Value::Str(vec![0x81, 0x75])),
+            scene.arg("CGACT", "X", Value::Int(3)),
+            scene.arg("CGACT", "Y", Value::Int(4)),
+        ],
+    );
+    let base = yu_gfx::text::TextStyle::default();
+    let expected = TextDraw {
+        target: layer_id("T"),
+        bytes: vec![0x81, 0x75],
+        x: 3 + base.size_x * -5 / 100,
+        y: 4 + base.size_y * 5 / 100,
+        style: yu_gfx::text::TextStyle { vertical: true, ..base },
+        set: 0,
+        bno: None,
+        image: None,
+    };
+    assert_eq!(scene.ops(), vec![(name_of("T"), SurfaceOp::Text(expected))]);
+    assert_eq!(
+        scene.state.surface_version(&layer_id("T")).map(|v| v.kind),
+        Some(SurfaceCommandKind::Paint),
+        "the glyph painted into the layer version at command time"
+    );
+    assert!(
+        scene.state.text_draws.is_empty(),
+        "nothing is left for a frame-time text stage"
+    );
 }

@@ -14,5 +14,6 @@ mod recycled_copy;
 mod screen_prefix;
 mod support;
 mod surface_alpha;
+mod surface_sink;
 mod text_gpu;
 mod warm_budget;

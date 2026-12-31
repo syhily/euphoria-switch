@@ -1,11 +1,17 @@
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use yu_diag::Diag;
+use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 
 use crate::wgpu::Surface;
+use crate::wgpu::SurfaceSinkStats;
 use crate::wgpu::VertexBufferSlot;
 use crate::wgpu::WgpuRenderer;
+use crate::wgpu::surface_sink;
+use crate::wgpu::surfaces;
 
 impl WgpuRenderer {
     #[must_use]
@@ -97,5 +103,36 @@ impl WgpuRenderer {
         let slot = self.vertex_buffer.as_ref().expect("vertex buffer created above");
         self.gpu.ctx.queue.write_buffer(&slot.buffer, 0, bytes);
         Ok(())
+    }
+}
+
+impl WgpuRenderer {
+    pub fn install_surface_sink(&mut self, state: &Rc<RefCell<yu_gfx::GfxState>>) -> Result<(), Diag> {
+        let sink = surface_sink::WgpuSurfaceSink::new(self.gpu.ctx.clone())?;
+        self.surface_sink = Some(sink.shared());
+        state.borrow_mut().set_surface_sink(Box::new(sink));
+        Ok(())
+    }
+
+    pub fn surface_sink_stats(&self) -> Option<SurfaceSinkStats> {
+        self.surface_sink.as_ref().map(|shared| shared.borrow().stats)
+    }
+
+    pub(crate) fn adopt_surface_textures(&mut self, frame: &CompositorFrame) {
+        let Some(shared) = &self.surface_sink else {
+            return;
+        };
+        let produced = shared.borrow_mut().take_produced();
+        if produced.is_empty() {
+            return;
+        }
+        let by_identity: HashMap<usize, Rc<surfaces::TexRef>> = produced.into_iter().collect();
+        for surface in frame.frozen_pixels.values() {
+            if let yu_gfx::FrozenSurface::Asset(asset) = surface
+                && let Some(texture) = by_identity.get(&asset.storage_identity())
+            {
+                self.gpu.gpu_textures.insert_frozen_gpu(asset, texture);
+            }
+        }
     }
 }

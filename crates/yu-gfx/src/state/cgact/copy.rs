@@ -163,7 +163,7 @@ impl GfxState {
                 self.glyph_chains.remove(dest);
                 self.prune_rebound_image_ops(dest, false);
                 let command = self.surface_command(dest, copy_op(region, surface.size()), Some(source));
-                self.publish_surface(command, copy_id, &surface);
+                self.publish_surface(command, copy_id, Rc::new(surface.clone()));
                 self.frozen_pixels.insert(
                     copy_id,
                     FrozenVersion {

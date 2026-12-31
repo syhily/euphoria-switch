@@ -1,5 +1,5 @@
 mod access;
-mod encode;
+pub(super) mod encode;
 
 use std::sync::Arc;
 
@@ -69,6 +69,7 @@ impl WgpuRenderer {
         let asset_before = self.gpu.gpu_textures.asset_upload_bytes;
         let asset_us_before = self.gpu.gpu_textures.asset_upload_us;
 
+        self.adopt_surface_textures(frame);
         let reads = frame::plan_reads(frame, &self.gpu.targets);
         let mut prepared = Vec::new();
         let frozen = frame::prepare_frozen(&mut self.gpu, frame, &reads, self.tuning.exact_compute, &mut prepared)?;

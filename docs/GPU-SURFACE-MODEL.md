@@ -517,13 +517,22 @@ without letting the old and new paths both be pixel sources of truth.
   storage, so every CPU reader (reads, replay, queries, later CPU edits) goes through one memoized readback and
   present reuses the sink's texture by storage identity. `CGACT[TRIM]` now always executes at command time and
   materializes a `Legacy` target first, so the trimmed size is installed before the command returns.
-- **Phase 2b (wgpu command sink)**: pending. The renderer's `GpuResources` (context, pipelines, texture cache,
-  targets, surfaces) are owned by value by `WgpuRenderer` and only reachable inside `render_frame`; command-time
-  execution needs them during VM events. Two viable shapes: share them through `Rc<RefCell<GpuResources>>`
-  (about ninety `self.gpu` sites, each borrow scoped before any `&mut self` call) or give a sink its own
-  `PipelineCache`/`TextureCache` on a cloned `GpuContext` and let the renderer adopt produced textures by
-  storage identity at frame start (`TextureCache::insert_frozen_gpu`). Paint/scale/merge need the pass
-  encoders (`encode/pass.rs`) as free functions over the shared resources; `Copy` needs only a blit.
+- **Phase 2b (wgpu command sink, first slice)**: landed as `yu_render::wgpu::WgpuSurfaceSink`. The sink is
+  self-contained (its own `PipelineCache`, `TextureCache`, `LayerSurfaces` and `ReadbackCache` on a cloned
+  `GpuContext`), so the renderer's `GpuResources` stay owned by value; `FrameRenderer::install_surface_sink`
+  wires it from `yu-engine`. It executes `Filter { RectPaint/RectPaint2/RectPaint3 }` and region `Repaint`
+  ops at command time (source reuse by storage identity or one upload, copy-on-write base blit plus paint
+  quad through the shared `encode_command_pass`, one encoder per tick, vertex data appended per command),
+  reads back lazily at read points after submitting the tick encoder, and the renderer adopts produced textures
+  at frame start through `TextureCache::insert_frozen_gpu` so present uploads nothing for them. Desktop Metal
+  tests pin GPU/CPU pixel and `alpha_aware` parity and zero-upload adoption. `SurfaceOp::Text(TextDraw)` makes
+  the text command carry the full style (including `vertical` and the punctuation nudge) for the GPU text
+  stage; text itself still runs the CPU kernel (`paint_command_text`).
+- **Phase 2c (remaining wgpu ops)**: pending. Scale, merge, copy-crop, filters and GPU text need the same sink
+  shape with their pass encoders: `pixel_op/{scale,composite,filters}.rs` and `text_gpu` currently take the
+  renderer's `PixelOpEnv`/`TextGpuRenderer`; either lift those encoders onto the sink's own caches (the path
+  taken for paint) or share `GpuResources` through `Rc<RefCell<..>>` (about ninety `self.gpu` sites). Switch
+  adaptation (phase 5) then measures the tick encoder's submit/fence/readback cost on deko3d.
 
 ## 9. What to Borrow from Upstream
 

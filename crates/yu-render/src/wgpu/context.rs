@@ -90,6 +90,7 @@ impl WgpuRenderer {
             last_phases: crate::core::RenderPhases::default(),
             tuning,
             screen_content: None,
+            surface_sink: None,
         })
     }
 

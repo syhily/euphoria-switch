@@ -9,6 +9,7 @@ pub mod presenter;
 pub mod readback;
 mod render;
 mod resources;
+mod surface_sink;
 pub mod surfaces;
 pub mod text_gpu;
 pub mod textures;
@@ -23,6 +24,9 @@ pub use device::AdapterSummary;
 pub use device::DeviceOptions;
 pub use device::GpuContext;
 pub use readback::ReadbackCache;
+pub use surface_sink::SinkShared;
+pub use surface_sink::SurfaceSinkStats;
+pub use surface_sink::WgpuSurfaceSink;
 pub use textures::GpuTexture;
 pub use textures::RenderTarget;
 pub use textures::TextureCache;
@@ -141,6 +145,7 @@ pub struct WgpuRenderer {
     last_phases: crate::core::RenderPhases,
     pub tuning: crate::core::RenderTuning,
     screen_content: Option<frame::ScreenContent>,
+    surface_sink: Option<Rc<RefCell<surface_sink::SinkShared>>>,
 }
 
 fn frame_needs_cpu_backbuffer(frame: &yu_gfx::CompositorFrame) -> bool {

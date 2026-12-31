@@ -137,7 +137,7 @@ fn resolve_view_in<'a>(
         .or_else(|| targets.view_by_id(id))
 }
 
-fn encode_command_pass(
+pub(in crate::wgpu) fn encode_command_pass(
     frame_copy_bytes: &mut u64,
     frame_copy_count: &mut u64,
     pipelines: &crate::wgpu::pipelines::PipelineCache,

@@ -116,13 +116,18 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   (catch-up) versions are evicted LRU beyond 32 MiB; published ones stay pinned by the layer. The
   `SurfaceCommand` journal (per tick, 4096 cap; `GfxState::surface_commands()`) records
   `(seq, key, op, sources → result)` for every publish or install; `SurfaceOp` carries the owned
-  parameters of every `SurfaceEdit` class (`Repaint { paint, region }`, `Merge(Blend)`, `Scale`, `Filter`,
-  `Copy`, …) and `SurfaceCommandKind` is derived from it. An optional `SurfaceSink` (`GfxState::set_surface_sink`)
-  is a two-phase decision point: `execute(&command, &[SurfaceInput])` runs before the CPU kernel and answers
-  `SurfaceOutcome::Cpu` (kernel runs) or `SurfaceOutcome::Gpu(GpuSurface { canvas, display, alpha_aware, read })`
-  (kernel skipped; the version wraps a `Deferred::Lazy` storage whose first `pixels()` call invokes `read`
-  once and memoizes; a failed read yields transparent pixels); `published(&command)` then binds the final
-  version id for the sink and `flush()` runs at `FrameEnd`. GPU-backed versions feed every CPU reader
+  parameters of every `SurfaceEdit` class (`Repaint { paint, region }`, `Filter { region, op }`, `Merge(Blend)`,
+  `Scale`, `Copy`, `Text(TextDraw)` for a font run painted at command time — the draw keeps the full
+  `TextStyle`, including `vertical` and the punctuation nudge, so a GPU sink can render vertical text —
+  and `Glyph` for an opaque glyph-sheet blit) and `SurfaceCommandKind` is derived from it. An optional
+  `SurfaceSink` (`GfxState::set_surface_sink`) is a two-phase decision point: `execute(&command,
+  &[SurfaceInput])` runs before the CPU kernel and answers `SurfaceOutcome::Cpu` (kernel runs) or
+  `SurfaceOutcome::Gpu(GpuSurface { surface, alpha_aware })` (kernel skipped; the sink builds `surface` with
+  `yu_gfx::surface::version::gpu_surface`, a `Deferred::Lazy` storage whose first `pixels()` call invokes the
+  sink's readback once and memoizes — a failed read yields transparent pixels — so the sink owns the storage
+  identity present uses to adopt its texture; `alpha_aware` reproduces the kernel's `flag7e` when the op has
+  one); `published(&command)` then binds the final version id for the sink and `flush()` runs at `FrameEnd`.
+  GPU-backed versions feed every CPU reader
   (`layer_surface`, catch-up replay, CGINFO, later CPU edits) through that readback and present reuses the
   sink's texture through `TextureCache::cached_frozen` when the renderer adopted its storage identity,
   otherwise it uploads the read-back pixels. `CGACT[TRIM]` always takes the command-time path and, as a read
@@ -251,6 +256,20 @@ version 1):
   `shader-pack` (`<dksh|msl|hlsl|spv> <out-dir>`).
   `WgpuRenderer` is constructed only from an existing `GpuContext` via
   `new_with_context[_and_tuning]` (`GpuBackend` and `new_with_options*` constructors were removed).
+- `yu_render::wgpu::WgpuSurfaceSink` is the `backend-wgpu` `SurfaceSink`. `FrameRenderer::install_surface_sink`
+  (default `false`; `WgpuRenderer` creates the sink from a clone of its `GpuContext` and installs it into the
+  `GfxState`; `yu-engine` calls it right after the renderer is built) returns whether a GPU command sink is
+  active. The sink owns its own `PipelineCache`, `TextureCache`, `LayerSurfaces` and `ReadbackCache` on the
+  shared device, keeps one command encoder per tick, and executes `Filter { RectPaint/RectPaint2/RectPaint3 }`
+  and region `Repaint` ops: the source surface is reused through its storage identity or uploaded once, the
+  result is a copy-on-write texture (base blit plus the paint quad through the renderer's
+  `encode_command_pass`), vertex data is appended per command within the tick, and a read point submits the
+  tick encoder before `ReadbackCache::read_now`. Any other op, a `Fill` source or a zero-size canvas answers
+  `Cpu`. `WgpuRenderer` drains the sink's produced textures at frame start and registers them with
+  `TextureCache::insert_frozen_gpu`, so `prepare_frozen` reuses the GPU texture (`cached_frozen`) instead of
+  reading back and uploading. `WgpuRenderer::surface_sink_stats()` reports `executed`, `flushes`, `readbacks`,
+  `upload_bytes` and `readback_bytes`; `yu-render/tests/wgpu/surface_sink.rs` pins GPU/CPU pixel and
+  `alpha_aware` parity and zero-upload adoption.
 - `yu_host::create_engine(data_root, save_root)` and
   `yu_host::create_engine_configured(data_root, save_root, local_time, &EngineFactoryConfig)` build a
   `Project` engine backed by `WgpuRenderer` (`EngineFactoryConfig::gpu_context` required when `wgpu-backend`

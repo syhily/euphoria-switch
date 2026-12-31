@@ -165,7 +165,7 @@ impl GfxState {
                     return false;
                 };
                 let paint = glyph.at(draw.x, draw.y);
-                self.draw_pixels(t, &paint)
+                self.draw_text_pixels(t, Some(&draw), &paint)
             });
             if !painted {
                 self.push_text_draw(t, draw);

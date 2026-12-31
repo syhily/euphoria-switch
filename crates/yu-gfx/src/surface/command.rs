@@ -59,7 +59,9 @@ pub enum SurfaceOp {
 
     Meido(i64),
 
-    Draw,
+    Text(crate::text::TextDraw),
+
+    Glyph,
 
     Mask,
 
@@ -130,7 +132,7 @@ impl SurfaceOp {
     pub fn kind(&self) -> SurfaceCommandKind {
         match self {
             Self::PageClear => SurfaceCommandKind::Blank,
-            Self::Draw | Self::Repaint { .. } => SurfaceCommandKind::Paint,
+            Self::Text(_) | Self::Glyph | Self::Repaint { .. } => SurfaceCommandKind::Paint,
             Self::Meido(_) | Self::Filter { .. } => SurfaceCommandKind::Filter,
             Self::Mask => SurfaceCommandKind::Mask,
             Self::Merge(_) => SurfaceCommandKind::Merge,

@@ -60,6 +60,9 @@ pub(crate) fn init_renderer_and_fonts(
             return Err(Failure::runtime("wgpu-backend feature is disabled"));
         }
     };
+    if renderer.install_surface_sink(state) {
+        log::info!(target: "yu-render", "[surface-sink] gpu command sink installed");
+    }
     if let Some(bridge) = capture_bridge.as_mut() {
         if let Some(source) = renderer.snapshot_source() {
             bridge.set_source(source);

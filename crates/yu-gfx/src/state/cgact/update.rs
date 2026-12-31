@@ -16,7 +16,6 @@ use crate::state::resident::edit_source;
 use crate::surface::cgact_filter::CgactFilterOp;
 use crate::surface::session::SurfaceInput;
 use crate::surface::session::SurfaceOutcome;
-use crate::surface::version::gpu_surface;
 
 enum InputSurface {
     Ready(Option<crate::FrozenSurface>),
@@ -146,12 +145,8 @@ impl GfxState {
         }
         let (next, filter_new_size, filter_flag) = match self.execute_surface(&command, &inputs) {
             SurfaceOutcome::Gpu(gpu) => {
-                let new_size = matches!(edit, SurfaceEdit::Filter(..)).then_some(gpu.canvas);
-                (
-                    gpu_surface(gpu.canvas, gpu.display, gpu.read),
-                    new_size,
-                    gpu.alpha_aware,
-                )
+                let new_size = matches!(edit, SurfaceEdit::Filter(..)).then_some(gpu.surface.canvas());
+                ((*gpu.surface).clone(), new_size, gpu.alpha_aware)
             }
             SurfaceOutcome::Cpu => {
                 match self.apply_surface_edit(target, surface, &edit, shared, cross_file, rotation_source) {
@@ -178,7 +173,7 @@ impl GfxState {
             return true;
         }
         let id = CopyId(self.next_copy());
-        self.publish_surface(command, id, &next);
+        self.publish_surface(command, id, Rc::new(next.clone()));
         self.frozen_pixels.insert(
             id,
             FrozenVersion {
@@ -261,7 +256,9 @@ impl GfxState {
                     return InputSurface::Handled;
                 }
             },
-            (_, _, SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..)) => self.layer_surface_with(target, Some(edit)),
+            (_, _, SurfaceEdit::Draw(_) | SurfaceEdit::Text(..) | SurfaceEdit::Merge(..)) => {
+                self.layer_surface_with(target, Some(edit))
+            }
             (_, _, SurfaceEdit::Mask(..)) => self.layer_surface(target),
             (Some(id), _, _) => self.frozen_surface(id).cloned(),
             (_, true, SurfaceEdit::Repaint(_, None)) => {
@@ -291,7 +288,9 @@ impl GfxState {
         let next = match edit {
             SurfaceEdit::PageClear => surface,
             SurfaceEdit::Meido(gain) => surface.tint_glyph(*gain),
-            SurfaceEdit::Draw(paint) => surface.edit_pixels(|dst| paint(&mut dst.rgba, dst.width, dst.height)),
+            SurfaceEdit::Draw(paint) | SurfaceEdit::Text(_, paint) => {
+                surface.edit_pixels(|dst| paint(&mut dst.rgba, dst.width, dst.height))
+            }
             SurfaceEdit::Rotation(_, degrees, reuse) => surface.rotated(&rotation_source?, *degrees, *reuse),
             SurfaceEdit::Resize(_, x, y, x2, y2) => match surface.resized(*x, *y, *x2, *y2) {
                 Some(resized) => resized,

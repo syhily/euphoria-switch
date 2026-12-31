@@ -25,11 +25,24 @@ impl GfxState {
         else {
             return false;
         };
-        self.draw_pixels(target, paint.as_ref())
+        self.draw_text_pixels(target, Some(draw), paint.as_ref())
     }
 
     pub(crate) fn draw_pixels(&mut self, target: &LayerId, paint: &PixelPaint<'_>) -> bool {
-        if !self.update_surface(target, None, SurfaceEdit::Draw(paint)) {
+        self.draw_text_pixels(target, None, paint)
+    }
+
+    pub(crate) fn draw_text_pixels(
+        &mut self,
+        target: &LayerId,
+        text: Option<&TextDraw>,
+        paint: &PixelPaint<'_>,
+    ) -> bool {
+        let edit = match text {
+            Some(draw) => SurfaceEdit::Text(draw, paint),
+            None => SurfaceEdit::Draw(paint),
+        };
+        if !self.update_surface(target, None, edit) {
             return false;
         }
         self.glyph_chains.remove(target);

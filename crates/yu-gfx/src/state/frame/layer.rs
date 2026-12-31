@@ -28,7 +28,9 @@ impl GfxState {
             TextureRef::SolidBlack1x1 => crate::FrozenFill::new(
                 layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
                 match edit {
-                    Some(SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..)) if layer.image_size().is_some() => {
+                    Some(SurfaceEdit::Draw(_) | SurfaceEdit::Text(..) | SurfaceEdit::Merge(..))
+                        if layer.image_size().is_some() =>
+                    {
                         layer.fill.unwrap_or([0, 0, 0, 255])
                     }
                     _ => layer.fill?,

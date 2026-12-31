@@ -1,10 +1,8 @@
 use std::rc::Rc;
 
-use crate::layer::SizeU32;
 use crate::layer::TextureRef;
 use crate::surface::FrozenSurface;
 use crate::surface::command::SurfaceCommand;
-use crate::surface::composite::GpuReadback;
 
 const MAX_COMMANDS: usize = 4096;
 
@@ -15,13 +13,9 @@ pub enum SurfaceInput {
 }
 
 pub struct GpuSurface {
-    pub canvas: SizeU32,
-
-    pub display: SizeU32,
+    pub surface: Rc<FrozenSurface>,
 
     pub alpha_aware: Option<bool>,
-
-    pub read: GpuReadback,
 }
 
 pub enum SurfaceOutcome {

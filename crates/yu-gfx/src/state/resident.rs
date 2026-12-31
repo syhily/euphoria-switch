@@ -114,11 +114,9 @@ impl GfxState {
         &mut self,
         command: SurfaceCommand,
         snapshot: CopyId,
-        surface: &FrozenSurface,
+        surface: Rc<FrozenSurface>,
     ) -> Rc<SurfaceVersion> {
-        self.surfaces
-            .borrow_mut()
-            .publish(command, Some(snapshot), Rc::new(surface.clone()))
+        self.surfaces.borrow_mut().publish(command, Some(snapshot), surface)
     }
 
     pub(crate) fn surface_source(&self, layer: &LayerId) -> SurfaceSource {
@@ -150,7 +148,8 @@ pub(crate) fn command_op(edit: &SurfaceEdit<'_>) -> SurfaceOp {
     match edit {
         SurfaceEdit::PageClear => SurfaceOp::PageClear,
         SurfaceEdit::Meido(gain) => SurfaceOp::Meido(*gain),
-        SurfaceEdit::Draw(_) => SurfaceOp::Draw,
+        SurfaceEdit::Draw(_) => SurfaceOp::Glyph,
+        SurfaceEdit::Text(draw, _) => SurfaceOp::Text((*draw).clone()),
         SurfaceEdit::Mask(..) => SurfaceOp::Mask,
         SurfaceEdit::Merge(_, _, blend) => SurfaceOp::Merge(*blend),
         SurfaceEdit::Scale(_, size, linear, region) => SurfaceOp::Scale {
@@ -206,6 +205,7 @@ pub(crate) fn edit_source<'a>(edit: &SurfaceEdit<'a>) -> Option<&'a LayerId> {
         SurfaceEdit::PageClear
         | SurfaceEdit::Meido(_)
         | SurfaceEdit::Draw(_)
+        | SurfaceEdit::Text(..)
         | SurfaceEdit::Transform(_)
         | SurfaceEdit::Repaint(..) => None,
     }
