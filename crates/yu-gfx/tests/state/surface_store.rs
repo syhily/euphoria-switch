@@ -113,6 +113,7 @@ fn table() -> ParamTable {
                 ),
                 command("CGEND", &["ID"]),
                 command("CGINFO", &["ID", "ONMOUSE", "ONMOUSE2", "COLOR", "SET", "SET2"]),
+                command("YMV", &["ID", "FILE", "FRAME"]),
             ],
             messages: Vec::new(),
             key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
@@ -1198,4 +1199,105 @@ fn transitions_produce_the_target_version_at_command_time() {
             .any(|op| op.action == yu_gfx::ImageAction::Other("transition")),
         "a source with pending text falls back to the replay log"
     );
+}
+
+#[test]
+fn movie_frames_resolve_at_command_time_and_reset_with_the_frame() {
+    let mut scene = Scene::new();
+    scene.cg("M", "t.png", 10);
+    scene.publish_sized(b"t.png", &[0; 4].repeat(16), 4, 4);
+    let loader_calls = Rc::new(std::cell::Cell::new(0));
+    let counter = Rc::clone(&loader_calls);
+    scene.state.set_movie_loader(move |asset, frame| {
+        assert_eq!(asset, b"film.ymv");
+        counter.set(counter.get() + 1);
+        Some(Rc::new(Texture {
+            width: 4,
+            height: 4,
+            rgba: if frame == 0 { [255, 0, 0, 255] } else { [0, 0, 255, 255] }.repeat(16),
+        }))
+    });
+    scene.state.set_movie_meta(
+        b"film.ymv",
+        yu_gfx::MovieInfo {
+            frames: 2,
+            width: 4,
+            height: 4,
+            fps: 1,
+            has_alpha: false,
+        },
+    );
+    let ymv = |scene: &mut Scene, frame: i64| {
+        let args = vec![
+            scene.arg("YMV", "ID", Value::Str(b"M".to_vec())),
+            scene.arg("YMV", "FILE", Value::Str(b"film.ymv".to_vec())),
+            scene.arg("YMV", "FRAME", Value::Int(frame)),
+        ];
+        scene.state.on_event(&VmEvent::DomainCall {
+            frame: 1,
+            domain: Domain::Movie,
+            name: "YMV".into(),
+            args,
+            script: None,
+            pc: None,
+        });
+    };
+    ymv(&mut scene, 0);
+    let m = layer_id("M");
+    assert!(matches!(
+        scene.state.layer(&m).map(|l| l.texture.clone()),
+        Some(TextureRef::Movie { .. })
+    ));
+    assert_eq!(
+        scene.state.layer_surface(&m).map(|s| s.pixel(0, 0)),
+        Some(Some([255, 0, 0, 255]))
+    );
+
+    scene.copy2("M", "C");
+    assert_eq!(
+        scene.state.surface_version(&layer_id("C")).and_then(|v| v.pixel(3, 2)),
+        Some([255, 0, 0, 255]),
+        "the copy freezes the decoded frame"
+    );
+    scene.call(
+        "CGACT",
+        vec![
+            scene.arg("CGACT", "ID", Value::Str(b"M".to_vec())),
+            scene.arg("CGACT", "RECTPAINT3", Value::Int(1)),
+            scene.arg("CGACT", "SET", Value::Int(PAINT_SET)),
+            scene.arg("CGACT", "X", Value::Int(1)),
+            scene.arg("CGACT", "Y", Value::Int(1)),
+            scene.arg("CGACT", "X2", Value::Int(2)),
+            scene.arg("CGACT", "Y2", Value::Int(2)),
+        ],
+    );
+    let painted = scene
+        .state
+        .surface_version(&m)
+        .expect("movie frame materialized into a version");
+    assert_eq!(painted.canvas(), SizeU32 { width: 4, height: 4 });
+    assert_eq!(painted.pixel(0, 0), Some([255, 0, 0, 255]));
+    assert_eq!(
+        painted.pixel(1, 1),
+        Some([0, 0, 255, 255]),
+        "the paint lands on the decoded frame"
+    );
+    assert!(
+        scene.state.images().is_empty(),
+        "movie pixels never reach the replay log"
+    );
+
+    let before = loader_calls.get();
+    ymv(&mut scene, 1);
+    assert_eq!(
+        scene.state.surface_version(&m),
+        None,
+        "a frame change starts a new epoch"
+    );
+    assert_eq!(loader_calls.get(), before, "nothing decodes until a read");
+    assert_eq!(
+        scene.state.layer_surface(&m).map(|s| s.pixel(0, 0)),
+        Some(Some([0, 0, 255, 255]))
+    );
+    assert_eq!(loader_calls.get(), before + 1);
 }

@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use crate::TextureRef;
 use crate::layer::LayerId;
 use crate::layer::SizeU32;
@@ -46,6 +48,14 @@ impl GfxState {
                 None => None,
             },
             TextureRef::Snapshot(id) => self.frozen_surface(*id).cloned(),
+            TextureRef::Movie { asset, frame } => self
+                .movie_loader
+                .as_ref()
+                .and_then(|load| load(asset, *frame))
+                .and_then(|pixels| {
+                    crate::surface::FrozenAsset::from_pixels(Rc::from(asset.as_ref()), pixels)
+                        .map(crate::FrozenSurface::Asset)
+                }),
             _ => None,
         }
     }

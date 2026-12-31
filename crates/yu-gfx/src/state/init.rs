@@ -64,6 +64,7 @@ impl GfxState {
             text_rasterizer: std::cell::RefCell::new(None),
             glyph_loader: None,
             asset_loader: None,
+            movie_loader: None,
             params,
             config,
             nodes: FxHashMap::default(),

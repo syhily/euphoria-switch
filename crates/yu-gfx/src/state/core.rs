@@ -25,6 +25,7 @@ use crate::state::FrozenVersion;
 use crate::state::GfxConfig;
 use crate::state::GlyphLoader;
 use crate::state::LayerTexts;
+use crate::state::MovieLoader;
 use crate::state::Node;
 use crate::state::TextRasterizer;
 use crate::state::cg::ImageResult;
@@ -50,6 +51,7 @@ pub struct GfxState {
     pub(super) text_rasterizer: std::cell::RefCell<Option<TextRasterizer>>,
     pub(super) glyph_loader: Option<GlyphLoader>,
     pub(super) asset_loader: Option<AssetLoader>,
+    pub(super) movie_loader: Option<MovieLoader>,
     pub params: ParamTable,
     pub config: GfxConfig,
     pub nodes: FxHashMap<LayerId, Node>,

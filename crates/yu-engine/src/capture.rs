@@ -76,6 +76,11 @@ impl SharedCapture {
             }
             store.resolve_shared(key).ok()
         });
+        let capture = self.clone();
+        state.set_movie_loader(move |asset, frame| {
+            let capture = capture.0.try_borrow_mut().ok()?;
+            capture.textures_mut().resolve_movie_shared(asset, frame).ok()
+        });
     }
 
     pub fn set_source(&mut self, source: Box<dyn yu_render::core::SnapshotSource>) {

@@ -114,7 +114,11 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   them for live layers every frame (the renderer's private `applied_at` chain cache dedups repeated
   sequences), and `FrameStart` promotes each deferred op once its source surface resolves
   (`retry_deferred_image_ops`, one shot per op: a re-logged op is never retried again).
-  `layer_surface` returns the current version when it is fresh and no text is pending. `freeze_composite`
+  `layer_surface` returns the current version when it is fresh and no text is pending. A `TextureRef::Movie`
+  layer resolves through `GfxState::set_movie_loader` (`connect_glyph_loader` installs the renderer store's
+  `resolve_movie_shared`), so `COPY`/`CGACT` on a movie layer decode the current frame at command time and
+  publish a version; `YMV` frame changes and `YMVEND` reset the layer's surface slot (new epoch) so no stale
+  version is served. `freeze_composite`
   (group and `:/W0/` sources of `COPY`/`COPY2`) materializes each child that still has log ops or pending text
   through one bounded catch-up (`materialize_leaf`) before compositing, so a screen or group copy freezes into
   an independent version at command time; only external overlays (movie/subtitle) or a hidden window still

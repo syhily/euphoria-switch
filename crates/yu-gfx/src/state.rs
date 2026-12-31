@@ -46,6 +46,7 @@ pub type TextPaint = Box<PixelPaint<'static>>;
 pub(crate) type TextRasterizer = Box<dyn FnMut(TextPaintRequest<'_>) -> Option<TextPaint>>;
 type GlyphLoader = Box<dyn Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>>>;
 type AssetLoader = Box<dyn Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>>>;
+pub(crate) type MovieLoader = Box<dyn Fn(&[u8], u32) -> Option<std::rc::Rc<crate::surface::Texture>>>;
 
 pub type TextView<'a> = (&'a [u8], Option<&'a [u8]>, &'a TextStyle, (i64, i64));
 

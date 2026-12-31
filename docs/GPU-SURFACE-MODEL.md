@@ -573,11 +573,13 @@ without letting the old and new paths both be pixel sources of truth.
   layers each frame and the renderer's private `applied_at` chain cache dedups repeated sequences. Dead-write
   elimination through the `readers` set is gone (the set stays as the composited-layer input for present).
   `retry_deferred_image_ops` keeps only the one-shot promotion of a deferred op once its source surface
-  resolves (asset arrival), in log order with later overlapping ops re-queued. What still reaches the log is
-  what could not execute at command time: writes blocked by log readers or pending text, movie or overlay
-  sources, and layers whose history was lost; those still present through `CompositorFrame.passes` and the
-  remaining `ScreenSnapshot` entries, which need movie/overlay sources as `ExternalSurface` versions first
-  (phase 5 on deko3d). `SIZE3`/`SIZE5` and E-mote stay explicit `Unimplemented` (zero corpus uses).
+  resolves (asset arrival), in log order with later overlapping ops re-queued. Movie layers are external
+  surfaces that materialize on read: `layer_surface` decodes the current frame through the store's movie
+  loader, so `COPY`/`CGACT` on them publish versions, and `YMV`/`YMVEND` reset the slot. What still reaches
+  the log is what could not execute at command time: writes blocked by log readers or pending text, screen or
+  group copies while a movie/subtitle overlay is active, and layers whose history was lost; those still present
+  through `CompositorFrame.passes` and the remaining `ScreenSnapshot` entries. `SIZE3`/`SIZE5` and E-mote stay
+  explicit `Unimplemented` (zero corpus uses).
 
 ## 9. What to Borrow from Upstream
 

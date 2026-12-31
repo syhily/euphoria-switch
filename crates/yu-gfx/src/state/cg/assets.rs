@@ -195,6 +195,13 @@ impl GfxState {
         self.asset_loader = Some(Box::new(load));
     }
 
+    pub fn set_movie_loader(
+        &mut self,
+        load: impl Fn(&[u8], u32) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static,
+    ) {
+        self.movie_loader = Some(Box::new(load));
+    }
+
     pub(crate) fn resident_asset(&self, key: &[u8]) -> Option<crate::FrozenAsset> {
         if let Some(asset) = self.resident_assets.freeze(key) {
             return Some(asset);

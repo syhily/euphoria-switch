@@ -44,9 +44,10 @@ impl GfxState {
         let solid = matches!(layer_texture, TextureRef::SolidBlack1x1);
         let previous = match layer_texture {
             TextureRef::Snapshot(id) if self.frozen_surface(id).is_some() => Some(id),
-            TextureRef::Snapshot(_) | TextureRef::Movie { .. } | TextureRef::Offscreen(_) => {
+            TextureRef::Snapshot(_) | TextureRef::Offscreen(_) => {
                 return false;
             }
+            TextureRef::Movie { .. } => None,
             _ => None,
         };
         let surface = match self.edit_input_surface(target, previous, solid, &edit) {
