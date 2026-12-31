@@ -127,6 +127,16 @@ impl GfxState {
         }
     }
 
+    pub(crate) fn materialize_leaf(&self, id: &LayerId) -> Option<FrozenSurface> {
+        self.catch_up_counters.bump_attempt();
+        let pixels = self.catch_up_pixels(id).ok()?;
+        Some(FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
+            Rc::default(),
+            None,
+            pixels,
+        )))
+    }
+
     pub(crate) fn materialize_resident(&self, id: &LayerId) -> bool {
         if !self.image_pending(id) {
             return true;

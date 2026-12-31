@@ -158,7 +158,11 @@ impl GfxState {
                 current = child;
                 continue;
             }
-            let surface = self.layer_surface(id)?;
+            let surface = match self.layer_surface(id) {
+                Some(surface) => surface,
+                None if self.image_pending(id) || self.text_pending(id) => self.materialize_leaf(id)?,
+                None => return None,
+            };
             let extent = if layer.blend == BlendMode::Normal && !matches!(layer.texture, TextureRef::SolidBlack1x1) {
                 surface.size()
             } else {

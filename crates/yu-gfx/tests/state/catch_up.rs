@@ -488,7 +488,7 @@ fn swap_and_cg_file_reset_change_the_token() {
 }
 
 #[test]
-fn screen_snapshot_sources_are_not_caught_up() {
+fn screen_sources_freeze_at_command_time_through_the_store() {
     let mut scene = merged_scene(CatchUpBudget::default());
     scene.call(
         1,
@@ -499,9 +499,39 @@ fn screen_snapshot_sources_are_not_caught_up() {
             scene.arg("CGACT", "COPY2", Value::Int(1)),
         ],
     );
+    let copied = scene
+        .state
+        .surface_version(&layer_id("S"))
+        .expect("frozen screen version");
+    assert_eq!(copied.kind, yu_gfx::SurfaceCommandKind::Copy);
+    assert_eq!(copied.canvas(), yu_gfx::SizeU32 { width: 8, height: 8 });
+    let centre = copied.pixel(0, 0).expect("the 1x1 layers cover the origin");
+    assert_eq!(
+        &centre[..3],
+        &[127, 0, 127],
+        "the screen holds the merged B colour under A"
+    );
+    assert!(centre[3] > 0);
+    assert_eq!(
+        copied.pixel(1, 1),
+        Some([0, 0, 0, 255]),
+        "the rest of the canvas holds the screen clear colour"
+    );
+    assert_eq!(scene.fallbacks(FallbackReason::SnapshotSource), 0);
+    assert!(
+        scene.state.copies().iter().all(|copy| !copy.source.is_screen()),
+        "the screen copy never reaches the replay log"
+    );
     scene.paint("S", 0xff00_0000);
     assert_eq!(scene.pixels("S"), None);
-    assert_eq!(scene.fallbacks(FallbackReason::SnapshotSource), 1);
+    assert_eq!(
+        scene
+            .state
+            .surface_version(&layer_id("S"))
+            .and_then(|version| version.pixel(0, 0)),
+        Some([0, 0, 0, 255]),
+        "a later paint on the frozen copy lands in its own version"
+    );
 }
 
 #[test]
@@ -573,4 +603,33 @@ fn budget_is_host_overridable() {
     assert_eq!(scene.fallbacks(FallbackReason::CanvasBudget), 1);
     scene.state.reset_catch_up_stats();
     assert_eq!(scene.state.catch_up_stats().attempts, 0);
+}
+
+#[test]
+fn screen_sources_materialize_text_bearing_children() {
+    let mut scene = merged_scene(CatchUpBudget::default());
+    scene.install_solid_text_painter([0, 255, 0, 255]);
+    let b = layer_id("B");
+    scene.state.push_text_draw(&b, draw(&b, 0));
+    scene.call(
+        1,
+        "CGACT",
+        vec![
+            scene.arg("CGACT", "ID", Value::Str(b":/W0".to_vec())),
+            scene.arg("CGACT", "ID2", Value::Str(b"S".to_vec())),
+            scene.arg("CGACT", "COPY2", Value::Int(1)),
+        ],
+    );
+    let copied = scene
+        .state
+        .surface_version(&layer_id("S"))
+        .expect("frozen screen version");
+    let origin = copied.pixel(0, 0).expect("B covers the origin");
+    assert_eq!(
+        &origin[..3],
+        &[0, 255, 0],
+        "the text on the top layer B is part of the frozen screen"
+    );
+    assert!(origin[3] > 0);
+    assert_eq!(scene.fallbacks(FallbackReason::SnapshotSource), 0);
 }
