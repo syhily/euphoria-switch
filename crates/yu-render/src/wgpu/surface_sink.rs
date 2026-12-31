@@ -603,6 +603,114 @@ impl SinkShared {
         })
     }
 
+    fn resize(
+        &mut self,
+        source: &Rc<FrozenSurface>,
+        pixels: Option<&Texture>,
+        (x, y, x2, y2): (i64, i64, i64, i64),
+    ) -> Result<GpuSurface, Diag> {
+        let canvas = source.canvas();
+        let (w, h) = (i64::from(canvas.width), i64::from(canvas.height));
+        let (new_w, new_h) = (w + x + x2, h + y + y2);
+        if w <= 0 || h <= 0 || new_w < 1 || new_h < 1 || new_w > 0x2000 || new_h > 0x2000 {
+            return Err(Diag::recoverable("gpu.surface_sink.resize", Boundary::Platform)
+                .with_detail("an out-of-range resize keeps the cpu kernel"));
+        }
+        let base = self.input_texture(source, pixels)?;
+        let out = self
+            .surfaces
+            .acquire(&self.ctx, new_w as u32, new_h as u32, "surface sink resize")?;
+        let mut plan = FramePlan::default();
+        plan.textures.insert(out.id, out.texture.clone());
+        plan.textures.insert(base.id, base.texture.clone());
+        plan.views.insert(out.id, out.view.clone());
+        let SinkShared {
+            ctx,
+            pipelines,
+            gpu,
+            targets,
+            encoder,
+            ..
+        } = self;
+        let encoder = encoder.get_or_insert_with(|| {
+            ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("yu-backend-wgpu surface sink"),
+            })
+        });
+        let attachments = [Some(wgpu::RenderPassColorAttachment {
+            view: &out.view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color {
+                    r: 128.0 / 255.0,
+                    g: 128.0 / 255.0,
+                    b: 128.0 / 255.0,
+                    a: 0.0,
+                }),
+                store: wgpu::StoreOp::Store,
+            },
+        })];
+        drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            multiview_mask: None,
+            label: Some("yu-backend-wgpu surface sink resize clear"),
+            color_attachments: &attachments,
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+        }));
+        let (sx0, sy0) = ((-x).max(0), (-y).max(0));
+        let (dx0, dy0) = (x.max(0), y.max(0));
+        let copy_w = (w - sx0).min(new_w - dx0);
+        let copy_h = (h - sy0).min(new_h - dy0);
+        if copy_w > 0 && copy_h > 0 {
+            let pass = PlannedPass {
+                target: Some(PlannedTarget::Commands),
+                blits: vec![BlitCmd {
+                    label: "surface sink resize",
+                    source_id: base.id,
+                    dest_id: out.id,
+                    src_origin: (sx0 as u32, sy0 as u32),
+                    dst_origin: (dx0 as u32, dy0 as u32),
+                    width: copy_w as u32,
+                    height: copy_h as u32,
+                }],
+                ..PlannedPass::default()
+            };
+            encode_command_pass(
+                &mut 0,
+                &mut 0,
+                pipelines,
+                &pass,
+                CommandPassEncodeCtx {
+                    encoder,
+                    plan: &plan,
+                    gpu,
+                    targets,
+                },
+                None,
+            )?;
+        }
+        self.stats.executed = self.stats.executed.saturating_add(1);
+        let owner = Weak::clone(&self.owner);
+        let readable = Rc::clone(&out);
+        let read = Rc::new(move || {
+            owner
+                .upgrade()
+                .and_then(|shared| shared.borrow_mut().read_back(&readable))
+        });
+        let size = yu_gfx::SizeU32 {
+            width: new_w as u32,
+            height: new_h as u32,
+        };
+        let surface = Rc::new(gpu_surface(size, size, read));
+        self.pending = Some((identity_of(&surface).unwrap_or(0), out));
+        Ok(GpuSurface {
+            surface,
+            alpha_aware: None,
+        })
+    }
+
     fn transform(
         &mut self,
         source: &Rc<FrozenSurface>,
@@ -838,7 +946,10 @@ impl WgpuSurfaceSink {
 impl SurfaceSink for WgpuSurfaceSink {
     fn supports(&self, op: &SurfaceOp) -> bool {
         match op {
-            SurfaceOp::Repaint { region: Some(_), .. } | SurfaceOp::Copy { .. } | SurfaceOp::Merge(_) => true,
+            SurfaceOp::Repaint { region: Some(_), .. }
+            | SurfaceOp::Copy { .. }
+            | SurfaceOp::Merge(_)
+            | SurfaceOp::Resize { .. } => true,
             SurfaceOp::Scale { .. } | SurfaceOp::ScaleHundredths { .. } => true,
             SurfaceOp::Filter { region: None, op } => transform_passes(op).is_some(),
             SurfaceOp::Filter {
@@ -904,6 +1015,24 @@ impl SurfaceSink for WgpuSurfaceSink {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] filter falls back to the cpu kernel: {diag}");
+                        SurfaceOutcome::Cpu
+                    }
+                };
+            }
+            SurfaceOp::Resize { x, y, x2, y2 } => {
+                let pixels = if self.shared.borrow().resident(source) {
+                    None
+                } else {
+                    Some(source.to_texture())
+                };
+                return match self
+                    .shared
+                    .borrow_mut()
+                    .resize(source, pixels.as_ref(), (*x, *y, *x2, *y2))
+                {
+                    Ok(outcome) => SurfaceOutcome::Gpu(outcome),
+                    Err(diag) => {
+                        log::warn!(target: "yu-render", "[surface-sink] resize falls back to the cpu kernel: {diag}");
                         SurfaceOutcome::Cpu
                     }
                 };

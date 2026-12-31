@@ -265,12 +265,13 @@ version 1):
   renderer's `encode_command_pass`), `Copy` (clear plus region blit; `cgact_copy` asks the sink before
   freezing), `Scale`/`ScaleHundredths` (`Program::Resample` with the frame path's per-pixel map tables, so the
   no-region case now produces a real resampled texture instead of a sampled alias) and `Merge`/`Merge2`
-  (`Program::Merge` / `Program::Composite` mode 0 with the CPU blend's layer alphas and offset) and whole-surface
-  filters (`Program::Transform`: SEPIA, MONO, SAIDO, AKARUSA, MOSAIC, RASTER/2/3, BLUR/2/3 with the frame path's
-  mode codes; BLUR4 and region filters answer `Cpu` because the GPU kernel is whole-surface). Source
-  surfaces are reused through their storage identity or uploaded once, vertex data is appended per command
-  within the tick, and a read point submits the tick encoder before `ReadbackCache::read_now`. Any other op
-  (`Size4`, `Rotation`, `Resize`, pixel transforms, text, glyph blits), a `Fill` source or a zero-size canvas
+  (`Program::Merge` / `Program::Composite` mode 0 with the CPU blend's layer alphas and offset), `Resize`
+  (clear to the engine's gray transparent plus the clipped base blit, new size as canvas and display) and
+  whole-surface filters (`Program::Transform`: SEPIA, MONO, SAIDO, AKARUSA, MOSAIC, RASTER/2/3, BLUR/2/3 with
+  the frame path's mode codes; BLUR4 and region filters answer `Cpu` because the GPU kernel is whole-surface).
+  Source surfaces are reused through their storage identity or uploaded once, vertex data is appended per
+  command within the tick, and a read point submits the tick encoder before `ReadbackCache::read_now`. Any
+  other op (`Size4`, `Rotation`, pixel transforms, text, glyph blits), a `Fill` source or a zero-size canvas
   answers `Cpu`. `SurfaceSink::supports(&SurfaceOp)` (default `false`) lets `cgact_image` keep a whole-surface
   filter on the replay log unless the installed sink executes it, so a CPU-only host never gains command-time
   filter work. `WgpuRenderer` drains the sink's produced textures at frame start and registers them with

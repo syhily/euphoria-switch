@@ -73,6 +73,7 @@ fn table() -> ParamTable {
                         "BLUR",
                         "BLUR2",
                         "BLUR3",
+                        "RESIZE",
                     ],
                 ),
             ],
@@ -627,4 +628,80 @@ fn gpu_sink_filters_match_the_cpu_kernel() {
         );
         drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
     }
+}
+
+fn resize(state: &Rc<std::cell::RefCell<GfxState>>, x: i64, y: i64, x2: i64, y2: i64) {
+    let arg = |name: &str, v: Value| {
+        ArgValue::new(
+            table()
+                .params("CGACT")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == name)
+                .unwrap() as u8,
+            v,
+        )
+    };
+    state.borrow_mut().on_event(&VmEvent::DomainCall {
+        frame: 1,
+        domain: Domain::Graphics,
+        name: "CGACT".into(),
+        args: vec![
+            arg("ID", Value::Str(b"T".to_vec())),
+            arg("RESIZE", Value::Int(1)),
+            arg("X", Value::Int(x)),
+            arg("Y", Value::Int(y)),
+            arg("X2", Value::Int(x2)),
+            arg("Y2", Value::Int(y2)),
+        ],
+        script: None,
+        pc: None,
+    });
+}
+
+#[test]
+fn gpu_sink_resize_matches_the_cpu_kernel() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    for (x, y, x2, y2) in [
+        (1, 2, 3, 4),
+        (-1, -1, 0, 0),
+        (0, 0, -1, -1),
+        (0, -3, 2, 0),
+        (-3, -3, 0, 0),
+    ] {
+        let (cpu_state, _cpu_assets, cpu_keep) = scene();
+        let (gpu_state, _gpu_assets, gpu_keep) = scene();
+        assert!(yu_render::driver::FrameRenderer::install_surface_sink(
+            &mut renderer,
+            &gpu_state
+        ));
+        paint(&cpu_state);
+        paint(&gpu_state);
+        resize(&cpu_state, x, y, x2, y2);
+        resize(&gpu_state, x, y, x2, y2);
+        let t = normalize(b"T", None, false).path;
+        let gpu_pixels = gpu_state.borrow().layer_surface(&t).unwrap().to_texture();
+        let cpu_pixels = cpu_state.borrow().layer_surface(&t).unwrap().to_texture();
+        assert_eq!(
+            (gpu_pixels.width, gpu_pixels.height),
+            (cpu_pixels.width, cpu_pixels.height),
+            "{x} {y} {x2} {y2}"
+        );
+        assert_eq!(
+            gpu_pixels.rgba, cpu_pixels.rgba,
+            "resize {x} {y} {x2} {y2} matches the cpu kernel"
+        );
+        assert_eq!(
+            gpu_state.borrow().layer_surface_size(&t),
+            cpu_state.borrow().layer_surface_size(&t)
+        );
+        assert_eq!(
+            gpu_state.borrow().layer(&t).map(|l| l.alpha_aware),
+            cpu_state.borrow().layer(&t).map(|l| l.alpha_aware)
+        );
+        drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
+    }
+    assert_eq!(renderer.surface_sink_stats().map(|s| s.executed), Some(2));
 }
