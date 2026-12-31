@@ -116,20 +116,20 @@ impl WgpuRenderer {
     }
 
     pub fn set_glyph_sheet(&mut self, bytes: yu_font::SheetBytes) -> Result<(), String> {
-        self.text.set_glyph_sheet(bytes)
+        self.text.borrow_mut().set_glyph_sheet(bytes)
     }
 
     pub fn prefetch_text(&mut self, texts: &[Vec<u8>], style: &yu_gfx::TextStyle) -> usize {
-        self.text.prefetch_text(texts, style)
+        self.text.borrow_mut().prefetch_text(texts, style)
     }
 
     pub fn prefetch_text_page(&mut self, bytes: &[u8], style: &yu_gfx::TextStyle) -> usize {
-        self.text.prefetch_text_page(bytes, style)
+        self.text.borrow_mut().prefetch_text_page(bytes, style)
     }
 
     #[must_use]
     pub fn glyph_store_len(&self) -> usize {
-        self.text.glyph_store_len()
+        self.text.borrow().glyph_store_len()
     }
 
     pub fn set_defer_snapshots(&mut self, enabled: bool) {
@@ -155,7 +155,7 @@ impl WgpuRenderer {
     }
 
     pub fn warm_text(&mut self) {
-        let _ = self.text.warm();
+        let _ = self.text.borrow_mut().warm();
     }
 
     pub fn textures(&self) -> &TextureStore {

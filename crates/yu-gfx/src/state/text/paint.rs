@@ -12,10 +12,14 @@ impl GfxState {
     }
 
     pub(crate) fn paint_command_text(&mut self, target: &LayerId, draw: &TextDraw) -> bool {
-        if self.text_rasterizer.borrow().is_none()
-            || (self.text_surface.layer.as_ref() == Some(target) && !self.text_surface.glyphs.is_empty())
-        {
+        if self.text_surface.layer.as_ref() == Some(target) && !self.text_surface.glyphs.is_empty() {
             return false;
+        }
+        if self.surface_sink_supports(&crate::surface::command::SurfaceOp::Text(draw.clone())) {
+            let noop: crate::state::TextPaint = Box::new(|_, _, _| {});
+            if self.draw_text_pixels(target, Some(draw), &noop) && self.surface_edit_on_gpu.get() {
+                return true;
+            }
         }
         let Some(paint) = self
             .text_rasterizer

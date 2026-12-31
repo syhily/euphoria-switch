@@ -16,8 +16,34 @@ pub struct FrameRenderOutput {
     pub report: RenderReport,
 }
 
+pub enum TextComposerRef<'a> {
+    Owned(&'a mut TextComposer),
+
+    Shared(std::cell::RefMut<'a, TextComposer>),
+}
+
+impl std::ops::Deref for TextComposerRef<'_> {
+    type Target = TextComposer;
+
+    fn deref(&self) -> &TextComposer {
+        match self {
+            Self::Owned(composer) => composer,
+            Self::Shared(composer) => composer,
+        }
+    }
+}
+
+impl std::ops::DerefMut for TextComposerRef<'_> {
+    fn deref_mut(&mut self) -> &mut TextComposer {
+        match self {
+            Self::Owned(composer) => composer,
+            Self::Shared(composer) => composer,
+        }
+    }
+}
+
 pub trait FrameRenderer {
-    fn text_composer(&mut self) -> &mut TextComposer;
+    fn text_composer(&mut self) -> TextComposerRef<'_>;
 
     fn install_surface_sink(&mut self, _state: &std::rc::Rc<std::cell::RefCell<yu_gfx::GfxState>>) -> bool {
         false
@@ -93,7 +119,7 @@ pub trait FrameRenderer {
 }
 
 impl FrameRenderer for WgpuRenderer {
-    fn text_composer(&mut self) -> &mut TextComposer {
+    fn text_composer(&mut self) -> TextComposerRef<'_> {
         WgpuRenderer::text_composer(self)
     }
 

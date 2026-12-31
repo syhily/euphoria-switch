@@ -78,8 +78,8 @@ impl WgpuRenderer {
             backbuffer: None,
             backbuffer_gpu: None,
             screen_surface: Rc::new(RefCell::new(None)),
-            text: crate::core::TextComposer::with_tuning(tuning),
-            text_gpu,
+            text: Rc::new(RefCell::new(crate::core::TextComposer::with_tuning(tuning))),
+            text_gpu: Rc::new(RefCell::new(text_gpu)),
             snapshot_registry: Rc::new(RefCell::new(BTreeMap::new())),
             snapshot_registry_rev: std::cell::Cell::new(0),
             live_tex_scratch: std::collections::BTreeSet::new(),
@@ -94,13 +94,21 @@ impl WgpuRenderer {
         })
     }
 
-    pub fn text_composer(&mut self) -> &mut crate::core::TextComposer {
-        &mut self.text
+    pub fn text_composer(&mut self) -> crate::driver::TextComposerRef<'_> {
+        crate::driver::TextComposerRef::Shared(self.text.borrow_mut())
+    }
+
+    pub(crate) fn text_shared(&self) -> Rc<RefCell<crate::core::TextComposer>> {
+        Rc::clone(&self.text)
+    }
+
+    pub(crate) fn text_gpu_shared(&self) -> Rc<RefCell<text_gpu::TextGpuRenderer>> {
+        Rc::clone(&self.text_gpu)
     }
 
     #[must_use]
     pub fn text_atlas_pages(&self) -> (usize, usize) {
-        text_gpu::TextGpuRenderer::mask_pages(&self.text_gpu)
+        text_gpu::TextGpuRenderer::mask_pages(&self.text_gpu.borrow())
     }
 
     #[must_use]
@@ -148,7 +156,7 @@ impl WgpuRenderer {
         for id in self.text_uploads.clear() {
             self.gpu.gpu_textures.remove(id, &mut self.gpu.pipelines);
         }
-        self.text_gpu.clear();
+        self.text_gpu.borrow_mut().clear();
         self.snapshot_registry.borrow_mut().clear();
         self.gpu.targets.clear_snapshots(&mut self.gpu.pipelines);
         self.gpu.targets.clear_offscreen(&mut self.gpu.pipelines);
@@ -157,6 +165,6 @@ impl WgpuRenderer {
         self.gpu.pipelines.clear_runtime_groups();
         self.readback = ReadbackCache::new();
 
-        self.text.clear_text_caches();
+        self.text.borrow_mut().clear_text_caches();
     }
 }

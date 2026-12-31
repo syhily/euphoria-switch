@@ -111,7 +111,9 @@ impl GfxState {
     }
 
     pub(crate) fn execute_surface(&mut self, command: &SurfaceCommand, inputs: &[SurfaceInput]) -> SurfaceOutcome {
-        self.surfaces.borrow_mut().execute(command, inputs)
+        let outcome = self.surfaces.borrow_mut().execute(command, inputs);
+        self.surface_edit_on_gpu.set(matches!(outcome, SurfaceOutcome::Gpu(_)));
+        outcome
     }
 
     pub(crate) fn publish_surface(

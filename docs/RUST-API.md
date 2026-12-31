@@ -110,7 +110,11 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   logging, rebinds the layer texture to the new snapshot, and prunes the target's stale image ops plus its
   `baked_images` entry, so the GPU uploads the version instead of replaying; any other command takes the legacy
   log path and the version goes stale (`seq < pixel_last_seq`) until the next read re-materializes it.
-  `layer_surface` returns the current version when it is fresh and no text is pending. CG file reset,
+  `layer_surface` returns the current version when it is fresh and no text is pending. `freeze_composite`
+  (group and `:/W0/` sources of `COPY`/`COPY2`) materializes each child that still has log ops or pending text
+  through one bounded catch-up (`materialize_leaf`) before compositing, so a screen or group copy freezes into
+  an independent version at command time; only external overlays (movie/subtitle) or a hidden window still
+  take the whole-frame `ScreenSnapshot` path. CG file reset,
   `CGACT[TRANSITION]`/`[TRANSITION2]` produce the output version at command time when every source resolves
   (`layer_surface`) and the output has no log readers or pending text: an unanchored `TRANSITION` is
   `blend_transition_images(from, to, blend)` over the output size, an anchored one is
@@ -284,10 +288,18 @@ version 1):
   command within the tick, and a read point submits the tick encoder before `ReadbackCache::read_now`. Pixel
   transforms (`HORIZONTAL`/`VERTICAL`/`REVERSE`, Transform modes 1/2/0) and the official negative-angle
   `Rotation` fill (`0xcc` on every channel when `degrees % 360 < 0` without reuse) also execute; a positive
-  `Rotation` answers `Cpu` because the GPU mode-9 shader differs from the CPU `rotated` kernel. `Size4`, text
-  and glyph blits answer `Cpu`, as do a `Fill` source and a zero-size canvas. `SurfaceSink::supports(&SurfaceOp)`
+  `Rotation` answers `Cpu` because the GPU mode-9 shader differs from the CPU `rotated` kernel. `Size4` and
+  glyph blits answer `Cpu`, as do a `Fill` source and a zero-size canvas. `SurfaceSink::supports(&SurfaceOp)`
   (default `false`) lets `cgact_image` keep a whole-surface filter on the replay log unless the installed sink
-  executes it, so a CPU-only host never gains command-time filter work. `WgpuRenderer` drains the sink's
+  executes it, so a CPU-only host never gains command-time filter work. The sink also executes `Text` and
+  `Meido`: `WgpuRenderer` shares its `TextComposer` and `TextGpuRenderer` through `Rc<RefCell<..>>` handles
+  (`FrameRenderer::text_composer` returns a `TextComposerRef` guard derefing to `TextComposer`, so the
+  engine's per-tick composer swap keeps working), `CGACT[TEXT]` asks the sink first, the shared composer
+  collects the glyphs, `TextGpuRenderer::build` places them and the frame's `encode_quad_draw_run` draws them
+  into the layer version at command time; a sink refusal falls back to the CPU rasterizer and then to a
+  pending draw. The GPU glyph pipeline is the authority for version pixels (byte parity with the CPU composer
+  is not a gate; `text_gpu.rs` pins the two-step rounding difference). `MEIDO` runs as Transform mode 3.
+  `WgpuRenderer` drains the sink's
   produced textures at frame start and registers them with `TextureCache::insert_frozen_gpu`, so
   `prepare_frozen` reuses the GPU texture (`cached_frozen`) instead of
   reading back and uploading. `WgpuRenderer::surface_sink_stats()` reports `executed`, `flushes`, `readbacks`,

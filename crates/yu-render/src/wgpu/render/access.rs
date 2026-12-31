@@ -108,7 +108,8 @@ impl WgpuRenderer {
 
 impl WgpuRenderer {
     pub fn install_surface_sink(&mut self, state: &Rc<RefCell<yu_gfx::GfxState>>) -> Result<(), Diag> {
-        let sink = surface_sink::WgpuSurfaceSink::new(self.gpu.ctx.clone())?;
+        let sink =
+            surface_sink::WgpuSurfaceSink::new(self.gpu.ctx.clone(), self.text_shared(), self.text_gpu_shared())?;
         self.surface_sink = Some(sink.shared());
         state.borrow_mut().set_surface_sink(Box::new(sink));
         Ok(())

@@ -166,14 +166,8 @@ fn sheet_only_families_drive_the_in_game_font_list_with_misans_as_the_only_ttf()
     };
     assert_eq!(default, cp932("OPPO Sans 4.0"), "the default stays OPPO Sans 4.0");
 
-    let source = engine
-        .wgpu_renderer_mut()
-        .unwrap()
-        .text_composer()
-        .renderer
-        .as_ref()
-        .unwrap()
-        .source();
+    let composer = engine.wgpu_renderer_mut().unwrap().text_composer();
+    let source = composer.renderer.as_ref().unwrap().source();
     assert_eq!(source.len(), 3, "MiSans plus one proxy face per sheet-only family");
     let families: Vec<&str> = source.catalog().iter().map(|entry| entry.name.as_str()).collect();
     assert_eq!(families, ["MiSans VF", "OPPO Sans 4.0", "OPPO Serif SC"]);

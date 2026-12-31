@@ -92,26 +92,30 @@ impl WgpuRenderer {
             }
         }
         let mut pending_screen = None;
-        let (plan, report, mut phases) = frame::plan(frame::PlanInput {
-            gpu: &mut self.gpu,
-            frame,
-            reads: &reads,
-            textures: &mut self.textures,
-            text_uploads: &mut self.text_uploads,
-            source_text_uploads: &mut self.source_text_uploads,
-            backbuffer: self.backbuffer.as_deref(),
-            backbuffer_gpu: &mut self.backbuffer_gpu,
-            screen_surface: self.screen_surface.borrow().as_ref(),
-            text: &mut self.text,
-            text_gpu: Some(&mut self.text_gpu),
-            tuning: self.tuning,
-            scratch: &mut self.plan_scratch,
-            screen_content: frame::ScreenContentInput {
-                previous: self.screen_content.as_ref(),
-                pending: &mut pending_screen,
-                reuse: self.tuning.screen_prefix_reuse,
-            },
-        })?;
+        let (plan, report, mut phases) = {
+            let mut text = self.text.borrow_mut();
+            let mut text_gpu = self.text_gpu.borrow_mut();
+            frame::plan(frame::PlanInput {
+                gpu: &mut self.gpu,
+                frame,
+                reads: &reads,
+                textures: &mut self.textures,
+                text_uploads: &mut self.text_uploads,
+                source_text_uploads: &mut self.source_text_uploads,
+                backbuffer: self.backbuffer.as_deref(),
+                backbuffer_gpu: &mut self.backbuffer_gpu,
+                screen_surface: self.screen_surface.borrow().as_ref(),
+                text: &mut text,
+                text_gpu: Some(&mut text_gpu),
+                tuning: self.tuning,
+                scratch: &mut self.plan_scratch,
+                screen_content: frame::ScreenContentInput {
+                    previous: self.screen_content.as_ref(),
+                    pending: &mut pending_screen,
+                    reuse: self.tuning.screen_prefix_reuse,
+                },
+            })?
+        };
         if (!self.warm_uploads.is_empty() || self.warm_requests.len() > 0)
             && Self::warm_time_allowed(self.tuning.warm_upload_budget_us, started.elapsed())
         {
@@ -145,7 +149,7 @@ impl WgpuRenderer {
             self.gpu.gpu_textures.live_texture_ids(&mut self.live_tex_scratch);
             self.source_text_uploads.live_texture_ids(&mut self.live_tex_scratch);
             self.text_uploads.live_texture_ids(&mut self.live_tex_scratch);
-            self.text_gpu.live_texture_ids(&mut self.live_tex_scratch);
+            self.text_gpu.borrow().live_texture_ids(&mut self.live_tex_scratch);
             self.gpu.pipelines.retain_textures(&self.live_tex_scratch);
             self.gpu.gpu_textures.retain_versions(&self.live_tex_scratch);
         }

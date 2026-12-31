@@ -75,6 +75,8 @@ fn table() -> ParamTable {
                         "BLUR3",
                         "RESIZE",
                         "ROTATION",
+                        "TEXT",
+                        "SETSTR",
                     ],
                 ),
             ],
@@ -751,4 +753,116 @@ fn gpu_sink_transforms_and_rotation_match_the_cpu_kernel() {
         assert_eq!(gpu_pixels, cpu_pixels, "{action} {set:?} matches the cpu kernel");
         drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
     }
+}
+
+fn add_misans(mut composer: yu_render::driver::TextComposerRef<'_>) {
+    let font = std::sync::Arc::new(yu_test_support::repo_bytes!("/localization/fonts/MiSans.ttf").to_vec());
+    let source = yu_font::FontSource::from_bytes((*font).clone()).unwrap();
+    let family = source.catalog()[0].name.clone();
+    composer.add_font_bytes(&[font]);
+    composer.set_default_font(Some(family));
+}
+
+#[test]
+fn gpu_sink_paints_text_into_the_layer_version() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
+    let (cpu_state, _cpu_assets, cpu_keep) = scene();
+    let (gpu_state, gpu_assets, gpu_keep) = scene();
+    assert!(yu_render::driver::FrameRenderer::install_surface_sink(
+        &mut renderer,
+        &gpu_state
+    ));
+    let arg = |name: &str, v: Value| {
+        ArgValue::new(
+            table()
+                .params("CGACT")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == name)
+                .unwrap() as u8,
+            v,
+        )
+    };
+    for (name, state) in [("cpu", &cpu_state), ("gpu", &gpu_state)] {
+        let assets = state.borrow().resident_assets();
+        let texture = Rc::new(Texture {
+            width: 64,
+            height: 64,
+            rgba: vec![0; 64 * 64 * 4],
+        });
+        assets.publish(Rc::from(&b"big.png"[..]), &texture);
+        state.borrow_mut().set_resident_assets(assets);
+        let cg_arg = |n: &str, v: Value| {
+            ArgValue::new(
+                table().params("CG").unwrap().iter().position(|p| p.name == n).unwrap() as u8,
+                v,
+            )
+        };
+        state.borrow_mut().on_event(&VmEvent::DomainCall {
+            frame: 1,
+            domain: Domain::Graphics,
+            name: "CG".into(),
+            args: vec![
+                cg_arg("ID", Value::Str(format!("{name}big").into_bytes())),
+                cg_arg("FILE", Value::Str(b"big.png".to_vec())),
+                cg_arg("Z", Value::Int(3)),
+            ],
+            script: None,
+            pc: None,
+        });
+        state.borrow_mut().set_text_rasterizer(|_| None);
+        state.borrow_mut().on_event(&VmEvent::DomainCall {
+            frame: 1,
+            domain: Domain::Graphics,
+            name: "CGACT".into(),
+            args: vec![
+                arg("ID", Value::Str(format!("{name}big").into_bytes())),
+                arg("TEXT", Value::Int(1)),
+                arg("SETSTR", Value::Str("A".as_bytes().to_vec())),
+                arg("X", Value::Int(4)),
+                arg("Y", Value::Int(4)),
+            ],
+            script: None,
+            pc: None,
+        });
+    }
+    let u = normalize(b"gpubig", None, false).path;
+    assert_eq!(
+        cpu_state.borrow().frame().text_draws.len(),
+        1,
+        "without a sink the draw waits for the frame-time text stage"
+    );
+    let _ = &cpu_keep;
+    let version = gpu_state.borrow().surface_version(&u).expect("gpu text version");
+    assert_eq!(version.kind, CommandKind::Paint);
+    assert!(
+        gpu_state.borrow().frame().text_draws.is_empty(),
+        "the gpu draw leaves nothing for the frame-time stage"
+    );
+    let pixels = version.pixels();
+    let text_pixels = pixels
+        .rgba
+        .chunks_exact(4)
+        .filter(|px| px[1] > 200 && px[2] > 200)
+        .count();
+    assert!(
+        text_pixels > 20,
+        "the glyph coverage lands in the version: {text_pixels} text pixels"
+    );
+    assert_eq!(
+        renderer.surface_sink_stats().map(|s| (s.executed, s.readbacks)),
+        Some((1, 1))
+    );
+
+    renderer.textures_mut().set_resident_assets(gpu_assets);
+    renderer.render_frame(&gpu_state.borrow().frame()).unwrap();
+    assert_eq!(
+        renderer.render_phases().transfer.upload_bytes,
+        2 * 64,
+        "present adopts the text version; only the two plain 4x4 assets upload"
+    );
+    drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
 }

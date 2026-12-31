@@ -13,7 +13,6 @@ use yu_engine::engine::EngineOptions;
 use yu_engine::engine::RealtimeClock;
 use yu_engine::project::Project;
 use yu_gfx::CompositorFrame;
-use yu_render::core::TextComposer;
 use yu_render::core::TextureStore;
 use yu_render::driver::FrameRenderOutput;
 use yu_render::driver::FrameRenderer;
@@ -31,8 +30,8 @@ struct CountingRenderer {
 }
 
 impl FrameRenderer for CountingRenderer {
-    fn text_composer(&mut self) -> &mut TextComposer {
-        self.inner.text_composer()
+    fn text_composer(&mut self) -> yu_render::driver::TextComposerRef<'_> {
+        yu_render::driver::TextComposerRef::Owned(self.inner.text_composer())
     }
 
     fn reset(&mut self) {

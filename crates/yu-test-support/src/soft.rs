@@ -52,8 +52,8 @@ pub use yu_render::core::scale_region_display;
 pub use yu_render::core::texture;
 
 impl yu_render::driver::FrameRenderer for SoftRenderer {
-    fn text_composer(&mut self) -> &mut yu_render::core::TextComposer {
-        SoftRenderer::text_composer(self)
+    fn text_composer(&mut self) -> yu_render::driver::TextComposerRef<'_> {
+        yu_render::driver::TextComposerRef::Owned(SoftRenderer::text_composer(self))
     }
 
     fn reset(&mut self) {

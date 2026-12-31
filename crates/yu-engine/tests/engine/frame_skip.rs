@@ -204,8 +204,8 @@ struct FlakyRenderer {
 }
 
 impl yu_render::driver::FrameRenderer for FlakyRenderer {
-    fn text_composer(&mut self) -> &mut yu_render::core::TextComposer {
-        self.inner.text_composer()
+    fn text_composer(&mut self) -> yu_render::driver::TextComposerRef<'_> {
+        yu_render::driver::TextComposerRef::Owned(self.inner.text_composer())
     }
 
     fn reset(&mut self) {

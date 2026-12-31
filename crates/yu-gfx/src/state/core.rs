@@ -140,6 +140,7 @@ pub struct GfxState {
     pub(super) pixel_last_seq: rustc_hash::FxHashMap<LayerId, u64>,
     pub(super) pixel_history_lost: rustc_hash::FxHashSet<LayerId>,
     pub(super) catch_up_cache: std::cell::RefCell<crate::state::catch_up::CatchUpCache>,
+    pub(super) surface_edit_on_gpu: std::cell::Cell<bool>,
     pub(super) surfaces: std::cell::RefCell<crate::surface::SurfaceStore>,
     pub(super) catch_up_counters: crate::state::catch_up::CatchUpCounters,
     pub(super) catch_up_reported: std::cell::RefCell<crate::state::catch_up::CatchUpReported>,

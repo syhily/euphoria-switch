@@ -18,7 +18,6 @@ use yu_gfx::TextureRef;
 use yu_gfx::Viewport;
 use yu_gfx::layer::LayerKind;
 use yu_render::core::RenderTuning;
-use yu_render::core::TextComposer;
 use yu_render::core::TextureStore;
 use yu_render::wgpu::GpuContext;
 use yu_render::wgpu::WgpuRenderer;
@@ -127,7 +126,7 @@ fn frame(id: u64, draws: Vec<TextDraw>) -> CompositorFrame {
     frame
 }
 
-fn add_misans(text: &mut TextComposer) {
+fn add_misans(mut text: yu_render::driver::TextComposerRef<'_>) {
     let font = Arc::new(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec());
     let source = FontSource::from_bytes((*font).clone()).unwrap();
     let family = source.catalog()[0].name.clone();
@@ -147,7 +146,7 @@ fn renderer(ctx: &GpuContext) -> WgpuRenderer {
 
 fn soft_renderer() -> SoftRenderer {
     let mut renderer = SoftRenderer::new_with_tuning(store(), RenderTuning::default());
-    add_misans(renderer.text_composer());
+    add_misans(yu_render::driver::TextComposerRef::Owned(renderer.text_composer()));
     renderer
 }
 

@@ -78,7 +78,10 @@ pub struct SinkShared {
     produced: Vec<(usize, Rc<TexRef>)>,
     pending: Option<(usize, Rc<TexRef>)>,
     tick: u64,
+    next_identity: u64,
     owner: Weak<RefCell<SinkShared>>,
+    text: Rc<RefCell<crate::core::TextComposer>>,
+    text_gpu: Rc<RefCell<crate::wgpu::text_gpu::TextGpuRenderer>>,
 
     pub stats: SurfaceSinkStats,
 }
@@ -850,6 +853,92 @@ impl SinkShared {
         Ok(())
     }
 
+    fn text(
+        &mut self,
+        source: &Rc<FrozenSurface>,
+        pixels: Option<&Texture>,
+        draw: &yu_gfx::TextDraw,
+    ) -> Result<GpuSurface, Diag> {
+        let canvas = source.canvas();
+        if canvas.width == 0 || canvas.height == 0 {
+            return Err(Diag::recoverable("gpu.surface_sink.zero_size", Boundary::Platform)
+                .with_detail("a zero-size text target keeps the cpu kernel"));
+        }
+        let placements = self
+            .text
+            .borrow_mut()
+            .collect_glyphs_skipping_missing(draw)
+            .map_err(|reason| Diag::recoverable("gpu.surface_sink.text", Boundary::Platform).with_detail(reason))?
+            .0;
+        let placements: Vec<crate::core::GlyphPlacement> = placements
+            .into_iter()
+            .filter(|placement| {
+                let fits = i64::from(placement.x) + i64::from(placement.image.width) <= i64::from(canvas.width)
+                    && i64::from(placement.y) + i64::from(placement.image.height) <= i64::from(canvas.height);
+                !placement.image.is_empty() && fits
+            })
+            .collect();
+        if placements.is_empty() {
+            return Err(Diag::recoverable("gpu.surface_sink.text", Boundary::Platform)
+                .with_detail("no glyph of the draw fits the target"));
+        }
+        let base = self.input_texture(source, pixels)?;
+        let mut vertices = Vec::new();
+        self.next_identity = self.next_identity.wrapping_add(1);
+        let identity = self.next_identity;
+        let (target, mut planned) = self.text_gpu.borrow_mut().build(
+            &self.ctx,
+            &mut self.pipelines,
+            &mut self.surfaces,
+            crate::wgpu::text_gpu::TextLayerInput {
+                layer: &draw.target,
+                identity,
+                base: Rc::clone(&base),
+                base_uv: [0.0, 0.0, 1.0, 1.0],
+                base_filter: crate::wgpu::pipelines::FilterKind::Point,
+                width: canvas.width,
+                height: canvas.height,
+                placements: &placements,
+                vertices: &mut vertices,
+            },
+        )?;
+        let (vertex_buffer, first_vertex) = self.write_vertices(bytemuck::cast_slice(&vertices))?;
+        planned.first_vertex += first_vertex;
+        let plan = FramePlan::default();
+        let SinkShared { pipelines, encoder, .. } = self;
+        let encoder = encoder.get_or_insert_with(|| {
+            self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("yu-backend-wgpu surface sink"),
+            })
+        });
+        crate::wgpu::render::encode::pass::encode_quad_draw_run(
+            crate::wgpu::render::encode::pass::QuadDrawRun {
+                pipelines,
+                vertex_buffer: Some(&vertex_buffer),
+                target_view: &target.view,
+                plan: &plan,
+                pass: &planned,
+                index: 0,
+                next_load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+            },
+            encoder,
+        )?;
+        self.stats.executed = self.stats.executed.saturating_add(1);
+        let owner = Weak::clone(&self.owner);
+        let readable = Rc::clone(&target);
+        let read = Rc::new(move || {
+            owner
+                .upgrade()
+                .and_then(|shared| shared.borrow_mut().read_back(&readable))
+        });
+        let surface = Rc::new(gpu_surface(canvas, source.size(), read));
+        self.pending = Some((identity_of(&surface).unwrap_or(0), target));
+        Ok(GpuSurface {
+            surface,
+            alpha_aware: None,
+        })
+    }
+
     fn read_back(&mut self, texture: &TexRef) -> Option<Rc<Texture>> {
         self.submit();
         let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -907,7 +996,11 @@ pub struct WgpuSurfaceSink {
 }
 
 impl WgpuSurfaceSink {
-    pub fn new(ctx: GpuContext) -> Result<Self, Diag> {
+    pub(crate) fn new(
+        ctx: GpuContext,
+        text: Rc<RefCell<crate::core::TextComposer>>,
+        text_gpu: Rc<RefCell<crate::wgpu::text_gpu::TextGpuRenderer>>,
+    ) -> Result<Self, Diag> {
         let pipelines = PipelineCache::new(&ctx)?;
         let shared = Rc::new_cyclic(|owner| {
             RefCell::new(SinkShared {
@@ -923,7 +1016,10 @@ impl WgpuSurfaceSink {
                 produced: Vec::new(),
                 pending: None,
                 tick: 0,
+                next_identity: 0,
                 owner: owner.clone(),
+                text,
+                text_gpu,
                 stats: SurfaceSinkStats::default(),
             })
         });
@@ -1030,6 +1126,7 @@ impl SurfaceSink for WgpuSurfaceSink {
             SurfaceOp::Rotation { degrees, reuse } => degrees % 360 < 0 && !reuse,
             SurfaceOp::Scale { .. } | SurfaceOp::ScaleHundredths { .. } => true,
             SurfaceOp::Filter { region: None, op } => transform_passes(op).is_some(),
+            SurfaceOp::Text(_) | SurfaceOp::Meido(_) => true,
             SurfaceOp::Filter {
                 region: Some(_),
                 op: CgactFilterOp::RectPaint(_) | CgactFilterOp::RectPaint2(_) | CgactFilterOp::RectPaint3(_),
@@ -1079,6 +1176,23 @@ impl SurfaceSink for WgpuSurfaceSink {
                         SurfaceOutcome::Cpu
                     }
                 };
+            }
+            SurfaceOp::Text(draw) => {
+                let pixels = if self.shared.borrow().resident(source) {
+                    None
+                } else {
+                    Some(source.to_texture())
+                };
+                return match self.shared.borrow_mut().text(source, pixels.as_ref(), draw) {
+                    Ok(outcome) => SurfaceOutcome::Gpu(outcome),
+                    Err(diag) => {
+                        log::warn!(target: "yu-render", "[surface-sink] text falls back to the cpu kernel: {diag}");
+                        SurfaceOutcome::Cpu
+                    }
+                };
+            }
+            SurfaceOp::Meido(gain) => {
+                return self.transform(source, vec![([3, *gain as i32, 0, 0], [0.0; 4], [0; 4])]);
             }
             SurfaceOp::Filter { region: None, op } => {
                 let Some(passes) = transform_passes(op) else {

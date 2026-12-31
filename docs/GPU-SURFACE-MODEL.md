@@ -550,14 +550,15 @@ without letting the old and new paths both be pixel sources of truth.
   command time (`SurfaceOp::Transition`; unanchored lerp, anchored `transition_into`, `TRANSITION2` with the
   mask) whenever the sources resolve and the output has no log readers; `yu-gfx/tests/state/surface_store.rs`
   pins the pixels against the kernels and the fallback to the replay log.
-- **Phase 3 (text and MEIDO)**: text writes the target version at command time through the CPU kernel
-  (`paint_command_text` → `SurfaceOp::Text`), so reads no longer depend on frame-time text replay. The GPU
-  glyph path is not taken for versions: `yu-render/tests/wgpu/text_gpu.rs` pins it within two rounding steps
-  over opaque bases (24 over translucent ones) of the `TextComposer`, so a GPU-painted version would change
-  `SAVE`/`CGINFO` bytes. Taking it needs the glyph quads routed through the exact integer-blend composer
-  (`exact_compose`) first; the shared `TextComposer`/`TextGpuRenderer` handles are the plumbing for that step.
-  `MEIDO` stays on the CPU `tint_glyph` kernel (it tints glyph-sheet pixels; a GPU parity fixture needs a
-  sheet-backed layer).
+- **Phase 3 (text and MEIDO)**: landed on the GPU. The renderer shares `TextComposer`/`TextGpuRenderer`
+  handles with the sink (`FrameRenderer::text_composer` returns a `TextComposerRef` guard), `CGACT[TEXT]`
+  asks the sink first and the glyph quads are drawn into the layer version at command time through the frame's
+  quad encoder; the CPU rasterizer and the pending-draw path remain the fallbacks. Per the project decision
+  the GPU glyph pipeline is the authority for version pixels (byte parity with the CPU composer is not a gate;
+  `text_gpu.rs` pins the two-step rounding difference). `MEIDO` runs as Transform mode 3.
+- **Phase 3 (W0 and groups)**: `freeze_composite` materializes children with pending log ops or text through
+  the store before compositing, so `COPY2 :/W0/` freezes an independent version at command time and the
+  whole-frame `ScreenSnapshot` is left to external overlays (movie/subtitle) and hidden windows.
 - **Phase 2f (remaining wgpu ops)**: pending. `Size4` (box/supersample, no GPU kernel), exact `Rotation` and GPU
   text still answer `Cpu`. GPU text is the Phase 3 item: the glyph atlas lives in the renderer's
   `TextGpuRenderer` and glyph rasterization in its `TextComposer`, so the sink needs handles to those (shared

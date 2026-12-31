@@ -1,4 +1,4 @@
-mod pass;
+pub(in crate::wgpu) mod pass;
 
 use yu_diag::Diag;
 use yu_gfx::Viewport;
