@@ -1,7 +1,5 @@
 use crate::layer::LayerId;
 use crate::layer::TextureRef;
-use crate::op::ImageAction;
-use crate::op::OpStatus;
 use crate::state::GfxState;
 use crate::state::frame::ProbeCache;
 use crate::transition::MaskTransform;
@@ -39,20 +37,7 @@ impl GfxState {
         if !matches!(node.layer.texture, TextureRef::None | TextureRef::SolidBlack1x1) {
             return Some(node.layer.texture.clone());
         }
-        self.image_log.iter().rev().find_map(|op| {
-            if op.target.as_ref() != Some(tid) || op.status != OpStatus::Executable {
-                return None;
-            }
-            if !matches!(op.action, ImageAction::SizeNearest | ImageAction::SizeBilinear) {
-                return None;
-            }
-            match &op.source_texture {
-                Some(texture) if !matches!(texture, TextureRef::None | TextureRef::SolidBlack1x1) => {
-                    Some(texture.clone())
-                }
-                _ => None,
-            }
-        })
+        None
     }
 
     pub(crate) fn transition_mask_transform<'a>(
@@ -63,18 +48,7 @@ impl GfxState {
         if let Some(hit) = cache.mask_transform.get(tid) {
             return *hit;
         }
-        let mut transform = MaskTransform::default();
-        for op in &self.image_log {
-            if op.target.as_ref() != Some(tid) || op.status != OpStatus::Executable {
-                continue;
-            }
-            match op.action {
-                ImageAction::Reverse => transform.reverse = !transform.reverse,
-                ImageAction::Horizontal => transform.flip_h = !transform.flip_h,
-                ImageAction::Vertical => transform.flip_v = !transform.flip_v,
-                _ => {}
-            }
-        }
+        let transform = MaskTransform::default();
         cache.mask_transform.insert(tid, transform);
         transform
     }

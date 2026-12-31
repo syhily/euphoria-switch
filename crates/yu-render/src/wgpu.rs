@@ -16,7 +16,6 @@ pub mod textures;
 mod warm;
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -30,7 +29,6 @@ pub use surface_sink::WgpuSurfaceSink;
 pub use textures::GpuTexture;
 pub use textures::RenderTarget;
 pub use textures::TextureCache;
-use yu_gfx::CopyId;
 
 pub use crate::core::AssetIssue;
 pub use crate::core::RenderReport;
@@ -80,51 +78,14 @@ struct VertexBufferSlot {
     capacity: u64,
 }
 
-struct WgpuSnapshotSource {
-    ctx: GpuContext,
-    readback: readback::ReadbackCache,
-    registry: Rc<RefCell<BTreeMap<CopyId, Rc<surfaces::TexRef>>>>,
-    screen_surface: Rc<RefCell<Option<surfaces::TexRef>>>,
-}
-
-impl crate::core::SnapshotSource for WgpuSnapshotSource {
-    fn read(&mut self, id: CopyId) -> Option<Surface> {
-        let (width, height, texture) = {
-            let registry = self.registry.borrow();
-            let target = registry.get(&id)?;
-            (target.width, target.height, target.texture.clone())
-        };
-        let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("yu-backend-wgpu snapshot source"),
-        });
-        self.readback.read_now(&self.ctx, &texture, width, height, encoder).ok()
-    }
-
-    fn read_screen(&mut self) -> Option<Surface> {
-        let (width, height, texture) = {
-            let screen = self.screen_surface.borrow();
-            let target = screen.as_ref()?;
-            (target.width, target.height, target.texture.clone())
-        };
-        let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("yu-backend-wgpu screen source"),
-        });
-        let surface = self
-            .readback
-            .read_now(&self.ctx, &texture, width, height, encoder)
-            .ok()?;
-        Some(surface)
-    }
-}
-
 pub struct WgpuRenderer {
     pub textures: TextureStore,
     gpu: resources::GpuResources,
     exact_composer: Option<exact_compose::ExactComposer>,
     vertex_buffer: Option<VertexBufferSlot>,
     readback: ReadbackCache,
-    scale_readback: ReadbackCache,
     snapshot_readback: ReadbackCache,
+    scale_readback: ReadbackCache,
     frame_copy_bytes: u64,
     frame_copy_count: u64,
     total_draw_calls: u64,
@@ -135,8 +96,6 @@ pub struct WgpuRenderer {
     screen_surface: Rc<RefCell<Option<surfaces::TexRef>>>,
     text: Rc<RefCell<crate::core::TextComposer>>,
     text_gpu: Rc<RefCell<text_gpu::TextGpuRenderer>>,
-    snapshot_registry: Rc<RefCell<BTreeMap<CopyId, Rc<surfaces::TexRef>>>>,
-    snapshot_registry_rev: std::cell::Cell<u64>,
     live_tex_scratch: std::collections::BTreeSet<u64>,
     plan_scratch: frame::PlanScratch,
     last_surface_released: u64,
@@ -148,21 +107,4 @@ pub struct WgpuRenderer {
     surface_sink: Option<Rc<RefCell<surface_sink::SinkShared>>>,
     surface_state: Option<Rc<RefCell<yu_gfx::GfxState>>>,
     last_surface: Option<(yu_gfx::SurfaceStats, SurfaceSinkStats)>,
-}
-
-fn frame_needs_cpu_backbuffer(frame: &yu_gfx::CompositorFrame) -> bool {
-    for pass in &frame.passes {
-        for op in &pass.ops {
-            let yu_gfx::Op::Copy(copy) = op else {
-                continue;
-            };
-            if !matches!(copy.source, yu_gfx::CopySource::Group(_)) {
-                continue;
-            }
-            if !frame.screen_snapshots.contains_key(&copy.id) {
-                return true;
-            }
-        }
-    }
-    false
 }

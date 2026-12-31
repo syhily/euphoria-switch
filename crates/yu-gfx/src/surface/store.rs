@@ -217,6 +217,10 @@ impl SurfaceStore {
         }
     }
 
+    pub fn drop_slot(&mut self, layer: &LayerId) {
+        self.slots.remove(layer);
+    }
+
     pub fn reset(&mut self, layer: &LayerId) {
         let slot = self.slots.entry(layer.clone()).or_insert_with(SurfaceSlot::empty);
         slot.epoch = slot.epoch.wrapping_add(1);

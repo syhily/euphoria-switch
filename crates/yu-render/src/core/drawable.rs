@@ -24,7 +24,6 @@ pub fn frame_has_drawable_output(frame: &CompositorFrame) -> bool {
                     return true;
                 }
             }
-            PassTarget::Texture(_) => {}
         }
     }
     false
@@ -44,7 +43,7 @@ fn op_predict_drawable(op: &Op, offscreens: &BTreeMap<&LayerId, bool>) -> bool {
                     TextureRef::Asset(_) | TextureRef::SolidBlack1x1 | TextureRef::Movie { .. }
                 )
         }
-        Op::Mask(_) | Op::Copy(_) | Op::Image(_) => false,
+        Op::Mask(_) => false,
     }
 }
 

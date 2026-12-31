@@ -111,7 +111,6 @@ pub(super) fn frozen_image_glyph(
     if let Some(source) = &cold {
         assert_eq!(source.0.borrow().textures().decoded_count(), 1);
     }
-    assert!(gfx.copies().is_empty() && gfx.images().is_empty());
     store.insert_rgba(b"glyph", 2, 2, OTHER.repeat(4));
     for ev in [
         call(
@@ -132,10 +131,10 @@ pub(super) fn frozen_image_glyph(
     let half = [61, 108, 154, 255];
     let expected = [PAPER, ink, PAPER, PAPER, half, ink].concat();
     let mut capture = GfxCapture::new(glyph_store());
-    assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
+    assert_eq!(capture.capture(&mut gfx, b"src").unwrap().unwrap().rgba, expected);
     gfx.on_event(&(call(1, "CGACT", vec![id(b"font"), dest(b"src"), act("MERGE", Value::Int(1))])));
     assert_eq!(
-        capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
+        capture.capture(&mut gfx, b"src").unwrap().unwrap().rgba,
         [ink, ink, PAPER, half, ink, ink].concat()
     );
     let transparent = if cold.is_some() {
@@ -144,7 +143,7 @@ pub(super) fn frozen_image_glyph(
         [0, 0, 253, 0]
     };
     assert_eq!(
-        capture.capture(&gfx, b"font").unwrap().unwrap().rgba,
+        capture.capture(&mut gfx, b"font").unwrap().unwrap().rgba,
         [ink, transparent, [110, 180, 253, 128], ink].concat()
     );
     for ev in [
@@ -172,7 +171,7 @@ pub(super) fn frozen_image_glyph(
         gfx.on_event(&ev);
     }
     assert_eq!(
-        capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
+        capture.capture(&mut gfx, b"src").unwrap().unwrap().rgba,
         [ink, OTHER, OTHER, half, OTHER, OTHER].concat()
     );
     for ev in [
@@ -186,10 +185,9 @@ pub(super) fn frozen_image_glyph(
         gfx.on_event(&ev);
     }
     assert_eq!(
-        capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
+        capture.capture(&mut gfx, b"src").unwrap().unwrap().rgba,
         [OTHER, OTHER, [0; 4], OTHER, OTHER, [0; 4]].concat()
     );
-    assert!(gfx.copies().is_empty() && gfx.images().is_empty());
     for name in [b"src".as_slice(), b"font"] {
         gfx.on_event(&(call(1, "CGEND", vec![arg(&table, "CGEND", "ID", Value::Str(name.to_vec()))])));
     }
@@ -198,8 +196,7 @@ pub(super) fn frozen_image_glyph(
     for ev in [create(b"src", b"other"), VmEvent::FrameEnd { frame: 1 }] {
         gfx.on_event(&ev);
     }
-    assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
-    assert!(gfx.copies().is_empty() && gfx.images().is_empty());
+    assert_eq!(capture.capture(&mut gfx, b"saved").unwrap().unwrap().rgba, expected);
     let saved = gfx.layer(&yu_gfx::path::normalize(b"saved", None, false).path).unwrap();
     let TextureRef::Snapshot(copy_id) = saved.texture else {
         panic!("expected glyph snapshot")

@@ -363,7 +363,7 @@ fn gpu_sink_copies_a_gpu_painted_source_without_touching_the_cpu() {
     let (t, c) = (normalize(b"T", None, false).path, normalize(b"C", None, false).path);
     for state in [&cpu_state, &gpu_state] {
         state.borrow_mut().cgact_copy(
-            yu_gfx::CopyKind::Copy2,
+            yu_gfx::op::CopyKind::Copy2,
             &t,
             &c,
             yu_gfx::state::CopyOffsetPair {
@@ -628,7 +628,7 @@ fn gpu_sink_filters_match_the_cpu_kernel() {
         );
         let gpu_pixels = gpu_state.borrow().layer_surface(&t).unwrap().to_texture().rgba;
         let cpu_pixels = {
-            let state = cpu_state.borrow();
+            let mut state = cpu_state.borrow_mut();
             state
                 .layer_surface(&t)
                 .map(|surface| surface.to_texture().rgba)
@@ -748,7 +748,7 @@ fn gpu_sink_transforms_and_rotation_match_the_cpu_kernel() {
         let t = normalize(b"T", None, false).path;
         let gpu_pixels = gpu_state.borrow().layer_surface(&t).unwrap().to_texture().rgba;
         let cpu_pixels = {
-            let state = cpu_state.borrow();
+            let mut state = cpu_state.borrow_mut();
             state
                 .layer_surface(&t)
                 .map(|surface| surface.to_texture().rgba)

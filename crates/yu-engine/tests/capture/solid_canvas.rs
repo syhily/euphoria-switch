@@ -67,10 +67,6 @@ pub(super) fn painted_canvas() -> (GfxState, [CopyId; 3]) {
     ] {
         gfx.on_event(&ev);
     }
-    assert!(
-        gfx.images().is_empty() && gfx.copies().is_empty(),
-        "solid canvas replay"
-    );
     let ids = [b"all".as_slice(), b"part", b"last"].map(|key| {
         let layer = gfx.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
         let TextureRef::Snapshot(id) = layer.texture else {
@@ -88,9 +84,9 @@ pub(super) fn canvas_expected() -> [Vec<u8>; 3] {
 
 #[test]
 pub(super) fn solid_canvas_capture_and_soft_pixels() {
-    let (gfx, ids) = painted_canvas();
+    let (mut gfx, ids) = painted_canvas();
     let mut capture = GfxCapture::new(patch_store(&Surface::new(1, 1, [0; 4])));
-    let source = capture.capture(&gfx, b"canvas").unwrap().unwrap();
+    let source = capture.capture(&mut gfx, b"canvas").unwrap().unwrap();
     assert_eq!(source.rgba, [0, 128, 255, 255].repeat(6));
     let mut renderer = SoftRenderer::new(TextureStore::new(Box::new(MemSource::new()), vec![]));
     renderer.render_frame(&gfx.frame());
@@ -100,7 +96,7 @@ pub(super) fn solid_canvas_capture_and_soft_pixels() {
         .zip([(3, 2), (2, 2), (1, 2)])
         .zip(canvas_expected())
     {
-        let image = capture.capture(&gfx, name).unwrap().unwrap();
+        let image = capture.capture(&mut gfx, name).unwrap().unwrap();
         assert_eq!((image.width, image.height), size);
         assert_eq!(image.rgba, expected);
         assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);

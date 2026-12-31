@@ -15,7 +15,6 @@ use crate::wgpu::WgpuRenderOutput;
 use crate::wgpu::WgpuRenderer;
 use crate::wgpu::device;
 use crate::wgpu::frame;
-use crate::wgpu::frame_needs_cpu_backbuffer;
 use crate::wgpu::surfaces;
 use crate::wgpu::textures::Vertex;
 
@@ -70,9 +69,8 @@ impl WgpuRenderer {
         let asset_us_before = self.gpu.gpu_textures.asset_upload_us;
 
         self.adopt_surface_textures(frame);
-        let reads = frame::plan_reads(frame, &self.gpu.targets);
         let mut prepared = Vec::new();
-        let frozen = frame::prepare_frozen(&mut self.gpu, frame, &reads, self.tuning.exact_compute, &mut prepared)?;
+        let frozen = frame::prepare_frozen(&mut self.gpu, frame, self.tuning.exact_compute, &mut prepared)?;
         if !prepared.is_empty() {
             if !frozen.vertices.is_empty() {
                 self.upload_vertices(bytemuck::cast_slice(&frozen.vertices))?;
@@ -98,13 +96,9 @@ impl WgpuRenderer {
             frame::plan(frame::PlanInput {
                 gpu: &mut self.gpu,
                 frame,
-                reads: &reads,
                 textures: &mut self.textures,
                 text_uploads: &mut self.text_uploads,
                 source_text_uploads: &mut self.source_text_uploads,
-                backbuffer: self.backbuffer.as_deref(),
-                backbuffer_gpu: &mut self.backbuffer_gpu,
-                screen_surface: self.screen_surface.borrow().as_ref(),
                 text: &mut text,
                 text_gpu: Some(&mut text_gpu),
                 tuning: self.tuning,
@@ -156,7 +150,7 @@ impl WgpuRenderer {
 
         let screen_width = frame.viewport.width;
         let screen_height = frame.viewport.height;
-        let needs_cpu_screen = !streaming || frame_needs_cpu_backbuffer(frame);
+        let needs_cpu_screen = !streaming;
 
         let t_read0 = started.elapsed();
         let (screen_surface, screen_readback_bytes) = if !needs_cpu_screen {

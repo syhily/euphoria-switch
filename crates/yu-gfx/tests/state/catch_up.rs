@@ -2,8 +2,6 @@ use std::rc::Rc;
 
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::LayerId;
-use yu_gfx::state::CatchUpBudget;
-use yu_gfx::state::FallbackReason;
 use yu_gfx::state::GfxConfig;
 use yu_gfx::state::GfxState;
 use yu_gfx::state::TextPaintRequest;
@@ -101,11 +99,9 @@ fn table() -> ParamTable {
 }
 
 impl Scene {
-    fn new(budget: CatchUpBudget) -> Self {
+    fn new() -> Self {
         let table = table();
         let config = GfxConfig::new(Viewport::new(8, 8));
-        let mut config = config;
-        config.catch_up = budget;
         let mut state = GfxState::new(table.clone(), config);
         let assets = ResidentAssets::default();
         state.set_resident_assets(assets.clone());
@@ -194,18 +190,10 @@ impl Scene {
         self.publish(b"b.png", &[0, 0, 255, 255]);
     }
 
-    fn pixels(&self, name: &str) -> Option<Vec<u8>> {
+    fn pixels(&mut self, name: &str) -> Option<Vec<u8>> {
         self.state
             .processed_layer_pixels(&layer_id(name))
             .map(|texture| texture.rgba.clone())
-    }
-
-    fn flush(&mut self) {
-        self.state.on_event(&VmEvent::FrameEnd { frame: 1 });
-    }
-
-    fn fallbacks(&self, reason: FallbackReason) -> u64 {
-        self.state.catch_up_stats().fallbacks(reason)
     }
 
     fn install_solid_text_painter(&mut self, color: [u8; 4]) {
@@ -224,8 +212,8 @@ impl Scene {
     }
 }
 
-fn merged_scene(budget: CatchUpBudget) -> Scene {
-    let mut scene = Scene::new(budget);
+fn merged_scene() -> Scene {
+    let mut scene = Scene::new();
     scene.cg("A", "a.png", 10);
     scene.cg("B", "b.png", 20);
     scene.merge("A", "B");
@@ -248,11 +236,7 @@ fn draw(target: &LayerId, x: i64) -> TextDraw {
 
 #[test]
 fn merged_asset_layers_catch_up_to_processed_pixels() {
-    let scene = merged_scene(CatchUpBudget::default());
-    assert!(
-        !scene.state.images().is_empty(),
-        "the merge must stay in the replay log"
-    );
+    let mut scene = merged_scene();
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
     assert_eq!(
         scene.pixels("A"),
@@ -261,13 +245,12 @@ fn merged_asset_layers_catch_up_to_processed_pixels() {
     );
     let stats = scene.state.catch_up_stats();
     assert_eq!(stats.attempts, 1);
-    assert_eq!(stats.pixel_ops, 1);
     assert!(stats.fallbacks.iter().all(|&n| n == 0), "{stats:?}");
 }
 
 #[test]
 fn catch_up_feeds_cginfo_onmouse_and_color() {
-    let mut scene = merged_scene(CatchUpBudget::default());
+    let mut scene = merged_scene();
     scene.state.set_pointer(0, 0);
     let b = Value::Str(b"B".to_vec());
     let rgb = i64::from(MERGED[2]) | (i64::from(MERGED[1]) << 8) | (i64::from(MERGED[0]) << 16);
@@ -306,36 +289,34 @@ fn catch_up_feeds_cginfo_onmouse_and_color() {
 
 #[test]
 fn image_cache_hit_skips_the_replay() {
-    let scene = merged_scene(CatchUpBudget::default());
+    let mut scene = merged_scene();
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
     let before = scene.state.catch_up_stats();
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
     let after = scene.state.catch_up_stats();
     assert_eq!(after.image_cache_hits, before.image_cache_hits + 1);
-    assert_eq!(after.pixel_ops, before.pixel_ops, "a hit must not replay ops");
 }
 
 #[test]
 fn text_change_repaints_text_on_the_cached_image() {
-    let mut scene = merged_scene(CatchUpBudget::default());
+    let mut scene = merged_scene();
     scene.install_solid_text_painter([0, 255, 0, 255]);
     let b = layer_id("B");
     scene.state.push_text_draw(&b, draw(&b, 0));
     assert_eq!(scene.pixels("B").as_deref(), Some([0, 255, 0, 255].as_slice()));
     let first = scene.state.catch_up_stats();
-    assert_eq!(first.image_cache_hits, 0);
+    assert_eq!(
+        first.image_cache_hits, 1,
+        "the deferred merge installs the version, then the read hits it"
+    );
     assert_eq!(first.text_cache_hits, 0);
 
     scene.state.push_text_draw(&b, draw(&b, 1));
     assert_eq!(scene.pixels("B").as_deref(), Some([0, 255, 0, 255].as_slice()));
     let second = scene.state.catch_up_stats();
     assert_eq!(
-        second.image_cache_hits, 1,
+        second.image_cache_hits, 2,
         "the image entry is reused for the new text revision"
-    );
-    assert_eq!(
-        second.pixel_ops, first.pixel_ops,
-        "text changes must not replay image ops"
     );
     assert_eq!(second.text_cache_hits, 0, "the new text revision is painted once");
 
@@ -376,7 +357,7 @@ fn glyph_frame(layer: &str, steps: usize, first_step: usize) -> yu_model::text::
 
 #[test]
 fn auto_text_reveal_repaints_only_the_text_layer() {
-    let mut scene = merged_scene(CatchUpBudget::default());
+    let mut scene = merged_scene();
     scene.install_solid_text_painter([0, 255, 0, 255]);
     scene.state.apply_text_frame(&glyph_frame("B", 1, 0));
     assert_eq!(scene.pixels("B").as_deref(), Some([0, 255, 0, 255].as_slice()));
@@ -386,81 +367,12 @@ fn auto_text_reveal_repaints_only_the_text_layer() {
     assert_eq!(scene.pixels("B").as_deref(), Some([0, 255, 0, 255].as_slice()));
     let after_second = scene.state.catch_up_stats();
     assert_eq!(after_second.image_cache_hits, after_first.image_cache_hits + 1);
-    assert_eq!(after_second.pixel_ops, after_first.pixel_ops);
     assert_eq!(after_second.text_cache_hits, after_first.text_cache_hits);
 }
 
 #[test]
-fn canvas_budget_falls_back_with_a_diagnostic() {
-    let budget = CatchUpBudget {
-        max_canvas_pixels: 3,
-        ..CatchUpBudget::default()
-    };
-    let mut scene = Scene::new(budget);
-    scene.cg("A", "a.png", 10);
-    scene.cg("B", "b.png", 20);
-    scene.merge("A", "B");
-    scene.publish(b"a.png", &HALF_RED);
-    scene.publish_sized(b"b.png", &[0, 0, 255, 255].repeat(4), 2, 2);
-    assert_eq!(scene.pixels("B"), None);
-    assert_eq!(scene.fallbacks(FallbackReason::CanvasBudget), 1);
-    scene.flush();
-    let diags = scene.state.diagnostics();
-    assert!(
-        diags
-            .iter()
-            .any(|d| d.code == "gfx.catchup.fallback" && d.detail.contains("canvas_budget")),
-        "{diags:?}"
-    );
-    scene.flush();
-    assert_eq!(scene.pixels("B"), None);
-    scene.flush();
-    assert_eq!(
-        scene
-            .state
-            .diagnostics()
-            .iter()
-            .filter(|d| d.code == "gfx.catchup.fallback")
-            .count(),
-        1,
-        "the same reason is reported once per layer"
-    );
-}
-
-#[test]
-fn pixel_op_budget_accumulates_across_layers() {
-    let budget = CatchUpBudget {
-        max_pixel_ops: 1,
-        ..CatchUpBudget::default()
-    };
-    let mut scene = Scene::new(budget);
-    scene.cg("A", "a.png", 10);
-    scene.cg("B", "b.png", 20);
-    scene.paint("A", 0xff00_ff00);
-    scene.merge("A", "B");
-    scene.publish_merged_pair();
-    assert_eq!(scene.pixels("B"), None);
-    assert_eq!(scene.fallbacks(FallbackReason::PixelOpBudget), 1);
-}
-
-#[test]
-fn recursion_depth_budget_falls_back() {
-    let mut scene = Scene::new(CatchUpBudget::default());
-    for index in 0..6 {
-        scene.cg(&format!("L{index}"), "a.png", 10 + index);
-    }
-    for index in 1..6 {
-        scene.merge(&format!("L{}", index - 1), &format!("L{index}"));
-    }
-    scene.publish(b"a.png", &[255, 255, 255, 255]);
-    assert_eq!(scene.pixels("L4").as_deref(), Some([255, 255, 255, 255].as_slice()));
-    assert_eq!(scene.pixels("L5"), None);
-    assert_eq!(scene.fallbacks(FallbackReason::Depth), 1);
-}
-
-#[test]
 fn swap_and_cg_file_reset_change_the_token() {
-    let mut scene = merged_scene(CatchUpBudget::default());
+    let mut scene = merged_scene();
     assert_eq!(scene.pixels("A"), None, "the plain upper layer has nothing pending");
     scene.call(
         1,
@@ -489,7 +401,7 @@ fn swap_and_cg_file_reset_change_the_token() {
 
 #[test]
 fn screen_sources_freeze_at_command_time_through_the_store() {
-    let mut scene = merged_scene(CatchUpBudget::default());
+    let mut scene = merged_scene();
     scene.call(
         1,
         "CGACT",
@@ -517,13 +429,8 @@ fn screen_sources_freeze_at_command_time_through_the_store() {
         Some([0, 0, 0, 255]),
         "the rest of the canvas holds the screen clear colour"
     );
-    assert_eq!(scene.fallbacks(FallbackReason::SnapshotSource), 0);
-    assert!(
-        scene.state.copies().iter().all(|copy| !copy.source.is_screen()),
-        "the screen copy never reaches the replay log"
-    );
     scene.paint("S", 0xff00_0000);
-    assert_eq!(scene.pixels("S"), None);
+    assert!(!scene.state.layer_needs_catch_up(&layer_id("S")));
     assert_eq!(
         scene
             .state
@@ -535,79 +442,8 @@ fn screen_sources_freeze_at_command_time_through_the_store() {
 }
 
 #[test]
-fn ops_without_a_catch_up_kernel_fall_back() {
-    let mut scene = Scene::new(CatchUpBudget::default());
-    scene.cg("A", "a.png", 10);
-    scene.cg("B", "b.png", 20);
-    scene.publish_merged_pair();
-    let (a, b) = (layer_id("A"), layer_id("B"));
-    scene.state.push_image_log(yu_gfx::ImageOp {
-        seq: 1,
-        source: a,
-        source2: Some(b.clone()),
-        source3: None,
-        target: Some(b),
-        source_texture: None,
-        target_base: None,
-        texts: Vec::new(),
-        texts_signature: 0,
-        action: yu_gfx::ImageAction::Other("transition"),
-        set: Some(yu_gfx::layer::EngineValue::Int(128)),
-        set2: None,
-        set_str: None,
-        sx: None,
-        sy: None,
-        x: None,
-        y: None,
-        x2: None,
-        y2: None,
-        region_from_fixed: false,
-        alpha_aware: false,
-        source_alpha: 256,
-        target_alpha: 256,
-        resize_base: None,
-        status: yu_gfx::OpStatus::Executable,
-    });
-    assert_eq!(scene.pixels("B"), None);
-    assert_eq!(scene.fallbacks(FallbackReason::NoKernel), 1);
-}
-
-#[test]
-fn log_truncation_marks_history_lost() {
-    let mut scene = Scene::new(CatchUpBudget::default());
-    scene.cg("A", "a.png", 10);
-    scene.cg("B", "b.png", 20);
-    scene.merge("A", "B");
-    scene.publish(b"b.png", &[0, 0, 255, 255]);
-    for index in 0..yu_gfx::state::node::MAX_OP_LOG {
-        scene.paint("A", 0xff00_0000 | index as i64);
-    }
-    assert!(
-        scene.state.images().len() < yu_gfx::state::node::MAX_OP_LOG,
-        "the log must have been truncated"
-    );
-    assert_eq!(scene.pixels("A"), None);
-    assert_eq!(scene.fallbacks(FallbackReason::HistoryLost), 1);
-    assert_eq!(scene.pixels("B"), None, "the merge left the log with the truncation");
-    assert!(!scene.state.layer_needs_catch_up(&layer_id("B")));
-}
-
-#[test]
-fn budget_is_host_overridable() {
-    let mut scene = merged_scene(CatchUpBudget::default());
-    scene.state.set_catch_up_budget(CatchUpBudget {
-        max_canvas_pixels: 0,
-        ..CatchUpBudget::default()
-    });
-    assert_eq!(scene.pixels("B"), None);
-    assert_eq!(scene.fallbacks(FallbackReason::CanvasBudget), 1);
-    scene.state.reset_catch_up_stats();
-    assert_eq!(scene.state.catch_up_stats().attempts, 0);
-}
-
-#[test]
 fn screen_sources_materialize_text_bearing_children() {
-    let mut scene = merged_scene(CatchUpBudget::default());
+    let mut scene = merged_scene();
     scene.install_solid_text_painter([0, 255, 0, 255]);
     let b = layer_id("B");
     scene.state.push_text_draw(&b, draw(&b, 0));
@@ -631,5 +467,4 @@ fn screen_sources_materialize_text_bearing_children() {
         "the text on the top layer B is part of the frozen screen"
     );
     assert!(origin[3] > 0);
-    assert_eq!(scene.fallbacks(FallbackReason::SnapshotSource), 0);
 }

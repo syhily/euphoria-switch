@@ -1,4 +1,3 @@
-use crate::CopySource;
 use crate::layer::LayerId;
 use crate::op::Op;
 use crate::state::GfxState;
@@ -69,24 +68,6 @@ impl GfxState {
             Op::Mask(m) => {
                 f(&m.layer.id);
                 f(&m.mask);
-            }
-            Op::Copy(c) => {
-                f(&c.dest);
-                match &c.source {
-                    CopySource::Layer(id) | CopySource::Group(id) | CopySource::Screen(id) => f(id),
-                }
-            }
-            Op::Image(i) => {
-                f(&i.source);
-                if let Some(id) = &i.source2 {
-                    f(id);
-                }
-                if let Some(id) = &i.source3 {
-                    f(id);
-                }
-                if let Some(target) = &i.target {
-                    f(target);
-                }
             }
         }
     }

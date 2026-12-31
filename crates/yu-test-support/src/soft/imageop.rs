@@ -2,7 +2,6 @@ mod transition2;
 
 pub use transition2::Transition2Params;
 pub use transition2::transition2_into;
-pub(crate) use transition2::transition2_into_images;
 pub use transition2::transition2_pixel;
 pub use transition2::transition2_weight_table;
 use yu_gfx::ImageAction;
@@ -125,26 +124,6 @@ pub fn apply_trim(texture: &mut Texture, mask: i64) {
 
 pub fn blend_transition(from: &Texture, to: &Texture, blend: i64, size: Option<(u32, u32)>) -> Texture {
     yu_gfx::surface::transition::blend_transition(from, to, blend, size)
-}
-
-pub(crate) fn blend_transition_images(
-    from: crate::soft::render::ImageRef<'_>,
-    to: crate::soft::render::ImageRef<'_>,
-    blend: i64,
-    size: Option<(u32, u32)>,
-) -> Texture {
-    yu_gfx::surface::transition::blend_transition_images(&from, &to, blend, size)
-}
-
-pub(crate) fn transition_into_images(
-    base: Texture,
-    from: crate::soft::render::ImageRef<'_>,
-    to: crate::soft::render::ImageRef<'_>,
-    dx: i64,
-    dy: i64,
-    blend: i64,
-) -> Texture {
-    yu_gfx::surface::transition::transition_into(base, &from, &to, dx, dy, blend)
 }
 
 pub fn apply_vertical(texture: &mut Texture) {

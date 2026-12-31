@@ -26,6 +26,7 @@ fn store() -> TextureStore {
 fn merged_layers() -> GfxState {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(2, 1)));
+    crate::attach_store(&mut gfx, store());
     let mut events = Vec::new();
     for (id, file, z, x) in [("A", "a", 10, 1), ("B", "b", 20, 0)] {
         events.push(call(
@@ -53,7 +54,7 @@ fn merged_layers() -> GfxState {
     for event in events {
         gfx.on_event(&event);
     }
-    assert!(!gfx.images().is_empty(), "asset merges must stay in the replay log");
+    gfx.retry_pending_ops();
     gfx
 }
 

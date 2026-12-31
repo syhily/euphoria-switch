@@ -1,5 +1,4 @@
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use yu_diag::Diag;
@@ -44,8 +43,7 @@ impl WgpuRenderer {
         }
         let text_gpu = text_gpu::TextGpuRenderer::new();
         let gpu_textures = TextureCache::new();
-        let mut targets = TargetSet::new();
-        targets.set_defer_enabled(tuning.snapshot_defer);
+        let targets = TargetSet::new();
         let exact_composer = if tuning.exact_compute {
             let carry = if tuning.exact_carry_relaxed {
                 exact_compose::ExactCarry::PerPixel
@@ -68,8 +66,8 @@ impl WgpuRenderer {
             exact_composer,
             vertex_buffer: None,
             readback: ReadbackCache::new(),
-            scale_readback: ReadbackCache::new(),
             snapshot_readback: ReadbackCache::new(),
+            scale_readback: ReadbackCache::new(),
             frame_copy_bytes: 0,
             frame_copy_count: 0,
             total_draw_calls: 0,
@@ -80,8 +78,6 @@ impl WgpuRenderer {
             screen_surface: Rc::new(RefCell::new(None)),
             text: Rc::new(RefCell::new(crate::core::TextComposer::with_tuning(tuning))),
             text_gpu: Rc::new(RefCell::new(text_gpu)),
-            snapshot_registry: Rc::new(RefCell::new(BTreeMap::new())),
-            snapshot_registry_rev: std::cell::Cell::new(0),
             live_tex_scratch: std::collections::BTreeSet::new(),
             plan_scratch: frame::PlanScratch::default(),
             last_surface_released: 0,
@@ -159,7 +155,6 @@ impl WgpuRenderer {
             self.gpu.gpu_textures.remove(id, &mut self.gpu.pipelines);
         }
         self.text_gpu.borrow_mut().clear();
-        self.snapshot_registry.borrow_mut().clear();
         self.gpu.targets.clear_snapshots(&mut self.gpu.pipelines);
         self.gpu.targets.clear_offscreen(&mut self.gpu.pipelines);
 

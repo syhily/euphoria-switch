@@ -220,11 +220,6 @@ fn wgpu_cgact_filters_match_soft_on_full_frame() {
             let target_name = if use_id2 { Some("B") } else { Some("A") };
             call_filter(&mut st_s, "A", target_name, action.clone(), *set, *set2, *region);
             call_filter(&mut st_w, "A", target_name, action.clone(), *set, *set2, *region);
-            assert_eq!(
-                st_s.image_log.len(),
-                st_w.image_log.len(),
-                "{label}: same frame op log expected"
-            );
             let frame_s = st_s.frame();
             let frame_w = st_w.frame();
 

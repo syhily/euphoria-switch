@@ -107,14 +107,13 @@ pub(super) fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
     let expected = expected.unwrap().rgba;
     assert_ne!(expected, base.rgba);
     let mut capture = GfxCapture::new(glyph_store());
-    assert!(gfx.copies().is_empty() && gfx.frame().text_draws.is_empty());
-    assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
+    assert_eq!(capture.capture(&mut gfx, b"saved").unwrap().unwrap().rgba, expected);
     for ev in [fill(), VmEvent::FrameEnd { frame: 1 }, VmEvent::FrameStart { frame: 2 }] {
         gfx.on_event(&ev);
     }
-    assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, base.rgba);
+    assert_eq!(capture.capture(&mut gfx, b"src").unwrap().unwrap().rgba, base.rgba);
     gfx.on_event(&(text(2)));
-    assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
+    assert_eq!(capture.capture(&mut gfx, b"src").unwrap().unwrap().rgba, expected);
     let replacement = CapturedImage {
         width: 24,
         height: 24,
@@ -127,7 +126,7 @@ pub(super) fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
         frame.text_draws.is_empty(),
         "the restored version is resident, so the fresh text paints into it at command time"
     );
-    assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
+    assert_eq!(capture.capture(&mut gfx, b"saved").unwrap().unwrap().rgba, expected);
 }
 
 #[test]
@@ -152,7 +151,6 @@ pub(super) fn plain_text_copy_gpu() {
             crate::test_gpu_context().expect("gpu adapter available"),
         )
         .unwrap();
-        renderer.set_defer_snapshots(false);
         renderer.render_frame_streaming(&frame).unwrap();
         assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);
     }
@@ -182,7 +180,6 @@ pub(super) fn cold_glyph_copy_gpu() {
                 crate::test_gpu_context().expect("gpu adapter available"),
             )
             .unwrap();
-            renderer.set_defer_snapshots(false);
             let (frame, id, expected) = frozen_image_glyph(renderer.textures_mut(), base, copy);
             renderer.render_frame_streaming(&frame).unwrap();
             assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);
@@ -214,7 +211,6 @@ pub(super) fn resident_glyph_copy_gpu() {
                 crate::test_gpu_context().expect("gpu adapter available"),
             )
             .unwrap();
-            renderer.set_defer_snapshots(false);
             let (frame, id, expected) = frozen_image_glyph(renderer.textures_mut(), base, copy);
             renderer.render_frame_streaming(&frame).unwrap();
             assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);

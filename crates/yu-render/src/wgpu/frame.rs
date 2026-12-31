@@ -1,33 +1,20 @@
 mod build;
-mod copy;
-mod image;
-mod merge;
+pub(crate) mod content;
 pub(crate) mod passes;
-mod pixel_op;
-mod pixels;
 mod prepare_frozen;
 
 pub(crate) mod text;
 
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::collections::HashMap;
 use std::rc::Rc;
 
 pub(in crate::wgpu) use build::PlanInput;
 pub(crate) use build::PlanScratch;
 pub(in crate::wgpu) use build::plan;
-pub(in crate::wgpu) use build::plan_reads;
-use image::texref_token;
 pub(crate) use passes::ScreenContent;
 pub(crate) use passes::ScreenContentInput;
 pub(super) use prepare_frozen::prepare_frozen;
-use text::base_token_of;
 use yu_diag::Diag;
-use yu_gfx::CompositorFrame;
-use yu_gfx::CopyId;
-use yu_gfx::ImageOp;
-use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 use yu_gfx::error::code;
@@ -47,14 +34,30 @@ pub(crate) struct ResolveRefRequest<'p> {
     pub blank: [u8; 4],
 }
 
-#[derive(Default)]
-pub(super) struct PlanReads {
-    snapshots: BTreeSet<CopyId>,
-    layers: BTreeSet<LayerId>,
-}
-
-fn image_target(image: &ImageOp) -> &LayerId {
-    image.target.as_ref().unwrap_or(&image.source)
+fn texref_token(texture: &TextureRef) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    match texture {
+        TextureRef::Movie { asset, frame } => {
+            fnv_mix(&mut hash, 6);
+            fnv_bytes(&mut hash, asset);
+            fnv_mix(&mut hash, u64::from(*frame));
+        }
+        TextureRef::Asset(key) => {
+            fnv_mix(&mut hash, 1);
+            fnv_bytes(&mut hash, key);
+        }
+        TextureRef::SolidBlack1x1 => fnv_mix(&mut hash, 2),
+        TextureRef::Snapshot(id) => {
+            fnv_mix(&mut hash, 3);
+            fnv_mix(&mut hash, id.0);
+        }
+        TextureRef::Offscreen(id) => {
+            fnv_mix(&mut hash, 4);
+            fnv_bytes(&mut hash, id.as_bytes());
+        }
+        TextureRef::None => fnv_mix(&mut hash, 5),
+    }
+    hash
 }
 
 pub(crate) fn resolve_ref(
@@ -123,13 +126,6 @@ fn fill_token(fill: Option<[u8; 4]>) -> u64 {
     h
 }
 
-fn snapshot_content(id: CopyId, tex: Rc<TexRef>) -> Content {
-    let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    fnv_mix(&mut hash, id.0);
-    fnv_mix(&mut hash, tex.id);
-    Content::identity(tex, hash)
-}
-
 #[derive(Default)]
 pub(crate) struct TextUploads {
     layers: BTreeMap<LayerId, (u64, Rc<TexRef>)>,
@@ -156,14 +152,6 @@ fn content_region(content: &Content) -> (i64, i64, i64, i64) {
     (x0, y0, x1, y1)
 }
 
-fn source_asset_key<'a>(frame: &'a CompositorFrame, id: &LayerId) -> Option<&'a [u8]> {
-    let layer = frame.layers.iter().find(|layer| &layer.id == id)?;
-    match &layer.texture {
-        TextureRef::Asset(key) if !key.is_empty() => Some(&key[..]),
-        _ => None,
-    }
-}
-
 pub(crate) fn fnv_mix(hash: &mut u64, value: u64) {
     *hash ^= value;
     *hash = hash.wrapping_mul(0x100_0000_01b3);
@@ -173,13 +161,4 @@ pub(crate) fn fnv_bytes(hash: &mut u64, bytes: &[u8]) {
     for byte in bytes {
         fnv_mix(hash, u64::from(*byte));
     }
-}
-
-fn base_token(
-    targets: &TargetSet,
-    layers: &HashMap<&LayerId, &Layer>,
-    id: &LayerId,
-    fallback: Option<&TextureRef>,
-) -> u64 {
-    base_token_of(targets, id, layers.get(id).copied(), fallback)
 }

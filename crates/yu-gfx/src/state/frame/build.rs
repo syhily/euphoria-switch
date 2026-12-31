@@ -23,27 +23,9 @@ impl GfxState {
             subtitle_layer: self.subtitle_overlay.as_ref().map(Self::subtitle_layer_arc),
             ..FrameParts::default()
         };
-        self.plan_snapshots(&mut parts);
-        self.plan_copies(&mut parts, &mut f);
         self.collect_readers(&mut parts);
-        self.plan_image_ops(&mut parts);
-        self.plan_screen_snapshot_copies(&mut parts);
 
         let mut passes = Vec::new();
-        let mut texture_ops = std::mem::take(&mut parts.texture_ops);
-        texture_ops.sort_unstable_by_key(|(seq, _)| *seq);
-        for (_, op) in texture_ops {
-            let target = match &op {
-                Op::Copy(c) => c.dest.clone(),
-                Op::Image(i) => i.target.clone().unwrap_or_else(|| i.source.clone()),
-                _ => unreachable!("texture ops are copy/image"),
-            };
-            passes.push(Pass {
-                target: PassTarget::Texture(target),
-                ops: vec![op],
-                clear: None,
-            });
-        }
         self.build_screen_passes(&mut parts, &mut passes);
         f.passes = passes;
 
@@ -57,9 +39,7 @@ impl GfxState {
                 .iter()
                 .map(|(&id, version)| (id, version.surface.clone())),
         );
-        f.screen_snapshots = self.screen_snapshots.clone();
 
-        self.last_screen_key.set(Some(self.cached_screen_contract_key()));
         f
     }
 
@@ -88,8 +68,7 @@ impl GfxState {
         subtitle_layer: Option<Rc<crate::layer::Layer>>,
     ) {
         let mut emitted_groups = Vec::new();
-        let produced = self.surface_producers();
-        tree.build_group_passes(passes, &mut emitted_groups, &produced, probe);
+        tree.build_group_passes(passes, &mut emitted_groups, probe);
 
         let mut screen_ops = Vec::new();
         if self.windows.get(&0).is_none_or(|w| w.visible) {
@@ -100,9 +79,9 @@ impl GfxState {
                 .unwrap_or(&self.config.main_layer_set);
             if let Some(main_idx) = tree.index_of(main) {
                 if tree.node_at(main_idx).layer.is_group() {
-                    tree.emit_children_ops(main_idx, &mut screen_ops, &emitted_groups, &produced, probe);
+                    tree.emit_children_ops(main_idx, &mut screen_ops, &emitted_groups, probe);
                 } else {
-                    tree.emit_node_ops(main_idx, &mut screen_ops, &emitted_groups, &produced, probe);
+                    tree.emit_node_ops(main_idx, &mut screen_ops, &emitted_groups, probe);
                 }
             }
         }

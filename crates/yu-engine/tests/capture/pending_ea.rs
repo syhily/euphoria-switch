@@ -36,7 +36,7 @@ pub(super) fn ea_group(table: &ParamTable, id: &[u8]) -> VmEvent {
     )
 }
 
-pub(super) fn ea_query(gfx: &GfxState, table: &ParamTable, id: &[u8], key: &str) -> i64 {
+pub(super) fn ea_query(gfx: &mut GfxState, table: &ParamTable, id: &[u8], key: &str) -> i64 {
     match gfx
         .query_info_with(
             "CGINFO",
@@ -80,16 +80,16 @@ pub(super) fn ea_defers_normal_operations_until_frame_end() {
             ],
         )),
     );
-    assert_eq!(ea_query(&gfx, &table, b"page", "E"), 1);
-    assert_eq!(ea_query(&gfx, &table, b"page", "A"), 256);
+    assert_eq!(ea_query(&mut gfx, &table, b"page", "E"), 1);
+    assert_eq!(ea_query(&mut gfx, &table, b"page", "A"), 256);
     let page = yu_gfx::path::normalize(b"page", None, false).path;
     let layer = gfx.layer(&page).unwrap();
     assert!(layer.pending_visible_dirty && layer.pending_alpha_dirty);
     assert_eq!((layer.pending_visible, layer.pending_alpha), (false, 128));
 
     gfx.on_event(&(VmEvent::FrameEnd { frame: 1 }));
-    assert_eq!(ea_query(&gfx, &table, b"page", "E"), 0);
-    assert_eq!(ea_query(&gfx, &table, b"page", "A"), 128);
+    assert_eq!(ea_query(&mut gfx, &table, b"page", "E"), 0);
+    assert_eq!(ea_query(&mut gfx, &table, b"page", "A"), 128);
     let layer = gfx.layer(&page).unwrap();
     assert!(!layer.pending_visible_dirty && !layer.pending_alpha_dirty);
     assert_eq!((layer.pending_visible, layer.pending_alpha), (false, 128));
@@ -119,8 +119,8 @@ pub(super) fn group_operations_flush_all_pending_ea() {
     ] {
         gfx.on_event(&ev);
     }
-    assert_eq!(ea_query(&gfx, &table, b"page", "E"), 0);
-    assert_eq!(ea_query(&gfx, &table, b"page", "A"), 64);
+    assert_eq!(ea_query(&mut gfx, &table, b"page", "E"), 0);
+    assert_eq!(ea_query(&mut gfx, &table, b"page", "A"), 64);
 
     for ev in [
         call(
@@ -143,8 +143,8 @@ pub(super) fn group_operations_flush_all_pending_ea() {
     ] {
         gfx.on_event(&ev);
     }
-    assert_eq!(ea_query(&gfx, &table, b"page", "E"), 1);
-    assert_eq!(ea_query(&gfx, &table, b"page", "A"), 32);
+    assert_eq!(ea_query(&mut gfx, &table, b"page", "E"), 1);
+    assert_eq!(ea_query(&mut gfx, &table, b"page", "A"), 32);
 }
 
 #[test]

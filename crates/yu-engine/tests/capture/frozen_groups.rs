@@ -60,7 +60,7 @@ pub(super) fn rectpaint_coordinates_clamp_to_last_source_pixel() {
     }
     let mut capture = GfxCapture::new(glyph_store());
     assert_eq!(
-        capture.capture(&gfx, b"page").unwrap().unwrap().rgba,
+        capture.capture(&mut gfx, b"page").unwrap().unwrap().rgba,
         [PAPER, PAPER, OTHER, PAPER].concat()
     );
 }
@@ -154,7 +154,7 @@ pub(super) fn frozen_group_versions(kind: &str, visible: bool) -> (CompositorFra
         };
         assert_eq!(layer.transform.x, if kind == "COPY" { 1.0 } else { 0.0 });
         let image = capture
-            .capture(&gfx, name)
+            .capture(&mut gfx, name)
             .unwrap()
             .expect("group pixels before render");
         assert_eq!((image.width, image.height), (if name == b"crop" { 2 } else { 3 }, 2));
@@ -166,7 +166,6 @@ pub(super) fn frozen_group_versions(kind: &str, visible: bool) -> (CompositorFra
         check(b"second", second),
         check(b"crop", [blue, blue, red, clear].concat()),
     ];
-    assert!(gfx.copies().is_empty() && gfx.images().is_empty());
     for ev in [
         VmEvent::FrameEnd { frame: 1 },
         VmEvent::FrameStart { frame: 2 },
@@ -204,7 +203,6 @@ pub(super) fn filled_group_copy_gpu() {
                 crate::test_gpu_context().expect("gpu adapter available"),
             )
             .unwrap();
-            renderer.set_defer_snapshots(false);
             renderer.render_frame_streaming(&frame).unwrap();
             for (id, expected) in versions {
                 assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);

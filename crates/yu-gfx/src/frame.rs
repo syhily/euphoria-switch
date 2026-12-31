@@ -1,7 +1,6 @@
 mod compositor_frame;
 mod filter;
 
-use std::collections::BTreeMap;
 use std::rc::Rc;
 
 pub use compositor_frame::CompositorFrame;
@@ -17,8 +16,6 @@ use crate::layer::SizeU32;
 pub use crate::pass::Clear;
 pub use crate::pass::ClearSource;
 use crate::pass::Pass;
-use crate::text::TextDraw;
-use crate::text::TextLayoutFrame;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Viewport {
@@ -184,44 +181,6 @@ fn passes_same(a: &[Pass], b: &[Pass]) -> bool {
                 && x.ops.len() == y.ops.len()
                 && x.ops.iter().zip(&y.ops).all(|(ox, oy)| op_same(ox, oy))
         })
-}
-
-fn snapshots_same(
-    a: &BTreeMap<crate::layer::CopyId, Rc<ScreenSnapshot>>,
-    b: &BTreeMap<crate::layer::CopyId, Rc<ScreenSnapshot>>,
-) -> bool {
-    a.len() == b.len()
-        && a.iter()
-            .zip(b)
-            .all(|((ka, va), (kb, vb))| ka == kb && (Rc::ptr_eq(va, vb) || va == vb))
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct ScreenSnapshot {
-    pub layers: Vec<Rc<Layer>>,
-    pub passes: Vec<Pass>,
-    pub text_draws: std::sync::Arc<[TextDraw]>,
-    pub text_revisions: BTreeMap<LayerId, u64>,
-    pub text_layout: Option<TextLayoutFrame>,
-    pub snapshot_textures: std::collections::BTreeSet<crate::layer::CopyId>,
-    pub layer_ids: std::collections::BTreeSet<LayerId>,
-    pub contract_key: u64,
-    pub frame: u64,
-}
-
-impl ScreenSnapshot {
-    pub fn replay_layers(&self) -> Vec<Rc<Layer>> {
-        let referenced: rustc_hash::FxHashSet<_> = self.layer_ids.iter().collect();
-        let mut layers = Vec::with_capacity(referenced.len());
-        layers.extend(
-            self.layers
-                .iter()
-                .filter(|layer| referenced.contains(&layer.id))
-                .cloned(),
-        );
-        layers.sort_unstable_by(|a, b| (a.z, a.seq, &a.id).cmp(&(b.z, b.seq, &b.id)));
-        layers
-    }
 }
 
 pub fn default_probe_order() -> Vec<ImageFormat> {

@@ -23,7 +23,7 @@ impl GfxState {
         let (Some(_), Some(tid)) = (t.fade_value(), t.tid.as_ref()) else {
             return Ok(None);
         };
-        if !layer.transform.affine.is_default() || self.image_log.iter().any(|op| op.target.as_ref() == Some(tid)) {
+        if !layer.transform.affine.is_default() || self.has_deferred_ops(tid) {
             return Err(());
         }
         let mask = self.layer_surface(tid).ok_or(())?;
@@ -114,7 +114,7 @@ impl GfxState {
             if !node.children.is_empty() && !layer.is_group() {
                 return None;
             }
-            if !layer.visible || layer.alpha <= 0 {
+            if !layer.visible || layer.alpha <= 0 || matches!(layer.texture, TextureRef::None) {
                 continue;
             }
             let (x, y) = (layer.transform.x, layer.transform.y);
@@ -160,7 +160,12 @@ impl GfxState {
             }
             let surface = match self.layer_surface(id) {
                 Some(surface) => surface,
-                None if self.image_pending(id) || self.text_pending(id) => self.materialize_leaf(id)?,
+                None if self.text_pending(id) => self.materialize_leaf(id)?,
+                None if matches!(layer.texture, TextureRef::SolidBlack1x1) => crate::FrozenFill::new(
+                    layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
+                    [0, 0, 0, 255],
+                )
+                .map(crate::FrozenSurface::Fill)?,
                 None => return None,
             };
             let extent = if layer.blend == BlendMode::Normal && !matches!(layer.texture, TextureRef::SolidBlack1x1) {
@@ -180,9 +185,6 @@ impl GfxState {
                 transition,
             })?;
             current.visible = true;
-        }
-        if screen && !current.visible {
-            return None;
         }
         current.composite.finish(current.cache)
     }

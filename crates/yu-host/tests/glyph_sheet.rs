@@ -134,7 +134,7 @@ fn sheet_only_families_drive_the_in_game_font_list_with_misans_as_the_only_ttf()
     let (name_slot, num_slot, no_slot) = (slot("NAME"), slot("NUM"), slot("NO"));
     let query = |engine: &mut yu_engine::engine::Engine, args: &[yu_model::event::ArgValue]| {
         engine
-            .gfx_state()
+            .gfx_state_mut()
             .unwrap()
             .query_info_with("FONTINFO", args, None)
             .unwrap()

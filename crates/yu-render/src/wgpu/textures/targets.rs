@@ -9,10 +9,7 @@ use yu_gfx::LayerId;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
-use crate::wgpu::surfaces::Content;
-use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
-use crate::wgpu::textures::DeferredSnapshot;
 use crate::wgpu::textures::MAX_TARGET_BYTES;
 use crate::wgpu::textures::MAX_TOTAL_TARGET_BYTES;
 use crate::wgpu::textures::RenderTarget;
@@ -22,11 +19,7 @@ pub struct TargetSet {
     pub(super) screen: Option<RenderTarget>,
     pub(super) offscreen: BTreeMap<LayerId, RenderTarget>,
     pub(super) snapshots: BTreeMap<CopyId, std::rc::Rc<TexRef>>,
-    pub(super) snapshot_rev: u64,
-    pub(super) snapshot_contents: BTreeMap<CopyId, Content>,
-    pub(super) snapshot_surfaces: BTreeMap<CopyId, LayerSurfaces>,
-    pub(super) deferred: BTreeMap<CopyId, DeferredSnapshot>,
-    pub(super) defer_enabled: bool,
+    pub(super) snapshot_sources: BTreeMap<CopyId, usize>,
     pub(super) scale: Option<RenderTarget>,
 }
 
@@ -36,17 +29,13 @@ impl TargetSet {
             screen: None,
             offscreen: BTreeMap::new(),
             snapshots: BTreeMap::new(),
-            snapshot_rev: 0,
-            snapshot_contents: BTreeMap::new(),
-            snapshot_surfaces: BTreeMap::new(),
-            deferred: BTreeMap::new(),
-            defer_enabled: false,
+            snapshot_sources: BTreeMap::new(),
             scale: None,
         }
     }
 
     pub(crate) fn snapshot_count(&self) -> usize {
-        self.snapshots.len() + self.deferred.len()
+        self.snapshots.len()
     }
 
     pub(crate) fn view_by_id(&self, id: u64) -> Option<&wgpu::TextureView> {
@@ -149,9 +138,6 @@ impl TargetSet {
             }
             let mut over = !self.budget_ok(Some(id), width, height);
             if over {
-                for surfaces in self.snapshot_surfaces.values_mut() {
-                    surfaces.drop_pool();
-                }
                 over = !self.budget_ok(Some(id), width, height);
             }
             if over {
@@ -182,16 +168,8 @@ impl TargetSet {
         {
             visit(target.id, target.width as usize * target.height as usize * 4);
         }
-        for tex in self
-            .snapshots
-            .values()
-            .chain(self.snapshot_contents.values().map(|c| &c.tex))
-            .chain(self.deferred.values().map(|s| &s.source.tex))
-        {
+        for tex in self.snapshots.values() {
             visit(tex.id, tex.bytes());
-        }
-        for surfaces in self.snapshot_surfaces.values() {
-            surfaces.visit_textures(visit);
         }
     }
 

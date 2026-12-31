@@ -13,35 +13,49 @@ pub(super) use op::draw_op;
 use yu_render::core::Surface;
 
 pub enum Snapshot {
-    Ready(Arc<Surface>),
+    Ready {
+        surface: Arc<Surface>,
+        frozen: yu_gfx::FrozenSurface,
+    },
     Pending {
         canvas: yu_gfx::SizeU32,
         pixels: std::cell::LazyCell<Arc<Surface>, Box<dyn FnOnce() -> Arc<Surface>>>,
+        frozen: yu_gfx::FrozenSurface,
     },
 }
 
 impl Snapshot {
     pub(super) fn frozen(surface: &yu_gfx::FrozenSurface) -> Self {
         if surface.pending_depth() == 0 {
-            return Self::Ready(Arc::new(Surface::from_frozen(surface)));
+            return Self::Ready {
+                surface: Arc::new(Surface::from_frozen(surface)),
+                frozen: surface.clone(),
+            };
         }
         let input = surface.clone();
         Self::Pending {
             canvas: input.canvas(),
             pixels: std::cell::LazyCell::new(Box::new(move || Arc::new(Surface::from_frozen(&input)))),
+            frozen: surface.clone(),
+        }
+    }
+
+    pub(super) fn matches(&self, surface: &yu_gfx::FrozenSurface) -> bool {
+        match self {
+            Self::Ready { frozen, .. } | Self::Pending { frozen, .. } => frozen == surface,
         }
     }
 
     pub(crate) fn dimensions(&self) -> (u32, u32) {
         match self {
-            Self::Ready(surface) => (surface.width, surface.height),
+            Self::Ready { surface, .. } => (surface.width, surface.height),
             Self::Pending { canvas, .. } => (canvas.width, canvas.height),
         }
     }
 
     pub(super) fn resolve(&self) -> &Arc<Surface> {
         match self {
-            Self::Ready(surface) => surface,
+            Self::Ready { surface, .. } => surface,
             Self::Pending { pixels, .. } => pixels,
         }
     }

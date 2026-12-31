@@ -4,40 +4,14 @@ use std::rc::Rc;
 use yu_format::script::yscm::Arg as FmtArg;
 use yu_format::script::yscm::Command as FmtCommand;
 use yu_format::script::yscm::CommandTable;
-use yu_gfx::CopyId;
+use yu_gfx::GfxState;
 use yu_gfx::ParamTable;
 use yu_model::event::ArgValue;
 use yu_model::event::Domain;
 use yu_model::event::VmEvent;
 use yu_model::tables::YscmTable;
 use yu_model::value::Value;
-use yu_test_support::soft::Surface;
-
-pub(crate) struct FakeSource {
-    pub(crate) calls: Rc<RefCell<u32>>,
-}
-
-impl yu_render::core::SnapshotSource for FakeSource {
-    fn read(&mut self, id: CopyId) -> Option<Surface> {
-        *self.calls.borrow_mut() += 1;
-        (id.0 == 7).then(|| Surface::new(2, 2, [1, 2, 3, 255]))
-    }
-}
-
-pub(crate) struct ScreenSource {
-    pub(crate) surface: Option<Surface>,
-    pub(crate) calls: Rc<RefCell<u32>>,
-}
-
-impl yu_render::core::SnapshotSource for ScreenSource {
-    fn read(&mut self, _id: CopyId) -> Option<Surface> {
-        None
-    }
-    fn read_screen(&mut self) -> Option<Surface> {
-        *self.calls.borrow_mut() += 1;
-        self.surface.clone()
-    }
-}
+use yu_render::core::TextureStore;
 
 pub(crate) fn command(name: &str, params: &[&str]) -> FmtCommand {
     FmtCommand {
@@ -155,4 +129,11 @@ pub(crate) fn test_gpu_context() -> Option<yu_render::wgpu::GpuContext> {
 
 pub(crate) fn gpu_adapter_available() -> bool {
     test_gpu_context().is_some()
+}
+
+pub(crate) fn attach_store(gfx: &mut GfxState, store: TextureStore) -> Rc<RefCell<TextureStore>> {
+    let store = Rc::new(RefCell::new(store));
+    let loader = Rc::clone(&store);
+    gfx.set_asset_loader(move |key| loader.borrow_mut().load_shared(key));
+    store
 }

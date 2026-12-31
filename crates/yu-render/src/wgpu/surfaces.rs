@@ -94,17 +94,8 @@ pub struct SurfaceStats {
     pub created: u64,
     pub reused: u64,
     pub released: u64,
-    pub snapshot_deduped: u64,
-    pub snapshots_deferred: u64,
-    pub dead_writes: u64,
-    pub transitions_elided: u64,
     pub surface_passes: u64,
-    pub merge_pixels: u64,
-    pub merge_patch_draws: u64,
     pub blits: u64,
-    pub reused_layers: u64,
-    pub materialized: u64,
-    pub cpu_fallbacks: u64,
     pub live_surfaces: usize,
     pub live_bytes: usize,
     pub pooled: usize,
@@ -114,7 +105,6 @@ pub struct SurfaceStats {
     pub retirement_submitted: u64,
     pub retirement_completed: u64,
     pub last_recycled: u64,
-    pub alias_hits: u64,
 }
 
 #[cfg(target_os = "horizon")]
@@ -148,10 +138,6 @@ impl Contents {
     pub(crate) fn clear_all(&mut self) {
         self.map.clear();
         self.bases.clear();
-    }
-
-    pub(crate) fn clear_base(&mut self, id: &LayerId) {
-        self.bases.remove(id);
     }
 
     pub(crate) fn set_base(&mut self, id: &LayerId, base: TextureRef) {

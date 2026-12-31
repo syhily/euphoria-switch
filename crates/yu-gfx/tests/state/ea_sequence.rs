@@ -76,7 +76,7 @@ fn ea_sequence_matches_0474_vectors() {
                     .collect::<Vec<_>>(),
             );
         };
-        let info = |state: &GfxState, id: &[u8], field: &str| -> i64 {
+        let info = |state: &mut GfxState, id: &[u8], field: &str| -> i64 {
             match state
                 .query_info_with(
                     "CGINFO",
@@ -107,11 +107,11 @@ fn ea_sequence_matches_0474_vectors() {
         );
         let base = "cg_cginfo_cgact_flush";
         assert_eq!(
-            info(&state, b"A", "E"),
+            info(&mut state, b"A", "E"),
             int(get(&evidence, &format!("{base}.before_flush.live_e")))
         );
         assert_eq!(
-            info(&state, b"A", "A"),
+            info(&mut state, b"A", "A"),
             int(get(&evidence, &format!("{base}.before_flush.live_a")))
         );
         {
@@ -135,11 +135,11 @@ fn ea_sequence_matches_0474_vectors() {
         }
         state.on_event(&VmEvent::FrameEnd { frame: 1 });
         assert_eq!(
-            info(&state, b"A", "E"),
+            info(&mut state, b"A", "E"),
             int(get(&evidence, &format!("{base}.after_flush.live_e")))
         );
         assert_eq!(
-            info(&state, b"A", "A"),
+            info(&mut state, b"A", "A"),
             int(get(&evidence, &format!("{base}.after_flush.live_a")))
         );
         assert_eq!(get(&evidence, &format!("{base}.flush_order")).trim(), "[\"A\"]");
@@ -164,12 +164,12 @@ fn ea_sequence_matches_0474_vectors() {
             int(get(&evidence, &format!("{base}.after_two_writes.live_a")))
         );
         assert_eq!(
-            info(&state, b"A", "A"),
+            info(&mut state, b"A", "A"),
             int(get(&evidence, &format!("{base}.cginfo_before_flush")))
         );
         state.on_event(&VmEvent::FrameEnd { frame: 1 });
         assert_eq!(
-            info(&state, b"A", "A"),
+            info(&mut state, b"A", "A"),
             int(get(&evidence, &format!("{base}.after_flush.live_a")))
         );
         assert_eq!(int(get(&evidence, &format!("{base}.after_flush.live_a"))), 230);
@@ -220,11 +220,11 @@ fn ea_sequence_matches_0474_vectors() {
             int(get(&evidence, &format!("{base}.B.pending_e_flag")))
         );
         assert_eq!(
-            info(&state, b"B", "E"),
+            info(&mut state, b"B", "E"),
             nested_u8(get(&evidence, &format!("{base}.info_B")))[0] as i64
         );
         assert_eq!(
-            info(&state, b"B", "A"),
+            info(&mut state, b"B", "A"),
             nested_u8(get(&evidence, &format!("{base}.info_B")))[1] as i64
         );
         assert_eq!(

@@ -69,66 +69,55 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
 - `CAMOUFLAGE_ASSETS` (`yu_gfx::CAMOUFLAGE_ASSETS`): three `(script_cp932_path, ascii_asset_key)` pairs
   mapping `CG FILE="緊急回避用ダミー画像/dummy{1,2,3}"` to `emergency/dummy{1,2,3}` in `take_file`.
 - `CGACT[SWAP/SWAP2]` swaps layer identities, not just attributes: besides `Layer` fields and text draws, the
-  name-keyed records of each layer's processing history are exchanged between the two names (`image_log`
-  sources/targets, `copy_log` sources/destinations, glyph chains, image/copy counters, `layer_tail`,
-  `image_results`, baked and pending baked images, pending copy owners, frozen-pixel owners). Pixels recorded
-  before the swap therefore follow the layer object they belong to; the tree structure and the automatic text
-  target stay with the name. `yu-gfx/tests/state/swap_bindings.rs` pins the log rebinding and
+  name-keyed records of each layer's processing history are exchanged between the two names (glyph chains,
+  `image_results`, the `SurfaceStore` slots and the deferred ops waiting for pixels). Pixels recorded before
+  the swap therefore follow the layer object they belong to; the tree structure and the automatic text target
+  stay with the name. `yu-gfx/tests/state/swap_bindings.rs` pins the rebinding and
   `yu-engine/tests/capture/swap_bindings.rs` pins the pixels on the soft and wgpu renderers.
-- Command-time pixel catch-up (`yu_gfx::state::{CatchUpBudget, CatchUpStats, FallbackReason}`): CGACT executes on
-  the CPU first (`update_surface`) and only logs an `ImageOp` for GPU replay when that path refuses, so
-  `SAVE[ID]` and `CGINFO[ONMOUSE*/COLOR]` could read the unprocessed base of a logged layer.
-  `GfxState::processed_layer_pixels(&self, &LayerId) -> Option<Rc<Texture>>` replays a pending layer's logged
-  ops (`image_log` entries whose target is the layer and whose `target_base` matches its current texture, in
-  `seq` order) onto its base with the same production kernels the CPU-first path uses, recursing into sources
-  at `seq < consumer.seq`; it returns `None` without touching anything when the layer has nothing pending
-  (`layer_needs_catch_up`). Kernels: merge/merge2 (plain), size/size2/size4, resize, rotation, mask, and the
-  `exact_cgact_filter_op` set; TRANSITION/TRANSITION2, XOR/AND, DIFFUSION, WHIRLPOOL, ROTATION2, BLUR5/6 and
-  SIZE3/5 fall back with `FallbackReason::NoKernel` (their kernels live in `yu_gfx::surface::{transition,noise}`
-  and `merge::apply_bitwise_at` but are wired into neither catch-up nor the CPU-first path). Screen, group,
-  offscreen and movie sources return `None` (`SnapshotSource`/`ExternalSource`) so the previous-frame canvas
-  path stays. Budgets (`GfxConfig::catch_up`, `GfxState::set_catch_up_budget`; defaults 1,000,000 canvas pixels,
-  4,000,000 accumulated pixel-ops per catch-up across layers, depth 4) exceeding → `None` plus one
-  `gfx.catchup.fallback` diagnostic per layer and reason, flushed into `diagnostics()` on the next event.
-  Image-log truncation and baked-log compaction mark the affected layers (`HistoryLost`); CGEND, `CG[FILE]`,
-  `LOAD[ID]` and SWAP move or drop the per-layer tokens. Cache: image results are the layer's current
-  `SurfaceVersion` in the `SurfaceStore` (see below), hit when the version's `seq` covers the layer's last
-  logged op; text entries keyed by (version id, `text_draws` revision, auto-text `rev`) repaint only the text
-  on a copy, so auto-text reveal never replays image ops; 16 entries / 32 MiB, oldest version evicted.
-  `GfxState::catch_up_stats()` (`attempts`, `image_cache_hits`, `text_cache_hits`, `pixel_ops`,
-  `fallbacks[reason]`) is cumulative; `FrameReport::catch_up` and `Engine::catch_up_stats()` carry the
-  per-frame delta. `yu-gfx/tests/catch_up_bench.rs` is an `#[ignore]`d calibration benchmark.
+- Command-time pixels (`yu_gfx::state::CatchUpStats`): every CGACT image op executes when the command runs.
+  An op whose source or target has no pixels yet (asset undecoded, target layer not created) is kept on
+  `GfxState`'s deferred list (`GfxState::pending_op_count()`) and retried at the next `FrameStart`, before
+  the frame is built (`GfxState::retry_pending_ops()`), and before any later CGACT on the same layer, so ops
+  on one layer keep their order. An op that reaches the end of `cgact_image` without executing reports an
+  explicit `Unimplemented` diagnostic (`gfx.imageop.unsupported`, "no command-time kernel") instead of being
+  replayed later; DIFFUSION and WHIRLPOOL take that path. `GfxState::processed_layer_pixels(&mut self, &LayerId)
+  -> Option<Rc<Texture>>` retries pending ops, then returns the layer's current version pixels with its
+  pending text painted on top (`text_rasterizer`), or `None` when the layer has neither a version nor pending
+  text. `GfxState::catch_up_stats()` (`attempts`, `image_cache_hits`, `text_cache_hits`, `fallbacks[reason]`)
+  is cumulative; `FrameReport::catch_up` and `Engine::catch_up_stats()` carry the per-frame delta.
+  `yu-gfx/tests/catch_up_bench.rs` is an `#[ignore]`d calibration benchmark.
 - Surface store (`yu_gfx::{SurfaceStore, SurfaceVersion, SurfaceVersionId, SurfaceKey, SurfaceSource,
   SurfaceCommand, SurfaceCommandKind, SurfaceAuthority, SurfaceStats, SurfaceSink}`; route C of
   [GPU-SURFACE-MODEL.md](GPU-SURFACE-MODEL.md), phases 0–1): every normal layer owns one `SurfaceStore` slot
   holding its current immutable `SurfaceVersion` (`Rc`; `pixels()` memoizes `to_texture()`). `FrozenSurface`
   storages are shared between versions and cloned on write, so a `COPY` result or a `SAVE` in flight keeps its
-  pixels after the source is edited. `SurfaceAuthority::Legacy` layers keep the replay log as pixel authority;
-  the first command-time read (`processed_layer_pixels`) installs one version through the bounded catch-up and
-  switches the slot to `Resident`. A `Resident` edit (`update_surface`) whose target has no outstanding log
-  readers (`image_log`/`copy_log` ops from other layers) and no pending text publishes a new version instead of
-  logging, rebinds the layer texture to the new snapshot, and prunes the target's stale image ops, so the GPU
-  uploads the version instead of replaying; any other command takes the legacy log path and the version goes
-  stale (`seq < pixel_last_seq`) until the next read re-materializes it. The replay log has no bake bookkeeping:
-  `image_log`/`copy_log` only hold ops that could not execute at command time, the frame planner emits all of
-  them for live layers every frame (the renderer's private `applied_at` chain cache dedups repeated
-  sequences), and `FrameStart` promotes each deferred op once its source surface resolves
-  (`retry_deferred_image_ops`, one shot per op: a re-logged op is never retried again).
+  pixels after the source is edited. `SurfaceAuthority::Legacy` layers have no version yet; the first
+  command-time read (`processed_layer_pixels`) or the first command on the layer installs one version and
+  switches the slot to `Resident`. Every `Resident` edit (`update_surface`) publishes a new version, rebinds
+  the layer texture to the new snapshot and keeps the layer's pending text pending (text is painted at read
+  time on top of the version). There is no replay log: `CompositorFrame.passes` only carries screen and
+  offscreen passes of `Op::{Layer, Group, Transition, Mask}`; `Op::Image`, `Op::Copy` and
+  `PassTarget::Texture` no longer exist, and the renderer uploads every `frame.frozen_pixels` version a layer
+  or pass references.
   `layer_surface` returns the current version when it is fresh and no text is pending. A `TextureRef::Movie`
   layer resolves through `GfxState::set_movie_loader` (`connect_glyph_loader` installs the renderer store's
   `resolve_movie_shared`), so `COPY`/`CGACT` on a movie layer decode the current frame at command time and
   publish a version; `YMV` frame changes and `YMVEND` reset the layer's surface slot (new epoch) so no stale
   version is served. `freeze_composite`
-  (group and `:/W0/` sources of `COPY`/`COPY2`) materializes each child that still has log ops or pending text
-  through one bounded catch-up (`materialize_leaf`) before compositing, so a screen or group copy freezes into
-  an independent version at command time; only external overlays (movie/subtitle) or a hidden window still
-  take the whole-frame `ScreenSnapshot` path. CG file reset,
+  (group and `:/W0/` sources of `COPY`/`COPY2`; `:/W0/` with or without the trailing slash is the main
+  set) retries pending ops, materializes each child that still has pending text through one read
+  (`materialize_leaf`), skips children without a texture, and composites the rest, so a screen or group copy
+  freezes into an independent version at command time; an empty screen freezes to its clear colour. A copy
+  whose source has pending text freezes the text-less base and moves the text draws to the target so they are
+  painted over the copy. `COPY`/`COPY2` crop once: the sink crops the full source on the GPU, the CPU kernel
+  crops `copy_region` itself. CG file reset,
   `CGACT[TRANSITION]`/`[TRANSITION2]` produce the output version at command time when every source resolves
-  (`layer_surface`) and the output has no log readers or pending text: an unanchored `TRANSITION` is
+  (`layer_surface_without_text`, with each source's pending text painted in) and the output has no pending
+  text: an unanchored `TRANSITION` is
   `blend_transition_images(from, to, blend)` over the output size, an anchored one is
   `transition_into(output, from, to, dx, dy, blend)`, and `TRANSITION2` is
-  `transition2_into(output, from, to, mask, params)` with the `from` layer's pending text painted into the
-  source first (`SurfaceOp::Transition`); otherwise the op stays on the replay log as before.
+  `transition2_into(output, from, to, mask, params)` (`SurfaceOp::Transition`); otherwise the command
+  reports a recoverable diagnostic and the output keeps its pixels.
   `LOAD[ID]` and CGEND bump the slot `epoch` (`forget_pixels`), `SWAP` exchanges slots, and `FrameEnd` retires
   published versions whose snapshot no longer backs the layer texture, then flushes the sink. Installed
   (catch-up) versions are evicted LRU beyond 32 MiB; published ones stay pinned by the layer. The
@@ -178,12 +167,12 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   `TextureStore` (`RenderTuning { prefetch: false, prefetch_mb: 0, asset_cache_mb: min(16, ..) }`) through
   `Rc<RefCell<TextureStore>>`; `GfxCapture::new(store)` wraps an owned store for callers that build one,
   `GfxCapture::with_store(handle)` takes the shared handle and `textures()`/`textures_mut()` return
-  `Ref`/`RefMut` of it. The renderer keeps its own store. `SAVE[ID]` reads the layer's current version first
-  (`processed_layer_pixels` → `layer_surface`, reading a GPU-backed version back through its lazy storage) and
-  falls back to the snapshot mirror/copy chain only for copies still deferred on the replay log. `LOAD[ID]`
-  installs the `CapturedImage` through `GfxState::install_captured(id, size, rgba)`: the pixels become the
-  layer's version in a new epoch (`SurfaceOp::Load`), bound as its texture, with text, glyph chains, baked and
-  replay entries cleared; the PNG overlay round trip is gone.
+  `Ref`/`RefMut` of it. The renderer keeps its own store. `SAVE[ID]` (`LayerCapture::capture(&mut self,
+  &mut GfxState, ..)`) reads the layer through `processed_layer_pixels` (retrying pending ops, reading a
+  GPU-backed version back through its lazy storage), then `layer_surface`, then the frozen snapshot a
+  `TextureRef::Snapshot` points at; there is no copy chain. `LOAD[ID]` installs the `CapturedImage` through
+  `GfxState::install_captured(id, size, rgba)`: the pixels become the layer's version in a new epoch
+  (`SurfaceOp::Load`), bound as its texture, with text and glyph chains cleared.
 - `Engine::ui_screen_state() -> Option<&ScreenState>` (`yu_vm::screen_state::ScreenState`) tracks `base`
   (`Title` on `ES.TITLE.LOOP`, `GameMain` on `ES.GAMEMAIN.LOOP`) and `overlay` (`Menu`/`Config`/`FontSelect`/
   `Save`/`Load`/`QuickSave`/`QuickLoad`/`PrevSelect`/`Log`/... on `*.LOOP`, cleared on `es.S.RETURN*`, expired
@@ -301,8 +290,8 @@ version 1):
   host-side constants so both sides share the same f64 trig) also execute and match the CPU kernels byte for
   byte, as does the negative-angle `Rotation` fill (`0xcc` on every channel when `degrees % 360 < 0` without
   reuse). Glyph blits answer `Cpu`, as do a `Fill` source and a zero-size canvas. `SurfaceSink::supports(&SurfaceOp)`
-  (default `false`) lets `cgact_image` keep a whole-surface filter on the replay log unless the installed sink
-  executes it, so a CPU-only host never gains command-time filter work. The sink also executes `Text` and
+  (default `false`) decides whether a filter runs on the sink or through the CPU kernel; either way the
+  filter executes at command time. The sink also executes `Text` and
   `Meido`: `WgpuRenderer` shares its `TextComposer` and `TextGpuRenderer` through `Rc<RefCell<..>>` handles
   (`FrameRenderer::text_composer` returns a `TextComposerRef` guard derefing to `TextComposer`, so the
   engine's per-tick composer swap keeps working), `CGACT[TEXT]` asks the sink first, the shared composer

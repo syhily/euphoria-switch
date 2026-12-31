@@ -1,10 +1,8 @@
 mod budget;
-mod replay;
 
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-pub use budget::CatchUpBudget;
 pub(crate) use budget::CatchUpCounters;
 pub use budget::CatchUpStats;
 pub use budget::FallbackReason;
@@ -97,10 +95,6 @@ pub(crate) struct CatchUpReported {
 }
 
 impl GfxState {
-    pub fn set_catch_up_budget(&mut self, budget: CatchUpBudget) {
-        self.config.catch_up = budget;
-    }
-
     pub fn catch_up_stats(&self) -> CatchUpStats {
         self.catch_up_counters.snapshot()
     }
@@ -113,8 +107,9 @@ impl GfxState {
         self.surface_has_pending_draws(id)
     }
 
-    pub fn processed_layer_pixels(&self, id: &LayerId) -> Option<Rc<Texture>> {
-        if !self.layer_needs_catch_up(id) {
+    pub fn processed_layer_pixels(&mut self, id: &LayerId) -> Option<Rc<Texture>> {
+        self.retry_deferred_ops();
+        if !self.layer_needs_catch_up(id) && self.resident_version(id).is_none() {
             return None;
         }
         self.catch_up_counters.bump_attempt();
@@ -137,20 +132,6 @@ impl GfxState {
         )))
     }
 
-    pub(crate) fn materialize_resident(&self, id: &LayerId) -> bool {
-        if !self.image_pending(id) {
-            return true;
-        }
-        self.catch_up_counters.bump_attempt();
-        match self.catch_up_pixels(id) {
-            Ok(_) => true,
-            Err(reason) => {
-                self.note_catch_up_fallback(id, reason);
-                false
-            }
-        }
-    }
-
     fn catch_up_pixels(&self, id: &LayerId) -> Result<Rc<Texture>, FallbackReason> {
         if self.layer(id).is_none() {
             return Err(FallbackReason::MissingField);
@@ -162,10 +143,8 @@ impl GfxState {
                 hit
             }
             None => {
-                let mut replay = replay::Replay::new(self, self.config.catch_up);
-                let surface = replay.pixels(id, 0, None)?;
-                self.catch_up_counters.add_pixel_ops(replay.pixel_ops());
-                self.install_resident(id, surface)
+                let surface = self.layer_surface(id).ok_or(FallbackReason::MissingField)?;
+                self.install_resident(id, Rc::new(surface))
             }
         };
         let text_rev = self.text_draws.get(id).map_or(0, |texts| texts.revision);
@@ -243,24 +222,7 @@ impl GfxState {
         Ok(painted)
     }
 
-    pub(crate) fn pixel_history_lost(&self, id: &LayerId) -> bool {
-        self.pixel_history_lost.contains(id)
-    }
-
-    pub(crate) fn mark_pixel_history_lost(&mut self, id: &LayerId) {
-        if self.pixel_history_lost.insert(id.clone()) {
-            self.catch_up_cache.borrow_mut().forget_layer(id);
-        }
-    }
-
-    pub(crate) fn note_pixel_seq(&mut self, id: &LayerId, seq: u64) {
-        let entry = self.pixel_last_seq.entry(id.clone()).or_insert(0);
-        *entry = (*entry).max(seq);
-    }
-
     pub(crate) fn forget_pixels(&mut self, id: &LayerId) {
-        self.pixel_last_seq.remove(id);
-        self.pixel_history_lost.remove(id);
         self.catch_up_cache.borrow_mut().forget_layer(id);
         self.surfaces.borrow_mut().reset(id);
         let mut reported = self.catch_up_reported.borrow_mut();

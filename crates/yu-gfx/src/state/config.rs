@@ -14,7 +14,6 @@ pub struct GfxConfig {
     pub button_number_info: bool,
     pub scale_profile: crate::ScaleProfile,
     pub window_title: Vec<u8>,
-    pub catch_up: crate::state::catch_up::CatchUpBudget,
 }
 
 impl GfxConfig {
@@ -28,7 +27,6 @@ impl GfxConfig {
             button_number_info: false,
             scale_profile: crate::ScaleProfile::default(),
             window_title: Vec::new(),
-            catch_up: crate::state::catch_up::CatchUpBudget::default(),
         }
     }
 

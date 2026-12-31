@@ -90,7 +90,6 @@ impl EmbeddedEngineSpec {
             prefetch: true,
             prefetch_mb: 192,
             asset_cache_mb: self.asset_cache_mb,
-            snapshot_defer: true,
             pipeline_prewarm: true,
             font_fallback: self.font_fallback,
             ..yu_render::core::RenderTuning::default()
@@ -160,7 +159,6 @@ fn build_engine(
         prefetch: true,
         prefetch_mb: config.prefetch_mb.unwrap_or(192),
         asset_cache_mb: config.asset_cache_mb.unwrap_or(384),
-        snapshot_defer: true,
         font_fallback: config.font_fallback,
         ..yu_render::core::RenderTuning::default()
     };

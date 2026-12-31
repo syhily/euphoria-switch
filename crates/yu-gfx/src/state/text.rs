@@ -8,7 +8,6 @@ mod paint;
 
 pub(crate) use lower::GlyphChainOffsets;
 
-use crate::layer::CopyId;
 use crate::layer::LayerId;
 use crate::text::MAX_TEXT_DRAWS_PER_LAYER;
 use crate::text::TextDraw;
@@ -61,8 +60,6 @@ pub struct GlyphChain {
     pub(super) width: u32,
     pub(super) height: u32,
     pub(super) tint: Option<u32>,
-    pub(super) copy_id: Option<CopyId>,
-    pub(super) meido_seq: Option<u64>,
     pub(super) merged: bool,
 }
 

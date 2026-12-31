@@ -20,7 +20,6 @@ pub(crate) struct RendererInitAssets<'a> {
     pub probe_order: Vec<yu_gfx::ImageFormat>,
     pub mount: std::sync::Arc<yu_vfs::Mount>,
     pub state: &'a std::rc::Rc<std::cell::RefCell<yu_gfx::GfxState>>,
-    pub capture_bridge: &'a mut Option<crate::capture::SharedCapture>,
     pub tunnel: &'a Option<yu_format::text::TunnelTable>,
 }
 
@@ -36,7 +35,6 @@ pub(crate) fn init_renderer_and_fonts(
         probe_order,
         mount,
         state,
-        capture_bridge,
         tunnel,
     } = params;
     let renderer_started = Instant::now();
@@ -62,14 +60,6 @@ pub(crate) fn init_renderer_and_fonts(
     };
     if renderer.install_surface_sink(state) {
         log::info!(target: "yu-render", "[surface-sink] gpu command sink installed");
-    }
-    if let Some(bridge) = capture_bridge.as_mut() {
-        if let Some(source) = renderer.snapshot_source() {
-            bridge.set_source(source);
-            bridge.set_eager(false);
-        } else {
-            bridge.set_eager(true);
-        }
     }
     if tunnel.is_some() {
         renderer.set_text_tunnel(tunnel.clone());

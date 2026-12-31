@@ -132,7 +132,7 @@ pub(super) fn empty_visible_group_covers_its_parent_with_black() {
     let out = SoftRenderer::new(store).render_frame(&frame);
     let report = &out.report;
     assert!(
-        report.skipped_ops_total == 0 && report.failed_targets.is_empty() && report.missing_assets.is_empty(),
+        report.skipped_ops_total == 0 && report.missing_assets.is_empty(),
         "{report:?}"
     );
     for (n, px) in expected.into_iter().enumerate() {

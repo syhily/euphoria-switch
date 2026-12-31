@@ -161,7 +161,7 @@ pub struct ComposedLayer {
 }
 
 #[cfg(feature = "backend-wgpu")]
-pub(crate) fn text_images_for_draws(
+pub fn text_images_for_draws(
     textures: &mut crate::core::TextureStore,
     draws: &[&yu_gfx::TextDraw],
 ) -> std::collections::BTreeMap<Vec<u8>, Rc<Texture>> {

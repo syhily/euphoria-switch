@@ -74,8 +74,8 @@ impl yu_gfx::TextureSampler for NoLookup {
 #[test]
 pub(super) fn resident_copy_before_render_info() {
     let table = screen_copy_table();
-    let (gfx, _) = replace_before_render(&mut glyph_store());
-    let query = |name| {
+    let (mut gfx, _) = replace_before_render(&mut glyph_store());
+    let mut query = |name| {
         gfx.query_info_with(
             "CGINFO",
             &[
@@ -92,15 +92,14 @@ pub(super) fn resident_copy_before_render_info() {
 #[test]
 pub(super) fn resident_copy_before_render_soft_and_save() {
     let mut store = glyph_store();
-    let (gfx, ids) = replace_before_render(&mut store);
+    let (mut gfx, ids) = replace_before_render(&mut store);
     let mut capture = GfxCapture::new(glyph_store());
     let mut renderer = SoftRenderer::new(store);
     renderer.render_frame(&gfx.frame());
     for ((id, key), color) in ids.into_iter().zip([b"old", b"new"]).zip([INK, PAPER]) {
         assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, color.repeat(2));
-        assert_eq!(capture.capture(&gfx, key).unwrap().unwrap().rgba, color.repeat(2));
+        assert_eq!(capture.capture(&mut gfx, key).unwrap().unwrap().rgba, color.repeat(2));
     }
-    assert!(gfx.copies().is_empty());
 }
 
 #[test]
@@ -233,15 +232,18 @@ pub(super) fn transform_expected() -> [Vec<u8>; 4] {
 #[test]
 pub(super) fn transform_crop_save_and_soft() {
     let mut store = glyph_store();
-    let (gfx, ids) = transformed_crop(&mut store);
+    let (mut gfx, ids) = transformed_crop(&mut store);
     let mut capture = GfxCapture::new(glyph_store());
     for (key, expected) in [b"before".as_slice(), b"across", b"both", b"left"]
         .into_iter()
         .zip(transform_expected())
     {
-        assert_eq!(capture.capture(&gfx, key).unwrap().unwrap().rgba, expected, "{key:?}");
+        assert_eq!(
+            capture.capture(&mut gfx, key).unwrap().unwrap().rgba,
+            expected,
+            "{key:?}"
+        );
     }
-    assert!(gfx.images().is_empty() && gfx.copies().is_empty());
     let mut renderer = SoftRenderer::new(store);
     renderer.render_frame(&gfx.frame());
     for (id, expected) in ids.into_iter().zip(transform_expected()) {

@@ -1,12 +1,6 @@
-use yu_gfx::BlendMode;
 use yu_gfx::Clear;
-use yu_shader::plan::Program;
 
-use crate::wgpu::frame::passes::Draw;
-use crate::wgpu::frame::passes::DrawKind;
 use crate::wgpu::frame::passes::PlannedPass;
-use crate::wgpu::frame::passes::PlannedTarget;
-use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
@@ -31,7 +25,6 @@ pub(crate) struct QuadRectF {
 pub(crate) struct SurfaceWrites<'a> {
     pub(crate) passes: &'a mut Vec<PlannedPass>,
     pub(crate) vertices: &'a mut Vec<Vertex>,
-    pub(crate) aux: &'a mut Vec<wgpu::BindGroup>,
     pub(crate) views: &'a mut rustc_hash::FxHashMap<u64, wgpu::TextureView>,
     pub(crate) textures: &'a mut rustc_hash::FxHashMap<u64, wgpu::Texture>,
     pub(crate) keepalive: &'a mut rustc_hash::FxHashMap<u64, std::rc::Rc<TexRef>>,
@@ -42,32 +35,6 @@ impl SurfaceWrites<'_> {
         self.views.insert(tex.id, tex.view.clone());
         self.textures.insert(tex.id, tex.texture.clone());
         self.keepalive.insert(tex.id, tex.clone());
-    }
-
-    pub(crate) fn fullscreen(&mut self, target: &std::rc::Rc<TexRef>, bind: wgpu::BindGroup, program: Program) {
-        self.remember(target);
-        let index = self.aux.len() as u32;
-        self.aux.push(bind);
-        let mut pass = PlannedPass {
-            target: Some(PlannedTarget::Surface(target.id)),
-            load: true,
-            ..PlannedPass::default()
-        };
-        pass.draws.push(Draw {
-            blend: BlendMode::Normal,
-            pixel_alpha: false,
-            constant_blend: false,
-            alpha: 1.0,
-            texture_id: target.id,
-            filter: FilterKind::Point,
-            kind: DrawKind::Aux {
-                bind_index: index,
-                program,
-            },
-            exact: None,
-            sig: None,
-        });
-        self.passes.push(pass);
     }
 }
 

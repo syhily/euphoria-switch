@@ -73,7 +73,6 @@ impl Engine {
 
         let (frame, tick_ms, surface, report, rendered_now, render_ms, drawable) =
             self.apply_text_and_render_frame(text_frame, skip_frame, sink == RenderSink::Skip, tick_started)?;
-        self.observe_capture(&frame, &surface);
 
         let out = FrameReport {
             frame: frame.frame,
@@ -254,37 +253,6 @@ impl Engine {
             self.renderer.prefetch_assets(&preloads);
         } else {
             self.renderer.preload_assets(&preloads);
-        }
-    }
-
-    fn observe_capture(&mut self, frame: &yu_gfx::CompositorFrame, surface: &Arc<yu_render::core::Surface>) {
-        self.renderer.refresh_snapshot_registry();
-        if let Some(bridge) = &self.capture_bridge {
-            bridge.set_last_screen(Some(Arc::clone(surface)));
-        }
-        if let Some(bridge) = &self.capture_bridge {
-            let fresh = bridge.0.borrow_mut().observe(frame);
-            if !fresh.is_empty() {
-                if self.renderer.as_wgpu().is_some() {
-                    for id in fresh {
-                        if let Some(surface) = self.renderer.read_snapshot(id) {
-                            bridge
-                                .0
-                                .borrow_mut()
-                                .insert_mirror(id, surface.width, surface.height, surface.rgba);
-                        }
-                    }
-                } else {
-                    for id in fresh {
-                        if let Some(surface) = self.renderer.read_snapshot(id) {
-                            bridge
-                                .0
-                                .borrow_mut()
-                                .insert_mirror_surface(id, std::sync::Arc::new(surface));
-                        }
-                    }
-                }
-            }
         }
     }
 }

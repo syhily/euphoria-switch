@@ -43,12 +43,12 @@ impl Engine {
             self.renderer.prefetch_text_page(pending, style);
         }
         let build_started = Instant::now();
-        let frame = self
+        let state = self
             .state
             .as_ref()
-            .ok_or_else(|| Failure::runtime("engine not started"))?
-            .borrow()
-            .frame();
+            .ok_or_else(|| Failure::runtime("engine not started"))?;
+        state.borrow_mut().retry_pending_ops();
+        let frame = state.borrow().frame();
         self.last_frame_build_ms = build_started.elapsed().as_secs_f64() * 1000.0;
         let tick_ms = tick_started.elapsed().as_secs_f64() * 1000.0;
         let drawable = frame_has_drawable_output(&frame);

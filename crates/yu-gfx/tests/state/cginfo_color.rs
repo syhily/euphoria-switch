@@ -64,16 +64,16 @@ fn cginfo_color_reads_packed_pixels_and_rejects_outside() {
     };
     l.transform.x = 0.0;
     l.transform.y = 0.0;
+    let params = state.params.clone();
     let slot = |n: &str| {
-        state
-            .params
+        params
             .params("CGINFO")
             .unwrap()
             .iter()
             .position(|p| p.name == n)
             .unwrap() as u8
     };
-    let q = |state: &GfxState, x: i64, y: i64| {
+    let q = |state: &mut GfxState, x: i64, y: i64| {
         state
             .query_info_with(
                 "CGINFO",
@@ -134,7 +134,7 @@ fn cginfo_color_reads_packed_pixels_and_rejects_outside() {
     ] {
         let (x, y) = query(name);
         let expected = int(get(&evidence, &format!("{base}.{name}.value")));
-        match q(&state, x, y) {
+        match q(&mut state, x, y) {
             Value::Int(v) => assert_eq!(v, expected, "{name} at ({x},{y})"),
             other => panic!("{name}: {other:?}"),
         }

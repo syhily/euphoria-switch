@@ -5,7 +5,6 @@ use yu_engine::capture::GfxCapture;
 use yu_gfx::GfxConfig;
 use yu_gfx::LayerCapture;
 use yu_gfx::Viewport;
-use yu_gfx::state::FallbackReason;
 use yu_gfx::state::GfxState;
 use yu_model::value::Value;
 use yu_test_support::soft::TextureStore;
@@ -17,12 +16,10 @@ use crate::screen_copy_table;
 
 type SharedStore = Rc<RefCell<TextureStore>>;
 
-fn merged_scene(budget: yu_gfx::state::CatchUpBudget) -> (GfxState, SharedStore) {
+fn merged_scene() -> (GfxState, SharedStore) {
     let table = screen_copy_table();
     let store: SharedStore = Rc::new(RefCell::new(TextureStore::new(Box::new(MemSource::new()), Vec::new())));
-    let mut config = GfxConfig::new(Viewport::new(2, 1));
-    config.catch_up = budget;
-    let mut gfx = GfxState::new(table.clone(), config);
+    let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(2, 1)));
     for (id, file, z, x) in [("A", "a", 10, 1), ("B", "b", 20, 0)] {
         gfx.on_event(&call(
             1,
@@ -58,26 +55,25 @@ fn decode_assets(gfx: &mut GfxState, store: &SharedStore) {
 
 #[test]
 fn save_of_a_merged_layer_reads_the_processed_pixels() {
-    let (mut gfx, store) = merged_scene(Default::default());
-    assert!(
-        !gfx.images().is_empty(),
-        "the merge stays in the replay log while the assets are undecoded"
-    );
+    let (mut gfx, store) = merged_scene();
     decode_assets(&mut gfx, &store);
     let mut capture = GfxCapture::with_store(Rc::clone(&store));
-    let image = capture.capture(&gfx, b"B").unwrap().expect("layer B pixels");
+    let image = capture.capture(&mut gfx, b"B").unwrap().expect("layer B pixels");
     assert_eq!(image.rgba, [127, 0, 127, 255], "SAVE reads the merged pixels");
     let stats = gfx.catch_up_stats();
     assert_eq!(stats.attempts, 1);
-    assert_eq!(stats.image_cache_hits, 0);
+    assert_eq!(
+        stats.image_cache_hits, 1,
+        "the deferred merge installs the version before the read hits it"
+    );
 }
 
 #[test]
 fn save_catch_up_matches_the_soft_reference_pixel() {
-    let (mut gfx, store) = merged_scene(Default::default());
+    let (mut gfx, store) = merged_scene();
     decode_assets(&mut gfx, &store);
     let mut capture = GfxCapture::with_store(Rc::clone(&store));
-    let image = capture.capture(&gfx, b"B").unwrap().expect("layer B pixels");
+    let image = capture.capture(&mut gfx, b"B").unwrap().expect("layer B pixels");
     let mut renderer =
         yu_test_support::soft::SoftRenderer::new(TextureStore::new(Box::new(MemSource::new()), Vec::new()));
     renderer
@@ -89,27 +85,5 @@ fn save_catch_up_matches_the_soft_reference_pixel() {
         out.surface.rgba[0..4],
         image.rgba,
         "B at x=0 is opaque, so the screen pixel equals the layer pixel"
-    );
-}
-
-#[test]
-fn save_over_the_canvas_budget_keeps_the_unprocessed_path_with_a_diagnostic() {
-    let (mut gfx, store) = merged_scene(yu_gfx::state::CatchUpBudget {
-        max_canvas_pixels: 0,
-        ..Default::default()
-    });
-    decode_assets(&mut gfx, &store);
-    let mut capture = GfxCapture::with_store(Rc::clone(&store));
-    let image = capture
-        .capture(&gfx, b"B")
-        .unwrap()
-        .expect("the raw asset still answers");
-    assert_eq!(image.rgba, [0, 0, 255, 255]);
-    assert_eq!(gfx.catch_up_stats().fallbacks(FallbackReason::CanvasBudget), 1);
-    gfx.on_event(&yu_model::event::VmEvent::FrameEnd { frame: 1 });
-    assert!(
-        gfx.diagnostics().iter().any(|d| d.code == "gfx.catchup.fallback"),
-        "{:?}",
-        gfx.diagnostics()
     );
 }

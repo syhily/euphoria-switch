@@ -245,14 +245,6 @@ impl Engine {
         self.movie_audio_silent_warned = false;
         self.save_host = save_host;
         self.capture_bridge = capture_bridge;
-        if let Some(bridge) = self.capture_bridge.as_mut() {
-            if let Some(source) = self.renderer.snapshot_source() {
-                bridge.set_source(source);
-                bridge.set_eager(false);
-            } else {
-                bridge.set_eager(true);
-            }
-        }
         if let (Some(audio), Some(sound)) = (&mut self.audio, &self.sound) {
             audio.attach(Arc::clone(sound));
         }

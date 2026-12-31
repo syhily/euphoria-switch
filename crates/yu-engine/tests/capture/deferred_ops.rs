@@ -48,7 +48,7 @@ pub(super) fn cgact_size_wins_regardless_of_parameter_order() {
         gfx.on_event(&ev);
     }
     let mut capture = GfxCapture::new(glyph_store());
-    let image = capture.capture(&gfx, b"page").unwrap().unwrap();
+    let image = capture.capture(&mut gfx, b"page").unwrap().unwrap();
     assert_eq!((image.width, image.height), (4, 4));
     assert_eq!(image.rgba, PAPER.repeat(16));
     assert!(!gfx.diagnostics().iter().any(|diag| diag.severity == "Unimplemented"));
@@ -73,14 +73,8 @@ pub(super) fn cgact_meido_wins_over_rectpaint() {
     ] {
         gfx.on_event(&ev);
     }
-    assert!(gfx.images().len() <= 1);
-    assert!(
-        gfx.images()
-            .iter()
-            .all(|op| op.action == yu_gfx::ImageAction::Other("meido"))
-    );
     let mut capture = GfxCapture::new(glyph_store());
-    let image = capture.capture(&gfx, b"page").unwrap().unwrap();
+    let image = capture.capture(&mut gfx, b"page").unwrap().unwrap();
     let mut expected = [0, 0, 0, 255].repeat(6);
     expected[..4].copy_from_slice(&[0, 0, 0, 0]);
     assert_eq!(image.rgba, expected);
@@ -179,15 +173,15 @@ pub(super) fn deferred_image_ops_execute_when_their_asset_arrives() {
     ready.set_asset_size(b"late.png", SizeU32 { width: 2, height: 2 });
     ready.set_asset_size(b"never.png", SizeU32 { width: 2, height: 2 });
     setup(&mut ready, 1);
-    assert!(ready.images().is_empty(), "every operation baked at command time");
+    assert_eq!(ready.pending_op_count(), 0, "every operation baked at command time");
     let mut capture = GfxCapture::new(glyph_store());
-    let expected = capture.capture(&ready, b"scaled").unwrap().unwrap();
+    let expected = capture.capture(&mut ready, b"scaled").unwrap().unwrap();
 
     let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(8, 8)));
     gfx.set_resident_assets(store.resident_assets());
     setup(&mut gfx, 1);
-    assert_eq!(gfx.images().len(), 3, "all three operations wait for pixels");
+    assert_eq!(gfx.pending_op_count(), 3, "all three operations wait for pixels");
     assert!(matches!(
         gfx.layer(&yu_gfx::path::normalize(b"scaled", None, false).path)
             .unwrap()
@@ -200,13 +194,12 @@ pub(super) fn deferred_image_ops_execute_when_their_asset_arrives() {
     for ev in [VmEvent::FrameStart { frame: 2 }, VmEvent::FrameEnd { frame: 2 }] {
         gfx.on_event(&ev);
     }
-    let waiting = gfx.images();
-    assert_eq!(waiting.len(), 2);
-    assert_eq!(waiting[0].source, yu_gfx::path::normalize(b"never", None, false).path);
-    assert!(waiting[0].action.is_scale());
-    assert_eq!(waiting[1].action, yu_gfx::ImageAction::RectPaint3);
-    assert_eq!(waiting[1].source, yu_gfx::path::normalize(b"blocked", None, false).path);
-    let got = capture.capture(&gfx, b"scaled").unwrap().unwrap();
+    assert_eq!(
+        gfx.pending_op_count(),
+        2,
+        "the two ops behind the missing asset keep waiting"
+    );
+    let got = capture.capture(&mut gfx, b"scaled").unwrap().unwrap();
     assert_eq!((got.width, got.height), (expected.width, expected.height));
     assert_eq!(
         got.rgba, expected.rgba,
@@ -224,8 +217,8 @@ pub(super) fn deferred_image_ops_execute_when_their_asset_arrives() {
     for ev in [VmEvent::FrameStart { frame: 3 }, VmEvent::FrameEnd { frame: 3 }] {
         gfx.on_event(&ev);
     }
-    assert!(gfx.images().is_empty());
-    let got = capture.capture(&gfx, b"blocked").unwrap().unwrap();
-    let want = capture.capture(&ready, b"blocked").unwrap().unwrap();
+    assert_eq!(gfx.pending_op_count(), 0);
+    let got = capture.capture(&mut gfx, b"blocked").unwrap().unwrap();
+    let want = capture.capture(&mut ready, b"blocked").unwrap().unwrap();
     assert_eq!(got.rgba, want.rgba);
 }

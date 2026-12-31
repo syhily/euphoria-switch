@@ -13,7 +13,6 @@ use crate::core::texture::code;
 #[cfg(feature = "backend-wgpu")]
 use crate::core::texture::live_asset_keys;
 #[cfg(feature = "backend-wgpu")]
-use crate::core::texture::trim_bounds_of;
 use crate::core::texture::unimplemented;
 
 impl TextureStore {
@@ -63,32 +62,6 @@ impl TextureStore {
     }
 
     #[cfg(feature = "backend-wgpu")]
-    pub(crate) fn trim_bounds(&mut self, key: &[u8], mask: i64) -> Option<(u32, u32, u32, u32)> {
-        let mask = mask & 0xf;
-        let generation = self.generation(key).unwrap_or(0);
-        if let Some((cached_gen, hit)) = self.trim_bounds.get(key).and_then(|by_mask| by_mask.get(&mask))
-            && *cached_gen == generation
-        {
-            return *hit;
-        }
-        let bounds = match self.resolve(key) {
-            Ok(tex) => trim_bounds_of(tex, mask),
-            Err(_) => None,
-        };
-        let actual_gen = self.generation(key).unwrap_or(generation);
-        self.trim_bounds
-            .entry(key.to_vec())
-            .or_default()
-            .insert(mask, (actual_gen, bounds));
-        if self.trim_bounds.len() > 512 {
-            self.trim_bounds.retain(|k, _| self.cache.contains_key(k.as_slice()));
-            if self.trim_bounds.len() > 512 {
-                self.trim_bounds.clear();
-            }
-        }
-        bounds
-    }
-
     pub fn resident(&self, key: &[u8]) -> bool {
         self.cache.get(key).is_some_and(|entry| entry.cached.result.is_ok())
     }

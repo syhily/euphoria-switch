@@ -75,16 +75,6 @@ impl Planner<'_> {
                 self.skip(op, reason);
                 Ok(())
             }
-            Op::Copy(_) => {
-                let reason = status_reason(op).unwrap_or("copy.unsupported");
-                self.skip(op, reason);
-                Ok(())
-            }
-            Op::Image(_) => {
-                let reason = status_reason(op).unwrap_or("imageop.unsupported");
-                self.skip(op, reason);
-                Ok(())
-            }
         }
     }
 }

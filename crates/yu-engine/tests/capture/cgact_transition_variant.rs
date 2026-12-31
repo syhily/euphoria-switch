@@ -26,6 +26,7 @@ pub(super) fn cgact_transition_variant_state(set: i64, anchored: bool, source: T
     let mut config = GfxConfig::new(Viewport::new(1, 1));
     config.clear = yu_gfx::Clear::explicit([9, 11, 13, 255]);
     let mut gfx = GfxState::new(table.clone(), config);
+    crate::attach_store(&mut gfx, crate::cgact_transition::cgact_transition_store());
     let target = |id: &[u8]| arg(&table, "CGACT", "ID", Value::Str(id.to_vec()));
     if matches!(source, TransitionSource::Fill) {
         for (id, color) in [(b"A".as_slice(), 0xff0000ffi64), (b"B", 0xffff0000)] {
@@ -137,5 +138,6 @@ pub(super) fn cgact_transition_variant_state(set: i64, anchored: bool, source: T
     ] {
         gfx.on_event(&ev);
     }
+    gfx.retry_pending_ops();
     gfx
 }

@@ -1,19 +1,14 @@
 mod layer;
 mod layer_gpu;
 mod signature;
-mod source;
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-pub(super) use signature::text_images_for_draws;
-pub(crate) use source::TextSourceInput;
-pub(super) use source::source_with_texts;
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
-use yu_gfx::ImageOp;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
@@ -185,31 +180,6 @@ pub(super) fn read_back(ctx: &GpuContext, content: &Content) -> Result<Texture, 
     })
 }
 
-pub(super) fn image_signature(image: &ImageOp, source: u64, source2: u64, source3: u64) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    fnv_bytes(&mut hash, image.action.name().as_bytes());
-    for value in [image.x, image.y, image.x2, image.y2, image.sx, image.sy] {
-        fnv_mix(&mut hash, value.map_or(u64::MAX, f64::to_bits));
-    }
-    for value in [&image.set, &image.set2] {
-        fnv_mix(
-            &mut hash,
-            value
-                .as_ref()
-                .and_then(|value| value.as_int())
-                .map_or(u64::MAX, |value| value as u64),
-        );
-    }
-    fnv_mix(&mut hash, source);
-    fnv_mix(&mut hash, source2);
-    fnv_mix(&mut hash, source3);
-    fnv_mix(&mut hash, u64::from(image.region_from_fixed));
-
-    fnv_mix(&mut hash, image.source_alpha as u16 as u64);
-    fnv_mix(&mut hash, image.target_alpha as u16 as u64);
-    hash
-}
-
 pub(super) fn base_token_of(
     targets: &TargetSet,
     id: &LayerId,
@@ -252,11 +222,7 @@ pub(super) fn base_token_of(
             fnv_mix(&mut hash, 3);
             fnv_mix(&mut hash, copy_id.0);
 
-            let snapshot_tex = targets
-                .snapshot(*copy_id)
-                .map(|target| target.id)
-                .or_else(|| targets.snapshot_content(*copy_id).map(|content| content.tex.id));
-            fnv_mix(&mut hash, snapshot_tex.unwrap_or(0));
+            fnv_mix(&mut hash, targets.snapshot(*copy_id).map_or(0, |target| target.id));
         }
         Some(TextureRef::Offscreen(group)) => {
             fnv_mix(&mut hash, 4);

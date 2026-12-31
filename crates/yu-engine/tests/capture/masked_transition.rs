@@ -31,7 +31,7 @@ pub(super) fn check_masked_transition(
     let mut config = GfxConfig::new(Viewport::new(2, 2));
     config.clear = yu_gfx::Clear::explicit([0, 0, 0, 255]);
     let mut gfx = GfxState::new(table.clone(), config);
-    let resident = assets.is_some();
+    crate::attach_store(&mut gfx, masked_transition_store());
     if let Some(assets) = assets {
         gfx.set_resident_assets(assets);
     }
@@ -104,9 +104,6 @@ pub(super) fn check_masked_transition(
             );
         }
         gfx.on_event(&(VmEvent::FrameEnd { frame }));
-        if resident {
-            assert!(gfx.images().is_empty(), "resident mask replay at frame {frame}");
-        }
         let screen = render(&gfx.frame());
         assert_eq!(screen.rgba, expected, "frame={frame} T={t} action={action:?}");
     }
@@ -130,7 +127,6 @@ pub(super) fn gpu_masked_transition_pixels() {
         crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
-    renderer.set_defer_snapshots(true);
     for assets in [None, Some(renderer.textures_mut().resident_assets())] {
         check_masked_transition(assets, |frame| renderer.render_frame(frame).unwrap().surface);
     }

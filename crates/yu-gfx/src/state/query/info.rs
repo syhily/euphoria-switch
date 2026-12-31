@@ -23,7 +23,7 @@ fn pixel_value(flag: &str, px: [u8; 4]) -> Value {
 
 impl GfxState {
     pub fn query_info_with(
-        &self,
+        &mut self,
         command: &str,
         args: &[ArgValue],
         sampler: Option<&mut dyn TextureSampler>,
@@ -42,7 +42,7 @@ impl GfxState {
     }
 
     pub(crate) fn query_onmouse(
-        &self,
+        &mut self,
         layer: &Layer,
         flag: &str,
         set: Option<i64>,
@@ -56,80 +56,22 @@ impl GfxState {
             ));
         }
 
-        let snapshot = match &layer.texture {
-            TextureRef::Snapshot(id) => Some(*id),
-            _ => None,
-        };
-        let snapshot_file = snapshot
-            .and_then(|id| self.snapshot_meta.get(&id))
-            .and_then(|meta| meta.file.as_ref());
-        let asset_snapshot = snapshot_file.is_some();
-        let texture = match snapshot_file {
-            Some(key) => TextureRef::Asset(std::sync::Arc::from(&key[..])),
-            None => layer.texture.clone(),
-        };
-        let fill;
-        let frozen = match &texture {
-            TextureRef::Snapshot(id) => self.frozen_surface(*id),
-            TextureRef::Asset(key) => {
-                fill = self
-                    .resident_assets
-                    .freeze(key)
-                    .map(crate::FrozenSurface::Asset)
-                    .or_else(|| {
-                        if !self.resident_assets.is_missing(key) {
-                            return None;
-                        }
-                        crate::FrozenFill::new(SizeU32 { width: 1, height: 1 }, [128, 128, 128, 0])
-                            .map(crate::FrozenSurface::Fill)
-                    });
-                fill.as_ref()
-            }
-            TextureRef::SolidBlack1x1 if layer.fill.is_some() => {
-                fill = self.layer_surface(&layer.id);
-                fill.as_ref()
-            }
-            _ => None,
-        };
-        let mut texture_size_slot: Option<Option<SizeU32>> = None;
-        let mut get_texture_size = || -> Option<SizeU32> {
-            if texture_size_slot.is_none() {
-                texture_size_slot = Some(
-                    frozen
-                        .map(crate::FrozenSurface::size)
-                        .or_else(|| sampler.size(&texture)),
-                );
-            }
-            texture_size_slot.flatten()
-        };
-
-        let display = if let Some(id) = layer.display_rect {
-            match self.snapshot_display_size(id) {
-                Some(size) => Some(size),
-                None => {
-                    if self.snapshot_meta.get(&id).is_some_and(|meta| meta.file.is_some()) {
-                        return Err(error::unimplemented(
-                            error::code::INFO_ASSET_SIZE,
-                            "CGINFO[ONMOUSE*/COLOR] source asset size of the COPY target snapshot was not injected",
-                        ));
-                    }
-                    None
-                }
-            }
-        } else {
-            let mut d = layer.image_size().or_else(|| {
-                snapshot
-                    .and_then(|id| self.snapshot_meta.get(&id))
-                    .and_then(|meta| meta.size)
-            });
-            if d.is_none() {
+        let texture = layer.texture.clone();
+        let mut fill: Option<crate::FrozenSurface> = None;
+        let display = {
+            let frozen = self.onmouse_frozen(layer, &texture, &mut fill);
+            let texture_size = frozen
+                .map(crate::FrozenSurface::size)
+                .or_else(|| sampler.size(&texture));
+            if let Some(id) = layer.display_rect {
+                self.snapshot_display_size(id)
+            } else {
                 let cached_asset_size = match &texture {
                     TextureRef::Asset(key) => self.asset_sizes.get(key.as_ref()).copied(),
                     _ => None,
                 };
-                d = cached_asset_size.or_else(&mut get_texture_size);
+                layer.image_size().or(cached_asset_size).or(texture_size)
             }
-            d
         };
         let Some(display) = display else {
             if matches!(texture, TextureRef::Asset(_)) {
@@ -181,9 +123,8 @@ impl GfxState {
             return Ok(Value::Int(-1));
         }
 
-        if self.layer_needs_catch_up(&layer.id)
-            && let Some(texture) = self.processed_layer_pixels(&layer.id)
-        {
+        let pending = self.layer_needs_catch_up(&layer.id);
+        if pending && let Some(texture) = self.processed_layer_pixels(&layer.id) {
             let tx = lx * i64::from(texture.width) / i64::from(display.width);
             let ty = ly * i64::from(texture.height) / i64::from(display.height);
             let px = u32::try_from(tx)
@@ -193,24 +134,14 @@ impl GfxState {
             return Ok(px.map_or(Value::Int(-1), |px| pixel_value(flag, px)));
         }
 
-        let (tx, ty) = match (snapshot, asset_snapshot) {
-            (Some(id), true) => {
-                let (region, (ox, oy)) = self
-                    .snapshot_meta
-                    .get(&id)
-                    .map_or((display, (0, 0)), |meta| (meta.size.unwrap_or(display), meta.origin));
-                let tx = ox + lx * i64::from(region.width) / i64::from(display.width);
-                let ty = oy + ly * i64::from(region.height) / i64::from(display.height);
+        let frozen = self.onmouse_frozen(layer, &texture, &mut fill);
+        let (tx, ty) = match frozen.map(crate::FrozenSurface::size) {
+            Some(size) if size.width > 0 && size.height > 0 => {
+                let tx = lx * i64::from(size.width) / i64::from(display.width);
+                let ty = ly * i64::from(size.height) / i64::from(display.height);
                 (tx, ty)
             }
-            _ => match get_texture_size() {
-                Some(size) if size.width > 0 && size.height > 0 => {
-                    let tx = lx * i64::from(size.width) / i64::from(display.width);
-                    let ty = ly * i64::from(size.height) / i64::from(display.height);
-                    (tx, ty)
-                }
-                _ => (lx, ly),
-            },
+            _ => (lx, ly),
         };
         let sampled = match frozen {
             Some(surface) => surface.pixel(tx, ty),
@@ -224,6 +155,36 @@ impl GfxState {
         Ok(pixel_value(flag, px))
     }
 
+    fn onmouse_frozen<'a>(
+        &'a self,
+        layer: &Layer,
+        texture: &TextureRef,
+        fill: &'a mut Option<crate::FrozenSurface>,
+    ) -> Option<&'a crate::FrozenSurface> {
+        match texture {
+            TextureRef::Snapshot(id) => self.frozen_surface(*id),
+            TextureRef::Asset(key) => {
+                *fill = self
+                    .resident_assets
+                    .freeze(key)
+                    .map(crate::FrozenSurface::Asset)
+                    .or_else(|| {
+                        if !self.resident_assets.is_missing(key) {
+                            return None;
+                        }
+                        crate::FrozenFill::new(SizeU32 { width: 1, height: 1 }, [128, 128, 128, 0])
+                            .map(crate::FrozenSurface::Fill)
+                    });
+                fill.as_ref()
+            }
+            TextureRef::SolidBlack1x1 if layer.fill.is_some() => {
+                *fill = self.layer_surface(&layer.id);
+                fill.as_ref()
+            }
+            _ => None,
+        }
+    }
+
     pub fn query_layer_size(&self, layer: &Layer, width: bool) -> Result<i64, Diag> {
         if let Some(s) = layer.group_size() {
             return Ok(i64::from(if width { s.width } else { s.height }));
@@ -235,19 +196,7 @@ impl GfxState {
         if let Some(id) = layer.display_rect {
             return match self.snapshot_display_size(id) {
                 Some(size) => Ok(i64::from(if width { size.width } else { size.height })),
-                None => {
-                    if let Some(file) = self.snapshot_meta.get(&id).and_then(|meta| meta.file.as_ref()) {
-                        Err(error::unimplemented(
-                            error::code::INFO_ASSET_SIZE,
-                            format!(
-                                "source asset size of the COPY target snapshot not yet injected: {}",
-                                String::from_utf8_lossy(file)
-                            ),
-                        ))
-                    } else {
-                        Ok(0)
-                    }
-                }
+                None => Ok(0),
             };
         }
         if let Some(s) = layer.image_size() {

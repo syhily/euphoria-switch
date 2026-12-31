@@ -101,9 +101,6 @@ impl GfxState {
 
     pub(crate) fn reset_movie_surface(&mut self, path: &LayerId) {
         self.surfaces.borrow_mut().reset(path);
-        self.prune_copy_log(|c| c.dest == *path);
-        self.image_log
-            .retain(|i| i.source != *path && i.target.as_ref() != Some(path));
         self.clear_layer_texts(path);
         self.invalidate_frame();
     }

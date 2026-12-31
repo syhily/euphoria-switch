@@ -9,15 +9,13 @@ use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::frame::PlanReads;
-use crate::wgpu::frame::copy::crop_texture;
+use crate::wgpu::frame::content::crop_texture;
 use crate::wgpu::frame::passes::FramePlan;
 use crate::wgpu::frame::passes::PaintCmd;
 use crate::wgpu::frame::passes::PlannedPass;
 use crate::wgpu::frame::passes::PlannedTarget;
 use crate::wgpu::frame::passes::QuadRectU32;
 use crate::wgpu::frame::passes::SurfaceWrites;
-use crate::wgpu::frame::passes::live_snapshots;
 use crate::wgpu::frame::passes::push_quad;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::RenderKey;
@@ -43,7 +41,6 @@ struct FrozenPreparer<'a, 'w> {
 pub(in crate::wgpu) fn prepare_frozen(
     resources: &mut GpuResources,
     frame: &CompositorFrame,
-    reads: &PlanReads,
     exact_compute: bool,
     prepared: &mut Vec<(CopyId, Rc<TexRef>)>,
 ) -> Result<FramePlan, Diag> {
@@ -54,16 +51,30 @@ pub(in crate::wgpu) fn prepare_frozen(
         targets,
         surfaces,
     } = resources;
-    let materialized = targets.materialized_ids();
-    let mut live = live_snapshots(frame, &materialized);
-    for (&id, surface) in &frame.frozen_pixels {
-        if targets.defer_enabled()
-            && !reads.snapshots.contains(&id)
-            && matches!(surface, yu_gfx::FrozenSurface::Asset(_))
-        {
-            live.remove(&id);
-        } else {
-            live.insert(id);
+    let mut live: BTreeSet<CopyId> = frame
+        .layers
+        .iter()
+        .filter_map(|layer| match &layer.texture {
+            yu_gfx::TextureRef::Snapshot(id) => Some(*id),
+            _ => None,
+        })
+        .collect();
+    for op in frame.passes.iter().flat_map(|pass| pass.ops.iter()) {
+        let textures: Vec<&yu_gfx::TextureRef> = match op {
+            yu_gfx::Op::Layer(layer) => vec![&layer.texture],
+            yu_gfx::Op::Group(group) => vec![&group.layer.texture],
+            yu_gfx::Op::Transition(transition) => {
+                let mut sources = vec![&transition.from];
+                sources.extend(transition.to.iter());
+                sources.extend(transition.to_base.iter());
+                sources
+            }
+            yu_gfx::Op::Mask(mask) => vec![&mask.layer.texture],
+        };
+        for texture in textures {
+            if let yu_gfx::TextureRef::Snapshot(id) = texture {
+                live.insert(*id);
+            }
         }
     }
     targets.prune_snapshots(&live, pipelines);
@@ -74,7 +85,6 @@ pub(in crate::wgpu) fn prepare_frozen(
         let mut writes = SurfaceWrites {
             passes: &mut plan.passes,
             vertices: &mut plan.vertices,
-            aux: &mut plan.aux_bind_groups,
             views: &mut plan.views,
             textures: &mut plan.textures,
             keepalive: &mut keepalive,
@@ -103,9 +113,10 @@ impl FrozenPreparer<'_, '_> {
         prepared: &mut Vec<(CopyId, Rc<TexRef>)>,
     ) -> Result<(), Diag> {
         for (&id, surface) in &frame.frozen_pixels {
-            if !live.contains(&id) || self.targets.has_snapshot(id) {
+            if !live.contains(&id) || self.targets.snapshot_is(id, surface) {
                 continue;
             }
+            self.targets.bind_snapshot_source(id, surface);
             match surface {
                 yu_gfx::FrozenSurface::Asset(asset) => {
                     if let Some(tex) = self.prepare_asset(id, asset)? {
@@ -171,7 +182,6 @@ impl FrozenPreparer<'_, '_> {
     ) -> Result<Rc<TexRef>, Diag> {
         let key = (source.id, origin.0, origin.1, size.0, size.1);
         if let Some(tex) = self.crops.get(&key) {
-            self.surfaces.stats_mut().snapshot_deduped += 1;
             return Ok(Rc::clone(tex));
         }
         let tex = crop_texture(self.ctx, self.surfaces, self.writes, source, out_wh, origin, size)?;
@@ -241,6 +251,7 @@ impl FrozenPreparer<'_, '_> {
             return Ok(Some(cached));
         }
         let Some(spec) = asset.unmaterialized_composite_plan() else {
+            eprintln!("DBG deferred asset has no gpu plan (depth={})", 0);
             return Ok(None);
         };
         let key = asset.storage_identity();

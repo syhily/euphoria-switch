@@ -12,10 +12,12 @@ use crate::core::TextComposer;
 use crate::core::Texture;
 use crate::core::TextureStore;
 use crate::core::text::LayerComposeInput;
+use crate::core::text::text_images_for_draws;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::frame::TextUploads;
-use crate::wgpu::frame::image::finish_content;
-use crate::wgpu::frame::image::resolve_source;
+use crate::wgpu::frame::content::SourceContext;
+use crate::wgpu::frame::content::finish_content;
+use crate::wgpu::frame::content::resolve_source;
 use crate::wgpu::frame::passes::Accum;
 use crate::wgpu::frame::passes::merge_text_stats;
 use crate::wgpu::frame::passes::note_text_diag;
@@ -23,7 +25,6 @@ use crate::wgpu::frame::text::AssetBaseCaches;
 use crate::wgpu::frame::text::asset_identity_base;
 use crate::wgpu::frame::text::content_cpu;
 use crate::wgpu::frame::text::layer_gpu::try_gpu_text_layer;
-use crate::wgpu::frame::text::signature::text_images_for_draws;
 use crate::wgpu::frame::text::signature::text_signature;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::Contents;
@@ -95,20 +96,16 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         Some(content) => content,
         None => {
             match resolve_source(
-                &mut crate::wgpu::frame::image::SourceContext {
+                &mut SourceContext {
                     ctx,
-                    frame,
                     layers,
                     textures: &mut *textures,
                     gpu: &mut *gpu,
                     targets,
-                    surfaces: &*surfaces,
-                    contents: &*contents,
                     bases: &mut *bases,
                 },
                 &id,
                 None,
-                u64::MAX,
                 code::COPY_SOURCE_GONE,
             ) {
                 Ok(content) => content,
@@ -142,7 +139,7 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         }
         return;
     }
-    let base_key = surfaces.raw_identity(&id).unwrap_or(raw.hash);
+    let base_key = raw.hash;
     let has_image_glyph = draws.iter().any(|draw| draw.image.is_some());
     let Some(()) = try_gpu_text_layer(crate::wgpu::frame::text::layer_gpu::GpuTextLayerInput {
         acc,

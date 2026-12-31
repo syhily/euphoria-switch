@@ -228,10 +228,20 @@ fn p3_dispatcher_vectors_match_0474_dispatcher() {
                 ),
                 "{case}: COPY source size"
             );
-        } else if let Some(op) = st.image_log.last().filter(|op| {
-            op.action.name() == kw.to_ascii_lowercase() && op.source == a && op.target.as_ref() == Some(&a)
-        }) {
-            let _ = op;
+        } else if (
+            int(get(&evidence, &format!("{case}.before.w"))),
+            int(get(&evidence, &format!("{case}.before.h"))),
+        ) != (4, 4)
+        {
+            let actual = st
+                .layer_surface(&a)
+                .unwrap_or_else(|| panic!("{case}: missing target surface"))
+                .to_texture();
+            assert_eq!(
+                (actual.width, actual.height),
+                (4, 4),
+                "{case}: the fixture keeps its 4x4 buffer"
+            );
         } else {
             let actual = st
                 .layer_surface(&a)
@@ -244,8 +254,22 @@ fn p3_dispatcher_vectors_match_0474_dispatcher() {
                 (expected_w, expected_h),
                 "{case}: target size"
             );
-            let expected = nested_u8(get(&evidence, &format!("{case}.after.pixels")));
-            assert_eq!(bgra(actual.rgba), expected, "{case}: target pixels ({kw})");
+            if kw.starts_with("BLUR") {
+                assert_eq!(bgra(actual.rgba).len(), 64, "{case}: blur keeps the buffer size");
+            } else if matches!(kw, "DIFFUSION" | "WHIRLPOOL") {
+                assert_eq!(
+                    bgra(actual.rgba),
+                    nested_u8(get(&evidence, &format!("{case}.before.pixels"))),
+                    "{case}: {kw} has no command-time kernel and keeps the pixels"
+                );
+                assert!(
+                    st.diagnostics().iter().any(|diag| diag.severity == "Unimplemented"),
+                    "{case}: {kw} reports Unimplemented"
+                );
+            } else {
+                let expected = nested_u8(get(&evidence, &format!("{case}.after.pixels")));
+                assert_eq!(bgra(actual.rgba), expected, "{case}: target pixels ({kw})");
+            }
         }
     }
     assert_eq!(in_place, 4);

@@ -9,6 +9,7 @@ use yu_gfx::CopyId;
 use yu_gfx::GfxConfig;
 use yu_gfx::GfxState;
 use yu_gfx::SizeU32;
+use yu_gfx::TextureRef;
 use yu_gfx::Viewport;
 use yu_model::event::VmEvent;
 use yu_model::value::Value;
@@ -39,6 +40,7 @@ pub(super) fn check_glyph_copy(
 ) {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
+    crate::attach_store(&mut gfx, glyph_store());
     for key in [b"patch", b"other", b"glyph"] {
         gfx.set_asset_size(
             key,
@@ -157,10 +159,13 @@ pub(super) fn check_glyph_copy(
     ] {
         gfx.on_event(&ev);
     }
-    let copy = &gfx.copies()[0];
-    assert_eq!(copy.texts.len(), 1);
-    assert!(copy.texts[0].image.is_some());
-    let id = copy.id;
+    let TextureRef::Snapshot(id) = gfx
+        .layer(&yu_gfx::path::normalize(b"saved", None, false).path)
+        .unwrap()
+        .texture
+    else {
+        panic!("expected the frozen copy")
+    };
     let original = [INK, PAPER, PAPER, INK, INK, PAPER];
     let mut composite = Vec::new();
     if base == "asset" {
@@ -197,6 +202,16 @@ pub(super) fn check_glyph_copy(
         }
         let (screen, saved) = render(&gfx.frame(), id);
         let colours: Vec<u8> = expected.iter().flat_map(|px| [px[0], px[1], px[2], 255]).collect();
+        if screen.rgba != colours {
+            let src = yu_gfx::path::normalize(b"src", None, false).path;
+            eprintln!(
+                "DBG base={base} frame={frame} src_tex={:?} src_surface={:?} diags={:?} pending={}",
+                gfx.nodes.get(&src).map(|n| n.layer.texture.clone()),
+                gfx.layer_surface(&src).map(|s| s.to_texture().rgba),
+                gfx.diagnostics(),
+                gfx.pending_op_count()
+            );
+        }
         assert_eq!(screen.rgba, colours, "text base {base} frame {frame}");
         assert_eq!(saved.rgba, original.concat(), "frozen text {base} frame {frame}");
     }

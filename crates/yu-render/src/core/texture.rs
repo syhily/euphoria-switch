@@ -21,8 +21,6 @@ use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::Severity;
 #[cfg(feature = "backend-wgpu")]
-use yu_gfx::ImageTargetBase;
-#[cfg(feature = "backend-wgpu")]
 use yu_gfx::TextureRef;
 pub use yu_gfx::surface::Texture;
 use yu_vfs::LookupKey;
@@ -133,16 +131,6 @@ fn live_asset_keys(frame: &yu_gfx::CompositorFrame) -> FxHashSet<&[u8]> {
                     }
                 }
                 Op::Mask(mask) => add_texture(&mut out, &mask.layer.texture),
-                Op::Copy(copy) => {
-                    if let Some(texture) = &copy.source_texture {
-                        add_texture(&mut out, texture);
-                    }
-                }
-                Op::Image(image) => {
-                    if let Some(texture) = &image.source_texture {
-                        add_texture(&mut out, texture);
-                    }
-                }
             }
         }
     }
@@ -192,98 +180,4 @@ fn movie_cache_key(asset: &[u8], frame: u32) -> Vec<u8> {
     key.push(0);
     key.extend_from_slice(&frame.to_le_bytes());
     key
-}
-#[must_use]
-#[cfg(feature = "backend-wgpu")]
-pub fn trim_bounds_of(tex: &Texture, mask: i64) -> Option<(u32, u32, u32, u32)> {
-    let (w, h) = (tex.width, tex.height);
-    if w == 0 || h == 0 {
-        return None;
-    }
-    let row_clear = |y: u32| -> bool {
-        let row = (y as usize) * (w as usize) * 4;
-        (0..w as usize).all(|x| tex.rgba[row + x * 4 + 3] == 0)
-    };
-    let col_clear =
-        |x: u32| -> bool { (0..h as usize).all(|y| tex.rgba[(y * (w as usize) + x as usize) * 4 + 3] == 0) };
-    let (mut top, mut bottom, mut left, mut right) = (0u32, 0u32, 0u32, 0u32);
-    if mask & 8 != 0 {
-        while top < h && row_clear(top) {
-            top += 1;
-        }
-    }
-    if mask & 4 != 0 {
-        while bottom < h - top && row_clear(h - 1 - bottom) {
-            bottom += 1;
-        }
-    }
-    if mask & 2 != 0 {
-        while left < w && col_clear(left) {
-            left += 1;
-        }
-    }
-    if mask & 1 != 0 {
-        while right < w - left && col_clear(w - 1 - right) {
-            right += 1;
-        }
-    }
-    let new_w = w.saturating_sub(left + right);
-    let new_h = h.saturating_sub(top + bottom);
-    if new_w == 0 || new_h == 0 {
-        return None;
-    }
-    Some((left, top, left + new_w - 1, top + new_h - 1))
-}
-#[cfg(feature = "backend-wgpu")]
-pub(crate) type BaseTextureSpec<'a> = (&'a TextureRef, Option<[u8; 4]>, Option<(u32, u32)>);
-#[cfg(feature = "backend-wgpu")]
-pub(crate) fn select_base_texture<'a>(
-    layer: Option<&'a yu_gfx::Layer>,
-    fallback: Option<&'a TextureRef>,
-    recorded: Option<&'a ImageTargetBase>,
-    solid_size: Option<(u32, u32)>,
-) -> Result<BaseTextureSpec<'a>, Diag> {
-    use crate::core::report::code_diag;
-
-    let recorded_texture = if layer.is_none() {
-        recorded.map(|base| &base.texture)
-    } else {
-        None
-    };
-    let live = layer
-        .map(|layer| &layer.texture)
-        .filter(|texture| !matches!(texture, TextureRef::None));
-    let texture = if let Some(recorded_texture) = recorded_texture {
-        recorded_texture
-    } else {
-        match (live, fallback) {
-            (Some(live), Some(fallback)) if *live != *fallback => fallback,
-            (Some(live), _) => live,
-            (None, Some(fallback)) => fallback,
-            (None, None) => {
-                return Err(if layer.is_some() {
-                    code_diag("gfx.imageop.texture.none")
-                } else {
-                    code_diag("gfx.imageop.target.unsupported")
-                });
-            }
-        }
-    };
-    let fill = if layer.is_some() {
-        layer.and_then(|layer| layer.fill)
-    } else {
-        recorded.and_then(|base| base.fill)
-    };
-    let explicit_size = solid_size.or_else(|| {
-        if layer.is_some() {
-            layer
-                .and_then(|layer| layer.image_size())
-                .map(|size| (size.width, size.height))
-        } else {
-            recorded
-                .and_then(|base| base.size)
-                .map(|size| (size.width, size.height))
-        }
-    });
-    Ok((texture, fill, explicit_size))
 }

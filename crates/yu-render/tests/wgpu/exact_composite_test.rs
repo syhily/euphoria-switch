@@ -419,7 +419,6 @@ fn wgpu_exact_compositor_matches_soft_on_overlapping_multi_pass_sequences() {
         let mut soft = SoftRenderer::new(make_store());
         let ctx = crate::support::test_gpu_context().expect("gpu adapter");
         let mut wgpu_r = yu_render::wgpu::WgpuRenderer::new_with_context(make_store(), ctx).unwrap();
-        wgpu_r.set_defer_snapshots(false);
         let mut frame = CompositorFrame::new(frame_no, Viewport::new(w, h));
         frame.clear = Clear::explicit([0, 0, 0, 255]);
         frame.filter.min = yu_gfx::FilterMode::Point;

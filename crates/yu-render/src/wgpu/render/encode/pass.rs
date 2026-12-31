@@ -210,7 +210,6 @@ impl WgpuRenderer {
                 pipelines,
                 vertex_buffer,
                 target_view,
-                plan,
                 pass,
                 index,
                 next_load,
@@ -224,7 +223,6 @@ pub(in crate::wgpu) struct QuadDrawRun<'a> {
     pub pipelines: &'a crate::wgpu::pipelines::PipelineCache,
     pub vertex_buffer: Option<&'a wgpu::Buffer>,
     pub target_view: &'a wgpu::TextureView,
-    pub plan: &'a passes::FramePlan,
     pub pass: &'a passes::PlannedPass,
     pub index: usize,
     pub next_load: wgpu::LoadOp<wgpu::Color>,
@@ -238,7 +236,6 @@ pub(in crate::wgpu) fn encode_quad_draw_run(
         pipelines,
         vertex_buffer,
         target_view,
-        plan,
         pass,
         index,
         next_load,
@@ -282,7 +279,6 @@ pub(in crate::wgpu) fn encode_quad_draw_run(
                 over: *over,
                 mask: true,
             },
-            passes::DrawKind::Aux { program, .. } => RenderKey::Program(*program),
         };
         let pipeline = pipelines.render(key).ok_or_else(|| {
             Diag::fatal(device::code::PIPELINE, yu_diag::Boundary::Platform).with_detail(format!(
@@ -306,27 +302,13 @@ pub(in crate::wgpu) fn encode_quad_draw_run(
             });
             current_constant = Some(draw.alpha);
         }
-        let bind = match &draw.kind {
-            passes::DrawKind::Aux { bind_index, .. } => &plan.aux_bind_groups[*bind_index as usize],
-            passes::DrawKind::Quad
-            | passes::DrawKind::GroupQuad
-            | passes::DrawKind::Glyph { .. }
-            | passes::DrawKind::GlyphMask { .. } => {
-                pipelines.bind_group(draw.texture_id, draw.filter).ok_or_else(|| {
-                    Diag::fatal(device::code::BIND_GROUP, yu_diag::Boundary::Platform).with_detail(format!(
-                        "missing the bind group for texture {} / {:?}",
-                        draw.texture_id, draw.filter
-                    ))
-                })?
-            }
-        };
-        let bind_key = match &draw.kind {
-            passes::DrawKind::Aux { bind_index, .. } => (u64::MAX / 2 - u64::from(*bind_index), draw.filter),
-            passes::DrawKind::Quad
-            | passes::DrawKind::GroupQuad
-            | passes::DrawKind::Glyph { .. }
-            | passes::DrawKind::GlyphMask { .. } => (draw.texture_id, draw.filter),
-        };
+        let bind = pipelines.bind_group(draw.texture_id, draw.filter).ok_or_else(|| {
+            Diag::fatal(device::code::BIND_GROUP, yu_diag::Boundary::Platform).with_detail(format!(
+                "missing the bind group for texture {} / {:?}",
+                draw.texture_id, draw.filter
+            ))
+        })?;
+        let bind_key = (draw.texture_id, draw.filter);
         if current_bind != Some(bind_key) {
             render_pass.set_bind_group(0, bind, &[]);
             current_bind = Some(bind_key);
@@ -341,11 +323,7 @@ pub(in crate::wgpu) fn encode_quad_draw_run(
             render_pass.set_bind_group(1, tint_bind, &[]);
             current_tint = Some(*tint);
         }
-        if matches!(draw.kind, passes::DrawKind::Aux { .. }) {
-            render_pass.draw(0..3, 0..1);
-            draw_calls += 1;
-            index += 1;
-        } else if matches!(
+        if matches!(
             draw.kind,
             passes::DrawKind::Quad
                 | passes::DrawKind::GroupQuad

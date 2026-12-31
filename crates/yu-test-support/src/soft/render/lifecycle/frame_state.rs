@@ -13,7 +13,6 @@ use yu_render::core::test_support::SkipInput;
 
 use crate::soft::render::op_kind;
 use crate::soft::render::op_target;
-use crate::soft::render::texture_target_bytes;
 use crate::soft::text::TextComposer;
 use crate::soft::texture::Texture;
 
@@ -25,7 +24,6 @@ pub(crate) struct RenderState<'a> {
     pub(crate) text_override_ids: BTreeSet<LayerId>,
     pub(crate) text_composed: BTreeSet<LayerId>,
     pub(crate) skipped: BTreeMap<(&'static str, String, String, String), u32>,
-    pub(crate) failed_targets: BTreeSet<Vec<u8>>,
     pub(crate) report: RenderReport,
     pub(crate) text: &'a mut TextComposer,
     pub(crate) override_hash_memo: &'a mut std::collections::HashMap<usize, (std::rc::Weak<Texture>, u64)>,
@@ -47,7 +45,6 @@ impl<'a> RenderState<'a> {
             text_override_ids: BTreeSet::new(),
             text_composed: BTreeSet::new(),
             skipped: BTreeMap::new(),
-            failed_targets: BTreeSet::new(),
             text,
             override_hash_memo,
             report: RenderReport {
@@ -64,7 +61,6 @@ impl<'a> RenderState<'a> {
                 ops_drawn: 0,
                 skipped_ops_total: 0,
                 skipped: Vec::new(),
-                failed_targets: Vec::new(),
                 missing_assets: Vec::new(),
                 skipped_text: frame.text.iter().filter(|t| t.flags.is_none()).count(),
                 text_draws: 0,
@@ -98,9 +94,6 @@ impl<'a> RenderState<'a> {
 
     pub(crate) fn skip_op(&mut self, op: &Op, reason: impl SkipInput) {
         self.report.skipped_ops_total += 1;
-        if let Some(target) = texture_target_bytes(op) {
-            self.failed_targets.insert(target.to_vec());
-        }
         let yu_render::core::test_support::SkipParts { code, detail, diag } = reason.into_skip_parts();
         if let Some(diag) = diag {
             self.report.diags.push(diag);
@@ -121,7 +114,6 @@ impl<'a> RenderState<'a> {
                 count,
             })
             .collect();
-        self.report.failed_targets = self.failed_targets.into_iter().collect();
         self.report
     }
 }

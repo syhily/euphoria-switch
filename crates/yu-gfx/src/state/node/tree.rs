@@ -19,11 +19,12 @@ impl GfxState {
     }
 
     pub(crate) fn is_main_group(&self, id: &LayerId) -> bool {
-        self.windows
+        let main = self
+            .windows
             .get(&0)
             .and_then(|w| w.layer_set.as_ref())
-            .unwrap_or(&self.config.main_layer_set)
-            == id
+            .unwrap_or(&self.config.main_layer_set);
+        main == id || main.as_bytes().iter().eq(id.as_bytes().iter().filter(|b| **b != b'/'))
     }
 
     pub(crate) fn is_window_root(&self, id: &LayerId) -> bool {
@@ -126,24 +127,10 @@ impl GfxState {
         self.insert_node(path, layer);
     }
 
-    pub(crate) fn resize_layer_record(&mut self, dest: &LayerId, new_w: i64, new_h: i64) {
-        if let Some(node) = self.nodes.get_mut(dest) {
-            let layer = Rc::make_mut(&mut node.layer);
-            layer.kind = LayerKind::Image {
-                size: Some(SizeU32 {
-                    width: new_w as u32,
-                    height: new_h as u32,
-                }),
-            };
-            layer.display_rect = None;
-            self.invalidate_order(dest);
-        }
-    }
-
     pub(crate) fn insert_node(&mut self, path: &LayerId, layer: Layer) {
-        self.pending_removed.remove(path);
         let parent = path::parent(path).filter(|p| !path::is_root(p));
         *self.frame_order.get_mut() = None;
+        self.surfaces.borrow_mut().drop_slot(path);
         self.nodes.insert(
             path.clone(),
             Node {
@@ -194,14 +181,11 @@ impl GfxState {
     }
 
     pub(crate) fn flush_pending_removals(&mut self) {
-        if self.pending_removed.is_empty() {
+        if self.recently_removed.is_empty() {
             return;
         }
-        let removed = std::mem::take(&mut self.pending_removed);
-        self.drop_ops_for(&removed);
+        let removed = std::mem::take(&mut self.recently_removed);
         self.glyph_chains.retain(|id, _| !removed.contains(id));
-
-        self.layer_tail.retain(|id, _| !removed.contains(id));
         for id in &removed {
             self.forget_pixels(id);
         }

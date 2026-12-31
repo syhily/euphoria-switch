@@ -112,7 +112,6 @@ fn cgact_command_vectors_match_0474_handler() {
         ],
     );
     assert_eq!(lookups("clamp_without_operation.lookups"), vec!["A"]);
-    assert!(state.image_log.is_empty());
     assert!(
         state.diagnostics().iter().all(|d| d.severity != "Unimplemented"),
         "a no-op, not an unsupported command: {:?}",
@@ -158,11 +157,6 @@ fn cgact_command_vectors_match_0474_handler() {
         ],
     );
     assert_eq!(lookups("size_is_terminal.lookups"), vec!["A"]);
-    assert!(
-        state.image_log.is_empty(),
-        "no deferred operation: {:?}",
-        state.image_log.iter().map(|op| op.action.name()).collect::<Vec<_>>()
-    );
     assert_eq!(
         state.nodes[&a].layer.image_size(),
         Some(SizeU32 { width: 4, height: 4 }),
@@ -180,8 +174,6 @@ fn cgact_command_vectors_match_0474_handler() {
             ("RECTPAINT3", Value::Int(1)),
         ],
     );
-    let ops: Vec<&str> = state.image_log.iter().map(|op| op.action.name()).collect();
-    assert_eq!(ops, vec!["meido"], "only the MEIDO dispatcher");
     assert_eq!(
         state.nodes[&a].layer.image_size(),
         Some(SizeU32 { width: 2, height: 2 })

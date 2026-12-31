@@ -66,15 +66,13 @@ impl GfxState {
                 self.last_diag_key = None;
                 self.diags_rev = self.diags_rev.wrapping_add(1);
 
-                self.last_screen_capture = None;
                 self.surfaces.borrow_mut().begin_tick();
-                self.retry_deferred_image_ops();
+                self.retry_deferred_ops();
             }
             VmEvent::FrameEnd { frame } => {
                 self.frame = *frame;
                 self.flush_pending_ea();
                 self.flush_pending_removals();
-                self.retire_orphan_copies();
                 self.retire_frozen_pixels();
                 self.retire_surface_versions();
                 self.surfaces.borrow_mut().end_tick();

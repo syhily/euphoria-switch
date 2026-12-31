@@ -44,7 +44,6 @@ fn main() {
         prefetch: true,
         prefetch_mb: 192,
         asset_cache_mb: 384,
-        snapshot_defer: std::env::var_os("SNAPSHOT_DEFER").is_some(),
 
         ..yu_render::core::RenderTuning::default()
     };
@@ -94,11 +93,10 @@ fn main() {
     );
     if let Some(render) = engine.render_report() {
         println!(
-            "render: ops_total={} drawn={} skipped={} failed_targets={} missing_assets={} text_draws={} text_glyphs={} text_missing={}",
+            "render: ops_total={} drawn={} skipped={} missing_assets={} text_draws={} text_glyphs={} text_missing={}",
             render.ops_total,
             render.ops_drawn,
             render.skipped_ops_total,
-            render.failed_targets.len(),
             render.missing_assets.len(),
             render.text_draws,
             render.text_glyphs,
@@ -109,9 +107,6 @@ fn main() {
                 "  skipped kind={} reason={} target={} count={}",
                 skipped.kind, skipped.reason, skipped.target, skipped.count
             );
-        }
-        for target in &render.failed_targets {
-            println!("  failed target {:?}", String::from_utf8_lossy(target));
         }
         for issue in &render.missing_assets {
             println!("  missing asset {:?}", issue);

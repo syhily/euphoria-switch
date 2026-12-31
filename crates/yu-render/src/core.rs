@@ -46,11 +46,3 @@ pub use texture::SOLID_EMPTY;
 pub use texture::Texture;
 pub use texture::TextureStore;
 pub use tuning::RenderTuning;
-
-pub trait SnapshotSource {
-    fn read(&mut self, id: yu_gfx::CopyId) -> Option<Surface>;
-
-    fn read_screen(&mut self) -> Option<Surface> {
-        None
-    }
-}

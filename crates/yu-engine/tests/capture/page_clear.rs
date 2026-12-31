@@ -57,7 +57,7 @@ pub(super) fn capture_blank_canvas_matches_transparent_origin_and_black_padding(
             pixels[..4].copy_from_slice(&[128, 128, 128, 0]);
             pixels
         };
-        let image = capture.capture(&gfx, b"blank").unwrap().unwrap();
+        let image = capture.capture(&mut gfx, b"blank").unwrap().unwrap();
         assert_eq!((image.width, image.height), (w as u32, h as u32));
         assert_eq!(image.rgba, expected(255));
 
@@ -72,11 +72,11 @@ pub(super) fn capture_blank_canvas_matches_transparent_origin_and_black_padding(
                 ],
             )),
         );
-        let image = capture.capture(&gfx, b"blank").unwrap().unwrap();
+        let image = capture.capture(&mut gfx, b"blank").unwrap().unwrap();
         let mut painted = expected(200);
         painted[3] = 200;
         assert_eq!(image.rgba, painted);
-        let query = |x, y| {
+        let mut query = |x, y| {
             gfx.query_info_with(
                 "CGINFO",
                 &[
@@ -145,7 +145,7 @@ pub(super) fn page_clear_scenario() -> (GfxState, CopyId) {
     gfx.apply_text_frame(&page_text_frame(0, Vec::new()));
     let mut capture = GfxCapture::new(glyph_store());
     assert_eq!(
-        capture.capture(&gfx, b"page").unwrap().unwrap().rgba,
+        capture.capture(&mut gfx, b"page").unwrap().unwrap().rgba,
         PAPER.repeat(6),
         "selecting TEXT must not clear the existing image"
     );
@@ -198,14 +198,13 @@ pub(super) fn page_clear_scenario() -> (GfxState, CopyId) {
 
 #[test]
 pub(super) fn page_clear_zeroes_image_text_and_same_tick_save() {
-    let (gfx, id) = page_clear_scenario();
+    let (mut gfx, id) = page_clear_scenario();
     let expected = [0; 4].repeat(6);
     let mut capture = GfxCapture::new(glyph_store());
-    assert_eq!(capture.capture(&gfx, b"page").unwrap().unwrap().rgba, expected);
-    assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
+    assert_eq!(capture.capture(&mut gfx, b"page").unwrap().unwrap().rgba, expected);
+    assert_eq!(capture.capture(&mut gfx, b"saved").unwrap().unwrap().rgba, expected);
     let frame = gfx.frame();
     assert!(frame.text_draws.is_empty() && frame.text_layout.is_none());
-    assert!(gfx.images().is_empty() && gfx.copies().is_empty());
     let mut renderer = SoftRenderer::new(glyph_store());
     renderer.render_frame(&frame);
     assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);

@@ -12,17 +12,14 @@ use yu_gfx::Op;
 use yu_gfx::OpStatus;
 use yu_gfx::PassTarget;
 use yu_gfx::TextureRef;
-use yu_render::core::ImageCacheKey;
 use yu_render::core::RenderReport;
 use yu_render::core::Surface;
 
 use crate::soft::render::RenderOutput;
 use crate::soft::render::Snapshot;
 use crate::soft::render::Snapshots;
-use crate::soft::render::copy::apply_copy_op;
 use crate::soft::render::draw::draw_op;
 use crate::soft::render::group_surface_size;
-use crate::soft::render::image_op::apply_image_op;
 use crate::soft::render::lifecycle::frame_state::RenderState;
 use crate::soft::render::lifecycle::prune_snapshots;
 use crate::soft::text::TextComposer;
@@ -39,7 +36,6 @@ struct PrefixCheckpoint {
     text_override_ids: BTreeSet<LayerId>,
     text_composed: BTreeSet<LayerId>,
     skipped: BTreeMap<(&'static str, String, String, String), u32>,
-    failed_targets: BTreeSet<Vec<u8>>,
     report: RenderReport,
     diffusion_seed: u32,
 }
@@ -52,6 +48,7 @@ struct ScreenCache {
     color_space: yu_gfx::ColorSpace,
     non_screen_passes: Vec<PassSnapshot>,
     screen_ops: Vec<Op>,
+    frozen_pixels: std::collections::BTreeMap<yu_gfx::CopyId, yu_gfx::FrozenSurface>,
     checkpoint: Option<PrefixCheckpoint>,
     final_surface: Option<Arc<Surface>>,
     final_report: Option<RenderReport>,
@@ -69,7 +66,6 @@ pub struct SoftRenderer {
     pub(crate) textures: TextureStore,
     pub(crate) snapshots: Snapshots,
     pub(crate) last_screen: Option<Arc<Surface>>,
-    pub(crate) image_cache: BTreeMap<ImageCacheKey, Rc<Texture>>,
     pub(crate) text: TextComposer,
     pub(crate) diffusion_seed: u32,
     pub(crate) override_hash_memo: std::collections::HashMap<usize, (std::rc::Weak<Texture>, u64)>,
@@ -86,7 +82,6 @@ impl SoftRenderer {
             textures,
             snapshots: BTreeMap::new(),
             last_screen: None,
-            image_cache: BTreeMap::new(),
             text: TextComposer::with_tuning(tuning),
             diffusion_seed: 1,
             override_hash_memo: std::collections::HashMap::new(),
@@ -132,7 +127,6 @@ impl SoftRenderer {
     pub fn reset(&mut self) {
         self.snapshots.clear();
         self.last_screen = None;
-        self.image_cache.clear();
         self.screen_cache = None;
 
         self.text.clear_text_caches();
@@ -169,7 +163,9 @@ impl SoftRenderer {
         yu_render::core::test_support::begin_frame_for(&mut self.textures, frame);
         prune_snapshots(&mut self.snapshots, frame);
         for (&id, pixels) in &frame.frozen_pixels {
-            self.snapshots.entry(id).or_insert_with(|| Snapshot::frozen(pixels));
+            if !self.snapshots.get(&id).is_some_and(|snapshot| snapshot.matches(pixels)) {
+                self.snapshots.insert(id, Snapshot::frozen(pixels));
+            }
         }
 
         let screen_cacheable = frame_cacheable(frame);
@@ -260,7 +256,6 @@ impl SoftRenderer {
                     st.text_override_ids.clone_from(&cp.text_override_ids);
                     st.text_composed.clone_from(&cp.text_composed);
                     st.skipped.clone_from(&cp.skipped);
-                    st.failed_targets.clone_from(&cp.failed_targets);
                     st.report = cp.report.clone();
                     *st.diffusion_seed = cp.diffusion_seed;
                     (cp.surface.clone(), cp.prefix_len)
@@ -292,48 +287,6 @@ impl SoftRenderer {
 
             st.report.passes += 1;
             match &pass.target {
-                PassTarget::Texture(target) => {
-                    for op in &pass.ops {
-                        st.report.ops_total += 1;
-                        match op {
-                            Op::Image(image) if op.status() == OpStatus::Executable => {
-                                match apply_image_op(
-                                    &mut self.textures,
-                                    &self.snapshots,
-                                    frame,
-                                    target,
-                                    image,
-                                    &mut st,
-                                    &mut self.image_cache,
-                                ) {
-                                    Ok(()) => st.report.ops_drawn += 1,
-                                    Err(reason) => st.skip_op(op, reason),
-                                }
-                            }
-                            Op::Copy(copy) if op.status() == OpStatus::Executable => {
-                                match apply_copy_op(
-                                    &mut self.textures,
-                                    &mut self.snapshots,
-                                    frame,
-                                    target,
-                                    copy,
-                                    &mut st,
-                                    self.last_screen.as_deref(),
-                                ) {
-                                    Ok(()) => st.report.ops_drawn += 1,
-                                    Err(reason) => st.skip_op(op, reason),
-                                }
-                            }
-                            _ => {
-                                let reason = match op.status() {
-                                    OpStatus::Unimplemented(why) => why.to_string(),
-                                    OpStatus::Executable => "texture_pass.not_executed".to_string(),
-                                };
-                                st.skip_op(op, reason);
-                            }
-                        }
-                    }
-                }
                 PassTarget::Offscreen(id) => {
                     let (width, height) = group_surface_size(frame, id);
                     if width == 0 || height == 0 {
@@ -398,6 +351,7 @@ impl SoftRenderer {
                 color_space: frame.color_space,
                 non_screen_passes,
                 screen_ops,
+                frozen_pixels: frame.frozen_pixels.clone(),
                 checkpoint: if keep_existing_checkpoint {
                     old_checkpoint
                 } else {
@@ -444,7 +398,6 @@ fn snapshot_checkpoint(
         text_override_ids: st.text_override_ids.clone(),
         text_composed: st.text_composed.clone(),
         skipped: st.skipped.clone(),
-        failed_targets: st.failed_targets.clone(),
         report: {
             let mut r = render_report_snapshot(st);
             r.frame = 0;
@@ -467,7 +420,6 @@ fn render_report_snapshot(st: &RenderState) -> RenderReport {
             count: *count,
         })
         .collect();
-    report.failed_targets = st.failed_targets.iter().cloned().collect();
     report
 }
 
@@ -486,9 +438,6 @@ fn frame_cacheable(frame: &CompositorFrame) -> bool {
         .count()
         != 1
     {
-        return false;
-    }
-    if frame.passes.iter().any(|p| matches!(p.target, PassTarget::Texture(_))) {
         return false;
     }
     let Some(last) = frame.passes.last() else {
@@ -523,7 +472,7 @@ fn snapshot_non_screen_passes(frame: &CompositorFrame) -> Vec<PassSnapshot> {
         .iter()
         .map(|p| {
             let id = match &p.target {
-                PassTarget::Offscreen(id) | PassTarget::Texture(id) => Some(id.clone()),
+                PassTarget::Offscreen(id) => Some(id.clone()),
                 PassTarget::Screen => None,
             };
             PassSnapshot {
@@ -559,6 +508,7 @@ fn cache_env_matches(cache: &ScreenCache, frame: &CompositorFrame) -> bool {
         && cache.clear == frame.clear
         && cache.filter == Some(frame.filter)
         && cache.color_space == frame.color_space
+        && cache.frozen_pixels == frame.frozen_pixels
 }
 
 fn common_prefix_len(a: &[Op], b: &[Op], frame: &CompositorFrame) -> usize {

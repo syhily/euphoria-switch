@@ -1,9 +1,5 @@
-use std::rc::Rc;
-
 use crate::wgpu::TextureStore;
 use crate::wgpu::WgpuRenderer;
-use crate::wgpu::WgpuSnapshotSource;
-use crate::wgpu::readback;
 
 impl WgpuRenderer {
     pub fn preload_assets(&mut self, keys: &[Vec<u8>]) -> (u64, u64) {
@@ -130,28 +126,6 @@ impl WgpuRenderer {
     #[must_use]
     pub fn glyph_store_len(&self) -> usize {
         self.text.borrow().glyph_store_len()
-    }
-
-    pub fn set_defer_snapshots(&mut self, enabled: bool) {
-        self.gpu.targets.set_defer_enabled(enabled);
-    }
-
-    pub fn refresh_snapshot_registry(&self) {
-        let rev = self.gpu.targets.snapshot_rev();
-        if self.snapshot_registry_rev.get() == rev {
-            return;
-        }
-        *self.snapshot_registry.borrow_mut() = self.gpu.targets.snapshot_refs();
-        self.snapshot_registry_rev.set(rev);
-    }
-
-    pub fn snapshot_source(&self) -> Box<dyn crate::core::SnapshotSource> {
-        Box::new(WgpuSnapshotSource {
-            ctx: self.gpu.ctx.clone(),
-            readback: readback::ReadbackCache::new(),
-            registry: Rc::clone(&self.snapshot_registry),
-            screen_surface: Rc::clone(&self.screen_surface),
-        })
     }
 
     pub fn warm_text(&mut self) {

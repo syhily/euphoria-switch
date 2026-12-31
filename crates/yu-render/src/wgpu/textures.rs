@@ -8,11 +8,9 @@ use bytemuck::Pod;
 pub use cache::TextureCache;
 pub use targets::TargetSet;
 use yu_diag::Diag;
-use yu_gfx::LayerId;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::pipelines::TARGET_FORMAT;
-use crate::wgpu::surfaces::Content;
 use crate::wgpu::surfaces::TexRef;
 
 static NEXT_TEXTURE_ID: AtomicU64 = AtomicU64::new(1);
@@ -60,18 +58,6 @@ pub struct RenderTarget {
     pub height: u32,
     pub texture: wgpu::Texture,
     pub view: wgpu::TextureView,
-}
-
-#[derive(Clone)]
-pub(crate) struct DeferredSnapshot {
-    pub dest: LayerId,
-    pub source: Content,
-    pub out_w: u32,
-    pub out_h: u32,
-    pub clip_x0: i64,
-    pub clip_y0: i64,
-    pub clip_w: u32,
-    pub clip_h: u32,
 }
 
 #[cfg(target_os = "horizon")]

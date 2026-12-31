@@ -11,7 +11,6 @@ fn opaque_and_translucent_clears_preserve_rgb_and_force_alpha_255() {
     let Some(mut renderer) = try_test_renderer() else {
         return;
     };
-    renderer.set_defer_snapshots(false);
     let sizes = [(1u32, 1u32), (3, 1), (5, 1), (7, 1), (17, 3), (33, 2), (130, 7)];
     let clears = [
         [10, 20, 30, 255],
@@ -39,7 +38,6 @@ fn opaque_and_translucent_clears_preserve_rgb_and_force_alpha_255() {
             }
             let stream = renderer.render_frame_streaming(&frame).expect("streaming render");
             assert_eq!(stream.surface.rgba, out.surface.rgba);
-            renderer.refresh_snapshot_registry();
         }
     }
 }

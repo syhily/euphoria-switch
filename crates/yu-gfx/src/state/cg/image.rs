@@ -111,12 +111,8 @@ impl GfxState {
 
                 layer.reset_status();
             }
-            let released = self.prune_rebound_image_ops(path, true);
-            self.prune_copy_log(|c| c.dest == *path || released.contains(&c.id));
 
             self.glyph_chains.remove(path);
-
-            self.layer_tail.remove(path);
 
             self.clear_layer_texts(path);
         }

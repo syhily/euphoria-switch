@@ -7,7 +7,6 @@ use crate::error;
 use crate::frame::CompositorFrame;
 use crate::frame::WindowState;
 use crate::layer::LayerId;
-use crate::layer::TextureRef;
 use crate::state::GfxState;
 use crate::state::Node;
 use crate::state::frame::FrameParts;
@@ -89,15 +88,7 @@ impl GfxState {
             keys.sort_unstable();
             keys.into_iter().map(|(_, _, id)| id).collect()
         });
-        let project = |node: &Node| {
-            let mut layer = Rc::clone(&node.layer);
-            if let Some((skip_id, prev)) = parts.copy_overrides.get(&layer.id)
-                && matches!(&layer.texture, TextureRef::Snapshot(x) if x == skip_id)
-            {
-                Rc::make_mut(&mut layer).texture = prev.clone();
-            }
-            layer
-        };
+        let project = |node: &Node| Rc::clone(&node.layer);
         f.layers = ordered.iter().map(|id| project(&self.nodes[id])).collect();
         let mut extra = rustc_hash::FxHashSet::default();
         for id in parts.active_ids.iter().copied() {

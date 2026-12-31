@@ -2,14 +2,10 @@ use std::rc::Rc;
 
 use yu_gfx::frame::CompositorFrame;
 use yu_gfx::frame::Viewport;
-use yu_gfx::layer::CopyId;
 use yu_gfx::layer::LayerId;
 use yu_gfx::layer::SizeU32;
 use yu_gfx::layer::TextureRef;
-use yu_gfx::op::ImageAction;
-use yu_gfx::op::ImageOp;
 use yu_gfx::op::Op;
-use yu_gfx::op::OpStatus;
 use yu_gfx::pass::PassTarget;
 use yu_gfx::state::GfxState;
 use yu_gfx::state::config::GfxConfig;
@@ -51,36 +47,6 @@ pub(crate) fn screen_layer_ids(frame: &CompositorFrame) -> Vec<String> {
             _ => None,
         })
         .collect()
-}
-
-pub(crate) fn snapshot_image_op(seq: u64, source: &LayerId, snapshot: CopyId) -> ImageOp {
-    ImageOp {
-        seq,
-        source: source.clone(),
-        source2: None,
-        source3: None,
-        target: None,
-        source_texture: Some(TextureRef::Snapshot(snapshot)),
-        target_base: None,
-        texts: Vec::new(),
-        texts_signature: 0,
-        action: ImageAction::Merge,
-        set: None,
-        set2: None,
-        set_str: None,
-        sx: None,
-        sy: None,
-        x: None,
-        y: None,
-        x2: None,
-        y2: None,
-        region_from_fixed: false,
-        alpha_aware: false,
-        source_alpha: 256,
-        target_alpha: 256,
-        resize_base: None,
-        status: OpStatus::Executable,
-    }
 }
 
 pub(crate) fn apply_cg_named_test(

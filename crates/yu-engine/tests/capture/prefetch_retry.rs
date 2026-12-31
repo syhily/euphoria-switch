@@ -62,7 +62,7 @@ pub(super) fn normal_runtime_prefetch_retries_deferred_image_op_without_preload(
     ] {
         gfx.on_event(&ev);
     }
-    assert_eq!(gfx.images().len(), 1);
+    assert_eq!(gfx.pending_op_count(), 1);
     source
         .insert(
             b"late.png",
@@ -83,7 +83,7 @@ pub(super) fn normal_runtime_prefetch_retries_deferred_image_op_without_preload(
     for ev in [VmEvent::FrameStart { frame: 2 }, VmEvent::FrameEnd { frame: 2 }] {
         gfx.on_event(&ev);
     }
-    assert!(gfx.images().is_empty(), "deferred op ran after asset arrived");
+    assert_eq!(gfx.pending_op_count(), 0, "deferred op ran after asset arrived");
     let scaled = gfx
         .layer_surface(&yu_gfx::path::normalize(b"scaled", None, false).path)
         .expect("scaled surface");

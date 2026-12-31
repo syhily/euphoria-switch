@@ -4,8 +4,6 @@ use yu_gfx::frame::Viewport;
 use yu_gfx::layer::LayerId;
 use yu_gfx::layer::SizeU32;
 use yu_gfx::layer::TextureRef;
-use yu_gfx::op::CopyKind;
-use yu_gfx::op::CopySource;
 use yu_gfx::state::GfxState;
 use yu_gfx::state::config::GfxConfig;
 use yu_gfx::table::ParamTable;
@@ -152,19 +150,38 @@ fn swap_renames_recorded_image_and_copy_bindings() {
         &[("ID", name(&a)), ("ID2", name(&b)), ("SWAP", Value::Int(1))],
     );
 
-    let images = state.images();
-    assert_eq!(images.len(), 1, "the merge stays a replay op");
-    assert_eq!(images[0].target.as_ref(), Some(&a), "the merged layer now answers to A");
-    assert_eq!(images[0].source, b, "the merge source now answers to B");
-
-    let copies = state.copies();
-    assert_eq!(copies.len(), 1);
-    assert_eq!(copies[0].dest, c);
+    let assets = yu_gfx::surface::ResidentAssets::default();
+    let keepalive = Rc::new(yu_gfx::surface::Texture {
+        width: 1,
+        height: 1,
+        rgba: vec![10, 20, 30, 255],
+    });
+    for key in ["A.png", "B.png", "C.png"] {
+        assets.publish(Rc::from(key.as_bytes()), &keepalive);
+    }
+    state.set_resident_assets(assets);
+    state.on_event(&VmEvent::FrameStart { frame: 2 });
+    let merged = state
+        .surface_version(&a)
+        .expect("the deferred merge followed the identity and answers to A");
+    assert_eq!(merged.kind, yu_gfx::SurfaceCommandKind::Merge);
     assert_eq!(
-        copies[0].source,
-        CopySource::Layer(b),
-        "the copied layer now answers to B"
+        merged.sources.as_slice(),
+        [
+            yu_gfx::SurfaceSource::Texture(TextureRef::Asset(std::sync::Arc::from(&b"B.png"[..]))),
+            yu_gfx::SurfaceSource::Texture(TextureRef::Asset(std::sync::Arc::from(&b"A.png"[..]))),
+        ],
+        "the merge source now answers to B"
     );
-    assert_eq!(copies[0].kind, CopyKind::Copy2);
+    let copied = state
+        .surface_version(&c)
+        .expect("the deferred copy followed its source and landed on C");
+    assert_eq!(copied.kind, yu_gfx::SurfaceCommandKind::Copy);
+    assert_eq!(
+        copied.sources.as_slice(),
+        [yu_gfx::SurfaceSource::Texture(TextureRef::Asset(std::sync::Arc::from(
+            &b"A.png"[..]
+        )))]
+    );
     assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
 }

@@ -85,16 +85,15 @@ fn roots_contains(state: &GfxState, id: &LayerId) -> bool {
 }
 
 #[test]
-fn snapshot_replay_keeps_referenced_layers_in_draw_order() {
+fn frame_lists_referenced_layers_in_draw_order() {
     let mut state = state();
     let top = add(&mut state, "A", 256, 2);
-    let hidden = add(&mut state, "HIDDEN", 0, 1);
+    let _hidden = add(&mut state, "HIDDEN", 0, 1);
     let bottom = add(&mut state, "Z", 256, 0);
-    let snapshot = state.capture_screen_snapshot().unwrap();
-    assert!(snapshot.layers.iter().any(|l| l.id == hidden));
-    let replay = snapshot.replay_layers();
-    assert_eq!(replay.iter().map(|l| &l.id).collect::<Vec<_>>(), [&bottom, &top]);
-    assert!(replay.iter().all(|l| Rc::ptr_eq(l, &state.nodes[&l.id].layer)));
+    let frame = state.frame();
+    let drawn = screen_layer_ids(&frame);
+    assert_eq!(drawn, [bottom.display(), top.display()]);
+    assert!(frame.layers.iter().all(|l| Rc::ptr_eq(l, &state.nodes[&l.id].layer)));
 }
 
 #[test]

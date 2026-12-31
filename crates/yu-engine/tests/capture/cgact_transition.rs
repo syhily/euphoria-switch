@@ -34,6 +34,15 @@ pub(super) fn cgact_transition_state_sized(set: i64, anchored: bool, target_widt
     let mut config = GfxConfig::new(Viewport::new(target_width, 1));
     config.clear = yu_gfx::Clear::explicit([9, 11, 13, 255]);
     let mut gfx = GfxState::new(table.clone(), config);
+    let mut store = cgact_transition_store();
+    for (key, pixel) in [
+        (b"transition-a".as_slice(), [0, 0, 255, 255]),
+        (b"transition-b", [255, 0, 0, 255]),
+        (b"transition-target", [17, 23, 31, 255]),
+    ] {
+        store.insert_rgba(key, target_width, 1, pixel.repeat(target_width as usize));
+    }
+    crate::attach_store(&mut gfx, store);
     for ((id, file), e) in [
         ((b"A".as_slice(), b"transition-a".as_slice()), 0),
         ((b"B".as_slice(), b"transition-b".as_slice()), 0),
@@ -77,6 +86,7 @@ pub(super) fn cgact_transition_state_sized(set: i64, anchored: bool, target_widt
     ] {
         gfx.on_event(&ev);
     }
+    gfx.retry_pending_ops();
     gfx
 }
 
@@ -151,13 +161,6 @@ pub(super) fn gpu_cgact_transition_matches_0474_vectors() {
         }
     }
     renderer.reset();
-    for (key, pixel) in [
-        (b"transition-a".as_slice(), [0, 0, 255, 255]),
-        (b"transition-b", [255, 0, 0, 255]),
-        (b"transition-target", [17, 23, 31, 255]),
-    ] {
-        renderer.textures_mut().insert_rgba(key, 2, 1, pixel.repeat(2));
-    }
     let gfx = cgact_transition_state_sized(127, false, 2);
     assert_eq!(
         renderer.render_frame(&gfx.frame()).unwrap().surface.rgba,

@@ -25,9 +25,13 @@ fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     png
 }
 
-fn fixture() -> (Option<yu_render::wgpu::WgpuRenderer>, GfxState) {
+fn fixture() -> (
+    Option<yu_render::wgpu::WgpuRenderer>,
+    GfxState,
+    Vec<std::rc::Rc<yu_gfx::surface::Texture>>,
+) {
     let Some(ctx) = crate::support::test_gpu_context() else {
-        return (None, empty_state());
+        return (None, empty_state(), Vec::new());
     };
     let a_rgba: Vec<u8> = (0..16u8)
         .flat_map(|i| [i * 12 + 40, 200 - i * 8, 90 + i * 5, 220])
@@ -42,6 +46,17 @@ fn fixture() -> (Option<yu_render::wgpu::WgpuRenderer>, GfxState) {
     let renderer = yu_render::wgpu::WgpuRenderer::new_with_context(textures, ctx).ok();
 
     let mut state = empty_state();
+    let assets = state.resident_assets();
+    let mut keepalive = Vec::new();
+    for (key, rgba) in [(b"a.png".as_slice(), &a_rgba), (b"b.png".as_slice(), &b_rgba)] {
+        let tex = std::rc::Rc::new(yu_gfx::surface::Texture {
+            width: 4,
+            height: 4,
+            rgba: rgba.clone(),
+        });
+        assets.publish(std::rc::Rc::from(key), &tex);
+        keepalive.push(tex);
+    }
     let size = Some(SizeU32 { width: 4, height: 4 });
     state.create_image(
         &LayerId::new(b":/W0/A"),
@@ -53,7 +68,7 @@ fn fixture() -> (Option<yu_render::wgpu::WgpuRenderer>, GfxState) {
         TextureRef::Asset(Arc::from(&b"b.png"[..])),
         size,
     );
-    (renderer, state)
+    (renderer, state, keepalive)
 }
 
 fn empty_state() -> GfxState {
@@ -97,7 +112,7 @@ fn render_screen(renderer: &mut yu_render::wgpu::WgpuRenderer, state: &GfxState)
 
 #[test]
 fn param_bind_groups_are_cached_across_identical_frames() {
-    let (Some(mut renderer), mut state) = fixture() else {
+    let (Some(mut renderer), mut state, _keepalive) = fixture() else {
         return;
     };
     act(&mut state, "BLUR", ImageAction::Other("blur"), true, Some(1));
@@ -131,7 +146,7 @@ fn param_bind_groups_are_cached_across_identical_frames() {
 
 #[test]
 fn merge_bind_group_cache_distinguishes_source_and_target_textures() {
-    let (Some(mut renderer), mut state) = fixture() else {
+    let (Some(mut renderer), mut state, _keepalive) = fixture() else {
         return;
     };
     act(&mut state, "MERGE2", ImageAction::Merge2, true, Some(128));

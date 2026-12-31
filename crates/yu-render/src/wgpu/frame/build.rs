@@ -1,42 +1,28 @@
-mod defer_force;
-mod defer_plan;
 mod offscreen_ops;
 mod phases;
-mod reads;
 mod screen_ops;
-mod texture_ops;
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use defer_force::sync_layers_and_force_materialize;
-use defer_plan::prepare_deferred_targets;
 pub(crate) use offscreen_ops::plan_offscreen_pass_ops;
 use phases::build_frame_phases;
-pub(crate) use reads::plan_reads;
 use screen_ops::plan_screen_pass_ops;
-use texture_ops::plan_texture_pass_ops;
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
-use yu_gfx::PassTarget;
 use yu_gfx::TextureRef;
 
 use crate::core::RenderPhases;
 use crate::core::RenderReport;
-use crate::core::Surface;
 use crate::core::TextComposer;
 use crate::core::TextureStore;
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::frame::PlanReads;
 use crate::wgpu::frame::SOURCE_TEXT_SUFFIX;
 use crate::wgpu::frame::TextUploads;
-use crate::wgpu::frame::merge::MergePatches;
-use crate::wgpu::frame::merge::SnapshotDedupKey;
-use crate::wgpu::frame::merge::dead_full_writes;
 use crate::wgpu::frame::passes::Accum;
 use crate::wgpu::frame::passes::FramePlan;
 use crate::wgpu::frame::text::TextPassInput;
@@ -44,6 +30,7 @@ use crate::wgpu::frame::text::apply_text;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::resources::GpuResources;
 use crate::wgpu::surfaces::Contents;
+use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
@@ -55,20 +42,14 @@ pub(crate) struct PlanScratch {
     bases: BTreeMap<(LayerId, u64), Rc<TexRef>>,
     contents: Contents,
     chain_index: BTreeMap<LayerId, usize>,
-    snapshot_dedup: BTreeMap<SnapshotDedupKey, Rc<TexRef>>,
-    merge_patches: MergePatches,
 }
 
 pub(crate) struct PlanInput<'a> {
     pub(crate) gpu: &'a mut GpuResources,
     pub(crate) frame: &'a CompositorFrame,
-    pub(crate) reads: &'a PlanReads,
     pub(crate) textures: &'a mut TextureStore,
     pub(crate) text_uploads: &'a mut TextUploads,
     pub(crate) source_text_uploads: &'a mut TextUploads,
-    pub(crate) backbuffer: Option<&'a Surface>,
-    pub(crate) backbuffer_gpu: &'a mut Option<(u64, u64)>,
-    pub(crate) screen_surface: Option<&'a TexRef>,
     pub(crate) text: &'a mut TextComposer,
     pub(crate) text_gpu: Option<&'a mut crate::wgpu::text_gpu::TextGpuRenderer>,
     pub(crate) tuning: crate::core::RenderTuning,
@@ -98,13 +79,9 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
     let PlanInput {
         gpu,
         frame,
-        reads,
         textures,
         text_uploads,
         source_text_uploads,
-        backbuffer,
-        backbuffer_gpu,
-        screen_surface,
         text,
         mut text_gpu,
         tuning,
@@ -128,7 +105,7 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
             .passes
             .iter()
             .filter_map(|pass| match &pass.target {
-                PassTarget::Offscreen(id) => Some(id.clone()),
+                yu_gfx::PassTarget::Offscreen(id) => Some(id.clone()),
                 _ => None,
             })
             .collect();
@@ -146,76 +123,14 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         gpu.remove(id, pipelines);
     }
     let mut acc = Accum::new(frame);
-    let mut aux: Vec<wgpu::BindGroup> = Vec::new();
     let mut views: rustc_hash::FxHashMap<u64, wgpu::TextureView> = rustc_hash::FxHashMap::default();
     let mut textures_map: rustc_hash::FxHashMap<u64, wgpu::Texture> = rustc_hash::FxHashMap::default();
     let mut keepalive = std::mem::take(&mut scratch.keepalive);
     let mut bases = std::mem::take(&mut scratch.bases);
     let mut contents = std::mem::take(&mut scratch.contents);
     let mut chain_index = std::mem::take(&mut scratch.chain_index);
-    let force_materialize = sync_layers_and_force_materialize(&mut contents, frame, plan_layers, surfaces, targets);
+    sync_layers(&mut contents, plan_layers, surfaces, targets);
     let layer_index: HashMap<&LayerId, &Layer> = plan_layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
-    prepare_deferred_targets(defer_plan::DeferredTargetsInput {
-        aux: &mut aux,
-        contents: &mut contents,
-        ctx,
-        keepalive: &mut keepalive,
-        layer_index: &layer_index,
-        passes: &mut passes,
-        pipelines,
-        reads,
-        surfaces,
-        targets,
-        textures_map: &mut textures_map,
-        vertices: &mut vertices,
-        views: &mut views,
-    })?;
-    let dead_writes = dead_full_writes(frame);
-    let mut snapshot_dedup = std::mem::take(&mut scratch.snapshot_dedup);
-    let mut merge_patches = std::mem::take(&mut scratch.merge_patches);
-    merge_patches.populate(frame);
-    let mut image_ops = 0;
-    let mut copy_ops = 0;
-    {
-        let mut pass_writes = crate::wgpu::frame::passes::SurfaceWrites {
-            passes: &mut passes,
-            vertices: &mut vertices,
-            aux: &mut aux,
-            views: &mut views,
-            textures: &mut textures_map,
-            keepalive: &mut keepalive,
-        };
-        plan_texture_pass_ops(
-            &mut texture_ops::TexturePassEnv {
-                acc: &mut acc,
-                backbuffer,
-                backbuffer_gpu,
-                bases: &mut bases,
-                chain_index: &mut chain_index,
-                contents: &mut contents,
-                copy_ops: &mut copy_ops,
-                ctx,
-                dead_writes: &dead_writes,
-                force_materialize: &force_materialize,
-                frame,
-                gpu,
-                image_ops: &mut image_ops,
-                layer_index: &layer_index,
-                merge_patches: &mut merge_patches,
-                pipelines,
-                reads,
-                screen_surface,
-                snapshot_dedup: &mut snapshot_dedup,
-                source_text_uploads,
-                surfaces,
-                targets,
-                text,
-                textures,
-                tuning,
-            },
-            &mut pass_writes,
-        );
-    }
     if let Some(gpu_text) = text_gpu.as_deref_mut() {
         gpu_text.begin_frame(pipelines);
     }
@@ -294,37 +209,44 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         },
         screen_content,
     )?;
-    merge_patches.clear();
-    scratch.merge_patches = merge_patches;
     surfaces.end_frame(&live_ids);
     keepalive.clear();
     bases.clear();
     contents.clear_all();
     chain_index.clear();
-    snapshot_dedup.clear();
     scratch.keepalive = keepalive;
     scratch.bases = bases;
     scratch.contents = contents;
     scratch.chain_index = chain_index;
-    scratch.snapshot_dedup = snapshot_dedup;
     let missing_assets = textures.issues();
     let total = started.elapsed();
     let stats = surfaces.stats();
-    let phases = build_frame_phases(phases::FramePhasesInput {
-        copy_ops,
-        image_ops,
-        stats: &stats,
-        total,
-    });
+    let phases = build_frame_phases(phases::FramePhasesInput { stats: &stats, total });
     Ok((
         FramePlan {
             passes,
             vertices,
-            aux_bind_groups: aux,
             views,
             textures: textures_map,
         },
         acc.finish(missing_assets),
         phases,
     ))
+}
+
+fn sync_layers(contents: &mut Contents, plan_layers: &[Rc<Layer>], surfaces: &mut LayerSurfaces, targets: &TargetSet) {
+    for layer in plan_layers {
+        let token = crate::wgpu::frame::text::base_token_of(targets, &layer.id, Some(layer), None);
+        if surfaces.sync_base(&layer.id, token) {
+            contents.remove(&layer.id);
+            continue;
+        }
+        if let Some(raw) = surfaces.raw_content(&layer.id) {
+            contents.insert(layer.id.clone(), raw);
+            contents.set_base(&layer.id, layer.texture.clone());
+        } else if let Some(content) = surfaces.content(&layer.id) {
+            contents.insert(layer.id.clone(), content.clone());
+            contents.set_base(&layer.id, layer.texture.clone());
+        }
+    }
 }

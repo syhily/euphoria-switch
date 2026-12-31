@@ -21,8 +21,6 @@ use yu_render::wgpu::WgpuRenderer;
 use yu_render::wgpu::readback::dump_texture;
 use yu_vfs::MemSource;
 
-use crate::support::copy;
-
 const WIDTH: u32 = 48;
 const HEIGHT: u32 = 32;
 
@@ -76,7 +74,7 @@ fn layer(id: &str, key: &[u8], alpha: i16, alpha_aware: bool, x: f64, y: f64) ->
     })
 }
 
-fn frame(id: u64, with_screen_copy: bool) -> CompositorFrame {
+fn frame(id: u64) -> CompositorFrame {
     let mut frame = CompositorFrame::new(id, Viewport::new(WIDTH, HEIGHT));
     frame.clear = Clear::explicit([5, 6, 7, 255]);
     let layers = [
@@ -92,16 +90,12 @@ fn frame(id: u64, with_screen_copy: bool) -> CompositorFrame {
         ops,
     });
     frame.layers = layers.to_vec();
-    if with_screen_copy {
-        frame.passes.push(copy(1));
-    }
     frame
 }
 
-fn render(ctx: &GpuContext, tuning: RenderTuning, with_screen_copy: bool) -> (Vec<u8>, u64) {
+fn render(ctx: &GpuContext, tuning: RenderTuning) -> (Vec<u8>, u64) {
     let mut renderer = WgpuRenderer::new_with_context_and_tuning(store(), ctx.clone(), tuning).unwrap();
-    renderer.set_defer_snapshots(false);
-    let out = renderer.render_frame_streaming(&frame(1, with_screen_copy)).unwrap();
+    let out = renderer.render_frame_streaming(&frame(1)).unwrap();
     let (_, w, h, texture) = renderer.screen_target().unwrap();
     let pixels = dump_texture(ctx, texture, w, h).unwrap();
     (pixels, out.stats.draw_calls)
@@ -132,9 +126,9 @@ fn raster_simple_layers_match_exact_output_within_rounding() {
         raster_simple_layers: true,
         ..relaxed
     };
-    let (exact_pixels, exact_draws) = render(&ctx, exact, false);
-    let (relaxed_pixels, relaxed_draws) = render(&ctx, relaxed, false);
-    let (raster_pixels, raster_draws) = render(&ctx, raster, false);
+    let (exact_pixels, exact_draws) = render(&ctx, exact);
+    let (relaxed_pixels, relaxed_draws) = render(&ctx, relaxed);
+    let (raster_pixels, raster_draws) = render(&ctx, raster);
 
     assert_eq!(exact_draws, 7, "exact: 1+1+4+1 dispatches");
     assert_eq!(relaxed_draws, 4, "relaxed carry: one dispatch per layer");
@@ -161,24 +155,4 @@ fn raster_simple_layers_match_exact_output_within_rounding() {
         uncovered_alpha_delta <= 1,
         "alpha under non-alpha-aware layers keeps the CPU formula"
     );
-}
-
-#[test]
-fn raster_routing_backs_off_when_the_frame_reads_the_screen() {
-    if !crate::support::gpu_adapter_available() {
-        return;
-    }
-    let ctx = crate::support::test_gpu_context().unwrap();
-    let relaxed = RenderTuning {
-        exact_carry_relaxed: true,
-        ..RenderTuning::default()
-    };
-    let raster = RenderTuning {
-        raster_simple_layers: true,
-        ..relaxed
-    };
-    let (relaxed_pixels, _) = render(&ctx, relaxed, true);
-    let (raster_pixels, raster_draws) = render(&ctx, raster, true);
-    assert_eq!(raster_pixels, relaxed_pixels, "screen reads force the exact path");
-    assert_eq!(raster_draws, 4, "exact dispatch multiplicity is kept for screen reads");
 }

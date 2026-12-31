@@ -7,7 +7,7 @@ use yu_gfx::TextLayoutFrame;
 use crate::core::TextComposer;
 use crate::core::TextPaintStats;
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::frame::image::finish_content;
+use crate::wgpu::frame::content::finish_content;
 use crate::wgpu::frame::passes::Accum;
 use crate::wgpu::frame::passes::PlannedPass;
 use crate::wgpu::frame::passes::merge_text_stats;

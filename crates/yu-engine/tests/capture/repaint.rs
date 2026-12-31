@@ -145,16 +145,15 @@ pub(super) fn partial_expected() -> [Vec<u8>; 3] {
 #[test]
 pub(super) fn partial_repaint_save_and_soft() {
     let mut store = glyph_store();
-    let (gfx, ids) = partial_repaint(&mut store);
+    let (mut gfx, ids) = partial_repaint(&mut store);
     let mut capture = GfxCapture::new(glyph_store());
     let mut renderer = SoftRenderer::new(store);
     for (key, expected) in [b"before".as_slice(), b"alpha", b"left"]
         .into_iter()
         .zip(partial_expected())
     {
-        assert_eq!(capture.capture(&gfx, key).unwrap().unwrap().rgba, expected);
+        assert_eq!(capture.capture(&mut gfx, key).unwrap().unwrap().rgba, expected);
     }
-    assert!(gfx.images().is_empty() && gfx.copies().is_empty());
     renderer.render_frame(&gfx.frame());
     for (id, expected) in ids.into_iter().zip(partial_expected()) {
         assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
@@ -182,9 +181,9 @@ pub(super) fn partial_repaint_gpu() {
 #[test]
 pub(super) fn repaint_crop_soft_and_save() {
     let mut store = glyph_store();
-    let (before, gfx, ids) = repaint_crop(&mut store);
+    let (before, mut gfx, ids) = repaint_crop(&mut store);
     let mut capture = GfxCapture::new(glyph_store());
-    let image = capture.capture(&gfx, b"left").unwrap().unwrap();
+    let image = capture.capture(&mut gfx, b"left").unwrap().unwrap();
     assert_eq!(image.rgba, [64, 32, 16, 128].repeat(4));
     let mut renderer = SoftRenderer::new(store);
     renderer.render_frame(&before);
@@ -192,9 +191,8 @@ pub(super) fn repaint_crop_soft_and_save() {
     for (id, expected) in ids.into_iter().zip(repaint_expected()) {
         assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
     }
-    assert!(gfx.images().is_empty() && gfx.copies().is_empty());
     let table = screen_copy_table();
-    let info = |key| {
+    let mut info = |key| {
         gfx.query_info_with(
             "CGINFO",
             &[
@@ -230,7 +228,7 @@ pub(super) fn repaint_crop_gpu() {
 #[test]
 pub(super) fn resident_crop_chain_soft_and_save() {
     let mut store = glyph_store();
-    let (gfx, ids) = resident_crop_chain(&mut store);
+    let (mut gfx, ids) = resident_crop_chain(&mut store);
     let mut capture = GfxCapture::new(glyph_store());
     let mut renderer = SoftRenderer::new(store);
     renderer.render_frame(&gfx.frame());
@@ -240,9 +238,8 @@ pub(super) fn resident_crop_chain_soft_and_save() {
         .zip(resident_crop_expected())
     {
         assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
-        assert_eq!(capture.capture(&gfx, name).unwrap().unwrap().rgba, expected);
+        assert_eq!(capture.capture(&mut gfx, name).unwrap().unwrap().rgba, expected);
     }
-    assert!(gfx.copies().is_empty());
 }
 
 #[test]
@@ -257,7 +254,6 @@ pub(super) fn resident_crop_chain_gpu() {
         crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
-    renderer.set_defer_snapshots(false);
     let frame = gfx.frame();
     renderer.render_frame_streaming(&frame).unwrap();
     for (id, expected) in ids.into_iter().zip(resident_crop_expected()) {
@@ -279,15 +275,19 @@ pub(super) fn hidden_resident_crop_releases_gpu_storage_and_can_reappear() {
         crate::test_gpu_context().expect("gpu adapter available"),
     )
     .unwrap();
-    renderer.set_defer_snapshots(true);
     let mut frame = gfx.frame();
     renderer.render_frame_streaming(&frame).unwrap();
     assert!(renderer.has_snapshot(ids[0]));
+    let layers = std::mem::take(&mut frame.layers);
     let passes = std::mem::take(&mut frame.passes);
     frame.frame += 1;
     renderer.render_frame_streaming(&frame).unwrap();
-    assert!(!renderer.has_snapshot(ids[0]), "unused crop retained by GPU");
+    assert!(
+        !renderer.has_snapshot(ids[0]),
+        "a crop no layer backs is released by the GPU"
+    );
     frame.frame += 1;
+    frame.layers = layers;
     frame.passes = passes;
     renderer.render_frame_streaming(&frame).unwrap();
     assert_eq!(

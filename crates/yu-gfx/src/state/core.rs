@@ -17,9 +17,6 @@ use crate::layer::MovieInfo;
 use crate::layer::MovieOverlay;
 use crate::layer::SizeU32;
 use crate::layer::SubtitleOverlay;
-use crate::op::CopyOp;
-use crate::op::CopyRegion;
-use crate::op::ImageOp;
 use crate::state::AssetLoader;
 use crate::state::FrozenVersion;
 use crate::state::GfxConfig;
@@ -29,7 +26,6 @@ use crate::state::MovieLoader;
 use crate::state::Node;
 use crate::state::TextRasterizer;
 use crate::state::cg::ImageResult;
-use crate::state::node::LayerTail;
 use crate::state::node::MenuEntry;
 use crate::state::query::viewport_to_size;
 use crate::state::text::GlyphChain;
@@ -38,14 +34,6 @@ use crate::state::text::TextSurface;
 use crate::table::ParamTable;
 use crate::text::TextLayoutFrame;
 use crate::text::TextStyle;
-
-pub struct SnapshotMeta {
-    pub(super) size: Option<SizeU32>,
-    pub(super) origin: (i64, i64),
-    pub(super) file: Option<std::sync::Arc<[u8]>>,
-    pub(super) source: Option<CopyId>,
-    pub(super) region: CopyRegion,
-}
 
 pub struct GfxState {
     pub(super) text_rasterizer: std::cell::RefCell<Option<TextRasterizer>>,
@@ -78,17 +66,7 @@ pub struct GfxState {
     pub(super) glyph_chains: BTreeMap<LayerId, GlyphChain>,
     pub resident_assets: crate::ResidentAssets,
     pub frozen_pixels: BTreeMap<CopyId, FrozenVersion>,
-    pub copy_log: Vec<CopyOp>,
-    pub image_log: Vec<ImageOp>,
-    pub pending_removed: rustc_hash::FxHashSet<LayerId>,
-    pub snapshot_reads: rustc_hash::FxHashMap<CopyId, smallvec::SmallVec<[(u64, u32); 2]>>,
-    pub image_target_counts: rustc_hash::FxHashMap<LayerId, u32>,
-    pub image_source_counts: rustc_hash::FxHashMap<LayerId, u32>,
-    pub(crate) image_source2_3_counts: rustc_hash::FxHashMap<LayerId, u32>,
-    pub copy_dest_counts: rustc_hash::FxHashMap<LayerId, u32>,
-    pub(super) layer_tail: rustc_hash::FxHashMap<LayerId, LayerTail>,
     pub(super) chain_diag_budget: u8,
-    pub(super) copy_log_dropped: u64,
     pub diags: BTreeMap<std::rc::Rc<(String, String, String)>, error::FrameDiag>,
     pub(super) last_diag_key: Option<std::rc::Rc<(String, String, String)>>,
     pub(super) script_labels: rustc_hash::FxHashMap<u32, std::rc::Rc<str>>,
@@ -112,15 +90,8 @@ pub struct GfxState {
     pub(super) font_families: Vec<Vec<u8>>,
     pub(super) font_default_name: Option<Vec<u8>>,
     pub(super) font_engine_families: Vec<Vec<u8>>,
-    pub screen_snapshots: BTreeMap<CopyId, Rc<crate::frame::ScreenSnapshot>>,
-    pub(super) snapshot_layers_rev: u64,
-    pub(super) snapshot_layers_cache:
-        std::cell::RefCell<Option<(u64, std::rc::Rc<std::collections::HashSet<LayerId>>)>>,
 
-    pub(super) last_screen_key: std::cell::Cell<Option<u64>>,
     pub(super) screen_contract_epoch: std::cell::Cell<u64>,
-    pub(super) screen_contract_cache: std::cell::RefCell<Option<(u64, u64)>>,
-    pub(super) last_screen_capture: Option<(u64, Rc<crate::frame::ScreenSnapshot>)>,
     pub(super) windows_rev: u64,
     pub(super) script_windows_rev: u64,
     pub(super) window_active: bool,
@@ -135,16 +106,14 @@ pub struct GfxState {
     pub(super) diags_rev: u64,
     pub(super) diags_cache: std::cell::RefCell<Option<(u64, Vec<error::FrameDiag>)>>,
     pub(super) image_results: BTreeMap<LayerId, ImageResult>,
-    pub(super) pixel_last_seq: rustc_hash::FxHashMap<LayerId, u64>,
-    pub(super) pixel_history_lost: rustc_hash::FxHashSet<LayerId>,
     pub(super) catch_up_cache: std::cell::RefCell<crate::state::catch_up::CatchUpCache>,
     pub(super) surface_edit_on_gpu: std::cell::Cell<bool>,
     pub(super) surfaces: std::cell::RefCell<crate::surface::SurfaceStore>,
-    pub(super) retried_image_ops: rustc_hash::FxHashSet<u64>,
+    pub(super) deferred_ops: Vec<crate::state::deferred::DeferredOp>,
+    pub(super) recently_removed: rustc_hash::FxHashSet<LayerId>,
     pub(super) catch_up_counters: crate::state::catch_up::CatchUpCounters,
     pub(super) catch_up_reported: std::cell::RefCell<crate::state::catch_up::CatchUpReported>,
     pub(super) catch_up_diags: std::cell::RefCell<std::collections::VecDeque<yu_diag::Diag>>,
-    pub snapshot_meta: BTreeMap<CopyId, SnapshotMeta>,
     pub(super) pointer: (i64, i64),
     pub preload_pending: BTreeSet<Vec<u8>>,
     pub(super) preloaded: BTreeSet<Vec<u8>>,
@@ -178,12 +147,6 @@ impl GfxState {
     }
     pub fn diagnostics(&self) -> Vec<error::FrameDiag> {
         self.diags.values().cloned().collect()
-    }
-    pub fn copies(&self) -> &[CopyOp] {
-        &self.copy_log
-    }
-    pub fn images(&self) -> &[ImageOp] {
-        &self.image_log
     }
     pub(super) fn invalidate_frame(&self) {
         self.screen_contract_epoch

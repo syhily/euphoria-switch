@@ -7,7 +7,6 @@ use crate::FrozenSurface;
 use crate::LayerId;
 use crate::TextureRef;
 use crate::op::CopyRegion;
-use crate::op::OpStatus;
 use crate::state::GfxState;
 use crate::state::cg::SurfaceEdit;
 use crate::surface::SurfaceAuthority;
@@ -50,33 +49,15 @@ impl GfxState {
     }
 
     pub(crate) fn resident_version(&self, layer: &LayerId) -> Option<Rc<SurfaceVersion>> {
-        let version = self.surfaces.borrow().current(layer)?;
-        (version.seq >= self.pixel_last_seq.get(layer).copied().unwrap_or(0)).then_some(version)
+        self.surfaces.borrow().current(layer)
     }
 
     pub(crate) fn resident_surface(&self, layer: &LayerId) -> Option<FrozenSurface> {
         Some((*self.resident_version(layer)?.content).clone())
     }
 
-    pub(crate) fn has_log_readers(&self, layer: &LayerId) -> bool {
-        self.image_log.iter().any(|op| {
-            op.status == OpStatus::Executable
-                && op.target.as_ref() != Some(layer)
-                && (&op.source == layer || op.source2.as_ref() == Some(layer) || op.source3.as_ref() == Some(layer))
-        }) || self.copy_log.iter().any(|copy| {
-            copy.status == OpStatus::Executable
-                && copy.dest != *layer
-                && copy.source.layer() == Some(layer)
-                && !self.frozen_pixels.contains_key(&copy.id)
-                && self
-                    .nodes
-                    .get(&copy.dest)
-                    .is_some_and(|node| node.layer.texture == TextureRef::Snapshot(copy.id))
-        })
-    }
-
     pub(crate) fn install_resident(&self, layer: &LayerId, surface: Rc<FrozenSurface>) -> Rc<SurfaceVersion> {
-        let seq = self.pixel_last_seq.get(layer).copied().unwrap_or(0);
+        let seq = self.texture_seq;
         let source = self
             .nodes
             .get(layer)
@@ -141,13 +122,9 @@ impl GfxState {
         alpha_aware: bool,
         clear_texts: bool,
     ) -> bool {
-        let Some(node) = self.nodes.get(target) else {
+        if !self.nodes.contains_key(target) {
             return false;
-        };
-        let previous = match &node.layer.texture {
-            TextureRef::Snapshot(id) => Some(*id),
-            _ => None,
-        };
+        }
         let command = self.surface_command(target, op, source);
         let copy_id = CopyId(self.next_copy());
         self.publish_surface(command, copy_id, Rc::new(surface.clone()));
@@ -159,18 +136,12 @@ impl GfxState {
                 tinted_glyph: false,
             },
         );
-        if let Some(previous) = previous {
-            let pinned = self.snapshot_reads.contains_key(&previous);
-            if !pinned {
-                self.frozen_pixels.remove(&previous);
-            }
-        }
         let Some(node) = self.nodes.get_mut(target) else {
             return false;
         };
         let layer = Rc::make_mut(&mut node.layer);
         layer.texture = TextureRef::Snapshot(copy_id);
-        if previous.is_some() && layer.display_rect == previous {
+        if layer.display_rect.is_some() {
             layer.display_rect = Some(copy_id);
         }
         layer.fill = None;

@@ -5,14 +5,12 @@ use std::sync::Arc;
 use crate::error::FrameDiag;
 use crate::frame::Clear;
 use crate::frame::ColorSpace;
-use crate::frame::ScreenSnapshot;
 use crate::frame::TextureFilter;
 use crate::frame::Viewport;
 use crate::frame::WindowState;
 use crate::frame::default_probe_order;
 use crate::frame::layers_same;
 use crate::frame::passes_same;
-use crate::frame::snapshots_same;
 use crate::layer::ImageFormat;
 use crate::layer::Layer;
 use crate::layer::LayerId;
@@ -39,7 +37,6 @@ pub struct CompositorFrame {
     pub text_revisions: BTreeMap<LayerId, u64>,
     pub diagnostics: Vec<FrameDiag>,
     pub frozen_pixels: BTreeMap<crate::layer::CopyId, crate::FrozenSurface>,
-    pub screen_snapshots: BTreeMap<crate::layer::CopyId, Rc<ScreenSnapshot>>,
 }
 
 impl CompositorFrame {
@@ -62,7 +59,6 @@ impl CompositorFrame {
             && (Arc::ptr_eq(&self.text_draws, &other.text_draws) || self.text_draws == other.text_draws)
             && self.text_revisions == other.text_revisions
             && self.frozen_pixels == other.frozen_pixels
-            && snapshots_same(&self.screen_snapshots, &other.screen_snapshots)
     }
 }
 
@@ -85,7 +81,6 @@ impl CompositorFrame {
             text_revisions: BTreeMap::new(),
             diagnostics: Vec::new(),
             frozen_pixels: BTreeMap::new(),
-            screen_snapshots: BTreeMap::new(),
         }
     }
 }

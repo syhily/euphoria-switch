@@ -110,7 +110,6 @@ pub(super) fn cgact_rotation_state(input: &Texture, angle: i64, assets: &yu_gfx:
     ] {
         gfx.on_event(&ev);
     }
-    assert!(gfx.images().is_empty(), "rotation must publish at command time");
     let layer = gfx.layer(&yu_gfx::path::normalize(b"OUT", None, false).path).unwrap();
     assert_eq!(layer.alpha_aware, angle % 180 != 0);
     let TextureRef::Snapshot(id) = layer.texture else {

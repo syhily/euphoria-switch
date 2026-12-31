@@ -68,8 +68,6 @@ impl GfxState {
                     width: w.round() as u32,
                     height: h.round() as u32,
                     tint: None,
-                    copy_id: None,
-                    meido_seq: None,
                     merged: false,
                 },
             );
@@ -106,28 +104,26 @@ impl GfxState {
                 );
                 return self.draw_pixels(t, &glyph.at(x, y));
             }
-            if !self.glyph_chains.contains_key(source) {
-                if let Some(chain) = self.derive_chain_from_layer_asset(source) {
-                    self.glyph_chains.insert(source.clone(), chain);
-                } else if matches!(
+            if !self.glyph_chains.contains_key(source)
+                && matches!(
                     self.nodes.get(source).map(|n| &n.layer.texture),
                     Some(TextureRef::Snapshot(id)) if self.frozen_surface(*id).is_none()
-                ) {
-                    match self.derive_chain_from_copy(source) {
-                        Ok(chain) => {
-                            self.glyph_chains.insert(source.clone(), chain);
-                        }
-                        Err(reason) => {
-                            if self.chain_diag_budget > 0 {
-                                self.chain_diag_budget -= 1;
-                                self.push_diag(
-                                    "CGACT",
-                                    error::recoverable(
-                                        error::code::PERF,
-                                        format!("glyph chain derivation missed `{}`: {reason}", source.display()),
-                                    ),
-                                );
-                            }
+                )
+            {
+                match self.derive_chain_from_copy(source) {
+                    Ok(chain) => {
+                        self.glyph_chains.insert(source.clone(), chain);
+                    }
+                    Err(reason) => {
+                        if self.chain_diag_budget > 0 {
+                            self.chain_diag_budget -= 1;
+                            self.push_diag(
+                                "CGACT",
+                                error::recoverable(
+                                    error::code::PERF,
+                                    format!("glyph chain derivation missed `{}`: {reason}", source.display()),
+                                ),
+                            );
                         }
                     }
                 }

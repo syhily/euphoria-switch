@@ -57,16 +57,17 @@ impl GfxState {
                 yu_model::text::TextStep::PageClear => {
                     self.text_surface.glyphs.clear();
                     let layer = self.text_surface.layer.clone();
-                    if let Some(layer) = layer
-                        && !self.update_surface(&layer, None, SurfaceEdit::PageClear)
-                    {
-                        self.push_diag(
-                            "TEXT",
-                            error::recoverable(
-                                error::code::TEXTURE_MISSING,
-                                format!("PageClear could not publish a zero surface for `{}`", layer.display()),
-                            ),
-                        );
+                    if let Some(layer) = layer {
+                        self.clear_layer_texts(&layer);
+                        if !self.update_surface(&layer, None, SurfaceEdit::PageClear) {
+                            self.push_diag(
+                                "TEXT",
+                                error::recoverable(
+                                    error::code::TEXTURE_MISSING,
+                                    format!("PageClear could not publish a zero surface for `{}`", layer.display()),
+                                ),
+                            );
+                        }
                     }
                 }
             }

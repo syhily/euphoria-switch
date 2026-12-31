@@ -27,19 +27,21 @@ type AppliedEdit = (crate::FrozenSurface, Option<SizeU32>, Option<bool>);
 
 impl GfxState {
     pub(crate) fn update_surface(&mut self, target: &LayerId, flag: Option<bool>, edit: SurfaceEdit<'_>) -> bool {
+        let baked_texts = !self.text_pending(target);
         let Some(layer) = self.layer(target) else {
             return false;
         };
         if matches!(&edit, SurfaceEdit::Filter(_, _, CgactFilterOp::Trim(_))) && self.resident_version(target).is_none()
         {
-            self.materialize_resident(target);
+            let Some(leaf) = self.layer_surface(target) else {
+                return false;
+            };
+            self.catch_up_counters.bump_attempt();
+            self.install_resident(target, Rc::new(leaf));
         }
-        let resident =
-            self.resident_version(target).is_some() && !self.has_log_readers(target) && !self.text_pending(target);
-        if layer.texture_status != LayerStatus::Executable || !resident && self.image_pending(target) {
+        if layer.texture_status != LayerStatus::Executable {
             return false;
         }
-        let pending_image_ops = self.image_target_counts.contains_key(target);
         let layer_texture = layer.texture.clone();
         let solid = matches!(layer_texture, TextureRef::SolidBlack1x1);
         let previous = match layer_texture {
@@ -62,9 +64,7 @@ impl GfxState {
         if matches!(&edit, SurfaceEdit::Mask(_, mask) if mask.canvas() != canvas) {
             return false;
         }
-        if u64::from(canvas.width) * u64::from(canvas.height) > 128 * 1024 * 1024 / 4
-            || self.image_source2_3_counts.contains_key(target)
-        {
+        if u64::from(canvas.width) * u64::from(canvas.height) > 128 * 1024 * 1024 / 4 {
             return false;
         }
         let cross_file = match edit {
@@ -122,14 +122,7 @@ impl GfxState {
             SurfaceEdit::Rotation(input, ..) => self.layer_surface(input),
             _ => None,
         };
-        if let Some(previous) = previous {
-            let pinned = self.snapshot_reads.contains_key(&previous)
-                || Self::indirect_readers(&self.screen_snapshots, &self.copy_log, &self.image_log)
-                    .any(|id| id == previous);
-            if !pinned {
-                self.frozen_pixels.remove(&previous);
-            }
-        }
+        let _ = previous;
         let command = self.surface_command(target, command_op(&edit), edit_source(&edit));
         let mut inputs = vec![SurfaceInput::Surface(Rc::new(surface.clone()))];
         match &edit {
@@ -169,7 +162,9 @@ impl GfxState {
             if let Some(value) = flag {
                 layer.alpha_aware = value;
             }
-            self.clear_layer_texts(target);
+            if baked_texts {
+                self.clear_layer_texts(target);
+            }
             return true;
         }
         let id = CopyId(self.next_copy());
@@ -212,10 +207,9 @@ impl GfxState {
                 },
             );
         }
-        if resident && pending_image_ops {
-            self.prune_rebound_image_ops(target, false);
+        if baked_texts {
+            self.clear_layer_texts(target);
         }
-        self.clear_layer_texts(target);
         true
     }
 
@@ -240,7 +234,7 @@ impl GfxState {
                 | SurfaceEdit::Rotation(input, ..)
                 | SurfaceEdit::Resize(input, ..)
                 | SurfaceEdit::Filter(input, ..),
-            ) => self.layer_surface(input),
+            ) => self.layer_surface_with(input, Some(edit)),
             (_, _, SurfaceEdit::Meido(_)) => match self.freeze_glyph_input(target, CopyRegion::Full) {
                 Ok(surface) => surface,
                 Err(()) if self.layer_surface(target).is_some() => return InputSurface::Abort,
@@ -258,7 +252,7 @@ impl GfxState {
             (_, _, SurfaceEdit::Draw(_) | SurfaceEdit::Text(..) | SurfaceEdit::Merge(..)) => {
                 self.layer_surface_with(target, Some(edit))
             }
-            (_, _, SurfaceEdit::Mask(..)) => self.layer_surface(target),
+            (_, _, SurfaceEdit::Mask(..)) => self.layer_surface_with(target, Some(edit)),
             (Some(id), _, _) => self.frozen_surface(id).cloned(),
             (_, true, SurfaceEdit::Repaint(_, None)) => {
                 let layer = self.layer(target).expect("checked above");
@@ -268,7 +262,7 @@ impl GfxState {
                 )
                 .map(crate::FrozenSurface::Fill)
             }
-            _ => self.layer_surface(target),
+            _ => self.layer_surface_with(target, Some(edit)),
         };
         InputSurface::Ready(surface)
     }

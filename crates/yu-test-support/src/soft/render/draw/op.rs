@@ -77,14 +77,6 @@ pub(crate) fn draw_op(
             let reason = status_reason(op).unwrap_or("mask.unsupported");
             st.skip_op(op, reason);
         }
-        Op::Copy(_) => {
-            let reason = status_reason(op).unwrap_or("copy.unsupported");
-            st.skip_op(op, reason);
-        }
-        Op::Image(_) => {
-            let reason = status_reason(op).unwrap_or("imageop.unsupported");
-            st.skip_op(op, reason);
-        }
     }
 }
 

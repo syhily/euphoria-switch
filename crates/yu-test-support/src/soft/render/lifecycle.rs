@@ -26,21 +26,6 @@ pub(super) fn prune_snapshots(snapshots: &mut Snapshots, frame: &CompositorFrame
             live.insert(*id);
         }
     }
-    for pass in &frame.passes {
-        for op in &pass.ops {
-            if let Op::Copy(copy) = op {
-                live.insert(copy.id);
-
-                if let Some(TextureRef::Snapshot(id)) = &copy.source_texture {
-                    live.insert(*id);
-                }
-            }
-        }
-    }
-
-    for snapshot in frame.screen_snapshots.values() {
-        live.extend(snapshot.snapshot_textures.iter().copied());
-    }
     snapshots.retain(|id, _| live.contains(id));
 }
 
@@ -59,7 +44,7 @@ pub(super) fn op_predict_drawable(op: &Op, offscreens: &BTreeMap<&LayerId, bool>
                 )
         }
 
-        Op::Mask(_) | Op::Copy(_) | Op::Image(_) => false,
+        Op::Mask(_) => false,
     }
 }
 
@@ -105,7 +90,6 @@ pub fn frame_has_drawable_output(frame: &CompositorFrame) -> bool {
                     return true;
                 }
             }
-            PassTarget::Texture(_) => {}
         }
     }
     false

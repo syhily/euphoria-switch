@@ -5,8 +5,6 @@ use crate::layer::EngineValue;
 use crate::layer::Layer;
 use crate::layer::LayerId;
 use crate::layer::TextureRef;
-use crate::op::ImageAction;
-use crate::op::ImageOp;
 use crate::op::OpStatus;
 use crate::path;
 use crate::state::GfxState;
@@ -27,7 +25,6 @@ impl GfxState {
         };
         let target_is_group = target_node.layer.is_group();
         let target_size = target_node.layer.image_size();
-        let target_alpha = target_node.layer.alpha;
         if target_is_group {
             self.push_diag(
                 "CG",
@@ -44,7 +41,7 @@ impl GfxState {
                 TextureRef::Asset(_) | TextureRef::Snapshot(_) | TextureRef::SolidBlack1x1 | TextureRef::Movie { .. }
             )
         });
-        let seq = self.next_texture_seq();
+        self.next_texture_seq();
         let mask_size = self.layer(&mask_path).and_then(Layer::image_size);
         let mask = self.layer_surface(&mask_path);
         let mismatch = target_size.zip(mask_size).is_some_and(|(t, m)| t != m)
@@ -76,52 +73,20 @@ impl GfxState {
         } else {
             OpStatus::Unimplemented("gfx.mask.source.unsupported")
         };
-        let source_alpha = self.nodes.get(&mask_path).map_or(256, |n| n.layer.alpha);
-
-        let target_base = self.image_target_base(target);
-        let snapshot_texts = self.source_text_snapshot(&mask_path);
-
-        self.push_image_log(ImageOp {
-            seq,
-            source: mask_path.clone(),
-            source2: None,
-            source3: None,
-            source_texture: mask_texture,
-            target_base,
-            target: Some(target.clone()),
-            texts: if mask_path == *target {
-                Vec::new()
-            } else {
-                snapshot_texts.0
-            },
-            texts_signature: if mask_path == *target { 0 } else { snapshot_texts.1 },
-            action: ImageAction::Other("mask_alpha"),
-            set: None,
-            set2: None,
-            set_str: None,
-            sx: None,
-            sy: None,
-            x: None,
-            y: None,
-            x2: None,
-            y2: None,
-            region_from_fixed: false,
-            alpha_aware: false,
-            source_alpha,
-            target_alpha,
-            resize_base: None,
-            status,
-        });
-        if status == OpStatus::Executable {
-            if let Some(node) = self.nodes.get_mut(target) {
-                Rc::make_mut(&mut node.layer).alpha_aware = true;
-            }
-        } else if let OpStatus::Unimplemented(reason) = status {
+        if let OpStatus::Unimplemented(reason) = status {
             self.push_diag(
                 "CG",
                 error::recoverable(
                     error::code::MASK_UNSUPPORTED,
                     format!("MID not composited ({reason}); the base image keeps drawing"),
+                ),
+            );
+        } else {
+            self.push_diag(
+                "CG",
+                error::recoverable(
+                    error::code::MASK_UNSUPPORTED,
+                    "MID pixels could not be composited at command time (source or target has no pixels yet); the base image keeps drawing",
                 ),
             );
         }

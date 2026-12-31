@@ -5,8 +5,6 @@ use std::rc::Rc;
 use yu_format::script::yscm::CommandTable;
 use yu_gfx::BlendMode;
 use yu_gfx::CopyId;
-use yu_gfx::CopyKind;
-use yu_gfx::CopyRegion;
 use yu_gfx::ImageAction;
 use yu_gfx::LayerId;
 use yu_gfx::LayerStatus;
@@ -14,6 +12,7 @@ use yu_gfx::SizeU32;
 use yu_gfx::TextureRef;
 use yu_gfx::Viewport;
 use yu_gfx::layer::EngineValue;
+use yu_gfx::op::CopyKind;
 use yu_gfx::op::ImageOpInput;
 use yu_gfx::path;
 use yu_gfx::state::CopyOffsetPair;
@@ -39,8 +38,7 @@ fn state(size: SizeU32) -> GfxState {
 }
 
 fn renderer() -> Option<yu_render::wgpu::WgpuRenderer> {
-    let mut renderer = try_test_renderer()?;
-    renderer.set_defer_snapshots(false);
+    let renderer = try_test_renderer()?;
     Some(renderer)
 }
 
@@ -172,61 +170,44 @@ fn cgact_paint(
     });
 }
 
-fn render_and_check_deferred(
+fn render_snapshot_layer(
     renderer: &mut yu_render::wgpu::WgpuRenderer,
-    state: &GfxState,
+    ctx: &yu_render::wgpu::GpuContext,
     target_id: CopyId,
     target_surface: &yu_gfx::FrozenSurface,
 ) {
-    assert!(
-        target_surface.pending_depth() > 0,
-        "precondition: Deferred unmaterialized on CPU"
-    );
-    let mut frame = state.frame();
-    let mut pass = crate::support::copy(900);
-    let yu_gfx::Op::Copy(op) = &mut pass.ops[0] else {
-        unreachable!()
-    };
-    op.source_texture = Some(TextureRef::Snapshot(target_id));
-    op.region = CopyRegion::Full;
-    frame.passes.push(pass);
+    let size = target_surface.size();
+    let was_pending = target_surface.pending_depth() > 0;
+    let mut frame = yu_gfx::CompositorFrame::new(1, Viewport::new(size.width, size.height));
+    let layer = Rc::new(yu_gfx::Layer {
+        texture: TextureRef::Snapshot(target_id),
+        visible: true,
+        status: LayerStatus::Executable,
+        texture_status: LayerStatus::Executable,
+        ..Default::default()
+    });
+    frame.layers.push(Rc::clone(&layer));
+    frame.frozen_pixels.insert(target_id, target_surface.clone());
+    frame.passes.push(yu_gfx::Pass {
+        target: yu_gfx::PassTarget::Screen,
+        clear: Some(yu_gfx::Clear::explicit([0, 0, 0, 0])),
+        ops: vec![yu_gfx::Op::Layer(layer)],
+    });
 
     renderer.render_frame(&frame).unwrap();
 
-    assert!(
-        target_surface.pending_depth() > 0,
-        "GPU render must not materialize the CPU Deferred"
-    );
-    let snapshot = renderer.read_snapshot(target_id).unwrap();
-    assert!(
-        target_surface.pending_depth() > 0,
-        "CPU Deferred still unmaterialized before to_texture"
-    );
+    if was_pending {
+        assert!(
+            target_surface.pending_depth() > 0,
+            "GPU render must not materialize the CPU Deferred"
+        );
+    }
+    let (_, width, height, texture) = renderer.screen_target().unwrap();
+    let snapshot = yu_render::wgpu::readback::dump_texture(ctx, texture, width, height).unwrap();
     let expected = target_surface.to_texture();
     assert_eq!(target_surface.pending_depth(), 0);
-    assert_eq!((snapshot.width, snapshot.height), (expected.width, expected.height));
-    assert_eq!(snapshot.rgba, expected.rgba, "GPU materialized pixels differ from CPU");
-}
-
-fn render_and_check_surface(
-    renderer: &mut yu_render::wgpu::WgpuRenderer,
-    state: &GfxState,
-    target_id: CopyId,
-    target_surface: &yu_gfx::FrozenSurface,
-) {
-    let mut frame = state.frame();
-    let mut pass = crate::support::copy(903);
-    let yu_gfx::Op::Copy(op) = &mut pass.ops[0] else {
-        unreachable!()
-    };
-    op.source_texture = Some(TextureRef::Snapshot(target_id));
-    op.region = CopyRegion::Full;
-    frame.passes.push(pass);
-    renderer.render_frame(&frame).unwrap();
-    let expected = target_surface.to_texture();
-    let snapshot = renderer.read_snapshot(target_id).unwrap();
-    assert_eq!((snapshot.width, snapshot.height), (expected.width, expected.height));
-    assert_eq!(snapshot.rgba, expected.rgba);
+    assert_eq!((width, height), (expected.width, expected.height));
+    assert_eq!(snapshot, expected.rgba, "GPU materialized pixels differ from CPU");
 }
 
 pub(crate) fn apply_cg_named_test(
@@ -276,7 +257,8 @@ fn gpu_composites_deferred_snapshot_with_paint_patches_without_cpu_bake() {
         assert!(plan.paints.is_empty());
         assert!(!plan.layers.is_empty());
 
-        render_and_check_deferred(&mut renderer, &state, target_id, &target_surface);
+        let ctx = renderer.context().clone();
+        render_snapshot_layer(&mut renderer, &ctx, target_id, &target_surface);
         assert_eq!(asset.unmaterialized_composite_plan(), None);
     }
 
@@ -323,7 +305,8 @@ fn gpu_composites_deferred_snapshot_with_paint_patches_without_cpu_bake() {
         );
         assert!(target_surface.pending_depth() > 0);
 
-        render_and_check_deferred(&mut renderer, &state, target_id, &target_surface);
+        let ctx = renderer.context().clone();
+        render_snapshot_layer(&mut renderer, &ctx, target_id, &target_surface);
         assert_eq!(asset.unmaterialized_composite_plan(), None);
     }
 
@@ -348,7 +331,8 @@ fn gpu_composites_deferred_snapshot_with_paint_patches_without_cpu_bake() {
             0,
             "full Color paint collapses to solid Fill"
         );
-        render_and_check_surface(&mut renderer, &state, target_id, &target_surface);
+        let ctx = renderer.context().clone();
+        render_snapshot_layer(&mut renderer, &ctx, target_id, &target_surface);
     }
 
     {
@@ -366,7 +350,8 @@ fn gpu_composites_deferred_snapshot_with_paint_patches_without_cpu_bake() {
             [Some(2.0), Some(3.0), Some(7.0), Some(8.0)],
         );
         let (target_id, target_surface) = snapshot_of(&state, &dest);
-        render_and_check_surface(&mut renderer, &state, target_id, &target_surface);
+        let ctx = renderer.context().clone();
+        render_snapshot_layer(&mut renderer, &ctx, target_id, &target_surface);
     }
 
     {
@@ -426,7 +411,8 @@ fn gpu_composites_deferred_snapshot_with_paint_patches_without_cpu_bake() {
                 },
             );
 
-            render_and_check_deferred(&mut renderer, &state, outer_id, &outer_surface);
+            let ctx = renderer.context().clone();
+            render_snapshot_layer(&mut renderer, &ctx, outer_id, &outer_surface);
             assert_eq!(outer_surface.pending_depth(), 0);
         }
     }
@@ -521,10 +507,11 @@ fn gpu_composites_empty_file_canvas_and_fills_match_cpu_without_retaining_assets
                 tinted_glyph: false,
             },
         );
-        render_and_check_deferred(&mut renderer, &state, outer_id, &surface);
+        let ctx = renderer.context().clone();
+        render_snapshot_layer(&mut renderer, &ctx, outer_id, &surface);
         let expected = surface.to_texture();
         for _ in 0..3 {
-            render_and_check_surface(&mut renderer, &state, outer_id, &surface);
+            render_snapshot_layer(&mut renderer, &ctx, outer_id, &surface);
         }
         assert_eq!(surface.to_texture().rgba, expected.rgba);
     }

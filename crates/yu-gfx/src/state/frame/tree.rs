@@ -159,7 +159,6 @@ impl<'a, 's> FrameTree<'a, 's> {
         &self,
         out: &mut Vec<Pass>,
         emitted: &mut Vec<bool>,
-        produced: &rustc_hash::FxHashSet<&'a LayerId>,
         cache: &mut ProbeCache<'a>,
     ) {
         emitted.clear();
@@ -181,7 +180,7 @@ impl<'a, 's> FrameTree<'a, 's> {
                 continue;
             }
             let mut ops = Vec::new();
-            self.emit_children_ops(i, &mut ops, emitted, produced, cache);
+            self.emit_children_ops(i, &mut ops, emitted, cache);
             if ops.is_empty() && !(layer.visible && layer.alpha > 0) {
                 continue;
             }
@@ -214,7 +213,6 @@ impl<'a, 's> FrameTree<'a, 's> {
         i: usize,
         out: &mut Vec<Op>,
         emitted: &[bool],
-        produced: &rustc_hash::FxHashSet<&'a LayerId>,
         cache: &mut ProbeCache<'a>,
     ) {
         let node = self.entries[i];
@@ -223,10 +221,10 @@ impl<'a, 's> FrameTree<'a, 's> {
             return;
         }
         if self.kids(i).is_empty() {
-            self.emit_image_layer(i, out, produced, cache);
+            self.emit_image_layer(i, out, cache);
             return;
         }
-        self.emit_image_subtree(i, out, emitted, produced, cache);
+        self.emit_image_subtree(i, out, emitted, cache);
     }
 
     pub(in crate::state) fn emit_children_ops(
@@ -234,22 +232,14 @@ impl<'a, 's> FrameTree<'a, 's> {
         i: usize,
         out: &mut Vec<Op>,
         emitted: &[bool],
-        produced: &rustc_hash::FxHashSet<&'a LayerId>,
         cache: &mut ProbeCache<'a>,
     ) {
         for &c in self.kids(i) {
-            self.emit_node_ops(c, out, emitted, produced, cache);
+            self.emit_node_ops(c, out, emitted, cache);
         }
     }
 
-    fn emit_image_subtree(
-        &self,
-        i: usize,
-        out: &mut Vec<Op>,
-        emitted: &[bool],
-        produced: &rustc_hash::FxHashSet<&'a LayerId>,
-        cache: &mut ProbeCache<'a>,
-    ) {
+    fn emit_image_subtree(&self, i: usize, out: &mut Vec<Op>, emitted: &[bool], cache: &mut ProbeCache<'a>) {
         enum Frame {
             Enter(usize),
             Group(usize),
@@ -271,21 +261,14 @@ impl<'a, 's> FrameTree<'a, 's> {
                 Frame::Group(idx) => {
                     self.emit_group(idx, out, emitted, cache);
                 }
-                Frame::Emit(idx) => self.emit_image_layer(idx, out, produced, cache),
+                Frame::Emit(idx) => self.emit_image_layer(idx, out, cache),
             }
         }
     }
 
-    fn emit_image_layer(
-        &self,
-        i: usize,
-        out: &mut Vec<Op>,
-        produced: &rustc_hash::FxHashSet<&'a LayerId>,
-        cache: &mut ProbeCache<'a>,
-    ) {
-        let id = self.keys[i];
+    fn emit_image_layer(&self, i: usize, out: &mut Vec<Op>, cache: &mut ProbeCache<'a>) {
         let layer = &self.entries[i].layer;
-        let has_surface = !matches!(layer.texture, TextureRef::None) || produced.contains(id);
+        let has_surface = !matches!(layer.texture, TextureRef::None);
         if layer.visible && has_surface && layer.alpha > 0 && !GfxState::transition_skips_layer(layer) {
             out.push(self.state.op_for_layer(layer, cache));
         }

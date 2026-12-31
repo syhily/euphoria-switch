@@ -44,4 +44,8 @@ impl Engine {
     pub fn gfx_state(&self) -> Option<std::cell::Ref<'_, yu_gfx::GfxState>> {
         self.state.as_ref().map(|state| state.borrow())
     }
+
+    pub fn gfx_state_mut(&self) -> Option<std::cell::RefMut<'_, yu_gfx::GfxState>> {
+        self.state.as_ref().map(|state| state.borrow_mut())
+    }
 }

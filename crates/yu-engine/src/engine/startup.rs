@@ -52,7 +52,7 @@ impl Engine {
             save_host,
             viewport,
             probe_order,
-            mut capture_bridge,
+            capture_bridge,
             identity,
             tunnel,
         } = boot_bundle;
@@ -66,7 +66,6 @@ impl Engine {
                 probe_order,
                 mount,
                 state: &state,
-                capture_bridge: &mut capture_bridge,
                 tunnel: &tunnel,
             },
             custom,

@@ -2,8 +2,6 @@ mod accum;
 mod planner;
 mod quads;
 
-use std::collections::BTreeSet;
-
 pub(crate) use accum::Accum;
 pub(crate) use planner::Planner;
 pub(crate) use quads::QuadRectF;
@@ -15,47 +13,15 @@ pub(crate) use quads::push_quad_uv;
 pub(crate) use quads::view_by_id;
 use yu_gfx::BlendMode;
 use yu_gfx::CompositorFrame;
-use yu_gfx::CopyId;
 use yu_gfx::LayerId;
-use yu_gfx::Op;
 use yu_gfx::TextureRef;
-use yu_shader::plan::Program;
 
 use crate::core::TextPaintStats;
 use crate::core::report::op_kind;
 use crate::core::report::op_target;
 use crate::core::report::status_reason;
-use crate::core::report::texture_target_bytes;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::textures::Vertex;
-
-pub(crate) fn frame_reads_screen(frame: &CompositorFrame) -> bool {
-    if !frame.screen_snapshots.is_empty() || frame_needs_cpu_backbuffer(frame) {
-        return true;
-    }
-    frame
-        .passes
-        .iter()
-        .flat_map(|pass| &pass.ops)
-        .any(|op| matches!(op, Op::Copy(copy) if matches!(copy.source, yu_gfx::CopySource::Screen(_))))
-}
-
-fn frame_needs_cpu_backbuffer(frame: &CompositorFrame) -> bool {
-    for pass in &frame.passes {
-        for op in &pass.ops {
-            let yu_gfx::Op::Copy(copy) = op else {
-                continue;
-            };
-            if !matches!(copy.source, yu_gfx::CopySource::Group(_)) {
-                continue;
-            }
-            if !frame.screen_snapshots.contains_key(&copy.id) {
-                return true;
-            }
-        }
-    }
-    false
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum PlannedTarget {
@@ -71,7 +37,6 @@ pub(crate) enum DrawKind {
     GroupQuad,
     Glyph { over: bool },
     GlyphMask { over: bool, tint: [u8; 3] },
-    Aux { bind_index: u32, program: Program },
 }
 
 #[derive(Clone, Debug)]
@@ -163,7 +128,6 @@ pub(crate) struct ScreenContentInput<'a> {
 pub(crate) struct FramePlan {
     pub passes: Vec<PlannedPass>,
     pub vertices: Vec<Vertex>,
-    pub aux_bind_groups: Vec<wgpu::BindGroup>,
     pub views: rustc_hash::FxHashMap<u64, wgpu::TextureView>,
     pub textures: rustc_hash::FxHashMap<u64, wgpu::Texture>,
 }
@@ -208,63 +172,4 @@ pub(crate) fn pick_filter(
         frame.filter.min
     };
     FilterKind::from_mode(mode)
-}
-
-pub(crate) fn hash_rgba(width: u32, height: u32, rgba: &[u8]) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    for value in [u64::from(width), u64::from(height)] {
-        hash ^= value;
-        hash = hash.wrapping_mul(0x100_0000_01b3);
-    }
-    for byte in rgba {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100_0000_01b3);
-    }
-    hash
-}
-
-pub(crate) fn live_snapshots(frame: &CompositorFrame, materialized: &BTreeSet<CopyId>) -> BTreeSet<CopyId> {
-    let mut live = BTreeSet::new();
-    for layer in &frame.layers {
-        if let TextureRef::Snapshot(id) = &layer.texture {
-            live.insert(*id);
-        }
-    }
-
-    let mut copy_sources: rustc_hash::FxHashMap<CopyId, Vec<CopyId>> = rustc_hash::FxHashMap::default();
-    for pass in &frame.passes {
-        for op in &pass.ops {
-            let Op::Copy(copy) = op else { continue };
-            live.insert(copy.id);
-            if let Some(TextureRef::Snapshot(id)) = &copy.source_texture {
-                live.insert(*id);
-                copy_sources.entry(copy.id).or_default().push(*id);
-            }
-        }
-    }
-
-    for id in frame.screen_snapshots.keys() {
-        live.insert(*id);
-    }
-    let mut pending: Vec<CopyId> = live.iter().copied().collect();
-    while let Some(id) = pending.pop() {
-        if !materialized.contains(&id)
-            && let Some(snapshot) = frame.screen_snapshots.get(&id)
-        {
-            for texture in &snapshot.snapshot_textures {
-                if live.insert(*texture) {
-                    pending.push(*texture);
-                }
-            }
-        }
-
-        if let Some(sources) = copy_sources.get(&id) {
-            for src in sources {
-                if live.insert(*src) {
-                    pending.push(*src);
-                }
-            }
-        }
-    }
-    live
 }

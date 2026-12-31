@@ -94,8 +94,4 @@ impl yu_render::driver::FrameRenderer for SoftRenderer {
             report: out.report,
         })
     }
-
-    fn read_snapshot(&mut self, id: yu_gfx::CopyId) -> Option<yu_render::core::Surface> {
-        self.snapshot_surface_arc(id).map(|arc| (*arc).clone())
-    }
 }

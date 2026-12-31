@@ -1,13 +1,9 @@
 use std::rc::Rc;
 
 use crate::error;
-use crate::layer::EngineValue;
 use crate::layer::LayerId;
 use crate::layer::LayerStatus;
 use crate::layer::TextureRef;
-use crate::op::ImageAction;
-use crate::op::ImageOp;
-use crate::op::OpStatus;
 use crate::state::GfxState;
 
 #[derive(Clone, Debug)]
@@ -37,12 +33,12 @@ impl GfxState {
             is_t2,
         } = params;
         let (blend, blend2, is_t2) = (*blend, *blend2, *is_t2);
-        if self.has_log_readers(dst) || self.text_pending(dst) {
+        if self.text_pending(dst) {
             return false;
         }
         let anchored = is_t2 || x.is_some() || y.is_some();
         let (dx, dy) = (x.unwrap_or(0.0).round() as i64, y.unwrap_or(0.0).round() as i64);
-        let Some(mut from_surface) = self.layer_surface(from) else {
+        let Some(mut from_surface) = self.layer_surface_without_text(from) else {
             return false;
         };
         if from != dst
@@ -55,9 +51,18 @@ impl GfxState {
                 Err(_) => return false,
             };
         }
-        let Some(to_surface) = self.layer_surface(to) else {
+        let Some(mut to_surface) = self.layer_surface_without_text(to) else {
             return false;
         };
+        if let Some(texts) = self.text_draws.get(to)
+            && !texts.draws.is_empty()
+        {
+            let draws: Vec<_> = texts.draws.iter().cloned().collect();
+            to_surface = match self.paint_frozen_texts(to_surface, &draws) {
+                Ok(painted) => painted,
+                Err(_) => return false,
+            };
+        }
         let Some(base_surface) = self.layer_surface(dst) else {
             return false;
         };
@@ -139,11 +144,6 @@ impl GfxState {
             y,
             is_t2,
         } = params;
-        let action = if is_t2 {
-            ImageAction::Other("transition2")
-        } else {
-            ImageAction::Other("transition")
-        };
         let label = if is_t2 { "TRANSITION2" } else { "TRANSITION" };
         let dst_slot = if is_t2 { "ID4" } else { "ID3" };
         let Some(to) = to else {
@@ -222,7 +222,7 @@ impl GfxState {
                     )
                     && n.layer.texture_status == LayerStatus::Executable
                     && match &n.layer.texture {
-                        TextureRef::Snapshot(sid) => self.snapshot_materializable(*sid, 8),
+                        TextureRef::Snapshot(sid) => self.frozen_pixels.contains_key(sid),
                         _ => true,
                     }
             });
@@ -256,40 +256,15 @@ impl GfxState {
         ) {
             return;
         }
-        let seq = self.next_texture_seq();
-        let target_base = self.image_target_base(&dst);
-        let (texts, texts_signature) = if from != &dst {
-            self.source_text_snapshot(from)
-        } else {
-            (Vec::new(), 0)
-        };
-
-        self.push_image_log(ImageOp {
-            seq,
-            source: from.clone(),
-            source2: Some(to),
-            source3: mask.clone(),
-            source_texture: None,
-            target_base,
-            target: Some(dst.clone()),
-            texts,
-            texts_signature,
-            action,
-            set: Some(EngineValue::Int(blend.clamp(0, 256))),
-            set2: blend2.map(|v| EngineValue::Int(v.clamp(0, 256))),
-            set_str: None,
-            sx: None,
-            sy: None,
-            x,
-            y,
-            x2: None,
-            y2: None,
-            region_from_fixed: false,
-            alpha_aware: false,
-            source_alpha: 256,
-            target_alpha: 256,
-            resize_base: None,
-            status: OpStatus::Executable,
-        });
+        self.push_diag(
+            "CGACT",
+            error::recoverable(
+                error::code::IMAGEOP_UNSUPPORTED,
+                format!(
+                    "{label} output `{}` could not be produced at command time: a source or the output has no pixels yet; the output keeps its pixels",
+                    dst.display()
+                ),
+            ),
+        );
     }
 }

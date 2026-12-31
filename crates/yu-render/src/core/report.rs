@@ -100,17 +100,11 @@ pub struct RenderTransfer {
 pub struct RenderPhases {
     pub timing: RenderTiming,
     pub transfer: RenderTransfer,
-    pub image_ops: u64,
-    pub copy_ops: u64,
     pub draw_calls: u64,
     pub copy_count: u64,
     pub snapshot_alloc: u64,
     pub surface_passes: u64,
     pub blits: u64,
-    pub alias_hits: u64,
-    pub reused_layers: u64,
-    pub materialized: u64,
-    pub cpu_fallbacks: u64,
     pub surface: SurfacePhases,
 }
 
@@ -153,7 +147,6 @@ pub struct RenderReport {
     pub ops_drawn: usize,
     pub skipped_ops_total: u32,
     pub skipped: Vec<SkippedOp>,
-    pub failed_targets: Vec<Vec<u8>>,
     pub missing_assets: Vec<AssetIssue>,
     pub skipped_text: usize,
     pub text_draws: usize,
@@ -183,8 +176,6 @@ pub(crate) fn op_kind(op: &yu_gfx::Op) -> &'static str {
         yu_gfx::Op::Group(_) => "group",
         yu_gfx::Op::Transition(_) => "transition",
         yu_gfx::Op::Mask(_) => "mask",
-        yu_gfx::Op::Copy(_) => "copy",
-        yu_gfx::Op::Image(_) => "image",
     }
 }
 
@@ -195,16 +186,5 @@ pub(crate) fn op_target(op: &yu_gfx::Op) -> String {
         yu_gfx::Op::Group(group) => group.layer.id.display(),
         yu_gfx::Op::Transition(transition) => transition.layer.id.display(),
         yu_gfx::Op::Mask(mask) => mask.layer.id.display(),
-        yu_gfx::Op::Copy(copy) => copy.dest.display(),
-        yu_gfx::Op::Image(image) => image.target.as_ref().unwrap_or(&image.source).display(),
-    }
-}
-
-#[cfg(feature = "backend-wgpu")]
-pub(crate) fn texture_target_bytes(op: &yu_gfx::Op) -> Option<&[u8]> {
-    match op {
-        yu_gfx::Op::Copy(copy) => Some(copy.dest.as_bytes()),
-        yu_gfx::Op::Image(image) => Some(image.target.as_ref().unwrap_or(&image.source).as_bytes()),
-        _ => None,
     }
 }

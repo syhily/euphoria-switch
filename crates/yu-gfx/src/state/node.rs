@@ -1,4 +1,3 @@
-mod prune;
 mod tree;
 
 use std::rc::Rc;
@@ -63,12 +62,6 @@ pub struct FrozenVersion {
     pub owner: LayerId,
     pub surface: crate::FrozenSurface,
     pub tinted_glyph: bool,
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct LayerTail {
-    pub(super) last_non_meido_seq: u64,
-    pub(super) last_meido: Option<(u64, Option<u32>)>,
 }
 
 pub fn decrement_layer_count(counts: &mut rustc_hash::FxHashMap<LayerId, u32>, id: &LayerId) {

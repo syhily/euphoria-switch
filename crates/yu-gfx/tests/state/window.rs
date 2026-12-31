@@ -96,7 +96,7 @@ fn window_and_windowinfo_match_0474_unicorn_vectors() {
 
     let wslot = |name: &str| win_params.iter().position(|p| *p == name).unwrap() as u8;
     let islot = |name: &str| info_params.iter().position(|p| *p == name).unwrap() as u8;
-    let q = |st: &GfxState, no: i64, field: &str| {
+    let q = |st: &mut GfxState, no: i64, field: &str| {
         st.query_info_with(
             "WINDOWINFO",
             &[
@@ -108,9 +108,9 @@ fn window_and_windowinfo_match_0474_unicorn_vectors() {
         .unwrap()
     };
 
-    assert_eq!(q(&state, 0, "CAPTION"), Value::Str(init_caption));
-    assert_eq!(q(&state, 0, "A"), Value::Int(256));
-    assert_eq!(q(&state, 0, "E"), Value::Int(1));
+    assert_eq!(q(&mut state, 0, "CAPTION"), Value::Str(init_caption));
+    assert_eq!(q(&mut state, 0, "A"), Value::Int(256));
+    assert_eq!(q(&mut state, 0, "E"), Value::Int(1));
 
     let updated_caption = hex_bytes("window_caption_ae_flash.updated_caption_hex");
     let (a0, e0) = (
@@ -125,60 +125,60 @@ fn window_and_windowinfo_match_0474_unicorn_vectors() {
         ArgValue::new(wslot("FLASHTIME"), Value::Int(250)),
     ]);
     assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
-    assert_eq!(q(&state, 0, "CAPTION"), Value::Str(updated_caption));
-    assert_eq!(q(&state, 0, "A"), Value::Int(a0));
-    assert_eq!(q(&state, 0, "E"), Value::Int(e0));
+    assert_eq!(q(&mut state, 0, "CAPTION"), Value::Str(updated_caption));
+    assert_eq!(q(&mut state, 0, "A"), Value::Int(a0));
+    assert_eq!(q(&mut state, 0, "E"), Value::Int(e0));
 
     let fallback = text("window_caption_ae_flash.empty_caption_fallback");
     state.apply_window(&[
         ArgValue::new(wslot("NO"), Value::Int(0)),
         ArgValue::new(wslot("CAPTION"), Value::Str(Vec::new())),
     ]);
-    assert_eq!(q(&state, 0, "CAPTION"), Value::Str(fallback.into_bytes()));
+    assert_eq!(q(&mut state, 0, "CAPTION"), Value::Str(fallback.into_bytes()));
 
     let after_sx = ints(get(&evidence, "window_sizing_and_constraints.after_sx_1280"));
     state.apply_window(&[
         ArgValue::new(wslot("NO"), Value::Int(0)),
         ArgValue::new(wslot("SX"), Value::Int(after_sx[0])),
     ]);
-    assert_eq!(q(&state, 0, "SX"), Value::Int(after_sx[0]));
-    assert_eq!(q(&state, 0, "SY"), Value::Int(after_sx[1]));
+    assert_eq!(q(&mut state, 0, "SX"), Value::Int(after_sx[0]));
+    assert_eq!(q(&mut state, 0, "SY"), Value::Int(after_sx[1]));
 
     let after_sy = ints(get(&evidence, "window_sizing_and_constraints.after_sy_720"));
     state.apply_window(&[
         ArgValue::new(wslot("NO"), Value::Int(0)),
         ArgValue::new(wslot("SY"), Value::Int(after_sy[1])),
     ]);
-    assert_eq!(q(&state, 0, "SX"), Value::Int(after_sy[0]));
-    assert_eq!(q(&state, 0, "SY"), Value::Int(after_sy[1]));
+    assert_eq!(q(&mut state, 0, "SX"), Value::Int(after_sy[0]));
+    assert_eq!(q(&mut state, 0, "SY"), Value::Int(after_sy[1]));
 
     let wsx = ints(get(&evidence, "window_sizing_and_constraints.wsx_640_client_rect"));
     state.apply_window(&[
         ArgValue::new(wslot("NO"), Value::Int(0)),
         ArgValue::new(wslot("WSX"), Value::Int(wsx[0])),
     ]);
-    assert_eq!(q(&state, 0, "WSX"), Value::Int(wsx[0]));
-    assert_eq!(q(&state, 0, "WSY"), Value::Int(wsx[1]));
+    assert_eq!(q(&mut state, 0, "WSX"), Value::Int(wsx[0]));
+    assert_eq!(q(&mut state, 0, "WSY"), Value::Int(wsx[1]));
 
     let wsy = ints(get(&evidence, "window_sizing_and_constraints.wsy_540_client_rect"));
     state.apply_window(&[
         ArgValue::new(wslot("NO"), Value::Int(0)),
         ArgValue::new(wslot("WSY"), Value::Int(wsy[1])),
     ]);
-    assert_eq!(q(&state, 0, "WSX"), Value::Int(wsy[0]));
-    assert_eq!(q(&state, 0, "WSY"), Value::Int(wsy[1]));
+    assert_eq!(q(&mut state, 0, "WSX"), Value::Int(wsy[0]));
+    assert_eq!(q(&mut state, 0, "WSY"), Value::Int(wsy[1]));
 
     let missing = "secondary_window_and_missing_queries.missing_win3";
     assert_eq!(
-        q(&state, 3, "EXIST"),
+        q(&mut state, 3, "EXIST"),
         Value::Int(int(get(&evidence, &format!("{missing}.EXIST"))))
     );
     assert_eq!(
-        q(&state, 3, "SX"),
+        q(&mut state, 3, "SX"),
         Value::Int(int(get(&evidence, &format!("{missing}.SX_int"))))
     );
     assert_eq!(
-        q(&state, 3, "CAPTION"),
+        q(&mut state, 3, "CAPTION"),
         Value::Str(text(&format!("{missing}.CAPTION_str")).into_bytes())
     );
 
@@ -189,15 +189,15 @@ fn window_and_windowinfo_match_0474_unicorn_vectors() {
         ArgValue::new(wslot("CAPTION"), Value::Str(sub_caption.clone().into_bytes())),
         ArgValue::new(wslot("NO"), Value::Int(1)),
     ]);
-    assert_eq!(q(&state, 1, "EXIST"), Value::Int(field("EXIST")));
-    assert_eq!(q(&state, 1, "SX"), Value::Int(field("SX")));
-    assert_eq!(q(&state, 1, "SY"), Value::Int(field("SY")));
-    assert_eq!(q(&state, 1, "A"), Value::Int(field("A")));
-    assert_eq!(q(&state, 1, "E"), Value::Int(field("E")));
-    assert_eq!(q(&state, 1, "CAPTION"), Value::Str(sub_caption.into_bytes()));
-    assert_eq!(q(&state, 1, "CLOSEMODE"), Value::Int(field("CLOSEMODE")));
-    assert_eq!(q(&state, 1, "MAXMODE"), Value::Int(field("MAXMODE")));
-    assert_eq!(q(&state, 1, "MINMODE"), Value::Int(field("MINMODE")));
+    assert_eq!(q(&mut state, 1, "EXIST"), Value::Int(field("EXIST")));
+    assert_eq!(q(&mut state, 1, "SX"), Value::Int(field("SX")));
+    assert_eq!(q(&mut state, 1, "SY"), Value::Int(field("SY")));
+    assert_eq!(q(&mut state, 1, "A"), Value::Int(field("A")));
+    assert_eq!(q(&mut state, 1, "E"), Value::Int(field("E")));
+    assert_eq!(q(&mut state, 1, "CAPTION"), Value::Str(sub_caption.into_bytes()));
+    assert_eq!(q(&mut state, 1, "CLOSEMODE"), Value::Int(field("CLOSEMODE")));
+    assert_eq!(q(&mut state, 1, "MAXMODE"), Value::Int(field("MAXMODE")));
+    assert_eq!(q(&mut state, 1, "MINMODE"), Value::Int(field("MINMODE")));
     assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
 }
 

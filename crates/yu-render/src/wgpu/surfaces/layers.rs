@@ -26,7 +26,6 @@ pub struct LayerSurfaces {
     pub(super) next_revision: u64,
     pub(super) pooled_bytes: usize,
     pub(super) stats: SurfaceStats,
-    pub(super) diffusion_blocks: u32,
 }
 impl Default for LayerSurfaces {
     fn default() -> Self {
@@ -48,7 +47,6 @@ impl LayerSurfaces {
             next_revision: 1,
             pooled_bytes: 0,
             stats: SurfaceStats::default(),
-            diffusion_blocks: 0,
         }
     }
     pub fn begin_frame(&mut self, frame: u64) {
@@ -85,18 +83,6 @@ impl LayerSurfaces {
     }
     pub(crate) fn stats_mut(&mut self) -> &mut SurfaceStats {
         &mut self.stats
-    }
-    pub(crate) fn diffusion_blocks(&self) -> u32 {
-        self.diffusion_blocks
-    }
-    pub(crate) fn advance_diffusion_blocks(&mut self, blocks: u32) {
-        self.diffusion_blocks = self.diffusion_blocks.saturating_add(blocks);
-    }
-    pub(crate) fn note_reused_layer(&mut self) {
-        self.stats.reused_layers += 1;
-    }
-    pub(crate) fn note_alias_hit(&mut self) {
-        self.stats.alias_hits += 1;
     }
     pub(super) fn next_hash(&mut self) -> u64 {
         let value = self.next_revision;

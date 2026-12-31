@@ -32,7 +32,6 @@ pub enum ClearSource {
 pub enum PassTarget {
     Screen,
     Offscreen(LayerId),
-    Texture(LayerId),
 }
 
 impl PassTarget {
@@ -40,7 +39,6 @@ impl PassTarget {
         match self {
             Self::Screen => "screen",
             Self::Offscreen(_) => "offscreen",
-            Self::Texture(_) => "texture",
         }
     }
 }

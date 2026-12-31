@@ -1,6 +1,5 @@
-mod copy;
 mod draw;
-mod image_op;
+mod image_ref;
 mod lifecycle;
 mod sample;
 mod text;
@@ -14,8 +13,8 @@ pub use draw::FlipMode;
 pub use draw::Snapshot;
 pub use draw::draw_direct_normal;
 pub use draw::draw_image;
-pub use image_op::ImageRef;
-pub use image_op::TransitionMask;
+pub use image_ref::ImageRef;
+pub use image_ref::TransitionMask;
 use lifecycle::RenderState;
 pub use lifecycle::SoftRenderer;
 pub use lifecycle::frame_has_drawable_output;
@@ -27,12 +26,10 @@ use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 use yu_render::core::RenderReport;
 use yu_render::core::SOLID_BLACK_PX;
-use yu_render::core::SOLID_EMPTY;
 use yu_render::core::Surface;
 use yu_render::core::test_support::op_kind;
 use yu_render::core::test_support::op_target;
 use yu_render::core::test_support::status_reason;
-use yu_render::core::test_support::texture_target_bytes;
 
 use crate::soft::texture::Texture;
 use crate::soft::texture::TextureStore;
@@ -51,31 +48,6 @@ impl std::ops::Deref for Snapshot {
 }
 
 pub(crate) type Snapshots = BTreeMap<CopyId, Snapshot>;
-
-fn solid_fill_texture(layer: Option<&Layer>) -> Texture {
-    solid_fill_texture_with(
-        layer.and_then(|layer| layer.fill),
-        layer
-            .and_then(|layer| layer.image_size())
-            .map(|size| (size.width, size.height)),
-    )
-}
-
-fn solid_fill_texture_with(fill: Option<[u8; 4]>, size: Option<(u32, u32)>) -> Texture {
-    let px = fill.unwrap_or(SOLID_EMPTY);
-    match size {
-        Some((width, height)) if width > 0 && height > 0 => Texture {
-            width,
-            height,
-            rgba: px.repeat((width as usize) * (height as usize)),
-        },
-        _ => Texture {
-            width: 1,
-            height: 1,
-            rgba: px.to_vec(),
-        },
-    }
-}
 
 pub(crate) enum SharedSourceImage {
     Texture(std::rc::Rc<Texture>),

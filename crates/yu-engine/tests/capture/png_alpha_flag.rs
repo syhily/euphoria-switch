@@ -85,6 +85,14 @@ fn render(gfx: &GfxState, store: TextureStore) -> Vec<[u8; 4]> {
 fn run_with(w: u32, h: u32, act: impl FnOnce(&mut GfxState, &ParamTable)) -> Vec<[u8; 4]> {
     let png = fixture_png(w, h);
     let mut gfx = make_state(w, h, &png);
+    let shared = gfx.resident_assets();
+    let loader_store = std::rc::Rc::new(std::cell::RefCell::new(store_for(&png)));
+    let loader = std::rc::Rc::clone(&loader_store);
+    gfx.set_asset_loader(move |key| {
+        let pixels = loader.borrow_mut().load_shared(key)?;
+        shared.set_alpha_channel(Rc::from(key), loader.borrow().has_alpha_channel(key));
+        Some(pixels)
+    });
     load_src(&mut gfx);
     let table = screen_copy_table();
     act(&mut gfx, &table);
@@ -188,7 +196,7 @@ fn resize_crop_and_copy2_preserve_png_pixel_alpha() {
 
     let copied = run_with(4, 4, |gfx, _t| {
         gfx.cgact_copy(
-            yu_gfx::CopyKind::Copy2,
+            yu_gfx::op::CopyKind::Copy2,
             &LayerId::new(b":/W0/SRC"),
             &LayerId::new(b":/W0/DST"),
             yu_gfx::state::CopyOffsetPair {

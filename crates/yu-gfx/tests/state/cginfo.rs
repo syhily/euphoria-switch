@@ -105,7 +105,7 @@ fn cginfo_onmouse_accumulates_group_offset_checks_window_bounds_and_packs_rrggbb
             (std::rc::Rc::from("Z"), EngineValue::Int(10), false),
         ],
     );
-    let q = |state: &GfxState, flag: &str, x: i64, y: i64| {
+    let q = |state: &mut GfxState, flag: &str, x: i64, y: i64| {
         let slot = |n: &str| {
             table
                 .params("CGINFO")
@@ -152,58 +152,58 @@ fn cginfo_onmouse_accumulates_group_offset_checks_window_bounds_and_packs_rrggbb
     let evidence = evidence!("p0_cginfo_vectors.flat.tsv");
     let expect = |name: &str| int(get(&evidence, &format!("onmouse.{name}.val")));
     assert_eq!(
-        q(&state, "ONMOUSE", 15, 26),
+        q(&mut state, "ONMOUSE", 15, 26),
         Value::Int(expect("onmouse_cursor_15_26_transp"))
     );
     assert_eq!(
-        q(&state, "ONMOUSE2", 15, 26),
+        q(&mut state, "ONMOUSE2", 15, 26),
         Value::Int(expect("onmouse2_cursor_15_26_transp"))
     );
     assert_eq!(
-        q(&state, "ONMOUSE3", 15, 26),
+        q(&mut state, "ONMOUSE3", 15, 26),
         Value::Int(expect("onmouse3_cursor_15_26_transp"))
     );
     assert_eq!(
-        q(&state, "ONMOUSE", 16, 27),
+        q(&mut state, "ONMOUSE", 16, 27),
         Value::Int(expect("onmouse_override_16_27_semi"))
     );
     assert_eq!(
-        q(&state, "ONMOUSE2", 16, 27),
+        q(&mut state, "ONMOUSE2", 16, 27),
         Value::Int(expect("onmouse2_override_16_27_semi"))
     );
     assert_eq!(
-        q(&state, "ONMOUSE3", 16, 27),
+        q(&mut state, "ONMOUSE3", 16, 27),
         Value::Int(expect("onmouse3_override_16_27_semi"))
     );
     assert_eq!(
-        q(&state, "ONMOUSE", 17, 28),
+        q(&mut state, "ONMOUSE", 17, 28),
         Value::Int(expect("onmouse_override_17_28_opaque"))
     );
     assert_eq!(
-        q(&state, "ONMOUSE2", 17, 28),
+        q(&mut state, "ONMOUSE2", 17, 28),
         Value::Int(expect("onmouse2_override_17_28_opaque"))
     );
     assert_eq!(
-        q(&state, "ONMOUSE3", 17, 28),
+        q(&mut state, "ONMOUSE3", 17, 28),
         Value::Int(expect("onmouse3_override_17_28_opaque"))
     );
     assert_eq!(
-        q(&state, "ONMOUSE", 14, 26),
+        q(&mut state, "ONMOUSE", 14, 26),
         Value::Int(expect("onmouse_outside_layer_14_26"))
     );
     assert_eq!(
-        q(&state, "ONMOUSE2", 19, 26),
+        q(&mut state, "ONMOUSE2", 19, 26),
         Value::Int(expect("onmouse2_outside_layer_19_26"))
     );
     assert_eq!(
-        q(&state, "ONMOUSE", 100, 26),
+        q(&mut state, "ONMOUSE", 100, 26),
         Value::Int(expect("onmouse_outside_window_100_26"))
     );
     assert_eq!(
-        q(&state, "ONMOUSE", -1, 26),
+        q(&mut state, "ONMOUSE", -1, 26),
         Value::Int(expect("onmouse_neg_window_-1_26"))
     );
-    assert_eq!(q(&state, "COLOR", 1, 1), Value::Int(0x665544));
+    assert_eq!(q(&mut state, "COLOR", 1, 1), Value::Int(0x665544));
     fn layer_of(state: &mut GfxState) -> &mut Layer {
         Rc::make_mut(
             &mut state
@@ -215,13 +215,13 @@ fn cginfo_onmouse_accumulates_group_offset_checks_window_bounds_and_packs_rrggbb
     }
     layer_of(&mut state).visible = false;
     assert_eq!(
-        q(&state, "ONMOUSE2", 17, 28),
+        q(&mut state, "ONMOUSE2", 17, 28),
         Value::Int(int(get(&evidence, "onmouse.onmouse2_when_E0")))
     );
     layer_of(&mut state).visible = true;
     layer_of(&mut state).alpha = 0;
     assert_eq!(
-        q(&state, "ONMOUSE2", 17, 28),
+        q(&mut state, "ONMOUSE2", 17, 28),
         Value::Int(int(get(&evidence, "onmouse.onmouse2_when_A0")))
     );
 }

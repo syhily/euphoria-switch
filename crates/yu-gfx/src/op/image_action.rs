@@ -65,11 +65,6 @@ impl ImageAction {
         matches!(self, Self::Other("meido"))
     }
 
-    #[must_use]
-    pub(crate) fn is_color_filter(&self) -> bool {
-        matches!(self, Self::Other("meido" | "saido" | "akarusa" | "mono" | "sepia"))
-    }
-
     pub fn is_in_place_filter(&self) -> bool {
         if matches!(self, Self::Rotation | Self::Resize | Self::Trim) {
             return true;
@@ -105,11 +100,6 @@ impl ImageAction {
             self,
             Self::Merge | Self::Merge2 | Self::Other("xor" | "and" | "mask_alpha")
         )
-    }
-
-    #[must_use]
-    pub(crate) fn reads_source_pixels(&self) -> bool {
-        !matches!(self, Self::RectPaint | Self::RectPaint2 | Self::RectPaint3)
     }
 
     pub fn is_bilinear_scale(&self) -> bool {

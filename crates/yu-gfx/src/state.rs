@@ -3,23 +3,20 @@ pub mod cg;
 mod cgact;
 pub mod config;
 mod core;
+pub(crate) mod deferred;
 pub mod dispatch;
 pub mod frame;
 mod init;
 mod movie;
 pub mod node;
-mod op_log;
 pub mod params;
 pub mod query;
 mod resident;
-mod snapshot;
 pub mod text;
 mod window;
 
 pub use core::GfxState;
-pub use core::SnapshotMeta;
 
-pub use catch_up::CatchUpBudget;
 pub use catch_up::CatchUpStats;
 pub use catch_up::FallbackReason;
 pub use cg::ScaleEdit;

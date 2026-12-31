@@ -49,9 +49,6 @@ impl Planner<'_> {
         use std::hash::Hash;
         use std::hash::Hasher;
 
-        if matches!(draw.kind, DrawKind::Aux { .. }) {
-            return None;
-        }
         let mut hasher = rustc_hash::FxHasher::default();
         match draw.kind {
             DrawKind::Glyph { over } => over.hash(&mut hasher),

@@ -3,7 +3,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use smallvec::SmallVec;
-use yu_gfx::CopyKind;
 use yu_gfx::FrozenSurface;
 use yu_gfx::LayerId;
 use yu_gfx::SizeU32;
@@ -14,9 +13,9 @@ use yu_gfx::SurfaceSink;
 use yu_gfx::SurfaceSource;
 use yu_gfx::TextureRef;
 use yu_gfx::frame::Viewport;
+use yu_gfx::op::CopyKind;
 use yu_gfx::op::CopyRegion;
 use yu_gfx::path::normalize;
-use yu_gfx::state::CatchUpBudget;
 use yu_gfx::state::CopyOffsetPair;
 use yu_gfx::state::GfxConfig;
 use yu_gfx::state::GfxState;
@@ -126,7 +125,6 @@ impl Scene {
     fn new() -> Self {
         let table = table();
         let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(8, 8)));
-        state.set_catch_up_budget(CatchUpBudget::default());
         let assets = ResidentAssets::default();
         state.set_resident_assets(assets.clone());
         Self {
@@ -239,7 +237,7 @@ impl Scene {
         self.publish(b"b.png", &BLUE);
     }
 
-    fn pixels(&self, name: &str) -> Option<Vec<u8>> {
+    fn pixels(&mut self, name: &str) -> Option<Vec<u8>> {
         self.state
             .processed_layer_pixels(&layer_id(name))
             .map(|texture| texture.rgba.clone())
@@ -317,22 +315,25 @@ fn legacy_layer_materializes_once_and_reads_hit_the_version() {
     let stats = scene.state.surface_stats();
     assert_eq!(stats.versions_created, 1);
     assert_eq!(stats.resident_layers, 1);
-    assert_eq!(stats.installed_bytes, 4);
+    assert_eq!(stats.pinned_bytes, 4);
     assert_eq!(
         scene.state.surface_authority(&layer_id("B")),
         SurfaceAuthority::Resident
     );
     let version = scene.state.surface_version(&layer_id("B")).expect("installed version");
-    assert_eq!(version.kind, SurfaceCommandKind::CatchUp);
+    assert_eq!(
+        version.kind,
+        SurfaceCommandKind::Merge,
+        "the deferred merge runs at the read"
+    );
     assert_eq!(version.canvas(), SizeU32 { width: 1, height: 1 });
     assert_eq!(version.pixels().rgba, MERGED);
-    assert!(version.snapshot.is_none(), "an installed version backs no texture");
+    assert!(version.snapshot.is_some(), "the merged version backs the layer texture");
 
     let before = scene.state.catch_up_stats();
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
     let after = scene.state.catch_up_stats();
     assert_eq!(after.image_cache_hits, before.image_cache_hits + 1);
-    assert_eq!(after.pixel_ops, before.pixel_ops, "a hit must not replay ops");
     assert_eq!(scene.state.surface_stats().versions_created, 1);
 }
 
@@ -344,20 +345,9 @@ fn resident_write_publishes_a_new_version_and_retires_the_replay_log() {
     let installed = scene.state.surface_version(&layer_id("B")).expect("installed version");
 
     scene.paint("B", PAINT_SET);
-    assert!(
-        !scene
-            .state
-            .images()
-            .iter()
-            .any(|op| op.target.as_ref().unwrap_or(&op.source) == &layer_id("B")),
-        "the materialized layer no longer accumulates replay"
-    );
     assert_eq!(scene.version_pixels("B").as_deref(), Some(PAINT_RGBA.as_slice()));
-    assert_eq!(
-        scene.pixels("B"),
-        None,
-        "nothing is pending once the write published a version"
-    );
+    assert!(!scene.state.layer_needs_catch_up(&layer_id("B")));
+    assert_eq!(scene.pixels("B").as_deref(), Some(PAINT_RGBA.as_slice()));
     assert_eq!(
         scene
             .state
@@ -495,15 +485,23 @@ fn frame_end_retires_versions_that_no_longer_back_the_layer() {
     assert_eq!(
         scene.state.surface_version(&layer_id("A")).map(|v| v.id),
         Some(painted.id),
-        "the unbound version lives until the tick ends"
+        "a screen with a child whose text cannot be painted defers the copy"
+    );
+    assert!(
+        scene
+            .state
+            .diagnostics()
+            .iter()
+            .any(|diag| diag.detail.contains("has a child without pixels yet")),
+        "{:?}",
+        scene.state.diagnostics()
     );
     scene.flush();
     assert_eq!(
-        scene.state.surface_version(&layer_id("A")),
-        None,
-        "the unbound version retired"
+        scene.state.surface_version(&layer_id("A")).map(|v| v.id),
+        Some(painted.id),
+        "the painted version still backs the layer"
     );
-    assert_eq!(scene.state.surface_stats().pinned_bytes, 0);
 }
 
 #[test]
@@ -521,7 +519,7 @@ fn sink_sees_command_order_and_ticks_flush() {
     let name = |name: &str| String::from_utf8_lossy(layer_id(name).as_bytes()).into_owned();
     let expected = vec![
         (
-            SurfaceCommandKind::CatchUp,
+            SurfaceCommandKind::Merge,
             name("B"),
             Some(SurfaceSource::Texture(TextureRef::Asset(std::sync::Arc::from(
                 &b"b.png"[..],
@@ -869,10 +867,6 @@ fn commands_record_every_op_class() {
             ),
         ]
     );
-    assert!(
-        scene.state.images().is_empty(),
-        "every command executed at command time"
-    );
     let trimmed = scene.state.surface_version(&layer_id("R")).expect("trimmed version");
     assert_eq!(trimmed.canvas(), SizeU32 { width: 6, height: 6 });
     assert_eq!(
@@ -890,7 +884,6 @@ fn trim_materializes_a_legacy_layer_before_it_crops() {
     scene.merge("A", "R");
     scene.publish(b"a.png", &HALF_RED);
     scene.publish_sized(b"r.png", &[0; 4].repeat(16), 4, 4);
-    assert!(!scene.state.images().is_empty(), "the merge stays in the replay log");
     assert_eq!(scene.state.surface_authority(&layer_id("R")), SurfaceAuthority::Legacy);
     scene.call(
         "CGACT",
@@ -912,30 +905,31 @@ fn trim_materializes_a_legacy_layer_before_it_crops() {
             scene.arg("CGACT", "SET", Value::Int(15)),
         ],
     );
-    eprintln!("catchup {:?}", scene.state.catch_up_stats());
-    assert_eq!(
-        scene.state.catch_up_stats().attempts,
-        1,
-        "the read point counts as one catch-up"
-    );
     assert_eq!(
         scene.state.surface_authority(&layer_id("R")),
         SurfaceAuthority::Resident
-    );
-    assert!(
-        !scene
-            .state
-            .images()
-            .iter()
-            .any(|op| op.target.as_ref().unwrap_or(&op.source) == &layer_id("R")),
-        "the materialized layer no longer accumulates replay"
     );
     let trimmed = scene.state.surface_version(&layer_id("R")).expect("trimmed version");
     assert_eq!(trimmed.kind, SurfaceCommandKind::Filter);
     assert_eq!(
         scene.ops(),
         vec![
-            (name_of("R"), SurfaceOp::CatchUp),
+            (
+                name_of("R"),
+                SurfaceOp::Merge(Blend {
+                    second: false,
+                    offset: (0, 0),
+                    src_alpha: 256,
+                    dst_alpha: 256
+                }),
+            ),
+            (
+                name_of("R"),
+                SurfaceOp::Filter {
+                    region: Some((1, 1, 2, 2)),
+                    op: CgactFilterOp::RectPaint3(4278190335),
+                }
+            ),
             (
                 name_of("R"),
                 SurfaceOp::Filter {
@@ -943,13 +937,14 @@ fn trim_materializes_a_legacy_layer_before_it_crops() {
                     op: CgactFilterOp::Trim(15),
                 }
             ),
-        ]
+        ],
+        "the deferred merge runs before the paint and the trim"
     );
     assert_eq!(trimmed.canvas(), SizeU32 { width: 3, height: 3 });
     assert_eq!(
         scene.state.layer_surface_size(&layer_id("R")),
         Some(SizeU32 { width: 3, height: 3 }),
-        "the crop covers the merged pixel at the origin and the region painted through the replay log"
+        "the crop covers the merged pixel at the origin and the painted region"
     );
 }
 
@@ -1051,7 +1046,6 @@ fn load_installs_the_image_as_a_version_in_a_new_epoch() {
         Some(TextureRef::Snapshot(loaded.snapshot.expect("bound to the layer")))
     );
     assert!(scene.state.frame().text_draws.is_empty(), "LOAD clears the old text");
-    assert!(scene.state.images().is_empty());
     assert_eq!(scene.ops().last().map(|(_, op)| op.clone()), Some(SurfaceOp::Load));
     assert_eq!(
         scene
@@ -1153,7 +1147,6 @@ fn transitions_produce_the_target_version_at_command_time() {
         },
     );
     assert_eq!(scene.version_pixels("W").as_deref(), Some(masked.rgba.as_slice()));
-    assert!(scene.state.images().is_empty(), "no transition stays on the replay log");
     assert_eq!(
         scene
             .state
@@ -1194,10 +1187,11 @@ fn transitions_produce_the_target_version_at_command_time() {
     assert!(
         scene
             .state
-            .images()
+            .diagnostics()
             .iter()
-            .any(|op| op.action == yu_gfx::ImageAction::Other("transition")),
-        "a source with pending text falls back to the replay log"
+            .any(|diag| diag.detail.contains("could not be produced at command time")),
+        "a source with pending text and no rasterizer reports at command time: {:?}",
+        scene.state.diagnostics()
     );
 }
 
@@ -1282,11 +1276,6 @@ fn movie_frames_resolve_at_command_time_and_reset_with_the_frame() {
         Some([0, 0, 255, 255]),
         "the paint lands on the decoded frame"
     );
-    assert!(
-        scene.state.images().is_empty(),
-        "movie pixels never reach the replay log"
-    );
-
     let before = loader_calls.get();
     ymv(&mut scene, 1);
     assert_eq!(

@@ -14,7 +14,7 @@ use crate::state::GfxState;
 use crate::state::TextureSampler;
 
 pub trait LayerCapture {
-    fn capture(&mut self, state: &GfxState, id: &[u8]) -> Result<Option<CapturedImage>, Diag>;
+    fn capture(&mut self, state: &mut GfxState, id: &[u8]) -> Result<Option<CapturedImage>, Diag>;
 
     fn restore(&mut self, state: &mut GfxState, id: &[u8], image: &CapturedImage) -> Result<bool, Diag>;
 }
@@ -89,7 +89,7 @@ impl GraphicsHost for GfxHost {
     fn query(&mut self, command: &str, args: &[ArgValue]) -> Result<Value, Diag> {
         let GfxHost { state, sampler, .. } = self;
         let sampler = sampler.as_mut().map(|boxed| boxed.as_mut() as &mut dyn TextureSampler);
-        state.borrow().query_info_with(command, args, sampler)
+        state.borrow_mut().query_info_with(command, args, sampler)
     }
 
     fn note_asset_size(&mut self, key: &[u8], width: u32, height: u32) {
@@ -118,8 +118,8 @@ impl GraphicsHost for GfxHost {
         let GfxHost { state, capture, .. } = self;
         match capture {
             Some(capture) => {
-                let state = state.borrow();
-                capture.capture(&state, id)
+                let mut state = state.borrow_mut();
+                capture.capture(&mut state, id)
             }
             None => Ok(None),
         }

@@ -115,10 +115,6 @@ impl TextureCache {
         self.asset_ids.get(key).map(|(id, _)| *id)
     }
 
-    pub(crate) fn asset_key_for_id(&self, id: u64) -> Option<&[u8]> {
-        self.asset_keys.get(&id).map(Vec::as_slice)
-    }
-
     pub(super) fn recycle_texture(&mut self, tex: Rc<GpuTexture>) {
         let Ok(owned) = Rc::try_unwrap(tex) else {
             return;

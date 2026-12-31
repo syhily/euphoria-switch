@@ -4,7 +4,6 @@ use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 
 use crate::core::RenderReport;
-use crate::core::SnapshotSource;
 use crate::core::Surface;
 use crate::core::TextComposer;
 use crate::core::TextureStore;
@@ -105,17 +104,6 @@ pub trait FrameRenderer {
     fn as_wgpu_mut(&mut self) -> Option<&mut WgpuRenderer> {
         None
     }
-
-    fn snapshot_source(&self) -> Option<Box<dyn SnapshotSource>> {
-        None
-    }
-
-    fn refresh_snapshot_registry(&mut self) {}
-
-    fn read_snapshot(&mut self, id: yu_gfx::CopyId) -> Option<Surface> {
-        let _ = id;
-        None
-    }
 }
 
 impl FrameRenderer for WgpuRenderer {
@@ -191,17 +179,5 @@ impl FrameRenderer for WgpuRenderer {
 
     fn as_wgpu_mut(&mut self) -> Option<&mut WgpuRenderer> {
         Some(self)
-    }
-
-    fn snapshot_source(&self) -> Option<Box<dyn SnapshotSource>> {
-        Some(WgpuRenderer::snapshot_source(self))
-    }
-
-    fn refresh_snapshot_registry(&mut self) {
-        WgpuRenderer::refresh_snapshot_registry(self);
-    }
-
-    fn read_snapshot(&mut self, id: yu_gfx::CopyId) -> Option<Surface> {
-        WgpuRenderer::read_snapshot(self, id)
     }
 }

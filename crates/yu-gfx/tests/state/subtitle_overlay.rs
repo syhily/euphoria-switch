@@ -99,15 +99,3 @@ fn clearing_subtitle_removes_layer() {
     let frame = state.frame();
     assert!(!frame.layers.iter().any(|l| l.id.display() == ":/SUBTITLE"));
 }
-
-#[test]
-fn snapshot_capture_excludes_subtitle() {
-    let mut state = state();
-    state.set_subtitle_overlay(Some(subtitle()));
-    if let Some(snapshot) = state.capture_screen_snapshot() {
-        assert!(
-            snapshot.layer_ids.iter().all(|id| id.display() != ":/SUBTITLE"),
-            "screen snapshots must not include the subtitle layer"
-        );
-    }
-}

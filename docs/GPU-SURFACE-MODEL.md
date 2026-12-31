@@ -439,7 +439,7 @@ should become version/COW hazard tests.
 
 ### `CompositorFrame.passes` dependency scope
 
-Tests that need rewriting:
+Tests that needed rewriting (done; the list records the scope):
 
 - `crates/yu-gfx/tests/state/command_time_reads.rs`, `cginfo_color.rs`, `copy2.rs`, `load_image.rs`,
   `swap_bindings.rs`: assert SurfaceVersion and command-time readback.
@@ -490,11 +490,10 @@ largest uncertainties. This is a planning estimate, not a committed schedule.
 
 ### Interlock with the in-progress catch-up freeze
 
-The short-term catch-up freeze may continue as the pre-migration diagnostic and safety net, but it should be
-confined to a `LegacySurfaceAdapter`. The first migration phase makes `SAVE`/`CGINFO` read from the
-SurfaceStore; for layers that have not switched, the adapter performs one bounded replay and installs a
-version, after which that layer no longer accumulates replay. This gradually reduces `catch_up_cache` hits
-without letting the old and new paths both be pixel sources of truth.
+The short-term catch-up freeze served as the pre-migration diagnostic and safety net inside a
+`LegacySurfaceAdapter`: `SAVE`/`CGINFO` read from the SurfaceStore, and a layer without a version got one
+bounded replay that installed a version. Phase 6 removed the adapter together with the replay log; the
+SurfaceStore is the only pixel source of truth.
 
 ### Implementation status
 
@@ -531,8 +530,9 @@ without letting the old and new paths both be pixel sources of truth.
   stage; text itself still runs the CPU kernel (`paint_command_text`).
 - **Phase 2c (filters)**: landed. Whole-surface `Program::Transform` filters (SEPIA, MONO, SAIDO, AKARUSA,
   MOSAIC, RASTER/2/3, BLUR/2/3) execute on the sink with the frame path's mode codes and match the CPU kernel
-  byte for byte on Metal; `SurfaceSink::supports` keeps them on the replay log for hosts without a GPU sink.
-  BLUR4 (multi-scale) and region filters stay on the CPU kernel because the GPU filter path is whole-surface.
+  byte for byte on Metal; `SurfaceSink::supports` selects the sink or the CPU kernel, and either way the
+  filter executes at command time. BLUR4 (multi-scale) and region filters run on the CPU kernel because the
+  GPU filter path is whole-surface.
 - **Phase 2d (resize)**: landed. `Resize` runs on the sink as a gray-transparent clear plus the clipped base
   blit, with the new size as canvas and display; Metal pins parity with the CPU kernel for expand, crop and
   out-of-range-clipped cases.
@@ -543,22 +543,24 @@ without letting the old and new paths both be pixel sources of truth.
   pixels; matching the CPU kernel needs a new rotation shader (an integer-sampled quarter-turn path at least).
 - **Phase 4 (capture and LOAD)**: landed for `LOAD[ID]`. `GfxState::install_captured` installs the captured
   pixels as the layer's version in a new epoch (`SurfaceOp::Load`) and drops the PNG overlay round trip;
-  `SAVE[ID]` reads the current version first and keeps the snapshot mirror/copy chain only for copies still on
-  the replay log. Remaining: the tests that still assert `CompositorFrame.passes` structure move to version
-  and pixel assertions together with the replay removal in phase 6.
+  `SAVE[ID]` reads the layer's version (`processed_layer_pixels`, then `layer_surface`, then the frozen
+  snapshot its texture points at) with no copy chain. The tests that asserted `CompositorFrame.passes`
+  structure moved to version and pixel assertions in phase 6.
 - **Phase 3 (transitions)**: landed on the CPU kernel. `cgact_transition` publishes the output version at
   command time (`SurfaceOp::Transition`; unanchored lerp, anchored `transition_into`, `TRANSITION2` with the
-  mask) whenever the sources resolve and the output has no log readers; `yu-gfx/tests/state/surface_store.rs`
-  pins the pixels against the kernels and the fallback to the replay log.
+  mask) whenever the sources resolve and the output has no pending text; `yu-gfx/tests/state/surface_store.rs`
+  pins the pixels against the kernels and the diagnostic an unresolvable source produces.
 - **Phase 3 (text and MEIDO)**: landed on the GPU. The renderer shares `TextComposer`/`TextGpuRenderer`
   handles with the sink (`FrameRenderer::text_composer` returns a `TextComposerRef` guard), `CGACT[TEXT]`
   asks the sink first and the glyph quads are drawn into the layer version at command time through the frame's
   quad encoder; the CPU rasterizer and the pending-draw path remain the fallbacks. Per the project decision
   the GPU glyph pipeline is the authority for version pixels (byte parity with the CPU composer is not a gate;
   `text_gpu.rs` pins the two-step rounding difference). `MEIDO` runs as Transform mode 3.
-- **Phase 3 (W0 and groups)**: `freeze_composite` materializes children with pending log ops or text through
-  the store before compositing, so `COPY2 :/W0/` freezes an independent version at command time and the
-  whole-frame `ScreenSnapshot` is left to external overlays (movie/subtitle) and hidden windows.
+- **Phase 3 (W0 and groups)**: landed. `freeze_composite` retries pending ops, materializes children with
+  pending text through one read, skips children without a texture and composites the rest, so `COPY2 :/W0/`
+  (with or without the trailing slash) freezes an independent version at command time and an empty screen
+  freezes to its clear colour; the whole-frame `ScreenSnapshot` is deleted. External overlays (movie/subtitle)
+  and hidden windows still refuse the freeze with a diagnostic.
 - **Phase 2f (`SIZE4` and positive `ROTATION`)**: landed with new integer shaders. `Program::Size4` replicates
   the box kernels (ratio-2 modern average, general sum with `i16` wrapping, supersample) and `Program::Rotate`
   replicates the 16.16 fixed-point rotation with its per-row span clipping; both are in the `yu-shader`
@@ -567,19 +569,23 @@ without letting the old and new paths both be pixel sources of truth.
   `yu_gfx::surface::rotation::fixed_point`, shared by both sides. The Switch DKSH pack must be regenerated for
   the two new programs (phase 5); until then a Switch sink falls back to the CPU kernel when the pipeline is
   missing.
-- **Phase 6 (replay bookkeeping)**: the bake bookkeeping is gone. `baked_images`, `pending_baked`,
-  `baked_copies`, `pending_copies`, `image_prefixes`, `GfxConfig::compact_image_log`, the renderer's retry-prefix
-  cache and the engine's `commit_baked`/`discard_baked` are deleted; the planner emits every logged op for live
-  layers each frame and the renderer's private `applied_at` chain cache dedups repeated sequences. Dead-write
-  elimination through the `readers` set is gone (the set stays as the composited-layer input for present).
-  `retry_deferred_image_ops` keeps only the one-shot promotion of a deferred op once its source surface
-  resolves (asset arrival), in log order with later overlapping ops re-queued. Movie layers are external
-  surfaces that materialize on read: `layer_surface` decodes the current frame through the store's movie
-  loader, so `COPY`/`CGACT` on them publish versions, and `YMV`/`YMVEND` reset the slot. What still reaches
-  the log is what could not execute at command time: writes blocked by log readers or pending text, screen or
-  group copies while a movie/subtitle overlay is active, and layers whose history was lost; those still present
-  through `CompositorFrame.passes` and the remaining `ScreenSnapshot` entries. `SIZE3`/`SIZE5` and E-mote stay
-  explicit `Unimplemented` (zero corpus uses).
+- **Phase 6 (replay removal)**: landed. `image_log`, `copy_log`, `Op::Image`/`Op::Copy`,
+  `PassTarget::Texture`, `ScreenSnapshot`/`screen_snapshots`, the `readers` closure, `baked_images`,
+  `pending_baked`, `baked_copies`, `pending_copies`, `image_prefixes`, `snapshot_reads`/`snapshot_meta`,
+  `layer_tail`, `CatchUpBudget` and the `SnapshotSource` plumbing are deleted. Every CGACT op executes at
+  command time or waits on `GfxState`'s deferred list (`pending_op_count`) until its source pixels or target
+  layer exist; the list is retried at `FrameStart` (before the frame is built) and before any later CGACT on
+  the same layer, and an op that cannot execute reports an explicit `Unimplemented` diagnostic. Edits on a
+  layer with pending text run on the text-less version and the text stays pending for read time; a copy of a
+  text-bearing source freezes the text-less base and moves the text draws to the target; `PageClear` clears
+  the page's text draws. `CompositorFrame.passes` only carries screen/offscreen passes of
+  `Op::{Layer, Group, Transition, Mask}`, the wgpu backend has no frame-time image/copy/pixel-op path
+  (`prepare_frozen` uploads the frozen versions a frame references), the soft renderer has no `image_op`
+  module, and `GfxCapture` reads versions only. Tests that asserted log structure were deleted or moved to
+  version/pixel assertions (`yu-gfx/tests/state/{log_pruning,snapshot_index}.rs` pruned;
+  `yu-render/tests/wgpu/{recycled_copy,warm_budget}.rs` deleted). `SIZE3`/`SIZE5` and E-mote stay explicit
+  `Unimplemented` (zero corpus uses); DIFFUSION and WHIRLPOOL report `Unimplemented` at command time because
+  the game corpus never issues them and no command-time kernel exists.
 
 ## 9. What to Borrow from Upstream
 

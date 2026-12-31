@@ -11,20 +11,30 @@ impl GfxState {
         self.layer_surface_with(id, None)
     }
 
+    pub(crate) fn layer_surface_without_text(&self, id: &LayerId) -> Option<crate::FrozenSurface> {
+        self.layer_surface_opt(id, None, true)
+    }
+
     pub(crate) fn layer_surface_with(
         &self,
         id: &LayerId,
         edit: Option<&SurfaceEdit<'_>>,
     ) -> Option<crate::FrozenSurface> {
+        self.layer_surface_opt(id, edit, false)
+    }
+
+    fn layer_surface_opt(
+        &self,
+        id: &LayerId,
+        edit: Option<&SurfaceEdit<'_>>,
+        ignore_text: bool,
+    ) -> Option<crate::FrozenSurface> {
         let layer = self.layer(id)?;
-        if self.text_pending(id) {
+        if self.text_pending(id) && edit.is_none() && !ignore_text {
             return None;
         }
         if let Some(surface) = self.resident_surface(id) {
             return Some(surface);
-        }
-        if self.image_pending(id) {
-            return None;
         }
         match &layer.texture {
             TextureRef::SolidBlack1x1 => crate::FrozenFill::new(

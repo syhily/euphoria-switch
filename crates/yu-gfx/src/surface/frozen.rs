@@ -42,6 +42,13 @@ impl FrozenSurface {
         }
     }
 
+    pub fn storage_identity(&self) -> usize {
+        match self {
+            Self::Asset(asset) => asset.storage_identity(),
+            Self::Fill(fill) => std::ptr::from_ref(fill) as usize,
+        }
+    }
+
     pub fn canvas(&self) -> SizeU32 {
         match self {
             Self::Fill(fill) => fill.canvas,

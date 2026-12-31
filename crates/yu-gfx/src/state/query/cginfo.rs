@@ -13,7 +13,7 @@ use crate::state::query::int_arg;
 
 impl GfxState {
     pub(crate) fn query_cginfo(
-        &self,
+        &mut self,
         args: &[ArgValue],
         sampler: Option<&mut dyn TextureSampler>,
     ) -> Result<Value, Diag> {
@@ -99,7 +99,8 @@ impl GfxState {
         let Some(node) = self.nodes.get(path_buf.as_slice()) else {
             return Ok(Value::Int(0));
         };
-        let layer = &node.layer;
+        let layer = std::rc::Rc::clone(&node.layer);
+        let layer = &*layer;
         Ok(match flag {
             "E" => Value::Int(i64::from(layer.visible)),
             "A" => Value::Int(i64::from(layer.alpha)),

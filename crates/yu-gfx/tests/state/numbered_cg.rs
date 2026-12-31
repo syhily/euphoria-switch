@@ -58,7 +58,7 @@ fn lint_and_lint2_queries_match_numbered_and_scalar_writes() {
         (state, table)
     }
 
-    fn query(state: &GfxState, table: &ParamTable, id: &[u8], field: &str) -> Value {
+    fn query(state: &mut GfxState, table: &ParamTable, id: &[u8], field: &str) -> Value {
         let slot = |name: &str| {
             table
                 .params("CGINFO")
@@ -88,10 +88,10 @@ fn lint_and_lint2_queries_match_numbered_and_scalar_writes() {
         Some(1),
         Some(2),
     );
-    assert_eq!(query(&scalar, &table, b"BTN_A1", "LINT"), Value::Int(11));
-    assert_eq!(query(&scalar, &table, b"BTN_A1", "LINT2"), Value::Int(22));
-    assert_eq!(query(&scalar, &table, b"MISSING", "LINT"), Value::Int(0));
-    assert_eq!(query(&scalar, &table, b"MISSING", "LINT2"), Value::Int(0));
+    assert_eq!(query(&mut scalar, &table, b"BTN_A1", "LINT"), Value::Int(11));
+    assert_eq!(query(&mut scalar, &table, b"BTN_A1", "LINT2"), Value::Int(22));
+    assert_eq!(query(&mut scalar, &table, b"MISSING", "LINT"), Value::Int(0));
+    assert_eq!(query(&mut scalar, &table, b"MISSING", "LINT2"), Value::Int(0));
 
     let (mut batch, table) = configured();
     let names = [b"A".to_vec()];
@@ -106,10 +106,10 @@ fn lint_and_lint2_queries_match_numbered_and_scalar_writes() {
             pc: 2,
         });
     }
-    assert_eq!(query(&batch, &table, b"BTN_A1", "LINT"), Value::Int(1));
-    assert_eq!(query(&batch, &table, b"BTN_A1", "LINT2"), Value::Int(1));
-    assert_eq!(query(&batch, &table, b"MISSING", "LINT"), Value::Int(0));
-    assert_eq!(query(&batch, &table, b"MISSING", "LINT2"), Value::Int(0));
+    assert_eq!(query(&mut batch, &table, b"BTN_A1", "LINT"), Value::Int(1));
+    assert_eq!(query(&mut batch, &table, b"BTN_A1", "LINT2"), Value::Int(1));
+    assert_eq!(query(&mut batch, &table, b"MISSING", "LINT"), Value::Int(0));
+    assert_eq!(query(&mut batch, &table, b"MISSING", "LINT2"), Value::Int(0));
 }
 
 #[test]

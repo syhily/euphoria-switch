@@ -68,7 +68,7 @@ pub(crate) fn plan_screen_pass_ops(
                 dst_height: height,
                 counted: true,
                 exact_compute,
-                raster_layers: raster_simple && !crate::wgpu::frame::passes::frame_reads_screen(frame),
+                raster_layers: raster_simple,
             };
             for op in &pass.ops {
                 planner.plan_op(op, &mut planned)?;

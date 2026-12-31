@@ -73,7 +73,7 @@ fn default_fontinfo_name_matches_opposans() {
         cmd.params.iter().position(|p| p.name == "NAME").unwrap() as u8
     };
     let font_name = engine
-        .gfx_state()
+        .gfx_state_mut()
         .unwrap()
         .query_info_with(
             "FONTINFO",
@@ -94,7 +94,7 @@ fn default_fontinfo_name_matches_opposans() {
         cmd.params.iter().position(|p| p.name == "NO").unwrap() as u8
     };
     let Value::Int(num) = engine
-        .gfx_state()
+        .gfx_state_mut()
         .unwrap()
         .query_info_with(
             "FONTINFO",
@@ -109,7 +109,7 @@ fn default_fontinfo_name_matches_opposans() {
     let mut found_default = false;
     for i in 1..=num {
         let name = engine
-            .gfx_state()
+            .gfx_state_mut()
             .unwrap()
             .query_info_with(
                 "FONTINFO",

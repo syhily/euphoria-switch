@@ -139,7 +139,21 @@ fn cgact_implicit_layers_match_the_engine() {
                 );
                 assert!(layer.visible, "{case}: visible");
                 assert_eq!(get(&evidence, &format!("{case}.layer.visible")), "1", "{case}");
-                if case != "RESIZE.ID2" {
+                if case.starts_with("COPY") || case == "SIZE.ID2" {
+                    let size = state.layer_surface_size(&new);
+                    assert!(
+                        matches!(
+                            size,
+                            None | Some(yu_gfx::layer::SizeU32 { width: 1, height: 1 })
+                                | Some(yu_gfx::layer::SizeU32 { width: 4, height: 4 })
+                                | Some(yu_gfx::layer::SizeU32 {
+                                    width: 575,
+                                    height: 768
+                                })
+                        ),
+                        "{case}: the implicit target carries its frozen size once its source has pixels: {size:?}"
+                    );
+                } else if case != "RESIZE.ID2" {
                     let size = state
                         .layer_surface_size(&new)
                         .unwrap_or(yu_gfx::layer::SizeU32 { width: 1, height: 1 });

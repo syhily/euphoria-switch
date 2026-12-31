@@ -12,10 +12,10 @@ use crate::capture::GfxCapture;
 use crate::capture::intended_size;
 
 impl LayerCapture for GfxCapture {
-    fn capture(&mut self, state: &GfxState, id: &[u8]) -> Result<Option<CapturedImage>, Diag> {
+    fn capture(&mut self, state: &mut GfxState, id: &[u8]) -> Result<Option<CapturedImage>, Diag> {
         self.textures_mut().begin_frame();
         let parsed = yu_gfx::path::normalize(id, None, false);
-        let Some(layer) = state.layer(&parsed.path) else {
+        let Some(layer) = state.layer(&parsed.path).cloned() else {
             return Ok(None);
         };
         let texture = layer.texture.clone();
@@ -24,7 +24,7 @@ impl LayerCapture for GfxCapture {
             return Ok(None);
         }
 
-        let size = intended_size(state, layer);
+        let size = intended_size(state, &layer);
         let mut catch_up = None;
         if state.layer_needs_catch_up(&parsed.path)
             && let Some(texture) = state.processed_layer_pixels(&parsed.path)
@@ -41,21 +41,6 @@ impl LayerCapture for GfxCapture {
         } else {
             match &texture {
                 _ if frozen.is_some() => frozen.as_ref().map(Surface::from_frozen),
-                TextureRef::Snapshot(copy_id) => {
-                    let mirror = self
-                        .snapshot_pixels(*copy_id)
-                        .or_else(|| self.chain_snapshot(*copy_id, state));
-                    if mirror.is_none() {
-                        self.wanted.insert(*copy_id);
-                        self.missing_pixels += 1;
-                        log::warn!(
-                            target: "yu-engine",
-                            "[caption] snapshot {} pixels not materialized (readback + copy chain failed); deferred",
-                            copy_id.0
-                        );
-                    }
-                    mirror.map(|mirror| mirror.to_surface())
-                }
                 TextureRef::Asset(key) => self.textures_mut().resolve(key).ok().map(|texture| Surface {
                     width: texture.width,
                     height: texture.height,
@@ -82,30 +67,16 @@ impl LayerCapture for GfxCapture {
                             rgba: Surface::new(width, height, [0, 0, 0, 255]).rgba,
                         }));
                     }
-                    let traces: Vec<String> = state
-                        .copies()
-                        .iter()
-                        .filter(|copy| {
-                            copy.dest == parsed.path || copy.source.layer().is_some_and(|source| *source == parsed.path)
-                        })
-                        .map(|copy| {
-                            format!(
-                                "id={} kind={:?} status={:?} source={:?} src_tex={:?} region={:?}",
-                                copy.id.0, copy.kind, copy.status, copy.source, copy.source_texture, copy.region
-                            )
-                        })
-                        .collect();
                     log::warn!(
                         target: "yu-engine",
                         "[caption] SAVE[ID] target {} is the 1x1 black placeholder \
-                         (COPY missing?) layer_texture={:?} copies[{}]={:?}",
+                         (COPY missing?) layer_texture={:?}",
                         parsed.path.display(),
-                        texture,
-                        traces.len(),
-                        traces
+                        texture
                     );
                     Some(Surface::new(1, 1, [0, 0, 0, 255]))
                 }
+                TextureRef::Snapshot(copy_id) => state.frozen_surface(*copy_id).map(Surface::from_frozen),
                 TextureRef::None | TextureRef::Offscreen(_) => None,
             }
         };

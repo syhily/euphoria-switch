@@ -302,32 +302,6 @@ impl Planner<'_> {
             y,
             style,
         } = params;
-        if let Some(content) = self.targets.snapshot_content(copy_id).cloned() {
-            let (draw_w, draw_h) = match explicit_size {
-                Some(size) => (f64::from(size.width), f64::from(size.height)),
-                None => (f64::from(content.width), f64::from(content.height)),
-            };
-            let mut exact = style.exact;
-            exact.src_size = (content.tex.width, content.tex.height);
-            return self.draw_uv(
-                out,
-                style.blend,
-                content.tex.id,
-                &content.tex.view,
-                FilterKind::Point,
-                UvDrawDesc {
-                    x,
-                    y,
-                    width: draw_w * style.scale_x,
-                    height: draw_h * style.scale_y,
-                    alpha: style.alpha,
-                    kind: style.kind.clone(),
-                    uv: content.uv,
-                    transition_mask: false,
-                    exact_style: Some(exact),
-                },
-            );
-        }
         let Some(target) = self.targets.snapshot(copy_id) else {
             self.skip(op, "snapshot.unsupported");
             return Ok(());

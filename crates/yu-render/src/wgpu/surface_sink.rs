@@ -915,7 +915,6 @@ impl SinkShared {
         )?;
         let (vertex_buffer, first_vertex) = self.write_vertices(bytemuck::cast_slice(&vertices))?;
         planned.first_vertex += first_vertex;
-        let plan = FramePlan::default();
         let SinkShared { pipelines, encoder, .. } = self;
         let encoder = encoder.get_or_insert_with(|| {
             self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -927,7 +926,6 @@ impl SinkShared {
                 pipelines,
                 vertex_buffer: Some(&vertex_buffer),
                 target_view: &target.view,
-                plan: &plan,
                 pass: &planned,
                 index: 0,
                 next_load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),

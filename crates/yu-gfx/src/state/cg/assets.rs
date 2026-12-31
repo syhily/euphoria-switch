@@ -1,40 +1,17 @@
 use std::rc::Rc;
 
 use crate::error;
-use crate::layer::CopyId;
 use crate::layer::LayerId;
 use crate::layer::LayerKind;
 use crate::layer::SizeU32;
 use crate::layer::TextureRef;
-use crate::op::CopyRegion;
 use crate::state::FrozenVersion;
 use crate::state::GfxState;
-use crate::state::cg::snapshot_region_display;
 
 impl GfxState {
     pub fn set_asset_size(&mut self, key: &[u8], size: SizeU32) {
         self.invalidate_frame();
         self.asset_sizes.insert(key.to_vec(), size);
-        if size.width == 0 || size.height == 0 {
-            return;
-        }
-
-        let pending: Vec<(CopyId, CopyRegion)> = self
-            .snapshot_meta
-            .iter()
-            .filter(|(_, meta)| meta.file.as_ref().is_some_and(|file| &file[..] == key) && meta.size.is_none())
-            .map(|(id, meta)| (*id, meta.region))
-            .collect();
-        for (id, region) in pending {
-            if let Some((display, origin)) = snapshot_region_display(size, region)
-                && let Some(meta) = self.snapshot_meta.get_mut(&id)
-            {
-                meta.size = Some(display);
-                if let Some(origin) = origin {
-                    meta.origin = origin;
-                }
-            }
-        }
     }
 
     pub fn set_layer_asset(&mut self, id: &LayerId, key: Vec<u8>, size: SizeU32) -> bool {
@@ -90,6 +67,7 @@ impl GfxState {
         layer.pending_visible_dirty = false;
         layer.reset_status();
         self.invalidate_order(id);
+        self.retire_surface_versions();
         true
     }
 
@@ -135,7 +113,7 @@ impl GfxState {
             None,
             pixels,
         ));
-        let copy_id = CopyId(self.next_copy());
+        let copy_id = crate::layer::CopyId(self.next_copy());
         let command = self.surface_command(id, crate::surface::command::SurfaceOp::Load, None);
         self.publish_surface(command, copy_id, Rc::new(surface.clone()));
         self.frozen_pixels.insert(
@@ -146,10 +124,7 @@ impl GfxState {
                 tinted_glyph: false,
             },
         );
-        self.prune_rebound_image_ops(id, true);
-        self.prune_copy_log(|copy| copy.dest == *id);
         self.glyph_chains.remove(id);
-        self.layer_tail.remove(id);
         self.clear_layer_texts(id);
         let Some(node) = self.nodes.get_mut(id) else {
             return false;

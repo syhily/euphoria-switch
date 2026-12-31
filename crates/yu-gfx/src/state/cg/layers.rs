@@ -99,8 +99,15 @@ impl GfxState {
             return;
         };
         let removed = self.remove_subtree(&existing_id);
-
-        self.pending_removed.extend(removed.iter().cloned());
+        self.recently_removed.extend(removed.iter().cloned());
+        self.deferred_ops.retain(|op| match op {
+            crate::state::deferred::DeferredOp::Image(image) => {
+                !removed.contains(&image.source) && image.target.as_ref().is_none_or(|t| !removed.contains(t))
+            }
+            crate::state::deferred::DeferredOp::Copy(copy) => {
+                !removed.contains(&copy.source) && !removed.contains(&copy.dest)
+            }
+        });
 
         if self.text_draws.keys().any(|id| removed.contains(id)) {
             self.text_draws.retain(|id, _| !removed.contains(id));
@@ -151,29 +158,7 @@ impl GfxState {
         }
 
         self.glyph_chains.remove(path);
-        self.layer_tail.remove(path);
 
-        let frame_start = self.frame_start_seq;
-        if self.image_target_counts.contains_key(path) || self.image_source_counts.contains_key(path) {
-            let previous_len = self.image_log.len();
-            self.image_log.retain(|i| {
-                let target = i.target.as_ref().unwrap_or(&i.source);
-                if target == path {
-                    return i.seq >= frame_start;
-                }
-                if i.source == *path {
-                    let immutable_source = matches!(
-                        i.source_texture,
-                        Some(TextureRef::Snapshot(_) | TextureRef::Asset(_) | TextureRef::Movie { .. })
-                    );
-                    return i.seq >= frame_start || immutable_source;
-                }
-                true
-            });
-            if self.image_log.len() != previous_len {
-                self.rebuild_log_indices();
-            }
-        }
         let layer = Layer {
             id: path.clone(),
             seq: self.next_seq(),

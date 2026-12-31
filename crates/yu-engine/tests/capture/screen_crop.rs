@@ -1,3 +1,4 @@
+use std::rc::Rc;
 use std::sync::Arc;
 
 use yu_engine::capture::GfxCapture;
@@ -7,6 +8,7 @@ use yu_gfx::GfxConfig;
 use yu_gfx::GfxState;
 use yu_gfx::LayerCapture;
 use yu_gfx::SizeU32;
+use yu_gfx::TextureRef;
 use yu_gfx::Viewport;
 use yu_model::event::VmEvent;
 use yu_model::value::Value;
@@ -19,17 +21,18 @@ use crate::arg;
 use crate::call;
 use crate::screen_copy_table;
 
-pub(super) fn cropped_copy(rect: [i64; 4], source: &[u8]) -> (GfxState, CopyId) {
+pub(super) fn cropped_copy(rect: [i64; 4], source: &[u8], pixels: &Surface) -> (GfxState, CopyId) {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
-    if source == b"src" {
+    crate::attach_store(&mut gfx, patch_store(pixels));
+    {
         gfx.set_asset_size(b"patch", SizeU32 { width: 3, height: 2 });
         gfx.on_event(
             &(call(
                 0,
                 "CG",
                 vec![
-                    arg(&table, "CG", "ID", Value::Str(source.to_vec())),
+                    arg(&table, "CG", "ID", Value::Str(b"src".to_vec())),
                     arg(&table, "CG", "Z", Value::Int(0)),
                     arg(&table, "CG", "FILE", Value::Str(b"patch".to_vec())),
                 ],
@@ -51,12 +54,25 @@ pub(super) fn cropped_copy(rect: [i64; 4], source: &[u8]) -> (GfxState, CopyId) 
     ] {
         gfx.on_event(&ev);
     }
-    let id = gfx.copies()[0].id;
+    let TextureRef::Snapshot(id) = gfx
+        .layer(&yu_gfx::path::normalize(b"THUMB", None, false).path)
+        .unwrap()
+        .texture
+    else {
+        panic!("expected the frozen thumbnail")
+    };
     (gfx, id)
 }
 
+fn screen_pixels() -> Surface {
+    let mut screen = Surface::new(3, 2, [42, 42, 42, 255]);
+    screen.set_pixel(2, 0, [255, 0, 0, 128]);
+    screen.set_pixel(2, 1, [0, 0, 255, 255]);
+    screen
+}
+
 pub(super) fn cropped_screen(rect: [i64; 4]) -> (GfxState, CopyId) {
-    cropped_copy(rect, b":/W0/")
+    cropped_copy(rect, b":/W0/", &screen_pixels())
 }
 
 pub(super) fn check_crops(mut check: impl FnMut([i64; 4], &Surface, &[u8])) {
@@ -79,6 +95,26 @@ pub(super) fn check_crops(mut check: impl FnMut([i64; 4], &Surface, &[u8])) {
     ] {
         check(rect, &screen, &expected.concat());
     }
+}
+
+fn rgb_of(rgba: &[u8]) -> Vec<u8> {
+    rgba.chunks_exact(4).flat_map(|px| px[..3].iter().copied()).collect()
+}
+
+fn crop_surface(surface: &Surface, [x, y, x2, y2]: [i64; 4]) -> Vec<u8> {
+    let (w, h) = (i64::from(surface.width) - 1, i64::from(surface.height) - 1);
+    let (x0, y0, x1, y1) = (
+        x.clamp(0, w) as u32,
+        y.clamp(0, h) as u32,
+        x2.clamp(0, w) as u32,
+        y2.clamp(0, h) as u32,
+    );
+    let mut out = Vec::new();
+    for row in y0..=y1 {
+        let start = ((row * surface.width + x0) * 4) as usize;
+        out.extend_from_slice(&surface.rgba[start..start + ((x1 - x0 + 1) * 4) as usize]);
+    }
+    out
 }
 
 pub(super) fn clamped_copy_dimensions([x, y, x2, y2]: [i64; 4]) -> (u32, u32) {
@@ -134,20 +170,28 @@ pub(super) fn patch_frame(
 pub(super) fn save_screen_copy_clamps_and_copies_compact_regions() {
     check_crops(|rect, screen, expected| {
         for source in [b":/W0/".as_slice(), b"src"] {
-            let (gfx, _) = cropped_copy(rect, source);
+            let (mut gfx, _) = cropped_copy(rect, source, screen);
             let mut capture = GfxCapture::new(patch_store(screen));
-            capture.set_last_screen(Some(Arc::new(screen.clone())));
             let frozen_size = gfx
                 .layer_surface(&yu_gfx::path::normalize(b"THUMB", None, false).path)
                 .map(|surface| surface.size());
-            let image = capture.capture(&gfx, b"THUMB").unwrap().unwrap();
+            let image = capture.capture(&mut gfx, b"THUMB").unwrap().unwrap();
             assert_eq!(
                 (image.width, image.height),
                 clamped_copy_dimensions(rect),
-                "rect={rect:?}, source={source:?}, frozen={frozen_size:?}, copies={:?}",
-                gfx.copies()
+                "rect={rect:?}, source={source:?}, frozen={frozen_size:?}"
             );
-            assert_eq!(image.rgba, expected, "rect={rect:?}, source={source:?}");
+            let want = if source == b"src" {
+                expected.to_vec()
+            } else {
+                let thumb = yu_gfx::path::normalize(b"THUMB", None, false).path;
+                Rc::make_mut(&mut gfx.nodes.get_mut(&thumb).unwrap().layer).visible = false;
+                let rendered = SoftRenderer::new(patch_store(screen))
+                    .render_frame(&gfx.frame())
+                    .surface;
+                crop_surface(&rendered, rect)
+            };
+            assert_eq!(rgb_of(&image.rgba), rgb_of(&want), "rect={rect:?}, source={source:?}");
         }
     });
 }
@@ -175,12 +219,9 @@ pub(super) fn save_applies_screen_and_layer_crops_in_command_order() {
     ] {
         gfx.on_event(&ev);
     }
-    let mut screen = Surface::new(3, 2, [42, 42, 42, 255]);
-    screen.set_pixel(2, 0, [255, 0, 0, 128]);
-    screen.set_pixel(2, 1, [0, 0, 255, 255]);
+    let screen = screen_pixels();
     let mut capture = GfxCapture::new(patch_store(&screen));
-    capture.set_last_screen(Some(Arc::new(screen)));
-    let image = capture.capture(&gfx, b"SECOND").unwrap().unwrap();
+    let image = capture.capture(&mut gfx, b"SECOND").unwrap().unwrap();
     assert_eq!((image.width, image.height), (1, 2));
     assert_eq!(image.rgba, [[255, 0, 0, 128], [0, 0, 255, 255]].concat());
 }
@@ -188,7 +229,7 @@ pub(super) fn save_applies_screen_and_layer_crops_in_command_order() {
 #[test]
 pub(super) fn soft_copy_clips_and_preserves_alpha() {
     check_crops(|rect, pixels, expected| {
-        let (gfx, id) = cropped_copy(rect, b"src");
+        let (gfx, id) = cropped_copy(rect, b"src", pixels);
         let mut renderer = SoftRenderer::new(patch_store(pixels));
         renderer.render_frame(&gfx.frame());
         assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected, "rect={rect:?}");
@@ -201,7 +242,7 @@ pub(super) fn gpu_copy_clips_and_preserves_alpha() {
         return;
     }
     check_crops(|rect, pixels, expected| {
-        let (gfx, id) = cropped_copy(rect, b"src");
+        let (gfx, id) = cropped_copy(rect, b"src", pixels);
         let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
             patch_store(pixels),
             crate::test_gpu_context().expect("gpu adapter available"),

@@ -1,10 +1,8 @@
 use yu_gfx::error;
 use yu_gfx::frame::Viewport;
-use yu_gfx::layer::CopyId;
 use yu_gfx::layer::LayerId;
 use yu_gfx::layer::SizeU32;
 use yu_gfx::layer::TextureRef;
-use yu_gfx::op::ImageAction;
 use yu_gfx::state::GfxConfig;
 use yu_gfx::state::GfxState;
 use yu_gfx::table::ParamTable;
@@ -15,8 +13,6 @@ use yu_model::event::Domain;
 use yu_model::event::VmEvent;
 use yu_model::tables::YscmTable;
 use yu_model::value::Value;
-
-use crate::support::snapshot_image_op;
 
 pub(super) fn state() -> GfxState {
     let table = yu_format::script::yscm::CommandTable {
@@ -31,8 +27,6 @@ pub(super) fn state() -> GfxState {
 
 #[test]
 fn size4_value_selects_box_filter_or_supersampler() {
-    use yu_model::event::VmEvent;
-
     let params = ["ID", "ID2", "SIZE4", "SX", "SY"];
     let table = ParamTable::new(
         YscmTable::from_format(yu_format::script::yscm::CommandTable {
@@ -172,64 +166,4 @@ fn diagnostic_cache_and_extra_image_diagnostics_remain_sorted() {
             1
         );
     }
-}
-
-#[test]
-fn reusing_a_source_only_layer_prunes_mutable_image_reads() {
-    let mut state = state();
-    let path = LayerId::new(b"tmp");
-    let mut op = snapshot_image_op(571, &path, CopyId(551));
-    op.target = Some(LayerId::new(b"dest"));
-    op.source_texture = None;
-    state.push_image_log(op);
-    state.frame_start_seq = 1000;
-    state.create_image(&path, TextureRef::SolidBlack1x1, None);
-    assert!(state.image_log.is_empty());
-    assert!(state.image_source_counts.is_empty());
-}
-
-#[test]
-fn create_image_rebuilds_snapshot_readers_after_pruning_old_layers() {
-    let mut state = state();
-    let path = LayerId::new(b"tmp");
-    state.push_image_log(snapshot_image_op(571, &path, CopyId(551)));
-    state.push_image_log(snapshot_image_op(574, &path, CopyId(553)));
-    state.frame_start_seq = 1_000;
-
-    state.create_image(&path, TextureRef::SolidBlack1x1, None);
-
-    assert_eq!(state.snapshot_readers(), state.scan_snapshot_readers());
-    assert!(!state.snapshot_reads.contains_key(&CopyId(551)));
-    assert!(!state.snapshot_reads.contains_key(&CopyId(553)));
-}
-
-#[test]
-fn deferred_image_op_retries_after_target_creation() {
-    let mut state = state();
-    let source = LayerId::new(b"src");
-    let target = LayerId::new(b"dst");
-    state.create_image(&source, TextureRef::SolidBlack1x1, None);
-    let mut op = snapshot_image_op(10, &source, CopyId(1));
-    op.target = Some(target.clone());
-    op.source_texture = None;
-    op.action = ImageAction::Merge;
-    state.push_image_log(op);
-    state.on_event(&VmEvent::FrameStart { frame: 1 });
-    assert_eq!(state.image_log.len(), 1);
-    assert_eq!(state.image_log[0].seq, 10);
-    state.create_image(&target, TextureRef::SolidBlack1x1, None);
-    state.on_event(&VmEvent::FrameStart { frame: 2 });
-    assert_eq!(
-        state.image_log.len(),
-        1,
-        "an op whose source still has no pixels is not promoted"
-    );
-    assert_eq!(state.image_log[0].seq, 10);
-    assert!(
-        state.frame().passes.iter().any(|pass| pass
-            .ops
-            .iter()
-            .any(|op| matches!(op, yu_gfx::Op::Image(image) if image.seq == 10))),
-        "once the target exists the op replays at frame time"
-    );
 }

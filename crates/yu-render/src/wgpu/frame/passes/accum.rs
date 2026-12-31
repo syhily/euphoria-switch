@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 
 use yu_gfx::CompositorFrame;
 use yu_gfx::Op;
@@ -10,7 +9,6 @@ use crate::core::RenderReport;
 use crate::core::SkippedOp;
 use crate::wgpu::frame::passes::op_kind;
 use crate::wgpu::frame::passes::op_target;
-use crate::wgpu::frame::passes::texture_target_bytes;
 
 pub(crate) struct Accum {
     pub(crate) frame: u64,
@@ -26,7 +24,6 @@ pub(crate) struct Accum {
     pub(crate) skipped_ops_total: u32,
     pub(crate) skipped: BTreeMap<(&'static str, String, String, String), u32>,
     pub(crate) diags: Vec<yu_diag::Diag>,
-    pub(crate) failed_targets: BTreeSet<Vec<u8>>,
     pub(crate) skipped_text: usize,
     pub(crate) text_draws: usize,
     pub(crate) text_glyphs: usize,
@@ -55,7 +52,6 @@ impl Accum {
             skipped_ops_total: 0,
             skipped: BTreeMap::new(),
             diags: Vec::new(),
-            failed_targets: BTreeSet::new(),
             skipped_text: frame.text.iter().filter(|t| t.flags.is_none()).count(),
             text_draws: 0,
             text_glyphs: 0,
@@ -71,9 +67,6 @@ impl Accum {
 
     pub(crate) fn skip(&mut self, op: &Op, reason: impl IntoSkip) {
         self.skipped_ops_total += 1;
-        if let Some(target) = texture_target_bytes(op) {
-            self.failed_targets.insert(target.to_vec());
-        }
         let crate::core::report::SkipReason { code, detail, diag } = reason.into_skip();
         if let Some(diag) = diag {
             self.diags.push(diag);
@@ -111,7 +104,6 @@ impl Accum {
                     count,
                 })
                 .collect(),
-            failed_targets: self.failed_targets.into_iter().collect(),
             missing_assets,
             skipped_text: self.skipped_text,
             text_draws: self.text_draws,

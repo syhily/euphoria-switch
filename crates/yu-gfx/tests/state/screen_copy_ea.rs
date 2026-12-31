@@ -2,8 +2,6 @@ use std::rc::Rc;
 
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::EngineValue;
-use yu_gfx::layer::LayerId;
-use yu_gfx::op::CopySource;
 use yu_gfx::state::GfxState;
 use yu_gfx::state::config::GfxConfig;
 use yu_gfx::table::ParamTable;
@@ -118,6 +116,7 @@ fn screen_copy_reads_the_command_time_composition_after_the_flush() {
     Rc::make_mut(&mut state.nodes.get_mut(&d).unwrap().layer).visible = false;
     let bg = add(&mut state, "BG", 256, 0);
     let fg = add(&mut state, "FG", 128, 1);
+    Rc::make_mut(&mut state.nodes.get_mut(&fg).unwrap().layer).fill = Some([255, 0, 0, 255]);
     apply_cg_named_test(
         &mut state,
         b"FG",
@@ -140,17 +139,14 @@ fn screen_copy_reads_the_command_time_composition_after_the_flush() {
         "the layer-set CGACT flushed pending E first"
     );
     assert_eq!(i64::from(layer.pending_visible_dirty), 0);
-    let op = state.copy_log.last().expect("the copy op");
-    assert!(matches!(op.source, CopySource::Screen(_)), "{:?}", op.source);
-    assert_eq!(op.dest, d);
-    let snapshot = state
-        .screen_snapshots
-        .get(&op.id)
-        .expect("the screen snapshot taken at the command");
-    let drawn: Vec<LayerId> = snapshot.replay_layers().iter().map(|l| l.id.clone()).collect();
-    assert!(drawn.contains(&bg), "{drawn:?}");
-    assert!(
-        !drawn.contains(&fg),
-        "the snapshot is composed after the flush: {drawn:?}"
+    let _ = bg;
+    let frozen = state
+        .layer_surface(&d)
+        .expect("the screen version taken at the command");
+    assert_eq!(frozen.canvas(), yu_gfx::SizeU32 { width: 16, height: 16 });
+    assert_eq!(
+        frozen.pixel(0, 0),
+        Some([0, 0, 0, 255]),
+        "the frozen screen is composed after the flush hides FG"
     );
 }
