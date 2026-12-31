@@ -167,19 +167,11 @@ impl LayerSurfaces {
         }
     }
     pub(crate) fn live_bytes(&self) -> usize {
-        let mut seen = Vec::with_capacity(self.checked_out.len() + self.pending.len() + self.layers.len());
-        for tex in self
-            .layers
-            .values()
-            .filter_map(|state| state.content.as_ref().map(|content| &content.tex))
-            .chain(self.checked_out.iter())
+        self.checked_out
+            .iter()
             .chain(self.pending.iter().map(|(_, tex)| tex))
-        {
-            seen.push((tex.id, tex.bytes()));
-        }
-        seen.sort_unstable_by_key(|(id, _)| *id);
-        seen.dedup_by_key(|(id, _)| *id);
-        seen.into_iter().map(|(_, bytes)| bytes).sum()
+            .map(|tex| tex.bytes())
+            .sum()
     }
     pub(crate) fn resident_bytes(&self) -> usize {
         self.live_bytes() + self.pooled_bytes

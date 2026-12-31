@@ -125,18 +125,12 @@ impl Deferred {
         if let Some(hit) = self.result.get() {
             return hit;
         }
+        let size = self.size();
         match self.materialize() {
             Ok(pixels) => self.result.get_or_init(|| pixels),
             Err(diag) => {
                 note_readback_failure(diag);
-                self.fallback.get_or_init(|| {
-                    let size = self.size();
-                    Rc::new(Texture {
-                        width: size.width,
-                        height: size.height,
-                        rgba: vec![0; size.width as usize * size.height as usize * 4],
-                    })
-                })
+                self.fallback.get_or_init(|| Rc::new(Texture::transparent(size)))
             }
         }
     }

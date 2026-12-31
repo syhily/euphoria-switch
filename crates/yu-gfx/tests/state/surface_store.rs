@@ -1479,3 +1479,69 @@ fn failed_readback_keeps_the_old_version_and_reports() {
         "the failed read and the retry each reached the sink once"
     );
 }
+
+#[test]
+fn catch_up_text_over_a_failed_readback_falls_back_without_caching() {
+    let mut scene = Scene::new();
+    scene.cg("B", "b.png", 10);
+    scene.publish(b"b.png", &BLUE);
+    let readbacks = Rc::new(Cell::new(0));
+    let failing = Rc::new(Cell::new(false));
+    scene.state.set_surface_sink(Box::new(FakeGpuSink {
+        readbacks: Rc::clone(&readbacks),
+        failing: Rc::clone(&failing),
+        executed: RefCell::new(Vec::new()),
+        produced: RefCell::new(Vec::new()),
+        pending: RefCell::new(None),
+    }));
+    scene.paint("B", PAINT_SET);
+    scene.state.set_text_rasterizer(|_| {
+        Some(Box::new(|rgba: &mut [u8], _: u32, _: u32| {
+            rgba[..4].copy_from_slice(&[255, 0, 0, 255]);
+        }))
+    });
+    let draw = TextDraw {
+        target: layer_id("B"),
+        bytes: vec![b'A'],
+        x: 0,
+        y: 0,
+        style: yu_gfx::text::TextStyle::default(),
+        set: 0,
+        bno: None,
+        image: None,
+    };
+    scene.state.push_text_draw(&layer_id("B"), draw);
+
+    failing.set(true);
+    assert!(scene.state.processed_layer_pixels(&layer_id("B")).is_none());
+    scene.state.on_event(&VmEvent::FrameEnd { frame: 1 });
+    assert!(
+        scene
+            .state
+            .diagnostics()
+            .iter()
+            .any(|diag| diag.code.as_str() == "gfx.catchup.fallback" && diag.detail.ends_with("readback")),
+        "{:?}",
+        scene.state.diagnostics()
+    );
+    failing.set(false);
+    let painted = scene
+        .state
+        .processed_layer_pixels(&layer_id("B"))
+        .expect("the retry paints the text");
+    assert_eq!(
+        painted.rgba,
+        [255, 0, 0, 255],
+        "the text lands on the read-back gpu pixels"
+    );
+    assert_eq!(
+        readbacks.get(),
+        2,
+        "the failed read and the retry each reached the sink once"
+    );
+    scene
+        .state
+        .processed_layer_pixels(&layer_id("B"))
+        .expect("the painted text is cached once the read succeeded");
+    assert_eq!(readbacks.get(), 2, "the cache hit does not read back again");
+}

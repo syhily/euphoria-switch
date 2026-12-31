@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use smallvec::SmallVec;
+use yu_diag::Diag;
 
 use crate::layer::CopyId;
 use crate::layer::LayerId;
@@ -113,24 +114,20 @@ impl SurfaceVersion {
         self.content.pixel(x, y)
     }
 
-    pub fn pixels(&self) -> Rc<Texture> {
+    pub fn read_pixels(&self) -> Result<Rc<Texture>, Diag> {
         if let Some(hit) = self.pixels.borrow().as_ref() {
-            return Rc::clone(hit);
+            return Ok(Rc::clone(hit));
         }
-        let texture = match self.content.read_pixels() {
-            Ok(texture) => texture,
-            Err(diag) => {
-                crate::surface::composite::note_readback_failure(diag);
-                let canvas = self.content.canvas();
-                return Rc::new(Texture {
-                    width: canvas.width,
-                    height: canvas.height,
-                    rgba: vec![0; canvas.width as usize * canvas.height as usize * 4],
-                });
-            }
-        };
+        let texture = self.content.read_pixels()?;
         *self.pixels.borrow_mut() = Some(Rc::clone(&texture));
-        texture
+        Ok(texture)
+    }
+
+    pub fn pixels(&self) -> Rc<Texture> {
+        self.read_pixels().unwrap_or_else(|diag| {
+            crate::surface::composite::note_readback_failure(diag);
+            Rc::new(Texture::transparent(self.content.canvas()))
+        })
     }
 
     pub(crate) fn pixel_bytes(&self) -> usize {

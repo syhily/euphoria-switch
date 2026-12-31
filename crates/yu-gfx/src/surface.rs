@@ -34,6 +34,8 @@ pub use version::SurfaceSource;
 pub use version::SurfaceVersion;
 pub use version::SurfaceVersionId;
 
+use crate::SizeU32;
+
 pub trait RgbaView {
     fn rgba_width(&self) -> u32;
     fn rgba_height(&self) -> u32;
@@ -121,6 +123,14 @@ impl Texture {
             width: 1,
             height: 1,
             rgba: vec![0, 0, 0, 255],
+        }
+    }
+
+    pub fn transparent(size: SizeU32) -> Self {
+        Self {
+            width: size.width,
+            height: size.height,
+            rgba: vec![0; size.width as usize * size.height as usize * 4],
         }
     }
 

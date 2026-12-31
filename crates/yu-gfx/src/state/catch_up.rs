@@ -149,13 +149,14 @@ impl GfxState {
                 self.install_resident(id, Rc::new(surface))
             }
         };
+        let pixels = version.read_pixels().map_err(|_| FallbackReason::Readback)?;
         let text_rev = self.text_draws.get(id).map_or(0, |texts| texts.revision);
         let auto_rev = match self.text_surface.layer.as_ref() {
             Some(target) if target == id => self.text_surface.rev,
             _ => 0,
         };
         if text_rev == 0 && auto_rev == 0 {
-            return Ok(version.pixels());
+            return Ok(pixels);
         }
         let stamp = version.id.as_u64();
         let text_hit = self.catch_up_cache.borrow_mut().text(id, stamp, text_rev, auto_rev);

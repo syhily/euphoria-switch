@@ -278,6 +278,9 @@ impl GfxState {
         } else {
             surface.copy_region(region, display)
         };
+        if self.drain_readback_failure("CGACT") {
+            return false;
+        }
         self.glyph_chains.remove(dest);
         self.frozen_pixels.insert(
             copy_id,

@@ -113,6 +113,9 @@ impl GfxState {
             ))
             .with_display(display)
         };
+        if self.drain_readback_failure("CGACT") {
+            return false;
+        }
         self.publish_layer_version(
             dst,
             crate::surface::command::SurfaceOp::Transition {

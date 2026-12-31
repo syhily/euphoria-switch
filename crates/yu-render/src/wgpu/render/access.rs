@@ -121,6 +121,9 @@ impl WgpuRenderer {
 
 impl WgpuRenderer {
     pub fn adopt_text_composer(&mut self, text: Rc<RefCell<crate::core::TextComposer>>) {
+        if let Some(shared) = &self.surface_sink {
+            shared.borrow_mut().set_text_composer(Rc::clone(&text));
+        }
         self.text = text;
     }
 

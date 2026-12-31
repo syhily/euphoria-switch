@@ -5,15 +5,18 @@ pub enum FallbackReason {
     MissingField,
 
     TextUnavailable,
+
+    Readback,
 }
 
 impl FallbackReason {
-    pub const ALL: [Self; 2] = [Self::MissingField, Self::TextUnavailable];
+    pub const ALL: [Self; 3] = [Self::MissingField, Self::TextUnavailable, Self::Readback];
 
     pub const fn index(self) -> usize {
         match self {
             Self::MissingField => 0,
             Self::TextUnavailable => 1,
+            Self::Readback => 2,
         }
     }
 
@@ -21,6 +24,7 @@ impl FallbackReason {
         match self {
             Self::MissingField => "missing_field",
             Self::TextUnavailable => "text_unavailable",
+            Self::Readback => "readback",
         }
     }
 }
@@ -33,7 +37,7 @@ pub struct CatchUpStats {
 
     pub text_cache_hits: u64,
 
-    pub fallbacks: [u64; 2],
+    pub fallbacks: [u64; 3],
 }
 
 impl CatchUpStats {
@@ -56,7 +60,7 @@ pub(crate) struct CatchUpCounters {
     attempts: Cell<u64>,
     image_cache_hits: Cell<u64>,
     text_cache_hits: Cell<u64>,
-    fallbacks: [Cell<u64>; 2],
+    fallbacks: [Cell<u64>; 3],
 }
 
 impl CatchUpCounters {

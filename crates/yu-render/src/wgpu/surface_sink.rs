@@ -1110,6 +1110,10 @@ impl SinkShared {
     pub(crate) fn set_surface_budget(&mut self, bytes: Option<usize>) {
         self.surfaces.set_budget(bytes);
     }
+
+    pub(crate) fn set_text_composer(&mut self, text: Rc<RefCell<crate::core::TextComposer>>) {
+        self.text = text;
+    }
 }
 
 #[derive(Clone, Copy)]
