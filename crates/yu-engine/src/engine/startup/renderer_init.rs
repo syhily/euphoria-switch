@@ -9,7 +9,6 @@ use yu_render::wgpu::WgpuRenderer;
 use crate::CliResult;
 use crate::Failure;
 use crate::engine::EngineOptions;
-use crate::engine::FontChoice;
 use crate::project::Project;
 
 pub(crate) type CustomRendererFactory = Box<dyn FnOnce(TextureStore) -> Box<dyn FrameRenderer>>;
@@ -21,6 +20,7 @@ pub(crate) struct RendererInitAssets<'a> {
     pub mount: std::sync::Arc<yu_vfs::Mount>,
     pub state: &'a std::rc::Rc<std::cell::RefCell<yu_gfx::GfxState>>,
     pub tunnel: &'a Option<yu_format::text::TunnelTable>,
+    pub text: std::rc::Rc<std::cell::RefCell<yu_render::core::TextComposer>>,
 }
 
 pub(crate) fn init_renderer_and_fonts(
@@ -36,6 +36,7 @@ pub(crate) fn init_renderer_and_fonts(
         mount,
         state,
         tunnel,
+        text,
     } = params;
     let renderer_started = Instant::now();
     let mut store = TextureStore::new_with_tuning(Box::new(mount), probe_order, opts.tuning);
@@ -58,19 +59,23 @@ pub(crate) fn init_renderer_and_fonts(
             return Err(Failure::runtime("wgpu-backend feature is disabled"));
         }
     };
+    let shared_text = renderer.adopt_text_composer(text);
     if renderer.install_surface_sink(state) {
         log::info!(target: "yu-render", "[surface-sink] gpu command sink installed");
     }
-    if tunnel.is_some() {
-        renderer.set_text_tunnel(tunnel.clone());
-    }
-    if !opts.font_bytes.is_empty() {
-        renderer.add_font_bytes(&opts.font_bytes);
-    }
-    if let Some(sheet) = &opts.glyph_sheet
-        && let Err(error) = renderer.set_glyph_sheet(sheet.clone())
-    {
-        log::warn!(target: "yu-font", "[glyph-sheet] embedded sheet skipped: {error}");
+    if !shared_text {
+        if tunnel.is_some() {
+            renderer.set_text_tunnel(tunnel.clone());
+        }
+        if !opts.font_bytes.is_empty() {
+            renderer.add_font_bytes(&opts.font_bytes);
+        }
+        if let Some(sheet) = &opts.glyph_sheet
+            && let Err(error) = renderer.set_glyph_sheet(sheet.clone())
+        {
+            log::warn!(target: "yu-font", "[glyph-sheet] embedded sheet skipped: {error}");
+        }
+        renderer.set_default_font(crate::engine::font::default_font_family(opts)?);
     }
     let text_warm_ms = if opts.warm_text {
         let started = Instant::now();
@@ -79,30 +84,6 @@ pub(crate) fn init_renderer_and_fonts(
     } else {
         0.0
     };
-    match &opts.font {
-        FontChoice::Script => {}
-        FontChoice::Family(family) => {
-            renderer.set_default_font(Some(family.clone()));
-        }
-        FontChoice::HostFont(index) => {
-            let bytes = opts.font_bytes.get(*index).ok_or_else(|| {
-                Failure::runtime(format!(
-                    "FontChoice::HostFont({index}) out of range: font_bytes has {} entries",
-                    opts.font_bytes.len()
-                ))
-            })?;
-            let family = yu_font::families_from_bytes(bytes).into_iter().next().ok_or_else(|| {
-                Failure::runtime(format!(
-                    "font_bytes[{index}] has no usable family (fontdb did not recognize it)"
-                ))
-            })?;
-            renderer.set_default_font(Some(family.clone()));
-            log::info!(
-                target : "yu-font",
-                "[font] host default from font_bytes[{index}] -> family \"{family}\""
-            );
-        }
-    }
     {
         let families = renderer.font_families();
         let default_name = renderer.host_default_cp932().or_else(|| families.first().cloned());

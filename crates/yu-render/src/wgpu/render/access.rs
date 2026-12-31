@@ -120,6 +120,10 @@ impl WgpuRenderer {
 }
 
 impl WgpuRenderer {
+    pub fn adopt_text_composer(&mut self, text: Rc<RefCell<crate::core::TextComposer>>) {
+        self.text = text;
+    }
+
     pub fn install_surface_sink(&mut self, state: &Rc<RefCell<yu_gfx::GfxState>>) -> Result<(), Diag> {
         let sink =
             surface_sink::WgpuSurfaceSink::new(self.gpu.ctx.clone(), self.text_shared(), self.text_gpu_shared())?;

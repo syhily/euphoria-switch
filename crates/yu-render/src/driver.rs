@@ -44,6 +44,10 @@ impl std::ops::DerefMut for TextComposerRef<'_> {
 pub trait FrameRenderer {
     fn text_composer(&mut self) -> TextComposerRef<'_>;
 
+    fn adopt_text_composer(&mut self, _text: std::rc::Rc<std::cell::RefCell<TextComposer>>) -> bool {
+        false
+    }
+
     fn install_surface_sink(&mut self, _state: &std::rc::Rc<std::cell::RefCell<yu_gfx::GfxState>>) -> bool {
         false
     }
@@ -109,6 +113,11 @@ pub trait FrameRenderer {
 impl FrameRenderer for WgpuRenderer {
     fn text_composer(&mut self) -> TextComposerRef<'_> {
         WgpuRenderer::text_composer(self)
+    }
+
+    fn adopt_text_composer(&mut self, text: std::rc::Rc<std::cell::RefCell<TextComposer>>) -> bool {
+        WgpuRenderer::adopt_text_composer(self, text);
+        true
     }
 
     fn install_surface_sink(&mut self, state: &std::rc::Rc<std::cell::RefCell<yu_gfx::GfxState>>) -> bool {

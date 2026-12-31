@@ -211,7 +211,9 @@ then remove the file.
   log carries the route C measurements from [GPU-SURFACE-MODEL.md](GPU-SURFACE-MODEL.md) §10:
   `parity` runs `RECTPAINT3+TRIM`, `MERGE+REVERSE`, `SIZE`, `RESIZE`, a region `COPY2`, `TRANSITION` and
   `COPY2 :/W0/` on a GPU state and a CPU twin and requires `max channel delta 0` for every op plus an equal
-  `CGINFO[ONMOUSE]` value through the sink read point; `save read point WxH` gives the flush + fence +
+  `CGINFO[ONMOUSE]` value through the sink read point; `text parity` paints `CGACT[TEXT]` with the host font
+  through one composer shared by the sink and the CPU rasterizer and requires exactly one sink execution plus
+  `max channel delta 0`; `save read point WxH` gives the flush + fence +
   `MAP_READ` latency per size (1×1, 64×64, 720p, 1080p); `read points=N` gives tick p50/p95/p99 with 0–8
   read points per tick; the 300-tick scene matrix (`dialogue`, `menu`, `transition`, `cg-switch` at 720p and
   1080p) reports versions, COW bytes, flushes, sink executions, upload bytes, readback bytes, retirements and

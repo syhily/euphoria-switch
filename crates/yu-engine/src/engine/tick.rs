@@ -160,15 +160,12 @@ impl Engine {
     }
 
     fn pump_vm(&mut self, now_ms: u32, tick_started: Instant) -> CliResult<PumpOutcome> {
-        let mut composer = self.renderer.text_composer();
-        std::mem::swap(&mut *composer, &mut self.command_text.borrow_mut());
         let chain = self
             .vm
             .as_mut()
             .ok_or_else(|| Failure::runtime("engine not started"))?
             .tick_at(now_ms, &self.timeline);
         let t_vm = tick_started.elapsed();
-        std::mem::swap(&mut *composer, &mut self.command_text.borrow_mut());
         let pump_ms = t_vm.as_secs_f64() * 1000.0;
         Ok(PumpOutcome {
             commands_pumped: chain.commands_pumped,

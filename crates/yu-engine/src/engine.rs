@@ -52,7 +52,7 @@ pub struct Engine {
     pub(crate) identity: crate::identity::Identity,
     pub vm: Option<Vm>,
     pub state: Option<Rc<RefCell<GfxState>>>,
-    pub(crate) command_text: Rc<RefCell<yu_render::core::TextComposer>>,
+    pub(crate) text_composer: Rc<RefCell<yu_render::core::TextComposer>>,
     pub(crate) text_applied: usize,
     pub(crate) text_page_seq: u64,
     pub(crate) text_layer_seq: Vec<u8>,

@@ -20,6 +20,7 @@ use yu_model::event::VmEvent;
 use yu_model::tables::YscmTable;
 use yu_model::value::Value;
 use yu_render::core::RenderTuning;
+use yu_render::core::TextComposer;
 use yu_render::core::TextureStore;
 use yu_render::driver::FrameRenderer;
 use yu_render::wgpu::GpuContext;
@@ -69,6 +70,8 @@ fn table() -> ParamTable {
                 "Y2",
                 "RECTPAINT3",
                 "REVERSE",
+                "TEXT",
+                "SETSTR",
             ][..],
         ),
         ("CGINFO", &["ID", "ONMOUSE", "SET", "SET2"][..]),
@@ -164,7 +167,13 @@ struct Scene {
 }
 
 impl Scene {
-    fn new(ctx: &GpuContext, width: u32, height: u32, sink: bool) -> Result<Self, String> {
+    fn new(
+        ctx: &GpuContext,
+        width: u32,
+        height: u32,
+        sink: bool,
+        text: Option<Rc<RefCell<TextComposer>>>,
+    ) -> Result<Self, String> {
         let table = table();
         let state = Rc::new(RefCell::new(GfxState::new(
             table.clone(),
@@ -173,6 +182,12 @@ impl Scene {
         let textures = TextureStore::new(Box::new(yu_vfs::MemSource::new()), Vec::new());
         let mut renderer = WgpuRenderer::new_with_context_and_tuning(textures, ctx.clone(), switch_tuning())
             .map_err(|diag| diag.to_string())?;
+        if let Some(text) = &text {
+            if !FrameRenderer::adopt_text_composer(&mut renderer, Rc::clone(text)) {
+                return Err("the wgpu renderer refused the shared text composer".into());
+            }
+            yu_engine::engine::connect_command_text(&mut state.borrow_mut(), Rc::clone(text));
+        }
         if sink && !FrameRenderer::install_surface_sink(&mut renderer, &state) {
             return Err("the surface sink refused to install".into());
         }
@@ -185,11 +200,29 @@ impl Scene {
     }
 
     fn cpu(ctx: &GpuContext, width: u32, height: u32) -> Result<Self, String> {
-        Self::new(ctx, width, height, false)
+        Self::new(ctx, width, height, false, None)
     }
 
     fn gpu(ctx: &GpuContext, width: u32, height: u32) -> Result<Self, String> {
-        Self::new(ctx, width, height, true)
+        Self::new(ctx, width, height, true, None)
+    }
+
+    fn cpu_with_text(
+        ctx: &GpuContext,
+        width: u32,
+        height: u32,
+        text: Rc<RefCell<TextComposer>>,
+    ) -> Result<Self, String> {
+        Self::new(ctx, width, height, false, Some(text))
+    }
+
+    fn gpu_with_text(
+        ctx: &GpuContext,
+        width: u32,
+        height: u32,
+        text: Rc<RefCell<TextComposer>>,
+    ) -> Result<Self, String> {
+        Self::new(ctx, width, height, true, Some(text))
     }
 
     fn event(&mut self, event: &VmEvent) {
@@ -365,6 +398,38 @@ fn summary(samples: &[Sample]) -> String {
     )
 }
 
+fn same_pixels(
+    cpu: &mut Scene,
+    gpu: &mut Scene,
+    name: &str,
+    label: &str,
+    checkpoint: Checkpoint<'_>,
+) -> Result<(), String> {
+    let (cpu_size, cpu_pixels) = cpu
+        .pixels(name)
+        .ok_or_else(|| format!("CPU twin has no {name} pixels"))?;
+    let (gpu_size, gpu_pixels) = gpu
+        .pixels(name)
+        .ok_or_else(|| format!("GPU sink has no {name} pixels"))?;
+    if cpu_size != gpu_size || cpu_pixels.len() != gpu_pixels.len() {
+        return Err(format!("{label}: size {cpu_size:?} vs {gpu_size:?}"));
+    }
+    let worst = cpu_pixels
+        .iter()
+        .zip(&gpu_pixels)
+        .map(|(a, b)| a.abs_diff(*b))
+        .max()
+        .unwrap_or(0);
+    checkpoint(&format!(
+        "{label} ({}x{}): max channel delta {worst}",
+        cpu_size.width, cpu_size.height
+    ));
+    if worst != 0 {
+        return Err(format!("{label}: GPU pixels differ from the CPU kernel by {worst}"));
+    }
+    Ok(())
+}
+
 fn parity(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), String> {
     let mut cpu = Scene::cpu(ctx, 64, 64)?;
     let mut gpu = Scene::gpu(ctx, 64, 64)?;
@@ -467,28 +532,7 @@ fn parity(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), String> {
         ("H", "TRANSITION"),
         ("S", "COPY2 :/W0/"),
     ] {
-        let (cpu_size, cpu_pixels) = cpu
-            .pixels(name)
-            .ok_or_else(|| format!("CPU twin has no {name} pixels"))?;
-        let (gpu_size, gpu_pixels) = gpu
-            .pixels(name)
-            .ok_or_else(|| format!("GPU sink has no {name} pixels"))?;
-        if cpu_size != gpu_size || cpu_pixels.len() != gpu_pixels.len() {
-            return Err(format!("{label}: size {cpu_size:?} vs {gpu_size:?}"));
-        }
-        let worst = cpu_pixels
-            .iter()
-            .zip(&gpu_pixels)
-            .map(|(a, b)| a.abs_diff(*b))
-            .max()
-            .unwrap_or(0);
-        checkpoint(&format!(
-            "{label} ({}x{}): max channel delta {worst}",
-            cpu_size.width, cpu_size.height
-        ));
-        if worst != 0 {
-            return Err(format!("{label}: GPU pixels differ from the CPU kernel by {worst}"));
-        }
+        same_pixels(&mut cpu, &mut gpu, name, label, checkpoint)?;
     }
     cpu.state.borrow_mut().set_pointer(10, 10);
     gpu.state.borrow_mut().set_pointer(10, 10);
@@ -499,6 +543,49 @@ fn parity(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), String> {
         return Err("CGINFO ONMOUSE read a different pixel through the sink".into());
     }
     Ok(())
+}
+
+fn text_parity(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), String> {
+    let font = crate::host_fonts().into_iter().next().ok_or("the host ships no font")?;
+    let family = yu_font::FontSource::from_bytes((*font).clone())
+        .map_err(|diag| diag.to_string())?
+        .catalog()[0]
+        .name
+        .clone();
+    let composer = Rc::new(RefCell::new(TextComposer::with_tuning(switch_tuning())));
+    {
+        let mut composer = composer.borrow_mut();
+        composer.add_font_bytes(&[font]);
+        composer.set_default_font(Some(family));
+    }
+    let mut cpu = Scene::cpu_with_text(ctx, 64, 64, Rc::clone(&composer))?;
+    let mut gpu = Scene::gpu_with_text(ctx, 64, 64, Rc::clone(&composer))?;
+    for scene in [&mut cpu, &mut gpu] {
+        scene.event(&VmEvent::FrameStart { frame: 1 });
+        scene.cg(1, "T", "", 0, Some(SizeU32 { width: 64, height: 64 }));
+        scene.paint(1, "T", COLOURS[2], SizeU32 { width: 64, height: 64 });
+    }
+    let before = gpu.sink_stats().executed;
+    for scene in [&mut cpu, &mut gpu] {
+        scene.call(
+            1,
+            "CGACT",
+            &[
+                ("ID", text("T")),
+                ("TEXT", Value::Int(1)),
+                ("SETSTR", Value::Str(b"AB".to_vec())),
+                ("X", Value::Int(8)),
+                ("Y", Value::Int(8)),
+            ],
+        );
+    }
+    let executed = gpu.sink_stats().executed.saturating_sub(before);
+    gpu.check_sink("text parity")?;
+    checkpoint(&format!("CGACT[TEXT]: sink executed {executed} for the command"));
+    if executed != 1 {
+        return Err("CGACT[TEXT] did not run on the gpu sink".into());
+    }
+    same_pixels(&mut cpu, &mut gpu, "T", "CGACT[TEXT]", checkpoint)
 }
 
 fn readback_latency(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), String> {
@@ -791,8 +878,9 @@ fn pool_watermark(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), St
 }
 
 pub fn verify_surface_model(ctx: &GpuContext, mut checkpoint: impl FnMut(&str)) -> Result<(), String> {
-    let steps: [(&str, Step); 5] = [
+    let steps: [(&str, Step); 6] = [
         ("parity", parity),
+        ("text parity", text_parity),
         ("readback latency", readback_latency),
         ("read points per tick", read_points_per_tick),
         ("300-tick scene matrix", scene_matrix),

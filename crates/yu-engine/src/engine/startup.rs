@@ -57,6 +57,24 @@ impl Engine {
             tunnel,
         } = boot_bundle;
         let boot_ms = boot_started.elapsed().as_secs_f64() * 1000.0;
+        let text_composer = Rc::new(RefCell::new(yu_render::core::TextComposer::with_tuning(opts.tuning)));
+        let default_family = crate::engine::font::default_font_family(&opts)?;
+        if let Some(family) = &default_family {
+            log::info!(target: "yu-font", "[font] default family \"{family}\" ({:?})", opts.font);
+        }
+        {
+            let mut composer = text_composer.borrow_mut();
+            composer.set_tunnel(tunnel.clone());
+            if !opts.font_bytes.is_empty() {
+                composer.add_font_bytes(&opts.font_bytes);
+            }
+            if let Some(sheet) = &opts.glyph_sheet
+                && let Err(error) = composer.set_glyph_sheet(sheet.clone())
+            {
+                log::warn!(target: "yu-font", "[glyph-sheet] embedded sheet skipped: {error}");
+            }
+            composer.set_default_font(default_family);
+        }
         let renderer = init_renderer_and_fonts(
             &project,
             &opts,
@@ -67,29 +85,17 @@ impl Engine {
                 mount,
                 state: &state,
                 tunnel: &tunnel,
+                text: Rc::clone(&text_composer),
             },
             custom,
         )?;
         crate::engine::font::apply_default_font_script_aliases(&mut vm, &opts);
-        let command_text = Rc::new(RefCell::new(yu_render::core::TextComposer::new()));
-        {
-            let mut ct = command_text.borrow_mut();
-            if let Some(tunnel) = tunnel {
-                ct.set_tunnel(Some(tunnel));
-            }
-            ct.add_font_bytes(&opts.font_bytes);
-            if let Some(sheet) = &opts.glyph_sheet
-                && let Err(error) = ct.set_glyph_sheet(sheet.clone())
-            {
-                log::warn!(target: "yu-font", "[glyph-sheet] command text composer skipped the sheet: {error}");
-            }
-        }
-        connect_command_text(&mut state.borrow_mut(), command_text.clone());
+        connect_command_text(&mut state.borrow_mut(), text_composer.clone());
         Ok(Self {
             project,
             opts,
             identity,
-            command_text,
+            text_composer,
             vm: Some(vm),
             state: Some(state),
             text_applied: 0,

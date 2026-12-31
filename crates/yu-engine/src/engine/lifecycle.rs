@@ -224,12 +224,13 @@ impl Engine {
             ..
         } = boot(&self.project, &restart_opts)?;
         crate::engine::font::apply_default_font_script_aliases(&mut vm, &restart_opts);
-        {
-            let mut ct = self.command_text.borrow_mut();
-            ct.set_tunnel(tunnel);
-        }
+        self.text_composer.borrow_mut().set_tunnel(tunnel.clone());
+        self.renderer.set_text_tunnel(tunnel);
         self.vm = Some(vm);
-        connect_command_text(&mut state.borrow_mut(), self.command_text.clone());
+        connect_command_text(&mut state.borrow_mut(), self.text_composer.clone());
+        if self.renderer.install_surface_sink(&state) {
+            log::info!(target: "yu-render", "[surface-sink] gpu command sink reinstalled after restart");
+        }
         self.renderer
             .textures_mut()
             .set_resident_assets(state.borrow().resident_assets());

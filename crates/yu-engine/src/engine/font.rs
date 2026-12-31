@@ -1,9 +1,12 @@
+use crate::CliResult;
+use crate::Failure;
 use crate::engine::Engine;
 use crate::engine::EngineOptions;
 use crate::engine::FontChoice;
 
 impl Engine {
     pub fn set_default_font(&mut self, family: Option<String>) {
+        self.text_composer.borrow_mut().set_default_font(family.clone());
         self.renderer.set_default_font(family);
     }
 }
@@ -26,7 +29,7 @@ pub fn preferred_host_font_choice(font_bytes: &[std::sync::Arc<Vec<u8>>]) -> Fon
 }
 
 pub(crate) fn apply_default_font_script_aliases(vm: &mut yu_vm::Vm, opts: &EngineOptions) {
-    let Some(family) = host_font_family(opts) else {
+    let Ok(Some(family)) = default_font_family(opts) else {
         return;
     };
     let mut aliases: Vec<&str> = yu_font::ENGINE_DEFAULT_FAMILIES.to_vec();
@@ -45,15 +48,25 @@ pub(crate) fn apply_default_font_script_aliases(vm: &mut yu_vm::Vm, opts: &Engin
     }
 }
 
-pub(super) fn host_font_family(opts: &EngineOptions) -> Option<String> {
-    match &opts.font {
-        FontChoice::Script => None,
-        FontChoice::Family(name) => Some(name.clone()),
-        FontChoice::HostFont(index) => opts
-            .font_bytes
-            .get(*index)
-            .and_then(|bytes| yu_font::families_from_bytes(bytes).into_iter().next()),
-    }
+pub(crate) fn default_font_family(opts: &EngineOptions) -> CliResult<Option<String>> {
+    let family = match &opts.font {
+        FontChoice::Script => return Ok(None),
+        FontChoice::Family(name) => name.clone(),
+        FontChoice::HostFont(index) => {
+            let bytes = opts.font_bytes.get(*index).ok_or_else(|| {
+                Failure::runtime(format!(
+                    "FontChoice::HostFont({index}) out of range: font_bytes has {} entries",
+                    opts.font_bytes.len()
+                ))
+            })?;
+            yu_font::families_from_bytes(bytes).into_iter().next().ok_or_else(|| {
+                Failure::runtime(format!(
+                    "font_bytes[{index}] has no usable family (fontdb did not recognize it)"
+                ))
+            })?
+        }
+    };
+    Ok(Some(family))
 }
 
 pub(super) fn same_font_family(a: &str, b: &str) -> bool {

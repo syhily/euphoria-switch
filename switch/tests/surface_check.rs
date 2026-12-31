@@ -25,6 +25,7 @@ fn surface_model_self_check_runs_through_wgpu() {
         "COPY2 region",
         "TRANSITION",
         "COPY2 :/W0/",
+        "CGACT[TEXT]",
     ] {
         assert!(
             lines
@@ -33,6 +34,12 @@ fn surface_model_self_check_runs_through_wgpu() {
             "{label}: {lines:?}"
         );
     }
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("CGACT[TEXT]: sink executed 1 for the command")),
+        "{lines:?}"
+    );
     assert!(
         lines
             .iter()

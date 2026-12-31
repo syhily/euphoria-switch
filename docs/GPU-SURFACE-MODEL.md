@@ -550,10 +550,14 @@ SurfaceStore is the only pixel source of truth.
   command time (`SurfaceOp::Transition`; unanchored lerp, anchored `transition_into`, `TRANSITION2` with the
   mask) whenever the sources resolve and the output has no pending text; `yu-gfx/tests/state/surface_store.rs`
   pins the pixels against the kernels and the diagnostic an unresolvable source produces.
-- **Phase 3 (text and MEIDO)**: landed on the GPU. The renderer shares `TextComposer`/`TextGpuRenderer`
-  handles with the sink (`FrameRenderer::text_composer` returns a `TextComposerRef` guard), `CGACT[TEXT]`
-  asks the sink first and the glyph quads are drawn into the layer version at command time through the frame's
-  quad encoder; the CPU rasterizer and the pending-draw path remain the fallbacks. Per the project decision
+- **Phase 3 (text and MEIDO)**: landed on the GPU. The engine owns one `TextComposer` handle and shares it
+  with the renderer through `FrameRenderer::adopt_text_composer`, so present-time text, the sink and the CPU
+  rasterizer resolve glyphs from the same font stack (`FrameRenderer::text_composer` returns a
+  `TextComposerRef` guard); `CGACT[TEXT]` asks the sink first and the glyph quads are drawn into the layer
+  version at command time through the frame's quad encoder; the CPU rasterizer and the pending-draw path
+  remain the fallbacks. `yu-engine/tests/engine/surface_text.rs` pins that a `CGACT[TEXT]` issued inside a VM
+  tick executes on the sink and matches the soft renderer byte for byte, before and after `restart()` (which
+  reinstalls the sink). Per the project decision
   the GPU glyph pipeline is the authority for version pixels (byte parity with the CPU composer is not a gate;
   `text_gpu.rs` pins the two-step rounding difference). `MEIDO` runs as Transform mode 3.
 - **Phase 3 (W0 and groups)**: landed. `freeze_composite` retries pending ops, materializes children with
@@ -575,8 +579,9 @@ SurfaceStore is the only pixel source of truth.
   documented in [BUILD.md](BUILD.md#gpu-rendering-and-presentation)): §10's readback latency
   (1×1/64×64/720p/1080p), the 0/1/2/4/8 read-point tick distribution, the 300-tick scene matrix at 720p and
   1080p with versions/COW/flush/upload/readback/retirement metrics, the pool watermark against the Horizon
-  budgets (with an optional `gpu-budget` override for the 32/64/128 MiB experiments), and a forced 4 MiB
-  budget proving the CPU fallback. Device loss recovery (§7) stays a manual experiment. The same code runs
+  budgets (with an optional `gpu-budget` override for the 32/64/128 MiB experiments), a forced 4 MiB
+  budget proving the CPU fallback, and a `CGACT[TEXT]` parity step that shares the host font composer
+  between the sink and the CPU rasterizer. Device loss recovery (§7) stays a manual experiment. The same code runs
   on desktop through `switch/tests/surface_check.rs` (`--ignored --release`, Metal numbers only); it
   showed the CPU `TRANSITION` kernel costs about 6.5 ms per 720p blend on an Apple Silicon host, so a
   full-screen `TRANSITION` command on Switch is expected to take tens of milliseconds (a one-shot command

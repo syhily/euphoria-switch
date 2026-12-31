@@ -302,14 +302,18 @@ version 1):
   reuse). Glyph blits answer `Cpu`, as do a `Fill` source and a zero-size canvas. `SurfaceSink::supports(&SurfaceOp)`
   (default `false`) decides whether a filter runs on the sink or through the CPU kernel; either way the
   filter executes at command time. The sink also executes `Text` and
-  `Meido`: `WgpuRenderer` shares its `TextComposer` and `TextGpuRenderer` through `Rc<RefCell<..>>` handles
-  (`FrameRenderer::text_composer` returns a `TextComposerRef` guard derefing to `TextComposer`, so the
-  engine's per-tick composer swap keeps working), `CGACT[TEXT]` asks the sink first, the shared composer
-  collects the glyphs, `TextGpuRenderer::build` places them and the frame's `encode_quad_draw_run` draws them
-  into the layer version at command time; a sink refusal falls back to the CPU rasterizer and then to a
-  pending draw. The GPU glyph pipeline is the authority for version pixels (byte parity with the CPU composer
-  is not a gate; `text_gpu.rs` pins the two-step rounding difference). `MEIDO` runs as Transform mode 3.
-  `WgpuRenderer` drains the sink's
+  `Meido`: the engine owns one `Rc<RefCell<TextComposer>>` and hands it to the renderer through
+  `FrameRenderer::adopt_text_composer` (the wgpu renderer takes it, custom renderers keep their own), so
+  present-time text, the sink and the CPU rasterizer share one font stack and glyph cache
+  (`FrameRenderer::text_composer` returns a `TextComposerRef` guard derefing to `TextComposer`);
+  `CGACT[TEXT]` asks the sink first, the shared composer collects the glyphs, `TextGpuRenderer::build` places
+  them and the frame's `encode_quad_draw_run` draws them into the layer version at command time; a sink
+  refusal falls back to the CPU rasterizer and then to a pending draw.
+  `yu-engine/tests/engine/surface_text.rs` drives `CGACT[TEXT]` from inside a VM tick and pins one sink
+  execution plus byte parity with the soft renderer, before and after `Engine::restart()` (which reinstalls
+  the sink into the fresh `GfxState`). The GPU glyph pipeline is the authority for version pixels (byte parity
+  with the CPU composer is not a gate; `text_gpu.rs` pins the two-step rounding difference). `MEIDO` runs as
+  Transform mode 3. `WgpuRenderer` drains the sink's
   produced textures at frame start and registers them with `TextureCache::insert_frozen_gpu`, so
   `prepare_frozen` reuses the GPU texture (`cached_frozen`) instead of
   reading back and uploading. `WgpuRenderer::surface_sink_stats()` reports `executed`, `flushes`, `readbacks`,
