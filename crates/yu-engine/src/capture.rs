@@ -113,19 +113,6 @@ pub fn crop_mirror_region(base: MirrorPixels, copy: &yu_gfx::CopyOp) -> Option<M
     Some(MirrorPixels::Surface(Arc::new(surface)))
 }
 
-fn synthetic_key(png: &[u8]) -> Vec<u8> {
-    use sha2::Digest;
-    use sha2::Sha256;
-
-    let digest = Sha256::digest(png);
-    let mut key = b"__synth/thumb-".to_vec();
-    for byte in &digest[..8] {
-        key.extend_from_slice(format!("{byte:02x}").as_bytes());
-    }
-    key.extend_from_slice(b".png");
-    key
-}
-
 fn intended_size(state: &GfxState, layer: &Layer) -> Option<(u32, u32)> {
     fn usable(size: SizeU32) -> Option<(u32, u32)> {
         (size.width > 1 || size.height > 1).then_some((size.width, size.height))

@@ -10,7 +10,6 @@ use yu_model::event::VmEvent;
 use yu_model::value::Value;
 use yu_test_support::soft::SoftRenderer;
 use yu_test_support::soft::TextureStore;
-use yu_vfs::SharedMem;
 
 use crate::arg;
 use crate::call;
@@ -94,7 +93,7 @@ pub(super) fn resident_copy_before_render_info() {
 pub(super) fn resident_copy_before_render_soft_and_save() {
     let mut store = glyph_store();
     let (gfx, ids) = replace_before_render(&mut store);
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new());
+    let mut capture = GfxCapture::new(glyph_store());
     let mut renderer = SoftRenderer::new(store);
     renderer.render_frame(&gfx.frame());
     for ((id, key), color) in ids.into_iter().zip([b"old", b"new"]).zip([INK, PAPER]) {
@@ -235,7 +234,7 @@ pub(super) fn transform_expected() -> [Vec<u8>; 4] {
 pub(super) fn transform_crop_save_and_soft() {
     let mut store = glyph_store();
     let (gfx, ids) = transformed_crop(&mut store);
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new());
+    let mut capture = GfxCapture::new(glyph_store());
     for (key, expected) in [b"before".as_slice(), b"across", b"both", b"left"]
         .into_iter()
         .zip(transform_expected())

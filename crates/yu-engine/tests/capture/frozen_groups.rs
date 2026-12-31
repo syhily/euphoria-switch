@@ -9,7 +9,6 @@ use yu_gfx::Viewport;
 use yu_model::event::VmEvent;
 use yu_model::value::Value;
 use yu_test_support::soft::SoftRenderer;
-use yu_vfs::SharedMem;
 
 use crate::arg;
 use crate::call;
@@ -59,7 +58,7 @@ pub(super) fn rectpaint_coordinates_clamp_to_last_source_pixel() {
     ] {
         gfx.on_event(&ev);
     }
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new());
+    let mut capture = GfxCapture::new(glyph_store());
     assert_eq!(
         capture.capture(&gfx, b"page").unwrap().unwrap().rgba,
         [PAPER, PAPER, OTHER, PAPER].concat()
@@ -147,7 +146,7 @@ pub(super) fn frozen_group_versions(kind: &str, visible: bool) -> (CompositorFra
     ] {
         gfx.on_event(&ev);
     }
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new());
+    let mut capture = GfxCapture::new(glyph_store());
     let mut check = |name: &[u8], expected: Vec<u8>| {
         let layer = gfx.layer(&yu_gfx::path::normalize(name, None, false).path).unwrap();
         let TextureRef::Snapshot(id) = layer.texture else {

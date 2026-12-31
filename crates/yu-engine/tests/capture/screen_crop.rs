@@ -14,7 +14,6 @@ use yu_test_support::soft::SoftRenderer;
 use yu_test_support::soft::Surface;
 use yu_test_support::soft::TextureStore;
 use yu_vfs::MemSource;
-use yu_vfs::SharedMem;
 
 use crate::arg;
 use crate::call;
@@ -136,7 +135,7 @@ pub(super) fn save_screen_copy_clamps_and_copies_compact_regions() {
     check_crops(|rect, screen, expected| {
         for source in [b":/W0/".as_slice(), b"src"] {
             let (gfx, _) = cropped_copy(rect, source);
-            let mut capture = GfxCapture::new(patch_store(screen), SharedMem::new());
+            let mut capture = GfxCapture::new(patch_store(screen));
             capture.set_last_screen(Some(Arc::new(screen.clone())));
             let frozen_size = gfx
                 .layer_surface(&yu_gfx::path::normalize(b"THUMB", None, false).path)
@@ -179,7 +178,7 @@ pub(super) fn save_applies_screen_and_layer_crops_in_command_order() {
     let mut screen = Surface::new(3, 2, [42, 42, 42, 255]);
     screen.set_pixel(2, 0, [255, 0, 0, 128]);
     screen.set_pixel(2, 1, [0, 0, 255, 255]);
-    let mut capture = GfxCapture::new(patch_store(&screen), SharedMem::new());
+    let mut capture = GfxCapture::new(patch_store(&screen));
     capture.set_last_screen(Some(Arc::new(screen)));
     let image = capture.capture(&gfx, b"SECOND").unwrap().unwrap();
     assert_eq!((image.width, image.height), (1, 2));

@@ -541,6 +541,11 @@ without letting the old and new paths both be pixel sources of truth.
   constant clear. A positive `Rotation` stays on the CPU kernel: the frame-time Transform mode-9 shader already
   disagrees with the CPU `rotated` kernel (14 of 16 pixels at 90° on the Metal test), so taking it would change
   pixels; matching the CPU kernel needs a new rotation shader (an integer-sampled quarter-turn path at least).
+- **Phase 4 (capture and LOAD)**: landed for `LOAD[ID]`. `GfxState::install_captured` installs the captured
+  pixels as the layer's version in a new epoch (`SurfaceOp::Load`) and drops the PNG overlay round trip;
+  `SAVE[ID]` reads the current version first and keeps the snapshot mirror/copy chain only for copies still on
+  the replay log. Remaining: the tests that still assert `CompositorFrame.passes` structure move to version
+  and pixel assertions together with the replay removal in phase 6.
 - **Phase 2f (remaining wgpu ops)**: pending. `Size4` (box/supersample, no GPU kernel), exact `Rotation` and GPU
   text still answer `Cpu`. GPU text is the Phase 3 item: the glyph atlas lives in the renderer's
   `TextGpuRenderer` and glyph rasterization in its `TextComposer`, so the sink needs handles to those (shared

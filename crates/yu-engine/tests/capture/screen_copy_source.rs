@@ -15,7 +15,6 @@ use yu_model::value::Value;
 use yu_test_support::soft::Surface;
 use yu_test_support::soft::TextureStore;
 use yu_vfs::MemSource;
-use yu_vfs::SharedMem;
 
 use crate::FakeSource;
 use crate::ScreenSource;
@@ -59,7 +58,7 @@ pub(super) fn screen_copy_state() -> GfxState {
 #[test]
 pub(super) fn screen_copy_prefers_backend_screen_surface() {
     let store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
-    let mut capture = GfxCapture::new(store, SharedMem::new());
+    let mut capture = GfxCapture::new(store);
     capture.set_last_screen(Some(Arc::new(Surface::new(4, 4, [9, 8, 7, 255]))));
     let calls = Rc::new(RefCell::new(0));
     capture.set_source(Box::new(ScreenSource {
@@ -82,7 +81,7 @@ pub(super) fn screen_copy_prefers_backend_screen_surface() {
 pub(super) fn screen_copy_without_frozen_readback_defers_instead_of_replaying() {
     let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     store.insert_rgba(b"placeholder", 1, 1, vec![200, 100, 50, 255]);
-    let mut capture = GfxCapture::new(store, SharedMem::new());
+    let mut capture = GfxCapture::new(store);
     capture.set_eager(false);
     let gfx = screen_copy_state();
     let id = gfx.copies()[0].id;
@@ -95,7 +94,7 @@ pub(super) fn screen_copy_without_frozen_readback_defers_instead_of_replaying() 
 #[test]
 pub(super) fn screen_copy_shares_last_surface_without_an_intermediate_copy() {
     let store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
-    let mut capture = GfxCapture::new(store, SharedMem::new());
+    let mut capture = GfxCapture::new(store);
     let screen = Arc::new(Surface::new(4, 4, [9, 8, 7, 255]));
     capture.set_last_screen(Some(Arc::clone(&screen)));
     let gfx = screen_copy_state();
@@ -126,7 +125,7 @@ pub(super) fn full_crop_preserves_identity_and_partial_crop_copies_exact_region(
 #[test]
 pub(super) fn snapshot_source_reads_on_demand_and_caches() {
     let store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
-    let mut capture = GfxCapture::new(store, SharedMem::new());
+    let mut capture = GfxCapture::new(store);
     let calls = Rc::new(RefCell::new(0));
     capture.set_source(Box::new(FakeSource {
         calls: Rc::clone(&calls),

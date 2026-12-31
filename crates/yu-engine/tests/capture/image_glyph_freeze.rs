@@ -9,7 +9,6 @@ use yu_gfx::Viewport;
 use yu_model::event::VmEvent;
 use yu_model::value::Value;
 use yu_test_support::soft::TextureStore;
-use yu_vfs::SharedMem;
 
 use crate::arg;
 use crate::call;
@@ -132,7 +131,7 @@ pub(super) fn frozen_image_glyph(
     let ink = [110, 180, 253, 255];
     let half = [61, 108, 154, 255];
     let expected = [PAPER, ink, PAPER, PAPER, half, ink].concat();
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new());
+    let mut capture = GfxCapture::new(glyph_store());
     assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
     gfx.on_event(&(call(1, "CGACT", vec![id(b"font"), dest(b"src"), act("MERGE", Value::Int(1))])));
     assert_eq!(

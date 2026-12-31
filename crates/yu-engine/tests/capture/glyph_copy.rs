@@ -13,7 +13,6 @@ use yu_test_support::repo_bytes;
 use yu_test_support::soft::SoftRenderer;
 use yu_test_support::soft::Surface;
 use yu_test_support::soft::Texture;
-use yu_vfs::SharedMem;
 
 use crate::arg;
 use crate::call;
@@ -107,7 +106,7 @@ pub(super) fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
     assert_eq!((stats.glyphs, stats.missing), (2, 0));
     let expected = expected.unwrap().rgba;
     assert_ne!(expected, base.rgba);
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new());
+    let mut capture = GfxCapture::new(glyph_store());
     assert!(gfx.copies().is_empty() && gfx.frame().text_draws.is_empty());
     assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
     for ev in [fill(), VmEvent::FrameEnd { frame: 1 }, VmEvent::FrameStart { frame: 2 }] {
@@ -124,7 +123,10 @@ pub(super) fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
     assert!(capture.restore(&mut gfx, b"src", &replacement).unwrap());
     gfx.on_event(&(text(2)));
     let frame = gfx.frame();
-    assert_eq!(frame.text_draws.len(), 1, "restored asset needs a fresh text draw");
+    assert!(
+        frame.text_draws.is_empty(),
+        "the restored version is resident, so the fresh text paints into it at command time"
+    );
     assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
 }
 

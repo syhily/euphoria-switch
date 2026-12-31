@@ -158,9 +158,14 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   answers both from the shared `TextComposer` (`collect_glyphs`, `paint_layout`).
 - The ONMOUSE/COLOR `StoreSampler` and the `GfxCapture` used by `SAVE[ID]`/`LOAD[ID]` share one auxiliary
   `TextureStore` (`RenderTuning { prefetch: false, prefetch_mb: 0, asset_cache_mb: min(16, ..) }`) through
-  `Rc<RefCell<TextureStore>>`; `GfxCapture::new(store, overlay)` wraps an owned store for callers that build
-  one, `GfxCapture::with_store(handle, overlay)` takes the shared handle and `textures()`/`textures_mut()`
-  return `Ref`/`RefMut` of it. The renderer keeps its own store.
+  `Rc<RefCell<TextureStore>>`; `GfxCapture::new(store)` wraps an owned store for callers that build one,
+  `GfxCapture::with_store(handle)` takes the shared handle and `textures()`/`textures_mut()` return
+  `Ref`/`RefMut` of it. The renderer keeps its own store. `SAVE[ID]` reads the layer's current version first
+  (`processed_layer_pixels` → `layer_surface`, reading a GPU-backed version back through its lazy storage) and
+  falls back to the snapshot mirror/copy chain only for copies still deferred on the replay log. `LOAD[ID]`
+  installs the `CapturedImage` through `GfxState::install_captured(id, size, rgba)`: the pixels become the
+  layer's version in a new epoch (`SurfaceOp::Load`), bound as its texture, with text, glyph chains, baked and
+  replay entries cleared; the PNG overlay round trip is gone.
 - `Engine::ui_screen_state() -> Option<&ScreenState>` (`yu_vm::screen_state::ScreenState`) tracks `base`
   (`Title` on `ES.TITLE.LOOP`, `GameMain` on `ES.GAMEMAIN.LOOP`) and `overlay` (`Menu`/`Config`/`FontSelect`/
   `Save`/`Load`/`QuickSave`/`QuickLoad`/`PrevSelect`/`Log`/... on `*.LOOP`, cleared on `es.S.RETURN*`, expired

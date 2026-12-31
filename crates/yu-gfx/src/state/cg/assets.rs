@@ -7,6 +7,7 @@ use crate::layer::LayerKind;
 use crate::layer::SizeU32;
 use crate::layer::TextureRef;
 use crate::op::CopyRegion;
+use crate::state::FrozenVersion;
 use crate::state::GfxState;
 use crate::state::cg::snapshot_region_display;
 
@@ -89,6 +90,97 @@ impl GfxState {
         layer.pending_visible_dirty = false;
         layer.reset_status();
         self.invalidate_order(id);
+        true
+    }
+
+    pub fn install_captured(&mut self, id: &LayerId, size: SizeU32, rgba: Vec<u8>) -> bool {
+        if u64::from(size.width) * u64::from(size.height) * 4 != rgba.len() as u64
+            || size.width == 0
+            || size.height == 0
+        {
+            self.push_diag(
+                "LOAD",
+                error::recoverable(
+                    error::code::ARG_TYPE,
+                    "LOAD[ID] image dimensions do not match its pixels",
+                ),
+            );
+            return false;
+        }
+        self.invalidate_frame();
+        if !self.nodes.contains_key(id) {
+            if !self.parent_group_exists(id) {
+                self.push_diag(
+                    "LOAD",
+                    error::recoverable(
+                        error::code::LAYER_MISSING,
+                        format!(
+                            "LOAD layer `{}`'s parent set does not exist or is not a layer group (engine error 0x18786): layer not created",
+                            id.display()
+                        ),
+                    ),
+                );
+                return false;
+            }
+            self.create_image(id, TextureRef::None, Some(size));
+        }
+        self.forget_pixels(id);
+        let pixels = Rc::new(crate::surface::Texture {
+            width: size.width,
+            height: size.height,
+            rgba,
+        });
+        let surface = crate::FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
+            Rc::default(),
+            None,
+            pixels,
+        ));
+        let copy_id = CopyId(self.next_copy());
+        let command = self.surface_command(id, crate::surface::command::SurfaceOp::Load, None);
+        self.publish_surface(command, copy_id, Rc::new(surface.clone()));
+        self.frozen_pixels.insert(
+            copy_id,
+            FrozenVersion {
+                owner: id.clone(),
+                surface,
+                tinted_glyph: false,
+            },
+        );
+        self.prune_rebound_image_ops(id, true);
+        self.prune_copy_log(|copy| copy.dest == *id);
+        self.baked_images.borrow_mut().remove(id);
+        self.glyph_chains.remove(id);
+        self.layer_tail.remove(id);
+        self.clear_layer_texts(id);
+        let Some(node) = self.nodes.get_mut(id) else {
+            return false;
+        };
+        let layer = Rc::make_mut(&mut node.layer);
+        layer.texture = TextureRef::Snapshot(copy_id);
+        layer.display_rect = Some(copy_id);
+        layer.kind = LayerKind::Image { size: None };
+        layer.fill = None;
+        layer.alpha_aware = true;
+        layer.alpha = 256;
+        layer.pending_alpha = 0;
+        layer.pending_alpha_dirty = false;
+        layer.visible = true;
+        layer.pending_visible = false;
+        layer.pending_visible_dirty = false;
+        layer.reset_status();
+        self.invalidate_order(id);
+        self.push_diag(
+            "LOAD",
+            error::verbose(
+                error::code::TEXTURE_MISSING,
+                format!(
+                    "LOAD[ID] layer `{}` image {}x{} installed as a surface version",
+                    id.display(),
+                    size.width,
+                    size.height
+                ),
+            ),
+        );
         true
     }
 

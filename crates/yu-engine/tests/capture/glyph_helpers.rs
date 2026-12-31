@@ -16,7 +16,6 @@ use yu_test_support::soft::Surface;
 use yu_test_support::soft::TextureStore;
 use yu_test_support::soft::png;
 use yu_vfs::MemSource;
-use yu_vfs::SharedMem;
 
 use crate::arg;
 use crate::call;
@@ -218,5 +217,5 @@ pub(super) fn cold_sheet_source(path: &[u8], image: Surface) -> SharedCapture {
     let mut source = MemSource::new();
     source.insert(path, png::png_bytes(&image).unwrap()).unwrap();
     let store = TextureStore::new(Box::new(source), vec![yu_gfx::ImageFormat::Png]);
-    SharedCapture(Rc::new(RefCell::new(GfxCapture::new(store, SharedMem::new()))))
+    SharedCapture(Rc::new(RefCell::new(GfxCapture::new(store))))
 }

@@ -10,7 +10,6 @@ use yu_gfx::Op;
 use yu_render::core::Surface;
 use yu_render::core::Texture;
 use yu_render::core::TextureStore;
-use yu_vfs::SharedMem;
 
 use crate::capture::MirrorPixels;
 use crate::capture::TextureRef;
@@ -19,7 +18,6 @@ use crate::capture::crop_mirror_region;
 pub struct GfxCapture {
     pub(crate) textures: Rc<std::cell::RefCell<TextureStore>>,
     pub(crate) last_screen: Option<Arc<Surface>>,
-    pub(crate) overlay: SharedMem,
     pub(crate) seen: BTreeSet<CopyId>,
     pub(crate) pixels: BTreeMap<CopyId, MirrorPixels>,
     pub(crate) wanted: BTreeSet<CopyId>,
@@ -29,15 +27,14 @@ pub struct GfxCapture {
 }
 
 impl GfxCapture {
-    pub fn new(textures: TextureStore, overlay: SharedMem) -> Self {
-        Self::with_store(Rc::new(std::cell::RefCell::new(textures)), overlay)
+    pub fn new(textures: TextureStore) -> Self {
+        Self::with_store(Rc::new(std::cell::RefCell::new(textures)))
     }
 
-    pub fn with_store(textures: Rc<std::cell::RefCell<TextureStore>>, overlay: SharedMem) -> Self {
+    pub fn with_store(textures: Rc<std::cell::RefCell<TextureStore>>) -> Self {
         Self {
             textures,
             last_screen: None,
-            overlay,
             seen: BTreeSet::new(),
             pixels: BTreeMap::new(),
             wanted: BTreeSet::new(),

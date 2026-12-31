@@ -32,6 +32,8 @@ pub enum SurfaceCommandKind {
 
     Blank,
 
+    Load,
+
     CatchUp,
 }
 
@@ -48,6 +50,7 @@ impl SurfaceCommandKind {
             Self::Rotation => "rotation",
             Self::Copy => "copy",
             Self::Blank => "blank",
+            Self::Load => "load",
             Self::CatchUp => "catch_up",
         }
     }
@@ -56,6 +59,8 @@ impl SurfaceCommandKind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SurfaceOp {
     PageClear,
+
+    Load,
 
     Meido(i64),
 
@@ -132,6 +137,7 @@ impl SurfaceOp {
     pub fn kind(&self) -> SurfaceCommandKind {
         match self {
             Self::PageClear => SurfaceCommandKind::Blank,
+            Self::Load => SurfaceCommandKind::Load,
             Self::Text(_) | Self::Glyph | Self::Repaint { .. } => SurfaceCommandKind::Paint,
             Self::Meido(_) | Self::Filter { .. } => SurfaceCommandKind::Filter,
             Self::Mask => SurfaceCommandKind::Mask,

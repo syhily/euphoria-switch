@@ -6,12 +6,10 @@ use yu_gfx::TextureRef;
 use yu_model::event::CapturedImage;
 use yu_render::core::Surface;
 use yu_render::core::Texture;
-use yu_render::core::png;
 use yu_render::core::scale_region_display;
 
 use crate::capture::GfxCapture;
 use crate::capture::intended_size;
-use crate::capture::synthetic_key;
 
 impl LayerCapture for GfxCapture {
     fn capture(&mut self, state: &GfxState, id: &[u8]) -> Result<Option<CapturedImage>, Diag> {
@@ -141,32 +139,14 @@ impl LayerCapture for GfxCapture {
         if image.rgba.len() != image.len_bytes() || image.len_bytes() == 0 {
             return Ok(false);
         }
-        let surface = Surface {
-            width: image.width,
-            height: image.height,
-            rgba: image.rgba.clone(),
-        };
-        let png = png::png_bytes(&surface).map_err(|e| {
-            yu_gfx::error::recoverable(
-                yu_gfx::error::code::INFO_UNSUPPORTED,
-                format!("LOAD[ID] thumbnail PNG encode failed: {e}"),
-            )
-        })?;
-        let key = synthetic_key(&png);
-        self.overlay.insert(&key, png).map_err(|d| {
-            yu_gfx::error::recoverable(
-                yu_gfx::error::code::INFO_UNSUPPORTED,
-                format!("LOAD[ID] thumbnail write to the composite asset overlay failed: {d}"),
-            )
-        })?;
         let parsed = yu_gfx::path::normalize(id, None, false);
-        Ok(state.set_layer_asset(
+        Ok(state.install_captured(
             &parsed.path,
-            key,
             SizeU32 {
                 width: image.width,
                 height: image.height,
             },
+            image.rgba.clone(),
         ))
     }
 }

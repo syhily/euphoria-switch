@@ -10,7 +10,6 @@ use yu_gfx::state::GfxState;
 use yu_model::value::Value;
 use yu_test_support::soft::TextureStore;
 use yu_vfs::MemSource;
-use yu_vfs::SharedMem;
 
 use crate::arg;
 use crate::call;
@@ -65,7 +64,7 @@ fn save_of_a_merged_layer_reads_the_processed_pixels() {
         "the merge stays in the replay log while the assets are undecoded"
     );
     decode_assets(&mut gfx, &store);
-    let mut capture = GfxCapture::with_store(Rc::clone(&store), SharedMem::new());
+    let mut capture = GfxCapture::with_store(Rc::clone(&store));
     let image = capture.capture(&gfx, b"B").unwrap().expect("layer B pixels");
     assert_eq!(image.rgba, [127, 0, 127, 255], "SAVE reads the merged pixels");
     let stats = gfx.catch_up_stats();
@@ -77,7 +76,7 @@ fn save_of_a_merged_layer_reads_the_processed_pixels() {
 fn save_catch_up_matches_the_soft_reference_pixel() {
     let (mut gfx, store) = merged_scene(Default::default());
     decode_assets(&mut gfx, &store);
-    let mut capture = GfxCapture::with_store(Rc::clone(&store), SharedMem::new());
+    let mut capture = GfxCapture::with_store(Rc::clone(&store));
     let image = capture.capture(&gfx, b"B").unwrap().expect("layer B pixels");
     let mut renderer =
         yu_test_support::soft::SoftRenderer::new(TextureStore::new(Box::new(MemSource::new()), Vec::new()));
@@ -100,7 +99,7 @@ fn save_over_the_canvas_budget_keeps_the_unprocessed_path_with_a_diagnostic() {
         ..Default::default()
     });
     decode_assets(&mut gfx, &store);
-    let mut capture = GfxCapture::with_store(Rc::clone(&store), SharedMem::new());
+    let mut capture = GfxCapture::with_store(Rc::clone(&store));
     let image = capture
         .capture(&gfx, b"B")
         .unwrap()

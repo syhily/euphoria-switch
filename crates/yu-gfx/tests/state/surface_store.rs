@@ -990,3 +990,82 @@ fn text_paint_is_a_surface_command_carrying_the_vertical_style() {
         "nothing is left for a frame-time text stage"
     );
 }
+
+#[test]
+fn load_installs_the_image_as_a_version_in_a_new_epoch() {
+    let mut scene = Scene::new();
+    scene.cg("T", "t.png", 10);
+    scene.publish_sized(b"t.png", &[0; 4].repeat(64), 8, 8);
+    scene.paint("T", PAINT_SET);
+    scene.state.push_text_draw(
+        &layer_id("T"),
+        TextDraw {
+            target: layer_id("T"),
+            bytes: vec![b'A'],
+            x: 0,
+            y: 0,
+            style: yu_gfx::text::TextStyle::default(),
+            set: 0,
+            bno: None,
+            image: None,
+        },
+    );
+    let before = scene.state.surface_version(&layer_id("T")).expect("painted version");
+    assert_eq!(before.key.epoch, 0);
+
+    assert!(
+        !scene
+            .state
+            .install_captured(&layer_id("T"), SizeU32 { width: 3, height: 2 }, vec![0; 23]),
+        "size mismatch rejected"
+    );
+    assert!(
+        !scene.state.install_captured(
+            &layer_id(":/W0/absent/child"),
+            SizeU32 { width: 1, height: 1 },
+            vec![0; 4]
+        ),
+        "orphan rejected"
+    );
+    let rgba: Vec<u8> = (0..6)
+        .flat_map(|i| [i as u8 * 10, 255 - i as u8 * 10, i as u8 * 5, 255])
+        .collect();
+    assert!(
+        scene
+            .state
+            .install_captured(&layer_id("T"), SizeU32 { width: 3, height: 2 }, rgba.clone())
+    );
+    let loaded = scene.state.surface_version(&layer_id("T")).expect("loaded version");
+    assert_eq!(loaded.kind, SurfaceCommandKind::Load);
+    assert_eq!(loaded.key.epoch, 1, "LOAD starts a new layer epoch");
+    assert_eq!(loaded.canvas(), SizeU32 { width: 3, height: 2 });
+    assert_eq!(loaded.pixels().rgba, rgba);
+    assert_eq!(
+        scene.state.layer(&layer_id("T")).map(|l| l.texture.clone()),
+        Some(TextureRef::Snapshot(loaded.snapshot.expect("bound to the layer")))
+    );
+    assert!(scene.state.frame().text_draws.is_empty(), "LOAD clears the old text");
+    assert!(scene.state.images().is_empty());
+    assert_eq!(scene.ops().last().map(|(_, op)| op.clone()), Some(SurfaceOp::Load));
+    assert_eq!(
+        scene
+            .state
+            .layer_surface(&layer_id("T"))
+            .map(|s: FrozenSurface| s.to_texture().rgba),
+        Some(rgba)
+    );
+
+    assert!(scene.state.install_captured(
+        &layer_id(":/W0/fresh"),
+        SizeU32 { width: 1, height: 1 },
+        vec![1, 2, 3, 4]
+    ));
+    assert_eq!(
+        scene
+            .state
+            .surface_version(&layer_id(":/W0/fresh"))
+            .map(|v| v.key.epoch),
+        Some(1),
+        "LOAD always establishes a new epoch, also for a layer it just created"
+    );
+}

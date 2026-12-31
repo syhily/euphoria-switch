@@ -7,7 +7,6 @@ use yu_test_support::soft::SoftRenderer;
 use yu_test_support::soft::Surface;
 use yu_test_support::soft::TextureStore;
 use yu_vfs::MemSource;
-use yu_vfs::SharedMem;
 
 use crate::arg;
 use crate::call;
@@ -18,7 +17,7 @@ use crate::solid_canvas::same_frame_copies;
 pub(super) fn same_frame_copy_freezes_each_paint_for_save_before_render() {
     let (gfx, _) = same_frame_copies(true);
     let store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
-    let mut capture = GfxCapture::new(store, SharedMem::new());
+    let mut capture = GfxCapture::new(store);
     for (id, expected) in [
         (b"red".as_slice(), [255, 0, 0, 255]),
         (b"blue", [0, 0, 255, 255]),

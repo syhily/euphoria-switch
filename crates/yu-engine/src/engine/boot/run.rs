@@ -143,10 +143,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     }
     gfx_host.set_texture_sampler(Box::new(StoreSampler { store: sampler }));
 
-    let capture = Rc::new(RefCell::new(crate::capture::GfxCapture::with_store(
-        auxiliary_store,
-        project.overlay().clone(),
-    )));
+    let capture = Rc::new(RefCell::new(crate::capture::GfxCapture::with_store(auxiliary_store)));
     let bridge = crate::capture::SharedCapture(capture);
     bridge.connect_glyph_loader(&mut state.borrow_mut());
     gfx_host.set_layer_capture(Box::new(bridge.clone()));

@@ -10,7 +10,6 @@ use yu_gfx::TextureRef;
 use yu_gfx::Viewport;
 use yu_model::event::VmEvent;
 use yu_model::value::Value;
-use yu_vfs::SharedMem;
 
 use crate::arg;
 use crate::call;
@@ -94,7 +93,7 @@ pub(super) fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>
     }
     let half = [230, 50, 90, 128];
     let expected = [PAPER, half, [0; 4], PAPER, INK, half].concat();
-    let mut capture = GfxCapture::new(glyph_store(), SharedMem::new());
+    let mut capture = GfxCapture::new(glyph_store());
     assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
     for ev in [
         call(

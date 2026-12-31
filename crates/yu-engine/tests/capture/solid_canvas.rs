@@ -11,7 +11,6 @@ use yu_test_support::soft::SoftRenderer;
 use yu_test_support::soft::Surface;
 use yu_test_support::soft::TextureStore;
 use yu_vfs::MemSource;
-use yu_vfs::SharedMem;
 
 use crate::arg;
 use crate::call;
@@ -90,7 +89,7 @@ pub(super) fn canvas_expected() -> [Vec<u8>; 3] {
 #[test]
 pub(super) fn solid_canvas_capture_and_soft_pixels() {
     let (gfx, ids) = painted_canvas();
-    let mut capture = GfxCapture::new(patch_store(&Surface::new(1, 1, [0; 4])), SharedMem::new());
+    let mut capture = GfxCapture::new(patch_store(&Surface::new(1, 1, [0; 4])));
     let source = capture.capture(&gfx, b"canvas").unwrap().unwrap();
     assert_eq!(source.rgba, [0, 128, 255, 255].repeat(6));
     let mut renderer = SoftRenderer::new(TextureStore::new(Box::new(MemSource::new()), vec![]));
