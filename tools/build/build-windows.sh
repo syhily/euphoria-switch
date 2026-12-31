@@ -163,13 +163,26 @@ case "$AOT" in
 esac
 unset YU_AOT_RS
 if [ "$AOT" = "1" ]; then
-    mkdir -p "$BUILD_ROOT/aot"
-    if [ ! -f "$BUILD_ROOT/aot/yu-native.rs" ] || [ "$ROOT/game/pac/bn.ypf" -nt "$BUILD_ROOT/aot/yu-native.rs" ]; then
-        log "generating script AOT source"
-        (cd "$ROOT" && cargo run --locked --release --quiet -p yu-vm --bin yu-aot -- \
-            "$ROOT/game" "$BUILD_ROOT/aot/yu-native.rs")
+    AOT_DIR="$BUILD_ROOT/aot"
+    mkdir -p "$AOT_DIR"
+    log "generating script AOT source"
+    (cd "$ROOT" && cargo run --locked --release --quiet -p yu-vm --bin yu-aot -- \
+        "$ROOT/game" "$AOT_DIR/yu-native.building.rs")
+    AOT_CHANGED=0
+    for ext in rs yuir; do
+        if cmp -s "$AOT_DIR/yu-native.building.$ext" "$AOT_DIR/yu-native.$ext"; then
+            rm -f "$AOT_DIR/yu-native.building.$ext"
+        else
+            mv "$AOT_DIR/yu-native.building.$ext" "$AOT_DIR/yu-native.$ext"
+            AOT_CHANGED=1
+        fi
+    done
+    export YU_AOT_RS="$AOT_DIR/yu-native.rs"
+    if [ "$AOT_CHANGED" = "1" ]; then
+        log "script AOT source updated"
+    else
+        log "reusing unchanged script AOT cache at $YU_AOT_RS"
     fi
-    export YU_AOT_RS="$BUILD_ROOT/aot/yu-native.rs"
     log "script AOT enabled"
 fi
 
