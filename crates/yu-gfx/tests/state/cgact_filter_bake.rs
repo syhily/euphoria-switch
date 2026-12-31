@@ -388,8 +388,8 @@ fn cgact_survey_gfx_state_bake_matches_engine_pixels_and_flags() {
         }
     }
 
-    assert_eq!(baked_exact_cases, 53, "exact baked cases");
-    assert_eq!(bake_bytes, 2_960, "verified baked bytes");
+    assert_eq!(baked_exact_cases, 54, "exact baked cases");
+    assert_eq!(bake_bytes, 3_040, "verified baked bytes");
 
     let rejected = root.get("rejected_cases").unwrap().as_object().unwrap();
     for (key, val) in rejected {

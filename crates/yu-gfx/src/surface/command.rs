@@ -1,5 +1,11 @@
 use smallvec::SmallVec;
 
+use crate::layer::SizeU32;
+use crate::op::CopyRegion;
+use crate::surface::Paint;
+use crate::surface::PixelTransform;
+use crate::surface::cgact_filter::CgactFilterOp;
+use crate::surface::merge::Blend;
 use crate::surface::version::SurfaceKey;
 use crate::surface::version::SurfaceSource;
 use crate::surface::version::SurfaceVersionId;
@@ -48,12 +54,103 @@ impl SurfaceCommandKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SurfaceOp {
+    PageClear,
+
+    Meido(i64),
+
+    Draw,
+
+    Mask,
+
+    Merge(Blend),
+
+    Scale {
+        size: SizeU32,
+
+        linear: bool,
+
+        region: Option<[i32; 4]>,
+    },
+
+    ScaleHundredths {
+        size: SizeU32,
+
+        region: [i64; 4],
+    },
+
+    Size4 {
+        size: SizeU32,
+
+        region: Option<[i32; 4]>,
+
+        supersample: bool,
+    },
+
+    Rotation {
+        degrees: i64,
+
+        reuse: bool,
+    },
+
+    Resize {
+        x: i64,
+
+        y: i64,
+
+        x2: i64,
+
+        y2: i64,
+    },
+
+    Transform(PixelTransform),
+
+    Filter {
+        region: Option<(i64, i64, i64, i64)>,
+
+        op: CgactFilterOp,
+    },
+
+    Repaint {
+        paint: Paint,
+
+        region: Option<(i64, i64, i64, i64)>,
+    },
+
+    Copy {
+        region: CopyRegion,
+
+        display: SizeU32,
+    },
+
+    CatchUp,
+}
+
+impl SurfaceOp {
+    pub fn kind(&self) -> SurfaceCommandKind {
+        match self {
+            Self::PageClear => SurfaceCommandKind::Blank,
+            Self::Draw | Self::Repaint { .. } => SurfaceCommandKind::Paint,
+            Self::Meido(_) | Self::Filter { .. } => SurfaceCommandKind::Filter,
+            Self::Mask => SurfaceCommandKind::Mask,
+            Self::Merge(_) => SurfaceCommandKind::Merge,
+            Self::Scale { .. } | Self::ScaleHundredths { .. } | Self::Size4 { .. } => SurfaceCommandKind::Scale,
+            Self::Rotation { .. } => SurfaceCommandKind::Rotation,
+            Self::Resize { .. } => SurfaceCommandKind::Resize,
+            Self::Transform(_) => SurfaceCommandKind::Transform,
+            Self::Copy { .. } => SurfaceCommandKind::Copy,
+            Self::CatchUp => SurfaceCommandKind::CatchUp,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SurfaceCommand {
     pub seq: u64,
 
     pub target: SurfaceKey,
 
-    pub kind: SurfaceCommandKind,
+    pub op: SurfaceOp,
 
     pub sources: SmallVec<[SurfaceSource; 2]>,
 

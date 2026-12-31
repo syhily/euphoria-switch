@@ -1,22 +1,25 @@
 use std::rc::Rc;
 
 use smallvec::SmallVec;
-use smallvec::smallvec;
 
 use crate::CopyId;
 use crate::FrozenSurface;
 use crate::LayerId;
 use crate::TextureRef;
+use crate::op::CopyRegion;
 use crate::op::OpStatus;
 use crate::state::GfxState;
 use crate::state::cg::SurfaceEdit;
 use crate::surface::SurfaceAuthority;
 use crate::surface::SurfaceCommand;
-use crate::surface::SurfaceCommandKind;
+use crate::surface::SurfaceKey;
 use crate::surface::SurfaceSink;
 use crate::surface::SurfaceSource;
 use crate::surface::SurfaceStats;
 use crate::surface::SurfaceVersion;
+use crate::surface::command::SurfaceOp;
+use crate::surface::session::SurfaceInput;
+use crate::surface::session::SurfaceOutcome;
 
 impl GfxState {
     pub fn surface_stats(&self) -> SurfaceStats {
@@ -45,7 +48,7 @@ impl GfxState {
     }
 
     pub(crate) fn resident_surface(&self, layer: &LayerId) -> Option<FrozenSurface> {
-        Some(self.resident_version(layer)?.content.clone())
+        Some((*self.resident_version(layer)?.content).clone())
     }
 
     pub(crate) fn has_log_readers(&self, layer: &LayerId) -> bool {
@@ -65,7 +68,7 @@ impl GfxState {
         })
     }
 
-    pub(crate) fn install_resident(&self, layer: &LayerId, surface: FrozenSurface) -> Rc<SurfaceVersion> {
+    pub(crate) fn install_resident(&self, layer: &LayerId, surface: Rc<FrozenSurface>) -> Rc<SurfaceVersion> {
         let seq = self.pixel_last_seq.get(layer).copied().unwrap_or(0);
         let source = self
             .nodes
@@ -76,27 +79,46 @@ impl GfxState {
         self.surfaces.borrow_mut().install(layer, seq, source, surface)
     }
 
+    pub(crate) fn surface_command(&self, target: &LayerId, op: SurfaceOp, source: Option<&LayerId>) -> SurfaceCommand {
+        let store = self.surfaces.borrow();
+        let mut sources = SmallVec::new();
+        if matches!(op, SurfaceOp::Copy { .. }) {
+            if let Some(source) = source {
+                sources.push(self.surface_source(source));
+            }
+        } else {
+            sources.push(self.surface_source(target));
+            if let Some(source) = source
+                && source != target
+            {
+                sources.push(self.surface_source(source));
+            }
+        }
+        SurfaceCommand {
+            seq: self.texture_seq,
+            target: SurfaceKey {
+                layer: target.clone(),
+                epoch: store.epoch(target),
+            },
+            op,
+            sources,
+            result: store.reserve(),
+        }
+    }
+
+    pub(crate) fn execute_surface(&mut self, command: &SurfaceCommand, inputs: &[SurfaceInput]) -> SurfaceOutcome {
+        self.surfaces.borrow_mut().execute(command, inputs)
+    }
+
     pub(crate) fn publish_surface(
         &mut self,
-        target: &LayerId,
+        command: SurfaceCommand,
         snapshot: CopyId,
         surface: &FrozenSurface,
-        kind: SurfaceCommandKind,
-        sources: SmallVec<[SurfaceSource; 2]>,
     ) -> Rc<SurfaceVersion> {
         self.surfaces
             .borrow_mut()
-            .publish(target, self.texture_seq, kind, sources, Some(snapshot), surface.clone())
-    }
-
-    pub(crate) fn edit_sources(&self, target: &LayerId, source: Option<&LayerId>) -> SmallVec<[SurfaceSource; 2]> {
-        let mut sources = smallvec![self.surface_source(target)];
-        if let Some(source) = source
-            && source != target
-        {
-            sources.push(self.surface_source(source));
-        }
-        sources
+            .publish(command, Some(snapshot), Rc::new(surface.clone()))
     }
 
     pub(crate) fn surface_source(&self, layer: &LayerId) -> SurfaceSource {
@@ -124,18 +146,51 @@ impl GfxState {
     }
 }
 
-pub(crate) fn command_kind(edit: &SurfaceEdit<'_>) -> SurfaceCommandKind {
+pub(crate) fn command_op(edit: &SurfaceEdit<'_>) -> SurfaceOp {
     match edit {
-        SurfaceEdit::PageClear => SurfaceCommandKind::Blank,
-        SurfaceEdit::Draw(_) | SurfaceEdit::Repaint(..) => SurfaceCommandKind::Paint,
-        SurfaceEdit::Meido(_) | SurfaceEdit::Filter(..) => SurfaceCommandKind::Filter,
-        SurfaceEdit::Mask(..) => SurfaceCommandKind::Mask,
-        SurfaceEdit::Merge(..) => SurfaceCommandKind::Merge,
-        SurfaceEdit::Scale(..) | SurfaceEdit::ScaleHundredths(..) | SurfaceEdit::Size4(..) => SurfaceCommandKind::Scale,
-        SurfaceEdit::Rotation(..) => SurfaceCommandKind::Rotation,
-        SurfaceEdit::Resize(..) => SurfaceCommandKind::Resize,
-        SurfaceEdit::Transform(_) => SurfaceCommandKind::Transform,
+        SurfaceEdit::PageClear => SurfaceOp::PageClear,
+        SurfaceEdit::Meido(gain) => SurfaceOp::Meido(*gain),
+        SurfaceEdit::Draw(_) => SurfaceOp::Draw,
+        SurfaceEdit::Mask(..) => SurfaceOp::Mask,
+        SurfaceEdit::Merge(_, _, blend) => SurfaceOp::Merge(*blend),
+        SurfaceEdit::Scale(_, size, linear, region) => SurfaceOp::Scale {
+            size: *size,
+            linear: *linear,
+            region: *region,
+        },
+        SurfaceEdit::ScaleHundredths(_, size, region) => SurfaceOp::ScaleHundredths {
+            size: *size,
+            region: *region,
+        },
+        SurfaceEdit::Size4(_, size, region, supersample) => SurfaceOp::Size4 {
+            size: *size,
+            region: *region,
+            supersample: *supersample,
+        },
+        SurfaceEdit::Rotation(_, degrees, reuse) => SurfaceOp::Rotation {
+            degrees: *degrees,
+            reuse: *reuse,
+        },
+        SurfaceEdit::Resize(_, x, y, x2, y2) => SurfaceOp::Resize {
+            x: *x,
+            y: *y,
+            x2: *x2,
+            y2: *y2,
+        },
+        SurfaceEdit::Transform(transform) => SurfaceOp::Transform(*transform),
+        SurfaceEdit::Filter(_, region, op) => SurfaceOp::Filter {
+            region: *region,
+            op: *op,
+        },
+        SurfaceEdit::Repaint(paint, region) => SurfaceOp::Repaint {
+            paint: *paint,
+            region: *region,
+        },
     }
+}
+
+pub(crate) fn copy_op(region: CopyRegion, display: crate::SizeU32) -> SurfaceOp {
+    SurfaceOp::Copy { region, display }
 }
 
 pub(crate) fn edit_source<'a>(edit: &SurfaceEdit<'a>) -> Option<&'a LayerId> {

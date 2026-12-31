@@ -510,6 +510,20 @@ without letting the old and new paths both be pixel sources of truth.
   no outstanding log readers publishes a version, rebinds the layer texture and prunes the stale replay ops so
   the GPU uploads the version. CG reset, `LOAD`, CGEND and SWAP maintain the slots; `FrameEnd` retires unbound
   versions. Pinned by `yu-gfx/tests/state/surface_store.rs`. GPU present is unchanged (phases 2–6 pending).
+- **Phase 2a (executable command contract and sink protocol)**: landed in `yu-gfx`. `SurfaceCommand` carries
+  `SurfaceOp` with the owned parameters of every edit class; `SurfaceSink` is a two-phase decision point
+  (`execute` before the CPU kernel answers `Cpu` or `Gpu(GpuSurface)`; `published` binds the version id;
+  `flush` at `FrameEnd`). A GPU-handed version skips the CPU kernel and is represented by a `Deferred::Lazy`
+  storage, so every CPU reader (reads, replay, queries, later CPU edits) goes through one memoized readback and
+  present reuses the sink's texture by storage identity. `CGACT[TRIM]` now always executes at command time and
+  materializes a `Legacy` target first, so the trimmed size is installed before the command returns.
+- **Phase 2b (wgpu command sink)**: pending. The renderer's `GpuResources` (context, pipelines, texture cache,
+  targets, surfaces) are owned by value by `WgpuRenderer` and only reachable inside `render_frame`; command-time
+  execution needs them during VM events. Two viable shapes: share them through `Rc<RefCell<GpuResources>>`
+  (about ninety `self.gpu` sites, each borrow scoped before any `&mut self` call) or give a sink its own
+  `PipelineCache`/`TextureCache` on a cloned `GpuContext` and let the renderer adopt produced textures by
+  storage identity at frame start (`TextureCache::insert_frozen_gpu`). Paint/scale/merge need the pass
+  encoders (`encode/pass.rs`) as free functions over the shared resources; `Copy` needs only a blit.
 
 ## 9. What to Borrow from Upstream
 

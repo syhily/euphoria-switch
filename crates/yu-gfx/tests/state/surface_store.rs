@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -13,13 +14,22 @@ use yu_gfx::SurfaceSink;
 use yu_gfx::SurfaceSource;
 use yu_gfx::TextureRef;
 use yu_gfx::frame::Viewport;
+use yu_gfx::op::CopyRegion;
 use yu_gfx::path::normalize;
 use yu_gfx::state::CatchUpBudget;
 use yu_gfx::state::CopyOffsetPair;
 use yu_gfx::state::GfxConfig;
 use yu_gfx::state::GfxState;
+use yu_gfx::surface::Paint;
 use yu_gfx::surface::ResidentAssets;
 use yu_gfx::surface::Texture;
+use yu_gfx::surface::cgact_filter::CgactFilterOp;
+use yu_gfx::surface::command::SurfaceOp;
+use yu_gfx::surface::merge::Blend;
+use yu_gfx::surface::session::GpuSurface;
+use yu_gfx::surface::session::SurfaceInput;
+use yu_gfx::surface::session::SurfaceOutcome;
+use yu_gfx::surface::version::SurfaceVersionId;
 use yu_gfx::table::ParamTable;
 use yu_gfx::text::TextDraw;
 use yu_model::event::ArgValue;
@@ -83,13 +93,18 @@ fn table() -> ParamTable {
                         "Y",
                         "X2",
                         "Y2",
+                        "SX",
+                        "SY",
                         "MERGE",
                         "RECTPAINT3",
+                        "SIZE2",
+                        "TRIM",
                         "COPY2",
                         "SWAP2",
                     ],
                 ),
                 command("CGEND", &["ID"]),
+                command("CGINFO", &["ID", "ONMOUSE", "ONMOUSE2", "COLOR", "SET", "SET2"]),
             ],
             messages: Vec::new(),
             key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
@@ -194,9 +209,13 @@ impl Scene {
     }
 
     fn publish(&mut self, key: &[u8], rgba: &[u8]) {
+        self.publish_sized(key, rgba, 1, 1);
+    }
+
+    fn publish_sized(&mut self, key: &[u8], rgba: &[u8], width: u32, height: u32) {
         let texture = Rc::new(Texture {
-            width: 1,
-            height: 1,
+            width,
+            height,
             rgba: rgba.to_vec(),
         });
         self.assets.publish(Rc::from(key), &texture);
@@ -227,13 +246,21 @@ impl Scene {
         self.state.on_event(&VmEvent::FrameEnd { frame: 1 });
     }
 
+    fn ops(&self) -> Vec<(String, SurfaceOp)> {
+        self.state
+            .surface_commands()
+            .into_iter()
+            .map(|c| (String::from_utf8_lossy(c.target.layer.as_bytes()).into_owned(), c.op))
+            .collect()
+    }
+
     fn commands(&self) -> Vec<(SurfaceCommandKind, String, Option<SurfaceSource>)> {
         self.state
             .surface_commands()
             .into_iter()
             .map(|c| {
                 (
-                    c.kind,
+                    c.op.kind(),
                     String::from_utf8_lossy(c.target.layer.as_bytes()).into_owned(),
                     c.sources.first().cloned(),
                 )
@@ -242,12 +269,28 @@ impl Scene {
     }
 }
 
+struct NoSampler;
+
+impl yu_gfx::state::frame::TextureSampler for NoSampler {
+    fn size(&mut self, _: &TextureRef) -> Option<SizeU32> {
+        None
+    }
+
+    fn sample(&mut self, _: &TextureRef, _: i64, _: i64) -> Option<[u8; 4]> {
+        None
+    }
+}
+
 struct Recorder {
     seen: Rc<RefCell<Vec<SurfaceCommand>>>,
 }
 
 impl SurfaceSink for Recorder {
-    fn apply(&mut self, command: &SurfaceCommand) {
+    fn execute(&mut self, _: &SurfaceCommand, _: &[SurfaceInput]) -> SurfaceOutcome {
+        SurfaceOutcome::Cpu
+    }
+
+    fn published(&mut self, command: &SurfaceCommand) {
         self.seen.borrow_mut().push(command.clone());
     }
 
@@ -518,4 +561,387 @@ fn cow_bytes_count_shared_storage_replaced_by_a_publish() {
         Some(HALF_RED.to_vec()),
         "the source keeps its pixels"
     );
+}
+
+struct FakeGpuSink {
+    readbacks: Rc<Cell<usize>>,
+    executed: RefCell<Vec<(SurfaceOp, Option<SurfaceVersionId>)>>,
+    produced: RefCell<Vec<(SurfaceVersionId, [u8; 4])>>,
+    pending: RefCell<Option<([u8; 4], SizeU32)>>,
+}
+
+impl FakeGpuSink {
+    const OUTPUT: [u8; 4] = [1, 2, 3, 4];
+}
+
+impl SurfaceSink for FakeGpuSink {
+    fn execute(&mut self, command: &SurfaceCommand, input: &[SurfaceInput]) -> SurfaceOutcome {
+        let SurfaceOp::Repaint { paint, region: None } = &command.op else {
+            return SurfaceOutcome::Cpu;
+        };
+        let Paint::Color(rgba) = *paint else {
+            return SurfaceOutcome::Cpu;
+        };
+        let [SurfaceInput::Surface(source)] = input else {
+            return SurfaceOutcome::Cpu;
+        };
+        let canvas = source.canvas();
+        self.executed.borrow_mut().push((
+            command.op.clone(),
+            command.sources.first().and_then(|s| match s {
+                SurfaceSource::Version(id) => Some(*id),
+                SurfaceSource::Texture(_) => None,
+            }),
+        ));
+        self.pending.borrow_mut().replace((rgba, canvas));
+        let readbacks = Rc::clone(&self.readbacks);
+        SurfaceOutcome::Gpu(GpuSurface {
+            canvas,
+            display: canvas,
+            alpha_aware: Some(true),
+            read: Rc::new(move || {
+                readbacks.set(readbacks.get() + 1);
+                Some(Rc::new(Texture {
+                    width: 1,
+                    height: 1,
+                    rgba: Self::OUTPUT.to_vec(),
+                }))
+            }),
+        })
+    }
+
+    fn published(&mut self, command: &SurfaceCommand) {
+        if let Some((rgba, _)) = self.pending.borrow_mut().take() {
+            self.produced.borrow_mut().push((command.result, rgba));
+        }
+    }
+
+    fn flush(&mut self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn gpu_sink_takes_over_a_paint_without_running_the_cpu_kernel() {
+    let mut scene = Scene::new();
+    scene.merged_scene();
+    assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
+    let installed = scene.state.surface_version(&layer_id("B")).expect("installed version");
+    let readbacks = Rc::new(Cell::new(0));
+    scene.state.set_surface_sink(Box::new(FakeGpuSink {
+        readbacks: Rc::clone(&readbacks),
+        executed: RefCell::new(Vec::new()),
+        produced: RefCell::new(Vec::new()),
+        pending: RefCell::new(None),
+    }));
+
+    scene.paint("B", PAINT_SET);
+    let version = scene.state.surface_version(&layer_id("B")).expect("gpu version");
+    assert_eq!(version.kind, SurfaceCommandKind::Paint);
+    assert_eq!(version.canvas(), SizeU32 { width: 1, height: 1 });
+    assert_eq!(
+        readbacks.get(),
+        0,
+        "nothing reads a gpu version back until a read point"
+    );
+    assert_eq!(
+        scene.commands().last().map(|(_, _, source)| source.clone()),
+        Some(Some(SurfaceSource::Version(installed.id))),
+        "the gpu paint reads the installed version"
+    );
+    assert_eq!(
+        scene.state.surface_version(&layer_id("B")).map(|v| v.sources.clone()),
+        Some(sources(SurfaceSource::Version(installed.id)))
+    );
+
+    let surface = scene.state.layer_surface(&layer_id("B")).expect("lazy surface");
+    assert_eq!(readbacks.get(), 0, "resolving the surface does not read back");
+    assert_eq!(surface.to_texture().rgba, FakeGpuSink::OUTPUT);
+    assert_eq!(readbacks.get(), 1, "the first pixel read flushes and reads back");
+    assert_eq!(surface.pixel(0, 0), Some(FakeGpuSink::OUTPUT));
+    assert_eq!(readbacks.get(), 1, "later reads hit the memoized pixels");
+    assert_eq!(
+        scene.version_pixels("B").as_deref(),
+        Some(FakeGpuSink::OUTPUT.as_slice())
+    );
+    assert_eq!(readbacks.get(), 1);
+}
+
+#[test]
+fn gpu_versions_feed_later_cpu_edits_queries_and_replay() {
+    let mut scene = Scene::new();
+    scene.merged_scene();
+    assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
+    let readbacks = Rc::new(Cell::new(0));
+    scene.state.set_surface_sink(Box::new(FakeGpuSink {
+        readbacks: Rc::clone(&readbacks),
+        executed: RefCell::new(Vec::new()),
+        produced: RefCell::new(Vec::new()),
+        pending: RefCell::new(None),
+    }));
+    scene.paint("B", PAINT_SET);
+
+    scene.state.set_pointer(0, 0);
+    let onmouse = scene
+        .state
+        .query_info_with(
+            "CGINFO",
+            &[
+                scene.arg("CGINFO", "ID", Value::Str(b"B".to_vec())),
+                scene.arg("CGINFO", "ONMOUSE", Value::Int(1)),
+            ],
+            Some(&mut NoSampler),
+        )
+        .unwrap();
+    let [b, g, r, _] = FakeGpuSink::OUTPUT;
+    assert_eq!(
+        onmouse,
+        Value::Int(i64::from(r) | (i64::from(g) << 8) | (i64::from(b) << 16))
+    );
+    assert_eq!(readbacks.get(), 1, "the query reads the gpu version back once");
+
+    scene.merge("A", "B");
+    let merged = scene.state.surface_version(&layer_id("B")).expect("merged version");
+    assert_eq!(
+        merged.kind,
+        SurfaceCommandKind::Merge,
+        "a merge the sink declines runs on the cpu"
+    );
+    assert_eq!(
+        merged.sources.len(),
+        2,
+        "the merge records the target and the upper layer"
+    );
+    let mut control = Scene::new();
+    control.merged_scene();
+    assert_eq!(control.pixels("B").as_deref(), Some(MERGED.as_slice()));
+    control.paint("B", 0x0401_0203);
+    assert_eq!(
+        control.version_pixels("B").as_deref(),
+        Some(FakeGpuSink::OUTPUT.as_slice())
+    );
+    control.merge("A", "B");
+    let expected = control.version_pixels("B").expect("cpu reference merge");
+    assert_eq!(
+        merged.pixels().rgba,
+        expected,
+        "the cpu kernel read the gpu pixels back"
+    );
+    assert_eq!(readbacks.get(), 1, "both reads share the memoized readback");
+}
+
+#[test]
+fn commands_record_every_op_class() {
+    let mut scene = Scene::new();
+    scene.cg("T", "t.png", 10);
+    scene.publish_sized(b"t.png", &[0; 4].repeat(16), 4, 4);
+    scene.paint("T", PAINT_SET);
+    scene.merge("T", "T");
+    scene.call(
+        "CGACT",
+        vec![
+            scene.arg("CGACT", "ID", Value::Str(b"T".to_vec())),
+            scene.arg("CGACT", "RECTPAINT3", Value::Int(1)),
+            scene.arg("CGACT", "SET", Value::Int(PAINT_SET)),
+            scene.arg("CGACT", "X", Value::Int(1)),
+            scene.arg("CGACT", "Y", Value::Int(1)),
+            scene.arg("CGACT", "X2", Value::Int(2)),
+            scene.arg("CGACT", "Y2", Value::Int(2)),
+        ],
+    );
+    scene.call(
+        "CGACT",
+        vec![
+            scene.arg("CGACT", "ID", Value::Str(b"T".to_vec())),
+            scene.arg("CGACT", "SIZE2", Value::Int(1)),
+            scene.arg("CGACT", "SX", Value::Int(8)),
+            scene.arg("CGACT", "SY", Value::Int(8)),
+        ],
+    );
+    scene.copy2("T", "C");
+    scene.cg("R", "r.png", 30);
+    scene.publish_sized(b"r.png", &[0; 4].repeat(16), 4, 4);
+    scene.call(
+        "CGACT",
+        vec![
+            scene.arg("CGACT", "ID", Value::Str(b"R".to_vec())),
+            scene.arg("CGACT", "RECTPAINT3", Value::Int(1)),
+            scene.arg("CGACT", "SET", Value::Int(PAINT_SET)),
+            scene.arg("CGACT", "X", Value::Int(1)),
+            scene.arg("CGACT", "Y", Value::Int(1)),
+            scene.arg("CGACT", "X2", Value::Int(2)),
+            scene.arg("CGACT", "Y2", Value::Int(2)),
+        ],
+    );
+    scene.call(
+        "CGACT",
+        vec![
+            scene.arg("CGACT", "ID", Value::Str(b"R".to_vec())),
+            scene.arg("CGACT", "SIZE2", Value::Int(1)),
+            scene.arg("CGACT", "SX", Value::Int(8)),
+            scene.arg("CGACT", "SY", Value::Int(8)),
+        ],
+    );
+    scene.call(
+        "CGACT",
+        vec![
+            scene.arg("CGACT", "ID", Value::Str(b"R".to_vec())),
+            scene.arg("CGACT", "TRIM", Value::Int(1)),
+            scene.arg("CGACT", "SET", Value::Int(15)),
+        ],
+    );
+    let name = |name: &str| String::from_utf8_lossy(layer_id(name).as_bytes()).into_owned();
+    let ops = scene.ops();
+    let painted = [0u8, 0, 255, 255];
+    assert_eq!(
+        ops,
+        vec![
+            (
+                name("T"),
+                SurfaceOp::Repaint {
+                    paint: Paint::Color(painted),
+                    region: None
+                }
+            ),
+            (
+                name("T"),
+                SurfaceOp::Merge(Blend {
+                    second: false,
+                    offset: (0, 0),
+                    src_alpha: 256,
+                    dst_alpha: 256,
+                })
+            ),
+            (
+                name("T"),
+                SurfaceOp::Filter {
+                    region: Some((1, 1, 2, 2)),
+                    op: CgactFilterOp::RectPaint3(PAINT_SET),
+                }
+            ),
+            (
+                name("T"),
+                SurfaceOp::Scale {
+                    size: SizeU32 { width: 8, height: 8 },
+                    linear: true,
+                    region: None,
+                }
+            ),
+            (
+                name("C"),
+                SurfaceOp::Copy {
+                    region: CopyRegion::Full,
+                    display: SizeU32 { width: 8, height: 8 },
+                }
+            ),
+            (
+                name("R"),
+                SurfaceOp::Filter {
+                    region: Some((1, 1, 2, 2)),
+                    op: CgactFilterOp::RectPaint3(PAINT_SET),
+                }
+            ),
+            (
+                name("R"),
+                SurfaceOp::Scale {
+                    size: SizeU32 { width: 8, height: 8 },
+                    linear: true,
+                    region: None,
+                }
+            ),
+            (
+                name("R"),
+                SurfaceOp::Filter {
+                    region: None,
+                    op: CgactFilterOp::Trim(15),
+                }
+            ),
+        ]
+    );
+    assert!(
+        scene.state.images().is_empty(),
+        "every command executed at command time"
+    );
+    let trimmed = scene.state.surface_version(&layer_id("R")).expect("trimmed version");
+    assert_eq!(trimmed.canvas(), SizeU32 { width: 6, height: 6 });
+    assert_eq!(
+        scene.state.layer_surface_size(&layer_id("R")),
+        Some(SizeU32 { width: 6, height: 6 }),
+        "TRIM installs the trimmed size before the command returns"
+    );
+}
+
+#[test]
+fn trim_materializes_a_legacy_layer_before_it_crops() {
+    let mut scene = Scene::new();
+    scene.cg("A", "a.png", 10);
+    scene.cg("R", "r.png", 30);
+    scene.merge("A", "R");
+    scene.publish(b"a.png", &HALF_RED);
+    scene.publish_sized(b"r.png", &[0; 4].repeat(16), 4, 4);
+    assert!(!scene.state.images().is_empty(), "the merge stays in the replay log");
+    assert_eq!(scene.state.surface_authority(&layer_id("R")), SurfaceAuthority::Legacy);
+    scene.call(
+        "CGACT",
+        vec![
+            scene.arg("CGACT", "ID", Value::Str(b"R".to_vec())),
+            scene.arg("CGACT", "RECTPAINT3", Value::Int(1)),
+            scene.arg("CGACT", "SET", Value::Int(PAINT_SET)),
+            scene.arg("CGACT", "X", Value::Int(1)),
+            scene.arg("CGACT", "Y", Value::Int(1)),
+            scene.arg("CGACT", "X2", Value::Int(2)),
+            scene.arg("CGACT", "Y2", Value::Int(2)),
+        ],
+    );
+    scene.call(
+        "CGACT",
+        vec![
+            scene.arg("CGACT", "ID", Value::Str(b"R".to_vec())),
+            scene.arg("CGACT", "TRIM", Value::Int(1)),
+            scene.arg("CGACT", "SET", Value::Int(15)),
+        ],
+    );
+    eprintln!("catchup {:?}", scene.state.catch_up_stats());
+    assert_eq!(
+        scene.state.catch_up_stats().attempts,
+        1,
+        "the read point counts as one catch-up"
+    );
+    assert_eq!(
+        scene.state.surface_authority(&layer_id("R")),
+        SurfaceAuthority::Resident
+    );
+    assert!(
+        !scene
+            .state
+            .images()
+            .iter()
+            .any(|op| op.target.as_ref().unwrap_or(&op.source) == &layer_id("R")),
+        "the materialized layer no longer accumulates replay"
+    );
+    let trimmed = scene.state.surface_version(&layer_id("R")).expect("trimmed version");
+    assert_eq!(trimmed.kind, SurfaceCommandKind::Filter);
+    assert_eq!(
+        scene.ops(),
+        vec![
+            (name_of("R"), SurfaceOp::CatchUp),
+            (
+                name_of("R"),
+                SurfaceOp::Filter {
+                    region: None,
+                    op: CgactFilterOp::Trim(15),
+                }
+            ),
+        ]
+    );
+    assert_eq!(trimmed.canvas(), SizeU32 { width: 3, height: 3 });
+    assert_eq!(
+        scene.state.layer_surface_size(&layer_id("R")),
+        Some(SizeU32 { width: 3, height: 3 }),
+        "the crop covers the merged pixel at the origin and the region painted through the replay log"
+    );
+}
+
+fn name_of(name: &str) -> String {
+    String::from_utf8_lossy(layer_id(name).as_bytes()).into_owned()
 }

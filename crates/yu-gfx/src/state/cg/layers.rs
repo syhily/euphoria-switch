@@ -28,13 +28,8 @@ impl GfxState {
         };
         let id = CopyId(self.next_copy());
         let surface = crate::FrozenSurface::Fill(fill);
-        self.publish_surface(
-            path,
-            id,
-            &surface,
-            crate::SurfaceCommandKind::Blank,
-            self.edit_sources(path, None),
-        );
+        let command = self.surface_command(path, crate::surface::command::SurfaceOp::PageClear, None);
+        self.publish_surface(command, id, &surface);
         self.frozen_pixels.insert(
             id,
             FrozenVersion {

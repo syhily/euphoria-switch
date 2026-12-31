@@ -1,14 +1,15 @@
 use std::rc::Rc;
 
 use rustc_hash::FxHashMap;
-use smallvec::SmallVec;
 use smallvec::smallvec;
 
 use crate::layer::CopyId;
 use crate::layer::LayerId;
 use crate::surface::FrozenSurface;
 use crate::surface::command::SurfaceCommand;
-use crate::surface::command::SurfaceCommandKind;
+use crate::surface::command::SurfaceOp;
+use crate::surface::session::SurfaceInput;
+use crate::surface::session::SurfaceOutcome;
 use crate::surface::session::SurfaceSession;
 use crate::surface::session::SurfaceSink;
 use crate::surface::version::SurfaceKey;
@@ -84,20 +85,29 @@ impl SurfaceStore {
             .map_or(SurfaceAuthority::Legacy, |slot| slot.authority)
     }
 
+    pub fn epoch(&self, layer: &LayerId) -> u64 {
+        self.slots.get(layer).map_or(0, |slot| slot.epoch)
+    }
+
     pub fn current(&self, layer: &LayerId) -> Option<Rc<SurfaceVersion>> {
         self.slots.get(layer)?.current.clone()
     }
 
+    pub fn reserve(&self) -> SurfaceVersionId {
+        SurfaceVersionId::new(self.next_version.wrapping_add(1))
+    }
+
     pub fn publish(
         &mut self,
-        layer: &LayerId,
-        seq: u64,
-        kind: SurfaceCommandKind,
-        sources: SmallVec<[SurfaceSource; 2]>,
+        mut command: SurfaceCommand,
         snapshot: Option<CopyId>,
-        content: FrozenSurface,
+        content: Rc<FrozenSurface>,
     ) -> Rc<SurfaceVersion> {
-        self.insert(layer, seq, kind, sources, snapshot, content)
+        let reserved = self.reserve();
+        if command.result != reserved {
+            command.result = reserved;
+        }
+        self.insert(command, snapshot, content)
     }
 
     pub fn install(
@@ -105,13 +115,20 @@ impl SurfaceStore {
         layer: &LayerId,
         seq: u64,
         source: SurfaceSource,
-        content: FrozenSurface,
+        content: Rc<FrozenSurface>,
     ) -> Rc<SurfaceVersion> {
+        let id = self.reserve();
         self.insert(
-            layer,
-            seq,
-            SurfaceCommandKind::CatchUp,
-            smallvec![source],
+            SurfaceCommand {
+                seq,
+                target: SurfaceKey {
+                    layer: layer.clone(),
+                    epoch: self.slots.get(layer).map_or(0, |slot| slot.epoch),
+                },
+                op: SurfaceOp::CatchUp,
+                sources: smallvec![source],
+                result: id,
+            },
             None,
             content,
         )
@@ -119,13 +136,18 @@ impl SurfaceStore {
 
     fn insert(
         &mut self,
-        layer: &LayerId,
-        seq: u64,
-        kind: SurfaceCommandKind,
-        sources: SmallVec<[SurfaceSource; 2]>,
+        command: SurfaceCommand,
         snapshot: Option<CopyId>,
-        content: FrozenSurface,
+        content: Rc<FrozenSurface>,
     ) -> Rc<SurfaceVersion> {
+        let SurfaceCommand {
+            seq,
+            target,
+            op,
+            sources,
+            result,
+        } = command;
+        let layer = &target.layer;
         let slot = self.slots.entry(layer.clone()).or_insert_with(SurfaceSlot::empty);
         if let Some(previous) = &slot.current {
             self.cow_bytes = self.cow_bytes.saturating_add(previous.shared_pixel_bytes() as u64);
@@ -133,7 +155,7 @@ impl SurfaceStore {
         self.next_version = self.next_version.wrapping_add(1);
         self.versions_created = self.versions_created.saturating_add(1);
         self.next_stamp = self.next_stamp.wrapping_add(1);
-        let id = SurfaceVersionId::new(self.next_version);
+        let id = result;
         let key = SurfaceKey {
             layer: layer.clone(),
             epoch: slot.epoch,
@@ -142,7 +164,7 @@ impl SurfaceStore {
             id,
             key.clone(),
             seq,
-            kind,
+            op.kind(),
             sources.clone(),
             snapshot,
             content,
@@ -153,12 +175,16 @@ impl SurfaceStore {
         self.session.record(SurfaceCommand {
             seq,
             target: key,
-            kind,
+            op,
             sources,
             result: id,
         });
         self.evict_installed(layer);
         version
+    }
+
+    pub fn execute(&mut self, command: &SurfaceCommand, input: &[SurfaceInput]) -> SurfaceOutcome {
+        self.session.execute(command, input)
     }
 
     pub fn touch(&mut self, layer: &LayerId) {

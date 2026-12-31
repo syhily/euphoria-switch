@@ -4,7 +4,7 @@ pub use bitwise::apply_bitwise_at;
 
 use crate::surface::frozen::FrozenSurface;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Blend {
     pub second: bool,
     pub offset: (i64, i64),

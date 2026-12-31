@@ -7,9 +7,25 @@ use crate::layer::CopyId;
 use crate::layer::LayerId;
 use crate::layer::SizeU32;
 use crate::layer::TextureRef;
+use crate::surface::FrozenAsset;
 use crate::surface::FrozenSurface;
+use crate::surface::PixelStorage;
 use crate::surface::Texture;
 use crate::surface::command::SurfaceCommandKind;
+use crate::surface::composite::Deferred;
+use crate::surface::composite::GpuReadback;
+
+pub fn gpu_surface(canvas: SizeU32, display: SizeU32, read: GpuReadback) -> FrozenSurface {
+    FrozenSurface::Asset(FrozenAsset {
+        key: Rc::default(),
+        source_file: None,
+        storage: PixelStorage::Composite(Deferred::lazy(canvas, read)),
+        canvas,
+        origin: (0, 0),
+        covered: canvas,
+        display,
+    })
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SurfaceKey {
@@ -52,7 +68,7 @@ pub struct SurfaceVersion {
 
     pub snapshot: Option<CopyId>,
 
-    pub content: FrozenSurface,
+    pub content: Rc<FrozenSurface>,
 
     pixels: RefCell<Option<Rc<Texture>>>,
 }
@@ -71,7 +87,7 @@ impl SurfaceVersion {
         kind: SurfaceCommandKind,
         sources: SmallVec<[SurfaceSource; 2]>,
         snapshot: Option<CopyId>,
-        content: FrozenSurface,
+        content: Rc<FrozenSurface>,
     ) -> Self {
         Self {
             id,
@@ -107,14 +123,14 @@ impl SurfaceVersion {
     }
 
     pub(crate) fn pixel_bytes(&self) -> usize {
-        match &self.content {
+        match &*self.content {
             FrozenSurface::Asset(asset) => asset.canvas.width as usize * asset.canvas.height as usize * 4,
             FrozenSurface::Fill(_) => 0,
         }
     }
 
     pub(crate) fn shared_pixel_bytes(&self) -> usize {
-        match &self.content {
+        match &*self.content {
             FrozenSurface::Asset(asset) if asset.storage.is_shared() => self.pixel_bytes(),
             _ => 0,
         }

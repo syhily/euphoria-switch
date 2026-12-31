@@ -182,6 +182,7 @@ impl GfxState {
             let has_region_args = [x, y, x2, y2].iter().any(Option::is_some);
             let cross_target = target.as_ref().is_some_and(|t| t != source);
             let use_exact_bake = cross_target
+                || image_action == ImageAction::Trim
                 || (has_region_args && !matches!(image_action, ImageAction::Resize | ImageAction::Rotation));
             if use_exact_bake
                 && let Some(fop) = exact_cgact_filter_op(

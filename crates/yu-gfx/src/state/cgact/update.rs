@@ -11,8 +11,12 @@ use crate::state::FrozenVersion;
 use crate::state::GfxState;
 use crate::state::cg::ImageResult;
 use crate::state::cg::SurfaceEdit;
-use crate::state::resident::command_kind;
+use crate::state::resident::command_op;
 use crate::state::resident::edit_source;
+use crate::surface::cgact_filter::CgactFilterOp;
+use crate::surface::session::SurfaceInput;
+use crate::surface::session::SurfaceOutcome;
+use crate::surface::version::gpu_surface;
 
 enum InputSurface {
     Ready(Option<crate::FrozenSurface>),
@@ -27,6 +31,10 @@ impl GfxState {
         let Some(layer) = self.layer(target) else {
             return false;
         };
+        if matches!(&edit, SurfaceEdit::Filter(_, _, CgactFilterOp::Trim(_))) && self.resident_version(target).is_none()
+        {
+            self.materialize_resident(target);
+        }
         let resident =
             self.resident_version(target).is_some() && !self.has_log_readers(target) && !self.text_pending(target);
         if layer.texture_status != LayerStatus::Executable || !resident && self.image_pending(target) {
@@ -123,11 +131,35 @@ impl GfxState {
                 self.frozen_pixels.remove(&previous);
             }
         }
-        let (next, filter_new_size, filter_flag) =
-            match self.apply_surface_edit(target, surface, &edit, shared, cross_file, rotation_source) {
-                Some(parts) => parts,
-                None => return false,
-            };
+        let command = self.surface_command(target, command_op(&edit), edit_source(&edit));
+        let mut inputs = vec![SurfaceInput::Surface(Rc::new(surface.clone()))];
+        match &edit {
+            SurfaceEdit::Merge(_, upper, _) | SurfaceEdit::Mask(_, upper) => {
+                inputs.push(SurfaceInput::Surface(Rc::new((*upper).clone())));
+            }
+            SurfaceEdit::Rotation(..) => {
+                if let Some(source) = rotation_source.as_ref() {
+                    inputs.push(SurfaceInput::Surface(Rc::new(source.clone())));
+                }
+            }
+            _ => {}
+        }
+        let (next, filter_new_size, filter_flag) = match self.execute_surface(&command, &inputs) {
+            SurfaceOutcome::Gpu(gpu) => {
+                let new_size = matches!(edit, SurfaceEdit::Filter(..)).then_some(gpu.canvas);
+                (
+                    gpu_surface(gpu.canvas, gpu.display, gpu.read),
+                    new_size,
+                    gpu.alpha_aware,
+                )
+            }
+            SurfaceOutcome::Cpu => {
+                match self.apply_surface_edit(target, surface, &edit, shared, cross_file, rotation_source) {
+                    Some(parts) => parts,
+                    None => return false,
+                }
+            }
+        };
         if let Some(new_size) = filter_new_size {
             self.set_scaled_size(target, new_size);
         }
@@ -146,8 +178,7 @@ impl GfxState {
             return true;
         }
         let id = CopyId(self.next_copy());
-        let sources = self.edit_sources(target, edit_source(&edit));
-        self.publish_surface(target, id, &next, command_kind(&edit), sources);
+        self.publish_surface(command, id, &next);
         self.frozen_pixels.insert(
             id,
             FrozenVersion {

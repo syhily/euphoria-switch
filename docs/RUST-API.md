@@ -115,11 +115,22 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   published versions whose snapshot no longer backs the layer texture, then flushes the sink. Installed
   (catch-up) versions are evicted LRU beyond 32 MiB; published ones stay pinned by the layer. The
   `SurfaceCommand` journal (per tick, 4096 cap; `GfxState::surface_commands()`) records
-  `(seq, key, kind, sources → result)` for every publish or install; an optional `SurfaceSink`
-  (`GfxState::set_surface_sink`) observes each command and is flushed at `FrameEnd`. `GfxState::surface_stats()`
-  is cumulative for `commands`, `versions_created`, `cow_bytes` (bytes of shared storage replaced by a publish)
-  and `flushes` (sink flushes that reported a submit), and a snapshot for `resident_layers`, `installed_bytes`
-  and `pinned_bytes`. `yu-gfx/tests/state/surface_store.rs` pins these contracts.
+  `(seq, key, op, sources → result)` for every publish or install; `SurfaceOp` carries the owned
+  parameters of every `SurfaceEdit` class (`Repaint { paint, region }`, `Merge(Blend)`, `Scale`, `Filter`,
+  `Copy`, …) and `SurfaceCommandKind` is derived from it. An optional `SurfaceSink` (`GfxState::set_surface_sink`)
+  is a two-phase decision point: `execute(&command, &[SurfaceInput])` runs before the CPU kernel and answers
+  `SurfaceOutcome::Cpu` (kernel runs) or `SurfaceOutcome::Gpu(GpuSurface { canvas, display, alpha_aware, read })`
+  (kernel skipped; the version wraps a `Deferred::Lazy` storage whose first `pixels()` call invokes `read`
+  once and memoizes; a failed read yields transparent pixels); `published(&command)` then binds the final
+  version id for the sink and `flush()` runs at `FrameEnd`. GPU-backed versions feed every CPU reader
+  (`layer_surface`, catch-up replay, CGINFO, later CPU edits) through that readback and present reuses the
+  sink's texture through `TextureCache::cached_frozen` when the renderer adopted its storage identity,
+  otherwise it uploads the read-back pixels. `CGACT[TRIM]` always takes the command-time path and, as a read
+  point, materializes a `Legacy` target first (`materialize_resident`) so the crop is complete when the
+  command returns. `GfxState::surface_stats()` is cumulative for `commands`, `versions_created`, `cow_bytes`
+  (bytes of shared storage replaced by a publish) and `flushes` (sink flushes that reported a submit), and a
+  snapshot for `resident_layers`, `installed_bytes` and `pinned_bytes`. `yu-gfx/tests/state/surface_store.rs`
+  pins these contracts.
 
 ### `yu-engine`
 

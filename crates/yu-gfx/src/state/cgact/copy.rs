@@ -1,7 +1,5 @@
 use std::rc::Rc;
 
-use smallvec::smallvec;
-
 use crate::error;
 use crate::layer::CopyId;
 use crate::layer::LayerId;
@@ -17,7 +15,7 @@ use crate::state::FrozenVersion;
 use crate::state::GfxState;
 use crate::state::SnapshotMeta;
 use crate::state::cg::snapshot_region_display;
-use crate::surface::SurfaceCommandKind;
+use crate::state::resident::copy_op;
 
 #[derive(Clone, Debug)]
 pub struct CopyOffsetPair {
@@ -164,8 +162,8 @@ impl GfxState {
             if let Some(surface) = frozen {
                 self.glyph_chains.remove(dest);
                 self.prune_rebound_image_ops(dest, false);
-                let sources = smallvec![self.surface_source(source)];
-                self.publish_surface(dest, copy_id, &surface, SurfaceCommandKind::Copy, sources);
+                let command = self.surface_command(dest, copy_op(region, surface.size()), Some(source));
+                self.publish_surface(command, copy_id, &surface);
                 self.frozen_pixels.insert(
                     copy_id,
                     FrozenVersion {

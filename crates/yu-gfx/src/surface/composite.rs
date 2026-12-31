@@ -31,6 +31,8 @@ const MAX_PENDING_DEPTH: u8 = 16;
 #[derive(Default)]
 pub struct PendingCache(RefCell<Weak<Deferred>>);
 
+pub type GpuReadback = Rc<dyn Fn() -> Option<Rc<Texture>>>;
+
 pub struct Deferred {
     depth: u8,
     kind: DeferredKind,
@@ -43,6 +45,10 @@ enum DeferredKind {
         base: Rc<Deferred>,
         paints: Vec<PaintPatch>,
     },
+    Lazy {
+        size: SizeU32,
+        read: GpuReadback,
+    },
 }
 
 impl Deferred {
@@ -50,9 +56,17 @@ impl Deferred {
         if self.result.get().is_some() { 0 } else { self.depth }
     }
 
+    pub(super) fn lazy(size: SizeU32, read: GpuReadback) -> Rc<Self> {
+        Rc::new(Self {
+            depth: 0,
+            kind: DeferredKind::Lazy { size, read },
+            result: OnceCell::new(),
+        })
+    }
+
     pub(crate) fn with_paints(self: &Rc<Self>, paints: &[PaintPatch]) -> Rc<Self> {
         let (base, prior): (Rc<Deferred>, &[PaintPatch]) = match &self.kind {
-            DeferredKind::Composite(_) => (Rc::clone(self), &[]),
+            DeferredKind::Composite(_) | DeferredKind::Lazy { .. } => (Rc::clone(self), &[]),
             DeferredKind::Patched { base, paints: prior } => (Rc::clone(base), prior.as_slice()),
         };
         let mut merged = Vec::with_capacity(prior.len() + paints.len());
@@ -78,6 +92,14 @@ impl Deferred {
                 }
                 Rc::new(texture)
             }
+            DeferredKind::Lazy { size, read } => match read() {
+                Some(pixels) => pixels,
+                None => Rc::new(Texture {
+                    width: size.width,
+                    height: size.height,
+                    rgba: vec![0; size.width as usize * size.height as usize * 4],
+                }),
+            },
         })
     }
 
@@ -91,6 +113,7 @@ impl Deferred {
         match &self.kind {
             DeferredKind::Composite(op) => op.borrow().as_ref().map(|op| op.size).expect("acyclic composite"),
             DeferredKind::Patched { base, .. } => base.size(),
+            DeferredKind::Lazy { size, .. } => *size,
         }
     }
 }
@@ -137,8 +160,9 @@ impl Deferred {
             DeferredKind::Composite(op) => (op, &[][..]),
             DeferredKind::Patched { base, paints } => match &base.kind {
                 DeferredKind::Composite(op) => (op, paints.as_slice()),
-                DeferredKind::Patched { .. } => return None,
+                DeferredKind::Patched { .. } | DeferredKind::Lazy { .. } => return None,
             },
+            DeferredKind::Lazy { .. } => return None,
         };
         let borrowed = root_op.borrow();
         let op = borrowed.as_deref()?;

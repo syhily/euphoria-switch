@@ -132,7 +132,7 @@ impl Texture {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PixelTransform {
     Horizontal,
     Vertical,
@@ -180,7 +180,7 @@ impl PixelTransform {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Paint {
     Color([u8; 4]),
     Alpha(u8),

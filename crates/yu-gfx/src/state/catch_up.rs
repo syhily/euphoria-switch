@@ -127,6 +127,20 @@ impl GfxState {
         }
     }
 
+    pub(crate) fn materialize_resident(&self, id: &LayerId) -> bool {
+        if !self.image_pending(id) {
+            return true;
+        }
+        self.catch_up_counters.bump_attempt();
+        match self.catch_up_pixels(id) {
+            Ok(_) => true,
+            Err(reason) => {
+                self.note_catch_up_fallback(id, reason);
+                false
+            }
+        }
+    }
+
     fn catch_up_pixels(&self, id: &LayerId) -> Result<Rc<Texture>, FallbackReason> {
         if self.layer(id).is_none() {
             return Err(FallbackReason::MissingField);
@@ -141,7 +155,7 @@ impl GfxState {
                 let mut replay = replay::Replay::new(self, self.config.catch_up);
                 let surface = replay.pixels(id, 0, None)?;
                 self.catch_up_counters.add_pixel_ops(replay.pixel_ops());
-                self.install_resident(id, (*surface).clone())
+                self.install_resident(id, surface)
             }
         };
         let text_rev = self.text_draws.get(id).map_or(0, |texts| texts.revision);
@@ -158,7 +172,7 @@ impl GfxState {
             self.catch_up_counters.bump_text_hit();
             return Ok(hit);
         }
-        let painted = self.paint_layer_text(version.content.clone(), id)?;
+        let painted = self.paint_layer_text((*version.content).clone(), id)?;
         let texture = Rc::new(painted.to_texture());
         self.catch_up_cache
             .borrow_mut()
