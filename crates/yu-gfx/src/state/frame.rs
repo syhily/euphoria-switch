@@ -26,11 +26,17 @@ use crate::text::TextLayoutFrame;
 use crate::transition::MaskTransform;
 
 impl GfxState {
-    pub(crate) fn surface_has_pending_draws(&self, id: &LayerId) -> bool {
-        self.image_target_counts.contains_key(id)
-            || self.baked_images.borrow().contains_key(id)
-            || self.text_draws.get(id).is_some_and(|t| !t.draws.is_empty())
+    pub(crate) fn image_pending(&self, id: &LayerId) -> bool {
+        self.image_target_counts.contains_key(id) || self.baked_images.borrow().contains_key(id)
+    }
+
+    pub(crate) fn text_pending(&self, id: &LayerId) -> bool {
+        self.text_draws.get(id).is_some_and(|t| !t.draws.is_empty())
             || self.text_surface.layer.as_ref() == Some(id) && !self.text_surface.glyphs.is_empty()
+    }
+
+    pub(crate) fn surface_has_pending_draws(&self, id: &LayerId) -> bool {
+        self.image_pending(id) || self.text_pending(id)
     }
 }
 

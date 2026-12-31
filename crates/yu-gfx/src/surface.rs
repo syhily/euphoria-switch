@@ -1,5 +1,6 @@
 mod asset;
 pub mod cgact_filter;
+pub mod command;
 pub mod composite;
 pub mod engine_row;
 mod frozen;
@@ -9,14 +10,28 @@ pub mod merge;
 pub mod noise;
 pub mod rotation;
 pub mod scale;
+pub mod session;
+pub mod store;
 pub mod transition;
+pub mod version;
 
 use std::rc::Rc;
 use std::rc::Weak;
 
 pub use asset::FrozenAsset;
 pub use asset::ResidentAssets;
+pub use command::SurfaceCommand;
+pub use command::SurfaceCommandKind;
 pub use frozen::FrozenSurface;
+pub use session::SurfaceSession;
+pub use session::SurfaceSink;
+pub use store::SurfaceAuthority;
+pub use store::SurfaceStats;
+pub use store::SurfaceStore;
+pub use version::SurfaceKey;
+pub use version::SurfaceSource;
+pub use version::SurfaceVersion;
+pub use version::SurfaceVersionId;
 
 pub trait RgbaView {
     fn rgba_width(&self) -> u32;
@@ -270,6 +285,13 @@ impl PixelStorage {
         match self {
             Self::Ready(r) => Rc::as_ptr(r) as usize,
             Self::Composite(op) => Rc::as_ptr(op) as usize,
+        }
+    }
+
+    pub(super) fn is_shared(&self) -> bool {
+        match self {
+            Self::Ready(r) => Rc::strong_count(r) > 1,
+            Self::Composite(op) => Rc::strong_count(op) > 1,
         }
     }
 

@@ -67,6 +67,7 @@ impl GfxState {
                 self.diags_rev = self.diags_rev.wrapping_add(1);
 
                 self.last_screen_capture = None;
+                self.surfaces.borrow_mut().begin_tick();
 
                 if self.config.compact_image_log {
                     self.compact_baked_image_log();
@@ -79,6 +80,8 @@ impl GfxState {
                 self.flush_pending_removals();
                 self.retire_orphan_copies();
                 self.retire_frozen_pixels();
+                self.retire_surface_versions();
+                self.surfaces.borrow_mut().end_tick();
             }
             VmEvent::Text { frame, id, bytes } => {
                 self.frame = *frame;

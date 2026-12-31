@@ -14,7 +14,6 @@ use yu_diag::Diag;
 use crate::FrozenSurface;
 use crate::error;
 use crate::layer::LayerId;
-use crate::layer::TextureRef;
 use crate::state::GfxState;
 use crate::state::TextPaintRequest;
 use crate::state::TextRasterizer;
@@ -27,109 +26,38 @@ const MAX_BYTES: usize = 32 * 1024 * 1024;
 
 const MAX_REPORTED: usize = 64;
 
-#[derive(Clone, PartialEq)]
-struct ImageKey {
-    texture: TextureRef,
-
-    seq: u64,
-}
-
-struct ImageEntry {
-    key: ImageKey,
-    surface: Rc<FrozenSurface>,
-    texture: Option<Rc<Texture>>,
-    bytes: usize,
-    stamp: u64,
-}
-
 struct TextEntry {
-    image_stamp: u64,
+    version: u64,
+
     text_rev: u64,
+
     auto_rev: u64,
+
     surface: Rc<Texture>,
+
     bytes: usize,
 }
 
 #[derive(Default)]
 pub(crate) struct CatchUpCache {
-    images: FxHashMap<LayerId, ImageEntry>,
     texts: FxHashMap<LayerId, TextEntry>,
-    image_bytes: usize,
     text_bytes: usize,
-    stamp: u64,
 }
 
 impl CatchUpCache {
-    fn next_stamp(&mut self) -> u64 {
-        self.stamp = self.stamp.wrapping_add(1);
-        self.stamp
-    }
-
     pub(crate) fn forget_layer(&mut self, id: &LayerId) {
-        if let Some(old) = self.images.remove(id) {
-            self.image_bytes = self.image_bytes.saturating_sub(old.bytes);
-        }
         if let Some(old) = self.texts.remove(id) {
             self.text_bytes = self.text_bytes.saturating_sub(old.bytes);
         }
     }
 
-    fn image(&mut self, id: &LayerId, key: &ImageKey) -> Option<(Rc<FrozenSurface>, u64)> {
-        let stamp = self.stamp;
-        let entry = self.images.get_mut(id)?;
-        if entry.key != *key {
-            return None;
-        }
-        entry.stamp = stamp;
-        Some((Rc::clone(&entry.surface), stamp))
-    }
-
-    fn insert_image(&mut self, id: &LayerId, key: ImageKey, surface: Rc<FrozenSurface>) -> u64 {
-        self.forget_layer(id);
-        let canvas = surface.canvas();
-        let bytes = canvas.width as usize * canvas.height as usize * 4;
-        self.image_bytes += bytes;
-        let stamp = self.next_stamp();
-        self.images.insert(
-            id.clone(),
-            ImageEntry {
-                key,
-                surface,
-                texture: None,
-                bytes,
-                stamp,
-            },
-        );
-        while self.images.len() > MAX_ENTRIES || self.image_bytes > MAX_BYTES {
-            let victim = self
-                .images
-                .iter()
-                .filter(|(other, _)| **other != *id)
-                .min_by_key(|(_, entry)| entry.stamp)
-                .map(|(other, _)| other.clone());
-            let Some(victim) = victim else {
-                break;
-            };
-            self.forget_layer(&victim);
-        }
-        stamp
-    }
-
-    fn materialize(&mut self, id: &LayerId, surface: &Rc<FrozenSurface>, texture: Rc<Texture>) {
-        if let Some(entry) = self.images.get_mut(id)
-            && Rc::ptr_eq(&entry.surface, surface)
-        {
-            entry.texture = Some(texture);
-        }
-    }
-
-    fn text(&mut self, id: &LayerId, image_stamp: u64, text_rev: u64, auto_rev: u64) -> Option<Rc<Texture>> {
+    fn text(&mut self, id: &LayerId, version: u64, text_rev: u64, auto_rev: u64) -> Option<Rc<Texture>> {
         let entry = self.texts.get(id)?;
-        (entry.image_stamp == image_stamp && entry.text_rev == text_rev && entry.auto_rev == auto_rev)
+        (entry.version == version && entry.text_rev == text_rev && entry.auto_rev == auto_rev)
             .then(|| Rc::clone(&entry.surface))
     }
 
-    fn insert_text(&mut self, id: &LayerId, image_stamp: u64, text_rev: u64, auto_rev: u64, surface: Rc<Texture>) {
+    fn insert_text(&mut self, id: &LayerId, version: u64, text_rev: u64, auto_rev: u64, surface: Rc<Texture>) {
         let bytes = surface.rgba.len();
         if let Some(old) = self.texts.remove(id) {
             self.text_bytes = self.text_bytes.saturating_sub(old.bytes);
@@ -138,7 +66,7 @@ impl CatchUpCache {
         self.texts.insert(
             id.clone(),
             TextEntry {
-                image_stamp,
+                version,
                 text_rev,
                 auto_rev,
                 surface,
@@ -150,7 +78,7 @@ impl CatchUpCache {
                 .texts
                 .iter()
                 .filter(|(other, _)| **other != *id)
-                .min_by_key(|(_, entry)| entry.image_stamp)
+                .min_by_key(|(_, entry)| entry.version)
                 .map(|(other, _)| other.clone());
             let Some(victim) = victim else {
                 break;
@@ -200,26 +128,20 @@ impl GfxState {
     }
 
     fn catch_up_pixels(&self, id: &LayerId) -> Result<Rc<Texture>, FallbackReason> {
-        let layer = self.layer(id).ok_or(FallbackReason::MissingField)?;
-        let key = ImageKey {
-            texture: layer.texture.clone(),
-            seq: self.pixel_last_seq.get(id).copied().unwrap_or(0),
-        };
-        let image_hit = self.catch_up_cache.borrow_mut().image(id, &key);
-        let (surface, stamp) = match image_hit {
+        if self.layer(id).is_none() {
+            return Err(FallbackReason::MissingField);
+        }
+        let version = match self.resident_version(id) {
             Some(hit) => {
                 self.catch_up_counters.bump_image_hit();
+                self.surfaces.borrow_mut().touch(id);
                 hit
             }
             None => {
                 let mut replay = replay::Replay::new(self, self.config.catch_up);
                 let surface = replay.pixels(id, 0, None)?;
                 self.catch_up_counters.add_pixel_ops(replay.pixel_ops());
-                let stamp = self
-                    .catch_up_cache
-                    .borrow_mut()
-                    .insert_image(id, key, Rc::clone(&surface));
-                (surface, stamp)
+                self.install_resident(id, (*surface).clone())
             }
         };
         let text_rev = self.text_draws.get(id).map_or(0, |texts| texts.revision);
@@ -228,28 +150,15 @@ impl GfxState {
             _ => 0,
         };
         if text_rev == 0 && auto_rev == 0 {
-            if let Some(texture) = self
-                .catch_up_cache
-                .borrow()
-                .images
-                .get(id)
-                .filter(|entry| Rc::ptr_eq(&entry.surface, &surface))
-                .and_then(|entry| entry.texture.clone())
-            {
-                return Ok(texture);
-            }
-            let texture = Rc::new(surface.to_texture());
-            self.catch_up_cache
-                .borrow_mut()
-                .materialize(id, &surface, Rc::clone(&texture));
-            return Ok(texture);
+            return Ok(version.pixels());
         }
+        let stamp = version.id.as_u64();
         let text_hit = self.catch_up_cache.borrow_mut().text(id, stamp, text_rev, auto_rev);
         if let Some(hit) = text_hit {
             self.catch_up_counters.bump_text_hit();
             return Ok(hit);
         }
-        let painted = self.paint_layer_text((*surface).clone(), id)?;
+        let painted = self.paint_layer_text(version.content.clone(), id)?;
         let texture = Rc::new(painted.to_texture());
         self.catch_up_cache
             .borrow_mut()
@@ -329,6 +238,7 @@ impl GfxState {
         self.pixel_last_seq.remove(id);
         self.pixel_history_lost.remove(id);
         self.catch_up_cache.borrow_mut().forget_layer(id);
+        self.surfaces.borrow_mut().reset(id);
         let mut reported = self.catch_up_reported.borrow_mut();
         if reported.reasons.remove(id).is_some() {
             reported.order.retain(|other| other != id);

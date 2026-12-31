@@ -1,0 +1,122 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use smallvec::SmallVec;
+
+use crate::layer::CopyId;
+use crate::layer::LayerId;
+use crate::layer::SizeU32;
+use crate::layer::TextureRef;
+use crate::surface::FrozenSurface;
+use crate::surface::Texture;
+use crate::surface::command::SurfaceCommandKind;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SurfaceKey {
+    pub layer: LayerId,
+
+    pub epoch: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct SurfaceVersionId(u64);
+
+impl SurfaceVersionId {
+    pub(crate) const fn new(raw: u64) -> Self {
+        Self(raw)
+    }
+
+    pub const fn as_u64(self) -> u64 {
+        self.0
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SurfaceSource {
+    Version(SurfaceVersionId),
+
+    Texture(TextureRef),
+}
+
+#[derive(Debug)]
+pub struct SurfaceVersion {
+    pub id: SurfaceVersionId,
+
+    pub key: SurfaceKey,
+
+    pub seq: u64,
+
+    pub kind: SurfaceCommandKind,
+
+    pub sources: SmallVec<[SurfaceSource; 2]>,
+
+    pub snapshot: Option<CopyId>,
+
+    pub content: FrozenSurface,
+
+    pixels: RefCell<Option<Rc<Texture>>>,
+}
+
+impl PartialEq for SurfaceVersion {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+impl SurfaceVersion {
+    pub(crate) fn new(
+        id: SurfaceVersionId,
+        key: SurfaceKey,
+        seq: u64,
+        kind: SurfaceCommandKind,
+        sources: SmallVec<[SurfaceSource; 2]>,
+        snapshot: Option<CopyId>,
+        content: FrozenSurface,
+    ) -> Self {
+        Self {
+            id,
+            key,
+            seq,
+            kind,
+            sources,
+            snapshot,
+            content,
+            pixels: RefCell::new(None),
+        }
+    }
+
+    pub fn canvas(&self) -> SizeU32 {
+        self.content.canvas()
+    }
+
+    pub fn size(&self) -> SizeU32 {
+        self.content.size()
+    }
+
+    pub fn pixel(&self, x: i64, y: i64) -> Option<[u8; 4]> {
+        self.content.pixel(x, y)
+    }
+
+    pub fn pixels(&self) -> Rc<Texture> {
+        if let Some(hit) = self.pixels.borrow().as_ref() {
+            return Rc::clone(hit);
+        }
+        let texture = Rc::new(self.content.to_texture());
+        *self.pixels.borrow_mut() = Some(Rc::clone(&texture));
+        texture
+    }
+
+    pub(crate) fn pixel_bytes(&self) -> usize {
+        match &self.content {
+            FrozenSurface::Asset(asset) => asset.canvas.width as usize * asset.canvas.height as usize * 4,
+            FrozenSurface::Fill(_) => 0,
+        }
+    }
+
+    pub(crate) fn shared_pixel_bytes(&self) -> usize {
+        match &self.content {
+            FrozenSurface::Asset(asset) if asset.storage.is_shared() => self.pixel_bytes(),
+            _ => 0,
+        }
+    }
+}

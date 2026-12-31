@@ -150,6 +150,7 @@ impl GfxState {
             pixel_last_seq: rustc_hash::FxHashMap::default(),
             pixel_history_lost: rustc_hash::FxHashSet::default(),
             catch_up_cache: std::cell::RefCell::new(Default::default()),
+            surfaces: std::cell::RefCell::new(Default::default()),
             catch_up_counters: Default::default(),
             catch_up_reported: std::cell::RefCell::new(Default::default()),
             catch_up_diags: std::cell::RefCell::new(std::collections::VecDeque::new()),

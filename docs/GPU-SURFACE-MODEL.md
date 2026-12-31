@@ -496,6 +496,21 @@ SurfaceStore; for layers that have not switched, the adapter performs one bounde
 version, after which that layer no longer accumulates replay. This gradually reduces `catch_up_cache` hits
 without letting the old and new paths both be pixel sources of truth.
 
+### Implementation status
+
+- **Phase 0 (contracts and observability)**: landed in `yu-gfx`. `surface/{version,command,session,store}.rs`
+  define `SurfaceKey`/`SurfaceVersion`/`SurfaceSource`, the per-tick `SurfaceCommand` journal, the
+  `SurfaceSink` trait (`apply` on every publish, `flush` at `FrameEnd`) and `SurfaceStore` with
+  `SurfaceAuthority::{Legacy, Resident}` and `SurfaceStats` (`commands`, `versions_created`,
+  `resident_layers`, `installed_bytes`, `pinned_bytes`, `cow_bytes`, `flushes`). GPU flush and readback
+  counters stay at zero until a GPU sink exists. Contracts: [RUST-API.md](RUST-API.md#yu-gfx).
+- **Phase 1 (CPU SurfaceStore)**: landed as the `LegacySurfaceAdapter` above. The catch-up image cache moved
+  into the store (one `Rc<FrozenSurface>` per version, copy-on-write through the shared storage); the first
+  command-time read installs a version and switches the layer to `Resident`; a `Resident` edit on a layer with
+  no outstanding log readers publishes a version, rebinds the layer texture and prunes the stale replay ops so
+  the GPU uploads the version. CG reset, `LOAD`, CGEND and SWAP maintain the slots; `FrameEnd` retires unbound
+  versions. Pinned by `yu-gfx/tests/state/surface_store.rs`. GPU present is unchanged (phases 2–6 pending).
+
 ## 9. What to Borrow from Upstream
 
 ### Borrow

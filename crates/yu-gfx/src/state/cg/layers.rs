@@ -27,11 +27,19 @@ impl GfxState {
             return;
         };
         let id = CopyId(self.next_copy());
+        let surface = crate::FrozenSurface::Fill(fill);
+        self.publish_surface(
+            path,
+            id,
+            &surface,
+            crate::SurfaceCommandKind::Blank,
+            self.edit_sources(path, None),
+        );
         self.frozen_pixels.insert(
             id,
             FrozenVersion {
                 owner: path.clone(),
-                surface: crate::FrozenSurface::Fill(fill),
+                surface,
                 tinted_glyph: false,
             },
         );

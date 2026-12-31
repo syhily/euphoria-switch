@@ -11,6 +11,8 @@ use crate::state::FrozenVersion;
 use crate::state::GfxState;
 use crate::state::cg::ImageResult;
 use crate::state::cg::SurfaceEdit;
+use crate::state::resident::command_kind;
+use crate::state::resident::edit_source;
 
 enum InputSurface {
     Ready(Option<crate::FrozenSurface>),
@@ -25,12 +27,13 @@ impl GfxState {
         let Some(layer) = self.layer(target) else {
             return false;
         };
-        if layer.texture_status != LayerStatus::Executable
-            || self.image_target_counts.contains_key(target)
-            || self.baked_images.borrow().contains_key(target)
-        {
+        let resident =
+            self.resident_version(target).is_some() && !self.has_log_readers(target) && !self.text_pending(target);
+        if layer.texture_status != LayerStatus::Executable || !resident && self.image_pending(target) {
             return false;
         }
+        let pending_image_ops =
+            self.image_target_counts.contains_key(target) || self.baked_images.borrow().contains_key(target);
         let layer_texture = layer.texture.clone();
         let solid = matches!(layer_texture, TextureRef::SolidBlack1x1);
         let previous = match layer_texture {
@@ -49,7 +52,7 @@ impl GfxState {
         if matches!(edit, SurfaceEdit::Meido(_)) && !surface.can_tint_glyph() {
             return false;
         }
-        if matches!(&edit, SurfaceEdit::Mask(mask) if mask.canvas() != canvas) {
+        if matches!(&edit, SurfaceEdit::Mask(_, mask) if mask.canvas() != canvas) {
             return false;
         }
         if u64::from(canvas.width) * u64::from(canvas.height) > 128 * 1024 * 1024 / 4
@@ -143,6 +146,8 @@ impl GfxState {
             return true;
         }
         let id = CopyId(self.next_copy());
+        let sources = self.edit_sources(target, edit_source(&edit));
+        self.publish_surface(target, id, &next, command_kind(&edit), sources);
         self.frozen_pixels.insert(
             id,
             FrozenVersion {
@@ -180,6 +185,10 @@ impl GfxState {
                     result: id,
                 },
             );
+        }
+        if resident && pending_image_ops {
+            self.prune_rebound_image_ops(target, false);
+            self.baked_images.borrow_mut().remove(target);
         }
         self.clear_layer_texts(target);
         true
@@ -222,7 +231,7 @@ impl GfxState {
                 }
             },
             (_, _, SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..)) => self.layer_surface_with(target, Some(edit)),
-            (_, _, SurfaceEdit::Mask(_)) => self.layer_surface(target),
+            (_, _, SurfaceEdit::Mask(..)) => self.layer_surface(target),
             (Some(id), _, _) => self.frozen_surface(id).cloned(),
             (_, true, SurfaceEdit::Repaint(_, None)) => {
                 let layer = self.layer(target).expect("checked above");
@@ -286,8 +295,8 @@ impl GfxState {
                 None if *supersample => surface.size4_supersample(*size, *region)?,
                 None => surface.size4(*size, *region, self.config.scale_profile)?,
             },
-            SurfaceEdit::Mask(mask) => surface.masked(mask),
-            SurfaceEdit::Merge(upper, blend) => surface.merged(upper, *blend),
+            SurfaceEdit::Mask(_, mask) => surface.masked(mask),
+            SurfaceEdit::Merge(_, upper, blend) => surface.merged(upper, *blend),
             SurfaceEdit::Transform(transform) => surface.transform(*transform),
             SurfaceEdit::Repaint(paint, region) => surface.repaint(*paint, *region),
             SurfaceEdit::Filter(_, region, op) => {

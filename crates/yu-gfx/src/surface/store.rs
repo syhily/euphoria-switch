@@ -1,0 +1,271 @@
+use std::rc::Rc;
+
+use rustc_hash::FxHashMap;
+use smallvec::SmallVec;
+use smallvec::smallvec;
+
+use crate::layer::CopyId;
+use crate::layer::LayerId;
+use crate::surface::FrozenSurface;
+use crate::surface::command::SurfaceCommand;
+use crate::surface::command::SurfaceCommandKind;
+use crate::surface::session::SurfaceSession;
+use crate::surface::session::SurfaceSink;
+use crate::surface::version::SurfaceKey;
+use crate::surface::version::SurfaceSource;
+use crate::surface::version::SurfaceVersion;
+use crate::surface::version::SurfaceVersionId;
+
+const MAX_INSTALLED_BYTES: usize = 32 * 1024 * 1024;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SurfaceAuthority {
+    Legacy,
+
+    Resident,
+}
+
+struct SurfaceSlot {
+    epoch: u64,
+
+    authority: SurfaceAuthority,
+
+    current: Option<Rc<SurfaceVersion>>,
+
+    stamp: u64,
+}
+
+impl SurfaceSlot {
+    fn empty() -> Self {
+        Self {
+            epoch: 0,
+            authority: SurfaceAuthority::Legacy,
+            current: None,
+            stamp: 0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SurfaceStats {
+    pub commands: u64,
+
+    pub versions_created: u64,
+
+    pub resident_layers: usize,
+
+    pub installed_bytes: usize,
+
+    pub pinned_bytes: usize,
+
+    pub cow_bytes: u64,
+
+    pub flushes: u64,
+}
+
+#[derive(Default)]
+pub struct SurfaceStore {
+    slots: FxHashMap<LayerId, SurfaceSlot>,
+    session: SurfaceSession,
+    next_version: u64,
+    next_stamp: u64,
+    versions_created: u64,
+    cow_bytes: u64,
+}
+
+impl SurfaceStore {
+    pub fn set_sink(&mut self, sink: Box<dyn SurfaceSink>) {
+        self.session.set_sink(sink);
+    }
+
+    pub fn authority(&self, layer: &LayerId) -> SurfaceAuthority {
+        self.slots
+            .get(layer)
+            .map_or(SurfaceAuthority::Legacy, |slot| slot.authority)
+    }
+
+    pub fn current(&self, layer: &LayerId) -> Option<Rc<SurfaceVersion>> {
+        self.slots.get(layer)?.current.clone()
+    }
+
+    pub fn publish(
+        &mut self,
+        layer: &LayerId,
+        seq: u64,
+        kind: SurfaceCommandKind,
+        sources: SmallVec<[SurfaceSource; 2]>,
+        snapshot: Option<CopyId>,
+        content: FrozenSurface,
+    ) -> Rc<SurfaceVersion> {
+        self.insert(layer, seq, kind, sources, snapshot, content)
+    }
+
+    pub fn install(
+        &mut self,
+        layer: &LayerId,
+        seq: u64,
+        source: SurfaceSource,
+        content: FrozenSurface,
+    ) -> Rc<SurfaceVersion> {
+        self.insert(
+            layer,
+            seq,
+            SurfaceCommandKind::CatchUp,
+            smallvec![source],
+            None,
+            content,
+        )
+    }
+
+    fn insert(
+        &mut self,
+        layer: &LayerId,
+        seq: u64,
+        kind: SurfaceCommandKind,
+        sources: SmallVec<[SurfaceSource; 2]>,
+        snapshot: Option<CopyId>,
+        content: FrozenSurface,
+    ) -> Rc<SurfaceVersion> {
+        let slot = self.slots.entry(layer.clone()).or_insert_with(SurfaceSlot::empty);
+        if let Some(previous) = &slot.current {
+            self.cow_bytes = self.cow_bytes.saturating_add(previous.shared_pixel_bytes() as u64);
+        }
+        self.next_version = self.next_version.wrapping_add(1);
+        self.versions_created = self.versions_created.saturating_add(1);
+        self.next_stamp = self.next_stamp.wrapping_add(1);
+        let id = SurfaceVersionId::new(self.next_version);
+        let key = SurfaceKey {
+            layer: layer.clone(),
+            epoch: slot.epoch,
+        };
+        let version = Rc::new(SurfaceVersion::new(
+            id,
+            key.clone(),
+            seq,
+            kind,
+            sources.clone(),
+            snapshot,
+            content,
+        ));
+        slot.current = Some(Rc::clone(&version));
+        slot.authority = SurfaceAuthority::Resident;
+        slot.stamp = self.next_stamp;
+        self.session.record(SurfaceCommand {
+            seq,
+            target: key,
+            kind,
+            sources,
+            result: id,
+        });
+        self.evict_installed(layer);
+        version
+    }
+
+    pub fn touch(&mut self, layer: &LayerId) {
+        self.next_stamp = self.next_stamp.wrapping_add(1);
+        if let Some(slot) = self.slots.get_mut(layer) {
+            slot.stamp = self.next_stamp;
+        }
+    }
+
+    pub fn reset(&mut self, layer: &LayerId) {
+        let slot = self.slots.entry(layer.clone()).or_insert_with(SurfaceSlot::empty);
+        slot.epoch = slot.epoch.wrapping_add(1);
+        slot.current = None;
+        slot.authority = SurfaceAuthority::Legacy;
+    }
+
+    pub fn swap(&mut self, a: &LayerId, b: &LayerId) {
+        if a == b {
+            return;
+        }
+        let a_slot = self.slots.remove(a);
+        let b_slot = self.slots.remove(b);
+        if let Some(slot) = a_slot {
+            self.slots.insert(b.clone(), slot);
+        }
+        if let Some(slot) = b_slot {
+            self.slots.insert(a.clone(), slot);
+        }
+    }
+
+    pub fn retire_stale(&mut self, keep: impl Fn(&SurfaceVersion) -> bool) {
+        for slot in self.slots.values_mut() {
+            let Some(version) = &slot.current else {
+                continue;
+            };
+            if version.snapshot.is_some() && !keep(version) {
+                slot.current = None;
+                slot.authority = SurfaceAuthority::Legacy;
+            }
+        }
+    }
+
+    pub fn begin_tick(&mut self) {
+        self.session.begin_tick();
+    }
+
+    pub fn end_tick(&mut self) {
+        self.session.end_tick();
+    }
+
+    pub fn commands(&self) -> &[SurfaceCommand] {
+        self.session.commands()
+    }
+
+    pub fn stats(&self) -> SurfaceStats {
+        let mut stats = SurfaceStats {
+            commands: self.session.recorded(),
+            versions_created: self.versions_created,
+            cow_bytes: self.cow_bytes,
+            flushes: self.session.flushes(),
+            ..SurfaceStats::default()
+        };
+        for slot in self.slots.values() {
+            let Some(version) = &slot.current else {
+                continue;
+            };
+            if slot.authority != SurfaceAuthority::Resident {
+                continue;
+            }
+            stats.resident_layers += 1;
+            let bytes = version.pixel_bytes();
+            if version.snapshot.is_some() {
+                stats.pinned_bytes += bytes;
+            } else {
+                stats.installed_bytes += bytes;
+            }
+        }
+        stats
+    }
+
+    fn installed_bytes(&self) -> usize {
+        self.slots
+            .values()
+            .filter_map(|slot| slot.current.as_ref())
+            .filter(|version| version.snapshot.is_none())
+            .map(|version| version.pixel_bytes())
+            .sum()
+    }
+
+    fn evict_installed(&mut self, keep: &LayerId) {
+        while self.installed_bytes() > MAX_INSTALLED_BYTES {
+            let victim = self
+                .slots
+                .iter()
+                .filter(|(layer, slot)| {
+                    *layer != keep && slot.current.as_ref().is_some_and(|version| version.snapshot.is_none())
+                })
+                .min_by_key(|(_, slot)| slot.stamp)
+                .map(|(layer, _)| layer.clone());
+            let Some(victim) = victim else {
+                break;
+            };
+            let Some(slot) = self.slots.get_mut(&victim) else {
+                break;
+            };
+            slot.current = None;
+            slot.authority = SurfaceAuthority::Legacy;
+        }
+    }
+}

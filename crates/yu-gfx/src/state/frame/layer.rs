@@ -15,7 +15,13 @@ impl GfxState {
         edit: Option<&SurfaceEdit<'_>>,
     ) -> Option<crate::FrozenSurface> {
         let layer = self.layer(id)?;
-        if self.surface_has_pending_draws(id) {
+        if self.text_pending(id) {
+            return None;
+        }
+        if let Some(surface) = self.resident_surface(id) {
+            return Some(surface);
+        }
+        if self.image_pending(id) {
             return None;
         }
         match &layer.texture {

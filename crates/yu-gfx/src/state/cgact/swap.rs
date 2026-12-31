@@ -249,5 +249,6 @@ impl GfxState {
         swap_entries(&mut self.image_results, a, b);
         swap_entries(&mut *self.baked_images.borrow_mut(), a, b);
         swap_entries(&mut *self.pending_baked.borrow_mut(), a, b);
+        self.surfaces.borrow_mut().swap(a, b);
     }
 }

@@ -34,6 +34,7 @@ mod size4;
 mod snapshot_index;
 mod subtitle_overlay;
 mod support;
+mod surface_store;
 mod swap_bindings;
 mod transition_skip;
 mod unsized_set;

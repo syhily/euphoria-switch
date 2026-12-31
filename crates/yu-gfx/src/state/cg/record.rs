@@ -54,7 +54,7 @@ impl GfxState {
         if mismatch
             || mask
                 .as_ref()
-                .is_some_and(|m| self.update_surface(target, Some(true), SurfaceEdit::Mask(m)))
+                .is_some_and(|m| self.update_surface(target, Some(true), SurfaceEdit::Mask(&mask_path, m)))
         {
             let node = self.nodes.get_mut(target).expect("mask target");
             Rc::make_mut(&mut node.layer).mask = None;

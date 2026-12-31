@@ -119,7 +119,7 @@ impl GfxState {
                     src_alpha: source_layer_alpha.clamp(0, 256) as u32,
                     dst_alpha: target_layer_alpha.clamp(0, 256) as u32,
                 };
-                if self.update_surface(dest, Some(true), SurfaceEdit::Merge(&upper, blend)) {
+                if self.update_surface(dest, Some(true), SurfaceEdit::Merge(source, &upper, blend)) {
                     self.glyph_chains.remove(dest);
                     return;
                 }

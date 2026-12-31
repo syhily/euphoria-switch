@@ -91,13 +91,35 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   4,000,000 accumulated pixel-ops per catch-up across layers, depth 4) exceeding → `None` plus one
   `gfx.catchup.fallback` diagnostic per layer and reason, flushed into `diagnostics()` on the next event.
   Image-log truncation and baked-log compaction mark the affected layers (`HistoryLost`); CGEND, `CG[FILE]`,
-  `LOAD[ID]` and SWAP move or drop the per-layer tokens. Two-level cache: image entries keyed by (layer, base
-  texture, last op seq) hold `Rc<FrozenSurface>`; text entries keyed by (image stamp, `text_draws` revision,
-  auto-text `rev`) repaint only the text on a copy, so auto-text reveal never replays image ops; 16 entries /
-  32 MiB per level, oldest stamp evicted. `GfxState::catch_up_stats()` (`attempts`, `image_cache_hits`,
-  `text_cache_hits`, `pixel_ops`, `fallbacks[reason]`) is cumulative; `FrameReport::catch_up` and
-  `Engine::catch_up_stats()` carry the per-frame delta. `yu-gfx/tests/catch_up_bench.rs` is an `#[ignore]`d
-  calibration benchmark.
+  `LOAD[ID]` and SWAP move or drop the per-layer tokens. Cache: image results are the layer's current
+  `SurfaceVersion` in the `SurfaceStore` (see below), hit when the version's `seq` covers the layer's last
+  logged op; text entries keyed by (version id, `text_draws` revision, auto-text `rev`) repaint only the text
+  on a copy, so auto-text reveal never replays image ops; 16 entries / 32 MiB, oldest version evicted.
+  `GfxState::catch_up_stats()` (`attempts`, `image_cache_hits`, `text_cache_hits`, `pixel_ops`,
+  `fallbacks[reason]`) is cumulative; `FrameReport::catch_up` and `Engine::catch_up_stats()` carry the
+  per-frame delta. `yu-gfx/tests/catch_up_bench.rs` is an `#[ignore]`d calibration benchmark.
+- Surface store (`yu_gfx::{SurfaceStore, SurfaceVersion, SurfaceVersionId, SurfaceKey, SurfaceSource,
+  SurfaceCommand, SurfaceCommandKind, SurfaceAuthority, SurfaceStats, SurfaceSink}`; route C of
+  [GPU-SURFACE-MODEL.md](GPU-SURFACE-MODEL.md), phases 0–1): every normal layer owns one `SurfaceStore` slot
+  holding its current immutable `SurfaceVersion` (`Rc`; `pixels()` memoizes `to_texture()`). `FrozenSurface`
+  storages are shared between versions and cloned on write, so a `COPY` result or a `SAVE` in flight keeps its
+  pixels after the source is edited. `SurfaceAuthority::Legacy` layers keep the replay log as pixel authority;
+  the first command-time read (`processed_layer_pixels`) installs one version through the bounded catch-up and
+  switches the slot to `Resident`. A `Resident` edit (`update_surface`) whose target has no outstanding log
+  readers (`image_log`/`copy_log` ops from other layers) and no pending text publishes a new version instead of
+  logging, rebinds the layer texture to the new snapshot, and prunes the target's stale image ops plus its
+  `baked_images` entry, so the GPU uploads the version instead of replaying; any other command takes the legacy
+  log path and the version goes stale (`seq < pixel_last_seq`) until the next read re-materializes it.
+  `layer_surface` returns the current version when it is fresh and no text is pending. CG file reset,
+  `LOAD[ID]` and CGEND bump the slot `epoch` (`forget_pixels`), `SWAP` exchanges slots, and `FrameEnd` retires
+  published versions whose snapshot no longer backs the layer texture, then flushes the sink. Installed
+  (catch-up) versions are evicted LRU beyond 32 MiB; published ones stay pinned by the layer. The
+  `SurfaceCommand` journal (per tick, 4096 cap; `GfxState::surface_commands()`) records
+  `(seq, key, kind, sources → result)` for every publish or install; an optional `SurfaceSink`
+  (`GfxState::set_surface_sink`) observes each command and is flushed at `FrameEnd`. `GfxState::surface_stats()`
+  is cumulative for `commands`, `versions_created`, `cow_bytes` (bytes of shared storage replaced by a publish)
+  and `flushes` (sink flushes that reported a submit), and a snapshot for `resident_layers`, `installed_bytes`
+  and `pinned_bytes`. `yu-gfx/tests/state/surface_store.rs` pins these contracts.
 
 ### `yu-engine`
 
