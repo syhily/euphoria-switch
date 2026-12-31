@@ -569,6 +569,18 @@ SurfaceStore is the only pixel source of truth.
   `yu_gfx::surface::rotation::fixed_point`, shared by both sides. The Switch DKSH pack must be regenerated for
   the two new programs (phase 5); until then a Switch sink falls back to the CPU kernel when the pipeline is
   missing.
+- **Phase 5 (Switch adaptation)**: the HAL and DKSH side landed with phase 2f (every program in the
+  pipeline plan compiles to DKSH through `build-switch.sh`; the Horizon cross-build passes). The
+  on-device experiment matrix is the built-in `surface-check` self-check (`switch/src/scene/surface.rs`,
+  documented in [BUILD.md](BUILD.md#gpu-rendering-and-presentation)): §10's readback latency
+  (1×1/64×64/720p/1080p), the 0/1/2/4/8 read-point tick distribution, the 300-tick scene matrix at 720p and
+  1080p with versions/COW/flush/upload/readback/retirement metrics, the pool watermark against the Horizon
+  budgets (with an optional `gpu-budget` override for the 32/64/128 MiB experiments), and a forced 4 MiB
+  budget proving the CPU fallback. Device loss recovery (§7) stays a manual experiment. The same code runs
+  on desktop through `switch/tests/surface_check.rs` (`--ignored --release`, Metal numbers only); it
+  showed the CPU `TRANSITION` kernel costs about 6.5 ms per 720p blend on an Apple Silicon host, so a
+  full-screen `TRANSITION` command on Switch is expected to take tens of milliseconds (a one-shot command
+  in the corpus; a GPU transition pass would remove it).
 - **Phase 6 (replay removal)**: landed. `image_log`, `copy_log`, `Op::Image`/`Op::Copy`,
   `PassTarget::Texture`, `ScreenSnapshot`/`screen_snapshots`, the `readers` closure, `baked_images`,
   `pending_baked`, `baked_copies`, `pending_copies`, `image_prefixes`, `snapshot_reads`/`snapshot_meta`,

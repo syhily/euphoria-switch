@@ -53,6 +53,13 @@ pub fn run() -> Result<(), String> {
             return Err(error);
         }
     }
+    if Path::new("sdmc:/switch/euphoria/surface-check").exists() {
+        crate::scene::checkpoint("checking surface model");
+        if let Err(error) = crate::scene::verify_surface_model(&presenter.ctx, crate::scene::checkpoint) {
+            crate::scene::checkpoint(&format!("FAIL {error}"));
+            return Err(error);
+        }
+    }
     crate::scene::checkpoint("creating game engine");
     log::info!("deko3d presenter initialized and splash presented");
 

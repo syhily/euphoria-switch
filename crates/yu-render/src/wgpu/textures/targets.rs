@@ -11,9 +11,9 @@ use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::MAX_TARGET_BYTES;
-use crate::wgpu::textures::MAX_TOTAL_TARGET_BYTES;
 use crate::wgpu::textures::RenderTarget;
 use crate::wgpu::textures::create_target;
+use crate::wgpu::textures::total_target_budget;
 
 pub struct TargetSet {
     pub(super) screen: Option<RenderTarget>,
@@ -190,7 +190,11 @@ impl TargetSet {
             (t.width as usize).saturating_mul(t.height as usize).saturating_mul(4)
         });
         let base = self.allocated_bytes().saturating_sub(old_bytes);
-        bytes <= MAX_TARGET_BYTES && base.saturating_add(bytes) <= MAX_TOTAL_TARGET_BYTES
+        bytes <= MAX_TARGET_BYTES && base.saturating_add(bytes) <= total_target_budget()
+    }
+
+    pub(crate) fn total_budget_bytes(&self) -> usize {
+        total_target_budget()
     }
 }
 

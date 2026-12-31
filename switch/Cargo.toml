@@ -44,6 +44,7 @@ yu-render = { path = "../crates/yu-render", default-features = false, features =
 yu-save = { path = "../crates/yu-save" }
 yu-sound = { path = "../crates/yu-sound" }
 yu-vm = { path = "../crates/yu-vm" }
+yu-model = { path = "../crates/yu-model" }
 
 [target.'cfg(target_os = "horizon")'.dependencies]
 libc = "0.2"
@@ -55,7 +56,6 @@ flate2 = { version = "1", default-features = false, features = ["zlib"] }
 rusty_png = "0.3"
 
 [dev-dependencies]
-yu-model = { path = "../crates/yu-model" }
 yu-test-support = { path = "../crates/yu-test-support" }
 
 [lints]

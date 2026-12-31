@@ -251,7 +251,6 @@ impl FrozenPreparer<'_, '_> {
             return Ok(Some(cached));
         }
         let Some(spec) = asset.unmaterialized_composite_plan() else {
-            eprintln!("DBG deferred asset has no gpu plan (depth={})", 0);
             return Ok(None);
         };
         let key = asset.storage_identity();

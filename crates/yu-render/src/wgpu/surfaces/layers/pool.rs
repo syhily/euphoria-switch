@@ -10,7 +10,6 @@ use crate::core::report::detail_diag;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::pipelines::TARGET_FORMAT;
 use crate::wgpu::surfaces::MAX_SURFACE_BYTES;
-use crate::wgpu::surfaces::MAX_SURFACE_TOTAL_BYTES;
 use crate::wgpu::surfaces::POOL_MAX_BYTES;
 use crate::wgpu::surfaces::POOL_MAX_TEXTURE_BYTES;
 use crate::wgpu::surfaces::POOL_PER_SIZE;
@@ -41,9 +40,10 @@ impl LayerSurfaces {
             self.checked_out.push(Rc::clone(&tex));
             return Ok(tex);
         }
-        if self.live_bytes() + bytes > MAX_SURFACE_TOTAL_BYTES {
+        let total = crate::wgpu::textures::total_budget(crate::wgpu::surfaces::MAX_SURFACE_TOTAL_BYTES);
+        if self.live_bytes() + bytes > total {
             self.drop_pool();
-            if self.live_bytes() + bytes > MAX_SURFACE_TOTAL_BYTES {
+            if self.live_bytes() + bytes > total {
                 return Err(detail_diag(
                     "gpu.surface.budget",
                     format!("{width}x{height} (resident {}MB)", self.live_bytes() / (1024 * 1024)),

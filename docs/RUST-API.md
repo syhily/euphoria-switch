@@ -139,7 +139,11 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   one); `published(&command)` then binds the final version id for the sink and `flush()` runs at `FrameEnd`.
   A failed sink readback logs one warning per attempt (`[surface-sink] readback .. failed`), counts
   `SurfaceSinkStats::readback_failures`, and the lazy storage keeps transparent pixels so no previous-frame
-  result is passed off as the current version.
+  result is passed off as the current version. `WgpuRenderer::set_gpu_budget(bytes)` pins the total GPU
+  budget for both the `TargetSet` (screen/offscreen/snapshot targets) and the sink's `LayerSurfaces`
+  (`0` restores the platform default: 192 MiB on Horizon, 2 GiB elsewhere); an allocation over budget
+  makes the sink refuse the op, the CPU kernel runs instead and a recoverable diag is logged.
+  `WgpuRenderer::target_bytes()` reports `(allocated, cap)` for the budget watermark.
   GPU-backed versions feed every CPU reader
   (`layer_surface`, CGINFO, later CPU edits) through that readback and present reuses the
   sink's texture through `TextureCache::cached_frozen` when the renderer adopted its storage identity,

@@ -13,12 +13,24 @@ use crate::wgpu::VertexBufferSlot;
 use crate::wgpu::WgpuRenderer;
 use crate::wgpu::surface_sink;
 use crate::wgpu::surfaces;
+use crate::wgpu::textures::TOTAL_TARGET_BUDGET;
 
 impl WgpuRenderer {
     #[must_use]
     pub fn screen_target(&self) -> Option<(u64, u32, u32, &wgpu::Texture)> {
         let target = self.gpu.targets.screen()?;
         Some((target.id, target.width, target.height, &target.texture))
+    }
+
+    pub fn set_gpu_budget(&mut self, bytes: usize) {
+        TOTAL_TARGET_BUDGET.store(bytes, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub fn target_bytes(&self) -> (usize, usize) {
+        (
+            self.gpu.targets.allocated_bytes(),
+            self.gpu.targets.total_budget_bytes(),
+        )
     }
 
     pub fn read_snapshot(&mut self, id: CopyId) -> Option<Surface> {

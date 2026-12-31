@@ -69,6 +69,19 @@ const MAX_TOTAL_TARGET_BYTES: usize = 192 * 1024 * 1024;
 #[cfg(not(target_os = "horizon"))]
 const MAX_TOTAL_TARGET_BYTES: usize = 2 * 1024 * 1024 * 1024;
 
+pub(crate) static TOTAL_TARGET_BUDGET: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+pub(crate) fn total_target_budget() -> usize {
+    total_budget(MAX_TOTAL_TARGET_BYTES)
+}
+
+pub(crate) fn total_budget(default: usize) -> usize {
+    match TOTAL_TARGET_BUDGET.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => default,
+        bytes => bytes,
+    }
+}
+
 fn create_target(ctx: &GpuContext, width: u32, height: u32, what: &'static str) -> Result<RenderTarget, Diag> {
     let bytes = (width as usize).saturating_mul(height as usize).saturating_mul(4);
     if width == 0 || height == 0 || bytes > MAX_TARGET_BYTES {

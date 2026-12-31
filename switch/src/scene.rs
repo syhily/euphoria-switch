@@ -1,5 +1,7 @@
+mod surface;
 mod verify;
 
+pub use surface::verify_surface_model;
 pub use verify::verify_compositor;
 use yu_render::core::Surface;
 use yu_render::wgpu::GpuContext;

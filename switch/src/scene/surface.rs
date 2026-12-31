@@ -1,0 +1,815 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::Instant;
+
+use yu_format::script::yscm::Arg;
+use yu_format::script::yscm::Command;
+use yu_format::script::yscm::CommandTable;
+use yu_gfx::TextureRef;
+use yu_gfx::TextureSampler;
+use yu_gfx::Viewport;
+use yu_gfx::layer::LayerId;
+use yu_gfx::layer::SizeU32;
+use yu_gfx::path;
+use yu_gfx::state::GfxConfig;
+use yu_gfx::state::GfxState;
+use yu_gfx::table::ParamTable;
+use yu_model::event::ArgValue;
+use yu_model::event::Domain;
+use yu_model::event::VmEvent;
+use yu_model::tables::YscmTable;
+use yu_model::value::Value;
+use yu_render::core::RenderTuning;
+use yu_render::core::TextureStore;
+use yu_render::driver::FrameRenderer;
+use yu_render::wgpu::GpuContext;
+use yu_render::wgpu::WgpuRenderer;
+
+type SharedState = Rc<RefCell<GfxState>>;
+
+struct VersionSampler;
+
+impl TextureSampler for VersionSampler {
+    fn size(&mut self, _: &TextureRef) -> Option<SizeU32> {
+        None
+    }
+
+    fn sample(&mut self, _: &TextureRef, _: i64, _: i64) -> Option<[u8; 4]> {
+        None
+    }
+}
+type Checkpoint<'a> = &'a mut dyn FnMut(&str);
+type Step = fn(&GpuContext, Checkpoint<'_>) -> Result<(), String>;
+
+const COLOURS: [i64; 4] = [0x8040_2010, 0xff33_66cc, 0x1020_3040, 0xcc66_33ff];
+
+fn table() -> ParamTable {
+    let commands = [
+        ("CG", &["ID", "FILE", "Z", "E", "SX", "SY"][..]),
+        ("CGEND", &["ID"][..]),
+        (
+            "CGACT",
+            &[
+                "ID",
+                "ID2",
+                "ID3",
+                "MERGE",
+                "COPY2",
+                "SIZE",
+                "SX",
+                "SY",
+                "RESIZE",
+                "TRIM",
+                "TRANSITION",
+                "SET",
+                "SET2",
+                "X",
+                "Y",
+                "X2",
+                "Y2",
+                "RECTPAINT3",
+                "REVERSE",
+            ][..],
+        ),
+        ("CGINFO", &["ID", "ONMOUSE", "SET", "SET2"][..]),
+    ];
+    let commands = commands
+        .iter()
+        .map(|(name, params)| Command {
+            name: (*name).into(),
+            argc: params.len() as u8,
+            args: params
+                .iter()
+                .map(|param| Arg {
+                    name: (*param).into(),
+                    flag: u8::from(matches!(*param, "ID" | "ID2" | "ID3" | "FILE")),
+                    kind: 0,
+                })
+                .collect(),
+        })
+        .collect();
+    let table = CommandTable {
+        version: 474,
+        commands,
+        messages: Vec::new(),
+        key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
+    };
+    ParamTable::new(YscmTable::from_format(table).expect("built-in command table"))
+}
+
+fn switch_tuning() -> RenderTuning {
+    RenderTuning {
+        exact_compute: true,
+        exact_carry_relaxed: true,
+        raster_simple_layers: true,
+        pipeline_prewarm: false,
+        ..Default::default()
+    }
+}
+
+fn layer(name: &str) -> LayerId {
+    path::normalize(name.as_bytes(), None, false).path
+}
+
+fn text(name: &str) -> Value {
+    Value::Str(name.as_bytes().to_vec())
+}
+
+fn percentile(sorted: &[u64], q: usize) -> u64 {
+    sorted
+        .get((sorted.len().saturating_sub(1)) * q / 100)
+        .copied()
+        .unwrap_or(0)
+}
+
+fn percentiles(values: &[u64]) -> (u64, u64, u64) {
+    let mut sorted = values.to_vec();
+    sorted.sort_unstable();
+    (
+        percentile(&sorted, 50),
+        percentile(&sorted, 95),
+        percentile(&sorted, 99),
+    )
+}
+
+fn percentiles_sorted(values: &[u64]) -> (u64, u64, u64) {
+    (
+        percentile(values, 50),
+        percentile(values, 95),
+        *values.last().unwrap_or(&0),
+    )
+}
+
+#[derive(Clone, Copy, Default)]
+struct Sample {
+    tick_us: u64,
+    apply_us: u64,
+    versions: u64,
+    cow_bytes: u64,
+    flushes: u64,
+    executed: u64,
+    upload_bytes: u64,
+    readback_bytes: u64,
+    readback_us: u64,
+    retired: u64,
+    draw_calls: u64,
+    skipped: usize,
+}
+
+struct Scene {
+    state: SharedState,
+    renderer: WgpuRenderer,
+    table: ParamTable,
+    keepalive: Vec<Rc<yu_gfx::surface::Texture>>,
+}
+
+impl Scene {
+    fn new(ctx: &GpuContext, width: u32, height: u32, sink: bool) -> Result<Self, String> {
+        let table = table();
+        let state = Rc::new(RefCell::new(GfxState::new(
+            table.clone(),
+            GfxConfig::new(Viewport::new(width, height)),
+        )));
+        let textures = TextureStore::new(Box::new(yu_vfs::MemSource::new()), Vec::new());
+        let mut renderer = WgpuRenderer::new_with_context_and_tuning(textures, ctx.clone(), switch_tuning())
+            .map_err(|diag| diag.to_string())?;
+        if sink && !FrameRenderer::install_surface_sink(&mut renderer, &state) {
+            return Err("the surface sink refused to install".into());
+        }
+        Ok(Self {
+            state,
+            renderer,
+            table,
+            keepalive: Vec::new(),
+        })
+    }
+
+    fn cpu(ctx: &GpuContext, width: u32, height: u32) -> Result<Self, String> {
+        Self::new(ctx, width, height, false)
+    }
+
+    fn gpu(ctx: &GpuContext, width: u32, height: u32) -> Result<Self, String> {
+        Self::new(ctx, width, height, true)
+    }
+
+    fn event(&mut self, event: &VmEvent) {
+        self.state.borrow_mut().on_event(event);
+    }
+
+    fn args(&self, command: &str, params: &[(&str, Value)]) -> Vec<ArgValue> {
+        params
+            .iter()
+            .map(|(name, value)| {
+                let slot = self
+                    .table
+                    .params(command)
+                    .unwrap_or(&[])
+                    .iter()
+                    .position(|param| param.name == *name)
+                    .unwrap_or(0);
+                ArgValue::new(slot as u8, value.clone())
+            })
+            .collect()
+    }
+
+    fn call(&mut self, frame: u64, command: &str, params: &[(&str, Value)]) {
+        let event = VmEvent::DomainCall {
+            frame,
+            domain: Domain::Graphics,
+            name: command.into(),
+            args: self.args(command, params),
+            script: None,
+            pc: None,
+        };
+        self.event(&event);
+    }
+
+    fn paint(&mut self, frame: u64, id: &str, set: i64, size: SizeU32) {
+        let inset = |value: u32| i64::from(value / 4);
+        self.call(
+            frame,
+            "CGACT",
+            &[
+                ("ID", text(id)),
+                ("RECTPAINT3", Value::Int(1)),
+                ("SET", Value::Int(set)),
+                ("X", Value::Int(inset(size.width))),
+                ("Y", Value::Int(inset(size.height))),
+                ("X2", Value::Int(i64::from(size.width) - 1 - inset(size.width))),
+                ("Y2", Value::Int(i64::from(size.height) - 1 - inset(size.height))),
+            ],
+        );
+    }
+
+    fn cg(&mut self, frame: u64, id: &str, file: &str, z: i64, size: Option<SizeU32>) {
+        let mut params = vec![
+            ("ID", text(id)),
+            ("FILE", text(file)),
+            ("Z", Value::Int(z)),
+            ("E", Value::Int(1)),
+        ];
+        if let Some(size) = size {
+            params.push(("SX", Value::Int(i64::from(size.width))));
+            params.push(("SY", Value::Int(i64::from(size.height))));
+        }
+        self.call(frame, "CG", &params);
+    }
+
+    fn publish(&mut self, key: &[u8], width: u32, height: u32) {
+        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height {
+            for x in 0..width {
+                rgba.extend_from_slice(&[(x * 7) as u8, (y * 5) as u8, ((x + y) * 3) as u8, 255]);
+            }
+        }
+        let pixels = Rc::new(yu_gfx::surface::Texture { width, height, rgba });
+        let mut state = self.state.borrow_mut();
+        state.resident_assets().publish(Rc::from(key), &pixels);
+        state.set_asset_size(key, SizeU32 { width, height });
+        drop(state);
+        self.renderer
+            .textures_mut()
+            .insert_rgba(key, width, height, pixels.rgba.clone());
+        self.keepalive.push(pixels);
+    }
+
+    fn pixels(&mut self, id: &str) -> Option<(SizeU32, Vec<u8>)> {
+        let surface = self.state.borrow_mut().layer_surface(&layer(id))?;
+        let texture = surface.to_texture();
+        Some((
+            SizeU32 {
+                width: texture.width,
+                height: texture.height,
+            },
+            texture.rgba,
+        ))
+    }
+
+    fn on_mouse(&mut self, id: &str) -> Result<Value, String> {
+        let args = self.args("CGINFO", &[("ID", text(id)), ("ONMOUSE", Value::Int(1))]);
+        self.state
+            .borrow_mut()
+            .query_info_with("CGINFO", &args, Some(&mut VersionSampler))
+            .map_err(|diag| diag.to_string())
+    }
+
+    fn sample(&mut self) -> Sample {
+        let phases = self.renderer.render_phases();
+        let sink = self.renderer.surface_sink_stats().unwrap_or_default();
+        let store = self.state.borrow().surface_stats();
+        Sample {
+            apply_us: phases.surface.command_apply_us,
+            versions: store.versions_created,
+            cow_bytes: store.cow_bytes,
+            flushes: store.flushes,
+            executed: sink.executed,
+            upload_bytes: phases.transfer.upload_bytes + sink.upload_bytes,
+            readback_bytes: sink.readback_bytes,
+            readback_us: sink.readback_us,
+            retired: phases.surface.retired_after_fence,
+            draw_calls: phases.draw_calls,
+            skipped: 0,
+            tick_us: 0,
+        }
+    }
+
+    fn tick(&mut self, frame: u64, body: impl FnOnce(&mut Self)) -> Result<Sample, String> {
+        let started = Instant::now();
+        self.event(&VmEvent::FrameStart { frame });
+        body(self);
+        self.event(&VmEvent::FrameEnd { frame });
+        let built = self.state.borrow().frame();
+        let out = self
+            .renderer
+            .render_frame_streaming(&built)
+            .map_err(|diag| diag.to_string())?;
+        let mut sample = self.sample();
+        sample.draw_calls = out.stats.draw_calls;
+        sample.skipped = out.report.skipped_ops_total as usize;
+        sample.tick_us = started.elapsed().as_micros() as u64;
+        Ok(sample)
+    }
+
+    fn sink_stats(&self) -> yu_render::wgpu::SurfaceSinkStats {
+        self.renderer.surface_sink_stats().unwrap_or_default()
+    }
+
+    fn check_sink(&self, step: &str) -> Result<(), String> {
+        let sink = self.sink_stats();
+        if sink.readback_failures != 0 {
+            return Err(format!("{step}: {} sink readbacks failed", sink.readback_failures));
+        }
+        Ok(())
+    }
+}
+
+fn summary(samples: &[Sample]) -> String {
+    let (first, last) = (samples[0], samples[samples.len() - 1]);
+    let tick_us: Vec<u64> = samples.iter().map(|sample| sample.tick_us).collect();
+    let apply_us: Vec<u64> = samples.iter().map(|sample| sample.apply_us).collect();
+    let (tick_p50, tick_p95, tick_p99) = percentiles(&tick_us);
+    let (apply_p50, apply_p95, _) = percentiles(&apply_us);
+    format!(
+        "ticks={} tick_us p50/p95/p99={tick_p50}/{tick_p95}/{tick_p99} command_apply_us p50/p95={apply_p50}/{apply_p95} versions={} cow_bytes={} flushes={} sink_executed={} upload_bytes={} readback_bytes={} readback_us={} retired_after_fence={} draw_calls={} skipped={}",
+        samples.len(),
+        last.versions.saturating_sub(first.versions),
+        last.cow_bytes.saturating_sub(first.cow_bytes),
+        last.flushes.saturating_sub(first.flushes),
+        last.executed.saturating_sub(first.executed),
+        last.upload_bytes.saturating_sub(first.upload_bytes),
+        last.readback_bytes.saturating_sub(first.readback_bytes),
+        last.readback_us.saturating_sub(first.readback_us),
+        last.retired.saturating_sub(first.retired),
+        last.draw_calls.saturating_sub(first.draw_calls),
+        samples.iter().map(|sample| sample.skipped).sum::<usize>(),
+    )
+}
+
+fn parity(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), String> {
+    let mut cpu = Scene::cpu(ctx, 64, 64)?;
+    let mut gpu = Scene::gpu(ctx, 64, 64)?;
+    for scene in [&mut cpu, &mut gpu] {
+        scene.publish(b"a", 64, 64);
+        scene.publish(b"b", 64, 64);
+        scene.publish(b"out", 64, 64);
+        scene.event(&VmEvent::FrameStart { frame: 1 });
+        scene.cg(1, "A", "a", 0, None);
+        scene.cg(1, "B", "b", 1, None);
+        scene.cg(1, "OUT", "out", 2, None);
+        scene.cg(1, "C", "", 3, Some(SizeU32 { width: 64, height: 64 }));
+        scene.cg(1, "D", "", 4, Some(SizeU32 { width: 32, height: 32 }));
+        scene.cg(1, "E", "", 5, Some(SizeU32 { width: 32, height: 32 }));
+        scene.cg(1, "F", "", 6, Some(SizeU32 { width: 32, height: 32 }));
+        scene.cg(1, "H", "", 8, Some(SizeU32 { width: 64, height: 64 }));
+        scene.cg(1, "S", "", 9, None);
+        scene.paint(1, "C", COLOURS[1], SizeU32 { width: 64, height: 64 });
+        scene.call(
+            1,
+            "CGACT",
+            &[("ID", text("C")), ("TRIM", Value::Int(1)), ("SET", Value::Int(15))],
+        );
+        scene.call(
+            1,
+            "CGACT",
+            &[("ID", text("A")), ("ID2", text("B")), ("MERGE", Value::Int(1))],
+        );
+        scene.call(1, "CGACT", &[("ID", text("B")), ("REVERSE", Value::Int(1))]);
+        scene.call(
+            1,
+            "CGACT",
+            &[
+                ("ID", text("A")),
+                ("ID2", text("D")),
+                ("SIZE", Value::Int(1)),
+                ("SX", Value::Int(32)),
+                ("SY", Value::Int(32)),
+            ],
+        );
+        scene.call(
+            1,
+            "CGACT",
+            &[
+                ("ID", text("A")),
+                ("ID2", text("E")),
+                ("RESIZE", Value::Int(1)),
+                ("X", Value::Int(8)),
+                ("Y", Value::Int(8)),
+                ("X2", Value::Int(39)),
+                ("Y2", Value::Int(39)),
+            ],
+        );
+        scene.call(
+            1,
+            "CGACT",
+            &[
+                ("ID", text("A")),
+                ("ID2", text("F")),
+                ("COPY2", Value::Int(1)),
+                ("X", Value::Int(4)),
+                ("Y", Value::Int(4)),
+                ("X2", Value::Int(35)),
+                ("Y2", Value::Int(35)),
+            ],
+        );
+        scene.call(
+            1,
+            "CGACT",
+            &[
+                ("ID", text("A")),
+                ("ID2", text("B")),
+                ("ID3", text("H")),
+                ("TRANSITION", Value::Int(1)),
+                ("SET", Value::Int(100)),
+            ],
+        );
+        scene.call(
+            1,
+            "CGACT",
+            &[("ID", text(":/W0/")), ("ID2", text("S")), ("COPY2", Value::Int(1))],
+        );
+        scene.event(&VmEvent::FrameEnd { frame: 1 });
+    }
+    let sink = gpu.sink_stats();
+    checkpoint(&format!(
+        "sink executed={} flushes={} readbacks={} upload_bytes={} readback_us={}",
+        sink.executed, sink.flushes, sink.readbacks, sink.upload_bytes, sink.readback_us
+    ));
+    gpu.check_sink("parity")?;
+    if sink.executed == 0 {
+        return Err("the sink executed nothing on this device".into());
+    }
+    for (name, label) in [
+        ("C", "RECTPAINT3+TRIM"),
+        ("B", "MERGE+REVERSE"),
+        ("D", "SIZE"),
+        ("E", "RESIZE"),
+        ("F", "COPY2 region"),
+        ("H", "TRANSITION"),
+        ("S", "COPY2 :/W0/"),
+    ] {
+        let (cpu_size, cpu_pixels) = cpu
+            .pixels(name)
+            .ok_or_else(|| format!("CPU twin has no {name} pixels"))?;
+        let (gpu_size, gpu_pixels) = gpu
+            .pixels(name)
+            .ok_or_else(|| format!("GPU sink has no {name} pixels"))?;
+        if cpu_size != gpu_size || cpu_pixels.len() != gpu_pixels.len() {
+            return Err(format!("{label}: size {cpu_size:?} vs {gpu_size:?}"));
+        }
+        let worst = cpu_pixels
+            .iter()
+            .zip(&gpu_pixels)
+            .map(|(a, b)| a.abs_diff(*b))
+            .max()
+            .unwrap_or(0);
+        checkpoint(&format!(
+            "{label} ({}x{}): max channel delta {worst}",
+            cpu_size.width, cpu_size.height
+        ));
+        if worst != 0 {
+            return Err(format!("{label}: GPU pixels differ from the CPU kernel by {worst}"));
+        }
+    }
+    cpu.state.borrow_mut().set_pointer(10, 10);
+    gpu.state.borrow_mut().set_pointer(10, 10);
+    let cpu_colour = cpu.on_mouse("D")?;
+    let gpu_colour = gpu.on_mouse("D")?;
+    checkpoint(&format!("CGINFO ONMOUSE cpu={cpu_colour:?} gpu={gpu_colour:?}"));
+    if cpu_colour != gpu_colour {
+        return Err("CGINFO ONMOUSE read a different pixel through the sink".into());
+    }
+    Ok(())
+}
+
+fn readback_latency(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), String> {
+    for (width, height) in [(1u32, 1u32), (64, 64), (1280, 720), (1920, 1080)] {
+        let mut scene = Scene::gpu(ctx, width.max(64), height.max(64))?;
+        scene.event(&VmEvent::FrameStart { frame: 1 });
+        scene.cg(1, "P", "", 0, Some(SizeU32 { width, height }));
+        let mut samples = Vec::new();
+        let mut bytes = 0usize;
+        let mut size = SizeU32 { width, height };
+        for run in 0..7u64 {
+            scene.paint(
+                1,
+                "P",
+                COLOURS[(run % 4) as usize] + run as i64,
+                SizeU32 { width, height },
+            );
+            let started = Instant::now();
+            let (size_, pixels) = scene.pixels("P").ok_or("readback lost the painted layer")?;
+            samples.push(started.elapsed().as_micros() as u64);
+            bytes = pixels.len();
+            size = size_;
+        }
+        let (p50, _, max) = percentiles_sorted(&samples);
+        scene.check_sink("readback latency")?;
+        checkpoint(&format!(
+            "save read point {}x{} ({bytes} bytes): p50={p50}us max={max}us",
+            size.width, size.height
+        ));
+    }
+    Ok(())
+}
+
+fn read_points_per_tick(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), String> {
+    const LAYERS: u64 = 8;
+    for reads in [0u64, 1, 2, 4, 8] {
+        let mut scene = Scene::gpu(ctx, 1280, 720)?;
+        scene.publish(b"tile", 320, 180);
+        let mut samples = Vec::new();
+        for tick in 0..40u64 {
+            let frame = tick + 2;
+            let sample = scene.tick(frame, |scene| {
+                for index in 0..LAYERS {
+                    let name = format!("L{index}");
+                    if tick == 0 {
+                        scene.cg(frame, &name, "tile", index as i64, None);
+                    }
+                    scene.paint(
+                        frame,
+                        &name,
+                        COLOURS[(tick % 4) as usize] + index as i64,
+                        SizeU32 {
+                            width: 320,
+                            height: 180,
+                        },
+                    );
+                }
+                for index in 0..reads {
+                    if scene.pixels(&format!("L{index}")).is_none() {
+                        return;
+                    }
+                }
+            })?;
+            samples.push(sample);
+        }
+        scene.check_sink("read points per tick")?;
+        let first = samples[0];
+        let last = samples[samples.len() - 1];
+        let readback_bytes = last.readback_bytes.saturating_sub(first.readback_bytes);
+        if reads > 0 && readback_bytes == 0 {
+            return Err(format!("read points={reads}: the reads never reached the GPU readback"));
+        }
+        checkpoint(&format!("read points={reads}: {}", summary(&samples)));
+    }
+    Ok(())
+}
+
+fn scene_matrix(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), String> {
+    for (width, height) in [(1280u32, 720u32), (1920, 1080)] {
+        let full = SizeU32 { width, height };
+        for scene_name in ["dialogue", "menu", "transition", "cg-switch"] {
+            let mut scene = Scene::gpu(ctx, width, height)?;
+            let art: Vec<u8> = (0..width * height * 4).map(|index| (index % 251) as u8).collect();
+            scene.publish(b"full", width, height);
+            scene.publish(b"band", 640, 120);
+            scene.publish(b"tile", 160, 90);
+            scene.publish(b"thumb", 256, 144);
+            let mut samples = Vec::new();
+            let ticks = if scene_name == "transition" { 60 } else { 300 };
+            for tick in 0..ticks {
+                let frame = tick + 2;
+                let sample = scene.tick(frame, |scene| match scene_name {
+                    "dialogue" => {
+                        if tick == 0 {
+                            scene.cg(frame, "PAGE", "full", 0, None);
+                            scene.cg(frame, "TEXT", "band", 1, None);
+                        }
+                        scene.paint(
+                            frame,
+                            "TEXT",
+                            COLOURS[(tick % 4) as usize] + tick as i64 % 100,
+                            SizeU32 {
+                                width: 640,
+                                height: 120,
+                            },
+                        );
+                        if tick % 7 == 0 {
+                            scene.call(
+                                frame,
+                                "CGACT",
+                                &[
+                                    ("ID", text("TEXT")),
+                                    ("ID2", text("PAGE")),
+                                    ("COPY2", Value::Int(1)),
+                                    ("X", Value::Int(32)),
+                                    ("Y", Value::Int(480)),
+                                    ("X2", Value::Int(600)),
+                                    ("Y2", Value::Int(560)),
+                                ],
+                            );
+                        }
+                    }
+                    "menu" => {
+                        if tick == 0 {
+                            for index in 0..20u64 {
+                                scene.cg(frame, &format!("M{index}"), "tile", index as i64, None);
+                            }
+                        }
+                        for index in [tick % 20, (tick + 7) % 20] {
+                            scene.paint(
+                                frame,
+                                &format!("M{index}"),
+                                COLOURS[(tick % 4) as usize] + index as i64,
+                                SizeU32 { width: 160, height: 90 },
+                            );
+                        }
+                    }
+                    "transition" => {
+                        if tick == 0 {
+                            scene.cg(frame, "FROM", "full", 0, None);
+                            scene.cg(frame, "TO", "full", 1, None);
+                            scene.cg(frame, "OUT", "full", 2, None);
+                        }
+                        scene.call(
+                            frame,
+                            "CGACT",
+                            &[
+                                ("ID", text("FROM")),
+                                ("ID2", text("TO")),
+                                ("ID3", text("OUT")),
+                                ("TRANSITION", Value::Int(1)),
+                                ("SET", Value::Int((tick % 256) as i64)),
+                            ],
+                        );
+                    }
+                    _ => {
+                        if tick % 30 == 0 {
+                            let id = layer("CG");
+                            scene.state.borrow_mut().install_captured(&id, full, art.clone());
+                            scene.cg(frame, "THUMB", "thumb", 1, None);
+                        }
+                        scene.call(
+                            frame,
+                            "CGACT",
+                            &[
+                                ("ID", text("CG")),
+                                ("ID2", text("THUMB")),
+                                ("COPY2", Value::Int(1)),
+                                ("X", Value::Int(64)),
+                                ("Y", Value::Int(64)),
+                                ("X2", Value::Int(320)),
+                                ("Y2", Value::Int(208)),
+                            ],
+                        );
+                    }
+                })?;
+                samples.push(sample);
+            }
+            scene.check_sink("scene matrix")?;
+            let first = samples[0];
+            let last = samples[samples.len() - 1];
+            let executed = last.executed.saturating_sub(first.executed);
+            let versions = last.versions.saturating_sub(first.versions);
+            checkpoint(&format!("{scene_name} {width}x{height}: {}", summary(&samples)));
+            if versions == 0 {
+                return Err(format!("{scene_name}: no versions were published"));
+            }
+            if executed == 0 && scene_name != "transition" {
+                return Err(format!(
+                    "{scene_name}: the sink executed nothing; every command fell back to the CPU kernel"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn pool_watermark(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), String> {
+    let mut scene = Scene::gpu(ctx, 1280, 720)?;
+    scene.publish(b"page", 1280, 720);
+    scene.publish(b"big", 1920, 1080);
+    let budget = std::fs::read_to_string("sdmc:/switch/euphoria/gpu-budget")
+        .ok()
+        .and_then(|text| text.trim().parse::<usize>().ok());
+    if let Some(bytes) = budget {
+        scene.renderer.set_gpu_budget(bytes);
+        checkpoint(&format!("budget override {bytes} bytes"));
+    }
+    let mut samples = Vec::new();
+    for index in 0..24u64 {
+        let frame = index + 2;
+        let name = format!("P{index}");
+        let sample = scene.tick(frame, |scene| {
+            scene.cg(frame, &name, "page", index as i64, None);
+            scene.paint(
+                frame,
+                &name,
+                COLOURS[(index % 4) as usize] + index as i64,
+                SizeU32 {
+                    width: 1280,
+                    height: 720,
+                },
+            );
+        })?;
+        samples.push(sample);
+    }
+    let (bytes, cap) = scene.renderer.target_bytes();
+    let surfaces = scene.renderer.surface_stats();
+    let store = scene.state.borrow().surface_stats();
+    checkpoint(&format!(
+        "24 live 720p versions: targets={bytes}/{cap} live_surfaces={} live_bytes={} pooled={} pending={} pinned_bytes={} installed_bytes={} {}",
+        surfaces.live_surfaces,
+        surfaces.live_bytes,
+        surfaces.pooled,
+        surfaces.pending,
+        store.pinned_bytes,
+        store.installed_bytes,
+        summary(&samples)
+    ));
+    let mut released = Vec::new();
+    for index in 0..24u64 {
+        let frame = index + 40;
+        let sample = scene.tick(frame, |scene| {
+            scene.call(frame, "CGEND", &[("ID", text(&format!("P{index}")))]);
+        })?;
+        released.push(sample);
+    }
+    let (bytes, cap) = scene.renderer.target_bytes();
+    let surfaces = scene.renderer.surface_stats();
+    let store = scene.state.borrow().surface_stats();
+    checkpoint(&format!(
+        "after CGEND: targets={bytes}/{cap} live_surfaces={} live_bytes={} pooled={} pending={} pinned_bytes={} installed_bytes={} retired_after_fence={}",
+        surfaces.live_surfaces,
+        surfaces.live_bytes,
+        surfaces.pooled,
+        surfaces.pending,
+        store.pinned_bytes,
+        store.installed_bytes,
+        released[released.len() - 1].retired.saturating_sub(released[0].retired)
+    ));
+    if budget.is_none() {
+        scene.renderer.set_gpu_budget(4 * 1024 * 1024);
+        let before = scene.sink_stats().executed;
+        scene.tick(100, |scene| {
+            scene.cg(100, "BIG", "big", 0, None);
+            scene.paint(
+                100,
+                "BIG",
+                0xff00_ff00,
+                SizeU32 {
+                    width: 1920,
+                    height: 1080,
+                },
+            );
+        })?;
+        let executed = scene.sink_stats().executed.saturating_sub(before);
+        let (size, pixels) = scene.pixels("BIG").ok_or("budget fallback lost the layer")?;
+        let centre = (((size.height / 2) * size.width + size.width / 2) * 4) as usize;
+        let green = pixels.get(centre..centre + 4) == Some(&[0, 255, 0, 255][..]);
+        let (_, cap) = scene.renderer.target_bytes();
+        checkpoint(&format!(
+            "4 MiB budget (cap {cap}): sink executed delta={executed} cpu_fallback_centre_green={green}"
+        ));
+        if !green || executed != 0 {
+            return Err("the budget fallback did not route the paint through the CPU kernel".into());
+        }
+        scene.renderer.set_gpu_budget(0);
+    }
+    Ok(())
+}
+
+pub fn verify_surface_model(ctx: &GpuContext, mut checkpoint: impl FnMut(&str)) -> Result<(), String> {
+    let steps: [(&str, Step); 5] = [
+        ("parity", parity),
+        ("readback latency", readback_latency),
+        ("read points per tick", read_points_per_tick),
+        ("300-tick scene matrix", scene_matrix),
+        ("pool watermark", pool_watermark),
+    ];
+    for (name, step) in steps {
+        checkpoint(&format!("surface check: {name}"));
+        let mut lines = 0usize;
+        step(ctx, &mut |line| {
+            lines += 1;
+            checkpoint(&format!("  {line}"));
+        })
+        .map_err(|error| format!("{name}: {error}"))?;
+        if lines == 0 {
+            checkpoint("  (no lines)");
+        }
+    }
+    checkpoint("PASS surface model");
+    Ok(())
+}

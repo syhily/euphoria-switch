@@ -105,12 +105,11 @@ available as opt-in `RenderTuning` fields: `raster_simple_layers` draws Normal-b
 a mask transition through hardware blending (the fast path covers every such layer, including those with pixel
 alpha: without pixel alpha the constant-colour blend reproduces the CPU alpha formula; with pixel alpha the
 hardware blend rounds differently, and the `raster_simple` tests measure at most 2 RGB steps over four stacked
-layers and 1 alpha step on pixels an alpha-aware layer leaves uncovered; frames that read the screen fall back
-to the exact path),
+layers and 1 alpha step on pixels an alpha-aware layer leaves uncovered),
 `exact_carry_relaxed` runs the per-pixel exact kernel instead of
 the carry scan for unmasked draws, `screen_prefix_reuse` keeps the persistent screen target and, when the frame's
 draw list starts with the whole previous draw list, redraws only the appended layers (`Load` instead of `Clear`;
-any other change, and frames that read the screen, redraw the whole screen). Text always renders through the GPU
+any other change redraws the whole screen). Text always renders through the GPU
 glyph atlas (`text_gpu.rs`: glyphs are drawn as hardware-blended quads into a per-layer target; empty glyphs and
 glyphs crossing the layer edge are skipped like the CPU painter, and glyphs over translucent destination pixels
 differ from the CPU `over` by a few RGB steps); only screen snapshot content still composes text on the CPU.
@@ -198,15 +197,29 @@ dynamically (`static=deko3d`, `dylib=nx`).
 The GPU screen target is presented onto the default `nwindow` swapchain (`Rgba8Unorm`, FIFO, up to 3 backbuffers)
 through `WindowPresenter::present_with_overlay`, scaling the game viewport into the letterbox rect.
 
-An optional built-in self-check verifies `WgpuRenderer` through the HAL on device: create an empty
-`sdmc:/switch/euphoria/gpu-check` file before launching. The six reference scenes (`copy`, `lookup`, `mask`,
-`mask-carry`, `alpha-carry`, `screen`) run through `WgpuRenderer` with the Switch tuning and their screen target
-readbacks are compared with the CPU reference: masked draws and non-Normal blend modes must match byte-for-byte,
-the other vectors may differ by at most two rounding steps per channel (the alpha channel under alpha-aware layers
-is skipped). Check `sdmc:/switch/euphoria/gpu-scene.log` for `PASS wgpu scene vectors`, the per-vector
-`max channel delta` lines, `engine ready: wgpu exact` and `first game frame submitted`, then remove `gpu-check`.
-On failure the log records `FAIL ...` (or the last vector reached) and deko3d debug messages; collect it with
-`sdmc:/switch/euphoria/error.txt`.
+Two optional built-in self-checks run through the HAL on device; each is triggered by an empty file on the SD
+card and logs to `sdmc:/switch/euphoria/gpu-scene.log` (collect it with `sdmc:/switch/euphoria/error.txt`),
+then remove the file.
+
+- `gpu-check`: `WgpuRenderer` present path. The six reference scenes (`copy`, `lookup`, `mask`, `mask-carry`,
+  `alpha-carry`, `screen`) run with the Switch tuning and their screen target readbacks are compared with the
+  CPU reference: masked draws and non-Normal blend modes must match byte-for-byte, the other vectors may differ
+  by at most two rounding steps per channel (the alpha channel under alpha-aware layers is skipped). Look for
+  `PASS wgpu scene vectors` and the per-vector `max channel delta` lines.
+- `surface-check`: the command-time surface model through `WgpuSurfaceSink`
+  (`switch/src/scene/surface.rs`, the same code runs on desktop through `switch/tests/surface_check.rs`). The
+  log carries the route C measurements from [GPU-SURFACE-MODEL.md](GPU-SURFACE-MODEL.md) §10:
+  `parity` runs `RECTPAINT3+TRIM`, `MERGE+REVERSE`, `SIZE`, `RESIZE`, a region `COPY2`, `TRANSITION` and
+  `COPY2 :/W0/` on a GPU state and a CPU twin and requires `max channel delta 0` for every op plus an equal
+  `CGINFO[ONMOUSE]` value through the sink read point; `save read point WxH` gives the flush + fence +
+  `MAP_READ` latency per size (1×1, 64×64, 720p, 1080p); `read points=N` gives tick p50/p95/p99 with 0–8
+  read points per tick; the 300-tick scene matrix (`dialogue`, `menu`, `transition`, `cg-switch` at 720p and
+  1080p) reports versions, COW bytes, flushes, sink executions, upload bytes, readback bytes, retirements and
+  draw calls per scene; `pool watermark` reports live target/surface bytes against the Horizon budgets before
+  and after `CGEND`, then forces a 4 MiB target budget to prove the sink falls back to the CPU kernel with
+  intact pixels. Put a byte count in `sdmc:/switch/euphoria/gpu-budget` to pin the total target budget for the
+  watermark step (the report's 32/64/128 MiB pool experiments). `PASS surface model` ends a clean run; `FAIL`
+  names the failing step.
 
 The deko3d HAL orders compute with `DkBarrier_Primitives` after every dispatch and at compute pass boundaries
 (`DkBarrier_Full` stays at compute pass entry and before CPU-visible copies), recycles retired command buffers with
