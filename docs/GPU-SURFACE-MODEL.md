@@ -578,8 +578,9 @@ SurfaceStore is the only pixel source of truth.
   on-device experiment matrix is the built-in `surface-check` self-check (`switch/src/scene/surface.rs`,
   documented in [BUILD.md](BUILD.md#gpu-rendering-and-presentation)): §10's readback latency
   (1×1/64×64/720p/1080p), the 0/1/2/4/8 read-point tick distribution, the 300-tick scene matrix at 720p and
-  1080p with versions/COW/flush/upload/readback/retirement metrics, the pool watermark against the Horizon
-  budgets (with an optional `gpu-budget` override for the 32/64/128 MiB experiments), a forced 4 MiB
+  1080p with versions/COW/flush/encoder and read-point submit/upload/readback/retirement metrics, the pool
+  watermark against the Horizon budgets (with an optional `gpu-budget` override for the 32/64/128 MiB
+  experiments; the sink's command-time textures count against the same surface budget), a forced 4 MiB
   budget proving the CPU fallback, and a `CGACT[TEXT]` parity step that shares the host font composer
   between the sink and the CPU rasterizer. Device loss recovery (§7) stays a manual experiment. The same code runs
   on desktop through `switch/tests/surface_check.rs` (`--ignored --release`, Metal numbers only); it

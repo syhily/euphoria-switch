@@ -106,5 +106,6 @@ pub struct WgpuRenderer {
     screen_content: Option<frame::ScreenContent>,
     surface_sink: Option<Rc<RefCell<surface_sink::SinkShared>>>,
     surface_state: Option<Rc<RefCell<yu_gfx::GfxState>>>,
+    surface_budget: Option<usize>,
     last_surface: Option<(yu_gfx::SurfaceStats, SurfaceSinkStats)>,
 }

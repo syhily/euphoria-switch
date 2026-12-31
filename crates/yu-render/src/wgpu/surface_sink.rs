@@ -46,6 +46,10 @@ pub struct SurfaceSinkStats {
 
     pub flushes: u64,
 
+    pub submits: u64,
+
+    pub readpoint_submits: u64,
+
     pub readbacks: u64,
 
     pub readback_failures: u64,
@@ -63,6 +67,8 @@ pub struct SurfaceSinkStats {
     pub readback_p99_us: u64,
 
     pub retired: u64,
+
+    pub resident_bytes: usize,
 }
 
 struct VertexSlot {
@@ -164,6 +170,7 @@ impl SinkShared {
         };
         self.ctx.queue.submit(Some(encoder.finish()));
         self.surfaces.after_submit(&self.ctx.queue);
+        self.stats.submits = self.stats.submits.saturating_add(1);
         true
     }
 
@@ -1069,7 +1076,9 @@ impl SinkShared {
 
     fn read_back(&mut self, texture: &TexRef) -> Option<Rc<Texture>> {
         let started = std::time::Instant::now();
-        self.submit();
+        if self.submit() {
+            self.stats.readpoint_submits = self.stats.readpoint_submits.saturating_add(1);
+        }
         let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("yu-backend-wgpu surface sink readback"),
         });
@@ -1117,9 +1126,29 @@ impl SinkShared {
     }
 
     pub fn stats(shared: &RefCell<Self>) -> SurfaceSinkStats {
-        let mut stats = shared.borrow().stats;
-        stats.retired = shared.borrow().surfaces.stats().retirement_completed;
+        let shared = shared.borrow();
+        let mut stats = shared.stats;
+        stats.retired = shared.surfaces.stats().retirement_completed;
+        stats.resident_bytes = shared.surfaces.resident_bytes();
         stats
+    }
+
+    pub(crate) fn reset(&mut self) {
+        self.submit();
+        self.gpu.clear_transient(&mut self.pipelines);
+        self.targets.clear_snapshots(&mut self.pipelines);
+        self.targets.clear_offscreen(&mut self.pipelines);
+        self.surfaces.reset();
+        self.readback = ReadbackCache::new();
+        self.vertices = None;
+        self.encoder = None;
+        self.inputs.clear();
+        self.produced.clear();
+        self.pending = None;
+    }
+
+    pub(crate) fn set_surface_budget(&mut self, bytes: Option<usize>) {
+        self.surfaces.set_budget(bytes);
     }
 }
 

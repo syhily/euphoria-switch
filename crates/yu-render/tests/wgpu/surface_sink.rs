@@ -18,6 +18,7 @@ use yu_model::value::Value;
 use yu_render::core::TextureStore;
 use yu_vfs::MemSource;
 
+use crate::support::try_test_renderer;
 use crate::support::try_test_renderer_with;
 
 const SET: i64 = 0xff00_00ff;
@@ -39,7 +40,7 @@ fn table() -> ParamTable {
         YscmTable::from_format(yu_format::script::yscm::CommandTable {
             version: 474,
             commands: vec![
-                command("CG", &["ID", "FILE", "Z"]),
+                command("CG", &["ID", "FILE", "Z", "SX", "SY", "E"]),
                 command(
                     "CGACT",
                     &[
@@ -991,4 +992,138 @@ fn gpu_sink_rotation_matches_the_cpu_kernel() {
     for degrees in [0, 90, 180, 270, 45, 30, 200, 1] {
         geometry_parity(&mut renderer, |state| rotation(state, degrees));
     }
+}
+
+fn arg(cmd: &str, name: &str, value: Value) -> ArgValue {
+    ArgValue::new(
+        table()
+            .params(cmd)
+            .unwrap()
+            .iter()
+            .position(|p| p.name == name)
+            .unwrap() as u8,
+        value,
+    )
+}
+
+fn call(frame: u64, name: &str, args: Vec<ArgValue>) -> VmEvent {
+    VmEvent::DomainCall {
+        frame,
+        domain: Domain::Graphics,
+        name: name.into(),
+        args,
+        script: None,
+        pc: None,
+    }
+}
+
+fn hd_scene(layers: usize) -> Rc<std::cell::RefCell<GfxState>> {
+    let mut state = GfxState::new(table(), GfxConfig::new(Viewport::new(1280, 720)));
+    for index in 0..layers {
+        state.on_event(&call(
+            1,
+            "CG",
+            vec![
+                arg("CG", "ID", Value::Str(format!("L{index}").into_bytes())),
+                arg("CG", "FILE", Value::Str(Vec::new())),
+                arg("CG", "Z", Value::Int(index as i64)),
+                arg("CG", "SX", Value::Int(1280)),
+                arg("CG", "SY", Value::Int(720)),
+                arg("CG", "E", Value::Int(1)),
+            ],
+        ));
+    }
+    Rc::new(std::cell::RefCell::new(state))
+}
+
+fn hd_paint(state: &Rc<std::cell::RefCell<GfxState>>, index: usize) {
+    let mut gfx = state.borrow_mut();
+    let id = || arg("CGACT", "ID", Value::Str(format!("L{index}").into_bytes()));
+    for (set, inset) in [(0xff00_0000 | index as i64, 0), (0xff00_ff00, 10 + index as i64 * 10)] {
+        gfx.on_event(&call(
+            1,
+            "CGACT",
+            vec![
+                id(),
+                arg("CGACT", "RECTPAINT3", Value::Int(1)),
+                arg("CGACT", "SET", Value::Int(set)),
+                arg("CGACT", "X", Value::Int(inset)),
+                arg("CGACT", "Y", Value::Int(inset)),
+                arg("CGACT", "X2", Value::Int(1279 - inset)),
+                arg("CGACT", "Y2", Value::Int(719 - inset)),
+            ],
+        ));
+    }
+}
+
+#[test]
+fn sink_resident_bytes_stay_under_the_surface_budget() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    let layers = 24usize;
+    let one = 1280 * 720 * 4;
+    renderer.set_surface_budget(Some(one * 4));
+    let cpu = hd_scene(layers);
+    let gpu = hd_scene(layers);
+    assert!(
+        yu_render::driver::FrameRenderer::install_surface_sink(&mut renderer, &gpu),
+        "the wgpu renderer installs its command sink"
+    );
+    for index in 0..layers {
+        hd_paint(&cpu, index);
+        hd_paint(&gpu, index);
+    }
+    let stats = renderer.surface_sink_stats().unwrap();
+    assert_eq!(
+        stats.executed, 4,
+        "four 720p versions fit the budget and the rest keep the cpu kernel"
+    );
+    assert!(
+        stats.resident_bytes <= one * 4,
+        "{} resident bytes",
+        stats.resident_bytes
+    );
+    assert_eq!(stats.readback_failures, 0);
+    for index in 0..layers {
+        let path = normalize(format!("L{index}").as_bytes(), None, false).path;
+        let cpu_pixels = cpu.borrow().layer_surface(&path).unwrap().to_texture().rgba;
+        let gpu_pixels = gpu.borrow().layer_surface(&path).unwrap().to_texture().rgba;
+        assert_eq!(cpu_pixels, gpu_pixels, "L{index}");
+    }
+}
+
+#[test]
+fn renderer_reset_releases_the_sink_command_textures() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    let (gpu_state, _assets, keep) = scene();
+    assert!(
+        yu_render::driver::FrameRenderer::install_surface_sink(&mut renderer, &gpu_state),
+        "the wgpu renderer installs its command sink"
+    );
+    paint(&gpu_state);
+    let stats = renderer.surface_sink_stats().unwrap();
+    assert_eq!(stats.executed, 1);
+    assert!(
+        stats.resident_bytes > 0,
+        "the painted version holds a command-time texture"
+    );
+    yu_render::driver::FrameRenderer::reset(&mut renderer);
+    assert_eq!(
+        renderer.surface_sink_stats().unwrap().resident_bytes,
+        0,
+        "reset releases the sink's command-time textures"
+    );
+    let (fresh_state, _fresh_assets, fresh_keep) = scene();
+    assert!(
+        yu_render::driver::FrameRenderer::install_surface_sink(&mut renderer, &fresh_state),
+        "the sink reinstalls after a reset"
+    );
+    paint(&fresh_state);
+    let stats = renderer.surface_sink_stats().unwrap();
+    assert_eq!(stats.executed, 1, "the reinstalled sink executes again");
+    assert!(stats.resident_bytes > 0);
+    drop((keep, fresh_keep, gpu_state, fresh_state));
 }

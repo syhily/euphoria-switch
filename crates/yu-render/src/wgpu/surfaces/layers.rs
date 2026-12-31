@@ -25,6 +25,7 @@ pub struct LayerSurfaces {
     pub(super) frame: u64,
     pub(super) next_revision: u64,
     pub(super) pooled_bytes: usize,
+    pub(super) budget: Option<usize>,
     pub(super) stats: SurfaceStats,
 }
 impl Default for LayerSurfaces {
@@ -46,30 +47,14 @@ impl LayerSurfaces {
             frame: 0,
             next_revision: 1,
             pooled_bytes: 0,
+            budget: None,
             stats: SurfaceStats::default(),
         }
     }
     pub fn begin_frame(&mut self, frame: u64) {
         self.frame = frame;
         self.stats = SurfaceStats::default();
-        let completed = self.completed.load(Ordering::Acquire);
-        let limit = self.pending.len();
-        for _ in 0..limit {
-            let Some((serial, tex)) = self.pending.front() else {
-                break;
-            };
-            if *serial > completed {
-                break;
-            }
-            let serial = *serial;
-            if Rc::strong_count(tex) != 1 {
-                self.pending.rotate_left(1);
-                continue;
-            }
-            let (_, tex) = self.pending.pop_front().expect("front checked above");
-            self.pending_bytes -= tex.bytes();
-            self.recycle(serial, tex);
-        }
+        self.recycle_completed();
         self.stats.live_surfaces = self.live_textures();
     }
     pub fn stats(&self) -> SurfaceStats {
@@ -92,12 +77,7 @@ impl LayerSurfaces {
     pub(super) fn live_textures(&self) -> usize {
         self.layers.values().filter(|state| state.content.is_some()).count()
     }
-    pub(crate) fn live_bytes(&self) -> usize {
-        self.layers
-            .values()
-            .map(|state| state.content.as_ref().map_or(0, |c| c.tex.bytes()))
-            .sum()
-    }
+
     pub(crate) fn bump_hash(&mut self) -> u64 {
         self.next_hash()
     }

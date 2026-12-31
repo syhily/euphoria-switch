@@ -316,14 +316,23 @@ version 1):
   Transform mode 3. `WgpuRenderer` drains the sink's
   produced textures at frame start and registers them with `TextureCache::insert_frozen_gpu`, so
   `prepare_frozen` reuses the GPU texture (`cached_frozen`) instead of
-  reading back and uploading. `WgpuRenderer::surface_sink_stats()` reports `executed`, `flushes`, `readbacks`,
-  `upload_bytes`, `readback_bytes`, `readback_us`, the p50/p95/p99 of the last 256 readbacks and `retired`
-  (textures recycled after their fence); `yu-render/tests/wgpu/surface_sink.rs` pins GPU/CPU pixel and
-  `alpha_aware` parity for every executed op, zero-upload adoption and the phase accounting.
+  reading back and uploading. `WgpuRenderer::surface_sink_stats()` reports `executed`, `flushes` (frame-end
+  flushes that submitted), `submits` (every encoder submit), `readpoint_submits` (the ones a read point
+  forced), `readbacks`, `upload_bytes`, `readback_bytes`, `readback_us`, the p50/p95/p99 of the last 256
+  readbacks, `retired` (textures recycled after their fence) and `resident_bytes` (live plus pooled
+  command-time textures); `yu-render/tests/wgpu/surface_sink.rs` pins GPU/CPU pixel and `alpha_aware`
+  parity for every executed op, zero-upload adoption, the phase accounting and the budget watermark.
   `RenderPhases.surface` (`SurfacePhases`) carries the per-frame deltas `command_apply_us`,
-  `versions_created`, `cow_bytes`, `flush_count`, `executed`, `readback_bytes`, `readback_us`, the readback
-  percentiles and `retired_after_fence`; the renderer reads them from the store and sink it was installed
-  with. `GfxState::surface_table()` lists every slot (layer, epoch, authority, current version) for probes;
+  `versions_created`, `cow_bytes`, `flush_count`, `encoder_submits`, `readpoint_submits`, `executed`,
+  `readback_bytes`, `readback_us`, the readback percentiles, `retired_after_fence` and the `resident_bytes`
+  gauge; the renderer reads them from the store and sink it was installed with. The sink's command-time
+  textures count against the `LayerSurfaces` budget (`live + checked-out + pending`, de-duplicated): an
+  `acquire` over the budget first drops the pool and recycles fence-complete textures, then refuses and the
+  op falls back to the CPU kernel; `WgpuRenderer::set_surface_budget` pins that budget per renderer without
+  touching the global `set_gpu_budget` override. `WgpuRenderer::reset` resets the sink with the renderer
+  (submits the pending encoder, releases its pools, uploads and readback caches); `Engine::restart` resets
+  before it reinstalls a fresh sink. `GfxState::surface_table()` lists every slot (layer, epoch, authority,
+  current version) for probes;
   `yu-devtools`' `wgpu_probe` prints the surface phases and the version table beside the pass counts.
 - `yu_host::create_engine(data_root, save_root)` and
   `yu_host::create_engine_configured(data_root, save_root, local_time, &EngineFactoryConfig)` build a

@@ -127,6 +127,7 @@ impl WgpuRenderer {
     pub fn install_surface_sink(&mut self, state: &Rc<RefCell<yu_gfx::GfxState>>) -> Result<(), Diag> {
         let sink =
             surface_sink::WgpuSurfaceSink::new(self.gpu.ctx.clone(), self.text_shared(), self.text_gpu_shared())?;
+        sink.shared().borrow_mut().set_surface_budget(self.surface_budget);
         self.surface_sink = Some(sink.shared());
         self.surface_state = Some(Rc::clone(state));
         self.last_surface = None;
@@ -136,6 +137,14 @@ impl WgpuRenderer {
 
     pub fn surface_sink_stats(&self) -> Option<SurfaceSinkStats> {
         self.surface_sink.as_ref().map(|shared| SinkShared::stats(shared))
+    }
+
+    pub fn set_surface_budget(&mut self, bytes: Option<usize>) {
+        self.surface_budget = bytes;
+        self.gpu.surfaces.set_budget(bytes);
+        if let Some(shared) = &self.surface_sink {
+            shared.borrow_mut().set_surface_budget(bytes);
+        }
     }
 
     pub(crate) fn record_surface_phases(&mut self, phases: &mut crate::core::RenderPhases) {
@@ -156,6 +165,8 @@ impl WgpuRenderer {
             versions_created: store.versions_created.saturating_sub(store_before.versions_created),
             cow_bytes: store.cow_bytes.saturating_sub(store_before.cow_bytes),
             flush_count: store.flushes.saturating_sub(store_before.flushes),
+            encoder_submits: sink.submits.saturating_sub(sink_before.submits),
+            readpoint_submits: sink.readpoint_submits.saturating_sub(sink_before.readpoint_submits),
             executed: sink.executed.saturating_sub(sink_before.executed),
             readback_bytes: sink.readback_bytes.saturating_sub(sink_before.readback_bytes),
             readback_us: sink.readback_us.saturating_sub(sink_before.readback_us),
@@ -163,6 +174,7 @@ impl WgpuRenderer {
             readback_p95_us: sink.readback_p95_us,
             readback_p99_us: sink.readback_p99_us,
             retired_after_fence: sink.retired.saturating_sub(sink_before.retired),
+            resident_bytes: sink.resident_bytes,
         };
         self.last_surface = Some((store, sink));
     }

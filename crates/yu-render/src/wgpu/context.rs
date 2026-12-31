@@ -88,6 +88,7 @@ impl WgpuRenderer {
             screen_content: None,
             surface_sink: None,
             surface_state: None,
+            surface_budget: None,
             last_surface: None,
         })
     }
@@ -143,6 +144,9 @@ impl WgpuRenderer {
     }
 
     pub fn reset(&mut self) {
+        if let Some(shared) = &self.surface_sink {
+            shared.borrow_mut().reset();
+        }
         self.backbuffer = None;
         self.backbuffer_gpu = None;
         self.screen_content = None;

@@ -117,18 +117,21 @@ fn main() {
     }
     if let Some(surface) = engine.wgpu_renderer().map(|renderer| renderer.render_phases().surface) {
         println!(
-            "surface: apply_us={} versions={} cow_bytes={} flushes={} executed={} readback_bytes={} readback_us={} p50={} p95={} p99={} retired={}",
+            "surface: apply_us={} versions={} cow_bytes={} flushes={} encoder_submits={} readpoint_submits={} executed={} readback_bytes={} readback_us={} p50={} p95={} p99={} retired={} resident_bytes={}",
             surface.command_apply_us,
             surface.versions_created,
             surface.cow_bytes,
             surface.flush_count,
+            surface.encoder_submits,
+            surface.readpoint_submits,
             surface.executed,
             surface.readback_bytes,
             surface.readback_us,
             surface.readback_p50_us,
             surface.readback_p95_us,
             surface.readback_p99_us,
-            surface.retired_after_fence
+            surface.retired_after_fence,
+            surface.resident_bytes
         );
     }
     if let Some(state) = engine.gfx_state() {

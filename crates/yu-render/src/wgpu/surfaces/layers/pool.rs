@@ -40,13 +40,17 @@ impl LayerSurfaces {
             self.checked_out.push(Rc::clone(&tex));
             return Ok(tex);
         }
-        let total = crate::wgpu::textures::total_budget(crate::wgpu::surfaces::MAX_SURFACE_TOTAL_BYTES);
+        let total = self.budget();
         if self.live_bytes() + bytes > total {
-            self.drop_pool();
+            self.reclaim();
             if self.live_bytes() + bytes > total {
                 return Err(detail_diag(
                     "gpu.surface.budget",
-                    format!("{width}x{height} (resident {}MB)", self.live_bytes() / (1024 * 1024)),
+                    format!(
+                        "{width}x{height} (resident {}MB of {}MB)",
+                        self.live_bytes() / (1024 * 1024),
+                        total / (1024 * 1024)
+                    ),
                 ));
             }
         }
@@ -137,6 +141,55 @@ impl LayerSurfaces {
     pub(crate) fn drop_pool(&mut self) {
         self.pool.clear();
         self.pooled_bytes = 0;
+    }
+    pub(crate) fn reclaim(&mut self) {
+        self.drop_pool();
+        self.recycle_completed();
+    }
+    pub(crate) fn recycle_completed(&mut self) {
+        let completed = self.completed.load(Ordering::Acquire);
+        let limit = self.pending.len();
+        for _ in 0..limit {
+            let Some((serial, tex)) = self.pending.front() else {
+                break;
+            };
+            if *serial > completed {
+                break;
+            }
+            let serial = *serial;
+            if Rc::strong_count(tex) != 1 {
+                self.pending.rotate_left(1);
+                continue;
+            }
+            let (_, tex) = self.pending.pop_front().expect("front checked above");
+            self.pending_bytes -= tex.bytes();
+            self.recycle(serial, tex);
+        }
+    }
+    pub(crate) fn live_bytes(&self) -> usize {
+        let mut seen = Vec::with_capacity(self.checked_out.len() + self.pending.len() + self.layers.len());
+        for tex in self
+            .layers
+            .values()
+            .filter_map(|state| state.content.as_ref().map(|content| &content.tex))
+            .chain(self.checked_out.iter())
+            .chain(self.pending.iter().map(|(_, tex)| tex))
+        {
+            seen.push((tex.id, tex.bytes()));
+        }
+        seen.sort_unstable_by_key(|(id, _)| *id);
+        seen.dedup_by_key(|(id, _)| *id);
+        seen.into_iter().map(|(_, bytes)| bytes).sum()
+    }
+    pub(crate) fn resident_bytes(&self) -> usize {
+        self.live_bytes() + self.pooled_bytes
+    }
+    pub(crate) fn set_budget(&mut self, bytes: Option<usize>) {
+        self.budget = bytes;
+    }
+    fn budget(&self) -> usize {
+        self.budget
+            .unwrap_or_else(|| crate::wgpu::textures::total_budget(crate::wgpu::surfaces::MAX_SURFACE_TOTAL_BYTES))
     }
     pub fn reset(&mut self) -> usize {
         let removed = self.layers.len();

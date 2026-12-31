@@ -118,6 +118,10 @@ pub struct SurfacePhases {
 
     pub flush_count: u64,
 
+    pub encoder_submits: u64,
+
+    pub readpoint_submits: u64,
+
     pub executed: u64,
 
     pub readback_bytes: u64,
@@ -131,6 +135,8 @@ pub struct SurfacePhases {
     pub readback_p99_us: u64,
 
     pub retired_after_fence: u64,
+
+    pub resident_bytes: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

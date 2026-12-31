@@ -151,10 +151,13 @@ struct Sample {
     cow_bytes: u64,
     flushes: u64,
     executed: u64,
+    submits: u64,
+    readpoint_submits: u64,
     upload_bytes: u64,
     readback_bytes: u64,
     readback_us: u64,
     retired: u64,
+    resident_bytes: usize,
     draw_calls: u64,
     skipped: usize,
 }
@@ -336,10 +339,13 @@ impl Scene {
             cow_bytes: store.cow_bytes,
             flushes: store.flushes,
             executed: sink.executed,
+            submits: sink.submits,
+            readpoint_submits: sink.readpoint_submits,
             upload_bytes: phases.transfer.upload_bytes + sink.upload_bytes,
             readback_bytes: sink.readback_bytes,
             readback_us: sink.readback_us,
             retired: phases.surface.retired_after_fence,
+            resident_bytes: sink.resident_bytes,
             draw_calls: phases.draw_calls,
             skipped: 0,
             tick_us: 0,
@@ -383,16 +389,19 @@ fn summary(samples: &[Sample]) -> String {
     let (tick_p50, tick_p95, tick_p99) = percentiles(&tick_us);
     let (apply_p50, apply_p95, _) = percentiles(&apply_us);
     format!(
-        "ticks={} tick_us p50/p95/p99={tick_p50}/{tick_p95}/{tick_p99} command_apply_us p50/p95={apply_p50}/{apply_p95} versions={} cow_bytes={} flushes={} sink_executed={} upload_bytes={} readback_bytes={} readback_us={} retired_after_fence={} draw_calls={} skipped={}",
+        "ticks={} tick_us p50/p95/p99={tick_p50}/{tick_p95}/{tick_p99} command_apply_us p50/p95={apply_p50}/{apply_p95} versions={} cow_bytes={} flushes={} encoder_submits={} readpoint_submits={} sink_executed={} upload_bytes={} readback_bytes={} readback_us={} retired_after_fence={} resident_bytes={} draw_calls={} skipped={}",
         samples.len(),
         last.versions.saturating_sub(first.versions),
         last.cow_bytes.saturating_sub(first.cow_bytes),
         last.flushes.saturating_sub(first.flushes),
+        last.submits.saturating_sub(first.submits),
+        last.readpoint_submits.saturating_sub(first.readpoint_submits),
         last.executed.saturating_sub(first.executed),
         last.upload_bytes.saturating_sub(first.upload_bytes),
         last.readback_bytes.saturating_sub(first.readback_bytes),
         last.readback_us.saturating_sub(first.readback_us),
         last.retired.saturating_sub(first.retired),
+        last.resident_bytes,
         last.draw_calls.saturating_sub(first.draw_calls),
         samples.iter().map(|sample| sample.skipped).sum::<usize>(),
     )
@@ -657,6 +666,13 @@ fn read_points_per_tick(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<
         let readback_bytes = last.readback_bytes.saturating_sub(first.readback_bytes);
         if reads > 0 && readback_bytes == 0 {
             return Err(format!("read points={reads}: the reads never reached the GPU readback"));
+        }
+        let readpoint_submits = last.readpoint_submits.saturating_sub(first.readpoint_submits);
+        if reads > 0 && readpoint_submits < samples.len() as u64 - 1 {
+            return Err(format!(
+                "read points={reads}: {readpoint_submits} read-point submits for {} reading ticks",
+                samples.len() - 1
+            ));
         }
         checkpoint(&format!("read points={reads}: {}", summary(&samples)));
     }

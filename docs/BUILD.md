@@ -215,10 +215,13 @@ then remove the file.
   through one composer shared by the sink and the CPU rasterizer and requires exactly one sink execution plus
   `max channel delta 0`; `save read point WxH` gives the flush + fence +
   `MAP_READ` latency per size (1×1, 64×64, 720p, 1080p); `read points=N` gives tick p50/p95/p99 with 0–8
-  read points per tick; the 300-tick scene matrix (`dialogue`, `menu`, `transition`, `cg-switch` at 720p and
-  1080p) reports versions, COW bytes, flushes, sink executions, upload bytes, readback bytes, retirements and
-  draw calls per scene; `pool watermark` reports live target/surface bytes against the Horizon budgets before
-  and after `CGEND`, then forces a 4 MiB target budget to prove the sink falls back to the CPU kernel with
+  read points per tick (the summary splits frame-end flushes from `encoder_submits` and
+  `readpoint_submits`; a tick that reads must force at least one read-point submit); the 300-tick
+  scene matrix (`dialogue`, `menu`, `transition`, `cg-switch` at 720p and 1080p) reports versions, COW bytes,
+  flushes, encoder and read-point submits, sink executions, resident sink bytes, upload bytes, readback
+  bytes, retirements and draw calls per scene; `pool watermark` reports live target/surface bytes against the
+  Horizon budgets before and after `CGEND`, then forces a 4 MiB target budget to prove the sink falls back
+  to the CPU kernel with
   intact pixels. Put a byte count in `sdmc:/switch/euphoria/gpu-budget` to pin the total target budget for the
   watermark step (the report's 32/64/128 MiB pool experiments). `PASS surface model` ends a clean run; `FAIL`
   names the failing step.

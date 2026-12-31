@@ -228,12 +228,13 @@ impl Engine {
         self.renderer.set_text_tunnel(tunnel);
         self.vm = Some(vm);
         connect_command_text(&mut state.borrow_mut(), self.text_composer.clone());
-        if self.renderer.install_surface_sink(&state) {
-            log::info!(target: "yu-render", "[surface-sink] gpu command sink reinstalled after restart");
-        }
         self.renderer
             .textures_mut()
             .set_resident_assets(state.borrow().resident_assets());
+        self.renderer.reset();
+        if self.renderer.install_surface_sink(&state) {
+            log::info!(target: "yu-render", "[surface-sink] gpu command sink reinstalled after restart");
+        }
         self.state = Some(state);
         self.sound = sound;
         self.movie_audio_file = None;
@@ -250,7 +251,6 @@ impl Engine {
             audio.attach(Arc::clone(sound));
         }
         self.viewport = viewport;
-        self.renderer.reset();
 
         self.clock = RealtimeClock::new(Instant::now());
         Ok(())
