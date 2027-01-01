@@ -676,14 +676,19 @@ SurfaceStore is the only pixel source of truth.
   surfaces 96, sink inputs 32, text layers 32, glyph atlas 32, idle textures 8) is derived from the real game
   through the Switch mock on the host — each line is 1.4–3.5× the measured peak (settings page: sink 68.5 MiB,
   renderer surfaces 21.1, targets 18.1) and the whole title → settings → dialogue flow runs under it without a
-  `gpu.surface.budget` refusal — and stays provisional until the console's `memblock probe` curve confirms it.
-  The same attribution found the largest unaccounted holder: the sink's resample table (16 bytes per destination
-  pixel, 14.75 MiB at 1280×720) was rebuilt and uploaded on every `SIZE`/`SCALE` and each one owned a 16 MiB
-  buffer-pool slab; the table is now cached by geometry (two entries, under the sink input budget) and a
-  dedicated pool slab (one chunk, at least half the idle budget) is destroyed as soon as its chunk returns, which
-  took the settings-page HAL peak from 258 MiB to 158 MiB. Computing the table in the resample shader (the
-  nearest and linear mappings are fixed-point functions of the destination pixel and the source rectangle) is
-  the follow-up that removes the remaining 16–32 MiB and the per-miss upload. The `memblock probe` self-check
+  `gpu.surface.budget` refusal. `macos-soak --horizon-budgets` then ran every soak scenario on Metal under the
+  same table: no refusal, sink peak 74.7 MiB against the 96 MiB line, zero script errors, so the console's
+  `memblock probe` curve only confirms the numbers.
+  The same attribution found the largest unaccounted holder: the sink's resample table (16 bytes per
+  destination pixel, 14.75 MiB at 1280×720) was rebuilt and uploaded on every `SIZE`/`SCALE` and each one
+  owned a 16 MiB buffer-pool slab. The mapping is separable, so the table is now per axis (`(w + h) × 8`
+  bytes, 16 KiB at 720p, built from the same CPU `axis` kernel so the GPU result stays bit-identical), and a
+  dedicated pool slab (one chunk, at least half the idle budget) is destroyed as soon as its chunk returns.
+  The settings-page HAL peak went from 258 MiB to 168 MiB with no block above 4 MiB outside the swapchain.
+  The same corpus settled the two remaining 🟡 items: only 214 of 4600 commands (4.7%) run the CPU kernel
+  (paint 5.8%, copy 1.4%, scale 0%), so the CPU path's whole-image copy-on-write clone stays as it is, and the
+  sink pool misses 1529 times only while the one-time title and settings layers are created — during the 1500
+  dialogue ticks it reuses 23 textures and creates 2 — so size buckets would buy nothing.
   step creates dialogue-sized textures in batches on the console to measure the block curve. Deferring
   non-text chains was measured and rejected: across the title, settings and 1500
   dialogue ticks of the real game no layer receives two non-text commands in one tick except one settings

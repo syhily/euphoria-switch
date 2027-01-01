@@ -420,13 +420,17 @@ version 1):
   sizes the new budgets allow), `composer` and `uniform_buffers` count the exact composer's scratch, prefix and
   uniform storage and the cached bind groups' uniform buffers, and `gpu_memory_cap()` is the budget sum plus
   the fixed per-surface and vertex allowances; the swapchain images are the only GPU holder outside
-  `gpu_memory()` (on the Switch HAL they are an image MemBlock and therefore inside `memory_stats()`). The
-  sink's resample tables (16 bytes per destination pixel of a `SIZE`/`SCALE`, 14.75 MiB at 1280×720) are cached
-  by geometry — destination size, source rectangle, linear and hundredths flags — in `SinkShared` (at most two
-  entries, evicted while their bytes exceed the sink input budget), so repeated scales of one geometry build and
-  upload the table once; `SinkMemory::maps` and `SurfaceSinkStats::resample_map_bytes` /
-  `resample_map_builds` / `resample_map_reuses` account for them, and `SurfaceSinkStats::cpu_fallbacks` counts
-  the commands the sink handed back to the CPU kernel.
+  `gpu_memory()` (on the Switch HAL they are an image MemBlock and therefore inside `memory_stats()`);
+  `WindowPresenter::swapchain_bytes()` estimates them as extent × format bytes × three drawables, which the
+  macOS soak records beside `metal_bytes − gpu_total`. The sink's resample tables are per axis: the
+  `SIZE`/`SCALE` mapping is separable, so `scale` evaluates the CPU `axis` kernel once per destination column
+  and once per row (`(dst_w + dst_h) × 8` bytes, 16 KiB at 1280×720)
+  and the resample shader reads `map_axes[x]` and `map_axes[dst_w + y]`; `SurfaceSinkStats::resample_map_bytes`
+  reports the last table, `SurfaceSinkStats::cpu_fallbacks` counts the commands the sink handed back to the
+  CPU kernel, and `SurfaceSinkStats::pool_created` / `pool_reused` accumulate the sink's `LayerSurfaces` pool
+  hits across frames (`SurfaceStats::created` / `reused` themselves reset every `begin_frame`). The earlier
+  per-pixel table (16 bytes per destination pixel, 14.75 MiB at 720p) was rebuilt and uploaded on every scale
+  and owned a 16 MiB buffer-pool slab on the Switch HAL.
   `GpuBudgets::HORIZON` is the Horizon budget table, applied in `WgpuRenderer::new_with_context_and_tuning`
   on Horizon (the texture store cap stays whatever the host's `RenderTuning` asked for) and referenced by the
   `cfg(target_os = "horizon")` constants: targets 64 MiB, renderer surfaces 64 MiB, sink surfaces 96 MiB,

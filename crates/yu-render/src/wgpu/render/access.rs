@@ -326,7 +326,7 @@ impl WgpuRenderer {
         let surfaces = self.gpu.surfaces.resident_bytes();
         let textures = self.gpu.gpu_textures.live_bytes();
         let sink = sink.map_or(0, |memory| {
-            memory.surfaces + memory.textures + memory.readback + memory.vertices + memory.maps
+            memory.surfaces + memory.textures + memory.readback + memory.vertices
         });
         let readback =
             (self.readback.capacity() + self.snapshot_readback.capacity() + self.scale_readback.capacity()) as usize;

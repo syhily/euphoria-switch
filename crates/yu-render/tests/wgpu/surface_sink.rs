@@ -2086,89 +2086,39 @@ fn sink_input_uploads_live_for_one_tick_and_hot_sources_stay_cached() {
 }
 
 #[test]
-fn repeated_scales_reuse_the_resample_map() {
+fn resample_tables_are_per_axis() {
     let Some(mut renderer) = try_test_renderer() else {
         return;
     };
     let (gpu, assets, _keep) = scene();
     renderer.install_surface_sink(&gpu).unwrap();
     renderer.textures_mut().set_resident_assets(assets);
-    let command = |frame: u64, name: &str, args: Vec<(&str, Value)>| {
-        gpu.borrow_mut().on_event(&VmEvent::DomainCall {
-            frame,
-            domain: Domain::Graphics,
-            name: name.into(),
-            args: args
-                .into_iter()
-                .map(|(key, value)| {
-                    ArgValue::new(
-                        table()
-                            .params(name)
-                            .unwrap()
-                            .iter()
-                            .position(|p| p.name == key)
-                            .unwrap() as u8,
-                        value,
-                    )
-                })
-                .collect(),
-            script: None,
-            pc: None,
-        });
-    };
     let size = |frame: u64, layer: &str, sx: i64, sy: i64| {
         gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame });
-        command(
+        gpu.borrow_mut().on_event(&call(
             frame,
             "CGACT",
             vec![
-                ("ID", Value::Str(layer.as_bytes().to_vec())),
-                ("SIZE", Value::Int(1)),
-                ("SX", Value::Int(sx)),
-                ("SY", Value::Int(sy)),
+                arg("CGACT", "ID", Value::Str(layer.as_bytes().to_vec())),
+                arg("CGACT", "SIZE", Value::Int(1)),
+                arg("CGACT", "SX", Value::Int(sx)),
+                arg("CGACT", "SY", Value::Int(sy)),
             ],
-        );
+        ));
         gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame });
         let path = normalize(layer.as_bytes(), None, false).path;
         let held = gpu.borrow().surface_version(&path).unwrap();
         assert_eq!(held.read_pixels().unwrap().width as i64, sx);
-        renderer.surface_sink_stats().unwrap()
     };
-    let first = size(1, "T", 64, 64);
-    assert_eq!(
-        (first.resample_map_builds, first.resample_map_reuses),
-        (1, 0),
-        "{first:?}"
-    );
-    assert_eq!(first.resample_map_bytes, 64 * 64 * 16);
-    let again = size(2, "U", 64, 64);
-    assert_eq!(
-        (again.resample_map_builds, again.resample_map_reuses),
-        (1, 1),
-        "{again:?}"
-    );
-    assert_eq!(
-        again.resample_map_bytes,
-        64 * 64 * 16,
-        "the same geometry uploads nothing"
-    );
-    let other = size(3, "T", 32, 32);
-    assert_eq!(
-        (other.resample_map_builds, other.resample_map_bytes),
-        (2, 64 * 64 * 16 + 32 * 32 * 16)
-    );
-    let third = size(4, "U", 16, 16);
-    assert_eq!(third.resample_map_builds, 3);
-    assert_eq!(
-        third.resample_map_bytes,
-        32 * 32 * 16 + 16 * 16 * 16,
-        "only the two most recent geometries stay resident: {third:?}"
-    );
-    let budgets = renderer.gpu_budgets();
-    renderer.set_gpu_budgets(&yu_render::wgpu::GpuBudgets {
-        sink_inputs: 8 * 1024,
-        ..budgets
-    });
-    let cleared = renderer.surface_sink_stats().unwrap();
-    assert_eq!(cleared.resample_map_bytes, 0, "a smaller input budget drops the maps");
+    let stats = |renderer: &mut yu_render::wgpu::WgpuRenderer| renderer.surface_sink_stats().unwrap();
+    size(1, "T", 64, 64);
+    let first = stats(&mut renderer);
+    assert_eq!(first.resample_map_bytes, (64 + 64) * 8, "{first:?}");
+    size(2, "T", 64, 64);
+    let again = stats(&mut renderer);
+    assert_eq!((again.pool_created, again.pool_reused), (2, 0), "{again:?}");
+    size(5, "T", 128, 48);
+    let wide = stats(&mut renderer);
+    assert_eq!(wide.resample_map_bytes, (128 + 48) * 8, "{wide:?}");
+    assert_eq!(wide.readback_failures, 0);
 }

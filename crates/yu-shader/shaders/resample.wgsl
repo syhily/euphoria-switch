@@ -16,7 +16,7 @@ struct Params {
 
 @group(0) @binding(0) var t_src: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> u: Params;
-@group(0) @binding(2) var<storage, read> map_table: array<vec4<i32>>;
+@group(0) @binding(2) var<storage, read> map_axes: array<vec2<i32>>;
 
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
@@ -42,15 +42,17 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let dw = max(1, i32(u.dst_w));
     let dh = max(1, i32(u.dst_h));
     if (u.map_mode == 1u) {
-        let m = map_table[u32(p.y * dw + p.x)];
-        return texel(vec2<i32>(m.x, m.y)) / 255.0;
+        let mx = map_axes[u32(p.x)];
+        let my = map_axes[u.dst_w + u32(p.y)];
+        return texel(vec2<i32>(mx.x, my.x)) / 255.0;
     }
     if (u.map_mode == 2u) {
-        let m = map_table[u32(p.y * dw + p.x)];
-        let ix = m.x;
-        let iy = m.y;
-        let f = u32(m.z);
-        let g = u32(m.w);
+        let mx = map_axes[u32(p.x)];
+        let my = map_axes[u.dst_w + u32(p.y)];
+        let ix = mx.x;
+        let iy = my.x;
+        let f = u32(mx.y);
+        let g = u32(my.y);
         let a = vec4<u32>(texel(vec2<i32>(ix, iy)));
         let b = vec4<u32>(texel(vec2<i32>(ix + 1, iy)));
         let c = vec4<u32>(texel(vec2<i32>(ix, iy + 1)));

@@ -414,11 +414,44 @@ fn run_title_and_choice(desktop: bool) {
         if let Some(renderer) = engine.wgpu_renderer() {
             let memory = renderer.gpu_memory();
             let budgets = renderer.gpu_budgets();
+            let sink = renderer.surface_sink_stats();
             eprintln!(
                 "{label}: memory={:?} budgets={:?} cpu={:?}",
                 memory,
                 budgets,
                 renderer.cpu_memory()
+            );
+            if let Some(sink) = sink {
+                eprintln!(
+                    "{label}: sink cpu_fallbacks={} pool created={} reused={} map_bytes={}",
+                    sink.cpu_fallbacks, sink.pool_created, sink.pool_reused, sink.resample_map_bytes
+                );
+            }
+        }
+        if let Some(state) = engine.gfx_state() {
+            let stats = state.surface_stats();
+            let mut cpu_kernels = 0u64;
+            let mut total = 0u64;
+            let mut lines = Vec::new();
+            for kind in yu_gfx::SurfaceCommandKind::ALL {
+                let index = kind.index();
+                let calls = stats.kind_calls[index];
+                let gpu = stats.kind_gpu[index];
+                total += calls;
+                cpu_kernels += calls.saturating_sub(gpu);
+                if calls > 0 {
+                    lines.push(format!(
+                        "{}={}/{}gpu/{}us",
+                        kind.name(),
+                        calls,
+                        gpu,
+                        stats.kind_us[index]
+                    ));
+                }
+            }
+            eprintln!(
+                "{label}: commands total={total} cpu_kernels={cpu_kernels} {}",
+                lines.join(" ")
             );
         }
     };

@@ -84,11 +84,11 @@ pub struct SurfaceSinkStats {
 
     pub cpu_fallbacks: u64,
 
+    pub pool_created: u64,
+
+    pub pool_reused: u64,
+
     pub resample_map_bytes: usize,
-
-    pub resample_map_builds: u64,
-
-    pub resample_map_reuses: u64,
 }
 
 const VERTEX_IDLE_FLUSHES: u32 = 16;
@@ -111,8 +111,6 @@ pub(crate) struct SinkMemory {
     pub readback: usize,
 
     pub vertices: usize,
-
-    pub maps: usize,
 }
 
 struct ProducedTexture {
@@ -194,9 +192,11 @@ pub struct SinkShared {
     produced: Vec<ProducedTexture>,
     pending: Option<ProducedTexture>,
     readback_samples: std::collections::VecDeque<u64>,
-    resample_maps: std::collections::VecDeque<(ResampleKey, wgpu::Buffer)>,
-    resample_map_builds: u64,
-    resample_map_reuses: u64,
+    resample_map_bytes: usize,
+
+    pool_created: u64,
+
+    pool_reused: u64,
     tick: u64,
     owner: Weak<RefCell<SinkShared>>,
     text: Rc<RefCell<crate::core::TextComposer>>,
@@ -206,10 +206,6 @@ pub struct SinkShared {
 }
 
 type TransformPass = ([i32; 4], [f32; 4], [u32; 4]);
-
-type ResampleKey = (u32, u32, [i64; 4], u8);
-
-const RESAMPLE_MAP_CACHE_ENTRIES: usize = 2;
 
 fn transform_passes(op: &CgactFilterOp) -> Option<Vec<TransformPass>> {
     let blur = |mode: i32, radius: i64, alpha_aware: bool| {
@@ -373,7 +369,8 @@ impl SinkShared {
     }
 
     fn acquire(&mut self, width: u32, height: u32, what: &'static str) -> Result<Rc<TexRef>, Diag> {
-        match self.surfaces.acquire(&self.ctx, width, height, what) {
+        let before = self.surfaces.stats();
+        let result = match self.surfaces.acquire(&self.ctx, width, height, what) {
             Ok(texture) => Ok(texture),
             Err(diag) if diag.code.as_ref() == "gpu.surface.budget" => {
                 self.submit();
@@ -381,7 +378,11 @@ impl SinkShared {
                 self.surfaces.acquire(&self.ctx, width, height, what)
             }
             Err(diag) => Err(diag),
-        }
+        };
+        let after = self.surfaces.stats();
+        self.pool_created += after.created.saturating_sub(before.created);
+        self.pool_reused += after.reused.saturating_sub(before.reused);
+        result
     }
 
     fn flush(&mut self) -> bool {
@@ -764,8 +765,7 @@ impl SinkShared {
         pixels: Option<&Texture>,
         dst: yu_gfx::SizeU32,
         map_mode: u32,
-        key: ResampleKey,
-        map_table: Option<&[i32]>,
+        map_axes: &[i32],
     ) -> Result<GpuSurface, Diag> {
         if dst.width == 0 || dst.height == 0 {
             return Err(Diag::recoverable("gpu.surface_sink.zero_size", Boundary::Platform)
@@ -775,7 +775,15 @@ impl SinkShared {
         let out = self.acquire(dst.width, dst.height, "surface sink scale")?;
         self.pipelines
             .ensure_render(&self.ctx, RenderKey::Program(Program::Resample))?;
-        let map = self.resample_map(key, map_table)?;
+        self.resample_map_bytes = map_axes.len() * 4;
+        let map = wgpu::util::DeviceExt::create_buffer_init(
+            &self.ctx.device,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("yu-backend-wgpu resample map"),
+                contents: bytemuck::cast_slice(map_axes),
+                usage: wgpu::BufferUsages::STORAGE,
+            },
+        );
         let bind = self.pipelines.create_resample_bind_group(
             &self.ctx,
             ResampleBindGroupRequest {
@@ -1435,7 +1443,6 @@ impl SinkShared {
             textures: self.gpu.live_bytes(),
             readback: self.readback.capacity() as usize,
             vertices: self.vertices.as_ref().map_or(0, |slot| slot.capacity as usize),
-            maps: self.resample_map_bytes(),
         }
     }
 
@@ -1446,9 +1453,9 @@ impl SinkShared {
         stats.resident_bytes = shared.surfaces.resident_bytes();
         stats.input_bytes = shared.input_bytes;
         stats.peak_live_textures = shared.surfaces.peak_live();
-        stats.resample_map_bytes = shared.resample_map_bytes();
-        stats.resample_map_builds = shared.resample_map_builds;
-        stats.resample_map_reuses = shared.resample_map_reuses;
+        stats.pool_created = shared.pool_created;
+        stats.pool_reused = shared.pool_reused;
+        stats.resample_map_bytes = shared.resample_map_bytes;
         stats
     }
 
@@ -1468,7 +1475,6 @@ impl SinkShared {
         self.encoder = None;
         self.uploads.clear();
         self.input_bytes = 0;
-        self.resample_maps.clear();
         self.resident.clear();
         self.text_versions.clear();
         self.pipelines.clear_runtime_groups();
@@ -1491,55 +1497,9 @@ impl SinkShared {
     pub(crate) fn set_input_budget(&mut self, bytes: usize) {
         self.input_budget = bytes;
         self.evict_uploads_to_budget();
-        self.resample_maps.clear();
         self.readback = ReadbackCache::new();
         self.vertices = None;
         self.vertex_idle = 0;
-    }
-
-    pub(crate) fn resample_map_cached(&self, key: &ResampleKey) -> bool {
-        self.resample_maps.iter().any(|(cached, _)| cached == key)
-    }
-
-    fn resample_map_bytes(&self) -> usize {
-        self.resample_maps
-            .iter()
-            .map(|(key, _)| key.0 as usize * key.1 as usize * 16)
-            .sum()
-    }
-
-    fn resample_map(&mut self, key: ResampleKey, table: Option<&[i32]>) -> Result<wgpu::Buffer, Diag> {
-        if let Some(index) = self.resample_maps.iter().position(|(cached, _)| *cached == key) {
-            let (_, buffer) = self.resample_maps.remove(index).expect("index came from position");
-            self.resample_maps.push_back((key, wgpu::Buffer::clone(&buffer)));
-            self.resample_map_reuses = self.resample_map_reuses.saturating_add(1);
-            return Ok(buffer);
-        }
-        let fallback_table = [0u8; 16];
-        let bytes: &[u8] = match table {
-            Some(table) if !table.is_empty() => bytemuck::cast_slice(table),
-            Some(_) => &fallback_table,
-            None => {
-                return Err(Diag::recoverable("gpu.surface_sink.resample_map", Boundary::Platform)
-                    .with_detail("the resample table for this scale was not provided"));
-            }
-        };
-        let buffer = wgpu::util::DeviceExt::create_buffer_init(
-            &self.ctx.device,
-            &wgpu::util::BufferInitDescriptor {
-                label: Some("yu-backend-wgpu resample map"),
-                contents: bytes,
-                usage: wgpu::BufferUsages::STORAGE,
-            },
-        );
-        self.resample_maps.push_back((key, wgpu::Buffer::clone(&buffer)));
-        self.resample_map_builds = self.resample_map_builds.saturating_add(1);
-        while self.resample_maps.len() > 1
-            && (self.resample_maps.len() > RESAMPLE_MAP_CACHE_ENTRIES || self.resample_map_bytes() > self.input_budget)
-        {
-            self.resample_maps.pop_front();
-        }
-        Ok(buffer)
     }
 
     pub(crate) fn set_text_composer(&mut self, text: Rc<RefCell<crate::core::TextComposer>>) {
@@ -1635,9 +1595,9 @@ impl WgpuSurfaceSink {
                 produced: Vec::new(),
                 pending: None,
                 readback_samples: std::collections::VecDeque::new(),
-                resample_maps: std::collections::VecDeque::new(),
-                resample_map_builds: 0,
-                resample_map_reuses: 0,
+                resample_map_bytes: 0,
+                pool_created: 0,
+                pool_reused: 0,
                 tick: 0,
                 owner: owner.clone(),
                 text,
@@ -1677,57 +1637,45 @@ impl WgpuSurfaceSink {
             return SurfaceOutcome::Cpu;
         }
         let (dw, dh) = (dst.width, dst.height);
-        let key: ResampleKey = (
-            dw,
-            dh,
-            [left, top, right, bottom],
-            u8::from(linear) | (u8::from(hundredths) << 1),
-        );
-        let cached = self.shared.borrow().resample_map_cached(&key);
-        let table: Vec<i32> = if cached {
-            Vec::new()
-        } else if linear {
+        let axes: Vec<i32> = if linear {
             let (l, t, r, b) = if hundredths {
                 (left, top, right, bottom)
             } else {
                 (left * 100, top * 100, right * 100, bottom * 100)
             };
-            let mut table = Vec::with_capacity(dw as usize * dh as usize * 4);
-            for row in 0..dh {
-                for col in 0..dw {
-                    let (ix, fx) = yu_gfx::surface::scale::axis(l, r, dw, col);
-                    let (iy, fy) = yu_gfx::surface::scale::axis(t, b, dh, row);
-                    table.extend_from_slice(&[ix as i32, iy as i32, fx as i32, fy as i32]);
-                }
+            let mut axes = Vec::with_capacity((dw + dh) as usize * 2);
+            for col in 0..dw {
+                let (ix, fx) = yu_gfx::surface::scale::axis(l, r, dw, col);
+                axes.extend_from_slice(&[ix as i32, fx as i32]);
             }
-            table
+            for row in 0..dh {
+                let (iy, fy) = yu_gfx::surface::scale::axis(t, b, dh, row);
+                axes.extend_from_slice(&[iy as i32, fy as i32]);
+            }
+            axes
         } else {
             let width = (right - left + 1).max(1);
             let height = (bottom - top + 1).max(1);
             let step_x = (width << 16) / i64::from(dw);
             let step_y = (height << 16) / i64::from(dh);
-            let mut table = Vec::with_capacity(dw as usize * dh as usize * 4);
-            for row in 0..dh {
-                let sy = top + ((i64::from(row) * step_y) >> 16);
-                for col in 0..dw {
-                    let sx = left + ((i64::from(col) * step_x) >> 16);
-                    table.extend_from_slice(&[sx as i32, sy as i32, 0, 0]);
-                }
+            let mut axes = Vec::with_capacity((dw + dh) as usize * 2);
+            for col in 0..dw {
+                axes.extend_from_slice(&[(left + ((i64::from(col) * step_x) >> 16)) as i32, 0]);
             }
-            table
+            for row in 0..dh {
+                axes.extend_from_slice(&[(top + ((i64::from(row) * step_y) >> 16)) as i32, 0]);
+            }
+            axes
         };
         let map_mode = if linear { 2 } else { 1 };
         let Ok(pixels) = self.source_pixels(source) else {
             return SurfaceOutcome::Cpu;
         };
-        match self.shared.borrow_mut().resample(
-            source,
-            pixels.as_deref(),
-            dst,
-            map_mode,
-            key,
-            if cached { None } else { Some(table.as_slice()) },
-        ) {
+        match self
+            .shared
+            .borrow_mut()
+            .resample(source, pixels.as_deref(), dst, map_mode, &axes)
+        {
             Ok(outcome) => SurfaceOutcome::Gpu(outcome),
             Err(diag) => {
                 log::warn!(target: "yu-render", "[surface-sink] scale falls back to the cpu kernel: {diag}");
