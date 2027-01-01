@@ -31,10 +31,10 @@ use yu_render::wgpu::GpuContext;
 use yu_render::wgpu::WgpuRenderer;
 use yu_vfs::MemSource;
 
-use super::suite::assert_no_leaks;
-use super::suite::instance;
-use super::suite::serial_lock;
-use super::suite::state;
+use crate::suite::assert_no_leaks;
+use crate::suite::instance;
+use crate::suite::serial_lock;
+use crate::suite::state;
 
 #[test]
 fn streaming_scene_uses_exact_dksh_then_presents_without_cpu_round_trip() {

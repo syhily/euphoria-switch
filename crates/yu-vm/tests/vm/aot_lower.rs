@@ -11,7 +11,7 @@ use yu_vm::vm::plan::aot::Sink;
 use yu_vm::vm::plan::aot::lower;
 use yu_vm::vm::plan::apply::Plan;
 
-use super::scalar;
+use crate::support::scalar;
 
 #[test]
 fn sequential_noop_else_always_and_loop_inf_lower_inline() {

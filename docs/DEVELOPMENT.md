@@ -87,8 +87,8 @@ change, `python3 tools/euphoria_rust_style_check.py --check` on staged `.rs` fil
    blank-separated comments. Keep `pub use macro_name;` and `mod` items depending on a macro below the
    `macro_rules!` definition (textual scope). Fix header order on a clean tree with
    `python3 tools/euphoria_rust_style_check.py --fix-header-order`, then `bash tools/rust-lints.sh fmt`.
-4. `super` hygiene: no `super::` paths outside `tests/` or `#[cfg(test)] mod` blocks, and no `super::super::`
-   anywhere (`pub(super)` and Objective-C `super(...)` calls are exempt).
+4. `super` hygiene: no `super::` paths anywhere — `tests/` child modules included; write `crate::...` to the
+   defining module instead (`pub(super)` and Objective-C `super(...)` calls are exempt).
 
 Root `[workspace.lints]` is mirrored into `macos/Cargo.toml`, `windows/Cargo.toml`, `linux/Cargo.toml`, and
 `switch/Cargo.toml` (`[lints] workspace = true`); those packages keep separate workspaces/lockfiles because
@@ -132,10 +132,10 @@ Module and path conventions (`mod`/`use` header order, no-glob, and `super` rule
   [FFI bindings](#ffi-bindings)) and exposed through dedicated wrapper modules (e.g. `switch/src/deko3d/ffi.rs`).
 - Import explicit items (`use crate::state::GfxState;`, `use Enum::Variant;`); write `use crate::error;`
   (not `::{self}`); re-export modules with `pub use crate::core::png;` rather than glob re-exports.
-  Non-test code (`src/`, `build.rs`, `src/bin/`) writes `crate::...` paths (`super::` allowed only in
-  `tests/` child modules for shared helpers); descendants can reach private ancestor items via
-  `crate::...` without widening visibility. Keep struct fields, enum variants, and adjacent `const` items
-  separated by one newline unless they form genuinely distinct groups (convention only).
+  All code (`src/`, `build.rs`, `src/bin/`, `tests/`) writes `crate::...` paths to the defining module and
+  never `super::`; descendants can reach private ancestor items via `crate::...` without widening
+  visibility. Keep struct fields, enum variants, and adjacent `const` items separated by one newline unless
+  they form genuinely distinct groups (convention only).
 - Cross-crate callers import types from the defining crate (`yu_model`, `yu_format`, `yu_diag`) rather than
   re-exports on `yu-vm` or `yu-engine`. Within a crate, re-export child items where that keeps call sites
   short (`pub use state::TextState`).

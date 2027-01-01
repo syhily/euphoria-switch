@@ -7,7 +7,7 @@ use euphoria_macos::process;
 use objc2_metal::MTLDevice;
 use yu_engine::engine::Engine;
 
-use super::stats;
+use crate::stats;
 
 pub(crate) type ErrorLog = Arc<Mutex<Vec<String>>>;
 

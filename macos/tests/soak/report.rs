@@ -2,10 +2,10 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
-use super::metrics::Sample;
-use super::scenarios::RecyclePoint;
-use super::scenarios::ScenarioStats;
-use super::stats;
+use crate::metrics::Sample;
+use crate::scenarios::RecyclePoint;
+use crate::scenarios::ScenarioStats;
+use crate::stats;
 
 const MIB: f64 = 1_048_576.0;
 const MIN_SLOPE_WINDOWS: usize = 4;

@@ -15,7 +15,7 @@ use yu_vm::vm::plan::aot::lower;
 use yu_vm::vm::plan::aot::next_loop;
 use yu_vm::vm::plan::aot::start_loop;
 
-use super::scalar;
+use crate::support::scalar;
 
 #[cfg(not(target_os = "horizon"))]
 #[test]

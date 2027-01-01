@@ -7,9 +7,9 @@ use yu_model::event::VmEvent;
 use yu_render::wgpu::DeviceOptions;
 use yu_render::wgpu::GpuContext;
 
-use super::call;
-use super::cpu_engine;
-use super::gpu_engine;
+use crate::surface_text::call;
+use crate::surface_text::cpu_engine;
+use crate::surface_text::gpu_engine;
 
 struct CommandsOnFrameStart {
     inner: yu_gfx::GfxHost,

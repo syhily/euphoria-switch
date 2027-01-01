@@ -13,10 +13,10 @@ use yu_engine::engine::Lifecycle;
 use yu_render::wgpu::GpuContext;
 use yu_vm::screen_state::ScreenKind;
 
-use super::metrics::ErrorLog;
-use super::metrics::Sample;
-use super::metrics::WindowStats;
-use super::tier::Tier;
+use crate::metrics::ErrorLog;
+use crate::metrics::Sample;
+use crate::metrics::WindowStats;
+use crate::tier::Tier;
 
 pub(crate) const SCENARIOS: [&str; 10] = [
     "dialogue",

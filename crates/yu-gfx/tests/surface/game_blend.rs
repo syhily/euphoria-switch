@@ -4,9 +4,9 @@ use yu_gfx::surface::kernels::blend;
 use yu_test_support::evidence;
 use yu_test_support::repo_str;
 
-use super::kernels::check_capture;
-use super::kernels::check_rows;
-use super::kernels::mode;
+use crate::kernels::check_capture;
+use crate::kernels::check_rows;
+use crate::kernels::mode;
 
 #[test]
 fn game_build_blend_modes_match_the_kernels_and_the_sdk_run() {

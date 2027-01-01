@@ -5,11 +5,11 @@ use yu_gfx::surface::kernels::blend;
 use yu_test_support::evidence;
 use yu_test_support::repo_str;
 
-use super::kernels::check_capture;
-use super::kernels::check_rows;
-use super::kernels::mode;
-use super::kernels::parse;
-use super::kernels::rgba_mm3;
+use crate::kernels::check_capture;
+use crate::kernels::check_rows;
+use crate::kernels::mode;
+use crate::kernels::parse;
+use crate::kernels::rgba_mm3;
 
 #[test]
 fn blend_row_matches_per_pixel_blend() {

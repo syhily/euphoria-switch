@@ -305,67 +305,9 @@ def check_use_style(parsed: ParsedSource) -> list[str]:
     return problems
 
 
-def collect_test_mod_ranges(tokens: list[Token], pairs: dict[int, int]) -> list[tuple[int, int]]:
-    ranges: list[tuple[int, int]] = []
-    n = len(tokens)
-
-    def next_non_comment(idx: int) -> int:
-        while idx < n and tokens[idx].kind in ("inner_doc", "block_comment"):
-            idx += 1
-        return idx
-
-    def prev_non_comment(idx: int) -> int:
-        while idx >= 0 and tokens[idx].kind in ("inner_doc", "block_comment"):
-            idx -= 1
-        return idx
-
-    for i, tok in enumerate(tokens):
-        if tok.kind != "kw" or tok.text != "mod":
-            continue
-        name_i = next_non_comment(i + 1)
-        if name_i >= n or tokens[name_i].kind not in ("ident", "kw"):
-            continue
-        brace_i = next_non_comment(name_i + 1)
-        if brace_i >= n or tokens[brace_i].text != "{":
-            continue
-
-        prev_i = prev_non_comment(i - 1)
-        if prev_i >= 0 and tokens[prev_i].text == ")":
-            open_paren = pairs[prev_i]
-            pub_i = prev_non_comment(open_paren - 1)
-            if pub_i >= 0 and tokens[pub_i].text == "pub":
-                prev_i = prev_non_comment(pub_i - 1)
-        elif prev_i >= 0 and tokens[prev_i].text == "pub" and tokens[prev_i].kind == "kw":
-            prev_i = prev_non_comment(prev_i - 1)
-
-        is_test_cfg = False
-        attr_cursor = prev_i
-        while (
-            attr_cursor - 2 >= -1
-            and tokens[attr_cursor].text == "]"
-            and tokens[attr_cursor].kind == "punct"
-        ):
-            open_bracket = pairs[attr_cursor]
-            hash_i = prev_non_comment(open_bracket - 1)
-            if hash_i < 0 or tokens[hash_i].text != "#" or tokens[hash_i].kind != "punct":
-                break
-            attr_txt = "".join(t.text for t in tokens[hash_i : attr_cursor + 1]).replace(" ", "").replace("\n", "")
-            if attr_txt.startswith("#[cfg(") and "test" in attr_txt[5:-1]:
-                is_test_cfg = True
-                break
-            attr_cursor = prev_non_comment(hash_i - 1)
-
-        if is_test_cfg:
-            close_brace = pairs[brace_i]
-            ranges.append((tok.start, tokens[close_brace].end))
-    return ranges
-
-
-def check_super_paths(parsed: ParsedSource, rel: str) -> list[str]:
+def check_super_paths(parsed: ParsedSource) -> list[str]:
     tokens = parsed.tokens
     n = len(tokens)
-    test_ranges = collect_test_mod_ranges(tokens, parsed.pairs)
-    in_tests_tree = "/tests/" in f"/{rel}/"
     problems: list[str] = []
 
     def skip_left(idx: int) -> int:
@@ -405,21 +347,11 @@ def check_super_paths(parsed: ParsedSource, rel: str) -> list[str]:
         if nxt.text != "::":
             continue
 
-        line_no = parsed.line_of(tok.start) + 1
-        after_i = skip_right(next_i + 1)
-        after = tokens[after_i] if after_i < n else None
-        if after is not None and after.kind == "kw" and after.text == "super":
-            problems.append(f"{line_no}: `super::super` is disallowed; use `crate::...`")
-            continue
-
         if prev is not None and prev.text in ("::", "."):
             continue
 
-        in_cfg_test = any(start <= tok.start < end for start, end in test_ranges)
-        if not in_cfg_test and not in_tests_tree:
-            problems.append(
-                f"{line_no}: `super::` path is disallowed outside tests; use `crate::...`"
-            )
+        line_no = parsed.line_of(tok.start) + 1
+        problems.append(f"{line_no}: `super::` path is disallowed; use `crate::...`")
     return problems
 
 
@@ -829,7 +761,7 @@ def main() -> int:
 
             parsed = ParsedSource(src)
             use_problems = check_use_style(parsed) if in_style_scope(rel) else check_glob_only(parsed)
-            problems = use_problems + check_super_paths(parsed, rel)
+            problems = use_problems + check_super_paths(parsed)
             if in_style_scope(rel):
                 _, changed = reorder_top_level(src)
                 if changed:

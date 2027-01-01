@@ -21,7 +21,7 @@ use yu_vm::vm::plan::aot::loop_segments;
 use yu_vm::vm::plan::aot::scan_false_iterations;
 use yu_vm::vm::plan::enter_loop;
 
-use super::scalar;
+use crate::support::scalar;
 
 #[cfg(not(target_os = "horizon"))]
 #[test]

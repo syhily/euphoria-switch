@@ -63,10 +63,10 @@ policy"). Every package uses `edition = "2024"`, `style_edition = "2024"`, and e
   a blank line. Keep `mod`/`pub use` that depend on `macro_rules!` below the macro. Fix header order with
   `python3 tools/euphoria_rust_style_check.py --fix-header-order`, then `bash tools/rust-lints.sh fmt`.
 - **Imports**: explicit items only (`use crate::state::GfxState;`, `use Enum::Variant;`) — no `*` in any
-  `use`/`pub use` in `src/` or `tests/`. Use `use crate::error;` (not `::{self}`). Non-test code (`src/`,
-  `build.rs`) uses `crate::...`, never `super::`; `super` is allowed only inside `tests/` child modules
-  (`use super::helper;`), and `super::super::` is banned everywhere. `pub(super)` and Objective-C
-  `super(...)` are fine. Do not widen visibility to `pub` for imports.
+  `use`/`pub use` in `src/` or `tests/`. Use `use crate::error;` (not `::{self}`). Every module, including
+  `tests/` child modules, writes `crate::...` paths to the defining module (`use crate::support::scalar;`)
+  and never `super::`; `pub(super)` and Objective-C `super(...)` are fine. Do not widen visibility to `pub`
+  for imports.
 - **Layering**: cross-crate callers import types from the defining crate (`yu_model`, `yu_format`,
   `yu_diag`), not re-exports through `yu_vm`/`yu_engine`, and respect the acyclic layer table in
   `docs/DEVELOPMENT.md`. Place each item in the lowest crate and module that satisfies its imports (a tool

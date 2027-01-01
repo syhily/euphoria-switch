@@ -26,7 +26,7 @@ use yu_vm::vm::plan::aot::install_entries;
 use yu_vm::vm::plan::aot::local_return_sites;
 use yu_vm::vm::plan::aot::native_block;
 
-use super::scalar;
+use crate::support::scalar;
 
 #[test]
 fn shift_block_reuses_position_and_stops_at_generic_commands() {

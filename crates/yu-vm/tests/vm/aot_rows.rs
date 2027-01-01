@@ -16,7 +16,7 @@ use yu_vm::vm::plan::aot::emit;
 use yu_vm::vm::plan::aot::emit_fragmented_statement;
 use yu_vm::vm::plan::aot::lower;
 
-use super::scalar;
+use crate::support::scalar;
 
 #[cfg(not(target_os = "horizon"))]
 #[test]
