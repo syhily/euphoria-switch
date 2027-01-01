@@ -314,11 +314,22 @@ tick is part of the frozen screen, and later writes do not reach it (`yu-gfx/tes
 `copy2_screen_source_freezes_the_tree_as_it_stands_at_the_command`). A subtitle overlay is composited over the
 tree and a movie overlay takes the place of the tree; only a hidden main window still defers the copy.
 
-**Evidence and confidence (2027-01-01).** The command-time reading rests on the official binary's behaviour
-recorded in `docs/reverse/07` (addresses above); those addresses were not re-verified against the disassembly
-for this decision, and the corpus sites (`reverse/evidence/target_commands.tsv`, eight
-`COPY2=1 ID='":/W0/"'`) have no exported pc context, so whether a script relies on a same-tick `CG` being
-excluded is unknown. The gate for changing the semantics stays closed on this evidence.
+**Evidence and confidence (2027-01-01).** Three independent lines agree on the command-time reading.
+(i) The handler recomposes the whole root tree at the entry of a group-ID `CGACT`, before it resolves `ID2`
+(`docs/reverse/07-cg-layer-operations.md:125-126`, `0x42708a..0x4270d8`). (ii) The Unicorn oracle
+`reverse/scripts/run_screen_copy_timing.py` runs the same-tick scenes on `game/euphoriaHD.exe`: after
+`CG[ID=FG E=0]` the copy is the composition without FG (`[0,0,255,255]`, not the frame-end `[128,0,128,255]`),
+and after `CGACT[ID=FG RECTPAINT=1]` it is the repainted composition (`[0,128,128,255]`), with the SDK and game
+binaries identical (`reverse/evidence/screen_copy_timing_vectors_game{,_diff}.json`). (iii) The corpus relies
+on it. Of the eight `CGACT[COPY2=1 ID=":/W0/"]` sites, five change visible layers in the same tick right
+before the capture — `es_scenario.yst` pc396–400 (`es.PRO.SMES.HIDE` is 11 × `CG E=0`, then
+`es.SP.NAME.SHOW` is `CG E=1`, then the thumbnail capture), `es_select2.yst` pc46–48 and pc145–147
+(`es.BT.DRAW`, then the capture into `_TMP`) and `es_sprite.yst` pc6276–6283 (`es.SP.DRAW`, two `CG E=0`,
+`es.BT.DRAW`, then the capture) — and none of the called subroutines contains a `WAIT`/`TEXT`/`DIALOG` on
+those paths (`reverse/.work/extracted/ysbin/ysl.ybn` resolves the labels), so each capture is meant to include
+the changes it follows. The other three sites (`es_debug.yst` pc216–217, `es_replaymode.yst` pc795–796,
+`es_staffmode.yst` pc37–38) only create the hidden target layer in the same tick, where both readings agree.
+Confidence: high. The gate for the "previous update-stage canvas" target stays closed.
 
 ### 4.5 LOAD restore
 
