@@ -36,6 +36,7 @@ const SECONDS_PER_BACKLOG: f64 = 2.5;
 const SECONDS_PER_CG: f64 = 17.0;
 const SECONDS_PER_MOVIE: f64 = 25.0;
 const SECONDS_PER_TITLE_RETURN: f64 = 21.0;
+const SECONDS_PER_LIFECYCLE: f64 = 12.0;
 
 impl Tier {
     pub(crate) fn parse(name: &str) -> Option<Self> {
@@ -100,6 +101,7 @@ impl Tier {
                 + f64::from(self.cg_cycles) * SECONDS_PER_CG
                 + f64::from(self.movie_plays) * SECONDS_PER_MOVIE
                 + f64::from(self.title_returns) * SECONDS_PER_TITLE_RETURN
+                + f64::from(self.lifecycle_cycles) * SECONDS_PER_LIFECYCLE
                 + self.mixed.as_secs_f64(),
         )
     }
