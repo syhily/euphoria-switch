@@ -22,8 +22,14 @@ case "$MODE" in
     YU_AOT_RS="$OUT_RS" cargo clippy -p yu-vm -p yu-model -p yu-engine --all-targets --locked -- -D warnings
     YU_AOT_RS="$OUT_RS" cargo test -p yu-vm --tests --locked --no-fail-fast
     ;;
+  soak)
+    shift
+    cargo build --release --manifest-path macos/Cargo.toml --bin macos-soak --locked
+    ./macos/target/release/macos-soak --data game --save "${SOAK_SAVE:-$ROOT/target/macos-soak-save}" \
+      --tier "${SOAK_TIER:-smoke}" --out "${SOAK_OUT:-$ROOT/target/macos-soak}" "$@"
+    ;;
   *)
-    printf 'usage: %s [default|gpu|aot]\n' "$0" >&2
+    printf 'usage: %s [default|gpu|aot|soak]\n' "$0" >&2
     exit 2
     ;;
 esac

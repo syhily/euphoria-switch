@@ -23,6 +23,11 @@ name = "macos-self-test"
 path = "tests/self_test/bin.rs"
 test = false
 
+[[bin]]
+name = "macos-soak"
+path = "tests/soak/bin.rs"
+test = false
+
 [dependencies]
 flate2 = "1"
 yu-engine = { path = "../crates/yu-engine" }
@@ -61,6 +66,7 @@ objc2-app-kit = { version = "0.3", features = [
     "NSTrackingArea",
 ] }
 objc2-quartz-core = { version = "0.3", features = ["CAMetalLayer"] }
+objc2-metal = { version = "0.3.2", default-features = false, features = ["std", "MTLDevice"] }
 
 [build-dependencies]
 flate2 = "1"
