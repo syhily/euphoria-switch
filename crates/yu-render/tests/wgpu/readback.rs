@@ -45,7 +45,8 @@ fn blocking_readback_gives_up_after_its_timeout() {
     let mut busy = ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("readback busy"),
     });
-    for _ in 0..16 {
+    // Lavapipe copies at tens of GB/s; 2.5 GiB keeps the queue busy well past the zero-timeout poll.
+    for _ in 0..80 {
         busy.copy_texture_to_texture(layer(&a), layer(&b), extent);
         busy.copy_texture_to_texture(layer(&b), layer(&a), extent);
     }
