@@ -26,6 +26,12 @@ impl TextureStore {
     }
 
     pub fn set_resident_assets(&mut self, assets: yu_gfx::ResidentAssets) {
+        for (key, entry) in self.cache.iter() {
+            if let Ok(pixels) = &entry.cached.result {
+                assets.publish(std::rc::Rc::clone(key), pixels);
+                assets.set_alpha_channel(std::rc::Rc::clone(key), entry.alpha_channel);
+            }
+        }
         self.resident_assets = assets;
     }
 
@@ -44,6 +50,7 @@ impl TextureStore {
             bytes,
             used: self.clock,
             inserted: self.clock,
+            alpha_channel: self.resident_assets.has_alpha_channel(&key),
             issue: None,
         };
         if let Some(old) = self.cache.insert(key.clone(), entry) {
@@ -113,7 +120,9 @@ impl TextureStore {
             }
             self.fresh.remove(&key);
             if let Some(entry) = self.cache.remove(&key) {
-                self.resident_assets.forget(&key);
+                if let Ok(pixels) = &entry.cached.result {
+                    self.resident_assets.release_pixels(&key, pixels);
+                }
                 self.resident_bytes = self.resident_bytes.saturating_sub(entry.bytes);
                 if entry.bytes == 0 {
                     self.failed_entries = self.failed_entries.saturating_sub(1);

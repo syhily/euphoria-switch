@@ -46,6 +46,64 @@ fn preload_batch_survives_budget_until_next_frame() {
 }
 
 #[test]
+fn evicting_another_stores_copy_preserves_live_ui_alpha() {
+    let key = b"ui/window";
+    let files = [(b"ui/window.png".as_slice(), png_solid([128, 128, 128, 0]))];
+    for preload_first in [false, true] {
+        let mut renderer = store(&files, vec![ImageFormat::Png]);
+        let mut auxiliary = store_with_tuning(
+            &files,
+            vec![ImageFormat::Png],
+            yu_render::core::RenderTuning {
+                asset_cache_mb: 1,
+                ..Default::default()
+            },
+        );
+        let shared = renderer.resident_assets();
+        auxiliary.set_resident_assets(shared.clone());
+        if preload_first {
+            auxiliary.preload_parallel(&[key.to_vec()]);
+        }
+        renderer.preload_parallel(&[key.to_vec()]);
+        if !preload_first {
+            auxiliary.preload_parallel(&[key.to_vec()]);
+        }
+        let pixels = renderer.resolve_shared(key).unwrap();
+        assert!(!std::rc::Rc::ptr_eq(&pixels, &auxiliary.resolve_shared(key).unwrap()));
+        assert!(renderer.has_alpha_channel(key));
+        auxiliary.begin_frame();
+        auxiliary.insert_rgba(b"choice", 512, 512, vec![0; 512 * 512 * 4]);
+        auxiliary.begin_frame();
+        assert!(!auxiliary.cached(key));
+        assert!(renderer.has_alpha_channel(key), "renderer still holds the UI texture");
+        assert!(shared.has_alpha_channel(b"ui/window.png"));
+        if preload_first {
+            assert!(std::rc::Rc::ptr_eq(&pixels, &shared.shared(key).unwrap()));
+        }
+        assert_eq!(renderer.decoded_count(), 1);
+    }
+}
+
+#[test]
+fn cached_assets_keep_their_alpha_flag_when_the_shared_set_is_replaced() {
+    use yu_render::core::test_support::resolved_alpha_channel;
+
+    let files = [(b"ui/window.png".as_slice(), png_solid([128, 128, 128, 0]))];
+    let mut store = store(&files, vec![ImageFormat::Png]);
+    store.insert_rgba_with_alpha_channel(b"movie", 1, 1, vec![1, 2, 3, 4]);
+    assert!(resolved_alpha_channel(&mut store, b"ui/window"));
+    let shared = yu_gfx::ResidentAssets::default();
+    store.set_resident_assets(shared.clone());
+    assert!(
+        resolved_alpha_channel(&mut store, b"ui/window"),
+        "a restart hands the renderer a fresh shared set; the cached entry still knows its alpha"
+    );
+    assert!(resolved_alpha_channel(&mut store, b"movie"));
+    assert!(shared.has_alpha_channel(b"ui/window.png"));
+    assert!(shared.shared(b"ui/window").is_some(), "the held pixels are republished");
+}
+
+#[test]
 fn missing_asset_has_diag_and_issue() {
     let mut store = store(&[], vec![ImageFormat::Png, ImageFormat::Bmp]);
     let err = store.resolve(b"nope").expect_err("must fail");

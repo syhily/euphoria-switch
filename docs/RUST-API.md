@@ -183,7 +183,12 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   `TextureStore` (`RenderTuning { prefetch: false, prefetch_mb: 0, asset_cache_mb: min(16, ..) }`) through
   `Rc<RefCell<TextureStore>>`; `GfxCapture::new(store)` wraps an owned store for callers that build one,
   `GfxCapture::with_store(handle)` takes the shared handle and `textures()`/`textures_mut()` return
-  `Ref`/`RefMut` of it. The renderer keeps its own store. `SAVE[ID]` (`LayerCapture::capture(&mut self,
+  `Ref`/`RefMut` of it. The renderer keeps its own store. All stores sharing one `ResidentAssets` set
+  read the same source alpha-channel flags; each cache entry remembers the flag it was published with,
+  budget eviction releases only the evicted pixel copy and leaves the flags in place while another store
+  still serves the asset, and `TextureStore::set_resident_assets` republishes every cached texture with its
+  flag into the new set so an `Engine::restart()` keeps alpha for textures the renderer still holds.
+  `SAVE[ID]` (`LayerCapture::capture(&mut self,
   &mut GfxState, ..)`) reads the layer through `processed_layer_pixels` (retrying pending ops, reading a
   GPU-backed version back through its lazy storage), then `layer_surface`, then the frozen snapshot a
   `TextureRef::Snapshot` points at; there is no copy chain. `LOAD[ID]` installs the `CapturedImage` through

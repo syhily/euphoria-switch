@@ -287,6 +287,16 @@ fn switch_engine_prewarms_settings_textures_from_the_localization_overlay() {
 #[test]
 #[ignore = "requires local game data"]
 fn title_settings_through_switch_hal() {
+    run_title_and_choice(false);
+}
+
+#[test]
+#[ignore = "requires local game data and a desktop GPU"]
+fn dialogue_alpha_through_fullscreen_choice() {
+    run_title_and_choice(true);
+}
+
+fn run_title_and_choice(desktop: bool) {
     use euphoria_switch::display_flow::DisplayFlow;
     use euphoria_switch::horizon::pad::InputSnapshot;
     use yu_gfx::surface::command::SurfaceOp;
@@ -298,12 +308,16 @@ fn title_settings_through_switch_hal() {
     let game = yu_test_support::game_root(&repo);
     let save = repo.join(format!("target/yu-settings-hal-{}", std::process::id()));
     std::fs::create_dir(&save).unwrap();
-    let ctx = GpuContext::new(&DeviceOptions {
-        backends: Some(wgpu::Backends::GL),
-        instance: Some(instance().into_wgpu()),
-        ..Default::default()
-    })
-    .unwrap();
+    let ctx = if desktop {
+        GpuContext::new(&DeviceOptions::default()).unwrap()
+    } else {
+        GpuContext::new(&DeviceOptions {
+            backends: Some(wgpu::Backends::GL),
+            instance: Some(instance().into_wgpu()),
+            ..Default::default()
+        })
+        .unwrap()
+    };
     let errors = std::sync::Arc::new(parking_lot::Mutex::new(Vec::new()));
     let captured = std::sync::Arc::clone(&errors);
     ctx.device
@@ -403,6 +417,100 @@ fn title_settings_through_switch_hal() {
         max_burst = max_burst.max(message_draws - before);
     }
     report("dialogue");
+    let check_window = |engine: &yu_engine::engine::Engine, phase: &str| {
+        let renderer = engine.wgpu_renderer().unwrap();
+        for key in [b"cgsys/main/tip_meswindow".as_slice(), b"cgsys/main/tip_meswindow_back"] {
+            assert!(renderer.textures().resident(key), "{phase}: missing window texture");
+            assert!(renderer.textures().has_alpha_channel(key), "{phase}: lost window alpha");
+        }
+        if desktop {
+            let (_, w, h, texture) = renderer.screen_target().unwrap();
+            let rgba = yu_render::wgpu::readback::dump_texture(&ctx, texture, w, h).unwrap();
+            let grey = rgba.chunks_exact(4).filter(|px| px[..3] == [128; 3]).count();
+            eprintln!("{phase}: {grey} grey pixels");
+            assert!(grey < (w * h / 10) as usize, "{phase}: grey panel covers the dialogue");
+        }
+    };
+    let choice_visible = |engine: &yu_engine::engine::Engine| {
+        engine.last_frame().is_some_and(|frame| {
+            frame
+                .layers
+                .iter()
+                .any(|layer| layer.visible && layer.alpha > 0 && layer.id.display().contains("ES.SEL.BTN.BAR="))
+        })
+    };
+    check_window(&engine, "before choice");
+    engine.set_input("KEY_CTRL", true);
+    for _ in 0..600 {
+        tick(&mut engine, vec![]);
+        if choice_visible(&engine) {
+            break;
+        }
+    }
+    engine.set_input("KEY_CTRL", false);
+    engine.set_cursor(512, 326);
+    for _ in 0..30 {
+        tick(&mut engine, vec![]);
+    }
+    assert!(choice_visible(&engine));
+    check_window(&engine, "choice");
+    engine.set_input("MOUSE_L", true);
+    for _ in 0..3 {
+        tick(&mut engine, vec![]);
+    }
+    engine.set_input("MOUSE_L", false);
+    for _ in 0..170 {
+        tick(&mut engine, vec![]);
+    }
+    assert!(!choice_visible(&engine));
+    check_window(&engine, "after choice");
+    if desktop {
+        engine.restart().unwrap();
+        for _ in 0..600 {
+            tick(&mut engine, vec![]);
+        }
+        for _ in 0..40 {
+            engine.set_cursor(820, 405);
+            engine.set_input("MOUSE_L", true);
+            for _ in 0..3 {
+                tick(&mut engine, vec![]);
+            }
+            engine.set_input("MOUSE_L", false);
+            for _ in 0..10 {
+                tick(&mut engine, vec![]);
+            }
+            if engine
+                .last_frame()
+                .is_some_and(|f| f.layers.iter().any(|l| l.id.display().contains("ES.TITLE.BTN.START")))
+            {
+                break;
+            }
+        }
+        for _ in 0..120 {
+            tick(&mut engine, vec![]);
+        }
+        assert!(yu_host::button::trigger_game_button(&mut engine, b"ES.TITLE.BTN.START"));
+        let mut window_visible = false;
+        for index in 0..1500 {
+            if index % 30 == 0 {
+                engine.set_cursor(512, 450);
+                engine.set_input("MOUSE_L", true);
+            } else if index % 30 == 3 {
+                engine.set_input("MOUSE_L", false);
+            }
+            tick(&mut engine, vec![]);
+            if engine.last_frame().is_some_and(|f| {
+                f.layers
+                    .iter()
+                    .any(|l| l.visible && l.alpha > 0 && l.id.display().contains("GAMEMAIN.TIP.MESW=0=1"))
+            }) {
+                window_visible = true;
+                break;
+            }
+        }
+        assert!(window_visible, "message window returns after restart");
+        check_window(&engine, "after restart");
+    }
     assert!(max_burst >= 80, "expected a multi-glyph dialogue burst: {max_burst}");
     assert!(
         state().lock().peak_blocks < 600,

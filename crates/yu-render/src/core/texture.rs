@@ -44,6 +44,7 @@ struct Entry {
     bytes: usize,
     used: u64,
     inserted: u64,
+    alpha_channel: bool,
     issue: Option<std::rc::Rc<AssetIssue>>,
 }
 struct PrefetchJob {

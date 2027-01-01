@@ -14,19 +14,17 @@ use crate::core::texture::source_has_alpha_channel;
 impl TextureStore {
     pub(crate) fn set_alpha_channel(&mut self, key: &[u8], present: bool) {
         self.resident_assets.set_alpha_channel(std::rc::Rc::from(key), present);
+        if let Some(entry) = self.cache.get_mut(key) {
+            entry.alpha_channel = present;
+        }
     }
     pub fn has_alpha_channel(&self, key: &[u8]) -> bool {
         self.resident_assets.has_alpha_channel(key)
     }
     #[cfg(feature = "backend-wgpu")]
     pub(crate) fn resolved_alpha_channel(&mut self, key: &[u8]) -> bool {
-        if self.resident_assets.has_alpha_channel(key) {
-            return true;
-        }
-        if !self.cache.contains_key(key) {
-            self.ensure(key);
-        }
-        self.resident_assets.has_alpha_channel(key)
+        self.ensure(key);
+        self.has_alpha_channel(key)
     }
     pub fn load_shared(&mut self, key: &[u8]) -> Option<std::rc::Rc<Texture>> {
         self.resolve_shared(key).ok()

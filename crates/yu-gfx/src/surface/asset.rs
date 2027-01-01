@@ -136,6 +136,16 @@ impl ResidentAssets {
         self.alpha_channels.borrow().contains(alpha_key_stem(key))
     }
 
+    pub fn release_pixels(&self, key: &[u8], pixels: &Rc<Texture>) {
+        let mut entries = self.pixels.borrow_mut();
+        if entries
+            .get(key)
+            .is_some_and(|current| std::ptr::eq(current.as_ptr(), Rc::as_ptr(pixels)))
+        {
+            entries.remove(key);
+        }
+    }
+
     pub fn forget(&self, key: &[u8]) {
         self.pixels.borrow_mut().remove(key);
         self.alpha_channels.borrow_mut().remove(alpha_key_stem(key));
