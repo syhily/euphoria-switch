@@ -70,6 +70,36 @@ fn surface_model_self_check_runs_through_wgpu() {
             );
         }
     }
+    let transition = lines
+        .iter()
+        .find(|line| line.starts_with("transition 1280x720:"))
+        .expect("the transition scene is measured");
+    let token = transition
+        .split(' ')
+        .find(|part| part.starts_with("transition="))
+        .expect("the transition kind is reported");
+    let mut fields = token.split('=').nth(1).expect("counts").split('/');
+    let calls: u64 = fields.next().and_then(|v| v.parse().ok()).expect("calls parse");
+    assert!(calls > 0, "transitions were published: {transition}");
+    let gpu: u64 = fields
+        .next()
+        .and_then(|v| v.strip_suffix("gpu"))
+        .and_then(|v| v.parse().ok())
+        .expect("gpu calls parse");
+    assert_eq!(gpu, calls, "every transition ran on the sink: {transition}");
+    let _: Option<&str> = fields.next();
+    let kernel_us: u64 = fields
+        .next()
+        .and_then(|v| v.strip_suffix("kus"))
+        .and_then(|v| v.parse().ok())
+        .expect("the kernel time parses");
+    assert_eq!(kernel_us, 0, "no transition ran the cpu kernel: {transition}");
+    assert!(
+        lines
+            .iter()
+            .all(|line| !line.contains("refusals:") || line.contains("refusals: none")),
+        "no scene refuses a screen copy: {lines:?}"
+    );
     assert!(
         lines.iter().any(|line| line.contains("cpu_fallback_centre_green=true")),
         "{lines:?}"

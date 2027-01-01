@@ -149,12 +149,14 @@ impl GfxState {
                         self.deferred_ops.push(DeferredOp::Copy(copy));
                         continue;
                     }
-                    self.cgact_copy_inner(
+                    if !self.cgact_copy_inner(
                         crate::state::cgact::copy::CopyRequest::Retry(&copy),
                         &copy.source,
                         &copy.dest,
                         copy.offsets.clone(),
-                    );
+                    ) {
+                        self.deferred_ops.push(DeferredOp::Copy(copy));
+                    }
                 }
             }
         }

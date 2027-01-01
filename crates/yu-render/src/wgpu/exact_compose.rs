@@ -187,6 +187,10 @@ impl ExactComposer {
         })
     }
 
+    pub(crate) fn uniform_room(&self) -> usize {
+        (self.uniform_cap.saturating_sub(self.uniform_used.get()) / EXACT_UNIFORM_STRIDE) as usize
+    }
+
     pub(crate) fn begin_frame(&self) {
         self.uniform_used.set(0);
         self.evict_bind_groups();

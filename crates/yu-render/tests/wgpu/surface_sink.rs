@@ -49,14 +49,20 @@ fn table() -> ParamTable {
                         "ID",
                         "ID2",
                         "SET",
+                        "SET2",
                         "X",
                         "Y",
+                        "ID3",
+                        "ID4",
+                        "TRANSITION",
+                        "TRANSITION2",
                         "X2",
                         "Y2",
                         "SX",
                         "SY",
                         "RECTPAINT2",
                         "RECTPAINT3",
+                        "COPY2",
                         "SIZE",
                         "SIZE2",
                         "MERGE",
@@ -2121,4 +2127,290 @@ fn resample_tables_are_per_axis() {
     let wide = stats(&mut renderer);
     assert_eq!(wide.resample_map_bytes, (128 + 48) * 8, "{wide:?}");
     assert_eq!(wide.readback_failures, 0);
+}
+
+fn transition_scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<Rc<Texture>>) {
+    let mut state = GfxState::new(table(), GfxConfig::new(Viewport::new(8, 8)));
+    let assets = ResidentAssets::default();
+    let from = Rc::new(Texture {
+        width: 5,
+        height: 3,
+        rgba: (0..15)
+            .flat_map(|i| [(i * 17) as u8, (255 - i * 9) as u8, (i * 5) as u8, (200 + i) as u8])
+            .collect(),
+    });
+    let to = Rc::new(Texture {
+        width: 4,
+        height: 3,
+        rgba: (0..12)
+            .flat_map(|i| [(255 - i * 13) as u8, (i * 19) as u8, (128 + i * 3) as u8, 255])
+            .collect(),
+    });
+    let mask = Rc::new(Texture {
+        width: 5,
+        height: 3,
+        rgba: (0..15).flat_map(|i| [0, 0, (i * 18) as u8, 255]).collect(),
+    });
+    assets.publish(Rc::from(&b"from.png"[..]), &from);
+    assets.publish(Rc::from(&b"to.png"[..]), &to);
+    assets.publish(Rc::from(&b"mask.png"[..]), &mask);
+    state.set_resident_assets(assets.clone());
+    let arg = |cmd: &str, name: &str, v: Value| {
+        ArgValue::new(
+            table()
+                .params(cmd)
+                .unwrap()
+                .iter()
+                .position(|p| p.name == name)
+                .unwrap() as u8,
+            v,
+        )
+    };
+    let cg = |state: &mut GfxState, id: &str, file: &str, z: i64, sx: i64, sy: i64| {
+        let mut args = vec![
+            arg("CG", "ID", Value::Str(id.as_bytes().to_vec())),
+            arg("CG", "FILE", Value::Str(file.as_bytes().to_vec())),
+            arg("CG", "Z", Value::Int(z)),
+        ];
+        if sx > 0 {
+            args.extend([arg("CG", "SX", Value::Int(sx)), arg("CG", "SY", Value::Int(sy))]);
+        }
+        state.on_event(&VmEvent::DomainCall {
+            frame: 1,
+            domain: Domain::Graphics,
+            name: "CG".into(),
+            args,
+            script: None,
+            pc: None,
+        });
+    };
+    cg(&mut state, "FROM", "from.png", 1, 0, 0);
+    cg(&mut state, "TO", "to.png", 2, 0, 0);
+    cg(&mut state, "MASK", "mask.png", 3, 0, 0);
+    cg(&mut state, "OUT", "", 4, 5, 3);
+    let out = normalize(b"OUT", None, false).path;
+    Rc::make_mut(&mut state.nodes.get_mut(&out).expect("OUT").layer).fill = Some([10, 20, 30, 200]);
+    (Rc::new(std::cell::RefCell::new(state)), assets, vec![from, to, mask])
+}
+
+fn transition(state: &Rc<std::cell::RefCell<GfxState>>, t2: bool, set: i64, set2: i64, xy: Option<(i64, i64)>) {
+    let arg = |name: &str, v: Value| {
+        ArgValue::new(
+            table()
+                .params("CGACT")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == name)
+                .unwrap() as u8,
+            v,
+        )
+    };
+    let mut args = vec![
+        arg("ID", Value::Str(b"FROM".to_vec())),
+        arg("ID2", Value::Str(b"TO".to_vec())),
+    ];
+    if t2 {
+        args.push(arg("ID3", Value::Str(b"MASK".to_vec())));
+        args.push(arg("ID4", Value::Str(b"OUT".to_vec())));
+    } else {
+        args.push(arg("ID3", Value::Str(b"OUT".to_vec())));
+    }
+    args.push(arg("SET", Value::Int(set)));
+    if t2 {
+        args.push(arg("SET2", Value::Int(set2)));
+    }
+    if let Some((x, y)) = xy {
+        args.extend([arg("X", Value::Int(x)), arg("Y", Value::Int(y))]);
+    }
+    args.push(arg(if t2 { "TRANSITION2" } else { "TRANSITION" }, Value::Int(1)));
+    state.borrow_mut().on_event(&VmEvent::DomainCall {
+        frame: 1,
+        domain: Domain::Graphics,
+        name: "CGACT".into(),
+        args,
+        script: None,
+        pc: None,
+    });
+}
+
+#[test]
+fn gpu_sink_transitions_match_the_cpu_kernel() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    for (t2, set, set2, xy) in [
+        (false, 0, 0, None),
+        (false, 128, 0, None),
+        (false, 200, 0, None),
+        (false, 255, 0, None),
+        (false, 128, 0, Some((1, 1))),
+        (false, 77, 0, Some((-2, 0))),
+        (true, 128, 256, Some((0, 0))),
+        (true, 100, 200, Some((1, -1))),
+        (true, 0, 200, Some((0, 0))),
+        (true, 255, 200, Some((0, 0))),
+    ] {
+        let (cpu_state, _cpu_assets, cpu_keep) = transition_scene();
+        let (gpu_state, _gpu_assets, gpu_keep) = transition_scene();
+        assert!(yu_render::driver::FrameRenderer::install_surface_sink(
+            &mut renderer,
+            &gpu_state
+        ));
+        transition(&cpu_state, t2, set, set2, xy);
+        transition(&gpu_state, t2, set, set2, xy);
+        let out = normalize(b"OUT", None, false).path;
+        let gpu_pixels = gpu_state.borrow().layer_surface(&out).unwrap().to_texture();
+        let cpu_pixels = cpu_state.borrow().layer_surface(&out).unwrap().to_texture();
+        assert_eq!(
+            gpu_pixels.width, cpu_pixels.width,
+            "t2={t2} set={set} set2={set2} xy={xy:?}"
+        );
+        assert_eq!(
+            gpu_pixels.height, cpu_pixels.height,
+            "t2={t2} set={set} set2={set2} xy={xy:?}"
+        );
+        assert_eq!(
+            gpu_pixels.rgba, cpu_pixels.rgba,
+            "t2={t2} set={set} set2={set2} xy={xy:?} matches the cpu kernel"
+        );
+        assert_eq!(
+            gpu_state.borrow().layer(&out).map(|l| l.alpha_aware),
+            cpu_state.borrow().layer(&out).map(|l| l.alpha_aware)
+        );
+        let stats = gpu_state.borrow().surface_stats();
+        let transition = yu_gfx::SurfaceCommandKind::Transition.index();
+        assert_eq!(
+            stats.kind_gpu[transition], 1,
+            "t2={t2} set={set} set2={set2} xy={xy:?} ran on the sink"
+        );
+        assert_eq!(
+            stats.kind_kernel_ns[transition], 0,
+            "t2={t2} set={set} set2={set2} xy={xy:?} skipped the kernel"
+        );
+        drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
+    }
+}
+
+fn copy_screen(state: &Rc<std::cell::RefCell<GfxState>>) {
+    let arg = |name: &str, v: Value| {
+        ArgValue::new(
+            table()
+                .params("CGACT")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == name)
+                .unwrap() as u8,
+            v,
+        )
+    };
+    state.borrow_mut().on_event(&VmEvent::DomainCall {
+        frame: 1,
+        domain: Domain::Graphics,
+        name: "CGACT".into(),
+        args: vec![
+            arg("ID", Value::Str(b":/W0/".to_vec())),
+            arg("ID2", Value::Str(b"S".to_vec())),
+            arg("COPY2", Value::Int(1)),
+        ],
+        script: None,
+        pc: None,
+    });
+}
+
+#[test]
+fn gpu_sink_composes_a_frozen_screen_on_the_gpu() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    let (cpu_state, _cpu_assets, cpu_keep) = scene();
+    let (gpu_state, _gpu_assets, gpu_keep) = scene();
+    assert!(yu_render::driver::FrameRenderer::install_surface_sink(
+        &mut renderer,
+        &gpu_state
+    ));
+    paint(&cpu_state);
+    paint(&gpu_state);
+    copy_screen(&cpu_state);
+    let before = renderer.surface_sink_stats().expect("sink stats");
+    copy_screen(&gpu_state);
+    let after = renderer.surface_sink_stats().expect("sink stats");
+    let s = normalize(b"S", None, false).path;
+    let gpu_pixels = gpu_state.borrow().layer_surface(&s).unwrap().to_texture();
+    let cpu_pixels = cpu_state.borrow().layer_surface(&s).unwrap().to_texture();
+    assert_eq!((gpu_pixels.width, gpu_pixels.height), (4, 4));
+    assert_eq!(
+        gpu_pixels.rgba, cpu_pixels.rgba,
+        "the frozen screen matches the cpu composite"
+    );
+    assert_eq!(
+        after.composites.saturating_sub(before.composites),
+        1,
+        "the screen was composed on the sink"
+    );
+    assert_eq!(
+        after.readbacks.saturating_sub(before.readbacks),
+        0,
+        "nothing was read back to compose it"
+    );
+    assert_eq!(renderer.pinned_groups(), 0, "no bind group outlives its texture");
+    drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
+    assert_eq!(
+        renderer.pinned_groups(),
+        0,
+        "the composite's groups retire with the scene"
+    );
+}
+
+fn whole_repaint(state: &Rc<std::cell::RefCell<GfxState>>, set: i64) {
+    let arg = |name: &str, v: Value| {
+        ArgValue::new(
+            table()
+                .params("CGACT")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == name)
+                .unwrap() as u8,
+            v,
+        )
+    };
+    state.borrow_mut().on_event(&VmEvent::DomainCall {
+        frame: 1,
+        domain: Domain::Graphics,
+        name: "CGACT".into(),
+        args: vec![
+            arg("ID", Value::Str(b"T".to_vec())),
+            arg("RECTPAINT3", Value::Int(1)),
+            arg("SET", Value::Int(set)),
+        ],
+        script: None,
+        pc: None,
+    });
+}
+
+#[test]
+fn gpu_sink_whole_surface_repaint_matches_the_cpu_kernel() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    for set in [0x4080_1020u64 as i64, 0x7f80_40c0u64 as i64] {
+        let (cpu_state, _cpu_assets, cpu_keep) = scene();
+        let (gpu_state, _gpu_assets, gpu_keep) = scene();
+        assert!(yu_render::driver::FrameRenderer::install_surface_sink(
+            &mut renderer,
+            &gpu_state
+        ));
+        whole_repaint(&cpu_state, set);
+        whole_repaint(&gpu_state, set);
+        let t = normalize(b"T", None, false).path;
+        let gpu_pixels = gpu_state.borrow().layer_surface(&t).unwrap().to_texture();
+        let cpu_pixels = cpu_state.borrow().layer_surface(&t).unwrap().to_texture();
+        assert_eq!(gpu_pixels.rgba, cpu_pixels.rgba, "whole-surface RECTPAINT3 SET={set:x}");
+        let stats = gpu_state.borrow().surface_stats();
+        assert_eq!(
+            stats.kind_gpu[yu_gfx::SurfaceCommandKind::Paint.index()],
+            1,
+            "SET={set:x} ran on the sink"
+        );
+        drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
+    }
 }

@@ -146,19 +146,14 @@ impl GfxState {
         self.surfaces.borrow_mut().publish(command, Some(snapshot), surface)
     }
 
-    pub(crate) fn publish_layer_version(
+    pub(crate) fn publish_layer_command(
         &mut self,
         target: &LayerId,
-        op: SurfaceOp,
-        source: Option<&LayerId>,
+        command: SurfaceCommand,
         surface: FrozenSurface,
         alpha_aware: bool,
         clear_texts: bool,
     ) -> bool {
-        if !self.nodes.contains_key(target) {
-            return false;
-        }
-        let command = self.surface_command(target, op, source);
         let copy_id = CopyId(self.next_copy());
         self.publish_surface(command, copy_id, Rc::new(surface.clone()));
         self.frozen_pixels.insert(

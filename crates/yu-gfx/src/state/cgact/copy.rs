@@ -169,6 +169,20 @@ impl GfxState {
                 Ok(frozen) => Some(frozen),
                 Err(refusal) => {
                     self.surfaces.borrow_mut().note_freeze_refusal(refusal);
+                    if refusal.permanent() {
+                        self.push_diag(
+                            "CGACT",
+                            error::unimplemented(
+                                error::code::COPY_UNSUPPORTED,
+                                format!(
+                                    "copy source `{}` cannot be frozen: {}; the target keeps its pixels",
+                                    source.display(),
+                                    refusal.name()
+                                ),
+                            ),
+                        );
+                        return true;
+                    }
                     if let CopyRequest::Kind(_) = request {
                         self.defer_copy(kind, source, dest, CopyOffsetPair { x, y, x2, y2 });
                         self.copy_deferred_attributes(kind, source, dest);

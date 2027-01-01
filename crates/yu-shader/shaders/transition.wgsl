@@ -39,14 +39,15 @@ fn transition_pixel(a: vec4<f32>, b: vec4<f32>, weight: i32, scalar_tail: bool) 
     for (var c = 0u; c < 4u; c++) {
         let av = i32(a[c]);
         let bv = i32(b[c]);
-        out[c] = select(
-            av + (((bv - av) * weight) >> 8),
-            bv + (((av - bv) * (256 - weight)) >> 8),
-            weight > 128,
-        );
-        if (weight == 128 && !scalar_tail) {
-            out[c] = (av + bv + 1) >> 1;
+        var value: i32;
+        if (scalar_tail || weight < 128) {
+            value = av + (((bv - av) * weight) >> 8);
+        } else if (weight == 128) {
+            value = (av + bv + 1) >> 1;
+        } else {
+            value = bv + (((av - bv) * (256 - weight)) >> 8);
         }
+        out[c] = clamp(value, 0, 255);
     }
     return vec4<f32>(out) / 255.0;
 }

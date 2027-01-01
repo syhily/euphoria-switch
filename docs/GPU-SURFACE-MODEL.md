@@ -577,10 +577,15 @@ SurfaceStore is the only pixel source of truth.
   `SAVE[ID]` reads the layer's version (`processed_layer_pixels`, then `layer_surface`, then the frozen
   snapshot its texture points at) with no copy chain. The tests that asserted `CompositorFrame.passes`
   structure moved to version and pixel assertions in phase 6.
-- **Phase 3 (transitions)**: landed on the CPU kernel. `cgact_transition` publishes the output version at
-  command time (`SurfaceOp::Transition`; unanchored lerp, anchored `transition_into`, `TRANSITION2` with the
-  mask) whenever the sources resolve and the output has no pending text; `yu-gfx/tests/state/surface_store.rs`
-  pins the pixels against the kernels and the diagnostic an unresolvable source produces.
+- **Phase 3 (transitions)**: landed on the GPU sink (2027-01-01; the CPU kernel stays as the fallback and the
+  reference). `cgact_transition` publishes the output version at command time (`SurfaceOp::Transition`;
+  unanchored lerp, anchored `transition_into`, `TRANSITION2` with the mask) whenever the sources resolve and
+  the output has no pending text. The sink draws `Program::Lerp` or `Program::Transition` over the output
+  canvas from `[base, from, to, (mask)]`, materializing `Fill` inputs (a `FILE=""` output layer) to pixels
+  first; `lerp.wgsl` mirrors `blend_transition_images` exactly (the second buffer is read with the output
+  stride, a row past its length is zero, the odd-width tail column always takes the low formula), which the
+  pre-phase-6 shader did not. `yu-render/tests/wgpu/surface_sink.rs` pins byte parity for ten parameter sets
+  and that the kernel did not run; `yu-gfx/tests/state/surface_store.rs` pins the kernels.
 - **Phase 3 (text and MEIDO)**: landed on the GPU. The engine owns one `TextComposer` handle and shares it
   with the renderer through `FrameRenderer::adopt_text_composer`, so present-time text, the sink and the CPU
   rasterizer resolve glyphs from the same font stack (`FrameRenderer::text_composer` returns a
@@ -599,7 +604,12 @@ SurfaceStore is the only pixel source of truth.
   composites what the frame presents: a subtitle overlay goes over the tree, a movie overlay takes the place
   of the tree (black clear, movie frame, subtitle). Only a hidden main window still defers the copy; the
   same-tick `CG` → `COPY2 :/W0/` order is pinned in `yu-gfx/tests/state/copy2.rs` (see §4.4 for the dated
-  target/landed status).
+  target/landed status). The frozen `Deferred::Composite` materializes on the GPU sink when the copy is
+  taken: the sink owns an `ExactComposer`, draws the `GpuCompositePlan` over the cleared canvas (byte-identical
+  to the CPU composite, no readback), submits mid-composite when its uniform ring fills and resets the ring
+  after each submit; clipped or scaled layers, and a disabled exact composer, keep the CPU composite. The
+  per-layer acceptance set is unchanged: the planner-backed freeze that would lift the integer-position,
+  affine, mask and clip restrictions is the remaining step.
 - **Phase 2f (`SIZE4` and positive `ROTATION`)**: landed with new integer shaders. `Program::Size4` replicates
   the box kernels (ratio-2 modern average, general sum with `i16` wrapping, supersample) and `Program::Rotate`
   replicates the 16.16 fixed-point rotation with its per-row span clipping; both are in the `yu-shader`
@@ -614,16 +624,16 @@ SurfaceStore is the only pixel source of truth.
   documented in [BUILD.md](BUILD.md#gpu-rendering-and-presentation)): §10's readback latency
   (1×1/64×64/720p/1080p), the 0/1/2/4/8 read-point tick distribution, the 300-tick scene matrix at 720p and
   1080p with versions/COW/flush/encoder and read-point submit/upload/readback/retirement metrics plus the
-  per-kind `kinds: name=calls/gpu-calls/sink-us` and `copy_sources: root/group/layer/snapshot/missing`
-  breakdowns of `SurfaceStats`, the pool
+  per-kind `kinds: name=calls/gpu-calls/sink-us/kernel-us`, per-op `ops: name=calls/gpu-calls`,
+  `copy_sources: root/group/layer/snapshot/missing` and `refusals:` breakdowns of `SurfaceStats`, the pool
   watermark against the Horizon budgets (with an optional `gpu-budget` override for the 32/64/128 MiB
   experiments; the sink's command-time textures count against the same surface budget), a forced 4 MiB
   budget proving the CPU fallback, and a `CGACT[TEXT]` parity step that shares the host font composer
   between the sink and the CPU rasterizer. Device loss recovery (§7) stays a manual experiment. The same code runs
   on desktop through `switch/tests/surface_check.rs` (`--ignored --release`, Metal numbers only); it
-  showed the CPU `TRANSITION` kernel costs about 6.5 ms per 720p blend on an Apple Silicon host, so a
-  full-screen `TRANSITION` command on Switch is expected to take tens of milliseconds (a one-shot command
-  in the corpus; a GPU transition pass would remove it).
+  showed the CPU `TRANSITION` kernel cost about 6.5 ms per 720p blend on an Apple Silicon host; the
+  kernel-time probe later measured it at about 12 ms per 720p and 24 ms per 1080p command, which removed it
+  (see the transitions entry below).
 - **Sink input uploads**: a CPU-pixel source is uploaded into the sink's own texture cache for the tick
   that used it; `flush()` keeps the tick's sources under an LRU byte budget (32 MiB on Horizon, 128 MiB
   elsewhere) and releases the rest, and an in-tick overflow submits before it evicts. Before this, uploads

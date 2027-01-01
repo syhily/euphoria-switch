@@ -172,6 +172,7 @@ struct Sample {
     copy_sources: [u64; CopySource::COUNT],
     kind_kernel_ns: [u64; SurfaceCommandKind::COUNT],
     op_calls: [u64; SurfaceOpClass::COUNT],
+    op_gpu: [u64; SurfaceOpClass::COUNT],
     freeze_refusals: [u64; FreezeRefusal::COUNT],
 }
 
@@ -370,6 +371,7 @@ impl Scene {
             copy_sources: store.copy_sources,
             kind_kernel_ns: store.kind_kernel_ns,
             op_calls: store.op_calls,
+            op_gpu: store.op_gpu,
             freeze_refusals: store.freeze_refusals,
         }
     }
@@ -432,7 +434,14 @@ fn ops_summary(first: &Sample, last: &Sample) -> String {
         .iter()
         .filter_map(|class| {
             let delta = last.op_calls[class.index()].saturating_sub(first.op_calls[class.index()]);
-            (delta > 0).then(|| format!("{}={}", class.name(), delta))
+            (delta > 0).then(|| {
+                format!(
+                    "{}={}/{}",
+                    class.name(),
+                    delta,
+                    last.op_gpu[class.index()].saturating_sub(first.op_gpu[class.index()])
+                )
+            })
         })
         .collect::<Vec<_>>()
         .join(" ")

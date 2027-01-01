@@ -16,6 +16,7 @@ use yu_gfx::surface::Texture;
 use yu_gfx::surface::cgact_filter::CgactBlurKind;
 use yu_gfx::surface::cgact_filter::CgactFilterOp;
 use yu_gfx::surface::command::SurfaceOp;
+use yu_gfx::surface::composite::GpuCompositePlan;
 use yu_gfx::surface::session::GpuSurface;
 use yu_gfx::surface::session::SurfaceInput;
 use yu_gfx::surface::session::SurfaceOutcome;
@@ -24,6 +25,10 @@ use yu_gfx::surface::version::gpu_surface_with_region;
 use yu_shader::plan::Program;
 
 use crate::wgpu::device::GpuContext;
+use crate::wgpu::exact_compose::ExactCarry;
+use crate::wgpu::exact_compose::ExactComposer;
+use crate::wgpu::exact_compose::ExactDrawCall;
+use crate::wgpu::exact_compose::ExactGpuParams;
 use crate::wgpu::frame::passes::BlitCmd;
 use crate::wgpu::frame::passes::FramePlan;
 use crate::wgpu::frame::passes::PaintCmd;
@@ -31,8 +36,10 @@ use crate::wgpu::frame::passes::PlannedPass;
 use crate::wgpu::frame::passes::PlannedTarget;
 use crate::wgpu::frame::passes::QuadRectU32;
 use crate::wgpu::frame::passes::push_quad;
+use crate::wgpu::pipelines::AnchorTransitionBindParams;
 use crate::wgpu::pipelines::CompositeBindParams;
 use crate::wgpu::pipelines::LayerMergeBindParams;
+use crate::wgpu::pipelines::LerpBindParams;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::RenderKey;
 use crate::wgpu::pipelines::ResampleBindGroupRequest;
@@ -47,6 +54,8 @@ use crate::wgpu::textures::TextureCache;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SurfaceSinkStats {
     pub executed: u64,
+
+    pub composites: u64,
 
     pub flushes: u64,
 
@@ -103,6 +112,30 @@ struct VertexSlot {
     cursor: u64,
 }
 
+struct TransitionArgs {
+    masked: bool,
+    anchored: bool,
+    dx: i64,
+    dy: i64,
+    blend: i64,
+    blend2: i64,
+}
+
+struct TransitionRequest<'a> {
+    base: &'a Rc<FrozenSurface>,
+    base_pixels: Option<&'a Texture>,
+    from: &'a Rc<FrozenSurface>,
+    from_pixels: Option<&'a Texture>,
+    to: &'a Rc<FrozenSurface>,
+    to_pixels: Option<&'a Texture>,
+    mask: Option<(&'a Rc<FrozenSurface>, Option<&'a Texture>)>,
+    anchored: bool,
+    dx: i64,
+    dy: i64,
+    blend: i64,
+    blend2: i64,
+}
+
 pub(crate) struct SinkMemory {
     pub surfaces: usize,
 
@@ -111,6 +144,8 @@ pub(crate) struct SinkMemory {
     pub readback: usize,
 
     pub vertices: usize,
+
+    pub exact: usize,
 }
 
 struct ProducedTexture {
@@ -175,6 +210,8 @@ fn vertex_stride() -> u64 {
 pub struct SinkShared {
     ctx: GpuContext,
     pipelines: PipelineCache,
+
+    exact: Option<ExactComposer>,
     gpu: TextureCache,
     targets: TargetSet,
     surfaces: LayerSurfaces,
@@ -296,6 +333,15 @@ impl SinkShared {
     pub(crate) fn settle_frame(&mut self) {
         self.surfaces.after_submit(&self.ctx.queue);
         self.retire_groups();
+        self.reset_uniform_ring();
+    }
+
+    fn reset_uniform_ring(&mut self) {
+        if self.encoder.is_none()
+            && let Some(exact) = &self.exact
+        {
+            exact.begin_frame();
+        }
     }
 
     fn submit_buffer(&mut self, buffer: wgpu::CommandBuffer) {
@@ -325,9 +371,15 @@ impl SinkShared {
     fn retire_groups(&mut self) {
         let retired = self.surfaces.take_retired();
         self.pipelines.forget_textures(&retired);
+        if let Some(exact) = &self.exact {
+            exact.forget_textures(&retired);
+        }
         self.outbound.extend(retired);
         let pages = self.text_gpu.borrow_mut().take_sink_retired();
         self.pipelines.forget_textures(&pages);
+        if let Some(exact) = &self.exact {
+            exact.forget_textures(&pages);
+        }
     }
 
     pub(crate) fn live_texture_ids(&self, out: &mut std::collections::BTreeSet<u64>) {
@@ -410,11 +462,21 @@ impl SinkShared {
         self.gpu.live_texture_ids(&mut live);
         self.text_gpu.borrow().live_texture_ids(&mut live);
         self.targets.live_texture_ids(&mut live);
-        self.pipelines
+        let mut pinned = self
+            .pipelines
             .audit_groups(&live)
             .into_iter()
             .map(|(id, _)| (id, "sink.bind_groups"))
-            .collect()
+            .collect::<Vec<_>>();
+        if let Some(exact) = &self.exact {
+            pinned.extend(
+                exact
+                    .audit_groups(&live)
+                    .into_iter()
+                    .map(|(id, _)| (id, "sink.exact.bind_groups")),
+            );
+        }
+        pinned
     }
 
     fn resident_texture(&self, asset: &FrozenAsset) -> Option<Rc<TexRef>> {
@@ -1091,6 +1153,324 @@ impl SinkShared {
         })
     }
 
+    fn transition(&mut self, request: TransitionRequest<'_>) -> Result<GpuSurface, Diag> {
+        let TransitionRequest {
+            base,
+            base_pixels,
+            from,
+            from_pixels,
+            to,
+            to_pixels,
+            mask,
+            anchored,
+            dx,
+            dy,
+            blend,
+            blend2,
+        } = request;
+        let canvas = base.canvas();
+        if canvas.width == 0 || canvas.height == 0 {
+            return Err(Diag::recoverable("gpu.surface_sink.zero_size", Boundary::Platform)
+                .with_detail("a zero-size transition keeps the cpu kernel"));
+        }
+        let base_tex = self.any_input_texture(base, base_pixels)?;
+        let from_tex = self.any_input_texture(from, from_pixels)?;
+        let to_tex = self.any_input_texture(to, to_pixels)?;
+        let (dx, dy) = (
+            i32::try_from(dx).map_err(|_| {
+                Diag::recoverable("gpu.surface_sink.transition", Boundary::Platform).with_detail("dx overflows i32")
+            })?,
+            i32::try_from(dy).map_err(|_| {
+                Diag::recoverable("gpu.surface_sink.transition", Boundary::Platform).with_detail("dy overflows i32")
+            })?,
+        );
+        let out = if anchored {
+            let mask_tex = match mask {
+                Some((surface, pixels)) => self.any_input_texture(surface, pixels)?,
+                None => Rc::clone(&to_tex),
+            };
+            self.pipelines
+                .ensure_render(&self.ctx, RenderKey::Program(Program::Transition))?;
+            let bind = self.pipelines.create_anchor_transition_bind_group(
+                &self.ctx,
+                [&base_tex.view, &from_tex.view, &to_tex.view, &mask_tex.view],
+                AnchorTransitionBindParams {
+                    tex_ids: [base_tex.id, from_tex.id, to_tex.id, mask_tex.id],
+                    mode: u32::from(mask.is_some()),
+                    dx,
+                    dy,
+                    progress: i32::try_from(blend.clamp(-1, 1_000_000)).unwrap_or(i32::MAX),
+                    contrast: i32::try_from(blend2.clamp(-1, 1_000_000)).unwrap_or(i32::MAX),
+                },
+            )?;
+            let out = self.acquire(canvas.width, canvas.height, "surface sink transition")?;
+            self.draw_fullscreen(&out, Program::Transition, &bind)?;
+            out
+        } else {
+            let f = (blend.clamp(0, 255) as u32) + 1;
+            if (f >= 256 || from_tex.id == to_tex.id) && to_tex.width == canvas.width && to_tex.height == canvas.height
+            {
+                let surface = self.gpu_output(&to_tex, canvas, base.size());
+                self.stats.executed = self.stats.executed.saturating_add(1);
+                return Ok(GpuSurface {
+                    surface,
+                    alpha_aware: Some(true),
+                });
+            }
+            self.pipelines
+                .ensure_render(&self.ctx, RenderKey::Program(Program::Lerp))?;
+            let bind = self.pipelines.create_lerp_bind_group(
+                &self.ctx,
+                [&from_tex.view, &to_tex.view],
+                LerpBindParams {
+                    tex_ids: [from_tex.id, to_tex.id],
+                    f,
+                    output_width: canvas.width,
+                },
+            )?;
+            let out = self.acquire(canvas.width, canvas.height, "surface sink transition")?;
+            self.draw_fullscreen(&out, Program::Lerp, &bind)?;
+            out
+        };
+        self.stats.executed = self.stats.executed.saturating_add(1);
+        let surface = self.gpu_output(&out, canvas, base.size());
+        self.stage_output(&surface, out);
+        Ok(GpuSurface {
+            surface,
+            alpha_aware: Some(true),
+        })
+    }
+
+    fn source_pixels_shared(&self, surface: &FrozenSurface) -> Result<Option<Rc<Texture>>, Diag> {
+        if self.resident(surface) {
+            return Ok(None);
+        }
+        surface.read_pixels().map(Some)
+    }
+
+    fn any_input_texture(&mut self, surface: &FrozenSurface, pixels: Option<&Texture>) -> Result<Rc<TexRef>, Diag> {
+        match surface {
+            FrozenSurface::Fill(_) => {
+                let texture = surface.to_texture();
+                let id = self.gpu.upload(
+                    &self.ctx,
+                    texture.width,
+                    texture.height,
+                    &texture.rgba,
+                    "surface sink fill input",
+                )?;
+                self.stats.upload_bytes = self.stats.upload_bytes.saturating_add(texture.rgba.len() as u64);
+                self.gpu
+                    .shared(id)
+                    .ok_or_else(|| Diag::fatal("gpu.surface_sink.upload", Boundary::Platform))
+            }
+
+            FrozenSurface::Asset(_) => self.input_texture(surface, pixels),
+        }
+    }
+
+    fn clear_texture(&mut self, out: &Rc<TexRef>, rgba: [u8; 4]) -> Result<(), Diag> {
+        let SinkShared { ctx, encoder, .. } = self;
+        let encoder = encoder.get_or_insert_with(|| {
+            ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("yu-backend-wgpu surface sink"),
+            })
+        });
+        let attachments = [Some(wgpu::RenderPassColorAttachment {
+            view: &out.view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color {
+                    r: f64::from(rgba[0]) / 255.0,
+                    g: f64::from(rgba[1]) / 255.0,
+                    b: f64::from(rgba[2]) / 255.0,
+                    a: f64::from(rgba[3]) / 255.0,
+                }),
+                store: wgpu::StoreOp::Store,
+            },
+        })];
+        drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("yu-backend-wgpu surface sink composite clear"),
+            color_attachments: &attachments,
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        }));
+        Ok(())
+    }
+
+    fn paint_onto(
+        &mut self,
+        out: &Rc<TexRef>,
+        alpha_only: bool,
+        rgba: [u8; 4],
+        region: (i64, i64, i64, i64),
+    ) -> Result<(), Diag> {
+        let (width, height) = (out.width, out.height);
+        let (x, y, x2, y2) = region;
+        let (x0, y0) = (x.max(0), y.max(0));
+        let (x1, y1) = (x2.min(i64::from(width) - 1), y2.min(i64::from(height) - 1));
+        if x1 < x0 || y1 < y0 {
+            return Ok(());
+        }
+        let color = if alpha_only {
+            [0.0, 0.0, 0.0, f32::from(rgba[3]) / 255.0]
+        } else {
+            rgba.map(|v| f32::from(v) / 255.0)
+        };
+        self.pipelines
+            .ensure_render(&self.ctx, RenderKey::Paint { alpha_only })?;
+        self.pipelines.ensure_paint_bind_group(&self.ctx, alpha_only, color)?;
+        let mut plan = FramePlan::default();
+        plan.textures.insert(out.id, out.texture.clone());
+        plan.views.insert(out.id, out.view.clone());
+        push_quad(
+            &mut plan.vertices,
+            width,
+            height,
+            QuadRectU32 {
+                x: f64::from(x0 as u32),
+                y: f64::from(y0 as u32),
+                width: (x1 - x0 + 1) as u32,
+                height: (y1 - y0 + 1) as u32,
+                alpha: 1.0,
+            },
+        );
+        let vertices = self.write_vertices(bytemuck::cast_slice(&plan.vertices))?;
+        let first_vertex = vertices.1;
+        let mut pass = PlannedPass {
+            target: Some(PlannedTarget::Commands),
+            ..PlannedPass::default()
+        };
+        pass.paints.push(PaintCmd {
+            target_id: out.id,
+            alpha_only,
+            color: color.map(f32::to_bits),
+            first_vertex,
+        });
+        let SinkShared {
+            ctx,
+            pipelines,
+            gpu,
+            targets,
+            encoder,
+            ..
+        } = self;
+        let encoder = encoder.get_or_insert_with(|| {
+            ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("yu-backend-wgpu surface sink"),
+            })
+        });
+        encode_command_pass(
+            &mut 0,
+            &mut 0,
+            pipelines,
+            &pass,
+            CommandPassEncodeCtx {
+                encoder,
+                plan: &plan,
+                gpu,
+                targets,
+            },
+            Some(&vertices.0),
+        )?;
+        Ok(())
+    }
+
+    fn compose(&mut self, spec: &GpuCompositePlan) -> Result<Rc<TexRef>, Diag> {
+        if self.exact.is_none() {
+            return Err(Diag::recoverable("gpu.surface_sink.compose", Boundary::Platform)
+                .with_detail("exact composition is disabled; the cpu composite runs"));
+        }
+        let (width, height) = (spec.size.width, spec.size.height);
+        if width == 0 || height == 0 {
+            return Err(Diag::recoverable("gpu.surface_sink.zero_size", Boundary::Platform)
+                .with_detail("a zero-size composite keeps the cpu kernel"));
+        }
+        let out = self.acquire(width, height, "surface sink composite")?;
+        self.clear_texture(&out, spec.clear)?;
+        for layer in &spec.layers {
+            if layer.width == 0 || layer.height == 0 {
+                continue;
+            }
+            let (src_tex, src_w, src_h) = if let Some(rgba) = layer.solid {
+                let id = self.gpu.ensure_solid_color(&self.ctx, rgba)?;
+                let tex = self
+                    .gpu
+                    .shared(id)
+                    .ok_or_else(|| Diag::fatal("gpu.surface_sink.solid", Boundary::Platform))?;
+                (tex, 1, 1)
+            } else {
+                let pixels = self.source_pixels_shared(&layer.source)?;
+                let tex = self.any_input_texture(&layer.source, pixels.as_deref())?;
+                if tex.width != layer.width || tex.height != layer.height {
+                    return Err(Diag::recoverable("gpu.surface_sink.compose", Boundary::Platform)
+                        .with_detail("a clipped or scaled layer keeps the cpu composite"));
+                }
+                (tex, layer.width, layer.height)
+            };
+            if self.exact.as_ref().is_some_and(|exact| exact.uniform_room() == 0) {
+                self.submit();
+                self.reset_uniform_ring();
+            }
+            let SinkShared {
+                ctx, exact, encoder, ..
+            } = self;
+            let (Some(exact), Some(encoder)) = (exact.as_ref(), encoder.as_mut()) else {
+                return Err(Diag::fatal("gpu.surface_sink.compose", Boundary::Platform)
+                    .with_detail("the exact composer vanished mid-composite"));
+            };
+            exact.encode_draw(
+                ctx,
+                encoder,
+                ExactDrawCall {
+                    dst_tex: &out.texture,
+                    dst_view: &out.view,
+                    dst_key: out.id,
+                    src_view: &src_tex.view,
+                    src_key: src_tex.id,
+                    mask_view: None,
+                    mask_key: 0,
+                    params: ExactGpuParams {
+                        dst_w: width,
+                        dst_h: height,
+                        src_tex_w: src_w,
+                        src_tex_h: src_h,
+                        mask_tex_w: 0,
+                        mask_tex_h: 0,
+                        clip_x0: layer.dst_x as i32,
+                        clip_y0: layer.dst_y as i32,
+                        clip_w: layer.width,
+                        clip_h: layer.height,
+                        layer_a: i32::from(layer.layer_a),
+                        mode_code: u32::from(layer.mode_code),
+                        flags: if layer.pixel_alpha { 513 } else { 512 },
+                        t: 0,
+                        ta: 0,
+                        pad0: 0,
+                        left: layer.dst_x as f32,
+                        top: layer.dst_y as f32,
+                        dest_w: layer.width as f32,
+                        dest_h: layer.height as f32,
+                        uv0: 0.0,
+                        uv1: 0.0,
+                        uv2: 1.0,
+                        uv3: 1.0,
+                    },
+                },
+            );
+        }
+        for &(alpha_only, rgba, region) in &spec.paints {
+            let full = (0, 0, i64::from(width) - 1, i64::from(height) - 1);
+            self.paint_onto(&out, alpha_only, rgba, region.unwrap_or(full))?;
+        }
+        self.stats.executed = self.stats.executed.saturating_add(1);
+        self.stats.composites = self.stats.composites.saturating_add(1);
+        Ok(out)
+    }
+
     fn draw_fullscreen(&mut self, out: &Rc<TexRef>, program: Program, bind: &wgpu::BindGroup) -> Result<(), Diag> {
         let pipeline = self
             .pipelines
@@ -1443,6 +1823,7 @@ impl SinkShared {
             textures: self.gpu.live_bytes(),
             readback: self.readback.capacity() as usize,
             vertices: self.vertices.as_ref().map_or(0, |slot| slot.capacity as usize),
+            exact: self.exact.as_ref().map_or(0, ExactComposer::live_bytes),
         }
     }
 
@@ -1572,12 +1953,15 @@ impl WgpuSurfaceSink {
         ctx: GpuContext,
         text: Rc<RefCell<crate::core::TextComposer>>,
         text_gpu: Rc<RefCell<crate::wgpu::text_gpu::TextGpuRenderer>>,
+        carry: Option<ExactCarry>,
     ) -> Result<Self, Diag> {
         let pipelines = PipelineCache::new(&ctx)?;
+        let exact = carry.map(|carry| ExactComposer::new(&ctx, carry)).transpose()?;
         let shared = Rc::new_cyclic(|owner| {
             RefCell::new(SinkShared {
                 ctx,
                 pipelines,
+                exact,
                 gpu: TextureCache::new(),
                 targets: TargetSet::new(),
                 surfaces: LayerSurfaces::new(),
@@ -1698,15 +2082,92 @@ impl WgpuSurfaceSink {
             }
         }
     }
+    fn transition(&mut self, input: &[SurfaceInput], args: TransitionArgs) -> SurfaceOutcome {
+        let [
+            SurfaceInput::Surface(base),
+            SurfaceInput::Surface(from),
+            SurfaceInput::Surface(to),
+            rest @ ..,
+        ] = input
+        else {
+            return SurfaceOutcome::Cpu;
+        };
+        let (anchored, dx, dy, blend, blend2) = (args.anchored, args.dx, args.dy, args.blend, args.blend2);
+        let mask = match (args.masked, rest) {
+            (true, [SurfaceInput::Surface(mask), ..]) => Some(mask),
+            (false, []) => None,
+            _ => return SurfaceOutcome::Cpu,
+        };
+        let (Ok(base_pixels), Ok(from_pixels), Ok(to_pixels)) = (
+            self.source_pixels(base),
+            self.source_pixels(from),
+            self.source_pixels(to),
+        ) else {
+            return SurfaceOutcome::Cpu;
+        };
+        let mask_pixels = match mask {
+            Some(mask) => match self.source_pixels(mask) {
+                Ok(pixels) => Some((Rc::clone(mask), pixels)),
+                Err(_) => return SurfaceOutcome::Cpu,
+            },
+            None => None,
+        };
+        match self.shared.borrow_mut().transition(TransitionRequest {
+            base,
+            base_pixels: base_pixels.as_deref(),
+            from,
+            from_pixels: from_pixels.as_deref(),
+            to,
+            to_pixels: to_pixels.as_deref(),
+            mask: mask_pixels
+                .as_ref()
+                .map(|(surface, pixels)| (surface, pixels.as_deref())),
+            anchored,
+            dx,
+            dy,
+            blend,
+            blend2,
+        }) {
+            Ok(outcome) => SurfaceOutcome::Gpu(outcome),
+            Err(diag) => {
+                log::warn!(target: "yu-render", "[surface-sink] transition falls back to the cpu kernel: {diag}");
+                SurfaceOutcome::Cpu
+            }
+        }
+    }
+
+    fn compose(
+        &mut self,
+        spec: &GpuCompositePlan,
+        region: yu_gfx::CopyRegion,
+        display: yu_gfx::SizeU32,
+    ) -> SurfaceOutcome {
+        let mut shared = self.shared.borrow_mut();
+        let composed = match shared.compose(spec) {
+            Ok(texture) => texture,
+            Err(diag) => {
+                log::warn!(target: "yu-render", "[surface-sink] composite falls back to the cpu kernel: {diag}");
+                return SurfaceOutcome::Cpu;
+            }
+        };
+        let surface = shared.gpu_output(&composed, spec.size, spec.size);
+        shared.stage_output(&surface, Rc::clone(&composed));
+        let composed = Rc::new(surface);
+        match shared.copy_crop(&composed, None, region, display) {
+            Ok(outcome) => SurfaceOutcome::Gpu(outcome),
+            Err(diag) => {
+                log::warn!(target: "yu-render", "[surface-sink] composite crop falls back to the cpu kernel: {diag}");
+                SurfaceOutcome::Cpu
+            }
+        }
+    }
+
     fn execute_on_gpu(&mut self, command: &SurfaceCommand, input: &[SurfaceInput]) -> SurfaceOutcome {
         let Some(SurfaceInput::Surface(source)) = input.first() else {
             return SurfaceOutcome::Cpu;
         };
         let (paint, region, alpha_rule) = match &command.op {
-            SurfaceOp::Repaint {
-                paint,
-                region: Some(region),
-            } => (*paint, *region, None),
+            SurfaceOp::Repaint { paint, region } => (*paint, region.unwrap_or((0, 0, i64::MAX, i64::MAX)), None),
             SurfaceOp::Filter {
                 region: Some(region),
                 op,
@@ -1723,6 +2184,11 @@ impl WgpuSurfaceSink {
                 (paint, *region, Some((rule, set)))
             }
             SurfaceOp::Copy { region, display } => {
+                if let FrozenSurface::Asset(asset) = source.as_ref()
+                    && let Some(spec) = asset.unmaterialized_composite_plan()
+                {
+                    return self.compose(&spec, *region, *display);
+                }
                 let Ok(pixels) = self.source_pixels(source) else {
                     return SurfaceOutcome::Cpu;
                 };
@@ -1860,6 +2326,25 @@ impl WgpuSurfaceSink {
                     }
                 };
             }
+            SurfaceOp::Transition {
+                masked,
+                dx,
+                dy,
+                blend,
+                blend2,
+            } => {
+                return self.transition(
+                    input,
+                    TransitionArgs {
+                        masked: *masked,
+                        anchored: *masked || *dx != 0 || *dy != 0,
+                        dx: *dx,
+                        dy: *dy,
+                        blend: *blend,
+                        blend2: blend2.unwrap_or(0),
+                    },
+                );
+            }
             SurfaceOp::Merge(blend) => {
                 let [SurfaceInput::Surface(_), SurfaceInput::Surface(upper)] = input else {
                     return SurfaceOutcome::Cpu;
@@ -1925,11 +2410,12 @@ impl WgpuSurfaceSink {
 impl SurfaceSink for WgpuSurfaceSink {
     fn supports(&self, op: &SurfaceOp) -> bool {
         match op {
-            SurfaceOp::Repaint { region: Some(_), .. }
+            SurfaceOp::Repaint { .. }
             | SurfaceOp::Copy { .. }
             | SurfaceOp::Merge(_)
             | SurfaceOp::Resize { .. }
-            | SurfaceOp::Transform(_) => true,
+            | SurfaceOp::Transform(_)
+            | SurfaceOp::Transition { .. } => true,
             SurfaceOp::Size4 { size, .. } => size.width > 0 && size.height > 0,
             SurfaceOp::Rotation { degrees, .. } => degrees % 360 >= 0,
             SurfaceOp::Scale { .. } | SurfaceOp::ScaleHundredths { .. } => true,

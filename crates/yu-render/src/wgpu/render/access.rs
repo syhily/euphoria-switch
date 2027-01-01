@@ -53,6 +53,24 @@ impl WgpuRenderer {
         Some(surface)
     }
 
+    pub fn read_screen_now(&mut self) -> Result<Surface, Diag> {
+        let texture = self
+            .screen_target()
+            .map(|(_, width, height, texture)| (width, height, texture.clone()))
+            .ok_or_else(|| {
+                Diag::fatal("platform.gpu.target", yu_diag::Boundary::Platform).with_detail("no screen target")
+            })?;
+        let encoder = self
+            .gpu
+            .ctx
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("yu-backend-wgpu screen read"),
+            });
+        self.readback
+            .read_now(&self.gpu.ctx, &texture.2, texture.0, texture.1, encoder)
+    }
+
     pub fn dump_layers(&mut self, filter: &str, mut emit: impl FnMut(&str, &Surface)) -> Result<usize, Diag> {
         let items = self.gpu.surfaces.materialized_layers();
         let mut written = 0usize;
@@ -240,8 +258,17 @@ impl WgpuRenderer {
     }
 
     pub fn install_surface_sink(&mut self, state: &Rc<RefCell<yu_gfx::GfxState>>) -> Result<(), Diag> {
-        let sink =
-            surface_sink::WgpuSurfaceSink::new(self.gpu.ctx.clone(), self.text_shared(), self.text_gpu_shared())?;
+        let carry = self.tuning.exact_compute.then_some(if self.tuning.exact_carry_relaxed {
+            crate::wgpu::exact_compose::ExactCarry::PerPixel
+        } else {
+            crate::wgpu::exact_compose::ExactCarry::Emulate
+        });
+        let sink = surface_sink::WgpuSurfaceSink::new(
+            self.gpu.ctx.clone(),
+            self.text_shared(),
+            self.text_gpu_shared(),
+            carry,
+        )?;
         sink.shared().borrow_mut().set_surface_budget(self.surface_budget);
         self.surface_sink = Some(sink.shared());
         self.surface_state = Some(Rc::clone(state));
@@ -326,7 +353,7 @@ impl WgpuRenderer {
         let surfaces = self.gpu.surfaces.resident_bytes();
         let textures = self.gpu.gpu_textures.live_bytes();
         let sink = sink.map_or(0, |memory| {
-            memory.surfaces + memory.textures + memory.readback + memory.vertices
+            memory.surfaces + memory.textures + memory.readback + memory.vertices + memory.exact
         });
         let readback =
             (self.readback.capacity() + self.snapshot_readback.capacity() + self.scale_readback.capacity()) as usize;

@@ -5,10 +5,18 @@ use crate::Failure;
 use crate::engine::Engine;
 
 impl Engine {
-    pub fn write_png(&self, path: &std::path::Path) -> CliResult<usize> {
-        let surface = self
-            .last_surface
-            .as_deref()
+    pub fn write_png(&mut self, path: &std::path::Path) -> CliResult<usize> {
+        let read = self
+            .wgpu_renderer_mut()
+            .map(yu_render::wgpu::WgpuRenderer::read_screen_now);
+        let read = match read {
+            Some(Ok(surface)) => Some(surface),
+            Some(Err(diag)) => return Err(Failure::runtime(format!("screen read failed: {diag}"))),
+            None => None,
+        };
+        let read = read.as_ref();
+        let surface = read
+            .or(self.last_surface.as_deref())
             .ok_or_else(|| Failure::runtime("no frame to write"))?;
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)

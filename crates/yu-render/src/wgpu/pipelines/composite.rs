@@ -80,3 +80,60 @@ impl PipelineCache {
         self.create_param_group(ctx, Program::Merge, [lower_id, upper_id, 0, 0], words, &[lower, upper])
     }
 }
+
+pub(crate) struct LerpBindParams {
+    pub tex_ids: [u64; 2],
+    pub f: u32,
+    pub output_width: u32,
+}
+
+pub(crate) struct AnchorTransitionBindParams {
+    pub tex_ids: [u64; 4],
+    pub mode: u32,
+    pub dx: i32,
+    pub dy: i32,
+    pub progress: i32,
+    pub contrast: i32,
+}
+
+impl PipelineCache {
+    pub(crate) fn create_lerp_bind_group(
+        &mut self,
+        ctx: &GpuContext,
+        views: [&wgpu::TextureView; 2],
+        params: LerpBindParams,
+    ) -> Result<wgpu::BindGroup, Diag> {
+        let LerpBindParams {
+            tex_ids,
+            f,
+            output_width,
+        } = params;
+        let mut words = [0u32; 12];
+        words[0] = f;
+        words[1] = output_width;
+        self.create_param_group(ctx, Program::Lerp, [tex_ids[0], tex_ids[1], 0, 0], words, &views)
+    }
+
+    pub(crate) fn create_anchor_transition_bind_group(
+        &mut self,
+        ctx: &GpuContext,
+        views: [&wgpu::TextureView; 4],
+        params: AnchorTransitionBindParams,
+    ) -> Result<wgpu::BindGroup, Diag> {
+        let AnchorTransitionBindParams {
+            tex_ids,
+            mode,
+            dx,
+            dy,
+            progress,
+            contrast,
+        } = params;
+        let mut words = [0u32; 12];
+        words[0] = mode;
+        words[1] = dx as u32;
+        words[2] = dy as u32;
+        words[3] = progress as u32;
+        words[4] = contrast as u32;
+        self.create_param_group(ctx, Program::Transition, tex_ids, words, &views)
+    }
+}

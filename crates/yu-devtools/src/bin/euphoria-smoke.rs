@@ -12,6 +12,19 @@ fn main() {
     let click_interval = args
         .get(4)
         .map_or(0, |value| value.parse::<u32>().expect("click interval"));
+    let clicks: Vec<(u32, i64, i64)> = args.get(5).map_or(Vec::new(), |script| {
+        script
+            .split(';')
+            .filter(|step| !step.is_empty())
+            .map(|step| {
+                let mut fields = step.split(':');
+                let frame = fields.next().unwrap().parse::<u32>().expect("frame");
+                let x = fields.next().unwrap().parse::<i64>().expect("x");
+                let y = fields.next().unwrap().parse::<i64>().expect("y");
+                (frame, x, y)
+            })
+            .collect()
+    });
     let save = Path::new("target/switch-save");
     let mut engine = yu_devtools::create_game_engine(Path::new(root), save).expect("engine creation");
     for frame in 0..frames {
@@ -19,6 +32,12 @@ fn main() {
             engine.set_cursor(820, 405);
             engine.set_input("MOUSE_L", true);
         } else if click_interval > 0 && frame % click_interval == 1 {
+            engine.set_input("MOUSE_L", false);
+        }
+        if let Some((_, x, y)) = clicks.iter().find(|(at, _, _)| *at == frame) {
+            engine.set_cursor(*x, *y);
+            engine.set_input("MOUSE_L", true);
+        } else if clicks.iter().any(|(at, _, _)| *at + 1 == frame) {
             engine.set_input("MOUSE_L", false);
         }
         engine.tick().expect("running game frames");
@@ -61,7 +80,14 @@ fn main() {
     let ops = yu_gfx::SurfaceOpClass::ALL
         .iter()
         .filter(|class| stats.op_calls[class.index()] > 0)
-        .map(|class| format!("{}={}", class.name(), stats.op_calls[class.index()]))
+        .map(|class| {
+            format!(
+                "{}={}/{}",
+                class.name(),
+                stats.op_calls[class.index()],
+                stats.op_gpu[class.index()]
+            )
+        })
         .collect::<Vec<_>>();
     let sources = yu_gfx::CopySource::ALL
         .iter()

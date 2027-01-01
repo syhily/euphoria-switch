@@ -42,6 +42,8 @@ use yu_model::event::VmEvent;
 use yu_model::tables::YscmTable;
 use yu_model::value::Value;
 
+use crate::support::add;
+
 const MERGED: [u8; 4] = [127, 0, 127, 255];
 
 const HALF_RED: [u8; 4] = [255, 0, 0, 128];
@@ -682,6 +684,16 @@ fn surface_stats_break_versions_down_by_kind_and_copy_source() {
         1,
         "the repaint is told apart from text"
     );
+    assert_eq!(
+        stats.op_gpu[SurfaceOpClass::Repaint.index()],
+        1,
+        "and it ran on the sink"
+    );
+    assert_eq!(
+        stats.op_gpu[SurfaceOpClass::Merge.index()],
+        0,
+        "while the merge kernel stayed on the cpu"
+    );
     assert_eq!(stats.op_calls[SurfaceOpClass::Text.index()], 0);
     let scanned: usize = scene
         .state
@@ -744,6 +756,32 @@ fn surface_stats_break_versions_down_by_kind_and_copy_source() {
         "{:?}",
         scene.state.diagnostics()
     );
+    assert_eq!(scene.state.pending_op_count(), 1, "a moving condition keeps retrying");
+    scene.state.retry_pending_ops();
+    assert_eq!(scene.state.pending_op_count(), 1, "and again after the retry");
+
+    Rc::make_mut(&mut scene.state.nodes.get_mut(&layer_id("A")).expect("layer").layer)
+        .transform
+        .x = 0.0;
+    scene.state.retry_pending_ops();
+    assert_eq!(
+        scene.state.pending_op_count(),
+        0,
+        "the copy ran once the child became executable"
+    );
+
+    add(&mut scene.state, "PLAIN", 256, 5);
+    add(&mut scene.state, "PLAIN/CHILD", 256, 6);
+    scene.copy2(":/W0", "P");
+    let stats = scene.state.surface_stats();
+    assert_eq!(stats.freeze_refusals[FreezeRefusal::NestedNonGroup.index()], 1);
+    assert_eq!(scene.state.pending_op_count(), 0, "a structural refusal is not retried");
+    let diags = scene.state.diagnostics();
+    let diag = diags
+        .iter()
+        .find(|diag| diag.detail.contains("cannot be frozen: nested_non_group"))
+        .expect("the refusal is reported");
+    assert_eq!(diag.severity, "Unimplemented");
 }
 
 #[test]

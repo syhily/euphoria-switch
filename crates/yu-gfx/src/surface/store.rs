@@ -149,6 +149,18 @@ impl FreezeRefusal {
         self as usize
     }
 
+    pub const fn permanent(self) -> bool {
+        matches!(
+            self,
+            Self::NodeMissing
+                | Self::RegionOutOfBounds
+                | Self::NestedNonGroup
+                | Self::ChildOffsetOverflow
+                | Self::MainGroupNested
+                | Self::GroupCanvasEmpty
+        )
+    }
+
     pub const fn name(self) -> &'static str {
         match self {
             Self::NodeMissing => "node_missing",
@@ -205,6 +217,8 @@ pub struct SurfaceStats {
 
     pub op_calls: [u64; SurfaceOpClass::COUNT],
 
+    pub op_gpu: [u64; SurfaceOpClass::COUNT],
+
     pub freeze_refusals: [u64; FreezeRefusal::COUNT],
 }
 
@@ -225,6 +239,7 @@ pub struct SurfaceStore {
     kernel_ns: u64,
     kind_kernel_ns: [u64; SurfaceCommandKind::COUNT],
     op_calls: [u64; SurfaceOpClass::COUNT],
+    op_gpu: [u64; SurfaceOpClass::COUNT],
     freeze_refusals: [u64; FreezeRefusal::COUNT],
     installed_total: usize,
 }
@@ -360,7 +375,9 @@ impl SurfaceStore {
         let kind = command.op.kind().index();
         self.kind_us[kind] = self.kind_us[kind].saturating_add(elapsed);
         if matches!(outcome, SurfaceOutcome::Gpu(_)) {
+            let class = command.op.probe_class().index();
             self.kind_gpu[kind] = self.kind_gpu[kind].saturating_add(1);
+            self.op_gpu[class] = self.op_gpu[class].saturating_add(1);
         }
         outcome
     }
@@ -475,6 +492,7 @@ impl SurfaceStore {
             kernel_ns: self.kernel_ns,
             kind_kernel_ns: self.kind_kernel_ns,
             op_calls: self.op_calls,
+            op_gpu: self.op_gpu,
             freeze_refusals: self.freeze_refusals,
             ..SurfaceStats::default()
         };

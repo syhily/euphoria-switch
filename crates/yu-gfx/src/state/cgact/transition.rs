@@ -5,8 +5,22 @@ use crate::layer::LayerId;
 use crate::layer::LayerStatus;
 use crate::layer::TextureRef;
 use crate::state::GfxState;
+use crate::surface::session::SurfaceInput;
+use crate::surface::session::SurfaceOutcome;
 
 #[derive(Clone, Debug)]
+struct TransitionKernel<'a> {
+    base: &'a crate::FrozenSurface,
+    from: &'a crate::FrozenSurface,
+    to: &'a crate::FrozenSurface,
+    mask: Option<&'a Rc<crate::FrozenSurface>>,
+    anchored: bool,
+    dx: i64,
+    dy: i64,
+    blend: i64,
+    blend2: Option<i64>,
+}
+
 pub(crate) struct CgactTransitionBlend {
     pub mask: Option<LayerId>,
     pub blend: i64,
@@ -66,17 +80,76 @@ impl GfxState {
         let Some(base_surface) = self.layer_surface(dst) else {
             return false;
         };
+        let mask_surface = match mask {
+            Some(mask_id) => match self.layer_surface(mask_id) {
+                Some(surface) => Some(Rc::new(surface)),
+                None => return false,
+            },
+            None => None,
+        };
+        let command = self.surface_command(
+            dst,
+            crate::surface::command::SurfaceOp::Transition {
+                masked: mask.is_some(),
+                dx: if anchored { dx } else { 0 },
+                dy: if anchored { dy } else { 0 },
+                blend,
+                blend2: if anchored { blend2 } else { None },
+            },
+            Some(from),
+        );
+        let mut inputs = vec![
+            SurfaceInput::Surface(Rc::new(base_surface.clone())),
+            SurfaceInput::Surface(Rc::new(from_surface.clone())),
+            SurfaceInput::Surface(Rc::new(to_surface.clone())),
+        ];
+        if let Some(mask_surface) = &mask_surface {
+            inputs.push(SurfaceInput::Surface(Rc::clone(mask_surface)));
+        }
         let started = std::time::Instant::now();
+        let (surface, alpha_aware) = match self.execute_surface(&command, &inputs) {
+            SurfaceOutcome::Gpu(gpu) => ((*gpu.surface).clone(), gpu.alpha_aware.unwrap_or(true)),
+            SurfaceOutcome::Cpu => {
+                let surface = self.transition_kernel(TransitionKernel {
+                    base: &base_surface,
+                    from: &from_surface,
+                    to: &to_surface,
+                    mask: mask_surface.as_ref(),
+                    anchored,
+                    dx,
+                    dy,
+                    blend,
+                    blend2,
+                });
+                self.note_kernel(crate::surface::SurfaceCommandKind::Transition, started);
+                (surface, true)
+            }
+        };
+        if self.drain_readback_failure("CGACT") {
+            return false;
+        }
+        self.publish_layer_command(dst, command, surface, alpha_aware, false)
+    }
+
+    fn transition_kernel(&self, kernel: TransitionKernel<'_>) -> crate::FrozenSurface {
+        let TransitionKernel {
+            base: base_surface,
+            from: from_surface,
+            to: to_surface,
+            mask: mask_surface,
+            anchored,
+            dx,
+            dy,
+            blend,
+            blend2,
+        } = kernel;
         let from_tex = from_surface.to_texture();
         let to_tex = to_surface.to_texture();
         let display = base_surface.size();
-        let surface = if anchored {
+        if anchored {
             let base = base_surface.to_texture();
-            let out = match mask.as_ref() {
-                Some(mask_id) => {
-                    let Some(mask_surface) = self.layer_surface(mask_id) else {
-                        return false;
-                    };
+            let out = match mask_surface {
+                Some(mask_surface) => {
                     let mask_tex = mask_surface.to_texture();
                     crate::surface::transition::transition2_into(
                         base,
@@ -91,6 +164,7 @@ impl GfxState {
                         },
                     )
                 }
+
                 None => crate::surface::transition::transition_into(base, &from_tex, &to_tex, dx, dy, blend),
             };
             crate::FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
@@ -113,25 +187,7 @@ impl GfxState {
                 Rc::new(blended),
             ))
             .with_display(display)
-        };
-        self.note_kernel(crate::surface::SurfaceCommandKind::Transition, started);
-        if self.drain_readback_failure("CGACT") {
-            return false;
         }
-        self.publish_layer_version(
-            dst,
-            crate::surface::command::SurfaceOp::Transition {
-                masked: mask.is_some(),
-                dx: if anchored { dx } else { 0 },
-                dy: if anchored { dy } else { 0 },
-                blend,
-                blend2: if anchored { blend2 } else { None },
-            },
-            Some(from),
-            surface,
-            true,
-            false,
-        )
     }
 
     pub(crate) fn cgact_transition(

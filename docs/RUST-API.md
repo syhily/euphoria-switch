@@ -119,14 +119,23 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   version is served. `freeze_composite`
   (group and `:/W0/` sources of `COPY`/`COPY2`; `:/W0/` with or without the trailing slash is the main
   set) retries pending ops, materializes each child that still has pending text through one read
-  (`materialize_leaf`), skips children without a texture, and composites the rest, so a screen or group copy
-  freezes into an independent version at command time; an empty screen freezes to its clear colour. Every refusal
+  (`materialize_leaf`), skips children without a texture, and composes the rest into a `Deferred::Composite`, so
+  a screen or group copy freezes into an independent version at command time; an empty screen freezes to its
+  clear colour. When the sink takes the `COPY`, it materializes that composite on the GPU first: the sink owns
+  an `ExactComposer` (the renderer's `exact_compute`/`exact_carry_relaxed` tuning, `None` without it), draws
+  the `GpuCompositePlan` layer by layer over the cleared output canvas, resets its uniform ring after every
+  submit and submits mid-composite when the ring fills, and joins the sink's retirement (`forget_textures`),
+  audit (`sink.exact.bind_groups`) and memory accounting (`SinkMemory::exact`); `SurfaceSinkStats::composites`
+  counts them and nothing is read back (`yu-render/tests/wgpu/surface_sink.rs`). A clipped or scaled layer, or a
+  disabled exact composer, falls back to the CPU composite. Every refusal
   is a `FreezeRefusal` (`NodeMissing`, `HiddenWindow`, `RegionOutOfBounds`, `OverlayNotReady`,
   `CompositeRejected`, `TransitionUnsupported`, `NestedNonGroup`, `ChildNotExecutable`, `ChildOffsetOverflow`,
   `MainGroupNested`, `GroupPendingText`, `GroupCanvasEmpty`, `ChildTextUnpaintable`, `ChildNoPixels`; `ALL`,
-  `COUNT`, `index()`, `name()`), counted in `SurfaceStats::freeze_refusals` and named in the deferred copy's
-  diagnostic ("copy source `X` was not frozen: child_text_unpaintable; the copy waits for the next
-  tick"). A screen
+  `COUNT`, `index()`, `name()`, `permanent()`), counted in `SurfaceStats::freeze_refusals` and named in the
+  deferred copy's diagnostic ("copy source `X` was not frozen: child_text_unpaintable; the copy waits for the
+  next tick"). The structural ones (`NodeMissing`, `RegionOutOfBounds`, `NestedNonGroup`, `ChildOffsetOverflow`,
+  `MainGroupNested`, `GroupCanvasEmpty`) never change, so they report `Unimplemented` once and the copy is
+  dropped with the target keeping its pixels; the rest are retried every `FrameStart`. A screen
   copy freezes what the frame presents: a subtitle overlay is composited over the tree, and a movie overlay
   takes the place of the tree (black clear, the movie frame, then the subtitle); only a hidden main window
   still defers the copy. A copy
@@ -138,13 +147,16 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   text: an unanchored `TRANSITION` is
   `blend_transition_images(from, to, blend)` over the output size, an anchored one is
   `transition_into(output, from, to, dx, dy, blend)`, and `TRANSITION2` is
-  `transition2_into(output, from, to, mask, params)` (`SurfaceOp::Transition`); otherwise the command
-  reports a recoverable diagnostic and the output keeps its pixels.
+  `transition2_into(output, from, to, mask, params)` (`SurfaceOp::Transition`); the sink takes the command
+  first (`Program::Lerp` / `Program::Transition` over `[base, from, to, (mask)]`, byte-identical to the
+  kernels on Metal, `Fill` inputs materialized to pixels) and the kernels run only as the fallback; otherwise
+  the command reports a recoverable diagnostic and the output keeps its pixels.
   `LOAD[ID]` and CGEND bump the slot `epoch` (`forget_pixels`), `SWAP` exchanges slots, and `FrameEnd` retires
   published versions whose snapshot no longer backs the layer texture, then flushes the sink. Installed
   (catch-up) versions are evicted LRU beyond 32 MiB; published ones stay pinned by the layer. The
   `SurfaceCommand` journal (per tick, 4096 cap; `GfxState::surface_commands()`) records
-  `(seq, key, op, sources → result)` for every publish or install; `SurfaceOp` carries the owned
+  `(seq, key, op, sources → result)` for every publish or install (when the journal is full it drops its
+  oldest half); `SurfaceOp` carries the owned
   parameters of every `SurfaceEdit` class (`Repaint { paint, region }`, `Filter { region, op }`, `Merge(Blend)`,
   `Scale`, `Copy`, `Text(TextDraw)` for a font run painted at command time — the draw keeps the full
   `TextStyle`, including `vertical` and the punctuation nudge, so a GPU sink can render vertical text —
@@ -182,11 +194,12 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   (indexed by `SurfaceCommandKind::index()`) count every published version per kind, the commands the sink
   took and the time spent inside `SurfaceSink::execute`, so `kind_calls` sums to `versions_created` and
   `kind_us` sums to `apply_us`; `kernel_ns` and `kind_kernel_ns` time the CPU kernels (`update_surface`,
-  `COPY` and `TRANSITION`) that run when the sink answers `Cpu`, so a kind with `kind_gpu == 0` shows its real
-  cost there while `kind_us` stays at the sink's share; `op_calls` (indexed by `SurfaceOpClass::index()`, one
-  class per `SurfaceOp` variant) splits the coarse kinds, so `Text`, `Glyph` and `Repaint` are told apart
-  under `Paint`.
-  `freeze_refusals` (indexed by `FreezeRefusal::index()`) counts every refused `freeze_composite`.
+  `COPY` and `TRANSITION`) that run when the sink answers `Cpu`, so a kind with `kind_gpu == 0` shows its
+  real cost there while `kind_us` stays at the sink's share; `op_calls` (indexed by
+  `SurfaceOpClass::index()`, one class per `SurfaceOp` variant) splits the coarse kinds, so `Text`, `Glyph`
+  and `Repaint` are told apart under `Paint`.
+  `freeze_refusals` (indexed by `FreezeRefusal::index()`) counts every refused `freeze_composite`, and
+  `op_gpu` counts, per `SurfaceOpClass`, the commands the sink took.
   `copy_sources` (indexed by `CopySource::index()`) counts every issued
   `COPY`/`COPY2`/`TEXCOPY` command by source kind (`Root` is the main set, `Group` another group, `Layer` a
   source still on its base texture, `Snapshot` a source whose texture is a published snapshot, `Missing` an
