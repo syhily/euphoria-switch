@@ -73,6 +73,28 @@ impl PipelineCache {
         offenders
     }
 
+    pub(crate) fn uniform_bytes(&self) -> usize {
+        self.param_groups.len() * 48
+            + self.paint_groups.len() * 16
+            + self.tint_bind_groups.len() * 16
+            + self.bind_groups.len() * 64
+            + self.scale_groups.len() * 64
+    }
+
+    pub(crate) fn holds_texture(&self, id: u64) -> Vec<&'static str> {
+        let mut holders = Vec::new();
+        if self.bind_groups.iter().any(|((texture, _), _)| *texture == id) {
+            holders.push("pipelines.bind_groups");
+        }
+        if self.param_groups.iter().any(|((_, ids, _), _)| ids.contains(&id)) {
+            holders.push("pipelines.param_groups");
+        }
+        if self.scale_groups.iter().any(|((texture, _, _), _)| *texture == id) {
+            holders.push("pipelines.scale_groups");
+        }
+        holders
+    }
+
     pub(crate) fn bind_group_count(&self) -> usize {
         self.bind_groups.len()
     }

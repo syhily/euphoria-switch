@@ -24,6 +24,29 @@ impl LayerSurfaces {
             .collect()
     }
 
+    pub(crate) fn holds_texture(&self, id: u64) -> Vec<&'static str> {
+        let mut holders = Vec::new();
+        if self.layers.values().any(|state| {
+            state
+                .content
+                .iter()
+                .chain(&state.raw)
+                .any(|content| content.tex.id == id)
+        }) {
+            holders.push("surfaces.layers");
+        }
+        if self.checked_out.iter().any(|tex| tex.id == id) {
+            holders.push("surfaces.checked_out");
+        }
+        if self.pending.iter().any(|(_, tex)| tex.id == id) {
+            holders.push("surfaces.pending");
+        }
+        if self.pool.values().flatten().any(|tex| tex.id == id) {
+            holders.push("surfaces.pool");
+        }
+        holders
+    }
+
     pub(crate) fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
         self.visit_textures(&mut |id, _| {
             out.insert(id);

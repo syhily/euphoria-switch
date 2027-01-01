@@ -998,14 +998,20 @@ pub fn memblock_probe(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<()
             textures.push(ctx.device.create_texture(&descriptor));
         }
         let now = crate::deko3d::memory_stats();
-        if now.image_blocks != previous.image_blocks + batch {
+        let grown = now.image_blocks.saturating_sub(before.image_blocks);
+        if now.image_blocks < previous.image_blocks || grown > textures.len() + 1 {
             return Err(format!(
-                "after {} probe textures the hal accounts {} image blocks, expected {}",
+                "after {} probe textures the hal accounts {} new image blocks",
                 textures.len(),
-                now.image_blocks - before.image_blocks,
-                textures.len()
+                grown
             ));
         }
+        checkpoint(&format!(
+            "probe sharing: {} textures in {} image blocks ({:.2} textures per block)",
+            textures.len(),
+            grown,
+            textures.len() as f64 / grown.max(1) as f32 as f64
+        ));
         checkpoint(&format!(
             "probe {} x {}x{} textures: image blocks={} bytes={} total blocks={} bytes={}",
             textures.len(),

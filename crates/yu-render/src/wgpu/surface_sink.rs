@@ -280,6 +280,11 @@ impl SinkShared {
         self.submit();
     }
 
+    pub(crate) fn settle_frame(&mut self) {
+        self.surfaces.after_submit(&self.ctx.queue);
+        self.retire_groups();
+    }
+
     fn submit_buffer(&mut self, buffer: wgpu::CommandBuffer) {
         self.ctx.queue.submit(Some(buffer));
         self.after_external_submit();
@@ -321,6 +326,33 @@ impl SinkShared {
         self.gpu.live_texture_ids(out);
         self.text_gpu.borrow().live_texture_ids(out);
         self.targets.live_texture_ids(out);
+    }
+
+    pub(crate) fn holds_texture(&self, id: u64) -> Vec<&'static str> {
+        let mut holders = self
+            .surfaces
+            .holds_texture(id)
+            .into_iter()
+            .map(|holder| match holder {
+                "surfaces.layers" => "sink.surfaces.layers",
+                "surfaces.checked_out" => "sink.surfaces.checked_out",
+                "surfaces.pending" => "sink.surfaces.pending",
+                _ => "sink.surfaces.pool",
+            })
+            .collect::<Vec<_>>();
+        if !self.gpu.holds_texture(id).is_empty() {
+            holders.push("sink.textures");
+        }
+        if self.uploads.values().any(|input| input.id == id) {
+            holders.push("sink.uploads");
+        }
+        if self.produced.iter().any(|produced| produced.texture.id == id) {
+            holders.push("sink.produced");
+        }
+        if self.holds_text_texture(id) {
+            holders.push("sink.text_batches");
+        }
+        holders
     }
 
     pub(crate) fn take_outbound(&mut self) -> Vec<u64> {
@@ -1439,6 +1471,9 @@ impl SinkShared {
     pub(crate) fn set_input_budget(&mut self, bytes: usize) {
         self.input_budget = bytes;
         self.evict_uploads_to_budget();
+        self.readback = ReadbackCache::new();
+        self.vertices = None;
+        self.vertex_idle = 0;
     }
 
     pub(crate) fn set_text_composer(&mut self, text: Rc<RefCell<crate::core::TextComposer>>) {

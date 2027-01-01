@@ -24,6 +24,7 @@ pub use device::DeviceOptions;
 pub use device::GpuContext;
 pub use readback::ReadbackCache;
 pub use render::CacheCounts;
+pub use render::CpuMemory;
 pub use render::GpuBudgets;
 pub use render::GpuMemory;
 pub use surface_sink::SinkShared;

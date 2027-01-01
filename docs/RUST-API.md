@@ -100,9 +100,10 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   (`yu-gfx/tests/state/surface_store.rs`). `FrozenSurface::read_pixel(x, y) -> Option<Result<[u8; 4], Diag>>`
   is the CGINFO[ONMOUSE*/COLOR] read point: a GPU-backed version of at least 32 KiB reads a 32×32 block
   around the pixel through its `GpuRegionRead` (`yu_gfx::surface::version::gpu_surface_with_region`) and
-  memoizes the last four blocks; `None` tells the caller to use `pixel()` (CPU pixels, small textures, or a
-  version already read in full) and `Some(Err)` is a failed readback, so a fully read version never goes back
-  to the GPU and a small layer keeps one full read per version. `SurfaceAuthority::Legacy` layers have no
+  memoizes that one block; `None` tells the caller to use `pixel()` (CPU pixels, small textures, a version
+  already read in full, or a second distinct block of the same version, which falls back to one full read so a
+  multi-point query never costs more than two sync points per version) and `Some(Err)` is a failed readback
+  that `CGINFO` answers as the diag. `SurfaceAuthority::Legacy` layers have no
   version yet; the first
   command-time read (`processed_layer_pixels`) or the first command on the layer installs one version and
   switches the slot to `Resident`. Every `Resident` edit (`update_surface`) publishes a new version, rebinds
@@ -373,9 +374,12 @@ version 1):
   sink and adopted for present stops pinning groups in either cache once it dies.
   Each retirement point also drops every group the audit finds referencing a non-live texture (the glyph
   atlas is shared between the sink and the renderer, so a retired atlas page is forgotten in both caches even
-  though only the renderer drains `retired_pages`). `WgpuRenderer::pinned_groups()` and
-  `GpuMemory::unaccounted_groups` count the groups that still reference a non-live texture across all three
-  caches after that sweep (zero in the tests; debug builds log offenders every 60 frames).
+  though only the renderer drains `retired_pages`), and every renderer frame submit advances the sink's
+  retirement queue, so a texture that lost its last reference in a quiet scene — a CGEND with no later
+  command — still reaches the fence and the pool instead of waiting for the next sink submit.
+  `WgpuRenderer::pinned_groups()` and `GpuMemory::unaccounted_groups` count the groups that still reference a
+  non-live texture across all three caches after that sweep (zero in the tests; debug builds log offenders
+  every 60 frames).
   An `acquire` over the surface budget first drops the pool and recycles fence-complete
   textures, then submits the pending encoder and recycles again before it refuses and the op falls back to
   the CPU kernel. Uploads distinguish
@@ -387,10 +391,18 @@ version 1):
   bytes the renderer owns (targets, surfaces, texture cache, sink surfaces/uploads/readback, glyph atlas and
   text layers, vertex buffers, frame-time text uploads), `gpu_budgets()` returns the eight caps as a
   `GpuBudgets` (targets, renderer surfaces, sink surfaces, texture store, sink inputs, text layers, glyph
-  atlas, idle texture pool), `set_gpu_budgets(&GpuBudgets)` applies all of them at once (evicting sink uploads
-  and text caches down to the new caps), and `gpu_memory_cap()` is the budget sum plus the fixed per-surface
-  and vertex allowances; the Switch self-check prints the table
-  (see [BUILD.md](BUILD.md#gpu-rendering-and-presentation)).
+  atlas, idle texture pool; `set_gpu_budgets(&GpuBudgets)` applies all of them at once, evicting sink uploads
+  and text caches down to the new caps and releasing the readback and vertex buffers so they rebuild at the
+  sizes the new budgets allow), `composer` and `uniform_buffers` count the exact composer's scratch, prefix and
+  uniform storage and the cached bind groups' uniform buffers, and `gpu_memory_cap()` is the budget sum plus
+  the fixed per-surface and vertex allowances; the swapchain images are the only GPU holder outside
+  `gpu_memory()`. The Switch self-check prints the table
+  (see [BUILD.md](BUILD.md#gpu-rendering-and-presentation)). `WgpuRenderer::cpu_memory()` sums the renderer's
+  CPU holders (decoded texture cache, prefetch queue, composed text, text bases, glyph sheet blocks, host font
+  bytes), `texture_holders(id)` lists every registry that still holds a texture (`surfaces.*`, `targets`,
+  `textures.*`, `text_uploads`, `text_gpu.*`, `pipelines.*`, `exact_compose.bind_groups`, `sink.*`), and
+  `texture_registry()` does so for every live id, which is the "why is this still alive" diagnostic behind the
+  audit.
   The sink vertex buffer shrinks back to 64 KiB after 16 submits without a write.
   `ReadbackCache` buffers only grow (256 KiB granularity) so alternating read sizes do not rebuild them, and
   the sink keeps `produced` textures only for the tick that made them.
@@ -494,8 +506,11 @@ version 1):
   peaks; every block the HAL creates or destroys passes through this
   accounting and the `deko3d_flow::memory` test reconciles it with the mock's own `live_blocks`.
   `scene::memblock_probe` (the `memblock probe` self-check step, deko3d contexts only) creates 456×256
-  textures in batches of 32 up to 256 (or the count in `sdmc:/switch/euphoria/gpu-probe`), requires the
-  image block count to follow each batch, and requires every block back after the drop. `scene::ScenePresenter`
+  textures in batches of 32 up to 256 (or the count in `sdmc:/switch/euphoria/gpu-probe`), reports how
+  many image blocks each batch needed (the sharing ratio on the console), and requires every block back after
+  the drop. The HAL shares images up to 128 KiB in 256 KiB blocks and images up to 2 MiB (the dialogue text
+  layers) in 2 MiB blocks — four 456 KiB layers per block on the mock — so the text layer block count no
+  longer scales with the number of live text versions. `scene::ScenePresenter`
   presents `WgpuRenderer::screen_target()` through `WindowPresenter::present_with_overlay` (premultiplied RGBA overlay)
   or, from the main loop, `present_in(.., viewport, ..)` → `WindowPresenter::present_with_overlay_in(ctx, screen,
   true, overlay, ViewportRect)`, which draws the screen quad into the pinch-zoomed rect instead of

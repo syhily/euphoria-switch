@@ -202,6 +202,10 @@ impl TargetSet {
         total_target_budget()
     }
 
+    pub(crate) fn holds_texture(&self, id: u64) -> bool {
+        self.view_by_id(id).is_some()
+    }
+
     pub(crate) fn take_retired(&mut self) -> Vec<u64> {
         std::mem::take(&mut self.retired)
     }

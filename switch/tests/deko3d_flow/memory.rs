@@ -50,9 +50,13 @@ fn hal_memory_stats_reconcile_with_the_mock_memblocks() {
         for _ in 0..3 {
             textures.push(dev_create_texture(&open.device, &desc));
         }
-        let with_images = assert_reconciled("three dedicated images");
-        assert_eq!(with_images.image_blocks, opened.image_blocks + 3);
-        assert!(with_images.image_bytes >= opened.image_bytes + 3 * 456 * 256 * 4);
+        let with_images = assert_reconciled("three dialogue-sized images");
+        assert_eq!(
+            with_images.image_blocks,
+            opened.image_blocks + 1,
+            "dialogue-sized images share one 2 MiB slab"
+        );
+        assert_eq!(with_images.image_bytes, opened.image_bytes + 2 * 1024 * 1024);
 
         let buffer = open.device.create_buffer(&buffer_desc("reconcile", 300_000)).unwrap().0;
         let with_buffer = assert_reconciled("buffer");
@@ -63,7 +67,10 @@ fn hal_memory_stats_reconcile_with_the_mock_memblocks() {
             open.device.destroy_texture(texture);
         }
         let closed = assert_reconciled("after destroy");
-        assert_eq!(closed.image_blocks, opened.image_blocks);
+        assert_eq!(
+            closed.image_blocks, opened.image_blocks,
+            "the last image frees its slab"
+        );
         assert!(closed.peak_bytes >= with_buffer.bytes());
     }
     drop(open);
@@ -95,13 +102,17 @@ fn memblock_probe_reconciles_every_batch_on_the_mock_hal() {
     .unwrap();
     let mut lines = Vec::new();
     euphoria_switch::scene::memblock_probe(&ctx, &mut |line| lines.push(line.to_owned())).unwrap();
-    assert_eq!(lines.len(), 9, "{lines:?}");
+    assert_eq!(lines.len(), 17, "{lines:?}");
     assert!(
-        lines[0].starts_with("probe 32 x 456x256 textures: image blocks=33 bytes=16781312"),
+        lines[0].starts_with("probe sharing: 32 textures in 8 image blocks (4.00 textures per block)"),
         "{lines:?}"
     );
     assert!(
-        lines[8].starts_with("probe released every block: peak=266/137633792B"),
+        lines[1].starts_with("probe 32 x 456x256 textures: image blocks=9 bytes=16781312"),
+        "{lines:?}"
+    );
+    assert!(
+        lines[16].starts_with("probe released every block: peak=74/"),
         "{lines:?}"
     );
     drop(ctx);

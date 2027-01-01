@@ -624,15 +624,32 @@ SurfaceStore is the only pixel source of truth.
   it in front of its first submit (one queue submit per rendered frame; `FrameRenderer::settle_surface_sink`
   submits it when the render is skipped), and `CGINFO[ONMOUSE*/COLOR]` reads a 32×32 block of a GPU version
   of at least 32 KiB through `FrozenSurface::read_pixel` instead of the whole texture (small layers keep one
-  full read per version). The exact composer's own bind-group cache joins the same retirement drain, so every
-  cache that names a texture releases its entry when the texture dies. `GpuBudgets`
+  full read per version; a second distinct block of the same version falls back to one full read, so a
+  multi-point query costs at most two sync points). The exact composer's own bind-group cache joins the same
+  retirement drain, so every cache that names a texture releases its entry when the texture dies, and every
+  renderer frame submit advances the sink's retirement queue, so a version dropped by CGEND in a quiet scene
+  reaches the pool without waiting for the next sink command. The HAL shares dialogue-sized images (up to
+  2 MiB) in 2 MiB blocks; the real-game mock dialogue peak dropped from 335 to 293 blocks. `GpuBudgets`
   (`WgpuRenderer::gpu_budgets` / `set_gpu_budgets`) makes the eight caps a runtime table, `SurfaceStats::
   cpu_pixels_bytes` counts the CPU pixel memory actually held, and the HAL accounts command memory blocks and
   descriptor slots beside the image, buffer and code blocks. The `memblock probe` self-check step creates
   dialogue-sized textures in batches on the console to measure the block curve the Horizon budgets are
   derived from. Deferring non-text chains was measured and rejected: across the title, settings and 1500
   dialogue ticks of the real game no layer receives two non-text commands in one tick except one settings
-  tick with five `SIZE` commands (`switch/tests/deko3d_flow/chain_burst.rs`).
+  tick with five `SIZE` commands (`switch/tests/deko3d_flow/chain_burst.rs`). Retiring superseded versions at
+  publish time and a mid-tick submit over a live-texture count were measured and rejected as well: the ~1100
+  sink textures of the boot tick are the current versions of ~1100 settings layers (the resident bytes stay
+  at 14 MiB after the tick), not superseded copies, so neither lever would release them; they are bounded by
+  the surface budget and share HAL blocks.
+
+**Handle types (decision).** `SurfaceVersion` keeps no explicit GPU handle type: a GPU-backed version holds
+its texture through the readback closure inside `Deferred::Lazy`, the cache identity stays the storage address
+plus its `WeakStorageHandle`, and the audit (`WgpuRenderer::pinned_groups`) — not a generation counter or a
+`ResourceRegistry` — guards against stale holders. This is deliberate: every holder the audit enumerates is
+released by the retirement drain, the address cannot be reused while a weak handle exists, and the corpus shows
+no workload that needs a resource table. Revisit when a holder appears that the audit cannot enumerate (the
+`texture_holders` list would stop explaining a live texture) or when a second GPU device is introduced.
+
 - **Phase 6 (replay removal)**: landed. `image_log`, `copy_log`, `Op::Image`/`Op::Copy`,
   `PassTarget::Texture`, `ScreenSnapshot`/`screen_snapshots`, the `readers` closure, `baked_images`,
   `pending_baked`, `baked_copies`, `pending_copies`, `image_prefixes`, `snapshot_reads`/`snapshot_meta`,

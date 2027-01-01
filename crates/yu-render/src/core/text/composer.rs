@@ -54,6 +54,12 @@ impl Default for TextComposer {
 }
 
 impl TextComposer {
+    pub fn cpu_bytes(&self) -> (u64, u64, usize, usize) {
+        let sheet = self.glyph_sheet.as_ref().map_or(0, |sheet| sheet.block_cache_bytes());
+        let host_fonts: usize = self.host_font_bytes.iter().map(|bytes| bytes.len()).sum();
+        (self.cache_bytes, self.base_cache_bytes, sheet, host_fonts)
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self::with_tuning(RenderTuning::default())

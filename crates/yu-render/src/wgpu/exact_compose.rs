@@ -192,6 +192,18 @@ impl ExactComposer {
         self.evict_bind_groups();
     }
 
+    pub(crate) fn live_bytes(&self) -> usize {
+        let scratch = self.scratch.borrow().as_ref().map_or(0, |s| {
+            s.width as usize * s.height as usize * 4 + s.width as usize * s.height as usize * 4
+        });
+        let tables: usize = self.tbl_views.len() * 64 * 64 * 4;
+        self.prefixes.borrow().size() as usize
+            + self.uniform_buf.size() as usize
+            + scratch
+            + tables
+            + self.bind_groups.borrow().len() * 64
+    }
+
     pub(crate) fn forget_textures(&self, ids: &[u64]) {
         if ids.is_empty() {
             return;

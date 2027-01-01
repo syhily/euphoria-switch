@@ -13,31 +13,77 @@ use crate::deko3d::mem_block;
 use crate::deko3d::memory::destroy_block;
 use crate::deko3d::shared::Shared;
 
-const SLAB_BYTES: u32 = 64 * DK_MEMBLOCK_ALIGNMENT;
+const PAGE_BYTES: u32 = DK_MEMBLOCK_ALIGNMENT;
+
+#[derive(Clone, Copy, Debug)]
+struct SlabTier {
+    slab_pages: u32,
+
+    max_pages: u32,
+}
+
+const SMALL_TIER: SlabTier = SlabTier {
+    slab_pages: 64,
+    max_pages: 32,
+};
+
+const DIALOGUE_TIER: SlabTier = SlabTier {
+    slab_pages: 512,
+    max_pages: 256,
+};
+
 const IMAGE_FLAGS: u32 = DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image;
 
 #[derive(Debug)]
 pub(crate) struct ImageMemory {
     pub(crate) block: DkMemBlock,
     pub(crate) offset: u32,
-    pages: u64,
+    pages: u32,
 }
 
 #[derive(Debug)]
 struct Slab {
     block: DkMemBlock,
-    occupied: u64,
+    tier: SlabTier,
+    occupied: Vec<bool>,
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct ImagePool(Vec<Slab>);
 
 impl ImagePool {
+    fn place(occupied: &mut [bool], pages: u32) -> Option<u32> {
+        let mut run = 0u32;
+        for (page, used) in occupied.iter_mut().enumerate() {
+            if *used {
+                run = 0;
+                continue;
+            }
+            run += 1;
+            if run == pages {
+                let first = page + 1 - pages as usize;
+                occupied[first..=page].fill(true);
+                return Some(first as u32);
+            }
+        }
+        None
+    }
+
     pub(crate) fn allocate(shared: &Shared, size: u32, alignment: u64) -> Option<ImageMemory> {
         if size == 0 {
             return None;
         }
-        if size > SLAB_BYTES / 2 || alignment > u64::from(DK_MEMBLOCK_ALIGNMENT) {
+        let pages = size.div_ceil(PAGE_BYTES);
+        let tier = if alignment > u64::from(PAGE_BYTES) {
+            None
+        } else if pages <= SMALL_TIER.max_pages {
+            Some(SMALL_TIER)
+        } else if pages <= DIALOGUE_TIER.max_pages {
+            Some(DIALOGUE_TIER)
+        } else {
+            None
+        };
+        let Some(tier) = tier else {
             // SAFETY: The device is live and size is rounded to the layout and block alignments.
             let block = unsafe { mem_block(shared.device, size, IMAGE_FLAGS) }?;
             return Some(ImageMemory {
@@ -45,36 +91,28 @@ impl ImagePool {
                 offset: 0,
                 pages: 0,
             });
-        }
-        let count = size / DK_MEMBLOCK_ALIGNMENT;
-        let mask = (1u64 << count) - 1;
+        };
         let mut pool = shared.image_pool.lock();
-        for slab in &mut pool.0 {
-            let mut free = !slab.occupied;
-            while free != 0 {
-                let start = free.trailing_zeros();
-                if start + count > 64 {
-                    break;
-                }
-                let pages = mask << start;
-                if slab.occupied & pages == 0 {
-                    slab.occupied |= pages;
-                    return Some(ImageMemory {
-                        block: slab.block,
-                        offset: start * DK_MEMBLOCK_ALIGNMENT,
-                        pages,
-                    });
-                }
-                free &= free - 1;
+        for slab in pool.0.iter_mut() {
+            if slab.tier.slab_pages == tier.slab_pages
+                && let Some(first) = Self::place(&mut slab.occupied, pages)
+            {
+                return Some(ImageMemory {
+                    block: slab.block,
+                    offset: first * PAGE_BYTES,
+                    pages,
+                });
             }
         }
         // SAFETY: The retained device owns the page-aligned image block.
-        let block = unsafe { mem_block(shared.device, SLAB_BYTES, IMAGE_FLAGS) }?;
-        pool.0.push(Slab { block, occupied: mask });
+        let block = unsafe { mem_block(shared.device, tier.slab_pages * PAGE_BYTES, IMAGE_FLAGS) }?;
+        let mut occupied = vec![false; tier.slab_pages as usize];
+        let first = Self::place(&mut occupied, pages).expect("a fresh slab fits one tier image");
+        pool.0.push(Slab { block, tier, occupied });
         Some(ImageMemory {
             block,
-            offset: 0,
-            pages: mask,
+            offset: first * PAGE_BYTES,
+            pages,
         })
     }
 
@@ -87,8 +125,9 @@ impl ImagePool {
                 .position(|slab| slab.block == memory.block)
                 .expect("live image slab");
             let slab = &mut pool.0[index];
-            slab.occupied &= !memory.pages;
-            if slab.occupied != 0 {
+            let first = (memory.offset / PAGE_BYTES) as usize;
+            slab.occupied[first..first + memory.pages as usize].fill(false);
+            if slab.occupied.iter().any(|used| *used) {
                 return;
             }
             pool.0.swap_remove(index);

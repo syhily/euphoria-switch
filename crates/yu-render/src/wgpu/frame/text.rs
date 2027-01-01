@@ -80,6 +80,10 @@ impl TextUploads {
         out.extend(self.layers.values().map(|(_, tex)| tex.id));
     }
 
+    pub(crate) fn holds_texture(&self, id: u64) -> bool {
+        self.layers.values().any(|(_, tex)| tex.id == id)
+    }
+
     pub(crate) fn live_bytes(&self) -> usize {
         self.layers.values().map(|(_, tex)| tex.bytes()).sum()
     }

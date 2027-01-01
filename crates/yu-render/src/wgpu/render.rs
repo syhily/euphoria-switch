@@ -5,6 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 pub use access::CacheCounts;
+pub use access::CpuMemory;
 pub use access::GpuBudgets;
 pub use access::GpuMemory;
 use yu_diag::Diag;
@@ -202,6 +203,9 @@ impl WgpuRenderer {
             (ensure_opaque_surface_alpha(out), bytes)
         };
         self.gpu.surfaces.after_submit(&self.gpu.ctx.queue);
+        if let Some(shared) = &self.surface_sink {
+            shared.borrow_mut().settle_frame();
+        }
         let mut retired = self.gpu.surfaces.take_retired();
         retired.extend(self.gpu.gpu_textures.take_retired());
         retired.extend(self.gpu.targets.take_retired());

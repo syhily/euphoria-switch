@@ -41,6 +41,8 @@ fn table() -> ParamTable {
             version: 474,
             commands: vec![
                 command("CG", &["ID", "FILE", "Z", "SX", "SY", "E"]),
+                command("CGEND", &["ID"]),
+                command("CGINFO", &["ID", "ONMOUSE", "COLOR"]),
                 command(
                     "CGACT",
                     &[
@@ -1140,28 +1142,32 @@ fn pixel_queries_read_a_block_of_gpu_versions() {
         1,
         "the same block is memoized"
     );
-    assert_eq!(scaled.content.read_pixel(40, 40), Some(Ok(source_pixel(40, 40))));
-    assert_eq!(scaled.content.read_pixel(90, 70), Some(Ok(source_pixel(90, 70))));
+    assert_eq!(
+        scaled.content.read_pixel(40, 40),
+        None,
+        "a second block on the same version falls back to one full read"
+    );
+    assert_eq!(scaled.content.pixel(40, 40), Some(source_pixel(40, 40)));
     let stats = renderer.surface_sink_stats().unwrap();
-    assert_eq!(
-        (stats.readbacks, stats.readback_bytes),
-        (3, 3 * 32 * 32 * 4),
-        "{stats:?}"
+    assert_eq!(stats.readbacks, 2, "{stats:?}");
+    assert!(
+        stats.readback_bytes > 256 * 128 * 4,
+        "the full read replaced per-block syncs"
     );
-    assert_eq!(scaled.content.read_pixel(20, 20), Some(Ok(source_pixel(20, 20))));
     assert_eq!(
-        renderer.surface_sink_stats().unwrap().readbacks,
-        3,
-        "four blocks stay memoized"
+        scaled.content.read_pixel(90, 70),
+        None,
+        "a fully read version answers from cpu pixels"
     );
+    assert_eq!(scaled.content.pixel(90, 70), Some(source_pixel(90, 70)));
+    assert_eq!(renderer.surface_sink_stats().unwrap().readbacks, 2);
     let full = scaled.read_pixels().unwrap();
     assert_eq!(full.pixel(20, 20), Some(source_pixel(20, 20)));
     assert_eq!(
-        scaled.content.read_pixel(20, 20),
-        None,
-        "a fully read version answers through its cpu pixels"
+        renderer.surface_sink_stats().unwrap().readbacks,
+        2,
+        "the full read is memoized"
     );
-    assert_eq!(scaled.content.pixel(20, 20), Some(source_pixel(20, 20)));
 
     let before = renderer.surface_sink_stats().unwrap();
     gpu.borrow_mut().on_event(&call(
@@ -1289,6 +1295,172 @@ fn gpu_budgets_apply_to_every_holder() {
     assert_eq!(renderer.target_bytes().1, budgets.targets);
     assert_eq!(renderer.textures().budget_bytes(), budgets.texture_store);
     renderer.set_gpu_budget(0);
+}
+
+#[test]
+fn atlas_retirement_releases_the_sink_bind_groups() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
+    let (gpu, assets, _keep) = scene();
+    renderer.install_surface_sink(&gpu).unwrap();
+    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    let t = normalize(b"T", None, false).path;
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
+    scale(&gpu, "SIZE", 64, 64, None);
+    gfx_text(&gpu, 4);
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
+    let held = gpu.borrow().surface_version(&t).unwrap();
+    assert_eq!(held.read_pixels().unwrap().width, 64);
+    renderer.textures_mut().set_resident_assets(assets);
+    let registry = renderer.texture_registry();
+    assert!(
+        registry.values().any(|holders| holders.contains(&"text_gpu.atlas")),
+        "the glyph atlas is live: {registry:?}"
+    );
+    assert!(
+        registry
+            .values()
+            .any(|holders| holders.iter().any(|holder| holder.starts_with("sink."))),
+        "{registry:?}"
+    );
+    assert_eq!(renderer.gpu_memory().unaccounted_groups, 0);
+    let mut retired_at = None;
+    for frame in 2..140 {
+        gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame });
+        gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame });
+        renderer.render_frame(&gpu.borrow().frame()).unwrap();
+        let atlas_live = renderer
+            .texture_registry()
+            .values()
+            .any(|holders| holders.contains(&"text_gpu.atlas"));
+        if !atlas_live {
+            retired_at = Some(frame);
+            break;
+        }
+    }
+    let retired_at = retired_at.expect("idle atlas pages retire");
+    assert!(
+        !renderer
+            .texture_registry()
+            .values()
+            .any(|holders| holders.contains(&"text_gpu.atlas")),
+        "idle atlas pages retired"
+    );
+    assert_eq!(
+        renderer.pinned_groups(),
+        0,
+        "the frame submit forgot the sink groups of the retired pages: {:?}",
+        renderer.audit_bind_groups()
+    );
+    gfx_text(&gpu, 4);
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: retired_at });
+    assert_eq!(
+        renderer.gpu_memory().unaccounted_groups,
+        0,
+        "the sink submit forgot them"
+    );
+    assert!(renderer.audit_bind_groups().is_empty());
+}
+
+#[test]
+fn cginfo_over_a_released_sink_answers_minus_one_with_a_diag() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    let (gpu, _, _keep) = scene();
+    renderer.install_surface_sink(&gpu).unwrap();
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
+    scale(&gpu, "SIZE", 128, 128, None);
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
+    gpu.borrow_mut().set_surface_sink(Box::new(NoSink));
+    drop(renderer);
+    let args = vec![
+        arg("CGINFO", "ID", Value::Str(b"T".to_vec())),
+        arg("CGINFO", "ONMOUSE", Value::Int(1)),
+    ];
+    let mut sampler = VersionSampler;
+    let diag = gpu
+        .borrow_mut()
+        .query_info_with("CGINFO", &args, Some(&mut sampler))
+        .expect_err("a failed block read answers the diag");
+    assert_eq!(diag.code, "gpu.surface_sink.released");
+}
+
+struct NoSink;
+
+impl yu_gfx::SurfaceSink for NoSink {
+    fn execute(
+        &mut self,
+        _: &yu_gfx::SurfaceCommand,
+        _: &[yu_gfx::surface::session::SurfaceInput],
+    ) -> yu_gfx::surface::session::SurfaceOutcome {
+        yu_gfx::surface::session::SurfaceOutcome::Cpu
+    }
+
+    fn published(&mut self, _: &yu_gfx::SurfaceCommand) {}
+
+    fn flush(&mut self) -> bool {
+        false
+    }
+}
+
+struct VersionSampler;
+
+impl yu_gfx::TextureSampler for VersionSampler {
+    fn size(&mut self, _: &yu_gfx::TextureRef) -> Option<yu_gfx::SizeU32> {
+        None
+    }
+
+    fn sample(&mut self, _: &yu_gfx::TextureRef, _: i64, _: i64) -> Option<[u8; 4]> {
+        None
+    }
+}
+
+#[test]
+fn cgend_retires_the_layer_textures_and_leaves_no_holder() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    let (gpu, assets, _keep) = scene();
+    renderer.install_surface_sink(&gpu).unwrap();
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
+    paint(&gpu);
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
+    renderer.textures_mut().set_resident_assets(assets);
+    renderer.render_frame(&gpu.borrow().frame()).unwrap();
+    let before = renderer.texture_registry();
+    let layer_textures: Vec<u64> = before
+        .iter()
+        .filter(|(_, holders)| holders.contains(&"sink.surfaces.checked_out"))
+        .map(|(id, _)| *id)
+        .collect();
+    assert!(!layer_textures.is_empty(), "{before:?}");
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 2 });
+    gpu.borrow_mut()
+        .on_event(&call(2, "CGEND", vec![arg("CGEND", "ID", Value::Str(b"T".to_vec()))]));
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 2 });
+    renderer.render_frame(&gpu.borrow().frame()).unwrap();
+    for frame in 3..6 {
+        gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame });
+        gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame });
+        renderer.render_frame(&gpu.borrow().frame()).unwrap();
+    }
+    let memory = renderer.gpu_memory();
+    assert_eq!(memory.unaccounted_groups, 0, "{memory:?}");
+    assert!(renderer.audit_bind_groups().is_empty());
+    let after = renderer.texture_registry();
+    for id in &layer_textures {
+        let holders = after.get(id).map_or(&[][..], |holders| holders.as_slice());
+        assert!(
+            holders
+                .iter()
+                .all(|holder| holder.contains("pool") || holder.contains("pending")),
+            "texture {id} left the live set after CGEND: {holders:?}"
+        );
+    }
+    assert!(after.values().all(|holders| !holders.is_empty()));
 }
 
 fn gfx_text(state: &Rc<std::cell::RefCell<GfxState>>, x: i64) {

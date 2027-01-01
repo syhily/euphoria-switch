@@ -6,6 +6,7 @@ use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 
+use crate::wgpu::ReadbackCache;
 use crate::wgpu::SinkShared;
 use crate::wgpu::Surface;
 use crate::wgpu::SurfaceSinkStats;
@@ -169,6 +170,23 @@ impl GpuBudgets {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CpuMemory {
+    pub texture_cache: usize,
+
+    pub texture_prefetch: usize,
+
+    pub composed_text: u64,
+
+    pub text_bases: u64,
+
+    pub glyph_sheet_blocks: usize,
+
+    pub host_fonts: usize,
+
+    pub total: usize,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GpuMemory {
     pub targets: usize,
 
@@ -185,6 +203,10 @@ pub struct GpuMemory {
     pub vertices: usize,
 
     pub text_uploads: usize,
+
+    pub composer: usize,
+
+    pub uniform_buffers: usize,
 
     pub unaccounted_groups: usize,
 
@@ -299,6 +321,18 @@ impl WgpuRenderer {
         let vertices = self.vertex_buffer.as_ref().map_or(0, |slot| slot.capacity as usize);
         let unaccounted_groups = self.pinned_groups();
         let text_uploads = self.text_uploads.live_bytes() + self.source_text_uploads.live_bytes();
+        let composer = self.exact_composer.as_ref().map_or(0, |composer| composer.live_bytes());
+        let uniform_buffers = self.gpu.pipelines.uniform_bytes();
+        let total = targets
+            + surfaces
+            + textures
+            + sink
+            + readback
+            + text
+            + vertices
+            + text_uploads
+            + composer
+            + uniform_buffers;
         GpuMemory {
             targets,
             surfaces,
@@ -308,9 +342,76 @@ impl WgpuRenderer {
             text,
             vertices,
             text_uploads,
+            composer,
+            uniform_buffers,
             unaccounted_groups,
-            total: targets + surfaces + textures + sink + readback + text + vertices + text_uploads,
+            total,
         }
+    }
+
+    #[must_use]
+    pub fn cpu_memory(&self) -> CpuMemory {
+        let (composed_text, text_bases, glyph_sheet_blocks, host_fonts) = self.text.borrow().cpu_bytes();
+        let texture_prefetch = self.textures.prefetch_bytes();
+        let total = self.textures.resident_bytes()
+            + texture_prefetch
+            + composed_text as usize
+            + text_bases as usize
+            + glyph_sheet_blocks
+            + host_fonts;
+        CpuMemory {
+            texture_cache: self.textures.resident_bytes(),
+            texture_prefetch,
+            composed_text,
+            text_bases,
+            glyph_sheet_blocks,
+            host_fonts,
+            total,
+        }
+    }
+
+    pub fn texture_registry(&self) -> std::collections::BTreeMap<u64, Vec<&'static str>> {
+        let mut live = std::collections::BTreeSet::new();
+        self.gpu.surfaces.live_texture_ids(&mut live);
+        self.gpu.targets.live_texture_ids(&mut live);
+        self.gpu.gpu_textures.live_texture_ids(&mut live);
+        self.text_uploads.live_texture_ids(&mut live);
+        self.source_text_uploads.live_texture_ids(&mut live);
+        self.text_gpu.borrow().live_texture_ids(&mut live);
+        if let Some(shared) = &self.surface_sink {
+            shared.borrow().live_texture_ids(&mut live);
+        }
+        live.into_iter().map(|id| (id, self.texture_holders(id))).collect()
+    }
+
+    pub fn texture_holders(&self, id: u64) -> Vec<&'static str> {
+        let mut holders = self.gpu.surfaces.holds_texture(id);
+        if self.gpu.targets.holds_texture(id) {
+            holders.push("targets");
+        }
+        holders.extend(self.gpu.gpu_textures.holds_texture(id));
+        if self.text_uploads.holds_texture(id) {
+            holders.push("text_uploads");
+        }
+        if self.source_text_uploads.holds_texture(id) {
+            holders.push("source_text_uploads");
+        }
+        holders.extend(self.text_gpu.borrow().holds_texture(id));
+        holders.extend(self.gpu.pipelines.holds_texture(id));
+        if let Some(composer) = &self.exact_composer
+            && composer
+                .audit_groups(&std::collections::BTreeSet::new())
+                .iter()
+                .any(|(texture, _)| *texture == id)
+        {
+            holders.push("exact_compose.bind_groups");
+        }
+        if let Some(shared) = &self.surface_sink {
+            holders.extend(shared.borrow().holds_texture(id));
+        }
+        holders.sort_unstable();
+        holders.dedup();
+        holders
     }
 
     #[must_use]
@@ -368,6 +469,10 @@ impl WgpuRenderer {
             sink.set_surface_budget(Some(budgets.sink_surfaces));
             sink.set_input_budget(budgets.sink_inputs);
         }
+        self.readback = ReadbackCache::new();
+        self.snapshot_readback = ReadbackCache::new();
+        self.scale_readback = ReadbackCache::new();
+        self.vertex_buffer = None;
     }
 
     pub fn gpu_memory_cap(&self) -> usize {

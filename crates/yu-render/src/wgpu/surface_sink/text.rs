@@ -28,6 +28,13 @@ enum TextVersion {
 }
 
 impl TextVersion {
+    fn holds_texture(&self, id: u64) -> bool {
+        match self {
+            Self::Prefix { batch, .. } => batch.borrow().base.id == id,
+            Self::Rendered(texture) => texture.id == id,
+        }
+    }
+
     fn read(&mut self, sink: &mut SinkShared) -> Result<Rc<Texture>, Diag> {
         match self.render(sink) {
             Ok(texture) => sink.read_back(&texture),
@@ -83,6 +90,13 @@ impl SinkShared {
             return None;
         }
         pending.version.upgrade()
+    }
+
+    pub(super) fn holds_text_texture(&self, id: u64) -> bool {
+        self.text_versions
+            .values()
+            .filter_map(|pending| pending.version.upgrade())
+            .any(|version| version.borrow().holds_texture(id))
     }
 
     pub(super) fn has_text(&self, asset: &FrozenAsset) -> bool {

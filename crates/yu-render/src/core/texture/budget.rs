@@ -17,6 +17,10 @@ impl TextureStore {
         self.budget_bytes
     }
 
+    pub fn prefetch_bytes(&self) -> usize {
+        self.prefetch_bytes
+    }
+
     pub fn set_budget_bytes(&mut self, bytes: usize) {
         self.budget_bytes = bytes;
     }

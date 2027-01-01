@@ -91,6 +91,19 @@ impl TextGpuRenderer {
         self.atlas = GlyphAtlas::new();
     }
 
+    pub(crate) fn holds_texture(&self, id: u64) -> Vec<&'static str> {
+        let mut holders = Vec::new();
+        if self.cache.values().any(|entry| entry.target.id == id) {
+            holders.push("text_gpu.layer_cache");
+        }
+        let mut atlas = std::collections::BTreeSet::new();
+        self.atlas.live_texture_ids(&mut atlas);
+        if atlas.contains(&id) {
+            holders.push("text_gpu.atlas");
+        }
+        holders
+    }
+
     pub(crate) fn set_budgets(&mut self, text_layers: usize, glyph_atlas: usize) {
         self.budget_bytes = text_layers;
         self.atlas.budget_bytes = glyph_atlas;

@@ -63,6 +63,21 @@ impl TextureCache {
         }
     }
 
+    pub(crate) fn holds_texture(&self, id: u64) -> Vec<&'static str> {
+        let mut holders = Vec::new();
+        if self.textures.contains_key(&id) {
+            holders.push("textures.cache");
+        }
+        if self
+            .frozen_assets
+            .values()
+            .any(|entry| entry.texture.upgrade().is_some_and(|texture| texture.id == id))
+        {
+            holders.push("textures.frozen");
+        }
+        holders
+    }
+
     pub(crate) fn idle_budget(&self) -> usize {
         self.idle_budget
     }

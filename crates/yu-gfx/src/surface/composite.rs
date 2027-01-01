@@ -28,7 +28,6 @@ use crate::surface::Texture;
 use crate::surface::frozen::FrozenSurface;
 
 const MAX_PENDING_DEPTH: u8 = 16;
-const REGION_MEMO: usize = 4;
 
 #[derive(Default)]
 pub struct PendingCache(RefCell<Weak<Deferred>>);
@@ -129,13 +128,12 @@ impl Deferred {
         if let Some((_, pixels)) = region_result.borrow().iter().find(|(cached, _)| *cached == region) {
             return Some(Ok(Rc::clone(pixels)));
         }
+        if !region_result.borrow().is_empty() {
+            return None;
+        }
         let pixels = read(region);
         if let Ok(pixels) = &pixels {
-            let mut memo = region_result.borrow_mut();
-            if memo.len() >= REGION_MEMO {
-                memo.remove(0);
-            }
-            memo.push((region, Rc::clone(pixels)));
+            region_result.borrow_mut().push((region, Rc::clone(pixels)));
         }
         Some(pixels)
     }
