@@ -6,7 +6,6 @@ mod events;
 mod font_literals;
 pub mod frames;
 pub mod handlers;
-mod hosts;
 pub mod plan;
 mod state;
 mod step;
@@ -77,3 +76,26 @@ impl Vm {
 }
 
 const DECODE_CACHE_CAP: usize = 32_768;
+
+impl Vm {
+    pub fn set_graphics_host(&mut self, host: Box<dyn yu_model::event::GraphicsHost>) {
+        self.graphics_host = Some(host);
+        self.vertical_text_active = None;
+    }
+
+    pub fn set_movie_host(&mut self, host: Box<dyn yu_model::event::MovieHost>) {
+        self.movie_host = Some(host);
+    }
+
+    pub fn movie_host_mut(&mut self) -> Option<&mut (dyn yu_model::event::MovieHost + 'static)> {
+        self.movie_host.as_deref_mut()
+    }
+
+    pub fn set_sound_host(&mut self, host: Box<dyn yu_model::event::SoundHost>) {
+        self.sound_host = Some(host);
+    }
+
+    pub fn set_save_host(&mut self, host: Box<dyn yu_model::event::SaveHost>) {
+        self.save_host = Some(host);
+    }
+}
