@@ -96,6 +96,10 @@ pub struct SurfaceSinkStats {
 
     pub cpu_fallbacks: u64,
 
+    pub cpu_fallbacks_by: [u64; 5],
+
+    pub budget_refusals: u64,
+
     pub pool_created: u64,
 
     pub pool_reused: u64,
@@ -249,6 +253,39 @@ pub(crate) const SINK_INPUT_BUDGET_BYTES: usize = 32 * 1024 * 1024;
 
 #[cfg(not(target_os = "horizon"))]
 pub(crate) const SINK_INPUT_BUDGET_BYTES: usize = 128 * 1024 * 1024;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CpuFallback {
+    InputShape,
+
+    UnsupportedOp,
+
+    FrameComposite,
+
+    GpuFailure,
+
+    Budget,
+}
+
+impl CpuFallback {
+    pub const ALL: [Self; 5] = [
+        Self::InputShape,
+        Self::UnsupportedOp,
+        Self::FrameComposite,
+        Self::GpuFailure,
+        Self::Budget,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::InputShape => "input_shape",
+            Self::UnsupportedOp => "unsupported_op",
+            Self::FrameComposite => "frame_composite",
+            Self::GpuFailure => "gpu_failure",
+            Self::Budget => "budget",
+        }
+    }
+}
 
 fn released_diag() -> Diag {
     Diag::recoverable("gpu.surface_sink.released", Boundary::Platform)
@@ -479,7 +516,14 @@ impl SinkShared {
             Err(diag) if diag.code.as_ref() == "gpu.surface.budget" => {
                 self.submit();
                 self.surfaces.recycle_completed();
-                self.surfaces.acquire(&self.ctx, width, height, what)
+                let retry = self.surfaces.acquire(&self.ctx, width, height, what);
+                if retry
+                    .as_ref()
+                    .is_err_and(|diag| diag.code.as_ref() == "gpu.surface.budget")
+                {
+                    self.stats.budget_refusals = self.stats.budget_refusals.saturating_add(1);
+                }
+                retry
             }
             Err(diag) => Err(diag),
         };
@@ -2230,6 +2274,8 @@ impl SinkShared {
         stats.peak_live_textures = shared.surfaces.peak_live();
         stats.pool_created = shared.pool_created;
         stats.pool_reused = shared.pool_reused;
+        stats.cpu_fallbacks_by = shared.stats.cpu_fallbacks_by;
+        stats.budget_refusals = shared.stats.budget_refusals;
         stats.resample_map_bytes = shared.resample_map_bytes;
         stats
     }
@@ -2839,6 +2885,10 @@ impl SurfaceSink for WgpuSurfaceSink {
     }
 
     fn execute(&mut self, command: &SurfaceCommand, input: &[SurfaceInput]) -> SurfaceOutcome {
+        let (budget_refusals_before, readback_failures_before) = {
+            let shared = self.shared.borrow();
+            (shared.stats.budget_refusals, shared.stats.readback_failures)
+        };
         let outcome = match (&command.op, input) {
             (SurfaceOp::Copy { region, display }, [SurfaceInput::Frame(frame, target), rest @ ..]) => {
                 self.compose_frame(frame, target, rest, *region, *display)
@@ -2847,8 +2897,27 @@ impl SurfaceSink for WgpuSurfaceSink {
             _ => self.execute_on_gpu(command, input),
         };
         if matches!(outcome, SurfaceOutcome::Cpu) {
+            let frame_input = matches!(input.first(), Some(SurfaceInput::Frame(..)));
+            let reason = if frame_input {
+                CpuFallback::FrameComposite
+            } else if !matches!(input.first(), Some(SurfaceInput::Surface(_))) {
+                CpuFallback::InputShape
+            } else if !self.supports(&command.op) {
+                CpuFallback::UnsupportedOp
+            } else {
+                let shared = self.shared.borrow();
+                if shared.stats.budget_refusals != budget_refusals_before
+                    || shared.stats.readback_failures != readback_failures_before
+                {
+                    CpuFallback::Budget
+                } else {
+                    CpuFallback::GpuFailure
+                }
+            };
             let mut shared = self.shared.borrow_mut();
             shared.stats.cpu_fallbacks = shared.stats.cpu_fallbacks.saturating_add(1);
+            shared.stats.cpu_fallbacks_by[reason as usize] =
+                shared.stats.cpu_fallbacks_by[reason as usize].saturating_add(1);
         }
         outcome
     }

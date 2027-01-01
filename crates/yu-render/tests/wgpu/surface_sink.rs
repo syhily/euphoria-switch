@@ -2127,6 +2127,8 @@ fn resample_tables_are_per_axis() {
     let wide = stats(&mut renderer);
     assert_eq!(wide.resample_map_bytes, (128 + 48) * 8, "{wide:?}");
     assert_eq!(wide.readback_failures, 0);
+    assert_eq!(wide.cpu_fallbacks, 0, "no scale falls back: {wide:?}");
+    assert_eq!(wide.cpu_fallbacks_by, [0; 5], "{wide:?}");
 }
 
 fn transition_scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<Rc<Texture>>) {

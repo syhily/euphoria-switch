@@ -298,7 +298,28 @@ fn dialogue_alpha_through_fullscreen_choice() {
     run_title_and_choice(true);
 }
 
+struct FallbackLog(std::sync::Mutex<Vec<String>>);
+
+impl log::Log for FallbackLog {
+    fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
+        metadata.level() <= log::Level::Warn
+    }
+
+    fn log(&self, record: &log::Record<'_>) {
+        let text = format!("{}", record.args());
+        if text.contains("falls back to the cpu kernel") {
+            self.0.lock().unwrap().push(text);
+        }
+    }
+
+    fn flush(&self) {}
+}
+
 fn run_title_and_choice(desktop: bool) {
+    static FALLBACKS: std::sync::OnceLock<FallbackLog> = std::sync::OnceLock::new();
+    let fallbacks = FALLBACKS.get_or_init(|| FallbackLog(std::sync::Mutex::new(Vec::new())));
+    let _ = log::set_logger(fallbacks);
+    log::set_max_level(log::LevelFilter::Warn);
     use euphoria_switch::display_flow::DisplayFlow;
     use euphoria_switch::horizon::pad::InputSnapshot;
     use yu_gfx::surface::command::SurfaceOp;
@@ -422,9 +443,19 @@ fn run_title_and_choice(desktop: bool) {
                 renderer.cpu_memory()
             );
             if let Some(sink) = sink {
+                let fallbacks = yu_render::wgpu::CpuFallback::ALL
+                    .iter()
+                    .enumerate()
+                    .map(|(index, reason)| format!("{}={}", reason.name(), sink.cpu_fallbacks_by[index]))
+                    .collect::<Vec<_>>()
+                    .join(" ");
                 eprintln!(
-                    "{label}: sink cpu_fallbacks={} pool created={} reused={} map_bytes={}",
-                    sink.cpu_fallbacks, sink.pool_created, sink.pool_reused, sink.resample_map_bytes
+                    "{label}: sink cpu_fallbacks={} ({fallbacks}) budget_refusals={} pool created={} reused={} map_bytes={}",
+                    sink.cpu_fallbacks,
+                    sink.budget_refusals,
+                    sink.pool_created,
+                    sink.pool_reused,
+                    sink.resample_map_bytes
                 );
             }
         }
@@ -592,6 +623,13 @@ fn run_title_and_choice(desktop: bool) {
         assert!(window_visible, "message window returns after restart");
         check_window(&engine, "after restart");
     }
+    let mut reasons = std::collections::BTreeMap::new();
+    for text in fallbacks.0.lock().unwrap().iter() {
+        let head = text.split(" falls back").next().unwrap_or("").to_string();
+        let code = text.rsplit(": ").next().unwrap_or("").to_string();
+        *reasons.entry(format!("{head} => {code}")).or_insert(0u32) += 1;
+    }
+    eprintln!("sink fallback warnings: {reasons:?}");
     assert!(max_burst >= 80, "expected a multi-glyph dialogue burst: {max_burst}");
     assert!(
         state().lock().peak_blocks < 600,

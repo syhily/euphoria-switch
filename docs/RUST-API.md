@@ -449,9 +449,13 @@ version 1):
   `SIZE`/`SCALE` mapping is separable, so `scale` evaluates the CPU `axis` kernel once per destination column
   and once per row (`(dst_w + dst_h) × 8` bytes, 16 KiB at 1280×720)
   and the resample shader reads `map_axes[x]` and `map_axes[dst_w + y]`; `SurfaceSinkStats::resample_map_bytes`
-  reports the last table, `SurfaceSinkStats::cpu_fallbacks` counts the commands the sink handed back to the
-  CPU kernel, and `SurfaceSinkStats::pool_created` / `pool_reused` accumulate the sink's `LayerSurfaces` pool
-  hits across frames (`SurfaceStats::created` / `reused` themselves reset every `begin_frame`). The earlier
+  reports the last table and `SurfaceSinkStats::cpu_fallbacks` counts the commands the sink handed back to the
+  CPU kernel, split by `cpu_fallbacks_by` (`CpuFallback`: `InputShape`, `UnsupportedOp`, `FrameComposite`,
+  `Budget`, `GpuFailure`) beside `budget_refusals`, the `acquire` calls that still failed after the recycle
+  retry. On the real game every fallback that reaches the sink is a `GpuFailure` whose source is a flat-colour
+  `Fill` (92 paints, 18 copies, 4 transforms, 2 texts); the 25 `blank` clears never reach the sink.
+  `SurfaceSinkStats::pool_created` / `pool_reused` accumulate the sink's `LayerSurfaces` pool hits across
+  frames (`SurfaceStats::created` / `reused` themselves reset every `begin_frame`). The earlier
   per-pixel table (16 bytes per destination pixel, 14.75 MiB at 720p) was rebuilt and uploaded on every scale
   and owned a 16 MiB buffer-pool slab on the Switch HAL.
   `GpuBudgets::HORIZON` is the Horizon budget table, applied in `WgpuRenderer::new_with_context_and_tuning`
