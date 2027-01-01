@@ -227,6 +227,7 @@ impl hal::Device for Device {
             let Some(id) = pool.new_image(&view, true) else {
                 if let Some(id) = descriptor {
                     pool.free_images.release(id);
+                    crate::deko3d::memory::note_descriptor(crate::deko3d::memory::DescriptorKind::Image, -1);
                 }
                 return Err(hal::DeviceError::OutOfMemory);
             };
@@ -245,6 +246,7 @@ impl hal::Device for Device {
         let mut pool = self.shared.descriptors.lock();
         for id in [view.descriptor, view.storage_descriptor].into_iter().flatten() {
             pool.free_images.release(id);
+            crate::deko3d::memory::note_descriptor(crate::deko3d::memory::DescriptorKind::Image, -1);
         }
     }
     unsafe fn create_sampler(&self, desc: &hal::SamplerDescriptor) -> DeviceResult<Sampler> {
@@ -252,6 +254,7 @@ impl hal::Device for Device {
     }
     unsafe fn destroy_sampler(&self, sampler: Sampler) {
         self.shared.descriptors.lock().free_samplers.release(sampler.descriptor);
+        crate::deko3d::memory::note_descriptor(crate::deko3d::memory::DescriptorKind::Sampler, -1);
     }
     unsafe fn create_command_encoder(
         &self,

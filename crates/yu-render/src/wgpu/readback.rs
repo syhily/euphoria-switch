@@ -79,7 +79,7 @@ impl ReadbackCache {
         height: u32,
         encoder: wgpu::CommandEncoder,
     ) -> Result<Surface, Diag> {
-        self.read_shared(ctx, texture, width, height, encoder)
+        self.read_shared(ctx, texture, width, height, encoder, None)
             .map(Arc::unwrap_or_clone)
     }
 
@@ -90,6 +90,7 @@ impl ReadbackCache {
         width: u32,
         height: u32,
         mut encoder: wgpu::CommandEncoder,
+        prefix: Option<wgpu::CommandBuffer>,
     ) -> Result<Arc<Surface>, Diag> {
         if width == 0 || height == 0 {
             return Err(Diag::fatal(code::READBACK, Boundary::Platform)
@@ -99,7 +100,8 @@ impl ReadbackCache {
             self.try_collect(ctx)?;
         }
         if self.receiver.is_some() {
-            ctx.queue.submit(Some(encoder.finish()));
+            ctx.queue
+                .submit(prefix.into_iter().chain(std::iter::once(encoder.finish())));
             return Ok(self.fallback(width, height));
         }
         let (padded_row, size) = Self::row_layout(width, height)?;
@@ -108,7 +110,8 @@ impl ReadbackCache {
             Self::record_copy(&mut encoder, texture, buffer, width, height, padded_row)?;
         }
         self.layout = Some((width, height, padded_row));
-        ctx.queue.submit(Some(encoder.finish()));
+        ctx.queue
+            .submit(prefix.into_iter().chain(std::iter::once(encoder.finish())));
         if let Some(buffer) = self.buffer.as_ref() {
             let slice = buffer.slice(..size);
             let (sender, receiver) = mpsc::channel();
@@ -129,7 +132,7 @@ impl ReadbackCache {
         height: u32,
         encoder: wgpu::CommandEncoder,
     ) -> Result<Surface, Diag> {
-        self.read_now_shared(ctx, texture, width, height, encoder)
+        self.read_now_shared(ctx, texture, width, height, encoder, None)
             .map(Arc::unwrap_or_clone)
     }
 
@@ -140,6 +143,7 @@ impl ReadbackCache {
         width: u32,
         height: u32,
         mut encoder: wgpu::CommandEncoder,
+        prefix: Option<wgpu::CommandBuffer>,
     ) -> Result<Arc<Surface>, Diag> {
         if width == 0 || height == 0 {
             return Err(Diag::fatal(code::READBACK, Boundary::Platform)
@@ -153,9 +157,48 @@ impl ReadbackCache {
         let buffer = self.ensure_buffer(ctx, size)?;
         Self::record_copy(&mut encoder, texture, buffer, width, height, padded_row)?;
         self.layout = Some((width, height, padded_row));
-        ctx.queue.submit(Some(encoder.finish()));
+        ctx.queue
+            .submit(prefix.into_iter().chain(std::iter::once(encoder.finish())));
         self.collect_blocking(ctx)?.ok_or_else(|| {
             Diag::fatal(code::READBACK, Boundary::Platform).with_detail("exact readback missing the buffer layout")
+        })
+    }
+
+    pub(crate) fn read_now_region_shared(
+        &mut self,
+        ctx: &GpuContext,
+        texture: &wgpu::Texture,
+        origin: (u32, u32),
+        width: u32,
+        height: u32,
+        mut encoder: wgpu::CommandEncoder,
+    ) -> Result<Arc<Surface>, Diag> {
+        if width == 0 || height == 0 {
+            return Err(Diag::fatal(code::READBACK, Boundary::Platform)
+                .with_detail(format!("region readback size is {width}x{height}")));
+        }
+
+        if self.receiver.is_some() {
+            self.collect_blocking(ctx)?;
+        }
+        let (padded_row, size) = Self::row_layout(width, height)?;
+        let buffer = self.ensure_buffer(ctx, size)?;
+        Self::record_copy_region(
+            &mut encoder,
+            texture,
+            buffer,
+            map::CopyRegionRect {
+                origin_x: origin.0,
+                origin_y: origin.1,
+                width,
+                height,
+            },
+            padded_row,
+        )?;
+        self.layout = Some((width, height, padded_row));
+        ctx.queue.submit(Some(encoder.finish()));
+        self.collect_blocking(ctx)?.ok_or_else(|| {
+            Diag::fatal(code::READBACK, Boundary::Platform).with_detail("region readback missing the buffer layout")
         })
     }
 

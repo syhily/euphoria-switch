@@ -45,7 +45,6 @@ use crate::deko3d::ffi::dkImageInitialize;
 use crate::deko3d::ffi::dkImageLayoutGetAlignment;
 use crate::deko3d::ffi::dkImageLayoutGetSize;
 use crate::deko3d::ffi::dkImageLayoutInitialize;
-use crate::deko3d::ffi::dkMemBlockDestroy;
 use crate::deko3d::ffi::dkQueueAcquireImage;
 use crate::deko3d::ffi::dkQueueFlush;
 use crate::deko3d::ffi::dkQueueIsInErrorState;
@@ -56,6 +55,7 @@ use crate::deko3d::ffi::dkSwapchainCreate;
 use crate::deko3d::ffi::dkSwapchainDestroy;
 use crate::deko3d::ffi::dkSwapchainSetSwapInterval;
 use crate::deko3d::mem_block;
+use crate::deko3d::memory::destroy_block;
 use crate::deko3d::queue::Fence;
 use crate::deko3d::ring::FLUSH_ENTRIES;
 use crate::deko3d::shared::Shared;
@@ -70,7 +70,7 @@ impl Surface {
                 dkQueueWaitIdle(c.queue);
                 q.idle();
                 dkSwapchainDestroy(c.dk);
-                dkMemBlockDestroy(c.memory);
+                destroy_block(c.memory);
             }
         }
         *self.acquired_slot.lock() = None;
@@ -101,7 +101,7 @@ unsafe fn run_once(shared: &Shared, record: impl FnOnce(DkCmdBuf)) -> Result<(),
     let cmd = unsafe { dkCmdBufCreate(&maker) };
     if cmd.is_null() {
         // SAFETY: No list retained a reference to the temporary block.
-        unsafe { dkMemBlockDestroy(memory) };
+        unsafe { destroy_block(memory) };
         return Err(hal::SurfaceError::Device(hal::DeviceError::OutOfMemory));
     }
     // SAFETY: The recording block is retained through submission and the synchronous idle wait.
@@ -114,7 +114,7 @@ unsafe fn run_once(shared: &Shared, record: impl FnOnce(DkCmdBuf)) -> Result<(),
         dkQueueWaitIdle(shared.queue);
         q.idle();
         dkCmdBufDestroy(cmd);
-        dkMemBlockDestroy(memory);
+        destroy_block(memory);
     }
     Ok(())
 }
@@ -194,7 +194,7 @@ impl hal::Surface for Surface {
         let swapchain = unsafe { dkSwapchainCreate(&sm) };
         if swapchain.is_null() {
             // SAFETY: Swapchain creation failed before ownership of its image memory was transferred.
-            unsafe { dkMemBlockDestroy(memory) };
+            unsafe { destroy_block(memory) };
             return Err(hal::SurfaceError::Other("dkSwapchainCreate"));
         }
         let interval = if config.present_mode == wgt::PresentMode::Immediate {

@@ -1,8 +1,11 @@
 mod access;
 pub(super) mod encode;
 
+use std::rc::Rc;
 use std::sync::Arc;
 
+pub use access::CacheCounts;
+pub use access::GpuBudgets;
 pub use access::GpuMemory;
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
@@ -16,6 +19,7 @@ use crate::wgpu::WgpuRenderOutput;
 use crate::wgpu::WgpuRenderer;
 use crate::wgpu::device;
 use crate::wgpu::frame;
+use crate::wgpu::surface_sink;
 use crate::wgpu::surfaces;
 use crate::wgpu::textures::Vertex;
 
@@ -70,6 +74,7 @@ impl WgpuRenderer {
         let asset_us_before = self.gpu.gpu_textures.asset_upload_us;
 
         self.adopt_surface_textures(frame);
+        let mut sink = self.sink_handover();
         let mut prepared = Vec::new();
         let frozen = frame::prepare_frozen(&mut self.gpu, frame, self.tuning.exact_compute, &mut prepared)?;
         if !prepared.is_empty() {
@@ -84,7 +89,7 @@ impl WgpuRenderer {
                     label: Some("yu-backend-wgpu frozen surfaces"),
                 });
             self.encode_passes(&frozen, &mut encoder)?;
-            self.gpu.ctx.queue.submit(Some(encoder.finish()));
+            self.submit_frame(&mut sink, encoder);
             for (id, tex) in prepared {
                 self.gpu.gpu_textures.bump(tex.id);
                 self.gpu.targets.set_snapshot(id, tex);
@@ -145,8 +150,12 @@ impl WgpuRenderer {
             self.source_text_uploads.live_texture_ids(&mut self.live_tex_scratch);
             self.text_uploads.live_texture_ids(&mut self.live_tex_scratch);
             self.text_gpu.borrow().live_texture_ids(&mut self.live_tex_scratch);
-            self.gpu.pipelines.retain_textures(&self.live_tex_scratch);
+            if let Some(shared) = &self.surface_sink {
+                shared.borrow().live_texture_ids(&mut self.live_tex_scratch);
+            }
             self.gpu.gpu_textures.retain_versions(&self.live_tex_scratch);
+            #[cfg(debug_assertions)]
+            self.audit_live_groups();
         }
 
         let screen_width = frame.viewport.width;
@@ -166,18 +175,41 @@ impl WgpuRenderer {
                 Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                     .with_detail("no screen target at frame end")
             })?;
+            let (prefix, chained) = Self::take_sink_prefix(&mut sink);
             let out = if streaming {
-                self.readback
-                    .read_shared(&self.gpu.ctx, &screen.texture, screen_width, screen_height, encoder)?
+                self.readback.read_shared(
+                    &self.gpu.ctx,
+                    &screen.texture,
+                    screen_width,
+                    screen_height,
+                    encoder,
+                    prefix,
+                )?
             } else {
-                self.readback
-                    .read_now_shared(&self.gpu.ctx, &screen.texture, screen_width, screen_height, encoder)?
+                self.readback.read_now_shared(
+                    &self.gpu.ctx,
+                    &screen.texture,
+                    screen_width,
+                    screen_height,
+                    encoder,
+                    prefix,
+                )?
             };
-
+            if chained {
+                Self::complete_sink(&sink);
+            }
             let bytes = out.rgba.len() as u64;
             (ensure_opaque_surface_alpha(out), bytes)
         };
         self.gpu.surfaces.after_submit(&self.gpu.ctx.queue);
+        let mut retired = self.gpu.surfaces.take_retired();
+        retired.extend(self.gpu.gpu_textures.take_retired());
+        retired.extend(self.gpu.targets.take_retired());
+        if let Some(shared) = &self.surface_sink {
+            retired.extend(shared.borrow_mut().take_outbound());
+        }
+        self.forget_retired(&retired);
+        drop(sink);
 
         *self.screen_surface.borrow_mut() = self.gpu.targets.screen().map(surfaces::TexRef::from_target);
         let t_readback = started.elapsed() - t_read0;
@@ -221,6 +253,7 @@ impl WgpuRenderer {
                     output.width,
                     output.height,
                     encoder,
+                    None,
                 )?;
                 phases.timing.readback_us += (started.elapsed() - scale_start).as_micros() as u64;
                 readback_bytes = screen_readback_bytes + surface.rgba.len() as u64;
@@ -267,6 +300,43 @@ impl WgpuRenderer {
         };
 
         Ok((WgpuRenderOutput { surface, report, stats }, screen_handle))
+    }
+}
+
+impl WgpuRenderer {
+    fn sink_handover(&mut self) -> Option<surface_sink::SinkHandover> {
+        let shared = self.surface_sink.as_ref()?;
+        let buffer = shared.borrow_mut().take_encoder();
+        Some(surface_sink::SinkHandover::new(buffer, Rc::clone(shared)))
+    }
+
+    fn take_sink_prefix(sink: &mut Option<surface_sink::SinkHandover>) -> (Option<wgpu::CommandBuffer>, bool) {
+        let prefix = sink.as_mut().and_then(surface_sink::SinkHandover::take);
+        let chained = prefix.is_some();
+        (prefix, chained)
+    }
+
+    fn complete_sink(sink: &Option<surface_sink::SinkHandover>) {
+        if let Some(sink) = sink {
+            sink.complete();
+        }
+    }
+
+    fn submit_frame(&self, sink: &mut Option<surface_sink::SinkHandover>, encoder: wgpu::CommandEncoder) {
+        let (prefix, chained) = Self::take_sink_prefix(sink);
+        self.gpu
+            .ctx
+            .queue
+            .submit(prefix.into_iter().chain(std::iter::once(encoder.finish())));
+        if chained {
+            Self::complete_sink(sink);
+        }
+    }
+
+    pub(crate) fn settle_surface_sink(&mut self) {
+        if let Some(shared) = &self.surface_sink {
+            shared.borrow_mut().settle();
+        }
     }
 }
 

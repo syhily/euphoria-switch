@@ -13,6 +13,10 @@ use crate::surface::PixelStorage;
 use crate::surface::Texture;
 use crate::surface::clip_axis;
 
+const PIXEL_BLOCK: u32 = 32;
+
+const PIXEL_BLOCK_FULL: u32 = 32 * 1024;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum FrozenSurface {
     Fill(FrozenFill),
@@ -207,6 +211,42 @@ impl FrozenSurface {
             Self::Fill(fill) if x < fill.covered.width && y < fill.covered.height => Some(fill.rgba),
             Self::Fill(fill) if x < fill.canvas.width && y < fill.canvas.height => Some(fill.padding),
             Self::Fill(_) => None,
+        }
+    }
+
+    pub fn read_pixel(&self, x: i64, y: i64) -> Option<Result<[u8; 4], Diag>> {
+        let Self::Asset(asset) = self else {
+            return None;
+        };
+        let (x, y) = (u32::try_from(x).ok()?, u32::try_from(y).ok()?);
+        if x >= asset.covered.width || y >= asset.covered.height {
+            return None;
+        }
+        let (sx, sy) = (asset.origin.0 + x, asset.origin.1 + y);
+        let SizeU32 { width, height } = match &asset.storage {
+            PixelStorage::Composite(op) => op.size(),
+            PixelStorage::Ready(_) => return None,
+        };
+        if u64::from(width) * u64::from(height) * 4 <= PIXEL_BLOCK_FULL.into() {
+            return None;
+        }
+        let (block_x, block_y) = (sx / PIXEL_BLOCK * PIXEL_BLOCK, sy / PIXEL_BLOCK * PIXEL_BLOCK);
+        let region = crate::surface::composite::PixelRegion {
+            x: block_x,
+            y: block_y,
+            width: PIXEL_BLOCK.min(width - block_x),
+            height: PIXEL_BLOCK.min(height - block_y),
+        };
+        asset
+            .storage
+            .read_region(region)
+            .map(|result| result.map(|pixels| pixels.pixel(sx - block_x, sy - block_y).unwrap_or([0; 4])))
+    }
+
+    pub fn cpu_pixels_bytes(&self) -> usize {
+        match self {
+            Self::Asset(asset) => asset.storage.cpu_pixels_bytes(),
+            Self::Fill(_) => 0,
         }
     }
 

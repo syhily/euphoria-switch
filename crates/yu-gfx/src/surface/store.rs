@@ -76,6 +76,8 @@ pub struct SurfaceStats {
     pub apply_us: u64,
 
     pub retired: u64,
+
+    pub cpu_pixels_bytes: usize,
 }
 
 #[derive(Default)]
@@ -294,6 +296,7 @@ impl SurfaceStore {
                 continue;
             }
             stats.resident_layers += 1;
+            stats.cpu_pixels_bytes += version.content.cpu_pixels_bytes();
             let bytes = version.pixel_bytes();
             if version.snapshot.is_some() {
                 stats.pinned_bytes += bytes;

@@ -9,8 +9,8 @@ use crate::deko3d::ffi::DkImageView;
 use crate::deko3d::ffi::DkMemBlock;
 use crate::deko3d::ffi::DkMemBlockFlags_GpuCached;
 use crate::deko3d::ffi::DkMemBlockFlags_Image;
-use crate::deko3d::ffi::dkMemBlockDestroy;
 use crate::deko3d::mem_block;
+use crate::deko3d::memory::destroy_block;
 use crate::deko3d::shared::Shared;
 
 const SLAB_BYTES: u32 = 64 * DK_MEMBLOCK_ALIGNMENT;
@@ -94,7 +94,7 @@ impl ImagePool {
             pool.0.swap_remove(index);
         }
         // SAFETY: wgpu-hal retires all uses before destroy_texture and the last allocation owns the block.
-        unsafe { dkMemBlockDestroy(memory.block) };
+        unsafe { destroy_block(memory.block) };
     }
 }
 

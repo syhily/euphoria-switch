@@ -3,6 +3,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use smallvec::SmallVec;
+use yu_gfx::FrozenAsset;
 use yu_gfx::FrozenSurface;
 use yu_gfx::LayerId;
 use yu_gfx::SizeU32;
@@ -1544,4 +1545,27 @@ fn catch_up_text_over_a_failed_readback_falls_back_without_caching() {
         .processed_layer_pixels(&layer_id("B"))
         .expect("the painted text is cached once the read succeeded");
     assert_eq!(readbacks.get(), 2, "the cache hit does not read back again");
+}
+
+#[test]
+fn address_identity_never_reuses_while_weak_exists() {
+    let key: Rc<[u8]> = Rc::from(&b"a.png"[..]);
+    let size = SizeU32 { width: 8, height: 8 };
+    let make = || FrozenAsset::from_pixels(Rc::clone(&key), Rc::new(Texture::transparent(size))).unwrap();
+    let first = make();
+    let handle = first.weak_storage_handle();
+    let old_identity = first.storage_identity();
+    assert!(handle.is_alive());
+    assert!(handle.matches(&first));
+    drop(first);
+    assert!(!handle.is_alive(), "the strong storage is gone");
+    for _ in 0..256 {
+        let later = make();
+        assert_ne!(
+            later.storage_identity(),
+            old_identity,
+            "a live weak handle pins the old allocation, so no cache key can observe the address again"
+        );
+        assert!(!handle.matches(&later));
+    }
 }

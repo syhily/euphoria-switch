@@ -5,6 +5,7 @@ use std::sync::Weak;
 use wgpu_hal as hal;
 
 use crate::deko3d::ffi;
+use crate::deko3d::memory::destroy_block;
 use crate::deko3d::shared::Shared;
 
 #[derive(Debug)]
@@ -25,7 +26,7 @@ impl Drop for CallbackData {
     fn drop(&mut self) {
         for block in self.blocks.drain(..) {
             // SAFETY: Each block was allocated by add_memory into this CallbackData and is destroyed once here.
-            unsafe { ffi::dkMemBlockDestroy(block) };
+            unsafe { destroy_block(block) };
         }
     }
 }
@@ -99,7 +100,7 @@ impl Drop for Recording {
         unsafe {
             ffi::dkCmdBufDestroy(self.cmd);
             for dummy in self.dummy_targets.drain(..) {
-                ffi::dkMemBlockDestroy(dummy.memory);
+                destroy_block(dummy.memory);
             }
         }
     }
@@ -118,10 +119,11 @@ unsafe extern "C" fn add_memory(user: *mut c_void, cmd: ffi::DkCmdBuf, min_size:
     let size = size.next_multiple_of(ffi::DK_MEMBLOCK_ALIGNMENT).max(256 * 1024);
     // SAFETY: data holds a live device reference and requests deko3d command memory access flags.
     let Some(block) = (unsafe {
-        crate::deko3d::mem_block(
+        crate::deko3d::mem_block_of(
             shared.device,
             size,
             ffi::DkMemBlockFlags_CpuUncached | ffi::DkMemBlockFlags_GpuCached,
+            crate::deko3d::memory::BlockKind::Command,
         )
     }) else {
         command_oom()

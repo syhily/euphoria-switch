@@ -17,6 +17,10 @@ impl TextureStore {
         self.budget_bytes
     }
 
+    pub fn set_budget_bytes(&mut self, bytes: usize) {
+        self.budget_bytes = bytes;
+    }
+
     pub fn take_evicted_keys(&mut self) -> Vec<Vec<u8>> {
         std::mem::take(&mut self.evicted_keys)
     }

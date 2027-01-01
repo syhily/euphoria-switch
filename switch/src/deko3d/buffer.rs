@@ -10,9 +10,9 @@ use crate::deko3d::ffi::DkMemBlock;
 use crate::deko3d::ffi::DkMemBlockFlags_CpuCached;
 use crate::deko3d::ffi::DkMemBlockFlags_CpuUncached;
 use crate::deko3d::ffi::DkMemBlockFlags_GpuCached;
-use crate::deko3d::ffi::dkMemBlockDestroy;
 use crate::deko3d::ffi::dkMemBlockGetCpuAddr;
 use crate::deko3d::ffi::dkMemBlockGetGpuAddr;
+use crate::deko3d::memory::destroy_block;
 
 #[derive(Debug)]
 pub struct Buffer {
@@ -90,7 +90,7 @@ impl Buffer {
                 let (gpu, cpu) = unsafe { (dkMemBlockGetGpuAddr(block), dkMemBlockGetCpuAddr(block).cast::<u8>()) };
                 if cpu.is_null() {
                     // SAFETY: The allocation has not yet been exposed to the HAL.
-                    unsafe { dkMemBlockDestroy(block) };
+                    unsafe { destroy_block(block) };
                     return Err(hal::DeviceError::OutOfMemory);
                 }
                 (Memory::Own(block), gpu, cpu)
@@ -109,7 +109,7 @@ impl Buffer {
     pub(crate) unsafe fn free(self) {
         match self.memory {
             // SAFETY: The HAL retires the last use before returning ownership of this block.
-            Memory::Own(block) => unsafe { dkMemBlockDestroy(block) },
+            Memory::Own(block) => unsafe { destroy_block(block) },
             Memory::Pooled { class, kind, chunk } => self._shared.buffers.lock().give(kind, class, chunk),
         }
     }
@@ -234,7 +234,7 @@ impl SlabPool {
         let (gpu, cpu) = unsafe { (dkMemBlockGetGpuAddr(block), dkMemBlockGetCpuAddr(block).cast::<u8>()) };
         if cpu.is_null() {
             // SAFETY: No chunk of this slab was issued.
-            unsafe { dkMemBlockDestroy(block) };
+            unsafe { destroy_block(block) };
             return None;
         }
         let chunk_size = 1usize << (class as u32 + MIN_CHUNK_LOG2);
@@ -285,7 +285,7 @@ impl SlabPool {
             if let Some(slab) = self.slabs.remove(&id) {
                 self.idle_slab_bytes = self.idle_slab_bytes.saturating_sub(slab.size);
                 // SAFETY: slab.used == 0 means all its chunks were returned after GPU completion.
-                unsafe { dkMemBlockDestroy(slab.block) };
+                unsafe { destroy_block(slab.block) };
             }
         }
     }
@@ -293,7 +293,7 @@ impl SlabPool {
     unsafe fn destroy(&mut self) {
         for (_, slab) in std::mem::take(&mut self.slabs) {
             // SAFETY: The queue is idle and all pooled suballocations have been retired.
-            unsafe { dkMemBlockDestroy(slab.block) };
+            unsafe { destroy_block(slab.block) };
         }
         for list in &mut self.free {
             list.clear();

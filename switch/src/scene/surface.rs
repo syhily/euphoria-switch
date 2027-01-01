@@ -840,7 +840,7 @@ fn pool_watermark(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), St
     let memory = scene.renderer.gpu_memory();
     let memory_cap = scene.renderer.gpu_memory_cap();
     checkpoint(&format!(
-        "24 live 720p versions: gpu_total={} (targets={} surfaces={} textures={} sink={} readback={} text={} vertices={}) of cap {memory_cap}",
+        "24 live 720p versions: gpu_total={} (targets={} surfaces={} textures={} sink={} readback={} text={} vertices={} text_uploads={}) of cap {memory_cap} pinned_groups={}",
         memory.total,
         memory.targets,
         memory.surfaces,
@@ -848,7 +848,9 @@ fn pool_watermark(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), St
         memory.sink,
         memory.readback,
         memory.text,
-        memory.vertices
+        memory.vertices,
+        memory.text_uploads,
+        memory.unaccounted_groups
     ));
     if memory.total > memory_cap {
         return Err(format!(
@@ -856,6 +858,41 @@ fn pool_watermark(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), St
             memory.total
         ));
     }
+    if memory.unaccounted_groups != 0 {
+        return Err(format!(
+            "{} bind group(s) still reference retired textures",
+            memory.unaccounted_groups
+        ));
+    }
+    let budgets = scene.renderer.gpu_budgets();
+    checkpoint(&format!(
+        "gpu budgets: targets={} renderer_surfaces={} sink_surfaces={} texture_store={} sink_inputs={} text_layers={} glyph_atlas={} idle_textures={} total={}",
+        budgets.targets,
+        budgets.renderer_surfaces,
+        budgets.sink_surfaces,
+        budgets.texture_store,
+        budgets.sink_inputs,
+        budgets.text_layers,
+        budgets.glyph_atlas,
+        budgets.idle_textures,
+        budgets.total()
+    ));
+    let hal = crate::deko3d::memory_stats();
+    checkpoint(&format!(
+        "deko3d memblocks: image={}/{}B buffer={}/{}B code={}/{}B command={}/{}B descriptors=image{}/8192 sampler{}/2048 peak={}/{}B",
+        hal.image_blocks,
+        hal.image_bytes,
+        hal.buffer_blocks,
+        hal.buffer_bytes,
+        hal.code_blocks,
+        hal.code_bytes,
+        hal.command_blocks,
+        hal.command_bytes,
+        hal.image_descriptors,
+        hal.sampler_descriptors,
+        hal.peak_blocks,
+        hal.peak_bytes
+    ));
     checkpoint(&format!(
         "24 live 720p versions: targets={bytes}/{cap} live_surfaces={} live_bytes={} pooled={} pending={} pinned_bytes={} installed_bytes={} {}",
         surfaces.live_surfaces,
@@ -918,14 +955,96 @@ fn pool_watermark(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), St
     Ok(())
 }
 
+const PROBE_TEXTURE: (u32, u32) = (456, 256);
+
+const PROBE_BATCH: usize = 32;
+
+const PROBE_DEFAULT_BLOCKS: usize = 256;
+
+pub fn memblock_probe(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), String> {
+    let wanted = std::fs::read_to_string("sdmc:/switch/euphoria/gpu-probe")
+        .ok()
+        .and_then(|text| text.trim().parse::<usize>().ok())
+        .unwrap_or(PROBE_DEFAULT_BLOCKS);
+    let descriptor = wgpu::TextureDescriptor {
+        texture_binding_view_dimension: None,
+        label: Some("memblock probe"),
+        size: wgpu::Extent3d {
+            width: PROBE_TEXTURE.0,
+            height: PROBE_TEXTURE.1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: yu_render::wgpu::pipelines::TARGET_FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_SRC
+            | wgpu::TextureUsages::COPY_DST
+            | wgpu::TextureUsages::STORAGE_BINDING,
+        view_formats: &[],
+    };
+    let before = crate::deko3d::memory_stats();
+    if ctx.backend != wgpu::Backend::Gl || before.code_blocks == 0 {
+        checkpoint("memblock probe skipped: the context is not the deko3d HAL");
+        return Ok(());
+    }
+    let mut previous = before;
+    let mut textures = Vec::with_capacity(wanted);
+    while textures.len() < wanted {
+        let batch = PROBE_BATCH.min(wanted - textures.len());
+        for _ in 0..batch {
+            textures.push(ctx.device.create_texture(&descriptor));
+        }
+        let now = crate::deko3d::memory_stats();
+        if now.image_blocks != previous.image_blocks + batch {
+            return Err(format!(
+                "after {} probe textures the hal accounts {} image blocks, expected {}",
+                textures.len(),
+                now.image_blocks - before.image_blocks,
+                textures.len()
+            ));
+        }
+        checkpoint(&format!(
+            "probe {} x {}x{} textures: image blocks={} bytes={} total blocks={} bytes={}",
+            textures.len(),
+            PROBE_TEXTURE.0,
+            PROBE_TEXTURE.1,
+            now.image_blocks,
+            now.image_bytes,
+            now.blocks(),
+            now.bytes()
+        ));
+        previous = now;
+    }
+    drop(textures);
+    let after = crate::deko3d::memory_stats();
+    if after.image_blocks != before.image_blocks {
+        return Err(format!(
+            "the probe left {} image blocks behind",
+            after.image_blocks.saturating_sub(before.image_blocks)
+        ));
+    }
+    checkpoint(&format!(
+        "probe released every block: peak={}/{}B now={}/{}B",
+        previous.peak_blocks,
+        previous.peak_bytes,
+        after.blocks(),
+        after.bytes()
+    ));
+    Ok(())
+}
+
 pub fn verify_surface_model(ctx: &GpuContext, mut checkpoint: impl FnMut(&str)) -> Result<(), String> {
-    let steps: [(&str, Step); 6] = [
+    let steps: [(&str, Step); 7] = [
         ("parity", parity),
         ("text parity", text_parity),
         ("readback latency", readback_latency),
         ("read points per tick", read_points_per_tick),
         ("300-tick scene matrix", scene_matrix),
         ("pool watermark", pool_watermark),
+        ("memblock probe", memblock_probe),
     ];
     for (name, step) in steps {
         checkpoint(&format!("surface check: {name}"));

@@ -51,6 +51,7 @@ pub trait FrameRenderer {
     fn install_surface_sink(&mut self, _state: &std::rc::Rc<std::cell::RefCell<yu_gfx::GfxState>>) -> bool {
         false
     }
+    fn settle_surface_sink(&mut self) {}
     fn reset(&mut self);
     fn preload_assets(&mut self, keys: &[Vec<u8>]) -> (u64, u64);
     fn asset_cached(&self, key: &[u8]) -> bool;
@@ -128,6 +129,10 @@ impl FrameRenderer for WgpuRenderer {
                 false
             }
         }
+    }
+
+    fn settle_surface_sink(&mut self) {
+        WgpuRenderer::settle_surface_sink(self);
     }
 
     fn reset(&mut self) {

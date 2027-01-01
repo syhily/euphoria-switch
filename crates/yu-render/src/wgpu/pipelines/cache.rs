@@ -36,16 +36,41 @@ impl PipelineCache {
     }
 
     pub(crate) fn forget_texture(&mut self, texture_id: u64) {
-        self.param_groups.retain(|(_, ids, _), _| !ids.contains(&texture_id));
-        self.bind_groups.retain(|(id, _), _| *id != texture_id);
-        self.scale_groups.retain(|(id, _, _), _| *id != texture_id);
+        self.forget_textures(&[texture_id]);
     }
 
-    pub(crate) fn retain_textures(&mut self, live: &std::collections::BTreeSet<u64>) {
-        self.param_groups
-            .retain(|(_, ids, _), _| ids.iter().all(|id| *id == 0 || live.contains(id)));
-        self.bind_groups.retain(|(id, _), _| live.contains(id));
-        self.scale_groups.retain(|(id, _, _), _| live.contains(id));
+    pub(crate) fn forget_textures(&mut self, ids: &[u64]) {
+        if ids.is_empty() {
+            return;
+        }
+        let mut retired = ids.to_vec();
+        retired.sort_unstable();
+        retired.dedup();
+        let gone = |id: &u64| retired.binary_search(id).is_ok();
+        self.param_groups.retain(|(_, ids, _), _| !ids.iter().any(gone));
+        self.bind_groups.retain(|(id, _), _| !gone(id));
+        self.scale_groups.retain(|(id, _, _), _| !gone(id));
+    }
+
+    pub(crate) fn audit_groups(&self, live: &std::collections::BTreeSet<u64>) -> Vec<(u64, &'static str)> {
+        let mut offenders = Vec::new();
+        let mut note = |id: u64, cache: &'static str| {
+            if id != 0 && !live.contains(&id) {
+                offenders.push((id, cache));
+            }
+        };
+        for ((id, _), _) in self.bind_groups.iter() {
+            note(*id, "bind_groups");
+        }
+        for ((_, ids, _), _) in self.param_groups.iter() {
+            for id in ids {
+                note(*id, "param_groups");
+            }
+        }
+        for ((id, _, _), _) in self.scale_groups.iter() {
+            note(*id, "scale_groups");
+        }
+        offenders
     }
 
     pub(crate) fn bind_group_count(&self) -> usize {

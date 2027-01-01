@@ -138,6 +138,8 @@ pub struct SurfacePhases {
 
     pub resident_bytes: usize,
 
+    pub cpu_pixels_bytes: usize,
+
     pub input_bytes: usize,
 }
 

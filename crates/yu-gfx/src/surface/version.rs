@@ -17,10 +17,19 @@ use crate::surface::composite::Deferred;
 use crate::surface::composite::GpuReadback;
 
 pub fn gpu_surface(canvas: SizeU32, display: SizeU32, read: GpuReadback) -> FrozenSurface {
+    gpu_surface_with_region(canvas, display, read, None)
+}
+
+pub fn gpu_surface_with_region(
+    canvas: SizeU32,
+    display: SizeU32,
+    read: GpuReadback,
+    region: Option<crate::surface::composite::GpuRegionRead>,
+) -> FrozenSurface {
     FrozenSurface::Asset(FrozenAsset {
         key: Rc::default(),
         source_file: None,
-        storage: PixelStorage::Composite(Deferred::lazy(canvas, read)),
+        storage: PixelStorage::Composite(Deferred::lazy(canvas, read, region)),
         canvas,
         origin: (0, 0),
         covered: canvas,

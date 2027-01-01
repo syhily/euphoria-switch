@@ -117,6 +117,7 @@ pub(super) struct GlyphAtlas {
     entries: BTreeMap<GlyphAtlasKey, AtlasEntry>,
     generation: u64,
     pub retired_pages: Vec<u64>,
+    pub(super) budget_bytes: usize,
 }
 
 pub(super) struct AtlasGlyph {
@@ -135,6 +136,7 @@ impl GlyphAtlas {
             entries: BTreeMap::new(),
             generation: 0,
             retired_pages: Vec::new(),
+            budget_bytes: ATLAS_BUDGET_BYTES,
         }
     }
 
@@ -153,7 +155,7 @@ impl GlyphAtlas {
             };
             self.evict_page(victim);
         }
-        while self.page_bytes() > ATLAS_BUDGET_BYTES {
+        while self.page_bytes() > self.budget_bytes {
             let victim = self
                 .pages
                 .iter()
@@ -340,7 +342,7 @@ impl GlyphAtlas {
             page.row_h = page.row_h.max(height);
             return Ok((index, x, y));
         }
-        if self.page_bytes() + page_bytes > ATLAS_BUDGET_BYTES {
+        if self.page_bytes() + page_bytes > self.budget_bytes {
             let victim = self
                 .pages
                 .iter()
@@ -352,7 +354,7 @@ impl GlyphAtlas {
                 self.evict_page(victim);
             }
         }
-        if self.page_bytes() + page_bytes > ATLAS_BUDGET_BYTES {
+        if self.page_bytes() + page_bytes > self.budget_bytes {
             return Err(code_diag("text.gpu.atlas_full"));
         }
         let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {

@@ -25,13 +25,15 @@ use crate::deko3d::ffi::DkShaderMaker;
 use crate::deko3d::ffi::dkDeviceDestroy;
 use crate::deko3d::ffi::dkFenceWait;
 use crate::deko3d::ffi::dkImageDescriptorInitialize;
-use crate::deko3d::ffi::dkMemBlockDestroy;
 use crate::deko3d::ffi::dkMemBlockGetCpuAddr;
 use crate::deko3d::ffi::dkQueueDestroy;
 use crate::deko3d::ffi::dkQueueWaitIdle;
 use crate::deko3d::ffi::dkSamplerDescriptorInitialize;
 use crate::deko3d::ffi::dkShaderInitialize;
 use crate::deko3d::ffi::dkShaderIsValid;
+use crate::deko3d::memory::DescriptorKind;
+use crate::deko3d::memory::destroy_block;
+use crate::deko3d::memory::note_descriptor;
 use crate::deko3d::recording::Recording;
 use crate::deko3d::slots::SlotPool;
 
@@ -133,6 +135,7 @@ impl Descriptors {
             self.free_images.release(i);
             return None;
         }
+        note_descriptor(DescriptorKind::Image, 1);
         // SAFETY: The allocated slot is exclusive and within the mapped image descriptor block.
         unsafe {
             let d = (base as *mut DkImageDescriptor).add(i as usize);
@@ -148,6 +151,7 @@ impl Descriptors {
             self.free_samplers.release(i);
             return None;
         }
+        note_descriptor(DescriptorKind::Sampler, 1);
         // SAFETY: The allocated slot is exclusive and within the mapped sampler descriptor block.
         unsafe {
             let d = (base as *mut DkSamplerDescriptor).add(i as usize);
@@ -201,13 +205,13 @@ impl Drop for Shared {
         unsafe {
             dkQueueDestroy(self.queue);
             self.buffers.get_mut().destroy();
-            dkMemBlockDestroy(self.zeros);
-            dkMemBlockDestroy(self.code.get_mut().mem_block);
+            destroy_block(self.zeros);
+            destroy_block(self.code.get_mut().mem_block);
             let d = self.descriptors.get_mut();
-            dkMemBlockDestroy(d.images);
-            dkMemBlockDestroy(d.samplers);
-            dkMemBlockDestroy(self.ubo);
-            dkMemBlockDestroy(self.placeholder_mem);
+            destroy_block(d.images);
+            destroy_block(d.samplers);
+            destroy_block(self.ubo);
+            destroy_block(self.placeholder_mem);
             dkDeviceDestroy(self.device);
         }
         log::warn!("deko3d: device destroyed");

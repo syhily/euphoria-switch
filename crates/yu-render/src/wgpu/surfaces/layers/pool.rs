@@ -39,6 +39,7 @@ impl LayerSurfaces {
             self.stats.reused += 1;
             let tex = Rc::new(tex);
             self.checked_out.push(Rc::clone(&tex));
+            self.note_live();
             return Ok(tex);
         }
         let total = self.budget();
@@ -89,6 +90,7 @@ impl LayerSurfaces {
             view,
         });
         self.checked_out.push(Rc::clone(&tex));
+        self.note_live();
         Ok(tex)
     }
     pub(crate) fn end_frame(&mut self, live: &rustc_hash::FxHashSet<&LayerId>) {
@@ -113,6 +115,7 @@ impl LayerSurfaces {
             let tex = Rc::into_inner(self.checked_out.swap_remove(index)).expect("sole checked-out texture owner");
             let bytes = tex.bytes();
             if bytes > POOL_MAX_TEXTURE_BYTES || self.pending_bytes + self.pooled_bytes + bytes > POOL_MAX_BYTES {
+                self.retired.push(tex.id);
                 continue;
             }
             self.pending_bytes += bytes;
@@ -129,6 +132,7 @@ impl LayerSurfaces {
     fn recycle(&mut self, serial: u64, tex: TexRef) {
         let entry = self.pool.entry((tex.width, tex.height)).or_default();
         if entry.len() >= POOL_PER_SIZE {
+            self.retired.push(tex.id);
             return;
         }
         self.pooled_bytes += tex.bytes();
@@ -137,6 +141,7 @@ impl LayerSurfaces {
         self.stats.last_recycled = serial;
     }
     pub(crate) fn drop_pool(&mut self) {
+        self.retired.extend(self.pool.values().flatten().map(|tex| tex.id));
         self.pool.clear();
         self.pooled_bytes = 0;
     }
@@ -149,6 +154,18 @@ impl LayerSurfaces {
         while let Some((serial, tex)) = self.pending.pop_front_if(|(serial, _)| *serial <= completed) {
             self.pending_bytes -= tex.bytes();
             self.recycle(serial, tex);
+        }
+    }
+    pub(crate) fn take_retired(&mut self) -> Vec<u64> {
+        std::mem::take(&mut self.retired)
+    }
+    pub(crate) fn peak_live(&self) -> usize {
+        self.peak_live
+    }
+    pub(super) fn note_live(&mut self) {
+        let live = self.checked_out.len() + self.pending.len();
+        if live > self.peak_live {
+            self.peak_live = live;
         }
     }
     pub(crate) fn live_bytes(&self) -> usize {
@@ -168,11 +185,14 @@ impl LayerSurfaces {
         let removed = self.layers.len();
         self.layers.clear();
         self.content_trim.clear();
+        self.retired.extend(self.checked_out.iter().map(|tex| tex.id));
+        self.retired.extend(self.pending.iter().map(|(_, tex)| tex.id));
         self.checked_out.clear();
         self.pending.clear();
         self.pending_bytes = 0;
         self.stats = SurfaceStats::default();
         self.drop_pool();
+        self.peak_live = 0;
         removed
     }
 }

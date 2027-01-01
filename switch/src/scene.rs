@@ -1,6 +1,7 @@
 mod surface;
 mod verify;
 
+pub use surface::memblock_probe;
 pub use surface::verify_surface_model;
 pub use verify::verify_compositor;
 use yu_render::core::Surface;

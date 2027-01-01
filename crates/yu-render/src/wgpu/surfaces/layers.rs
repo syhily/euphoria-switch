@@ -27,6 +27,8 @@ pub struct LayerSurfaces {
     pub(super) pooled_bytes: usize,
     pub(super) budget: Option<usize>,
     pub(super) stats: SurfaceStats,
+    pub(super) retired: Vec<u64>,
+    pub(super) peak_live: usize,
 }
 impl Default for LayerSurfaces {
     fn default() -> Self {
@@ -49,6 +51,8 @@ impl LayerSurfaces {
             pooled_bytes: 0,
             budget: None,
             stats: SurfaceStats::default(),
+            retired: Vec::new(),
+            peak_live: 0,
         }
     }
     pub fn begin_frame(&mut self, frame: u64) {
@@ -56,6 +60,7 @@ impl LayerSurfaces {
         self.stats = SurfaceStats::default();
         self.recycle_completed();
         self.stats.live_surfaces = self.live_textures();
+        self.note_live();
     }
     pub fn stats(&self) -> SurfaceStats {
         SurfaceStats {

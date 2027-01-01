@@ -148,7 +148,14 @@ impl GfxState {
             _ => (lx, ly),
         };
         let sampled = match frozen {
-            Some(surface) => surface.pixel(tx, ty),
+            Some(surface) => match surface.read_pixel(tx, ty) {
+                Some(Ok(px)) => Some(px),
+                Some(Err(diag)) => {
+                    crate::surface::composite::note_readback_failure(diag);
+                    None
+                }
+                None => surface.pixel(tx, ty),
+            },
             None => sampler
                 .sample(&texture, tx, ty)
                 .or_else(|| matches!(texture, TextureRef::Asset(_)).then_some([128, 128, 128, 0])),

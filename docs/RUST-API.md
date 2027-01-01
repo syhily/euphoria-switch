@@ -94,7 +94,16 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   [GPU-SURFACE-MODEL.md](GPU-SURFACE-MODEL.md), phases 0–1): every normal layer owns one `SurfaceStore` slot
   holding its current immutable `SurfaceVersion` (`Rc`; `pixels()` memoizes `to_texture()`). `FrozenSurface`
   storages are shared between versions and cloned on write, so a `COPY` result or a `SAVE` in flight keeps its
-  pixels after the source is edited. `SurfaceAuthority::Legacy` layers have no version yet; the first
+  pixels after the source is edited. `PixelStorage::storage_identity()` is the storage address and is only a
+  safe cache key together with the matching `WeakStorageHandle` (`FrozenAsset::weak_storage_handle`): the weak
+  handle pins the allocation, so no cache can observe the address again after the storage dies
+  (`yu-gfx/tests/state/surface_store.rs`). `FrozenSurface::read_pixel(x, y) -> Option<Result<[u8; 4], Diag>>`
+  is the CGINFO[ONMOUSE*/COLOR] read point: a GPU-backed version of at least 32 KiB reads a 32×32 block
+  around the pixel through its `GpuRegionRead` (`yu_gfx::surface::version::gpu_surface_with_region`) and
+  memoizes the last four blocks; `None` tells the caller to use `pixel()` (CPU pixels, small textures, or a
+  version already read in full) and `Some(Err)` is a failed readback, so a fully read version never goes back
+  to the GPU and a small layer keeps one full read per version. `SurfaceAuthority::Legacy` layers have no
+  version yet; the first
   command-time read (`processed_layer_pixels`) or the first command on the layer installs one version and
   switches the slot to `Resident`. Every `Resident` edit (`update_surface`) publishes a new version, rebinds
   the layer texture to the new snapshot and keeps the layer's pending text pending (text is painted at read
@@ -157,7 +166,9 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   point, materializes a `Legacy` target first (`materialize_resident`) so the crop is complete when the
   command returns. `GfxState::surface_stats()` is cumulative for `commands`, `versions_created`, `cow_bytes`
   (bytes of shared storage replaced by a publish) and `flushes` (sink flushes that reported a submit), and a
-  snapshot for `resident_layers`, `installed_bytes` and `pinned_bytes`. `yu-gfx/tests/state/surface_store.rs`
+  snapshot for `resident_layers`, `installed_bytes` and `pinned_bytes` (logical canvas bytes) and
+  `cpu_pixels_bytes` (the CPU pixel memory actually held: ready storages plus memoized GPU readbacks and
+  pixel blocks of the layer versions and the `frozen_pixels` entries). `yu-gfx/tests/state/surface_store.rs`
   pins these contracts.
 
 ### `yu-engine`
@@ -320,9 +331,12 @@ version 1):
   `CGACT[TEXT]` asks the sink first, the shared composer collects the glyphs, `TextGpuRenderer::build` places
   them and `encode_quad_draw_run` draws them. Each command freezes a prefix of the glyph placements over
   its base. Reading or sampling a prefix materializes that version; frame end materializes the remaining
-  live versions. Consecutive draws can therefore share a batch without overwriting a saved version.
-  Only frame-time text reuses the per-layer output cache. A sink refusal falls back to the CPU rasterizer
-  and then to a pending draw.
+  live versions. Consecutive draws can therefore share a batch without overwriting a saved version; a burst
+  of N draws allocates one texture per observed prefix instead of N. `FrameEnd` retires the superseded
+  versions before the flush, so only the layer's current version and the versions a reader still holds
+  materialize there. A draw whose glyphs all fall outside the canvas publishes an alias of its source (no
+  new storage, no readback). Only frame-time text reuses the per-layer output cache. A sink refusal falls
+  back to the CPU rasterizer and then to a pending draw.
   `yu-engine/tests/engine/surface_text.rs` drives `CGACT[TEXT]` from inside a VM tick and pins one sink
   execution plus byte parity with the soft renderer, before and after `Engine::restart()` (which reinstalls
   the sink into the fresh `GfxState`). The GPU glyph pipeline is the authority for version pixels (byte parity
@@ -330,24 +344,54 @@ version 1):
   Transform mode 3. `WgpuRenderer` drains the sink's
   produced textures at frame start and registers them with `TextureCache::insert_frozen_gpu`, so
   `prepare_frozen` reuses the GPU texture (`cached_frozen`) instead of
-  reading back and uploading. `WgpuRenderer::surface_sink_stats()` reports `executed`, `flushes` (frame-end
-  flushes that submitted), `submits` (every encoder submit), `readpoint_submits` (the ones a read point
+  reading back and uploading. The frame-end `flush()` does not submit: it materializes the live text
+  prefixes into the tick encoder and hands that encoder to the renderer, whose first submit of the frame
+  (frozen surfaces, screen readback or screen pass) chains it in front of its own command buffer, so a
+  rendered frame costs one queue submit instead of two and the text passes order before anything that
+  samples them. When the engine skips the render it calls `FrameRenderer::settle_surface_sink()` and the
+  sink submits the encoder itself before the next tick can overwrite the shared vertex range; a render
+  that fails before its first submit submits the handed-over encoder on the way out.
+  `WgpuRenderer::surface_sink_stats()` reports `executed`, `flushes` (frame-end
+  flushes that handed a pending encoder to the next submit), `submits` (every encoder submit, including the
+  frame submit that carries the sink encoder), `readpoint_submits` (the ones a read point
   forced), `readbacks`, `upload_bytes`, `readback_bytes`, `readback_us`, the p50/p95/p99 of the last 256
   readbacks, `retired` (textures recycled after their fence), `resident_bytes` (live plus pooled
-  command-time textures) and `input_bytes` (uploads of CPU-pixel sources). An upload lives in the sink's
+  command-time textures), `input_bytes` (uploads of CPU-pixel sources), `text_deferred` and
+  `text_materialized` (text versions published as prefixes without GPU work and prefix materializations)
+  and `peak_live_textures` (the high-water mark of checked-out plus in-flight sink textures). An upload
+  lives in the sink's
   own `TextureCache` for the tick that used it: `flush()` keeps the sources its tick used, trims them to
   an LRU byte budget (32 MiB on Horizon, 128 MiB elsewhere) and releases every other upload at once, and an
   upload past the budget inside a tick submits the pending encoder and evicts the least recently used
-  entries first. Upload eviction uses queue ordering without a blocking device poll. After submission the
-  sink discards bind groups that would otherwise retain released texture views. Uploads distinguish
+  entries first. Upload eviction uses queue ordering without a blocking device poll. Bind groups are
+  released by retirement: when a texture leaves the `LayerSurfaces` registry (dropped, evicted from the pool,
+  reset) or the `TextureCache` (`remove`, eviction, asset or movie replacement), every cached bind group
+  that referenced it is dropped in the same tick, so a `wgpu::BindGroup` never keeps a retired texture
+  alive through its `TextureView`. The same drain reaches the exact composer's own bind-group cache
+  (`ExactComposer::forget_textures`; its keys name the destination, source and mask textures) and the
+  renderer collects the ids the sink, `TargetSet` and `TextureCache` retire, so a texture produced by the
+  sink and adopted for present stops pinning groups in either cache once it dies.
+  Each retirement point also drops every group the audit finds referencing a non-live texture (the glyph
+  atlas is shared between the sink and the renderer, so a retired atlas page is forgotten in both caches even
+  though only the renderer drains `retired_pages`). `WgpuRenderer::pinned_groups()` and
+  `GpuMemory::unaccounted_groups` count the groups that still reference a non-live texture across all three
+  caches after that sweep (zero in the tests; debug builds log offenders every 60 frames).
+  An `acquire` over the surface budget first drops the pool and recycles fence-complete
+  textures, then submits the pending encoder and recycles again before it refuses and the op falls back to
+  the CPU kernel. Uploads distinguish
   different regions and canvases of the same pixel storage. The sink
   checks the weak pixel-storage handle before reusing an upload or a GPU result. Retiring a texture revokes
   weak references to its old contents before the pool makes the allocation available for another draw.
   deko3d aborts the process on an nvmap failure, so these budgets limit the memory held by command-heavy
   scenes. `WgpuRenderer::gpu_memory()` sums the live GPU
   bytes the renderer owns (targets, surfaces, texture cache, sink surfaces/uploads/readback, glyph atlas and
-  text layers, vertex buffers) and `gpu_memory_cap()` the budget caps they are held to; the Switch
-  self-check prints both (see [BUILD.md](BUILD.md#gpu-rendering-and-presentation) for the Horizon numbers).
+  text layers, vertex buffers, frame-time text uploads), `gpu_budgets()` returns the eight caps as a
+  `GpuBudgets` (targets, renderer surfaces, sink surfaces, texture store, sink inputs, text layers, glyph
+  atlas, idle texture pool), `set_gpu_budgets(&GpuBudgets)` applies all of them at once (evicting sink uploads
+  and text caches down to the new caps), and `gpu_memory_cap()` is the budget sum plus the fixed per-surface
+  and vertex allowances; the Switch self-check prints the table
+  (see [BUILD.md](BUILD.md#gpu-rendering-and-presentation)).
+  The sink vertex buffer shrinks back to 64 KiB after 16 submits without a write.
   `ReadbackCache` buffers only grow (256 KiB granularity) so alternating read sizes do not rebuild them, and
   the sink keeps `produced` textures only for the tick that made them.
   `yu-render/tests/wgpu/surface_sink.rs` pins GPU/CPU pixel and `alpha_aware`
@@ -444,7 +488,14 @@ version 1):
   (`DkCmdBuf` plus its command memblocks, never rewound or reused by the encoder). The queue retains `Arc<Recording>`
   under its submission fence until `dkFenceWait` completes or after `dkQueueWaitIdle`; discarded encodings and encoders
   dropped without submission release their unsubmitted recording directly. `Recording` holds `Weak<Shared>` and
-  `Shared::drop` waits for queue idle and drops retained recordings before destroying device blocks. `scene::ScenePresenter`
+  `Shared::drop` waits for queue idle and drops retained recordings before destroying device blocks.
+  `euphoria_switch::deko3d::memory_stats()` returns the live deko3d MemBlocks by kind (image, buffer, code,
+  command memory) with byte totals, the image and sampler descriptor slots in use, and the block and byte
+  peaks; every block the HAL creates or destroys passes through this
+  accounting and the `deko3d_flow::memory` test reconciles it with the mock's own `live_blocks`.
+  `scene::memblock_probe` (the `memblock probe` self-check step, deko3d contexts only) creates 456×256
+  textures in batches of 32 up to 256 (or the count in `sdmc:/switch/euphoria/gpu-probe`), requires the
+  image block count to follow each batch, and requires every block back after the drop. `scene::ScenePresenter`
   presents `WgpuRenderer::screen_target()` through `WindowPresenter::present_with_overlay` (premultiplied RGBA overlay)
   or, from the main loop, `present_in(.., viewport, ..)` → `WindowPresenter::present_with_overlay_in(ctx, screen,
   true, overlay, ViewportRect)`, which draws the screen quad into the pinch-zoomed rect instead of

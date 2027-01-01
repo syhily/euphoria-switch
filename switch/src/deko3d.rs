@@ -6,6 +6,7 @@ mod command;
 pub mod conv;
 mod device;
 pub mod dksh;
+mod memory;
 mod open_plan;
 mod recording;
 pub mod ring;
@@ -56,6 +57,8 @@ use ffi::DkStencilOp;
 use ffi::DkVtxAttribSize;
 use ffi::DkVtxAttribType;
 use ffi::DkWrapMode;
+pub use memory::MemoryStats;
+pub use memory::memory_stats;
 use parking_lot::Mutex;
 pub use pipeline::BindGroup;
 pub use pipeline::BindGroupLayout;
@@ -102,11 +105,25 @@ pub(crate) fn align_up(value: u64, alignment: u64) -> u64 {
 }
 
 pub(crate) unsafe fn mem_block(device: DkDevice, size: u32, flags: u32) -> Option<DkMemBlock> {
+    // SAFETY: The caller supplies a live device, an aligned size and matching access flags.
+    unsafe { mem_block_of(device, size, flags, memory::classify(flags)) }
+}
+
+pub(crate) unsafe fn mem_block_of(
+    device: DkDevice,
+    size: u32,
+    flags: u32,
+    kind: memory::BlockKind,
+) -> Option<DkMemBlock> {
     let mut maker = DkMemBlockMaker::defaults(device, size);
     maker.flags = flags;
     // SAFETY: The caller supplies a live device and an aligned size with matching access flags.
     let mem_block = unsafe { dkMemBlockCreate(&maker) };
-    (!mem_block.is_null()).then_some(mem_block)
+    if mem_block.is_null() {
+        return None;
+    }
+    memory::note_created(mem_block, size, flags, kind);
+    Some(mem_block)
 }
 
 unsafe extern "C" fn debug_callback(

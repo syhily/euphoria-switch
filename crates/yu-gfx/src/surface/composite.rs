@@ -28,11 +28,25 @@ use crate::surface::Texture;
 use crate::surface::frozen::FrozenSurface;
 
 const MAX_PENDING_DEPTH: u8 = 16;
+const REGION_MEMO: usize = 4;
 
 #[derive(Default)]
 pub struct PendingCache(RefCell<Weak<Deferred>>);
 
 pub type GpuReadback = Rc<dyn Fn() -> Result<Rc<Texture>, Diag>>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PixelRegion {
+    pub x: u32,
+
+    pub y: u32,
+
+    pub width: u32,
+
+    pub height: u32,
+}
+
+pub type GpuRegionRead = Rc<dyn Fn(PixelRegion) -> Result<Rc<Texture>, Diag>>;
 
 thread_local! {
     static READBACK_FAILURE: RefCell<Option<Diag>> = const { RefCell::new(None) };
@@ -62,21 +76,68 @@ enum DeferredKind {
     Lazy {
         size: SizeU32,
         read: GpuReadback,
+        region: Option<GpuRegionRead>,
+        region_result: RefCell<Vec<(PixelRegion, Rc<Texture>)>>,
     },
 }
 
 impl Deferred {
+    pub(super) fn cpu_pixels_bytes(&self) -> usize {
+        let memo = self.result.get().map_or(0, |pixels| pixels.rgba.len());
+        match &self.kind {
+            DeferredKind::Lazy { region_result, .. } => {
+                memo + region_result
+                    .borrow()
+                    .iter()
+                    .map(|(_, pixels)| pixels.rgba.len())
+                    .sum::<usize>()
+            }
+            _ => memo,
+        }
+    }
+
     pub(super) fn depth(&self) -> u8 {
         if self.result.get().is_some() { 0 } else { self.depth }
     }
 
-    pub(super) fn lazy(size: SizeU32, read: GpuReadback) -> Rc<Self> {
+    pub(super) fn lazy(size: SizeU32, read: GpuReadback, region: Option<GpuRegionRead>) -> Rc<Self> {
         Rc::new(Self {
             depth: 0,
-            kind: DeferredKind::Lazy { size, read },
+            kind: DeferredKind::Lazy {
+                size,
+                read,
+                region,
+                region_result: RefCell::new(Vec::new()),
+            },
             result: OnceCell::new(),
             fallback: OnceCell::new(),
         })
+    }
+
+    pub(super) fn read_region(&self, region: PixelRegion) -> Option<Result<Rc<Texture>, Diag>> {
+        if self.result.get().is_some() || region.width == 0 || region.height == 0 {
+            return None;
+        }
+        let DeferredKind::Lazy {
+            region: Some(read),
+            region_result,
+            ..
+        } = &self.kind
+        else {
+            return None;
+        };
+        if let Some((_, pixels)) = region_result.borrow().iter().find(|(cached, _)| *cached == region) {
+            return Some(Ok(Rc::clone(pixels)));
+        }
+        let pixels = read(region);
+        if let Ok(pixels) = &pixels {
+            let mut memo = region_result.borrow_mut();
+            if memo.len() >= REGION_MEMO {
+                memo.remove(0);
+            }
+            memo.push((region, Rc::clone(pixels)));
+        }
+        Some(pixels)
     }
 
     pub(crate) fn with_paints(self: &Rc<Self>, paints: &[PaintPatch]) -> Rc<Self> {

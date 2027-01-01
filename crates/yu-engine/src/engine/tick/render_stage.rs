@@ -104,6 +104,7 @@ impl Engine {
                 Err(diag) => return Err(Failure::runtime(format!("render failed: {diag}"))),
             }
         } else {
+            self.renderer.settle_surface_sink();
             self.last_render_out
                 .as_ref()
                 .map(|(surface, report)| (Arc::clone(surface), Arc::clone(report), false))

@@ -30,12 +30,12 @@ use crate::deko3d::ffi::dkDeviceDestroy;
 use crate::deko3d::ffi::dkImageDescriptorInitialize;
 use crate::deko3d::ffi::dkImageInitialize;
 use crate::deko3d::ffi::dkImageLayoutInitialize;
-use crate::deko3d::ffi::dkMemBlockDestroy;
 use crate::deko3d::ffi::dkMemBlockGetCpuAddr;
 use crate::deko3d::ffi::dkQueueCreate;
 use crate::deko3d::ffi::dkQueueDestroy;
 use crate::deko3d::ffi::dkSamplerDescriptorInitialize;
 use crate::deko3d::mem_block;
+use crate::deko3d::memory::destroy_block;
 use crate::deko3d::open_plan::OpenPlan;
 use crate::deko3d::open_plan::blocks_to_destroy_on_failure;
 use crate::deko3d::queue::Queue;
@@ -140,7 +140,7 @@ impl Adapter {
                     Some(block) => handles[index] = Some(block),
                     None => {
                         for block in blocks_to_destroy_on_failure(&handles) {
-                            dkMemBlockDestroy(*block);
+                            destroy_block(*block);
                         }
                         dkQueueDestroy(queue);
                         dkDeviceDestroy(device);
@@ -161,7 +161,7 @@ impl Adapter {
             };
             if init_placeholder_descriptors(device, images, samplers, placeholder_mem).is_err() {
                 for block in blocks_to_destroy_on_failure(&handles) {
-                    dkMemBlockDestroy(*block);
+                    destroy_block(*block);
                 }
                 dkQueueDestroy(queue);
                 dkDeviceDestroy(device);

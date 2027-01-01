@@ -33,6 +33,7 @@ pub use version::SurfaceKey;
 pub use version::SurfaceSource;
 pub use version::SurfaceVersion;
 pub use version::SurfaceVersionId;
+use yu_diag::Diag;
 
 use crate::SizeU32;
 
@@ -318,6 +319,20 @@ impl PixelStorage {
         match self {
             Self::Composite(op) if op.result.get().is_none() => Some(Self::Composite(op.with_paints(paints))),
             _ => None,
+        }
+    }
+
+    pub(crate) fn cpu_pixels_bytes(&self) -> usize {
+        match self {
+            Self::Ready(pixels) => pixels.rgba.len(),
+            Self::Composite(op) => op.cpu_pixels_bytes(),
+        }
+    }
+
+    pub(crate) fn read_region(&self, region: composite::PixelRegion) -> Option<Result<Rc<Texture>, Diag>> {
+        match self {
+            Self::Composite(op) => op.read_region(region),
+            Self::Ready(_) => None,
         }
     }
 

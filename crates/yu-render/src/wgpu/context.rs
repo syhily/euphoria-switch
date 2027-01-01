@@ -164,6 +164,12 @@ impl WgpuRenderer {
 
         self.gpu.gpu_textures.clear_transient(&mut self.gpu.pipelines);
         self.gpu.pipelines.clear_runtime_groups();
+        if let Some(composer) = &self.exact_composer {
+            composer.clear_bind_groups();
+        }
+        let _ = self.gpu.targets.take_retired();
+        let _ = self.gpu.surfaces.take_retired();
+        let _ = self.gpu.gpu_textures.take_retired();
         self.readback = ReadbackCache::new();
 
         self.text.borrow_mut().clear_text_caches();

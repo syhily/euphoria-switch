@@ -20,7 +20,7 @@ use yu_gfx::surface::session::GpuSurface;
 use yu_gfx::surface::session::SurfaceInput;
 use yu_gfx::surface::session::SurfaceOutcome;
 use yu_gfx::surface::session::SurfaceSink;
-use yu_gfx::surface::version::gpu_surface;
+use yu_gfx::surface::version::gpu_surface_with_region;
 use yu_shader::plan::Program;
 
 use crate::wgpu::device::GpuContext;
@@ -75,7 +75,17 @@ pub struct SurfaceSinkStats {
     pub resident_bytes: usize,
 
     pub input_bytes: usize,
+
+    pub text_deferred: u64,
+
+    pub text_materialized: u64,
+
+    pub peak_live_textures: usize,
 }
+
+const VERTEX_IDLE_FLUSHES: u32 = 16;
+
+const VERTEX_IDLE_CAPACITY: u64 = 64 * 1024;
 
 struct VertexSlot {
     buffer: wgpu::Buffer,
@@ -145,6 +155,11 @@ pub(crate) const SINK_INPUT_BUDGET_BYTES: usize = 32 * 1024 * 1024;
 #[cfg(not(target_os = "horizon"))]
 pub(crate) const SINK_INPUT_BUDGET_BYTES: usize = 128 * 1024 * 1024;
 
+fn released_diag() -> Diag {
+    Diag::recoverable("gpu.surface_sink.released", Boundary::Platform)
+        .with_detail("the surface sink was released before this read")
+}
+
 fn vertex_stride() -> u64 {
     std::mem::size_of::<crate::wgpu::textures::Vertex>() as u64
 }
@@ -157,12 +172,15 @@ pub struct SinkShared {
     surfaces: LayerSurfaces,
     readback: ReadbackCache,
     vertices: Option<VertexSlot>,
+    vertex_idle: u32,
     encoder: Option<wgpu::CommandEncoder>,
     uploads: HashMap<UploadKey, UploadedInput>,
     input_bytes: usize,
+    input_budget: usize,
     input_clock: u64,
     resident: HashMap<usize, ResidentTexture>,
     text_versions: HashMap<usize, text::PendingText>,
+    outbound: Vec<u64>,
     produced: Vec<ProducedTexture>,
     pending: Option<ProducedTexture>,
     readback_samples: std::collections::VecDeque<u64>,
@@ -239,38 +257,118 @@ impl SinkShared {
     }
 
     fn submit(&mut self) -> bool {
-        let Some(encoder) = self.encoder.take() else {
+        let Some(buffer) = self.take_encoder() else {
             return false;
         };
-        self.ctx.queue.submit(Some(encoder.finish()));
-        self.surfaces.after_submit(&self.ctx.queue);
-        let mut live = std::collections::BTreeSet::new();
-        self.surfaces.live_texture_ids(&mut live);
-        self.gpu.live_texture_ids(&mut live);
-        self.text_gpu.borrow().live_texture_ids(&mut live);
-        self.pipelines.retain_textures(&live);
-        self.stats.submits = self.stats.submits.saturating_add(1);
+        self.ctx.queue.submit(Some(buffer));
+        self.after_external_submit();
         true
+    }
+
+    pub(crate) fn take_encoder(&mut self) -> Option<wgpu::CommandBuffer> {
+        self.encoder.take().map(|encoder| encoder.finish())
+    }
+
+    pub(crate) fn after_external_submit(&mut self) {
+        self.surfaces.after_submit(&self.ctx.queue);
+        self.retire_groups();
+        self.stats.submits = self.stats.submits.saturating_add(1);
+        self.release_vertices();
+    }
+
+    pub(crate) fn settle(&mut self) {
+        self.submit();
+    }
+
+    fn submit_buffer(&mut self, buffer: wgpu::CommandBuffer) {
+        self.ctx.queue.submit(Some(buffer));
+        self.after_external_submit();
+    }
+
+    fn release_vertices(&mut self) {
+        if let Some(slot) = self.vertices.as_mut() {
+            if slot.cursor == 0 {
+                self.vertex_idle = self.vertex_idle.saturating_add(1);
+            } else {
+                self.vertex_idle = 0;
+            }
+            slot.cursor = 0;
+        }
+        if self.vertex_idle >= VERTEX_IDLE_FLUSHES
+            && self
+                .vertices
+                .as_ref()
+                .is_some_and(|slot| slot.capacity > VERTEX_IDLE_CAPACITY)
+        {
+            self.vertices = None;
+        }
+    }
+
+    fn retire_groups(&mut self) {
+        let retired = self.surfaces.take_retired();
+        self.pipelines.forget_textures(&retired);
+        self.outbound.extend(retired);
+        let mut stale = self.audit_groups();
+        if !stale.is_empty() {
+            self.pipelines
+                .forget_textures(&stale.iter().map(|(id, _)| *id).collect::<Vec<_>>());
+            self.outbound.extend(stale.drain(..).map(|(id, _)| id));
+        }
+    }
+
+    pub(crate) fn live_texture_ids(&self, out: &mut std::collections::BTreeSet<u64>) {
+        self.surfaces.live_texture_ids(out);
+        self.gpu.live_texture_ids(out);
+        self.text_gpu.borrow().live_texture_ids(out);
+        self.targets.live_texture_ids(out);
+    }
+
+    pub(crate) fn take_outbound(&mut self) -> Vec<u64> {
+        std::mem::take(&mut self.outbound)
+    }
+
+    fn acquire(&mut self, width: u32, height: u32, what: &'static str) -> Result<Rc<TexRef>, Diag> {
+        match self.surfaces.acquire(&self.ctx, width, height, what) {
+            Ok(texture) => Ok(texture),
+            Err(diag) if diag.code.as_ref() == "gpu.surface.budget" => {
+                self.submit();
+                self.surfaces.recycle_completed();
+                self.surfaces.acquire(&self.ctx, width, height, what)
+            }
+            Err(diag) => Err(diag),
+        }
     }
 
     fn flush(&mut self) -> bool {
         self.finish_text();
         self.produced
             .retain(|produced| produced.tick == self.tick && produced.source.is_alive());
-        let submitted = self.submit();
-        if let Some(slot) = self.vertices.as_mut() {
-            slot.cursor = 0;
-        }
+        let handed_over = self.encoder.is_some();
+        self.stats.peak_live_textures = self.surfaces.peak_live();
         self.release_cold_uploads();
         self.evict_uploads_to_budget();
         self.resident
             .retain(|_, entry| entry.source.is_alive() && entry.texture.strong_count() != 0);
         self.tick = self.tick.wrapping_add(1);
         self.surfaces.begin_frame(self.tick);
-        if submitted {
+        self.retire_groups();
+        if handed_over {
             self.stats.flushes = self.stats.flushes.saturating_add(1);
         }
-        submitted
+        handed_over
+    }
+
+    pub(crate) fn audit_groups(&self) -> Vec<(u64, &'static str)> {
+        let mut live = std::collections::BTreeSet::new();
+        self.surfaces.live_texture_ids(&mut live);
+        self.gpu.live_texture_ids(&mut live);
+        self.text_gpu.borrow().live_texture_ids(&mut live);
+        self.targets.live_texture_ids(&mut live);
+        self.pipelines
+            .audit_groups(&live)
+            .into_iter()
+            .map(|(id, _)| (id, "sink.bind_groups"))
+            .collect()
     }
 
     fn resident_texture(&self, asset: &FrozenAsset) -> Option<Rc<TexRef>> {
@@ -344,7 +442,7 @@ impl SinkShared {
                 used,
             },
         );
-        if self.input_bytes > SINK_INPUT_BUDGET_BYTES {
+        if self.input_bytes > self.input_budget {
             self.submit();
             self.evict_uploads_to_budget();
         }
@@ -369,10 +467,10 @@ impl SinkShared {
     }
 
     fn evict_uploads_to_budget(&mut self) {
-        if self.input_bytes <= SINK_INPUT_BUDGET_BYTES {
+        if self.input_bytes <= self.input_budget {
             return;
         }
-        while self.input_bytes > SINK_INPUT_BUDGET_BYTES {
+        while self.input_bytes > self.input_budget {
             let Some(identity) = self
                 .uploads
                 .iter()
@@ -438,9 +536,7 @@ impl SinkShared {
                 .with_detail("a zero-size canvas keeps the cpu kernel"));
         }
         let base = self.input_texture(source, pixels)?;
-        let out = self
-            .surfaces
-            .acquire(&self.ctx, canvas.width, canvas.height, "surface sink paint")?;
+        let out = self.acquire(canvas.width, canvas.height, "surface sink paint")?;
         let x0 = region.0.max(0);
         let y0 = region.1.max(0);
         let x1 = region.2.min(i64::from(canvas.width) - 1);
@@ -519,8 +615,7 @@ impl SinkShared {
             vertices.as_ref().map(|(buffer, _)| buffer),
         )?;
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let read = self.readable(&out);
-        let surface = Rc::new(gpu_surface(canvas, source.size(), read));
+        let surface = self.gpu_output(&out, canvas, source.size());
         self.stage_output(&surface, out);
         Ok(GpuSurface { surface, alpha_aware })
     }
@@ -546,9 +641,7 @@ impl SinkShared {
         let (x, y, x2, y2) = region.resolve(canvas.width, canvas.height);
         let (dx, width) = clip_axis(x, x2, covered.width);
         let (dy, height) = clip_axis(y, y2, covered.height);
-        let out = self
-            .surfaces
-            .acquire(&self.ctx, display.width, display.height, "surface sink copy")?;
+        let out = self.acquire(display.width, display.height, "surface sink copy")?;
         let mut plan = FramePlan::default();
         plan.textures.insert(out.id, out.texture.clone());
         plan.textures.insert(base.id, base.texture.clone());
@@ -612,8 +705,7 @@ impl SinkShared {
             )?;
         }
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let read = self.readable(&out);
-        let surface = Rc::new(gpu_surface(display, display, read));
+        let surface = self.gpu_output(&out, display, display);
         self.stage_output(&surface, out);
         Ok(GpuSurface {
             surface,
@@ -634,9 +726,7 @@ impl SinkShared {
                 .with_detail("a zero-size scale keeps the cpu kernel"));
         }
         let base = self.input_texture(source, pixels)?;
-        let out = self
-            .surfaces
-            .acquire(&self.ctx, dst.width, dst.height, "surface sink scale")?;
+        let out = self.acquire(dst.width, dst.height, "surface sink scale")?;
         self.pipelines
             .ensure_render(&self.ctx, RenderKey::Program(Program::Resample))?;
         let bind = self.pipelines.create_resample_bind_group(
@@ -682,8 +772,7 @@ impl SinkShared {
         pass.draw(0..3, 0..1);
         drop(pass);
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let read = self.readable(&out);
-        let surface = Rc::new(gpu_surface(dst, dst, read));
+        let surface = self.gpu_output(&out, dst, dst);
         self.stage_output(&surface, out);
         Ok(GpuSurface {
             surface,
@@ -706,9 +795,7 @@ impl SinkShared {
         }
         let lower_tex = self.input_texture(lower, lower_pixels)?;
         let upper_tex = self.input_texture(upper, upper_pixels)?;
-        let out = self
-            .surfaces
-            .acquire(&self.ctx, canvas.width, canvas.height, "surface sink merge")?;
+        let out = self.acquire(canvas.width, canvas.height, "surface sink merge")?;
         let src_alpha = blend.src_alpha.clamp(0, 256);
         let dst_alpha = blend.dst_alpha.clamp(0, 256);
         let (dx, dy) = (blend.offset.0 as i32, blend.offset.1 as i32);
@@ -755,8 +842,7 @@ impl SinkShared {
         };
         self.draw_fullscreen(&out, program, &bind)?;
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let read = self.readable(&out);
-        let surface = Rc::new(gpu_surface(canvas, lower.size(), read));
+        let surface = self.gpu_output(&out, canvas, lower.size());
         self.stage_output(&surface, out);
         Ok(GpuSurface {
             surface,
@@ -778,9 +864,7 @@ impl SinkShared {
                 .with_detail("an out-of-range resize keeps the cpu kernel"));
         }
         let base = self.input_texture(source, pixels)?;
-        let out = self
-            .surfaces
-            .acquire(&self.ctx, new_w as u32, new_h as u32, "surface sink resize")?;
+        let out = self.acquire(new_w as u32, new_h as u32, "surface sink resize")?;
         let mut plan = FramePlan::default();
         plan.textures.insert(out.id, out.texture.clone());
         plan.textures.insert(base.id, base.texture.clone());
@@ -853,12 +937,11 @@ impl SinkShared {
             )?;
         }
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let read = self.readable(&out);
         let size = yu_gfx::SizeU32 {
             width: new_w as u32,
             height: new_h as u32,
         };
-        let surface = Rc::new(gpu_surface(size, size, read));
+        let surface = self.gpu_output(&out, size, size);
         self.stage_output(&surface, out);
         Ok(GpuSurface {
             surface,
@@ -878,9 +961,7 @@ impl SinkShared {
                 .with_detail("a zero-size fill keeps the cpu kernel"));
         }
         let _ = self.input_texture(source, pixels)?;
-        let out = self
-            .surfaces
-            .acquire(&self.ctx, canvas.width, canvas.height, "surface sink fill")?;
+        let out = self.acquire(canvas.width, canvas.height, "surface sink fill")?;
         let SinkShared { ctx, encoder, .. } = self;
         let encoder = encoder.get_or_insert_with(|| {
             ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -910,8 +991,7 @@ impl SinkShared {
             occlusion_query_set: None,
         }));
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let read = self.readable(&out);
-        let surface = Rc::new(gpu_surface(canvas, source.size(), read));
+        let surface = self.gpu_output(&out, canvas, source.size());
         self.stage_output(&surface, out);
         Ok(GpuSurface {
             surface,
@@ -937,11 +1017,9 @@ impl SinkShared {
         let last = passes.len().saturating_sub(1);
         for (index, (params, m, n)) in passes.iter().enumerate() {
             let out = if index == last {
-                self.surfaces
-                    .acquire(&self.ctx, canvas.width, canvas.height, "surface sink filter")?
+                self.acquire(canvas.width, canvas.height, "surface sink filter")?
             } else {
-                self.surfaces
-                    .acquire(&self.ctx, canvas.width, canvas.height, "surface sink filter pass")?
+                self.acquire(canvas.width, canvas.height, "surface sink filter pass")?
             };
             let bind =
                 self.pipelines
@@ -950,8 +1028,7 @@ impl SinkShared {
             current = out;
         }
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let read = self.readable(&current);
-        let surface = Rc::new(gpu_surface(canvas, source.size(), read));
+        let surface = self.gpu_output(&current, canvas, source.size());
         self.stage_output(&surface, current);
         Ok(GpuSurface {
             surface,
@@ -993,36 +1070,25 @@ impl SinkShared {
         Ok(())
     }
 
-    fn text(
-        &mut self,
-        source: &Rc<FrozenSurface>,
-        pixels: Option<&Texture>,
+    fn text_placements(
+        &self,
         draw: &yu_gfx::TextDraw,
-    ) -> Result<GpuSurface, Diag> {
-        let canvas = source.canvas();
-        if canvas.width == 0 || canvas.height == 0 {
-            return Err(Diag::recoverable("gpu.surface_sink.zero_size", Boundary::Platform)
-                .with_detail("a zero-size text target keeps the cpu kernel"));
-        }
+        canvas: yu_gfx::SizeU32,
+    ) -> Result<Vec<crate::core::GlyphPlacement>, Diag> {
         let placements = self
             .text
             .borrow_mut()
             .collect_glyphs_skipping_missing(draw)
             .map_err(|reason| Diag::recoverable("gpu.surface_sink.text", Boundary::Platform).with_detail(reason))?
             .0;
-        let placements: Vec<crate::core::GlyphPlacement> = placements
+        Ok(placements
             .into_iter()
             .filter(|placement| {
                 let fits = i64::from(placement.x) + i64::from(placement.image.width) <= i64::from(canvas.width)
                     && i64::from(placement.y) + i64::from(placement.image.height) <= i64::from(canvas.height);
                 !placement.image.is_empty() && fits
             })
-            .collect();
-        if placements.is_empty() {
-            return Err(Diag::recoverable("gpu.surface_sink.text", Boundary::Platform)
-                .with_detail("no glyph of the draw fits the target"));
-        }
-        self.queue_text(source, pixels, placements)
+            .collect())
     }
 
     fn render_text(
@@ -1073,9 +1139,7 @@ impl SinkShared {
             return Err(Diag::recoverable("gpu.surface_sink.zero_size", Boundary::Platform)
                 .with_detail("a zero-size geometry result keeps the cpu kernel"));
         }
-        let out = self
-            .surfaces
-            .acquire(&self.ctx, size.width, size.height, "surface sink geometry")?;
+        let out = self.acquire(size.width, size.height, "surface sink geometry")?;
         self.pipelines.ensure_render(&self.ctx, RenderKey::Program(program))?;
         let SinkShared { pipelines, encoder, .. } = self;
         let encoder = encoder.get_or_insert_with(|| {
@@ -1108,8 +1172,7 @@ impl SinkShared {
         pass.draw(0..3, 0..1);
         drop(pass);
         self.stats.executed = self.stats.executed.saturating_add(1);
-        let read = self.readable(&out);
-        let surface = Rc::new(gpu_surface(size, size, read));
+        let surface = self.gpu_output(&out, size, size);
         self.stage_output(&surface, out);
         Ok(GpuSurface {
             surface,
@@ -1179,41 +1242,57 @@ impl SinkShared {
         self.geometry(Program::Rotate, bind, canvas)
     }
 
+    fn gpu_output(&self, texture: &Rc<TexRef>, canvas: yu_gfx::SizeU32, display: yu_gfx::SizeU32) -> Rc<FrozenSurface> {
+        Rc::new(gpu_surface_with_region(
+            canvas,
+            display,
+            self.readable(texture),
+            Some(self.readable_region(texture)),
+        ))
+    }
+
     fn readable(&self, texture: &Rc<TexRef>) -> yu_gfx::surface::composite::GpuReadback {
         let owner = Weak::clone(&self.owner);
         let readable = Rc::clone(texture);
         Rc::new(move || {
             owner.upgrade().map_or_else(
-                || {
-                    Err(Diag::recoverable("gpu.surface_sink.released", Boundary::Platform)
-                        .with_detail("the surface sink was released before this read"))
-                },
+                || Err(released_diag()),
                 |shared| shared.borrow_mut().read_back(&readable),
             )
         })
     }
 
-    fn read_back(&mut self, texture: &TexRef) -> Result<Rc<Texture>, Diag> {
-        let started = std::time::Instant::now();
+    fn readable_region(&self, texture: &Rc<TexRef>) -> yu_gfx::surface::composite::GpuRegionRead {
+        let owner = Weak::clone(&self.owner);
+        let readable = Rc::clone(texture);
+        Rc::new(move |region| {
+            owner.upgrade().map_or_else(
+                || Err(released_diag()),
+                |shared| shared.borrow_mut().read_back_region(&readable, region),
+            )
+        })
+    }
+
+    fn read_point(&mut self) {
         if self.submit() {
             self.stats.readpoint_submits = self.stats.readpoint_submits.saturating_add(1);
         }
-        let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+    }
+
+    fn readback_encoder(&self) -> wgpu::CommandEncoder {
+        self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("yu-backend-wgpu surface sink readback"),
-        });
-        let surface = match self
-            .readback
-            .read_now(&self.ctx, &texture.texture, texture.width, texture.height, encoder)
-        {
-            Ok(surface) => surface,
-            Err(diag) => {
-                self.stats.readback_failures = self.stats.readback_failures.saturating_add(1);
-                log::warn!(target: "yu-render", "[surface-sink] readback {}x{} failed: {diag}", texture.width, texture.height);
-                return Err(diag);
-            }
-        };
+        })
+    }
+
+    fn note_readback_failure(&mut self, diag: &Diag, width: u32, height: u32) {
+        self.stats.readback_failures = self.stats.readback_failures.saturating_add(1);
+        log::warn!(target: "yu-render", "[surface-sink] readback {width}x{height} failed: {diag}");
+    }
+
+    fn note_readback(&mut self, started: std::time::Instant, bytes: usize) {
         self.stats.readbacks = self.stats.readbacks.saturating_add(1);
-        self.stats.readback_bytes = self.stats.readback_bytes.saturating_add(surface.rgba.len() as u64);
+        self.stats.readback_bytes = self.stats.readback_bytes.saturating_add(bytes as u64);
         self.readback_samples.push_back(started.elapsed().as_micros() as u64);
         if self.readback_samples.len() > 256 {
             self.readback_samples.pop_front();
@@ -1233,6 +1312,25 @@ impl SinkShared {
             .stats
             .readback_us
             .saturating_add(started.elapsed().as_micros() as u64);
+    }
+
+    fn read_back(&mut self, texture: &TexRef) -> Result<Rc<Texture>, Diag> {
+        let started = std::time::Instant::now();
+        self.read_point();
+        let surface = match self.readback.read_now(
+            &self.ctx,
+            &texture.texture,
+            texture.width,
+            texture.height,
+            self.readback_encoder(),
+        ) {
+            Ok(surface) => surface,
+            Err(diag) => {
+                self.note_readback_failure(&diag, texture.width, texture.height);
+                return Err(diag);
+            }
+        };
+        self.note_readback(started, surface.rgba.len());
         Ok(Rc::new(Texture {
             width: surface.width,
             height: surface.height,
@@ -1240,11 +1338,43 @@ impl SinkShared {
         }))
     }
 
-    pub fn take_produced(&mut self) -> Vec<(usize, Rc<TexRef>)> {
-        if !self.text_versions.is_empty() {
-            self.finish_text();
-            self.submit();
+    fn read_back_region(
+        &mut self,
+        texture: &TexRef,
+        region: yu_gfx::surface::composite::PixelRegion,
+    ) -> Result<Rc<Texture>, Diag> {
+        let started = std::time::Instant::now();
+        let width = region.width.min(texture.width.saturating_sub(region.x));
+        let height = region.height.min(texture.height.saturating_sub(region.y));
+        if width == 0 || height == 0 {
+            return Err(Diag::recoverable("gpu.surface_sink.region", Boundary::Platform)
+                .with_detail("the pixel block lies outside the texture"));
         }
+        self.read_point();
+        let surface = match self.readback.read_now_region_shared(
+            &self.ctx,
+            &texture.texture,
+            (region.x, region.y),
+            width,
+            height,
+            self.readback_encoder(),
+        ) {
+            Ok(surface) => surface,
+            Err(diag) => {
+                self.note_readback_failure(&diag, width, height);
+                return Err(diag);
+            }
+        };
+        self.note_readback(started, surface.rgba.len());
+        Ok(Rc::new(Texture {
+            width: surface.width,
+            height: surface.height,
+            rgba: surface.rgba.clone(),
+        }))
+    }
+
+    pub fn take_produced(&mut self) -> Vec<(usize, Rc<TexRef>)> {
+        self.finish_text();
         std::mem::take(&mut self.produced)
             .into_iter()
             .filter(|produced| produced.source.is_alive())
@@ -1267,7 +1397,12 @@ impl SinkShared {
         stats.retired = shared.surfaces.stats().retirement_completed;
         stats.resident_bytes = shared.surfaces.resident_bytes();
         stats.input_bytes = shared.input_bytes;
+        stats.peak_live_textures = shared.surfaces.peak_live();
         stats
+    }
+
+    pub(crate) fn pinned_groups(&self) -> usize {
+        self.audit_groups().len()
     }
 
     pub(crate) fn reset(&mut self) {
@@ -1278,6 +1413,7 @@ impl SinkShared {
         self.surfaces.reset();
         self.readback = ReadbackCache::new();
         self.vertices = None;
+        self.vertex_idle = 0;
         self.encoder = None;
         self.uploads.clear();
         self.input_bytes = 0;
@@ -1292,8 +1428,48 @@ impl SinkShared {
         self.surfaces.set_budget(bytes);
     }
 
+    pub(crate) fn surface_budget(&self) -> usize {
+        self.surfaces.budget()
+    }
+
+    pub(crate) fn input_budget(&self) -> usize {
+        self.input_budget
+    }
+
+    pub(crate) fn set_input_budget(&mut self, bytes: usize) {
+        self.input_budget = bytes;
+        self.evict_uploads_to_budget();
+    }
+
     pub(crate) fn set_text_composer(&mut self, text: Rc<RefCell<crate::core::TextComposer>>) {
         self.text = text;
+    }
+}
+
+pub(crate) struct SinkHandover {
+    buffer: Option<wgpu::CommandBuffer>,
+    shared: Rc<RefCell<SinkShared>>,
+}
+
+impl SinkHandover {
+    pub(crate) fn new(buffer: Option<wgpu::CommandBuffer>, shared: Rc<RefCell<SinkShared>>) -> Self {
+        Self { buffer, shared }
+    }
+
+    pub(crate) fn take(&mut self) -> Option<wgpu::CommandBuffer> {
+        self.buffer.take()
+    }
+
+    pub(crate) fn complete(&self) {
+        self.shared.borrow_mut().after_external_submit();
+    }
+}
+
+impl Drop for SinkHandover {
+    fn drop(&mut self) {
+        if let Some(buffer) = self.buffer.take() {
+            self.shared.borrow_mut().submit_buffer(buffer);
+        }
     }
 }
 
@@ -1346,12 +1522,15 @@ impl WgpuSurfaceSink {
                 surfaces: LayerSurfaces::new(),
                 readback: ReadbackCache::new(),
                 vertices: None,
+                vertex_idle: 0,
                 encoder: None,
                 uploads: HashMap::new(),
                 input_bytes: 0,
+                input_budget: SINK_INPUT_BUDGET_BYTES,
                 input_clock: 0,
                 resident: HashMap::new(),
                 text_versions: HashMap::new(),
+                outbound: Vec::new(),
                 produced: Vec::new(),
                 pending: None,
                 readback_samples: std::collections::VecDeque::new(),
@@ -1519,10 +1698,34 @@ impl SurfaceSink for WgpuSurfaceSink {
                 };
             }
             SurfaceOp::Text(draw) => {
+                let canvas = source.canvas();
+                if canvas.width == 0 || canvas.height == 0 {
+                    return SurfaceOutcome::Cpu;
+                }
+                let placements = match self.shared.borrow().text_placements(draw, canvas) {
+                    Ok(placements) => placements,
+                    Err(diag) => {
+                        log::warn!(target: "yu-render", "[surface-sink] text falls back to the cpu kernel: {diag}");
+                        return SurfaceOutcome::Cpu;
+                    }
+                };
+                if placements.is_empty() {
+                    let mut shared = self.shared.borrow_mut();
+                    shared.stats.executed = shared.stats.executed.saturating_add(1);
+                    drop(shared);
+                    return SurfaceOutcome::Gpu(GpuSurface {
+                        surface: Rc::clone(source),
+                        alpha_aware: None,
+                    });
+                }
                 let Ok(pixels) = self.source_pixels(source) else {
                     return SurfaceOutcome::Cpu;
                 };
-                return match self.shared.borrow_mut().text(source, pixels.as_deref(), draw) {
+                return match self
+                    .shared
+                    .borrow_mut()
+                    .queue_text(source, pixels.as_deref(), placements)
+                {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] text falls back to the cpu kernel: {diag}");

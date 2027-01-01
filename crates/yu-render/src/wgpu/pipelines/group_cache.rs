@@ -57,6 +57,10 @@ impl<K: Copy + Eq + Hash> BoundedGroupCache<K> {
         self.order.retain(|key| self.entries.contains_key(key));
     }
 
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (&K, &wgpu::BindGroup)> {
+        self.entries.iter()
+    }
+
     pub(crate) fn clear(&mut self) {
         self.entries.clear();
         self.order.clear();

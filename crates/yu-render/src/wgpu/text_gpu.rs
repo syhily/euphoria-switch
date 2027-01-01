@@ -3,7 +3,6 @@ mod atlas;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-pub(crate) use atlas::ATLAS_BUDGET_BYTES;
 use atlas::GlyphAtlas;
 pub use atlas::GlyphKeyCache;
 use yu_diag::Diag;
@@ -45,6 +44,7 @@ struct Entry {
 pub(crate) struct TextGpuRenderer {
     cache: BTreeMap<LayerId, Entry>,
     atlas: GlyphAtlas,
+    budget_bytes: usize,
     clock: u64,
 }
 
@@ -64,6 +64,7 @@ impl TextGpuRenderer {
         Self {
             cache: BTreeMap::new(),
             atlas: GlyphAtlas::new(),
+            budget_bytes: TEXT_GPU_BUDGET_BYTES,
             clock: 0,
         }
     }
@@ -88,6 +89,16 @@ impl TextGpuRenderer {
     pub(crate) fn clear(&mut self) {
         self.cache.clear();
         self.atlas = GlyphAtlas::new();
+    }
+
+    pub(crate) fn set_budgets(&mut self, text_layers: usize, glyph_atlas: usize) {
+        self.budget_bytes = text_layers;
+        self.atlas.budget_bytes = glyph_atlas;
+        self.evict();
+    }
+
+    pub(crate) fn budgets(&self) -> (usize, usize) {
+        (self.budget_bytes, self.atlas.budget_bytes)
     }
 
     pub(crate) fn mask_pages(&self) -> (usize, usize) {
@@ -241,7 +252,7 @@ impl TextGpuRenderer {
 
     fn evict(&mut self) {
         while self.cache.len() > TEXT_GPU_MAX_ENTRIES
-            || self.cache.values().map(|e| e.bytes).sum::<usize>() > TEXT_GPU_BUDGET_BYTES
+            || self.cache.values().map(|e| e.bytes).sum::<usize>() > self.budget_bytes
         {
             let victim = self
                 .cache

@@ -884,10 +884,20 @@ fn dialogue_burst_materializes_only_observed_text_versions() {
     }
     gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
     let stats = renderer.surface_sink_stats().unwrap();
-    assert_eq!((stats.executed, stats.readbacks, stats.submits), (81, 0, 1));
+    assert_eq!(
+        (stats.executed, stats.readbacks, stats.submits),
+        (81, 0, 0),
+        "the flush hands the encoder to the next submit instead of submitting on its own"
+    );
+    assert_eq!(stats.flushes, 1);
     assert!(stats.resident_bytes <= 3 * 256 * 64 * 4, "{stats:?}");
     let last = gpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
     let first = first.read_pixels().unwrap();
+    assert_eq!(
+        renderer.surface_sink_stats().unwrap().submits,
+        1,
+        "the read point submitted the pending encoder"
+    );
     let white = |pixels: &Texture, start, end| {
         pixels
             .rgba
@@ -918,6 +928,381 @@ fn dialogue_burst_materializes_only_observed_text_versions() {
     let fallback = gpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
     assert_ne!(fallback.rgba, mirrored.rgba);
     assert_eq!(renderer.surface_sink_stats().unwrap().readback_failures, 0);
+}
+
+#[test]
+fn bind_groups_never_outlive_retired_textures() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
+    let (gpu, assets, _keep) = scene();
+    renderer.install_surface_sink(&gpu).unwrap();
+    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    let mut peak = 0;
+    let mut created = 0;
+    for frame in 1..=4 {
+        gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame });
+        scale(&gpu, "SIZE", 256, 64, None);
+        for index in 0..80 {
+            gfx_text(&gpu, 4 + index % 8 * 28);
+        }
+        gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame });
+        renderer.textures_mut().set_resident_assets(assets.clone());
+        let out = renderer.render_frame(&gpu.borrow().frame()).unwrap();
+        created = out.stats.bind_groups_created;
+        let stats = renderer.surface_sink_stats().unwrap();
+        assert_eq!(
+            stats.submits, frame,
+            "the frame submit carries the sink encoder: one submit per frame"
+        );
+        assert_eq!(stats.readpoint_submits, 0);
+        peak = peak.max(stats.peak_live_textures);
+        let memory = renderer.gpu_memory();
+        assert_eq!(memory.unaccounted_groups, 0, "frame {frame}: {memory:?}");
+    }
+    assert!(created > 4, "the text passes created bind groups ({created})");
+    assert!(
+        peak <= 6,
+        "a burst holds only its base, its materialized prefix, two pooled and two in flight: {peak}"
+    );
+    let stats = renderer.surface_sink_stats().unwrap();
+    assert_eq!(stats.text_deferred, 4 * 80);
+    assert!(stats.text_materialized <= 8, "{stats:?}");
+    assert_eq!(stats.readbacks, 0, "{stats:?}");
+}
+
+#[test]
+fn empty_text_draw_publishes_alias_without_readback() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
+    let (gpu, _, _keep) = scene();
+    renderer.install_surface_sink(&gpu).unwrap();
+    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    let t = normalize(b"T", None, false).path;
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
+    scale(&gpu, "SIZE", 64, 64, None);
+    let before = gpu.borrow().surface_version(&t).unwrap();
+    gfx_text(&gpu, 1000);
+    let after = gpu.borrow().surface_version(&t).unwrap();
+    assert_ne!(before.id, after.id, "the empty draw still publishes a version");
+    let stats = renderer.surface_sink_stats().unwrap();
+    assert_eq!((stats.executed, stats.readbacks), (2, 0), "{stats:?}");
+    assert_eq!(before.read_pixels().unwrap().rgba, after.read_pixels().unwrap().rgba);
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
+    assert_eq!(
+        renderer.surface_sink_stats().unwrap().readbacks,
+        1,
+        "only the two explicit reads"
+    );
+}
+
+#[test]
+fn renderer_pipelines_prune_on_retirement() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
+    let (gpu, assets, _keep) = scene();
+    renderer.install_surface_sink(&gpu).unwrap();
+    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    scale(&gpu, "SIZE", 64, 64, None);
+    let mut created = 0;
+    for frame in 1..=8 {
+        gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame });
+        paint(&gpu);
+        gpu.borrow_mut().on_event(&VmEvent::Text {
+            frame,
+            id: b"T".to_vec(),
+            bytes: b"A".to_vec(),
+        });
+        gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame });
+        renderer.textures_mut().set_resident_assets(assets.clone());
+        let out = renderer.render_frame(&gpu.borrow().frame()).unwrap();
+        created = out.stats.bind_groups_created;
+    }
+    assert!(
+        created >= 8,
+        "the frame-time text stage binds each new base ({created})"
+    );
+    let memory = renderer.gpu_memory();
+    assert_eq!(memory.unaccounted_groups, 0, "{memory:?}");
+}
+
+#[test]
+fn observed_text_prefixes_stay_independent() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
+    let (gpu, _, _keep) = scene();
+    renderer.install_surface_sink(&gpu).unwrap();
+    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    let t = normalize(b"T", None, false).path;
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
+    scale(&gpu, "SIZE", 256, 64, None);
+    gfx_text(&gpu, 4);
+    let first = gpu.borrow().surface_version(&t).unwrap();
+    let first_pixels = first.read_pixels().unwrap();
+    for index in 0..79 {
+        gfx_text(&gpu, 64 + index % 5 * 32);
+    }
+    let last = gpu.borrow().surface_version(&t).unwrap();
+    let last_pixels = last.read_pixels().unwrap();
+    let white = |pixels: &Texture, start, end| {
+        pixels
+            .rgba
+            .chunks_exact(4)
+            .enumerate()
+            .filter(|(i, px)| (start..=end).contains(&(i % 256)) && px[..3] == [255, 255, 255])
+            .count()
+    };
+    assert!(white(&first_pixels, 0, 63) > 0, "the first prefix holds its glyph");
+    assert_eq!(
+        white(&first_pixels, 64, 256),
+        0,
+        "the first prefix holds nothing of the later draws"
+    );
+    assert!(
+        white(&last_pixels, 64, 256) > 0,
+        "the last prefix holds the later glyphs"
+    );
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
+    let current = gpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
+    assert_eq!(current.rgba, last_pixels.rgba, "the layer keeps the last prefix");
+    assert_eq!(first.read_pixels().unwrap().rgba, first_pixels.rgba);
+}
+
+#[test]
+fn frame_end_materializes_only_live_text_prefixes() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
+    let (gpu, _, _keep) = scene();
+    renderer.install_surface_sink(&gpu).unwrap();
+    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    let t = normalize(b"T", None, false).path;
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
+    scale(&gpu, "SIZE", 256, 64, None);
+    for index in 0..80 {
+        gfx_text(&gpu, 4 + index % 8 * 28);
+    }
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
+    let stats = renderer.surface_sink_stats().unwrap();
+    assert_eq!(
+        (stats.text_deferred, stats.text_materialized),
+        (80, 1),
+        "only the current prefix survives FrameEnd: {stats:?}"
+    );
+
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 2 });
+    scale(&gpu, "SIZE", 256, 64, None);
+    gfx_text(&gpu, 4);
+    let held = gpu.borrow().surface_version(&t).unwrap();
+    for index in 0..79 {
+        gfx_text(&gpu, 12 + index % 8 * 28);
+    }
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 2 });
+    let stats = renderer.surface_sink_stats().unwrap();
+    assert_eq!(
+        (stats.text_deferred, stats.text_materialized),
+        (160, 3),
+        "an externally held prefix materializes beside the current one: {stats:?}"
+    );
+    drop(held);
+}
+
+#[test]
+fn pixel_queries_read_a_block_of_gpu_versions() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
+    let (gpu, _, _keep) = scene();
+    renderer.install_surface_sink(&gpu).unwrap();
+    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    let t = normalize(b"T", None, false).path;
+    let u = normalize(b"U", None, false).path;
+    let source_pixel =
+        |x: usize, y: usize| -> [u8; 4] { pattern()[((y / 32 * 4 + x / 64) * 4)..][..4].try_into().unwrap() };
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
+    scale(&gpu, "SIZE", 256, 128, None);
+    let scaled = gpu.borrow().surface_version(&t).unwrap();
+    assert_eq!(scaled.content.read_pixel(20, 20), Some(Ok(source_pixel(20, 20))));
+    let stats = renderer.surface_sink_stats().unwrap();
+    assert_eq!((stats.readbacks, stats.readback_bytes), (1, 32 * 32 * 4), "{stats:?}");
+    assert_eq!(scaled.content.read_pixel(31, 31), Some(Ok(source_pixel(31, 31))));
+    assert_eq!(
+        renderer.surface_sink_stats().unwrap().readbacks,
+        1,
+        "the same block is memoized"
+    );
+    assert_eq!(scaled.content.read_pixel(40, 40), Some(Ok(source_pixel(40, 40))));
+    assert_eq!(scaled.content.read_pixel(90, 70), Some(Ok(source_pixel(90, 70))));
+    let stats = renderer.surface_sink_stats().unwrap();
+    assert_eq!(
+        (stats.readbacks, stats.readback_bytes),
+        (3, 3 * 32 * 32 * 4),
+        "{stats:?}"
+    );
+    assert_eq!(scaled.content.read_pixel(20, 20), Some(Ok(source_pixel(20, 20))));
+    assert_eq!(
+        renderer.surface_sink_stats().unwrap().readbacks,
+        3,
+        "four blocks stay memoized"
+    );
+    let full = scaled.read_pixels().unwrap();
+    assert_eq!(full.pixel(20, 20), Some(source_pixel(20, 20)));
+    assert_eq!(
+        scaled.content.read_pixel(20, 20),
+        None,
+        "a fully read version answers through its cpu pixels"
+    );
+    assert_eq!(scaled.content.pixel(20, 20), Some(source_pixel(20, 20)));
+
+    let before = renderer.surface_sink_stats().unwrap();
+    gpu.borrow_mut().on_event(&call(
+        1,
+        "CGACT",
+        vec![
+            arg("CGACT", "ID", Value::Str(b"U".to_vec())),
+            arg("CGACT", "SIZE", Value::Int(1)),
+            arg("CGACT", "SX", Value::Int(64)),
+            arg("CGACT", "SY", Value::Int(64)),
+        ],
+    ));
+    let small = gpu.borrow().surface_version(&u).unwrap();
+    assert_eq!(
+        small.content.read_pixel(5, 5),
+        None,
+        "a small texture reads once in full instead of by block"
+    );
+    assert_eq!(small.content.pixel(5, 5), Some([255, 0, 255, 255]));
+    let stats = renderer.surface_sink_stats().unwrap();
+    assert_eq!(
+        (stats.readbacks, stats.readback_bytes),
+        (before.readbacks + 1, before.readback_bytes + 64 * 64 * 4),
+        "{stats:?}"
+    );
+
+    gfx_text(&gpu, 4);
+    let text = gpu.borrow().surface_version(&t).unwrap();
+    let block = text
+        .content
+        .read_pixel(6, 6)
+        .expect("a text prefix reads blocks too")
+        .unwrap();
+    assert_eq!(
+        Some(block),
+        text.read_pixels().unwrap().pixel(6, 6),
+        "the block matches the full read"
+    );
+}
+
+#[test]
+fn a_skipped_render_settles_the_sink_encoder() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
+    let (gpu, assets, _keep) = scene();
+    renderer.install_surface_sink(&gpu).unwrap();
+    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    let t = normalize(b"T", None, false).path;
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
+    scale(&gpu, "SIZE", 256, 64, None);
+    for index in 0..80 {
+        gfx_text(&gpu, 4 + index % 8 * 28);
+    }
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
+    let held = gpu.borrow().surface_version(&t).unwrap();
+    assert_eq!(renderer.surface_sink_stats().unwrap().submits, 0);
+    yu_render::driver::FrameRenderer::settle_surface_sink(&mut renderer);
+    assert_eq!(
+        renderer.surface_sink_stats().unwrap().submits,
+        1,
+        "the skipped frame submitted the encoder"
+    );
+
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 2 });
+    paint(&gpu);
+    gfx_text(&gpu, 4);
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 2 });
+    renderer.textures_mut().set_resident_assets(assets);
+    renderer.render_frame(&gpu.borrow().frame()).unwrap();
+    assert_eq!(renderer.surface_sink_stats().unwrap().submits, 2);
+
+    let white = |pixels: &Texture, start, end| {
+        pixels
+            .rgba
+            .chunks_exact(4)
+            .enumerate()
+            .filter(|(i, px)| (start..=end).contains(&(i % 256)) && px[..3] == [255, 255, 255])
+            .count()
+    };
+    let held_pixels = held.read_pixels().unwrap();
+    assert!(
+        white(&held_pixels, 0, 255) > 40,
+        "the settled frame kept its glyph vertices"
+    );
+    assert_eq!(white(&held_pixels, 0, 11), white(&held_pixels, 0, 11));
+}
+
+#[test]
+fn gpu_budgets_apply_to_every_holder() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    let (gpu, _, _keep) = scene();
+    renderer.install_surface_sink(&gpu).unwrap();
+    let defaults = renderer.gpu_budgets();
+    let cap = renderer.gpu_memory_cap();
+    assert!(
+        defaults.total() > 0 && cap >= defaults.total(),
+        "{defaults:?} cap {cap}"
+    );
+    let fixed = cap - defaults.total();
+    let budgets = yu_render::wgpu::GpuBudgets {
+        targets: 8 * 1024 * 1024,
+        renderer_surfaces: 4 * 1024 * 1024,
+        sink_surfaces: 4 * 1024 * 1024,
+        texture_store: 2 * 1024 * 1024,
+        sink_inputs: 1024 * 1024,
+        text_layers: 512 * 1024,
+        glyph_atlas: 512 * 1024,
+        idle_textures: 256 * 1024,
+    };
+    renderer.set_gpu_budgets(&budgets);
+    assert_eq!(
+        renderer.gpu_budgets(),
+        budgets,
+        "every holder reports the applied budget"
+    );
+    assert_eq!(
+        renderer.gpu_memory_cap(),
+        budgets.total() + fixed,
+        "the cap follows the applied budgets"
+    );
+    assert_eq!(renderer.target_bytes().1, budgets.targets);
+    assert_eq!(renderer.textures().budget_bytes(), budgets.texture_store);
+    renderer.set_gpu_budget(0);
+}
+
+fn gfx_text(state: &Rc<std::cell::RefCell<GfxState>>, x: i64) {
+    state.borrow_mut().on_event(&call(
+        1,
+        "CGACT",
+        vec![
+            arg("CGACT", "ID", Value::Str(b"T".to_vec())),
+            arg("CGACT", "TEXT", Value::Int(1)),
+            arg("CGACT", "SETSTR", Value::Str(b"A".to_vec())),
+            arg("CGACT", "X", Value::Int(x)),
+            arg("CGACT", "Y", Value::Int(4)),
+        ],
+    ));
 }
 
 #[test]

@@ -1,6 +1,10 @@
 #![allow(clippy::unwrap_used)]
 
 #[cfg(not(target_os = "horizon"))]
+mod chain_burst;
+#[cfg(not(target_os = "horizon"))]
+mod memory;
+#[cfg(not(target_os = "horizon"))]
 mod scene;
 #[cfg(not(target_os = "horizon"))]
 mod suite;

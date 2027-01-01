@@ -30,6 +30,8 @@ pub struct TextureCache {
     pub(super) frozen_clock: u64,
     pub(super) idle_textures: BTreeMap<(u32, u32), Vec<(wgpu::Texture, wgpu::TextureView)>>,
     pub(super) idle_texture_bytes: usize,
+    pub(super) idle_budget: usize,
+    pub(super) retired: Vec<u64>,
     pub total_upload_bytes: u64,
     pub asset_upload_bytes: u64,
     pub asset_upload_us: u64,
@@ -52,11 +54,21 @@ impl TextureCache {
             frozen_clock: 0,
             idle_textures: BTreeMap::new(),
             idle_texture_bytes: 0,
+            idle_budget: crate::wgpu::textures::IDLE_TEXTURE_POOL_MAX_BYTES,
+            retired: Vec::new(),
             total_upload_bytes: 0,
             asset_upload_bytes: 0,
             asset_upload_us: 0,
             total_uploads: 0,
         }
+    }
+
+    pub(crate) fn idle_budget(&self) -> usize {
+        self.idle_budget
+    }
+
+    pub(crate) fn set_idle_budget(&mut self, bytes: usize) {
+        self.idle_budget = bytes;
     }
 
     pub(crate) fn cached_textures(&self) -> usize {
@@ -91,9 +103,7 @@ impl TextureCache {
             };
             self.asset_texture_ids.remove(&id);
             self.asset_keys.remove(&id);
-
-            if let Some(tex) = self.textures.remove(&id) {
-                self.recycle_texture(tex);
+            if self.retire(id) {
                 pipelines.forget_texture(id);
                 released += 1;
             }
@@ -128,7 +138,7 @@ impl TextureCache {
             return;
         }
         let bytes = (width as usize) * (height as usize) * 4;
-        if self.idle_texture_bytes + bytes > crate::wgpu::textures::IDLE_TEXTURE_POOL_MAX_BYTES {
+        if self.idle_texture_bytes + bytes > self.idle_budget {
             return;
         }
         let slot = self.idle_textures.entry((width, height)).or_default();
@@ -261,10 +271,22 @@ impl TextureCache {
         if self.is_pinned(id) {
             return;
         }
-        if let Some(tex) = self.textures.remove(&id) {
-            self.recycle_texture(tex);
+        if self.retire(id) {
             pipelines.forget_texture(id);
         }
+    }
+
+    pub(super) fn retire(&mut self, id: u64) -> bool {
+        let Some(tex) = self.textures.remove(&id) else {
+            return false;
+        };
+        self.recycle_texture(tex);
+        self.retired.push(id);
+        true
+    }
+
+    pub(crate) fn take_retired(&mut self) -> Vec<u64> {
+        std::mem::take(&mut self.retired)
     }
 
     pub(crate) fn clear_transient(&mut self, pipelines: &mut PipelineCache) {
@@ -285,8 +307,7 @@ impl TextureCache {
             .copied()
             .collect();
         for id in stale {
-            if let Some(tex) = self.textures.remove(&id) {
-                self.recycle_texture(tex);
+            if self.retire(id) {
                 pipelines.forget_texture(id);
             }
         }

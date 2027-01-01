@@ -23,7 +23,13 @@ use crate::surface::session::SurfaceOutcome;
 
 impl GfxState {
     pub fn surface_stats(&self) -> SurfaceStats {
-        self.surfaces.borrow().stats()
+        let mut stats = self.surfaces.borrow().stats();
+        stats.cpu_pixels_bytes += self
+            .frozen_pixels
+            .values()
+            .map(|version| version.surface.cpu_pixels_bytes())
+            .sum::<usize>();
+        stats
     }
 
     pub fn surface_authority(&self, layer: &LayerId) -> SurfaceAuthority {

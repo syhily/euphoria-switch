@@ -601,6 +601,38 @@ SurfaceStore is the only pixel source of truth.
   frame. `yu-gfx/tests/state/surface_store.rs`,
   `yu-render/tests/wgpu/surface_sink.rs` and `yu-engine/tests/capture/readback_failure.rs` pin it with an
   injected failure and a released sink.
+- **Resource lifecycle (phase 2)**: landed. Two holders explained the long-session growth on Switch that the
+  renderer's `gpu_memory()` could not see. (1) Every text command bound its base texture (the previous
+  command's output) through a `wgpu::BindGroup`, and a bind group keeps its `TextureView`'s parent
+  `Texture` alive until the group is dropped; the sink's `PipelineCache` groups were only evicted by
+  capacity, so a dialogue burst pinned one texture per glyph and the HAL block count climbed toward the
+  cache capacity while the `Rc<TexRef>` accounting fell back after `FrameEnd`. (2) Each command materialized
+  its own texture at command time and the superseded versions stayed alive until `FrameEnd`, so a 160-draw
+  dialogue frame held 160 dedicated deko3d blocks at once. Now bind groups are released by retirement: a
+  texture that leaves `LayerSurfaces` (dropped, evicted from the pool, reset) or `TextureCache` (removed,
+  evicted, asset or movie replacement) takes its cached groups with it in the same tick, in both the sink and
+  the renderer; `WgpuRenderer::pinned_groups()` / `GpuMemory::unaccounted_groups` count the groups that still
+  reference a non-live texture and the tests assert zero. Consecutive text draws share one glyph batch and
+  materialize only the observed prefixes (reads, inputs to other ops, and the versions still live at the
+  `FrameEnd` flush), so a burst holds its base, its materialized prefix, the pool and the in-flight pair.
+  `SurfaceSinkStats` reports `text_deferred`, `text_materialized` and `peak_live_textures`. An `acquire` over
+  the surface budget submits the pending encoder and recycles the fence-complete textures once more before it
+  refuses. On the Switch HAL `euphoria_switch::deko3d::memory_stats()` counts live MemBlocks by kind and the
+  `deko3d_flow::memory` test reconciles it with the mock; with real game data through the mock the 1500-tick
+  dialogue run (80-glyph bursts on two layers) peaks at 295 blocks instead of 1780 / 948 MiB, and the
+  dialogue phase adds two readbacks. The frame-end flush hands the tick encoder to the renderer, which chains
+  it in front of its first submit (one queue submit per rendered frame; `FrameRenderer::settle_surface_sink`
+  submits it when the render is skipped), and `CGINFO[ONMOUSE*/COLOR]` reads a 32×32 block of a GPU version
+  of at least 32 KiB through `FrozenSurface::read_pixel` instead of the whole texture (small layers keep one
+  full read per version). The exact composer's own bind-group cache joins the same retirement drain, so every
+  cache that names a texture releases its entry when the texture dies. `GpuBudgets`
+  (`WgpuRenderer::gpu_budgets` / `set_gpu_budgets`) makes the eight caps a runtime table, `SurfaceStats::
+  cpu_pixels_bytes` counts the CPU pixel memory actually held, and the HAL accounts command memory blocks and
+  descriptor slots beside the image, buffer and code blocks. The `memblock probe` self-check step creates
+  dialogue-sized textures in batches on the console to measure the block curve the Horizon budgets are
+  derived from. Deferring non-text chains was measured and rejected: across the title, settings and 1500
+  dialogue ticks of the real game no layer receives two non-text commands in one tick except one settings
+  tick with five `SIZE` commands (`switch/tests/deko3d_flow/chain_burst.rs`).
 - **Phase 6 (replay removal)**: landed. `image_log`, `copy_log`, `Op::Image`/`Op::Copy`,
   `PassTarget::Texture`, `ScreenSnapshot`/`screen_snapshots`, the `readers` closure, `baked_images`,
   `pending_baked`, `baked_copies`, `pending_copies`, `image_prefixes`, `snapshot_reads`/`snapshot_meta`,

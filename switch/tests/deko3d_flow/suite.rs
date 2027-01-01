@@ -135,6 +135,12 @@ pub(super) struct MockState {
     block_events: Vec<(u32, u32)>,
 }
 
+impl MockState {
+    pub(super) fn live_totals(&self) -> (usize, u64) {
+        (self.live_blocks.len(), self.live_bytes)
+    }
+}
+
 pub(super) fn state() -> &'static Mutex<MockState> {
     static S: OnceLock<Mutex<MockState>> = OnceLock::new();
     S.get_or_init(|| {
@@ -932,7 +938,7 @@ pub(super) fn instance() -> euphoria_switch::deko3d::Instance {
     euphoria_switch::deko3d::Instance::with_shaders(stages.clone())
 }
 
-unsafe fn public_open() -> Result<hal::OpenDevice<Api>, hal::DeviceError> {
+pub(super) unsafe fn public_open() -> Result<hal::OpenDevice<Api>, hal::DeviceError> {
     // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
     unsafe {
         let inst = instance();
@@ -1204,7 +1210,7 @@ fn public_compute_pipeline_rejects_missing_dksh_with_linkage_error() {
     assert_no_leaks();
 }
 
-fn texture_desc(usage: wgt::TextureUses) -> hal::TextureDescriptor<'static> {
+pub(super) fn texture_desc(usage: wgt::TextureUses) -> hal::TextureDescriptor<'static> {
     hal::TextureDescriptor {
         label: Some("e2e-tex"),
         size: wgt::Extent3d {
@@ -1628,7 +1634,7 @@ fn invoke_recorded_add_mem(cmd: DkCmdBuf, min_size: usize) {
     unsafe { cb(user as *mut c_void, cmd, min_size) };
 }
 
-fn buffer_desc(label: &'static str, size: u64) -> hal::BufferDescriptor<'static> {
+pub(super) fn buffer_desc(label: &'static str, size: u64) -> hal::BufferDescriptor<'static> {
     hal::BufferDescriptor {
         label: Some(label),
         size,

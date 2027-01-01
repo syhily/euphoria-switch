@@ -9,7 +9,7 @@ use yu_gfx::FrozenSurface;
 use yu_gfx::WeakStorageHandle;
 use yu_gfx::surface::Texture;
 use yu_gfx::surface::session::GpuSurface;
-use yu_gfx::surface::version::gpu_surface;
+use yu_gfx::surface::version::gpu_surface_with_region;
 
 use crate::core::GlyphPlacement;
 use crate::wgpu::surface_sink::ProducedTexture;
@@ -63,6 +63,7 @@ impl TextVersion {
                     let batch = batch.borrow();
                     sink.render_text(&batch.base, &batch.placements[..*end])?
                 };
+                sink.stats.text_materialized = sink.stats.text_materialized.saturating_add(1);
                 *self = Self::Rendered(Rc::clone(&target));
                 Ok(target)
             }
@@ -126,6 +127,7 @@ impl SinkShared {
         };
         let version = Rc::new(RefCell::new(TextVersion::Prefix { batch, end }));
         let pending = Rc::downgrade(&version);
+        let region_version = Rc::clone(&version);
         let owner = Weak::clone(&self.owner);
         let read = Rc::new(move || {
             let owner = owner
@@ -134,7 +136,21 @@ impl SinkShared {
             let mut sink = owner.borrow_mut();
             version.borrow_mut().read(&mut sink)
         });
-        let surface = Rc::new(gpu_surface(source.canvas(), source.size(), read));
+        let owner = Weak::clone(&self.owner);
+        let read_region = Rc::new(move |region| {
+            let owner = owner
+                .upgrade()
+                .ok_or_else(|| Diag::recoverable("gpu.surface_sink.released", Boundary::Platform))?;
+            let mut sink = owner.borrow_mut();
+            let texture = region_version.borrow_mut().render(&mut sink)?;
+            sink.read_back_region(&texture, region)
+        });
+        let surface = Rc::new(gpu_surface_with_region(
+            source.canvas(),
+            source.size(),
+            read,
+            Some(read_region),
+        ));
         if let FrozenSurface::Asset(asset) = &*surface {
             self.text_versions.insert(
                 asset.storage_identity(),
@@ -145,6 +161,7 @@ impl SinkShared {
             );
         }
         self.stats.executed = self.stats.executed.saturating_add(1);
+        self.stats.text_deferred = self.stats.text_deferred.saturating_add(1);
         Ok(GpuSurface {
             surface,
             alpha_aware: None,

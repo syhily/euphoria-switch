@@ -21,6 +21,7 @@ pub struct TargetSet {
     pub(super) snapshots: BTreeMap<CopyId, std::rc::Rc<TexRef>>,
     pub(super) snapshot_sources: BTreeMap<CopyId, usize>,
     pub(super) scale: Option<RenderTarget>,
+    pub(super) retired: Vec<u64>,
 }
 
 impl TargetSet {
@@ -31,6 +32,7 @@ impl TargetSet {
             snapshots: BTreeMap::new(),
             snapshot_sources: BTreeMap::new(),
             scale: None,
+            retired: Vec::new(),
         }
     }
 
@@ -90,6 +92,7 @@ impl TargetSet {
         if !reusable {
             if let Some(old) = self.screen.take() {
                 pipelines.forget_texture(old.id);
+                self.retired.push(old.id);
             }
             let target = create_target(ctx, width, height, "screen")?;
             self.screen = Some(target);
@@ -111,6 +114,7 @@ impl TargetSet {
         if !reusable {
             if let Some(old) = self.scale.take() {
                 pipelines.forget_texture(old.id);
+                self.retired.push(old.id);
             }
             let target = create_target(ctx, width, height, "display scale")?;
             self.scale = Some(target);
@@ -146,6 +150,7 @@ impl TargetSet {
             }
             if let Some(old) = self.offscreen.remove(id) {
                 pipelines.forget_texture(old.id);
+                self.retired.push(old.id);
             }
             let target = create_target(ctx, width, height, "offscreen group")?;
             self.offscreen.insert(id.clone(), target);
@@ -195,6 +200,10 @@ impl TargetSet {
 
     pub(crate) fn total_budget_bytes(&self) -> usize {
         total_target_budget()
+    }
+
+    pub(crate) fn take_retired(&mut self) -> Vec<u64> {
+        std::mem::take(&mut self.retired)
     }
 }
 

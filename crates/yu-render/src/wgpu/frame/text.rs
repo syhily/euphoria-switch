@@ -79,6 +79,10 @@ impl TextUploads {
     pub(crate) fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
         out.extend(self.layers.values().map(|(_, tex)| tex.id));
     }
+
+    pub(crate) fn live_bytes(&self) -> usize {
+        self.layers.values().map(|(_, tex)| tex.bytes()).sum()
+    }
 }
 
 pub(super) fn asset_identity_base(

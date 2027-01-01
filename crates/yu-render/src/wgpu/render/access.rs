@@ -122,6 +122,53 @@ impl WgpuRenderer {
 const VERTEX_BUDGET_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CacheCounts {
+    pub pipelines: usize,
+
+    pub bind_groups: usize,
+
+    pub pipelines_created: u64,
+
+    pub bind_groups_created: u64,
+
+    pub gpu_textures: usize,
+
+    pub snapshots: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GpuBudgets {
+    pub targets: usize,
+
+    pub renderer_surfaces: usize,
+
+    pub sink_surfaces: usize,
+
+    pub texture_store: usize,
+
+    pub sink_inputs: usize,
+
+    pub text_layers: usize,
+
+    pub glyph_atlas: usize,
+
+    pub idle_textures: usize,
+}
+
+impl GpuBudgets {
+    pub fn total(&self) -> usize {
+        self.targets
+            + self.renderer_surfaces
+            + self.sink_surfaces
+            + self.texture_store
+            + self.sink_inputs
+            + self.text_layers
+            + self.glyph_atlas
+            + self.idle_textures * 2
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GpuMemory {
     pub targets: usize,
 
@@ -136,6 +183,10 @@ pub struct GpuMemory {
     pub text: usize,
 
     pub vertices: usize,
+
+    pub text_uploads: usize,
+
+    pub unaccounted_groups: usize,
 
     pub total: usize,
 }
@@ -164,6 +215,76 @@ impl WgpuRenderer {
     }
 
     #[must_use]
+    pub fn pinned_groups(&self) -> usize {
+        let mut live = std::collections::BTreeSet::new();
+        self.gpu.surfaces.live_texture_ids(&mut live);
+        self.gpu.targets.live_texture_ids(&mut live);
+        self.gpu.gpu_textures.live_texture_ids(&mut live);
+        self.source_text_uploads.live_texture_ids(&mut live);
+        self.text_uploads.live_texture_ids(&mut live);
+        self.text_gpu.borrow().live_texture_ids(&mut live);
+        if let Some(shared) = &self.surface_sink {
+            shared.borrow().live_texture_ids(&mut live);
+        }
+        let mut offenders = self.gpu.pipelines.audit_groups(&live);
+        if let Some(composer) = &self.exact_composer {
+            offenders.extend(composer.audit_groups(&live));
+        }
+        offenders.len()
+            + self
+                .surface_sink
+                .as_ref()
+                .map_or(0, |shared| shared.borrow().pinned_groups())
+    }
+
+    pub fn audit_bind_groups(&self) -> Vec<(u64, &'static str)> {
+        let mut live = std::collections::BTreeSet::new();
+        self.gpu.surfaces.live_texture_ids(&mut live);
+        self.gpu.targets.live_texture_ids(&mut live);
+        self.gpu.gpu_textures.live_texture_ids(&mut live);
+        self.source_text_uploads.live_texture_ids(&mut live);
+        self.text_uploads.live_texture_ids(&mut live);
+        self.text_gpu.borrow().live_texture_ids(&mut live);
+        let mut offenders = self.gpu.pipelines.audit_groups(&live);
+        if let Some(composer) = &self.exact_composer {
+            offenders.extend(composer.audit_groups(&live));
+        }
+        if let Some(shared) = &self.surface_sink {
+            offenders.extend(shared.borrow().audit_groups());
+        }
+        offenders.sort_unstable();
+        offenders.dedup();
+        offenders
+    }
+
+    pub(crate) fn forget_retired(&mut self, ids: &[u64]) {
+        self.gpu.pipelines.forget_textures(ids);
+        if let Some(composer) = &self.exact_composer {
+            composer.forget_textures(ids);
+        }
+        let stale: Vec<u64> = self.audit_bind_groups().into_iter().map(|(id, _)| id).collect();
+        self.gpu.pipelines.forget_textures(&stale);
+        if let Some(composer) = &self.exact_composer {
+            composer.forget_textures(&stale);
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    pub(crate) fn audit_live_groups(&self) {
+        let mut offenders = self.gpu.pipelines.audit_groups(&self.live_tex_scratch);
+        if let Some(composer) = &self.exact_composer {
+            offenders.extend(composer.audit_groups(&self.live_tex_scratch));
+        }
+        if !offenders.is_empty() {
+            log::warn!(
+                target: "yu-render",
+                "[wgpu] {} bind group(s) still reference retired textures: {offenders:?}",
+                offenders.len()
+            );
+        }
+    }
+
+    #[must_use]
     pub fn gpu_memory(&self) -> GpuMemory {
         let sink = self.surface_sink.as_ref().map(|shared| shared.borrow().memory_bytes());
         let targets = self.gpu.targets.allocated_bytes();
@@ -176,6 +297,8 @@ impl WgpuRenderer {
             (self.readback.capacity() + self.snapshot_readback.capacity() + self.scale_readback.capacity()) as usize;
         let text = self.text_gpu.borrow().live_bytes();
         let vertices = self.vertex_buffer.as_ref().map_or(0, |slot| slot.capacity as usize);
+        let unaccounted_groups = self.pinned_groups();
+        let text_uploads = self.text_uploads.live_bytes() + self.source_text_uploads.live_bytes();
         GpuMemory {
             targets,
             surfaces,
@@ -184,21 +307,43 @@ impl WgpuRenderer {
             readback,
             text,
             vertices,
-            total: targets + surfaces + textures + sink + readback + text + vertices,
+            text_uploads,
+            unaccounted_groups,
+            total: targets + surfaces + textures + sink + readback + text + vertices + text_uploads,
         }
     }
 
     #[must_use]
-    pub fn gpu_memory_cap(&self) -> usize {
-        self.gpu.targets.total_budget_bytes()
-            + self.gpu.surfaces.budget() * 2
-            + self.textures.budget_bytes()
-            + crate::wgpu::textures::IDLE_TEXTURE_POOL_MAX_BYTES * 2
-            + crate::wgpu::surface_sink::SINK_INPUT_BUDGET_BYTES
-            + crate::wgpu::text_gpu::TEXT_GPU_BUDGET_BYTES
-            + crate::wgpu::text_gpu::ATLAS_BUDGET_BYTES
-            + crate::wgpu::surfaces::MAX_SURFACE_BYTES * 4
-            + VERTEX_BUDGET_BYTES * 2
+    pub fn cache_counts(&self) -> CacheCounts {
+        CacheCounts {
+            pipelines: self.gpu.pipelines.pipelines(),
+            bind_groups: self.gpu.pipelines.bind_group_count(),
+            pipelines_created: self.gpu.pipelines.total_pipelines_created,
+            bind_groups_created: self.gpu.pipelines.total_bind_groups_created,
+            gpu_textures: self.gpu.gpu_textures.cached_textures(),
+            snapshots: self.gpu.targets.snapshot_count(),
+        }
+    }
+
+    #[must_use]
+    pub fn gpu_budgets(&self) -> GpuBudgets {
+        let text = self.text_gpu.borrow().budgets();
+        GpuBudgets {
+            targets: self.gpu.targets.total_budget_bytes(),
+            renderer_surfaces: self.gpu.surfaces.budget(),
+            sink_surfaces: self
+                .surface_sink
+                .as_ref()
+                .map_or(0, |shared| shared.borrow().surface_budget()),
+            texture_store: self.textures.budget_bytes(),
+            sink_inputs: self
+                .surface_sink
+                .as_ref()
+                .map_or(0, |shared| shared.borrow().input_budget()),
+            text_layers: text.0,
+            glyph_atlas: text.1,
+            idle_textures: self.gpu.gpu_textures.idle_budget(),
+        }
     }
 
     pub fn set_surface_budget(&mut self, bytes: Option<usize>) {
@@ -207,6 +352,36 @@ impl WgpuRenderer {
         if let Some(shared) = &self.surface_sink {
             shared.borrow_mut().set_surface_budget(bytes);
         }
+    }
+
+    pub fn set_gpu_budgets(&mut self, budgets: &GpuBudgets) {
+        TOTAL_TARGET_BUDGET.store(budgets.targets, std::sync::atomic::Ordering::Relaxed);
+        self.surface_budget = Some(budgets.sink_surfaces);
+        self.gpu.surfaces.set_budget(Some(budgets.renderer_surfaces));
+        self.textures.set_budget_bytes(budgets.texture_store);
+        self.text_gpu
+            .borrow_mut()
+            .set_budgets(budgets.text_layers, budgets.glyph_atlas);
+        self.gpu.gpu_textures.set_idle_budget(budgets.idle_textures);
+        if let Some(shared) = &self.surface_sink {
+            let mut sink = shared.borrow_mut();
+            sink.set_surface_budget(Some(budgets.sink_surfaces));
+            sink.set_input_budget(budgets.sink_inputs);
+        }
+    }
+
+    pub fn gpu_memory_cap(&self) -> usize {
+        let budgets = self.gpu_budgets();
+        budgets.targets
+            + budgets.renderer_surfaces
+            + budgets.sink_surfaces
+            + budgets.texture_store
+            + budgets.idle_textures * 2
+            + budgets.sink_inputs
+            + budgets.text_layers
+            + budgets.glyph_atlas
+            + crate::wgpu::surfaces::MAX_SURFACE_BYTES * 4
+            + VERTEX_BUDGET_BYTES * 2
     }
 
     pub(crate) fn record_surface_phases(&mut self, phases: &mut crate::core::RenderPhases) {
@@ -237,6 +412,7 @@ impl WgpuRenderer {
             readback_p99_us: sink.readback_p99_us,
             retired_after_fence: sink.retired.saturating_sub(sink_before.retired),
             resident_bytes: sink.resident_bytes,
+            cpu_pixels_bytes: store.cpu_pixels_bytes,
             input_bytes: sink.input_bytes,
         };
         self.last_surface = Some((store, sink));

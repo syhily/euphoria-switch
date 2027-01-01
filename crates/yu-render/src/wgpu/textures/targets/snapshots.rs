@@ -58,6 +58,7 @@ impl TargetSet {
         for id in stale {
             if let Some(tex) = self.snapshots.remove(&id) {
                 pipelines.forget_texture(tex.id);
+                self.retired.push(tex.id);
             }
             self.snapshot_sources.remove(&id);
         }
@@ -67,6 +68,7 @@ impl TargetSet {
         let removed = self.snapshots.len();
         for (_, target) in std::mem::take(&mut self.snapshots) {
             pipelines.forget_texture(target.id);
+            self.retired.push(target.id);
         }
         self.snapshot_sources.clear();
         removed
@@ -86,6 +88,7 @@ impl TargetSet {
         for id in stale {
             if let Some(target) = self.offscreen.remove(&id) {
                 pipelines.forget_texture(target.id);
+                self.retired.push(target.id);
             }
         }
     }
@@ -94,6 +97,7 @@ impl TargetSet {
         let removed = self.offscreen.len();
         for (_, target) in std::mem::take(&mut self.offscreen) {
             pipelines.forget_texture(target.id);
+            self.retired.push(target.id);
         }
         removed
     }

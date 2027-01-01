@@ -228,11 +228,18 @@ then remove the file.
   bytes, retirements, the live GPU total and draw calls per scene; `pool watermark` reports the live GPU
   total (`WgpuRenderer::gpu_memory()`: targets, surfaces, texture cache, sink, readback buffers, text
   atlas/layers, vertex buffers) against the budget sum (`gpu_memory_cap()`) with 24 live 720p versions and
-  fails when the total exceeds it, then reports live target/surface bytes before and after `CGEND`, then
+  fails when the total exceeds it or when any bind group still references a retired texture
+  (`GpuMemory::unaccounted_groups`, see the resource lifecycle note in
+  [GPU-SURFACE-MODEL.md](GPU-SURFACE-MODEL.md)), prints the live deko3d MemBlocks by kind
+  (`deko3d::memory_stats()`), then reports live target/surface bytes before and after `CGEND`, then
   forces a 4 MiB target budget to prove the sink falls back to the CPU kernel with
   intact pixels. Put a byte count in `sdmc:/switch/euphoria/gpu-budget` to pin the total target budget for the
-  watermark step (the report's 32/64/128 MiB pool experiments). `PASS surface model` ends a clean run; `FAIL`
-  names the failing step.
+  watermark step (the report's 32/64/128 MiB pool experiments). `memblock probe` then creates 456×256
+  textures (a dialogue text layer, one dedicated block each) in batches of 32 up to 256 and prints the image
+  block and byte count after every batch, which is the on-device curve the Horizon budget table below needs;
+  put a count in `sdmc:/switch/euphoria/gpu-probe` to probe further, and keep it below the block count the
+  console has already survived because deko3d aborts on a failed `dkMemBlockCreate`. `PASS surface model`
+  ends a clean run; `FAIL` names the failing step.
 
 The budget sum on Horizon (the caps `gpu_memory_cap()` adds up) is: targets 192 MiB, surfaces 192 MiB for the
 renderer's pool and 192 MiB for the sink's pool, asset textures up to the texture store budget (64 MiB on
@@ -242,7 +249,9 @@ counts, the HAL packs images up to 128 KiB with at most 4 KiB alignment into 256
 image frees its block. `gpu_total` counts renderer resources, excluding HAL padding and driver allocations.
 On the Metal
 reference 24 live 720p versions hold about 176 MiB (one 3.5 MiB present target and one 3.5 MiB sink texture
-per version); the Horizon numbers come from the on-device `gpu-scene.log`.
+per version); the Horizon numbers come from the on-device `gpu-scene.log`. `WgpuRenderer::gpu_budgets()`
+returns these caps as a table and `set_gpu_budgets` pins all of them at once (the probe curve above is what a
+lower Horizon table has to be derived from); `gpu_memory_cap()` follows the applied values.
 
 The deko3d HAL orders compute with `DkBarrier_Primitives` after every dispatch and at compute pass boundaries
 (`DkBarrier_Full` stays at compute pass entry and before CPU-visible copies), recycles retired command buffers with

@@ -145,9 +145,7 @@ impl TextureCache {
             self.asset_texture_ids.remove(&id);
             self.asset_keys.remove(&id);
             self.asset_ids.remove(key);
-            if let Some(old_tex) = self.textures.remove(&id) {
-                self.recycle_texture(old_tex);
-            }
+            self.retire(id);
         }
         let bytes = texture.rgba.len();
         let started = std::time::Instant::now();
@@ -218,7 +216,7 @@ impl TextureCache {
                     .filter(|s| s.id != 0 && s.id != new_id)
                     .map(|s| s.id)
                 {
-                    self.textures.remove(&old);
+                    self.retire(old);
                 }
                 new_id
             }

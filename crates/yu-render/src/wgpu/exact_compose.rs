@@ -17,6 +17,8 @@ const EXACT_UNIFORM_STRIDE: u64 = 256;
 const EXACT_UNIFORM_CAPACITY: u64 = 256 * 1024;
 const MAX_CACHED_BIND_GROUPS: usize = 256;
 
+const SEQUENCE_SCRATCH_BIT: u64 = 1 << 63;
+
 struct CachedBindGroup {
     group: wgpu::BindGroup,
     last_use: u64,
@@ -190,6 +192,34 @@ impl ExactComposer {
         self.evict_bind_groups();
     }
 
+    pub(crate) fn forget_textures(&self, ids: &[u64]) {
+        if ids.is_empty() {
+            return;
+        }
+        self.bind_groups
+            .borrow_mut()
+            .retain(|key, _| ![key.dst_id, key.src_id, key.mask_id].iter().any(|id| ids.contains(id)));
+    }
+
+    pub(crate) fn clear_bind_groups(&self) {
+        self.bind_groups.borrow_mut().clear();
+    }
+
+    pub(crate) fn audit_groups(&self, live: &std::collections::BTreeSet<u64>) -> Vec<(u64, &'static str)> {
+        let mut offenders = Vec::new();
+        for key in self.bind_groups.borrow().keys() {
+            for id in [key.dst_id, key.src_id, key.mask_id] {
+                if id & SEQUENCE_SCRATCH_BIT != 0 {
+                    continue;
+                }
+                if id != 0 && !live.contains(&id) {
+                    offenders.push((id, "exact_compose"));
+                }
+            }
+        }
+        offenders
+    }
+
     fn evict_bind_groups(&self) {
         let mut groups = self.bind_groups.borrow_mut();
         if groups.len() <= MAX_CACHED_BIND_GROUPS {
@@ -215,7 +245,7 @@ impl ExactComposer {
         height: u32,
     ) -> (wgpu::Texture, wgpu::TextureView, u64) {
         let (tex, view, id) = self.ensure_scratch(ctx, width, height);
-        (tex, view, id | (1u64 << 63))
+        (tex, view, id | SEQUENCE_SCRATCH_BIT)
     }
 
     fn prefix_buffer(device: &wgpu::Device, size: u64) -> wgpu::Buffer {
@@ -393,7 +423,7 @@ impl ExactComposer {
         let has_mask = mask_view.is_some();
         let mask_view_ref = mask_view.unwrap_or(&self.dummy_mask_view);
         let key = BindGroupKey {
-            dst_id: scratch_id | (1u64 << 63),
+            dst_id: scratch_id | SEQUENCE_SCRATCH_BIT,
             scratch_id: dst_key,
             src_id: src_key,
             mask_id: if has_mask { mask_key } else { 0 },
