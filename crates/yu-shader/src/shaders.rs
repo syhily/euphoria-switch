@@ -1,7 +1,5 @@
 pub const QUAD: &str = include_str!("../shaders/quad.wgsl");
 pub const GLYPH_MASK: &str = include_str!("../shaders/glyph_mask.wgsl");
-pub const SCALE_PSB: &str = include_str!("../shaders/scale_psb.wgsl");
-pub const SCALE_PSA: &str = include_str!("../shaders/scale_psa.wgsl");
 pub const PAINT: &str = include_str!("../shaders/paint.wgsl");
 pub const LERP: &str = include_str!("../shaders/lerp.wgsl");
 pub const TRANSITION: &str = include_str!("../shaders/transition.wgsl");

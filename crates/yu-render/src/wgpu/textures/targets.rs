@@ -20,7 +20,6 @@ pub struct TargetSet {
     pub(super) offscreen: BTreeMap<LayerId, RenderTarget>,
     pub(super) snapshots: BTreeMap<CopyId, std::rc::Rc<TexRef>>,
     pub(super) snapshot_sources: BTreeMap<CopyId, usize>,
-    pub(super) scale: Option<RenderTarget>,
     pub(super) retired: Vec<u64>,
 }
 
@@ -31,7 +30,6 @@ impl TargetSet {
             offscreen: BTreeMap::new(),
             snapshots: BTreeMap::new(),
             snapshot_sources: BTreeMap::new(),
-            scale: None,
             retired: Vec::new(),
         }
     }
@@ -100,28 +98,6 @@ impl TargetSet {
         Ok(self.screen.as_ref().expect("screen target set above"))
     }
 
-    pub(crate) fn ensure_scale(
-        &mut self,
-        ctx: &GpuContext,
-        width: u32,
-        height: u32,
-        pipelines: &mut crate::wgpu::pipelines::PipelineCache,
-    ) -> Result<&RenderTarget, Diag> {
-        let reusable = self
-            .scale
-            .as_ref()
-            .is_some_and(|t| t.width == width && t.height == height);
-        if !reusable {
-            if let Some(old) = self.scale.take() {
-                pipelines.forget_texture(old.id);
-                self.retired.push(old.id);
-            }
-            let target = create_target(ctx, width, height, "display scale")?;
-            self.scale = Some(target);
-        }
-        Ok(self.scale.as_ref().expect("scale target set above"))
-    }
-
     pub(crate) fn ensure_offscreen(
         &mut self,
         ctx: &GpuContext,
@@ -165,12 +141,7 @@ impl TargetSet {
     }
 
     pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
-        for target in self
-            .screen
-            .iter()
-            .chain(self.offscreen.values())
-            .chain(self.scale.iter())
-        {
+        for target in self.screen.iter().chain(self.offscreen.values()) {
             visit(target.id, target.width as usize * target.height as usize * 4);
         }
         for tex in self.snapshots.values() {

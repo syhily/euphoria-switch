@@ -48,8 +48,6 @@ pub enum Program {
     Transition,
     Transform,
     Resample,
-    ScalePsB,
-    ScalePsA,
     Present,
     GlyphMask,
     ExactCompose,
@@ -145,10 +143,6 @@ fn resample_groups() -> Vec<Vec<BindGroupLayoutEntry>> {
     vec![layouts::resample_entries()]
 }
 
-fn scale_groups() -> Vec<Vec<BindGroupLayoutEntry>> {
-    vec![layouts::scale_entries()]
-}
-
 fn glyph_mask_groups() -> Vec<Vec<BindGroupLayoutEntry>> {
     vec![layouts::quad_entries(), layouts::glyph_tint_entries()]
 }
@@ -157,7 +151,7 @@ fn exact_groups() -> Vec<Vec<BindGroupLayoutEntry>> {
     vec![layouts::exact_composite_entries()]
 }
 
-static PROGRAMS: [ProgramSpec; 15] = [
+static PROGRAMS: [ProgramSpec; 13] = [
     ProgramSpec {
         program: Program::Quad,
         name: "quad",
@@ -212,20 +206,6 @@ static PROGRAMS: [ProgramSpec; 15] = [
         name: "resample",
         wgsl: shaders::RESAMPLE,
         groups: resample_groups,
-        vertex_buffers: false,
-    },
-    ProgramSpec {
-        program: Program::ScalePsB,
-        name: "scale psb",
-        wgsl: shaders::SCALE_PSB,
-        groups: scale_groups,
-        vertex_buffers: false,
-    },
-    ProgramSpec {
-        program: Program::ScalePsA,
-        name: "scale psa",
-        wgsl: shaders::SCALE_PSA,
-        groups: scale_groups,
         vertex_buffers: false,
     },
     ProgramSpec {

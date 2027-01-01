@@ -120,7 +120,7 @@ matrix (`quad_mode` behind `blend_state` and `src_mode`, `quad_blend_key`, glyph
 renderer policy and stays in `yu-render` (`wgpu/pipelines/blend.rs`); `PipelineCache` joins the two.
 
 ```rust
-pub enum Program { Quad, Paint, Lerp, Merge, Composite, Transform, Resample, Transition, ScalePsB, ScalePsA, Present, ExactCompose }
+pub enum Program { Quad, Paint, Lerp, Merge, Composite, Transform, Resample, Transition, Present, ExactCompose }
 
 pub enum Budget { General, ExactCompose }   // thresholds live in one table in plan.rs
 

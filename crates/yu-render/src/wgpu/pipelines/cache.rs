@@ -62,10 +62,6 @@ impl PipelineCache {
                 self.param_groups.remove(param);
                 param.1.to_vec()
             }
-            GroupRef::Scale(texture, program, params) => {
-                self.scale_groups.remove(&(*texture, *program, *params));
-                vec![*texture]
-            }
         };
         for id in ids {
             if let Some(refs) = self.texture_refs.get_mut(&id) {
@@ -102,9 +98,6 @@ impl PipelineCache {
                 note(*id, "param_groups");
             }
         }
-        for ((id, _, _), _) in self.scale_groups.iter() {
-            note(*id, "scale_groups");
-        }
         offenders
     }
 
@@ -113,7 +106,6 @@ impl PipelineCache {
             + self.paint_groups.len() * 16
             + self.tint_bind_groups.len() * 16
             + self.bind_groups.len() * 64
-            + self.scale_groups.len() * 64
     }
 
     pub(crate) fn holds_texture(&self, id: u64) -> Vec<&'static str> {
@@ -123,9 +115,6 @@ impl PipelineCache {
         }
         if self.param_groups.iter().any(|((_, ids, _), _)| ids.contains(&id)) {
             holders.push("pipelines.param_groups");
-        }
-        if self.scale_groups.iter().any(|((texture, _, _), _)| *texture == id) {
-            holders.push("pipelines.scale_groups");
         }
         holders
     }
@@ -138,7 +127,6 @@ impl PipelineCache {
         self.texture_refs.clear();
         self.param_groups.clear();
         self.bind_groups.clear();
-        self.scale_groups.clear();
         self.paint_groups.clear();
     }
 }

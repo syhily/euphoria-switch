@@ -10,10 +10,6 @@ impl TargetSet {
         self.screen.as_ref()
     }
 
-    pub fn scale(&self) -> Option<&RenderTarget> {
-        self.scale.as_ref()
-    }
-
     pub(crate) fn offscreen(&self, id: &LayerId) -> Option<&RenderTarget> {
         self.offscreen.get(id)
     }

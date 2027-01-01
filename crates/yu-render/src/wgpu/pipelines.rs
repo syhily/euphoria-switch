@@ -9,7 +9,7 @@ mod layout;
 mod paint;
 mod param_groups;
 mod program;
-mod scale;
+mod resample;
 mod transform;
 
 use std::collections::BTreeMap;
@@ -25,7 +25,7 @@ pub(crate) use composite::LayerMergeBindParams;
 pub(crate) use composite::LerpBindParams;
 pub(crate) use geometry::Size4Params;
 pub(crate) use group_cache::BoundedGroupCache;
-pub use scale::ResampleBindGroupRequest;
+pub use resample::ResampleBindGroupRequest;
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;
 pub use yu_shader::plan::CONSTANT_SRC_MODE;
@@ -33,7 +33,6 @@ pub use yu_shader::plan::GLYPH_SRC_MODE;
 use yu_shader::plan::Program;
 pub use yu_shader::plan::QUAD_SRC_MODES;
 
-use crate::wgpu::ScaleFilter;
 use crate::wgpu::pipelines::program::ProgramResources;
 
 pub const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -139,15 +138,6 @@ impl RenderKey {
     }
 }
 
-impl ScaleFilter {
-    pub(crate) const fn program(self) -> Program {
-        match self {
-            Self::Sharp => Program::ScalePsB,
-            Self::Bicubic => Program::ScalePsA,
-        }
-    }
-}
-
 const MAX_PARAM_GROUPS: usize = 1024;
 
 type ParamKey = (Program, [u64; 4], [u32; 12]);
@@ -157,8 +147,6 @@ pub(crate) enum GroupRef {
     Bind(u64, FilterKind),
 
     Param(ParamKey),
-
-    Scale(u64, Program, [u32; 4]),
 }
 
 pub struct PipelineCache {
@@ -169,7 +157,6 @@ pub struct PipelineCache {
     tint_bind_groups: BTreeMap<[u8; 3], wgpu::BindGroup>,
     bind_groups: BoundedGroupCache<(u64, FilterKind)>,
     param_groups: BoundedGroupCache<ParamKey>,
-    scale_groups: BoundedGroupCache<(u64, Program, [u32; 4])>,
     pub(super) texture_refs: rustc_hash::FxHashMap<u64, Vec<GroupRef>>,
     paint_groups: BoundedGroupCache<(bool, [u32; 4])>,
     pub total_pipelines_created: u64,

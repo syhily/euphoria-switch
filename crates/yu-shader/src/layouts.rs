@@ -132,10 +132,6 @@ pub fn resample_entries() -> Vec<BindGroupLayoutEntry> {
     vec![texture_entry_unfilterable(0), uniform_entry(1), storage_buffer_entry(2)]
 }
 
-pub fn scale_entries() -> Vec<BindGroupLayoutEntry> {
-    vec![texture_entry(0), sampler_entry(1), uniform_entry(2)]
-}
-
 pub fn glyph_tint_entries() -> Vec<BindGroupLayoutEntry> {
     vec![uniform_entry(0)]
 }

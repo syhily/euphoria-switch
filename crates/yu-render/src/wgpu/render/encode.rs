@@ -1,9 +1,7 @@
 pub(in crate::wgpu) mod pass;
 
 use yu_diag::Diag;
-use yu_gfx::Viewport;
 
-use crate::wgpu::ScaleFilter;
 use crate::wgpu::WgpuRenderer;
 use crate::wgpu::device;
 use crate::wgpu::frame::passes;
@@ -30,80 +28,6 @@ impl WgpuRenderer {
             draw_calls += self.encode_planned_pass(plan, pass, encoder)?;
         }
         Ok(draw_calls)
-    }
-
-    pub(crate) fn encode_scale(
-        &mut self,
-        filter: ScaleFilter,
-        output: Viewport,
-        encoder: &mut wgpu::CommandEncoder,
-    ) -> Result<(), Diag> {
-        let screen = self.gpu.targets.screen().ok_or_else(|| {
-            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
-                .with_detail("display scale missing the screen source texture")
-        })?;
-        let source_id = screen.id;
-        let source_width = screen.width;
-        let source_height = screen.height;
-        let source_view = screen.view.clone();
-
-        let key = RenderKey::Program(filter.program());
-        self.gpu.pipelines.ensure_render(&self.gpu.ctx, key)?;
-
-        let param = match filter {
-            ScaleFilter::Sharp => [1.25, 1.25],
-            ScaleFilter::Bicubic => [2.0 / source_width as f32, 0.0],
-        };
-        self.gpu.pipelines.ensure_scale_bind_group(
-            &self.gpu.ctx,
-            source_id,
-            &source_view,
-            filter,
-            [source_width as f32, source_height as f32],
-            param,
-        )?;
-        self.gpu
-            .targets
-            .ensure_scale(&self.gpu.ctx, output.width, output.height, &mut self.gpu.pipelines)?;
-
-        let pipeline = self.gpu.pipelines.render(key).ok_or_else(|| {
-            Diag::fatal(device::code::PIPELINE, yu_diag::Boundary::Platform)
-                .with_detail("missing the display scale pipeline")
-        })?;
-        let bind = self
-            .gpu
-            .pipelines
-            .scale_bind_group(source_id, filter, [source_width as f32, source_height as f32], param)
-            .ok_or_else(|| {
-                Diag::fatal(device::code::BIND_GROUP, yu_diag::Boundary::Platform)
-                    .with_detail("missing the display scale bind group")
-            })?;
-        let target = self.gpu.targets.scale().ok_or_else(|| {
-            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
-                .with_detail("missing the display scale target")
-        })?;
-
-        let attachments = [Some(wgpu::RenderPassColorAttachment {
-            view: &target.view,
-            depth_slice: None,
-            resolve_target: None,
-            ops: wgpu::Operations {
-                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                store: wgpu::StoreOp::Store,
-            },
-        })];
-        let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            multiview_mask: None,
-            label: Some("yu-backend-wgpu display scale"),
-            color_attachments: &attachments,
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-        });
-        render_pass.set_pipeline(pipeline);
-        render_pass.set_bind_group(0, bind, &[]);
-        render_pass.draw(0..6, 0..1);
-        Ok(())
     }
 }
 

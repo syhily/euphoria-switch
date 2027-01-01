@@ -71,12 +71,6 @@ pub struct StreamingFrameOutput {
     pub screen_height: u32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ScaleFilter {
-    Sharp,
-    Bicubic,
-}
-
 struct VertexBufferSlot {
     buffer: wgpu::Buffer,
     capacity: u64,
@@ -89,7 +83,6 @@ pub struct WgpuRenderer {
     vertex_buffer: Option<VertexBufferSlot>,
     readback: ReadbackCache,
     snapshot_readback: ReadbackCache,
-    scale_readback: ReadbackCache,
     frame_copy_bytes: u64,
     frame_copy_count: u64,
     total_draw_calls: u64,

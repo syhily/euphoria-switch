@@ -355,8 +355,7 @@ impl WgpuRenderer {
         let sink = sink.map_or(0, |memory| {
             memory.surfaces + memory.textures + memory.readback + memory.vertices + memory.exact
         });
-        let readback =
-            (self.readback.capacity() + self.snapshot_readback.capacity() + self.scale_readback.capacity()) as usize;
+        let readback = (self.readback.capacity() + self.snapshot_readback.capacity()) as usize;
         let text = self.text_gpu.borrow().live_bytes();
         let vertices = self.vertex_buffer.as_ref().map_or(0, |slot| slot.capacity as usize);
         let unaccounted_groups = self.pinned_groups();
@@ -511,7 +510,6 @@ impl WgpuRenderer {
         }
         self.readback = ReadbackCache::new();
         self.snapshot_readback = ReadbackCache::new();
-        self.scale_readback = ReadbackCache::new();
         self.vertex_buffer = None;
     }
 

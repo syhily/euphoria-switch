@@ -10,10 +10,8 @@ pub use access::GpuBudgets;
 pub use access::GpuMemory;
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
-use yu_gfx::Viewport;
 
 use crate::wgpu::GpuStats;
-use crate::wgpu::ScaleFilter;
 use crate::wgpu::StreamingFrameOutput;
 use crate::wgpu::Surface;
 use crate::wgpu::WgpuRenderOutput;
@@ -28,11 +26,11 @@ type StreamOutput = Result<(WgpuRenderOutput, Option<(u64, u32, u32)>), Diag>;
 
 impl WgpuRenderer {
     pub fn render_frame(&mut self, frame: &CompositorFrame) -> Result<WgpuRenderOutput, Diag> {
-        self.render_inner(frame, None, false).map(|(out, _)| out)
+        self.render_inner(frame, false).map(|(out, _)| out)
     }
 
     pub fn render_frame_streaming(&mut self, frame: &CompositorFrame) -> Result<StreamingFrameOutput, Diag> {
-        let (out, screen) = self.render_inner(frame, None, true)?;
+        let (out, screen) = self.render_inner(frame, true)?;
         let Some(screen) = screen else {
             return Err(Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                 .with_detail("a streaming frame has no screen target"));
@@ -47,12 +45,7 @@ impl WgpuRenderer {
         })
     }
 
-    pub(crate) fn render_inner(
-        &mut self,
-        frame: &CompositorFrame,
-        scale: Option<(Viewport, ScaleFilter)>,
-        streaming: bool,
-    ) -> StreamOutput {
+    fn render_inner(&mut self, frame: &CompositorFrame, streaming: bool) -> StreamOutput {
         let started = std::time::Instant::now();
 
         self.textures.begin_frame_for(frame);
@@ -140,7 +133,7 @@ impl WgpuRenderer {
                 label: Some("yu-backend-wgpu frame"),
             });
         let encoded_draws = self.encode_passes(&plan, &mut encoder)?;
-        let draw_calls = encoded_draws + u64::from(scale.is_some());
+        let draw_calls = encoded_draws;
         self.total_draw_calls += draw_calls;
 
         let t_encode = started.elapsed() - t_plan;
@@ -238,45 +231,8 @@ impl WgpuRenderer {
         phases.transfer.upload_bytes = self.gpu.gpu_textures.total_upload_bytes - bytes_before;
         phases.transfer.upload_asset_bytes = self.gpu.gpu_textures.asset_upload_bytes.saturating_sub(asset_before);
 
-        let readback_bytes;
-        let surface = match scale {
-            Some((output, filter)) => {
-                let mut encoder = self
-                    .gpu
-                    .ctx
-                    .device
-                    .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                        label: Some("yu-backend-wgpu display scale"),
-                    });
-                self.encode_scale(filter, output, &mut encoder)?;
-                let target = self.gpu.targets.scale().ok_or_else(|| {
-                    Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
-                        .with_detail("missing the display scale target")
-                })?;
-
-                let scale_start = started.elapsed();
-                let surface = self.scale_readback.read_now_shared(
-                    &self.gpu.ctx,
-                    &target.texture,
-                    output.width,
-                    output.height,
-                    encoder,
-                    None,
-                )?;
-                phases.timing.readback_us += (started.elapsed() - scale_start).as_micros() as u64;
-                readback_bytes = screen_readback_bytes + surface.rgba.len() as u64;
-                surface
-            }
-            None => {
-                readback_bytes = screen_readback_bytes;
-                Arc::clone(&screen_surface)
-            }
-        };
-        let surface = if scale.is_some() {
-            ensure_opaque_surface_alpha(surface)
-        } else {
-            surface
-        };
+        let readback_bytes = screen_readback_bytes;
+        let surface = Arc::clone(&screen_surface);
         let screen_handle = if streaming {
             self.gpu
                 .targets

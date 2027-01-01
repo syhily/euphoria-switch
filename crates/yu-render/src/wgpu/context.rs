@@ -67,7 +67,6 @@ impl WgpuRenderer {
             vertex_buffer: None,
             readback: ReadbackCache::new(),
             snapshot_readback: ReadbackCache::new(),
-            scale_readback: ReadbackCache::new(),
             frame_copy_bytes: 0,
             frame_copy_count: 0,
             total_draw_calls: 0,

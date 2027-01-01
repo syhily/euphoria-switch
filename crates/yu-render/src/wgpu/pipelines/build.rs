@@ -21,7 +21,6 @@ use crate::wgpu::pipelines::layout::primitive_state;
 use crate::wgpu::pipelines::layout::vertex_buffers;
 use crate::wgpu::pipelines::paint::MAX_PAINT_GROUPS;
 use crate::wgpu::pipelines::program::ProgramResources;
-use crate::wgpu::pipelines::scale::MAX_SCALE_GROUPS;
 
 impl PipelineCache {
     pub fn new(ctx: &GpuContext) -> Result<Self, Diag> {
@@ -42,7 +41,6 @@ impl PipelineCache {
             tint_bind_groups: BTreeMap::new(),
             bind_groups: BoundedGroupCache::new(4096),
             param_groups: BoundedGroupCache::new(MAX_PARAM_GROUPS),
-            scale_groups: BoundedGroupCache::new(MAX_SCALE_GROUPS),
             texture_refs: rustc_hash::FxHashMap::default(),
             paint_groups: BoundedGroupCache::new(MAX_PAINT_GROUPS),
             total_pipelines_created: 0,
@@ -78,8 +76,6 @@ impl PipelineCache {
             RenderKey::ConstantBlend,
             RenderKey::Paint { alpha_only: false },
             RenderKey::Paint { alpha_only: true },
-            RenderKey::Program(Program::ScalePsB),
-            RenderKey::Program(Program::ScalePsA),
             RenderKey::Program(Program::Lerp),
             RenderKey::Program(Program::Merge),
             RenderKey::Program(Program::Composite),
