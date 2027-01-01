@@ -1,53 +1,43 @@
+mod alerts;
+mod cursor;
+
 use objc2::AnyThread;
 use objc2::MainThreadMarker;
 use objc2::MainThreadOnly;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::sel;
-use objc2_app_kit::NSAlert;
-use objc2_app_kit::NSAlertFirstButtonReturn;
-use objc2_app_kit::NSAlertStyle;
 use objc2_app_kit::NSApplication;
 use objc2_app_kit::NSApplicationActivationPolicy;
 use objc2_app_kit::NSBackingStoreType;
-use objc2_app_kit::NSBitmapImageRep;
 use objc2_app_kit::NSColor;
 use objc2_app_kit::NSCursor;
-use objc2_app_kit::NSImage;
 use objc2_app_kit::NSMenuItem;
-use objc2_app_kit::NSModalResponse;
-use objc2_app_kit::NSOpenPanel;
 use objc2_app_kit::NSRequestUserAttentionType;
 use objc2_app_kit::NSScreen;
 use objc2_app_kit::NSStatusItem;
-use objc2_app_kit::NSTextField;
 use objc2_app_kit::NSTrackingArea;
 use objc2_app_kit::NSTrackingAreaOptions;
 use objc2_app_kit::NSWindow;
 use objc2_app_kit::NSWindowButton;
 use objc2_app_kit::NSWindowStyleMask;
-use objc2_foundation::NSData;
 use objc2_foundation::NSPoint;
 use objc2_foundation::NSRect;
 use objc2_foundation::NSSize;
 use objc2_foundation::NSString;
-use objc2_foundation::NSURL;
 use objc2_foundation::ns_string;
 use objc2_quartz_core::CAMetalLayer;
 pub use yu_host::dialog::DialogAnswer;
 
 pub use crate::menu::TrayMenuTarget;
-use crate::paths;
 pub(crate) use crate::window_delegate::push_event;
 pub use crate::window_delegate::take_filtered_events;
 
 pub const WINDOW_TITLE: &str = "Euphoria HD";
-
 pub struct WindowPoint {
     pub x: f64,
     pub y_from_top: f64,
 }
-
 pub enum RawInputEvent {
     Quit,
     Key {
@@ -77,7 +67,6 @@ pub enum RawInputEvent {
     ReopenRequested,
     TrayMenuCommand(i64),
 }
-
 pub struct MacWindow {
     pub(crate) mtm: MainThreadMarker,
     pub(crate) window: Retained<NSWindow>,
@@ -96,7 +85,6 @@ pub struct MacWindow {
     pub(crate) swallowed_keys: std::collections::BTreeSet<u16>,
     pub(crate) pending_warp_echo: Option<WindowPoint>,
 }
-
 impl MacWindow {
     pub fn create(title: &str, game_w: u32, game_h: u32) -> Self {
         let mtm = MainThreadMarker::new().expect("NSWindow must be created on the main thread");
@@ -407,108 +395,6 @@ impl MacWindow {
         self.window.toggleFullScreen(None);
     }
 
-    pub fn install_builtin_cursors(&mut self, normal_png: Option<&[u8]>, click_png: Option<&[u8]>) {
-        let make_hotspot = |png: &[u8], hx: f64, hy: f64| -> Option<Retained<NSCursor>> {
-            // SAFETY: NSData dataWithBytes_length copies `png.len()` bytes from a valid slice pointer.
-            let data = unsafe { NSData::dataWithBytes_length(png.as_ptr() as *const std::ffi::c_void, png.len()) };
-            let img = NSImage::initWithData(NSImage::alloc(), &data)?;
-            let size = img.size();
-            if size.width <= 0.0 || size.height <= 0.0 {
-                return None;
-            }
-            img.setSize(NSSize::new(size.width * 0.5, size.height * 0.5));
-            Some(NSCursor::initWithImage_hotSpot(
-                NSCursor::alloc(),
-                &img,
-                NSPoint::new(hx * 0.5, hy * 0.5),
-            ))
-        };
-        if let Some(png) = normal_png
-            && let Some(cur) = make_hotspot(png, 11.0, 6.0)
-        {
-            self.cursor_normal = Some(cur);
-        }
-        if let Some(png) = click_png
-            && let Some(cur) = make_hotspot(png, 24.0, 12.0)
-        {
-            self.cursor_click = Some(cur);
-        }
-    }
-
-    pub fn update_cursor(
-        &mut self,
-        visible: bool,
-        kind: i64,
-        custom: Option<&(u32, u32, Vec<u8>, u32, u32)>,
-        click_state: bool,
-    ) {
-        let inside = self.cursor_in_client();
-
-        if !visible {
-            crate::window_delegate::set_current_cursor(None);
-            if !self.cursor_hidden {
-                NSCursor::hide();
-                self.cursor_hidden = true;
-            }
-            return;
-        }
-        if self.cursor_hidden {
-            NSCursor::unhide();
-            self.cursor_hidden = false;
-        }
-
-        let mut target: Option<Retained<NSCursor>> = None;
-        if let Some((w, h, rgba, hx, hy)) = custom {
-            let changed = match &self.cursor_custom {
-                Some((cw, ch, cbuf)) => cw != w || ch != h || cbuf != rgba,
-                None => true,
-            };
-            if changed {
-                let img = nsimage_from_rgba(*w, *h, rgba);
-                self.cursor_custom = Some((*w, *h, rgba.clone()));
-                self.custom_script_cursor = img.map(|img| {
-                    NSCursor::initWithImage_hotSpot(
-                        NSCursor::alloc(),
-                        &img,
-                        NSPoint::new(f64::from(*hx), f64::from(*hy)),
-                    )
-                });
-            }
-            target.clone_from(&self.custom_script_cursor);
-        } else {
-            self.cursor_custom = None;
-            self.custom_script_cursor = None;
-        }
-
-        if target.is_none() && click_state {
-            target.clone_from(&self.cursor_click);
-        }
-        if target.is_none() {
-            if kind == 1 {
-                target = Some(NSCursor::IBeamCursor());
-            } else {
-                target.clone_from(&self.cursor_normal);
-            }
-        }
-
-        crate::window_delegate::set_current_cursor(target.clone());
-        if inside {
-            if let Some(cur) = target {
-                cur.set();
-            } else {
-                NSCursor::arrowCursor().set();
-            }
-        }
-        self.cursor_kind = kind;
-    }
-
-    pub fn force_cursor_visible(&mut self) {
-        if self.cursor_hidden {
-            NSCursor::unhide();
-            self.cursor_hidden = false;
-        }
-    }
-
     pub fn poll_events(&mut self) -> Vec<RawInputEvent> {
         self.pump_once();
         crate::window_delegate::drain_all_events()
@@ -521,137 +407,7 @@ impl MacWindow {
     pub(crate) fn take_tray_menu_codes(&self) -> Vec<i64> {
         crate::menu::take_tray_menu_codes()
     }
-
-    pub(crate) fn pick_game_data_dir(&self, texts: &crate::locale::StartupPromptTexts) -> Option<std::path::PathBuf> {
-        loop {
-            let panel = NSOpenPanel::openPanel(self.mtm);
-            panel.setTitle(Some(&NSString::from_str(texts.picker_title)));
-            panel.setPrompt(Some(&NSString::from_str(texts.picker_prompt)));
-            panel.setMessage(Some(&NSString::from_str(texts.picker_message)));
-            panel.setCanChooseDirectories(true);
-            panel.setCanChooseFiles(false);
-            panel.setAllowsMultipleSelection(false);
-            let initial_dir = paths::saved_game_data_dir(&paths::application_support_dir())
-                .or_else(|| std::env::var_os("HOME").map(std::path::PathBuf::from));
-            if let Some(dir) = initial_dir {
-                let url = NSURL::fileURLWithPath(&NSString::from_str(&dir.to_string_lossy()));
-                panel.setDirectoryURL(Some(&url));
-            }
-            if panel.runModal() != 1 {
-                return None;
-            }
-            let urls = panel.URLs();
-            let path_str = urls.firstObject().and_then(|url| url.path())?;
-            let picked = std::path::PathBuf::from(path_str.to_string());
-            if let Some(normalized) = paths::resolve_picked_game_dir(&picked) {
-                return Some(normalized);
-            }
-            self.present_alert(
-                texts.invalid_title,
-                &format!(
-                    "{}{}{}",
-                    texts.invalid_message_prefix,
-                    picked.display(),
-                    texts.invalid_message_suffix
-                ),
-            );
-        }
-    }
-
-    pub(crate) fn present_alert(&self, title: &str, message: &str) {
-        self.run_alert(title, message, &[]);
-    }
-
-    pub(crate) fn confirm_alert(&self, title: &str, message: &str, buttons: &[&str]) -> bool {
-        self.run_alert(title, message, buttons)
-    }
-
-    fn run_alert(&self, title: &str, message: &str, buttons: &[&str]) -> bool {
-        if self.is_minimized() {
-            self.window.orderFrontRegardless();
-        }
-        self.window.makeKeyAndOrderFront(None);
-        let app = NSApplication::sharedApplication(self.mtm);
-        #[allow(deprecated)]
-        app.activateIgnoringOtherApps(true);
-        let alert = NSAlert::new(self.mtm);
-        alert.setAlertStyle(NSAlertStyle::Warning);
-        alert.setMessageText(&NSString::from_str(title));
-        alert.setInformativeText(&NSString::from_str(message));
-        for label in buttons {
-            alert.addButtonWithTitle(&NSString::from_str(label));
-        }
-        let response = alert.runModal();
-        buttons.is_empty() || response == NSAlertFirstButtonReturn
-    }
-
-    pub(crate) fn dismiss(&self) {
-        self.window.orderOut(None);
-        self.window.close();
-        crate::window_delegate::drain_all_events();
-    }
-
-    pub fn present_dialog_with_tunnel(
-        &self,
-        request: &yu_vm::dialog::DialogRequest,
-        tunnel: Option<&yu_format::text::TunnelTable>,
-    ) -> DialogAnswer {
-        let mtm = self.mtm;
-        let texts =
-            yu_host::dialog::decode_dialog_texts(tunnel, &request.caption, &request.text, &request.default_input);
-        let caption = texts.caption;
-        let text = texts.text;
-        let hidden = self.is_minimized();
-        if hidden {
-            self.window.orderFrontRegardless();
-            let app = NSApplication::sharedApplication(mtm);
-            #[allow(deprecated)]
-            app.activateIgnoringOtherApps(true);
-        }
-
-        let alert = NSAlert::new(mtm);
-        alert.setAlertStyle(match request.icon {
-            yu_vm::dialog::DialogIcon::Error => NSAlertStyle::Critical,
-            yu_vm::dialog::DialogIcon::Warning => NSAlertStyle::Warning,
-            _ => NSAlertStyle::Informational,
-        });
-        alert.setMessageText(&NSString::from_str(&caption));
-        alert.setInformativeText(&NSString::from_str(&text));
-
-        let labels: [&str; 3] = match request.buttons {
-            yu_vm::dialog::DialogButtons::Ok => ["OK", "", ""],
-            yu_vm::dialog::DialogButtons::OkCancel => ["OK", "Cancel", ""],
-            yu_vm::dialog::DialogButtons::YesNo => ["Yes", "No", ""],
-            yu_vm::dialog::DialogButtons::YesNoCancel => ["Yes", "No", "Cancel"],
-        };
-        for label in labels {
-            if !label.is_empty() {
-                alert.addButtonWithTitle(&NSString::from_str(label));
-            }
-        }
-
-        let field = if request.input {
-            let default_text = texts.default_input;
-            let field = NSTextField::textFieldWithString(&NSString::from_str(&default_text), mtm);
-            field.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(280.0, 24.0)));
-            alert.setAccessoryView(Some(&field));
-            Some(field)
-        } else {
-            None
-        };
-
-        let response: NSModalResponse = alert.runModal();
-        let button = if response < NSAlertFirstButtonReturn {
-            request.default_button.max(1).min(request.buttons.count())
-        } else {
-            let index = (response - NSAlertFirstButtonReturn).max(0) as u8;
-            index.saturating_add(1).min(request.buttons.count().max(1))
-        };
-        let text = field.map(|f| f.stringValue().to_string());
-        DialogAnswer { button, text }
-    }
 }
-
 impl Drop for MacWindow {
     fn drop(&mut self) {
         self.force_cursor_visible();
@@ -667,21 +423,6 @@ impl Drop for MacWindow {
     }
 }
 
-fn nsimage_from_rgba(w: u32, h: u32, rgba: &[u8]) -> Option<Retained<NSImage>> {
-    let surface = yu_render::core::Surface {
-        width: w,
-        height: h,
-        rgba: rgba.to_vec(),
-    };
-    let png = yu_render::core::png::png_bytes(&surface).ok()?;
-    // SAFETY: NSData dataWithBytes_length copies the encoded PNG bytes.
-    let data = unsafe { NSData::dataWithBytes_length(png.as_ptr() as *const std::ffi::c_void, png.len()) };
-    let rep = NSBitmapImageRep::imageRepWithData(&data)?;
-    let img = NSImage::initWithSize(NSImage::alloc(), NSSize::new(f64::from(w), f64::from(h)));
-    img.addRepresentation(&rep);
-    Some(img)
-}
-
 fn initial_content_size(game_w: u32, game_h: u32, mtm: MainThreadMarker) -> (f64, f64) {
     let game_w = game_w.max(1) as f64;
     let game_h = game_h.max(1) as f64;
@@ -695,7 +436,6 @@ fn initial_content_size(game_w: u32, game_h: u32, mtm: MainThreadMarker) -> (f64
     scale = scale.min(max_w / game_w).min(max_h / game_h).min(1.5);
     (game_w * scale, game_h * scale)
 }
-
 pub fn mouse_button_name(button_number: i64) -> &'static str {
     match button_number {
         0 => "MOUSE_L",
