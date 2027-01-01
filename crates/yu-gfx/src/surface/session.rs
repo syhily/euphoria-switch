@@ -10,6 +10,8 @@ pub enum SurfaceInput {
     Surface(Rc<FrozenSurface>),
 
     Texture(TextureRef),
+
+    Frame(Rc<crate::CompositorFrame>, crate::pass::PassTarget),
 }
 
 pub struct GpuSurface {

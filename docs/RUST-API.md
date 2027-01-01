@@ -121,7 +121,16 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   set) retries pending ops, materializes each child that still has pending text through one read
   (`materialize_leaf`), skips children without a texture, and composes the rest into a `Deferred::Composite`, so
   a screen or group copy freezes into an independent version at command time; an empty screen freezes to its
-  clear colour. When the sink takes the `COPY`, it materializes that composite on the GPU first: the sink owns
+  clear colour. With a sink installed the copy first goes through `GfxState::freeze_frame`, which freezes the
+  presentation frame by reference (asset, movie and snapshot references rewritten to version snapshots,
+  pending leaf text materialized) and passes it as `SurfaceInput::Frame(frame, PassTarget)` ahead of the CPU
+  composite; the sink renders the frame's offscreen passes and then the target pass with its own
+  `ExactComposer`, mirroring the present planner's draw parameters, so fractional positions, any affine
+  scale, masks, clips and nested non-group children freeze exactly as present shows them
+  (`yu-render/tests/wgpu/surface_sink.rs`: frozen == presented, no CPU fallback). Only the readiness
+  refusals stay (`HiddenWindow`, `GroupCanvasEmpty`, `GroupPendingText`, `ChildNoPixels`,
+  `ChildTextUnpaintable`, `NodeMissing`, `OverlayNotReady`). When no sink takes the frame but one takes the
+  `COPY` of the CPU composite, it materializes that composite on the GPU: the sink owns
   an `ExactComposer` (the renderer's `exact_compute`/`exact_carry_relaxed` tuning, `None` without it), draws
   the `GpuCompositePlan` layer by layer over the cleared output canvas, resets its uniform ring after every
   submit and submits mid-composite when the ring fills, and joins the sink's retirement (`forget_textures`),

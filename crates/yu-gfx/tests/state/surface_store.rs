@@ -1743,3 +1743,55 @@ fn address_identity_never_reuses_while_weak_exists() {
         assert!(!handle.matches(&later));
     }
 }
+
+#[test]
+fn freeze_frame_freezes_the_presentation_frame_by_reference() {
+    let mut scene = Scene::new();
+    scene.cg("A", "a.png", 10);
+    scene.publish(b"a.png", &HALF_RED);
+    scene.assets.set_alpha_channel(Rc::from(&b"a.png"[..]), true);
+    let w0 = layer_id(":/W0");
+    let (frame, target) = scene.state.freeze_frame(&w0).expect("the root freezes");
+    assert_eq!(target, yu_gfx::pass::PassTarget::Screen);
+    let screen = frame
+        .passes
+        .iter()
+        .find(|pass| pass.target == yu_gfx::pass::PassTarget::Screen)
+        .expect("the screen pass");
+    let [yu_gfx::Op::Layer(layer)] = screen.ops.as_slice() else {
+        panic!("one visible layer: {:?}", screen.ops);
+    };
+    let TextureRef::Snapshot(id) = &layer.texture else {
+        panic!("the asset reference is rewritten to a snapshot: {:?}", layer.texture);
+    };
+    let surface = frame.frozen_pixels.get(id).expect("the snapshot has pixels");
+    assert_eq!(surface.to_texture().rgba, HALF_RED);
+    assert!(layer.alpha_aware, "the asset's alpha channel survives the rewrite");
+    assert!(
+        matches!(
+            scene.state.layer(&layer_id("A")).expect("live layer").texture,
+            TextureRef::Asset(_)
+        ),
+        "the live layer keeps its asset"
+    );
+
+    Rc::make_mut(&mut scene.state.nodes.get_mut(&layer_id("A")).expect("layer").layer)
+        .transform
+        .x = 1.5;
+    assert!(
+        scene.state.freeze_frame(&w0).is_ok(),
+        "a fractional position is no refusal for the frame path"
+    );
+
+    let g = layer_id("G");
+    scene.state.create_group(&g);
+    Rc::make_mut(&mut scene.state.nodes.get_mut(&g).expect("group").layer).kind = yu_gfx::LayerKind::Group {
+        size: Some(SizeU32 { width: 0, height: 0 }),
+    };
+    scene.state.invalidate_order(&g);
+    match scene.state.freeze_frame(&g) {
+        Err(yu_gfx::FreezeRefusal::GroupCanvasEmpty) => {}
+
+        other => panic!("a zero-size group refuses: {other:?}"),
+    }
+}

@@ -242,6 +242,148 @@ impl GfxState {
             .ok_or(FreezeRefusal::CompositeRejected)
     }
 
+    pub fn freeze_frame(
+        &mut self,
+        source: &LayerId,
+    ) -> Result<(Rc<crate::CompositorFrame>, crate::pass::PassTarget), FreezeRefusal> {
+        if !self.nodes.contains_key(source) {
+            return Err(FreezeRefusal::NodeMissing);
+        }
+        let screen = self.is_main_group(source);
+        if screen {
+            if self.windows.get(&0).is_some_and(|w| !w.visible) {
+                return Err(FreezeRefusal::HiddenWindow);
+            }
+        } else {
+            let layer = &self.nodes[source].layer;
+            let size = self.set_canvas_size(source, layer);
+            if size.width == 0 || size.height == 0 {
+                return Err(FreezeRefusal::GroupCanvasEmpty);
+            }
+        }
+        let mut frame = self.frame();
+        let mut frozen = frame.frozen_pixels.clone();
+        let mut passes = std::mem::take(&mut frame.passes);
+        for pass in &mut passes {
+            for op in &mut pass.ops {
+                match op {
+                    crate::op::Op::Layer(layer) => {
+                        if !layer.visible || matches!(layer.texture, TextureRef::None) {
+                            continue;
+                        }
+                        let mut layer = Rc::clone(layer);
+                        let (texture, asset_alpha) = self.freeze_rewrite(&layer.texture, &layer.id, &mut frozen)?;
+                        let frozen_layer = Rc::make_mut(&mut layer);
+                        frozen_layer.texture = texture;
+                        frozen_layer.alpha_aware |= asset_alpha;
+                        *op = crate::op::Op::Layer(layer);
+                    }
+
+                    crate::op::Op::Group(transition_group) => {
+                        if self.surface_has_pending_draws(&transition_group.layer.id) {
+                            return Err(FreezeRefusal::GroupPendingText);
+                        }
+                    }
+
+                    crate::op::Op::Transition(transition) => {
+                        if !transition.layer.visible {
+                            continue;
+                        }
+                        let mut transition = transition.clone();
+                        let own = Rc::clone(&transition.layer);
+                        let (texture, asset_alpha) = self.freeze_rewrite(&own.texture, &own.id, &mut frozen)?;
+                        let frozen_layer = Rc::make_mut(&mut transition.layer);
+                        frozen_layer.texture = texture;
+                        frozen_layer.alpha_aware |= asset_alpha;
+                        let from_owner = transition.from_layer.clone().unwrap_or_else(|| own.id.clone());
+                        let (from, _) = self.freeze_rewrite(&transition.from, &from_owner, &mut frozen)?;
+                        transition.from = from;
+                        if let Some(to) = &transition.to {
+                            let owner = transition
+                                .to_layer
+                                .clone()
+                                .or_else(|| transition.tid.clone())
+                                .unwrap_or_else(|| own.id.clone());
+                            let (to, _) = self.freeze_rewrite(to, &owner, &mut frozen)?;
+                            transition.to = Some(to);
+                        }
+                        if let Some(base) = &transition.to_base {
+                            let owner = transition.tid.clone().unwrap_or_else(|| own.id.clone());
+                            let (base, _) = self.freeze_rewrite(base, &owner, &mut frozen)?;
+                            transition.to_base = Some(base);
+                        }
+                        *op = crate::op::Op::Transition(transition);
+                    }
+
+                    crate::op::Op::Mask(_) => {}
+                }
+            }
+        }
+        let target = if screen {
+            crate::pass::PassTarget::Screen
+        } else {
+            crate::pass::PassTarget::Offscreen(source.clone())
+        };
+        if !passes.iter().any(|pass| pass.target == target) {
+            passes.push(crate::pass::Pass {
+                target: target.clone(),
+                ops: Vec::new(),
+                clear: Some(crate::frame::Clear::explicit([0; 4])),
+            });
+        }
+        frame.passes = passes;
+        frame.frozen_pixels = frozen;
+        Ok((Rc::new(frame), target))
+    }
+
+    fn freeze_rewrite(
+        &mut self,
+        texture: &TextureRef,
+        owner: &LayerId,
+        frozen: &mut std::collections::BTreeMap<crate::CopyId, crate::FrozenSurface>,
+    ) -> Result<(TextureRef, bool), FreezeRefusal> {
+        match texture {
+            TextureRef::Asset(key) => {
+                let texture = self.freeze_rewrite_snapshot(texture, owner, frozen)?;
+                Ok((texture, self.resident_assets.has_alpha_channel(&key[..])))
+            }
+
+            TextureRef::Movie { .. } | TextureRef::Snapshot(_) => self
+                .freeze_rewrite_snapshot(texture, owner, frozen)
+                .map(|texture| (texture, false)),
+
+            TextureRef::SolidBlack1x1 | TextureRef::Offscreen(_) | TextureRef::None => Ok((texture.clone(), false)),
+        }
+    }
+
+    fn freeze_rewrite_snapshot(
+        &mut self,
+        texture: &TextureRef,
+        owner: &LayerId,
+        frozen: &mut std::collections::BTreeMap<crate::CopyId, crate::FrozenSurface>,
+    ) -> Result<TextureRef, FreezeRefusal> {
+        match texture {
+            TextureRef::Asset(_) | TextureRef::Movie { .. } | TextureRef::Snapshot(_) => {
+                let pending_group = self
+                    .nodes
+                    .get(owner)
+                    .is_some_and(|node| node.layer.is_group() && self.surface_has_pending_draws(owner));
+                if pending_group {
+                    return Err(FreezeRefusal::GroupPendingText);
+                }
+                let surface = self
+                    .layer_surface(owner)
+                    .or_else(|| self.text_pending(owner).then(|| self.materialize_leaf(owner)).flatten())
+                    .ok_or(FreezeRefusal::ChildNoPixels)?;
+                let id = crate::CopyId(self.next_copy());
+                frozen.insert(id, surface);
+                Ok(TextureRef::Snapshot(id))
+            }
+
+            TextureRef::SolidBlack1x1 | TextureRef::Offscreen(_) | TextureRef::None => Ok(texture.clone()),
+        }
+    }
+
     fn overlay_input<'a>(
         &self,
         layer: &'a Rc<Layer>,

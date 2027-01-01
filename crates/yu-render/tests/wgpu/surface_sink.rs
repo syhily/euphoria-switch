@@ -40,7 +40,7 @@ pub(crate) fn table() -> ParamTable {
         YscmTable::from_format(yu_format::script::yscm::CommandTable {
             version: 474,
             commands: vec![
-                command("CG", &["ID", "FILE", "Z", "SX", "SY", "E"]),
+                command("CG", &["ID", "FILE", "Z", "SX", "SY", "E", "X", "Y", "FBX", "FBY"]),
                 command("CGEND", &["ID"]),
                 command("CGINFO", &["ID", "ONMOUSE", "COLOR"]),
                 command(
@@ -2413,4 +2413,98 @@ fn gpu_sink_whole_surface_repaint_matches_the_cpu_kernel() {
         );
         drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
     }
+}
+
+fn max_channel_delta(a: &[u8], b: &[u8]) -> u8 {
+    a.chunks_exact(4)
+        .zip(b.chunks_exact(4))
+        .map(|(p, q)| p.iter().zip(q).map(|(x, y)| x.abs_diff(*y)).max().unwrap_or(0))
+        .max()
+        .unwrap_or(0)
+}
+
+fn fractional_scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<Rc<Texture>>) {
+    let (state, assets, keep) = scene();
+    let g = normalize(b"G", None, false).path;
+    let u = normalize(b"G/U", None, false).path;
+    let t = normalize(b"T", None, false).path;
+    {
+        let mut state = state.borrow_mut();
+        state.create_group(&g);
+        Rc::make_mut(&mut state.nodes.get_mut(&g).expect("G").layer).kind = yu_gfx::LayerKind::Group {
+            size: Some(yu_gfx::SizeU32 { width: 4, height: 4 }),
+        };
+        state.invalidate_order(&g);
+        state.create_image(&u, yu_gfx::TextureRef::Asset(std::sync::Arc::from(&b"u.png"[..])), None);
+        let layer = Rc::make_mut(&mut state.nodes.get_mut(&u).expect("G/U").layer);
+        layer.z = 2;
+        layer.transform.x = 2.0;
+        layer.transform.y = 1.0;
+        layer.transform.affine.bx = 20000.0;
+        layer.transform.affine.by = 20000.0;
+        state.invalidate_order(&u);
+        let layer = Rc::make_mut(&mut state.nodes.get_mut(&t).expect("T").layer);
+        layer.transform.x = 1.5;
+        layer.transform.y = 0.25;
+        state.invalidate_order(&t);
+    }
+    (state, assets, keep)
+}
+
+#[test]
+fn frozen_screen_matches_the_presented_frame_with_fractional_scaled_and_nested_layers() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    let (gpu_state, _gpu_assets, gpu_keep) = fractional_scene();
+    let (cpu_state, _cpu_assets, cpu_keep) = fractional_scene();
+
+    copy_screen(&cpu_state);
+    assert!(
+        cpu_state
+            .borrow()
+            .diagnostics()
+            .iter()
+            .any(|diag| diag.detail.contains("was not frozen: child_not_executable")),
+        "without a sink the cpu composite still refuses fractional positions: {:?}",
+        cpu_state.borrow().diagnostics()
+    );
+
+    assert!(yu_render::driver::FrameRenderer::install_surface_sink(
+        &mut renderer,
+        &gpu_state
+    ));
+    let before = renderer.surface_sink_stats().expect("sink stats");
+    copy_screen(&gpu_state);
+    let after = renderer.surface_sink_stats().expect("sink stats");
+    assert!(
+        gpu_state.borrow().diagnostics().is_empty(),
+        "the frame path froze the same screen: {:?}",
+        gpu_state.borrow().diagnostics()
+    );
+    assert_eq!(after.composites.saturating_sub(before.composites), 1);
+    assert_eq!(after.readbacks.saturating_sub(before.readbacks), 0);
+    assert_eq!(
+        after.cpu_fallbacks.saturating_sub(before.cpu_fallbacks),
+        0,
+        "the whole copy stayed on the sink"
+    );
+    let s = normalize(b"S", None, false).path;
+    let frozen = gpu_state.borrow().layer_surface(&s).unwrap().to_texture();
+    assert_eq!((frozen.width, frozen.height), (4, 4));
+
+    let frame = gpu_state.borrow().frame();
+    renderer
+        .render_frame_streaming(&frame)
+        .expect("presenting the same frame");
+    let presented = renderer.read_screen_now().expect("screen read");
+    assert_eq!((presented.width, presented.height), (4, 4));
+    assert!(
+        max_channel_delta(&frozen.rgba, &presented.rgba) <= 2,
+        "frozen {:02x?} presented {:02x?}",
+        frozen.rgba,
+        presented.rgba
+    );
+    assert_eq!(renderer.pinned_groups(), 0);
+    drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
 }

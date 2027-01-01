@@ -144,6 +144,8 @@ impl GfxState {
             }
             return false;
         }
+        let mut frame_source = None;
+        let mut cpu_refusal = None;
         let frozen = if texture_copy || source_missing {
             None
         } else if source_is_group {
@@ -165,40 +167,11 @@ impl GfxState {
                 }
                 return false;
             }
+            frame_source = self.freeze_frame(source).ok();
             match self.freeze_composite(source, CopyRegion::Full) {
                 Ok(frozen) => Some(frozen),
                 Err(refusal) => {
-                    self.surfaces.borrow_mut().note_freeze_refusal(refusal);
-                    if refusal.permanent() {
-                        self.push_diag(
-                            "CGACT",
-                            error::unimplemented(
-                                error::code::COPY_UNSUPPORTED,
-                                format!(
-                                    "copy source `{}` cannot be frozen: {}; the target keeps its pixels",
-                                    source.display(),
-                                    refusal.name()
-                                ),
-                            ),
-                        );
-                        return true;
-                    }
-                    if let CopyRequest::Kind(_) = request {
-                        self.defer_copy(kind, source, dest, CopyOffsetPair { x, y, x2, y2 });
-                        self.copy_deferred_attributes(kind, source, dest);
-                        self.push_diag(
-                            "CGACT",
-                            error::recoverable(
-                                error::code::COPY_SOURCE_GONE,
-                                format!(
-                                    "copy source `{}` was not frozen: {}; the copy waits for the next tick",
-                                    source.display(),
-                                    refusal.name()
-                                ),
-                            ),
-                        );
-                        return false;
-                    }
+                    cpu_refusal = Some(refusal);
                     None
                 }
             }
@@ -265,13 +238,14 @@ impl GfxState {
             );
             return true;
         }
-        let surface = match frozen {
-            Some(surface) => surface,
-            None => match blank_size {
+        let refusal = cpu_refusal;
+        let blank = match (&frame_source, &frozen) {
+            (None, None) => match blank_size {
                 Some(size) => match crate::FrozenFill::new(size, [0; 4]) {
-                    Some(fill) => crate::FrozenSurface::Fill(fill),
+                    Some(fill) => Some(crate::FrozenSurface::Fill(fill)),
                     None => return false,
                 },
+
                 None => {
                     if source_missing {
                         self.push_diag(
@@ -286,21 +260,93 @@ impl GfxState {
                         );
                         return true;
                     }
-                    return false;
+                    None
                 }
             },
+
+            _ => None,
         };
-        let display =
-            snapshot_region_display(surface.size(), region).map_or_else(|| surface.size(), |(display, _)| display);
+        let frame_size = frame_source.as_ref().map(|(_, target)| match target {
+            crate::pass::PassTarget::Screen => crate::state::query::viewport_to_size(self.config.viewport),
+
+            crate::pass::PassTarget::Offscreen(id) => {
+                self.nodes.get(id).map_or(SizeU32 { width: 0, height: 0 }, |node| {
+                    self.set_canvas_size(id, &node.layer)
+                })
+            }
+        });
+        let empty = SizeU32 { width: 0, height: 0 };
+        let base = match (frozen.as_ref(), blank.as_ref()) {
+            (Some(surface), _) => surface.size(),
+            (None, Some(blank)) => blank.size(),
+            (None, None) => frame_size.unwrap_or(empty),
+        };
+        let display = snapshot_region_display(base, region).map_or(base, |(display, _)| display);
         let command = self.surface_command(dest, copy_op(region, display), Some(source));
-        let inputs = [SurfaceInput::Surface(Rc::new(surface.clone()))];
-        let surface = if let SurfaceOutcome::Gpu(gpu) = self.execute_surface(&command, &inputs) {
-            (*gpu.surface).clone()
-        } else {
-            let started = std::time::Instant::now();
-            let cropped = surface.copy_region(region, display);
-            self.note_kernel(command.op.kind(), started);
-            cropped
+        let started = std::time::Instant::now();
+        let surface = match (&frame_source, &frozen, &blank) {
+            (Some((frame, target)), cpu, _) => {
+                let mut inputs = vec![SurfaceInput::Frame(Rc::clone(frame), target.clone())];
+                if let Some(cpu) = cpu {
+                    inputs.push(SurfaceInput::Surface(Rc::new(cpu.clone())));
+                }
+                match self.execute_surface(&command, &inputs) {
+                    SurfaceOutcome::Gpu(gpu) => (*gpu.surface).clone(),
+
+                    SurfaceOutcome::Cpu => match cpu {
+                        Some(cpu) => {
+                            let cropped = cpu.clone().copy_region(region, display);
+                            self.note_kernel(crate::surface::SurfaceCommandKind::Copy, started);
+                            cropped
+                        }
+
+                        None => match refusal {
+                            Some(refusal) => {
+                                return self.handle_freeze_refusal(
+                                    refusal,
+                                    source,
+                                    dest,
+                                    kind,
+                                    CopyOffsetPair { x, y, x2, y2 },
+                                    &request,
+                                );
+                            }
+
+                            None => return false,
+                        },
+                    },
+                }
+            }
+
+            (None, Some(surface), _) => {
+                let inputs = [SurfaceInput::Surface(Rc::new(surface.clone()))];
+                match self.execute_surface(&command, &inputs) {
+                    SurfaceOutcome::Gpu(gpu) => (*gpu.surface).clone(),
+
+                    SurfaceOutcome::Cpu => {
+                        let cropped = surface.clone().copy_region(region, display);
+                        self.note_kernel(command.op.kind(), started);
+                        cropped
+                    }
+                }
+            }
+
+            (None, None, Some(blank)) => blank.clone(),
+
+            (None, None, None) => match refusal {
+                Some(refusal) => {
+                    return self.handle_freeze_refusal(
+                        refusal,
+                        source,
+                        dest,
+                        kind,
+                        CopyOffsetPair { x, y, x2, y2 },
+                        &request,
+                    );
+                }
+
+                None => return false,
+            },
         };
         if self.drain_readback_failure("CGACT") {
             return false;
@@ -326,6 +372,48 @@ impl GfxState {
             }
         }
         true
+    }
+
+    fn handle_freeze_refusal(
+        &mut self,
+        refusal: crate::surface::FreezeRefusal,
+        source: &LayerId,
+        dest: &LayerId,
+        kind: CopyKind,
+        offsets: CopyOffsetPair,
+        request: &CopyRequest<'_>,
+    ) -> bool {
+        self.surfaces.borrow_mut().note_freeze_refusal(refusal);
+        if refusal.permanent() {
+            self.push_diag(
+                "CGACT",
+                error::unimplemented(
+                    error::code::COPY_UNSUPPORTED,
+                    format!(
+                        "copy source `{}` cannot be frozen: {}; the target keeps its pixels",
+                        source.display(),
+                        refusal.name()
+                    ),
+                ),
+            );
+            return true;
+        }
+        if let CopyRequest::Kind(_) = request {
+            self.defer_copy(kind, source, dest, offsets);
+            self.copy_deferred_attributes(kind, source, dest);
+            self.push_diag(
+                "CGACT",
+                error::recoverable(
+                    error::code::COPY_SOURCE_GONE,
+                    format!(
+                        "copy source `{}` was not frozen: {}; the copy waits for the next tick",
+                        source.display(),
+                        refusal.name()
+                    ),
+                ),
+            );
+        }
+        false
     }
 
     fn copy_deferred_attributes(&mut self, kind: CopyKind, source: &LayerId, dest: &LayerId) {

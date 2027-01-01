@@ -187,8 +187,10 @@ switch/src/deko3d/surface_store.rs     // only if the HAL needs its own resource
 - `W0` is a normal `LayerSlot` with its own `SurfaceVersion`. A group-ID `CGACT` (an `ID` ending in `/`,
   which is how `COPY2 :/W0/` addresses the root) composes the whole root tree at command entry, before the
   pixel op, in the official engine (`docs/reverse/07-cg-layer-operations.md:126`, `0x4270c7` / `0x426b13`), so
-  `freeze_composite` builds the root version from the layer tree as it stands when the command runs. The
-  upstream report's "previous update-stage canvas" reading
+  the root version is built from the layer tree as it stands when the command runs: `freeze_frame` freezes the
+  presentation frame by reference and the sink renders that frame's target pass on the GPU (the same passes
+  and exact-draw parameters present uses), with the CPU `Composite` as the no-sink fallback. The upstream
+  report's "previous update-stage canvas" reading
   (`/tmp/yuris-v2/docs/v2-rewrite-report-2026-12-20.md:168-172`) is not followed.
 - Groups also have a `LayerSlot`. The group version materializes on demand when a command reads the group,
   writes the group, the screen presents, or debug export runs; the group's materialization input must be
@@ -608,8 +610,18 @@ SurfaceStore is the only pixel source of truth.
   taken: the sink owns an `ExactComposer`, draws the `GpuCompositePlan` over the cleared canvas (byte-identical
   to the CPU composite, no readback), submits mid-composite when its uniform ring fills and resets the ring
   after each submit; clipped or scaled layers, and a disabled exact composer, keep the CPU composite. The
-  per-layer acceptance set is unchanged: the planner-backed freeze that would lift the integer-position,
-  affine, mask and clip restrictions is the remaining step.
+  Since 2027-01-01 the planner-backed freeze is landed too: `freeze_frame` freezes the presentation
+  frame by reference (`self.frame()`: `Rc<Layer>` snapshots, asset, movie and snapshot references rewritten to
+  version snapshots under fresh `CopyId`s, pending leaf text materialized first) and hands it to the sink as
+  `SurfaceInput::Frame` with the target pass (`Screen` for `:/W0/`, the group's `Offscreen` pass otherwise);
+  the sink renders every offscreen pass in frame order and then the target pass with its own `ExactComposer`,
+  mirroring the present planner's parameter derivation (`pick_filter`, `group_surface_size`,
+  `ExactDrawParams` → `exact_gpu_params`) for `Op::Layer`/`Op::Group`/`Op::Transition` (`Op::Mask` is
+  skipped, as present skips it). That lifts the CPU composite's acceptance set -- fractional positions, any
+  `FBX`/`FBY` scale, masks and clips (ignored by present), nested non-group children -- because the frozen copy
+  is whatever present would show; `yu-render/tests/wgpu/surface_sink.rs` pins `frozen == presented` (within
+  the raster path's 2) for such a screen and that the copy never falls back to the CPU. The CPU composite
+  stays as the fallback when no sink takes the frame; its refusals are counted only then.
 - **Phase 2f (`SIZE4` and positive `ROTATION`)**: landed with new integer shaders. `Program::Size4` replicates
   the box kernels (ratio-2 modern average, general sum with `i16` wrapping, supersample) and `Program::Rotate`
   replicates the 16.16 fixed-point rotation with its per-row span clipping; both are in the `yu-shader`
