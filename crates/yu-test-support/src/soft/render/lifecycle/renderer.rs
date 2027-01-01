@@ -1,18 +1,11 @@
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use yu_gfx::Clear;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
-use yu_gfx::Layer;
-use yu_gfx::LayerId;
 use yu_gfx::Op;
-use yu_gfx::OpStatus;
 use yu_gfx::PassTarget;
-use yu_gfx::TextureRef;
-use yu_render::core::RenderReport;
 use yu_render::core::Surface;
 
 use crate::soft::render::RenderOutput;
@@ -20,47 +13,22 @@ use crate::soft::render::Snapshot;
 use crate::soft::render::Snapshots;
 use crate::soft::render::draw::draw_op;
 use crate::soft::render::group_surface_size;
+use crate::soft::render::lifecycle::cache::PrefixCheckpoint;
+use crate::soft::render::lifecycle::cache::ScreenCache;
+use crate::soft::render::lifecycle::cache::cache_env_matches;
+use crate::soft::render::lifecycle::cache::common_prefix_len;
+use crate::soft::render::lifecycle::cache::frame_cacheable;
+use crate::soft::render::lifecycle::cache::non_screen_passes_match;
+use crate::soft::render::lifecycle::cache::op_visual_eq;
+use crate::soft::render::lifecycle::cache::render_report_snapshot;
+use crate::soft::render::lifecycle::cache::snapshot_checkpoint;
+use crate::soft::render::lifecycle::cache::snapshot_non_screen_passes;
+use crate::soft::render::lifecycle::cache::update_report_identity;
 use crate::soft::render::lifecycle::frame_state::RenderState;
 use crate::soft::render::lifecycle::prune_snapshots;
 use crate::soft::text::TextComposer;
 use crate::soft::texture::Texture;
 use crate::soft::texture::TextureStore;
-
-struct PrefixCheckpoint {
-    prefix_len: usize,
-    ops_prefix: Vec<Op>,
-    snapshot_pins: Vec<(CopyId, Arc<Surface>)>,
-    surface: Surface,
-    texture_overrides: BTreeMap<LayerId, Rc<Texture>>,
-    override_bases: BTreeMap<LayerId, yu_gfx::TextureRef>,
-    text_override_ids: BTreeSet<LayerId>,
-    text_composed: BTreeSet<LayerId>,
-    skipped: BTreeMap<(&'static str, String, String, String), u32>,
-    report: RenderReport,
-    diffusion_seed: u32,
-}
-
-struct ScreenCache {
-    viewport_width: u32,
-    viewport_height: u32,
-    clear: Clear,
-    filter: Option<yu_gfx::TextureFilter>,
-    color_space: yu_gfx::ColorSpace,
-    non_screen_passes: Vec<PassSnapshot>,
-    screen_ops: Vec<Op>,
-    frozen_pixels: std::collections::BTreeMap<yu_gfx::CopyId, yu_gfx::FrozenSurface>,
-    checkpoint: Option<PrefixCheckpoint>,
-    final_surface: Option<Arc<Surface>>,
-    final_report: Option<RenderReport>,
-}
-
-#[derive(Clone)]
-struct PassSnapshot {
-    is_offscreen: bool,
-    id: Option<LayerId>,
-    clear: Option<Clear>,
-    ops: Vec<Op>,
-}
 
 pub struct SoftRenderer {
     pub(crate) textures: TextureStore,
@@ -369,190 +337,4 @@ impl SoftRenderer {
             report: st.finish(),
         }
     }
-}
-
-fn snapshot_checkpoint(
-    prefix_len: usize,
-    ops_prefix: &[Op],
-    surface: &Surface,
-    snapshots: &Snapshots,
-    st: &RenderState,
-) -> PrefixCheckpoint {
-    let mut snapshot_pins: Vec<(CopyId, Arc<Surface>)> = Vec::new();
-    for op in ops_prefix {
-        if let Op::Layer(l) = op
-            && let TextureRef::Snapshot(id) = &l.texture
-            && let Some(snap) = snapshots.get(id)
-            && !snapshot_pins.iter().any(|(existing, _)| existing == id)
-        {
-            snapshot_pins.push((*id, Arc::clone(snap.resolve())));
-        }
-    }
-    PrefixCheckpoint {
-        prefix_len,
-        ops_prefix: ops_prefix.to_vec(),
-        snapshot_pins,
-        surface: surface.clone(),
-        texture_overrides: st.texture_overrides.clone(),
-        override_bases: st.override_bases.clone(),
-        text_override_ids: st.text_override_ids.clone(),
-        text_composed: st.text_composed.clone(),
-        skipped: st.skipped.clone(),
-        report: {
-            let mut r = render_report_snapshot(st);
-            r.frame = 0;
-            r
-        },
-        diffusion_seed: *st.diffusion_seed,
-    }
-}
-
-fn render_report_snapshot(st: &RenderState) -> RenderReport {
-    let mut report = st.report.clone();
-    report.skipped = st
-        .skipped
-        .iter()
-        .map(|((kind, reason, detail, target), count)| yu_render::core::SkippedOp {
-            kind,
-            reason: reason.clone(),
-            detail: detail.clone(),
-            target: target.clone(),
-            count: *count,
-        })
-        .collect();
-    report
-}
-
-fn update_report_identity(report: &mut RenderReport, frame: &CompositorFrame) {
-    report.frame = frame.frame;
-    report.layers = frame.layers.len();
-    report.active_layers = frame.layers.len();
-    report.visible_layers = frame.layers.iter().filter(|l| l.visible).count();
-}
-
-fn frame_cacheable(frame: &CompositorFrame) -> bool {
-    if frame
-        .passes
-        .iter()
-        .filter(|p| matches!(p.target, PassTarget::Screen))
-        .count()
-        != 1
-    {
-        return false;
-    }
-    let Some(last) = frame.passes.last() else {
-        return false;
-    };
-    if !matches!(last.target, PassTarget::Screen) {
-        return false;
-    }
-    last.ops.iter().all(op_cacheable)
-}
-
-fn op_cacheable(op: &Op) -> bool {
-    match op {
-        Op::Layer(l) => {
-            op_status_cacheable(op)
-                && !l.is_group()
-                && matches!(
-                    l.texture,
-                    TextureRef::Asset(_) | TextureRef::SolidBlack1x1 | TextureRef::Snapshot(_) | TextureRef::None
-                )
-        }
-        _ => false,
-    }
-}
-
-fn op_status_cacheable(op: &Op) -> bool {
-    matches!(op.status(), OpStatus::Executable | OpStatus::Unimplemented(_))
-}
-
-fn snapshot_non_screen_passes(frame: &CompositorFrame) -> Vec<PassSnapshot> {
-    frame.passes[..frame.passes.len().saturating_sub(1)]
-        .iter()
-        .map(|p| {
-            let id = match &p.target {
-                PassTarget::Offscreen(id) => Some(id.clone()),
-                PassTarget::Screen => None,
-            };
-            PassSnapshot {
-                is_offscreen: matches!(p.target, PassTarget::Offscreen(_)),
-                id,
-                clear: p.clear,
-                ops: p.ops.clone(),
-            }
-        })
-        .collect()
-}
-
-fn non_screen_passes_match(cached: &[PassSnapshot], current: &[PassSnapshot]) -> bool {
-    if cached.len() != current.len() {
-        return false;
-    }
-    for (a, b) in cached.iter().zip(current.iter()) {
-        if a.is_offscreen != b.is_offscreen || a.id != b.id || a.clear != b.clear || a.ops.len() != b.ops.len() {
-            return false;
-        }
-        for (oa, ob) in a.ops.iter().zip(b.ops.iter()) {
-            if oa != ob {
-                return false;
-            }
-        }
-    }
-    true
-}
-
-fn cache_env_matches(cache: &ScreenCache, frame: &CompositorFrame) -> bool {
-    cache.viewport_width == frame.viewport.width
-        && cache.viewport_height == frame.viewport.height
-        && cache.clear == frame.clear
-        && cache.filter == Some(frame.filter)
-        && cache.color_space == frame.color_space
-        && cache.frozen_pixels == frame.frozen_pixels
-}
-
-fn common_prefix_len(a: &[Op], b: &[Op], frame: &CompositorFrame) -> usize {
-    let limit = a.len().min(b.len());
-    let mut i = 0;
-    while i < limit {
-        if !op_visual_eq(&a[i], &b[i], frame, frame) {
-            break;
-        }
-        i += 1;
-    }
-    i
-}
-
-fn layer_visual_eq(a: &Layer, b: &Layer, _fa: &CompositorFrame, _fb: &CompositorFrame) -> bool {
-    a.id == b.id
-        && a.visible == b.visible
-        && a.status == b.status
-        && a.blend == b.blend
-        && a.alpha == b.alpha
-        && a.texture == b.texture
-        && a.fill == b.fill
-        && a.transform == b.transform
-        && a.kind == b.kind
-        && a.alpha_aware == b.alpha_aware
-        && a.movie == b.movie
-}
-
-fn op_visual_eq(a: &Op, b: &Op, fa: &CompositorFrame, fb: &CompositorFrame) -> bool {
-    match (a, b) {
-        (Op::Layer(la), Op::Layer(lb)) => {
-            layer_visual_eq(la, lb, fa, fb) && !has_target_text(fa, &la.id) && !has_target_text(fb, &lb.id)
-        }
-        (Op::Group(ga), Op::Group(gb)) => ga.offscreen == gb.offscreen && layer_visual_eq(&ga.layer, &gb.layer, fa, fb),
-        _ => false,
-    }
-}
-
-fn has_target_text(frame: &CompositorFrame, id: &LayerId) -> bool {
-    if frame.text_draws.iter().any(|d| &d.target == id) {
-        return true;
-    }
-    if frame.text_layout.as_ref().and_then(|l| l.target.as_ref()) == Some(id) {
-        return true;
-    }
-    frame.text.iter().any(|t| &t.id == id)
 }
