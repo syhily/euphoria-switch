@@ -1,6 +1,72 @@
+use std::time::Duration;
+
+use yu_diag::Severity;
 use yu_render::core::Surface;
 use yu_render::wgpu::readback::ReadbackCache;
 use yu_render::wgpu::readback::trim_bounds_with;
+
+fn layer(texture: &wgpu::Texture) -> wgpu::TexelCopyTextureInfo<'_> {
+    wgpu::TexelCopyTextureInfo {
+        texture,
+        mip_level: 0,
+        origin: wgpu::Origin3d::ZERO,
+        aspect: wgpu::TextureAspect::All,
+    }
+}
+
+#[test]
+fn blocking_readback_gives_up_after_its_timeout() {
+    let Some(ctx) = crate::support::test_gpu_context() else {
+        return;
+    };
+    let side = 2048;
+    let descriptor = wgpu::TextureDescriptor {
+        label: Some("readback busy texture"),
+        size: wgpu::Extent3d {
+            width: side,
+            height: side,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    };
+    let a = ctx.device.create_texture(&descriptor);
+    let b = ctx.device.create_texture(&descriptor);
+    let extent = wgpu::Extent3d {
+        width: side,
+        height: side,
+        depth_or_array_layers: 1,
+    };
+    let mut busy = ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("readback busy"),
+    });
+    for _ in 0..16 {
+        busy.copy_texture_to_texture(layer(&a), layer(&b), extent);
+        busy.copy_texture_to_texture(layer(&b), layer(&a), extent);
+    }
+    ctx.queue.submit(Some(busy.finish()));
+    let encoder = || {
+        ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("readback probe"),
+        })
+    };
+    let mut cache = ReadbackCache::new();
+    cache.set_wait_timeout(Duration::ZERO);
+    let err = cache
+        .read_blocking(&ctx, &a, 4, 4, encoder())
+        .expect_err("a busy GPU outlives a zero timeout");
+    assert_eq!(err.severity, Severity::Recoverable);
+    assert_eq!(err.code, "platform.gpu.readback");
+    let surface = ReadbackCache::new()
+        .read_blocking(&ctx, &a, 4, 4, encoder())
+        .expect("the default timeout covers the workload");
+    assert_eq!((surface.width, surface.height, surface.rgba.len()), (4, 4, 64));
+}
 
 #[test]
 fn row_layout_pads_to_256() {

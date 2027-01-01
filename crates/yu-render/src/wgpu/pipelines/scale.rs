@@ -16,7 +16,7 @@ pub struct ResampleBindGroupRequest<'a> {
     pub dst: (u32, u32),
     pub bilinear: bool,
     pub map_mode: u32,
-    pub map_table: &'a [i32],
+    pub map: wgpu::BindingResource<'a>,
 }
 
 impl PipelineCache {
@@ -97,7 +97,7 @@ impl PipelineCache {
             dst,
             bilinear,
             map_mode,
-            map_table,
+            map,
         } = req;
         let uniform = [
             region.0 as i32,
@@ -121,21 +121,6 @@ impl PipelineCache {
                 usage: wgpu::BufferUsages::UNIFORM,
             },
         );
-        let fallback_table;
-        let table_bytes: &[u8] = if map_table.is_empty() {
-            fallback_table = [0u8; 16];
-            &fallback_table
-        } else {
-            bytemuck::cast_slice(map_table)
-        };
-        let map_buffer = wgpu::util::DeviceExt::create_buffer_init(
-            &ctx.device,
-            &wgpu::util::BufferInitDescriptor {
-                label: Some("yu-backend-wgpu resample map"),
-                contents: table_bytes,
-                usage: wgpu::BufferUsages::STORAGE,
-            },
-        );
         let layout = self.group_layout(Program::Resample, 0)?;
         let group = ctx.checked(code::BIND_GROUP, "resample bind group", || {
             ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -152,7 +137,7 @@ impl PipelineCache {
                     },
                     wgpu::BindGroupEntry {
                         binding: 2,
-                        resource: map_buffer.as_entire_binding(),
+                        resource: map,
                     },
                 ],
             })

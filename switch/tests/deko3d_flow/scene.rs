@@ -2,7 +2,9 @@ use std::ptr::NonNull;
 use std::rc::Rc;
 
 use euphoria_switch::app_flow::SplashGate;
+use euphoria_switch::deko3d::block_histogram;
 use euphoria_switch::deko3d::ffi::DkBarrier;
+use euphoria_switch::deko3d::memory_stats;
 use euphoria_switch::dk_present::CursorArgs;
 use euphoria_switch::dk_present::CursorKind;
 use euphoria_switch::scene::ScenePresenter;
@@ -325,6 +327,14 @@ fn run_title_and_choice(desktop: bool) {
             captured.lock().push(error.to_string());
         }));
     let mut engine = euphoria_switch::create_switch_engine(&game, &save, &ctx).unwrap();
+    if !desktop {
+        let renderer = engine.wgpu_renderer_mut().unwrap();
+        let texture_store = renderer.gpu_budgets().texture_store;
+        renderer.set_gpu_budgets(&yu_render::wgpu::GpuBudgets {
+            texture_store,
+            ..yu_render::wgpu::GpuBudgets::HORIZON
+        });
+    }
     let mut flow = DisplayFlow::new(1280, 720);
     let mut tick = |engine: &mut yu_engine::engine::Engine, buttons| {
         flow.apply_snapshot(
@@ -364,23 +374,61 @@ fn run_title_and_choice(desktop: bool) {
     for _ in 0..120 {
         tick(&mut engine, vec![]);
     }
-    let report = |label| {
-        let g = state().lock();
+    let report = |engine: &yu_engine::engine::Engine, label| {
+        {
+            let g = state().lock();
+            eprintln!(
+                "{label}: blocks={} bytes={} dispatches={} readbacks={}",
+                g.peak_blocks,
+                g.peak_bytes,
+                g.dispatches.len(),
+                g.readbacks
+            );
+        }
+        let mut histogram = block_histogram();
+        histogram.sort_by_key(|bucket| std::cmp::Reverse(u64::from(bucket.size) * bucket.count as u64));
         eprintln!(
-            "{label}: blocks={} bytes={} dispatches={} readbacks={}",
-            g.peak_blocks,
-            g.peak_bytes,
-            g.dispatches.len(),
-            g.readbacks
+            "{label}: top blocks {}",
+            histogram
+                .iter()
+                .take(10)
+                .map(|bucket| format!("{}x{}@{}", bucket.count, bucket.size, bucket.kind))
+                .collect::<Vec<_>>()
+                .join(" ")
         );
+        let hal = memory_stats();
+        eprintln!(
+            "{label}: hal image={}/{} buffer={}/{} code={}/{} command={}/{} mappings={} descriptors={}/{}",
+            hal.image_blocks,
+            hal.image_bytes,
+            hal.buffer_blocks,
+            hal.buffer_bytes,
+            hal.code_blocks,
+            hal.code_bytes,
+            hal.command_blocks,
+            hal.command_bytes,
+            hal.gpu_mappings,
+            hal.image_descriptors,
+            hal.sampler_descriptors
+        );
+        if let Some(renderer) = engine.wgpu_renderer() {
+            let memory = renderer.gpu_memory();
+            let budgets = renderer.gpu_budgets();
+            eprintln!(
+                "{label}: memory={:?} budgets={:?} cpu={:?}",
+                memory,
+                budgets,
+                renderer.cpu_memory()
+            );
+        }
     };
-    report("title");
+    report(&engine, "title");
     tick(&mut engine, vec![(6, true)]);
     tick(&mut engine, vec![(6, false)]);
     for _ in 0..60 {
         tick(&mut engine, vec![]);
     }
-    report("settings");
+    report(&engine, "settings");
     assert_eq!(
         engine.ui_screen_state().and_then(|s| s.overlay()),
         Some(ScreenKind::Config)
@@ -416,7 +464,7 @@ fn run_title_and_choice(desktop: bool) {
         }
         max_burst = max_burst.max(message_draws - before);
     }
-    report("dialogue");
+    report(&engine, "dialogue");
     let check_window = |engine: &yu_engine::engine::Engine, phase: &str| {
         let renderer = engine.wgpu_renderer().unwrap();
         for key in [b"cgsys/main/tip_meswindow".as_slice(), b"cgsys/main/tip_meswindow_back"] {

@@ -124,7 +124,7 @@ pub(crate) const MAX_SURFACE_BYTES: usize = 32 * 1024 * 1024;
 #[cfg(not(target_os = "horizon"))]
 pub(crate) const MAX_SURFACE_BYTES: usize = 128 * 1024 * 1024;
 #[cfg(target_os = "horizon")]
-const MAX_SURFACE_TOTAL_BYTES: usize = 192 * 1024 * 1024;
+const MAX_SURFACE_TOTAL_BYTES: usize = crate::wgpu::GpuBudgets::HORIZON.sink_surfaces;
 #[cfg(not(target_os = "horizon"))]
 const MAX_SURFACE_TOTAL_BYTES: usize = 2 * 1024 * 1024 * 1024;
 

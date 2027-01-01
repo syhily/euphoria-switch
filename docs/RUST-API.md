@@ -408,7 +408,22 @@ version 1):
   sizes the new budgets allow), `composer` and `uniform_buffers` count the exact composer's scratch, prefix and
   uniform storage and the cached bind groups' uniform buffers, and `gpu_memory_cap()` is the budget sum plus
   the fixed per-surface and vertex allowances; the swapchain images are the only GPU holder outside
-  `gpu_memory()`. The Switch self-check prints the table
+  `gpu_memory()` (on the Switch HAL they are an image MemBlock and therefore inside `memory_stats()`). The
+  sink's resample tables (16 bytes per destination pixel of a `SIZE`/`SCALE`, 14.75 MiB at 1280×720) are cached
+  by geometry — destination size, source rectangle, linear and hundredths flags — in `SinkShared` (at most two
+  entries, evicted while their bytes exceed the sink input budget), so repeated scales of one geometry build and
+  upload the table once; `SinkMemory::maps` and `SurfaceSinkStats::resample_map_bytes` /
+  `resample_map_builds` / `resample_map_reuses` account for them, and `SurfaceSinkStats::cpu_fallbacks` counts
+  the commands the sink handed back to the CPU kernel.
+  `GpuBudgets::HORIZON` is the Horizon budget table, applied in `WgpuRenderer::new_with_context_and_tuning`
+  on Horizon (the texture store cap stays whatever the host's `RenderTuning` asked for) and referenced by the
+  `cfg(target_os = "horizon")` constants: targets 64 MiB, renderer surfaces 64 MiB, sink surfaces 96 MiB,
+  sink inputs 32 MiB, text layers 32 MiB, glyph atlas 32 MiB, idle textures 8 MiB (the texture store line, 64 MiB,
+  documents the Switch engine's setting). Each line is 1.4–3.5× the peak the real game reaches through the
+  Switch mock on the host — settings page: sink 68.5 MiB, renderer surfaces 21.1, targets 18.1, text 5 MiB — and
+  `title_settings_through_switch_hal` runs the whole title → settings → 1500-dialogue → choice flow under
+  this table on the mock with no `gpu.surface.budget` refusal. The numbers are provisional until the console's
+  `memblock probe` curve confirms them. The Switch self-check prints the table
   (see [BUILD.md](BUILD.md#gpu-rendering-and-presentation)). `WgpuRenderer::cpu_memory()` sums the renderer's
   CPU holders (decoded texture cache, prefetch queue, composed text, text bases, glyph sheet blocks, host font
   bytes), `texture_holders(id)` lists every registry that still holds a texture (`surfaces.*`, `targets`,
@@ -417,7 +432,16 @@ version 1):
   audit.
   The sink vertex buffer shrinks back to 64 KiB after 16 submits without a write.
   `ReadbackCache` buffers only grow (256 KiB granularity) so alternating read sizes do not rebuild them, and
-  the sink keeps `produced` textures only for the tick that made them.
+  the sink keeps `produced` textures only for the tick that made them. Every blocking read (`read_now`, the
+  CGINFO block read, the public `ReadbackCache::read_blocking`) records the `SubmissionIndex` its copy was
+  submitted under and waits for that submission with `PollType::Wait { submission_index, timeout }`
+  (`set_wait_timeout`, 5 s by default) instead of `wait_indefinitely()`: a GPU that has not completed the copy
+  in time answers a recoverable `platform.gpu.readback` diag, which flows through the failed-readback path
+  above, and a device that rejects the submission answers a fatal one. wgpu 31 reports only
+  `PollError::Timeout` and `WrongSubmissionIndex` from `Device::poll`; a HAL-level device error panics inside
+  wgpu, so device-loss recovery is host-level — the renderer is dropped (its pending pool entries are released
+  with it) and rebuilt on a new device, which
+  `a_destroyed_device_turns_the_next_frame_into_a_diag_and_a_new_device_recovers` exercises.
   `yu-render/tests/wgpu/surface_sink.rs` pins GPU/CPU pixel and `alpha_aware`
   parity for every executed op, zero-upload adoption, the phase accounting, the budget watermark and the
   input upload budget.
@@ -517,6 +541,17 @@ version 1):
   command memory) with byte totals, the image and sampler descriptor slots in use, and the block and byte
   peaks; every block the HAL creates or destroys passes through this
   accounting and the `deko3d_flow::memory` test reconciles it with the mock's own `live_blocks`.
+  `gpu_mappings` / `peak_gpu_mappings` count the live blocks that requested GPU access (one GPU address-space
+  mapping per MemBlock; every block the HAL creates is GPU-mapped), and `block_histogram()` returns the live
+  blocks per (kind, size) — buffers carry their use (`buffer.pool`, `readback`, `staging`, `vertex`,
+  `uniform`, `storage`, `other`) — which is how the mock attributes the HAL total: at the settings-page peak the
+  158 MiB of blocks are 127 MiB of images (18 full-screen layers, ten 2 MiB dialogue slabs, ninety 256 KiB
+  slabs for the ~1100 small settings textures), 20 MiB of buffers, 0.5 MiB of code and 4.75 MiB of command
+  memory, against 124.5 MiB the renderer accounts for itself; the difference is slab rounding, the swapchain
+  block, descriptor and open-plan blocks and the wgpu staging buffers of `write_texture`. The buffer pool keeps
+  idle slabs up to 32 MiB for reuse (eight 4 MiB readback slabs), but a dedicated slab — one chunk, and at
+  least half the idle budget — is destroyed as soon as its chunk returns, because keeping it idle would crowd
+  out the small-slab reuse the budget exists for.
   `scene::memblock_probe` (the `memblock probe` self-check step, deko3d contexts only) creates 456×256
   textures in batches of 32 up to 256 (or the count in `sdmc:/switch/euphoria/gpu-probe`), reports how
   many image blocks each batch needed (the sharing ratio on the console), and requires every block back after

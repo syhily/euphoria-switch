@@ -1463,6 +1463,55 @@ fn cgend_retires_the_layer_textures_and_leaves_no_holder() {
     assert!(after.values().all(|holders| !holders.is_empty()));
 }
 
+#[test]
+fn a_destroyed_device_turns_the_next_frame_into_a_diag_and_a_new_device_recovers() {
+    if !crate::support::gpu_adapter_available() {
+        return;
+    }
+    let fresh = || yu_render::wgpu::GpuContext::new(&yu_render::wgpu::DeviceOptions::default()).ok();
+    let build = |ctx: yu_render::wgpu::GpuContext| {
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+            TextureStore::new(Box::new(MemSource::new()), Vec::new()),
+            ctx,
+        )
+        .unwrap();
+        let (gpu, assets, _keep) = scene();
+        renderer.install_surface_sink(&gpu).unwrap();
+        gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
+        paint(&gpu);
+        gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
+        renderer.textures_mut().set_resident_assets(assets);
+        (renderer, gpu, _keep)
+    };
+    let Some(ctx) = fresh() else {
+        return;
+    };
+    let (mut renderer, gpu, _keep) = build(ctx.clone());
+    renderer.render_frame(&gpu.borrow().frame()).unwrap();
+    let registry = renderer.texture_registry();
+    assert!(
+        registry
+            .values()
+            .any(|holders| holders.contains(&"sink.surfaces.checked_out")),
+        "{registry:?}"
+    );
+
+    ctx.device.destroy();
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 2 });
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 2 });
+    let failed = renderer.render_frame(&gpu.borrow().frame());
+    assert!(failed.is_err(), "a destroyed device must not render");
+    drop(renderer);
+    drop(ctx);
+
+    let Some(ctx) = fresh() else {
+        return;
+    };
+    let (mut renderer, gpu, _keep) = build(ctx);
+    let recovered = renderer.render_frame(&gpu.borrow().frame());
+    assert!(recovered.is_ok(), "a new device renders again: {:?}", recovered.err());
+}
+
 fn gfx_text(state: &Rc<std::cell::RefCell<GfxState>>, x: i64) {
     state.borrow_mut().on_event(&call(
         1,
@@ -2034,4 +2083,92 @@ fn sink_input_uploads_live_for_one_tick_and_hot_sources_stay_cached() {
     let gpu_pixels = gpu.borrow().layer_surface(&path).unwrap().to_texture().rgba;
     assert_eq!(cpu_pixels, gpu_pixels, "the merged destination matches the cpu twin");
     assert_eq!(stats(&renderer).readback_failures, 0);
+}
+
+#[test]
+fn repeated_scales_reuse_the_resample_map() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    let (gpu, assets, _keep) = scene();
+    renderer.install_surface_sink(&gpu).unwrap();
+    renderer.textures_mut().set_resident_assets(assets);
+    let command = |frame: u64, name: &str, args: Vec<(&str, Value)>| {
+        gpu.borrow_mut().on_event(&VmEvent::DomainCall {
+            frame,
+            domain: Domain::Graphics,
+            name: name.into(),
+            args: args
+                .into_iter()
+                .map(|(key, value)| {
+                    ArgValue::new(
+                        table()
+                            .params(name)
+                            .unwrap()
+                            .iter()
+                            .position(|p| p.name == key)
+                            .unwrap() as u8,
+                        value,
+                    )
+                })
+                .collect(),
+            script: None,
+            pc: None,
+        });
+    };
+    let size = |frame: u64, layer: &str, sx: i64, sy: i64| {
+        gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame });
+        command(
+            frame,
+            "CGACT",
+            vec![
+                ("ID", Value::Str(layer.as_bytes().to_vec())),
+                ("SIZE", Value::Int(1)),
+                ("SX", Value::Int(sx)),
+                ("SY", Value::Int(sy)),
+            ],
+        );
+        gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame });
+        let path = normalize(layer.as_bytes(), None, false).path;
+        let held = gpu.borrow().surface_version(&path).unwrap();
+        assert_eq!(held.read_pixels().unwrap().width as i64, sx);
+        renderer.surface_sink_stats().unwrap()
+    };
+    let first = size(1, "T", 64, 64);
+    assert_eq!(
+        (first.resample_map_builds, first.resample_map_reuses),
+        (1, 0),
+        "{first:?}"
+    );
+    assert_eq!(first.resample_map_bytes, 64 * 64 * 16);
+    let again = size(2, "U", 64, 64);
+    assert_eq!(
+        (again.resample_map_builds, again.resample_map_reuses),
+        (1, 1),
+        "{again:?}"
+    );
+    assert_eq!(
+        again.resample_map_bytes,
+        64 * 64 * 16,
+        "the same geometry uploads nothing"
+    );
+    let other = size(3, "T", 32, 32);
+    assert_eq!(
+        (other.resample_map_builds, other.resample_map_bytes),
+        (2, 64 * 64 * 16 + 32 * 32 * 16)
+    );
+    let third = size(4, "U", 16, 16);
+    assert_eq!(third.resample_map_builds, 3);
+    assert_eq!(
+        third.resample_map_bytes,
+        32 * 32 * 16 + 16 * 16 * 16,
+        "only the two most recent geometries stay resident: {third:?}"
+    );
+    let budgets = renderer.gpu_budgets();
+    renderer.set_gpu_budgets(&yu_render::wgpu::GpuBudgets {
+        sink_inputs: 8 * 1024,
+        ..budgets
+    });
+    let cleared = renderer.surface_sink_stats().unwrap();
+    assert_eq!(cleared.resample_map_bytes, 0, "a smaller input budget drops the maps");
 }

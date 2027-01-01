@@ -54,7 +54,7 @@ impl WgpuRenderer {
         } else {
             None
         };
-        Ok(Self {
+        let renderer = Self {
             textures,
             gpu: resources::GpuResources {
                 ctx,
@@ -90,7 +90,20 @@ impl WgpuRenderer {
             surface_state: None,
             surface_budget: None,
             last_surface: None,
-        })
+        };
+        #[cfg(target_os = "horizon")]
+        let renderer = Self::with_horizon_budgets(renderer);
+        Ok(renderer)
+    }
+
+    #[cfg(target_os = "horizon")]
+    fn with_horizon_budgets(mut renderer: Self) -> Self {
+        let texture_store = renderer.textures.budget_bytes();
+        renderer.set_gpu_budgets(&crate::wgpu::GpuBudgets {
+            texture_store,
+            ..crate::wgpu::GpuBudgets::HORIZON
+        });
+        renderer
     }
 
     pub fn text_composer(&mut self) -> crate::driver::TextComposerRef<'_> {

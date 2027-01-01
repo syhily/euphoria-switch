@@ -646,9 +646,21 @@ SurfaceStore is the only pixel source of truth.
   2 MiB) in 2 MiB blocks; the real-game mock dialogue peak dropped from 335 to 293 blocks. `GpuBudgets`
   (`WgpuRenderer::gpu_budgets` / `set_gpu_budgets`) makes the eight caps a runtime table, `SurfaceStats::
   cpu_pixels_bytes` counts the CPU pixel memory actually held, and the HAL accounts command memory blocks and
-  descriptor slots beside the image, buffer and code blocks. The `memblock probe` self-check step creates
-  dialogue-sized textures in batches on the console to measure the block curve the Horizon budgets are
-  derived from. Deferring non-text chains was measured and rejected: across the title, settings and 1500
+  descriptor slots beside the image, buffer and code blocks, and `block_histogram()` attributes the live
+  blocks per kind, size and buffer use. `GpuBudgets::HORIZON` (targets 64 MiB, renderer surfaces 64, sink
+  surfaces 96, sink inputs 32, text layers 32, glyph atlas 32, idle textures 8) is derived from the real game
+  through the Switch mock on the host — each line is 1.4–3.5× the measured peak (settings page: sink 68.5 MiB,
+  renderer surfaces 21.1, targets 18.1) and the whole title → settings → dialogue flow runs under it without a
+  `gpu.surface.budget` refusal — and stays provisional until the console's `memblock probe` curve confirms it.
+  The same attribution found the largest unaccounted holder: the sink's resample table (16 bytes per destination
+  pixel, 14.75 MiB at 1280×720) was rebuilt and uploaded on every `SIZE`/`SCALE` and each one owned a 16 MiB
+  buffer-pool slab; the table is now cached by geometry (two entries, under the sink input budget) and a
+  dedicated pool slab (one chunk, at least half the idle budget) is destroyed as soon as its chunk returns, which
+  took the settings-page HAL peak from 258 MiB to 158 MiB. Computing the table in the resample shader (the
+  nearest and linear mappings are fixed-point functions of the destination pixel and the source rectangle) is
+  the follow-up that removes the remaining 16–32 MiB and the per-miss upload. The `memblock probe` self-check
+  step creates dialogue-sized textures in batches on the console to measure the block curve. Deferring
+  non-text chains was measured and rejected: across the title, settings and 1500
   dialogue ticks of the real game no layer receives two non-text commands in one tick except one settings
   tick with five `SIZE` commands (`switch/tests/deko3d_flow/chain_burst.rs`). Retiring superseded versions at
   publish time and a mid-tick submit over a live-texture count were measured and rejected as well: the ~1100

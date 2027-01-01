@@ -5,6 +5,7 @@ mod trim;
 
 use std::sync::Arc;
 use std::sync::mpsc;
+use std::time::Duration;
 
 pub use texture::dump_texture;
 pub use texture::read_region_now_cached;
@@ -20,11 +21,15 @@ use crate::wgpu::device::code;
 
 const READBACK_BUFFER_GRAIN: u64 = 256 * 1024;
 
+pub(crate) const READBACK_WAIT_TIMEOUT: Duration = Duration::from_secs(5);
+
 pub struct ReadbackCache {
     buffer: Option<wgpu::Buffer>,
     size: u64,
     layout: Option<(u32, u32, u64)>,
     receiver: Option<mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>>,
+    submission: Option<wgpu::SubmissionIndex>,
+    wait_timeout: Duration,
     last: Option<Arc<Surface>>,
 }
 
@@ -35,8 +40,14 @@ impl ReadbackCache {
             size: 0,
             layout: None,
             receiver: None,
+            submission: None,
+            wait_timeout: READBACK_WAIT_TIMEOUT,
             last: None,
         }
+    }
+
+    pub fn set_wait_timeout(&mut self, timeout: Duration) {
+        self.wait_timeout = timeout;
     }
 
     pub fn row_layout(width: u32, height: u32) -> Result<(u64, u64), Diag> {
@@ -100,7 +111,8 @@ impl ReadbackCache {
             self.try_collect(ctx)?;
         }
         if self.receiver.is_some() {
-            ctx.queue
+            self.submission = ctx
+                .queue
                 .submit(prefix.into_iter().chain(std::iter::once(encoder.finish())));
             return Ok(self.fallback(width, height));
         }
@@ -110,7 +122,8 @@ impl ReadbackCache {
             Self::record_copy(&mut encoder, texture, buffer, width, height, padded_row)?;
         }
         self.layout = Some((width, height, padded_row));
-        ctx.queue
+        self.submission = ctx
+            .queue
             .submit(prefix.into_iter().chain(std::iter::once(encoder.finish())));
         if let Some(buffer) = self.buffer.as_ref() {
             let slice = buffer.slice(..size);
@@ -136,6 +149,17 @@ impl ReadbackCache {
             .map(Arc::unwrap_or_clone)
     }
 
+    pub fn read_blocking(
+        &mut self,
+        ctx: &GpuContext,
+        texture: &wgpu::Texture,
+        width: u32,
+        height: u32,
+        encoder: wgpu::CommandEncoder,
+    ) -> Result<Surface, Diag> {
+        self.read_now(ctx, texture, width, height, encoder)
+    }
+
     pub(crate) fn read_now_shared(
         &mut self,
         ctx: &GpuContext,
@@ -157,7 +181,8 @@ impl ReadbackCache {
         let buffer = self.ensure_buffer(ctx, size)?;
         Self::record_copy(&mut encoder, texture, buffer, width, height, padded_row)?;
         self.layout = Some((width, height, padded_row));
-        ctx.queue
+        self.submission = ctx
+            .queue
             .submit(prefix.into_iter().chain(std::iter::once(encoder.finish())));
         self.collect_blocking(ctx)?.ok_or_else(|| {
             Diag::fatal(code::READBACK, Boundary::Platform).with_detail("exact readback missing the buffer layout")
@@ -196,7 +221,7 @@ impl ReadbackCache {
             padded_row,
         )?;
         self.layout = Some((width, height, padded_row));
-        ctx.queue.submit(Some(encoder.finish()));
+        self.submission = ctx.queue.submit(Some(encoder.finish()));
         self.collect_blocking(ctx)?.ok_or_else(|| {
             Diag::fatal(code::READBACK, Boundary::Platform).with_detail("region readback missing the buffer layout")
         })

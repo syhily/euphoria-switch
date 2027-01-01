@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use std::sync::mpsc;
+use std::time::Duration;
 
 use yu_diag::Boundary;
 use yu_diag::Diag;
@@ -166,12 +167,31 @@ impl ReadbackCache {
     }
 
     fn poll_wait(&self, ctx: &GpuContext) -> Result<(), Diag> {
+        Self::wait_for(ctx, self.submission.clone(), self.wait_timeout)
+    }
+
+    pub(crate) fn wait_for(
+        ctx: &GpuContext,
+        submission: Option<wgpu::SubmissionIndex>,
+        timeout: Duration,
+    ) -> Result<(), Diag> {
+        let Some(submission) = submission else {
+            return Err(
+                Diag::fatal(code::READBACK, Boundary::Platform).with_detail("the GPU rejected the readback submission")
+            );
+        };
         ctx.device
-            .poll(wgpu::PollType::wait_indefinitely())
+            .poll(wgpu::PollType::Wait {
+                submission_index: Some(submission.clone()),
+                timeout: Some(timeout),
+            })
             .map(|_| ())
-            .map_err(|err| {
-                Diag::fatal(code::READBACK, Boundary::Platform)
-                    .with_detail(format!("waiting for GPU readback failed: {err}"))
+            .map_err(|err| match err {
+                wgpu::PollError::Timeout => Diag::recoverable(code::READBACK, Boundary::Platform).with_detail(format!(
+                    "GPU readback submission {submission:?} did not complete within {timeout:?}"
+                )),
+                other => Diag::fatal(code::READBACK, Boundary::Platform)
+                    .with_detail(format!("waiting for GPU readback failed: {other}")),
             })
     }
 }

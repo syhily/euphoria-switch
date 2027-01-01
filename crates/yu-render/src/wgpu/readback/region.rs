@@ -6,6 +6,7 @@ use yu_diag::Diag;
 use crate::core::Surface;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
+use crate::wgpu::readback::READBACK_WAIT_TIMEOUT;
 use crate::wgpu::readback::ReadbackCache;
 use crate::wgpu::readback::map::CopyRegionRect;
 
@@ -47,17 +48,14 @@ impl ReadbackCache {
             },
             padded_row,
         )?;
-        ctx.queue.submit(std::iter::once(encoder.finish()));
+        let submission = ctx.queue.submit(std::iter::once(encoder.finish()));
         {
             let slice = buffer.slice(..);
             let (sender, receiver) = mpsc::channel();
             slice.map_async(wgpu::MapMode::Read, move |result| {
                 let _ = sender.send(result);
             });
-            ctx.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|err| {
-                Diag::fatal(code::READBACK, Boundary::Platform)
-                    .with_detail(format!("waiting for region readback failed: {err}"))
-            })?;
+            Self::wait_for(ctx, submission, READBACK_WAIT_TIMEOUT)?;
             receiver
                 .recv()
                 .map_err(|_| {

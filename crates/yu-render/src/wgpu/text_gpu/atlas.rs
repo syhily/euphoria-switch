@@ -86,7 +86,7 @@ impl GlyphKeyCache {
 
 pub(crate) const ATLAS_PAGE: u32 = 1024;
 #[cfg(target_os = "horizon")]
-pub(crate) const ATLAS_BUDGET_BYTES: usize = 64 * 1024 * 1024;
+pub(crate) const ATLAS_BUDGET_BYTES: usize = crate::wgpu::GpuBudgets::HORIZON.glyph_atlas;
 #[cfg(not(target_os = "horizon"))]
 pub(crate) const ATLAS_BUDGET_BYTES: usize = 32 * 1024 * 1024;
 const ATLAS_IDLE_FRAMES: u64 = 120;

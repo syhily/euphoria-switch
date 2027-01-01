@@ -157,6 +157,24 @@ pub struct GpuBudgets {
 }
 
 impl GpuBudgets {
+    pub const HORIZON: GpuBudgets = GpuBudgets {
+        targets: 64 * 1024 * 1024,
+
+        renderer_surfaces: 64 * 1024 * 1024,
+
+        sink_surfaces: 96 * 1024 * 1024,
+
+        texture_store: 64 * 1024 * 1024,
+
+        sink_inputs: 32 * 1024 * 1024,
+
+        text_layers: 32 * 1024 * 1024,
+
+        glyph_atlas: 32 * 1024 * 1024,
+
+        idle_textures: 8 * 1024 * 1024,
+    };
+
     pub fn total(&self) -> usize {
         self.targets
             + self.renderer_surfaces
@@ -308,7 +326,7 @@ impl WgpuRenderer {
         let surfaces = self.gpu.surfaces.resident_bytes();
         let textures = self.gpu.gpu_textures.live_bytes();
         let sink = sink.map_or(0, |memory| {
-            memory.surfaces + memory.textures + memory.readback + memory.vertices
+            memory.surfaces + memory.textures + memory.readback + memory.vertices + memory.maps
         });
         let readback =
             (self.readback.capacity() + self.snapshot_readback.capacity() + self.scale_readback.capacity()) as usize;

@@ -30,7 +30,7 @@ pub type GpuTexture = TexRef;
 const MOVIE_SLOTS: usize = 4;
 const FROZEN_CACHE_CAP: usize = 192;
 #[cfg(target_os = "horizon")]
-pub(crate) const IDLE_TEXTURE_POOL_MAX_BYTES: usize = 8 * 1024 * 1024;
+pub(crate) const IDLE_TEXTURE_POOL_MAX_BYTES: usize = crate::wgpu::GpuBudgets::HORIZON.idle_textures;
 #[cfg(not(target_os = "horizon"))]
 pub(crate) const IDLE_TEXTURE_POOL_MAX_BYTES: usize = 64 * 1024 * 1024;
 #[cfg(target_os = "horizon")]
@@ -65,7 +65,7 @@ const MAX_TARGET_BYTES: usize = 32 * 1024 * 1024;
 #[cfg(not(target_os = "horizon"))]
 const MAX_TARGET_BYTES: usize = 128 * 1024 * 1024;
 #[cfg(target_os = "horizon")]
-const MAX_TOTAL_TARGET_BYTES: usize = 192 * 1024 * 1024;
+const MAX_TOTAL_TARGET_BYTES: usize = crate::wgpu::GpuBudgets::HORIZON.targets;
 #[cfg(not(target_os = "horizon"))]
 const MAX_TOTAL_TARGET_BYTES: usize = 2 * 1024 * 1024 * 1024;
 
