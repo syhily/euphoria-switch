@@ -25,7 +25,7 @@ impl Vm {
         let order = if order.is_empty() { vec![1, 2, 3, 4] } else { order };
         let mut exts: Vec<&'static str> = Vec::new();
         for code in order {
-            let Some(ext) = yu_format::image::ext::extension(code) else {
+            let Some(ext) = yu_format::image::extension(code) else {
                 continue;
             };
 

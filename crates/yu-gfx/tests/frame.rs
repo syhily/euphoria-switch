@@ -24,7 +24,7 @@ fn image_format_tables_match_shared_extension_table() {
     for code in 1..=5u8 {
         assert_eq!(
             ImageFormat::from_code(code).extension(),
-            yu_format::image::ext::extension(code)
+            yu_format::image::extension(code)
         );
     }
 }

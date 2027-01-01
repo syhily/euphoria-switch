@@ -2,7 +2,6 @@ use yu_diag::Boundary;
 use yu_diag::Diag;
 
 use crate::code;
-use crate::script::scenario::UnitKind;
 use crate::text::TunnelTable;
 use crate::translation::CallArg;
 use crate::translation::LiteralSegment;
@@ -356,4 +355,10 @@ impl Yusub {
 
         Ok(Self { table, tunnel })
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum UnitKind {
+    Macro,
+    Text,
 }

@@ -140,9 +140,9 @@ fn audio_elementary_stream_concatenates_only_the_first_audio_stream() {
 fn mp3_fixture_reports_layer_iii_and_yields_an_elementary_stream() {
     let bytes = fixture();
     assert_eq!(probe_codec(&bytes[..5]), MovieCodec::Mpeg1);
-    assert_eq!(audio_stream_layer(&bytes), Some(MPEG_AUDIO_LAYER_III));
+    assert_eq!(audio_stream_layer(bytes), Some(MPEG_AUDIO_LAYER_III));
 
-    let packets: Vec<(u8, &[u8])> = pes_packets(&bytes).collect();
+    let packets: Vec<(u8, &[u8])> = pes_packets(bytes).collect();
     assert!(
         packets.iter().any(|(id, _)| *id == 0xe0),
         "fixture carries a video stream"
@@ -152,7 +152,7 @@ fn mp3_fixture_reports_layer_iii_and_yields_an_elementary_stream() {
         "fixture carries an audio stream"
     );
 
-    let stream = audio_elementary_stream(&bytes).expect("audio elementary stream");
+    let stream = audio_elementary_stream(bytes).expect("audio elementary stream");
     assert!(stream.len() > 1024, "audio payload too small: {}", stream.len());
     assert_eq!(stream[..2], [0xff, 0xfb], "MP3 frame sync + MPEG-1 Layer III header");
 }

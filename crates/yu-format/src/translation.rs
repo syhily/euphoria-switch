@@ -3,7 +3,7 @@ pub mod yusub;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
-use crate::script::scenario::UnitKind;
+pub use yusub::UnitKind;
 
 #[must_use]
 pub fn normalize_scenario_path(path: &str) -> String {

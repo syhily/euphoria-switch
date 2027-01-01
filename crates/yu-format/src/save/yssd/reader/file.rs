@@ -8,7 +8,7 @@ use crate::container::u16_at;
 use crate::container::u32_at;
 use crate::save::yssd::MAGIC;
 use crate::save::yssd::VERSION;
-use crate::save::yssd::codec::limit;
+use crate::save::yssd::limit;
 use crate::save::yssd::reader::YssdEntry;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

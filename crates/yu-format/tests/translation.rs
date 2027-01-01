@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
-use yu_format::script::scenario::UnitKind;
 use yu_format::translation::ScenarioUnit;
 use yu_format::translation::TranslationTable;
+use yu_format::translation::UnitKind;
 use yu_format::translation::normalize_scenario_path;
 
 #[test]

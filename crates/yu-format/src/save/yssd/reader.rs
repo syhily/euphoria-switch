@@ -5,7 +5,7 @@ use std::io::Read;
 pub use file::YssdSave;
 use yu_diag::Diag;
 
-use crate::save::yssd::codec::codec_diag;
+use crate::save::yssd::codec_diag;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YssdEntry {

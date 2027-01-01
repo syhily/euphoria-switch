@@ -59,7 +59,7 @@ impl Vm {
             if code == 0 {
                 break;
             }
-            let Some(ext) = yu_format::image::ext::extension(code) else {
+            let Some(ext) = yu_format::image::extension(code) else {
                 continue;
             };
             let mut path = key.to_vec();

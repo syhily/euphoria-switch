@@ -1,4 +1,4 @@
-use yu_format::image::ext::extension;
+use yu_format::image::extension;
 
 #[test]
 fn extension_codes_match_474_image_formats() {

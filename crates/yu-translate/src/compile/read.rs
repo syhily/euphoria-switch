@@ -1,6 +1,6 @@
 use yu_diag::Diag;
 use yu_format::json::Value;
-use yu_format::script::scenario::UnitKind;
+use yu_format::translation::UnitKind;
 
 use crate::compile::Pending;
 use crate::compile::PendingTarget;
