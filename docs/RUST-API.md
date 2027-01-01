@@ -199,7 +199,14 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   (bytes of shared storage replaced by a publish) and `flushes` (sink flushes that reported a submit), and a
   snapshot for `resident_layers`, `installed_bytes` and `pinned_bytes` (logical canvas bytes) and
   `cpu_pixels_bytes` (the CPU pixel memory actually held: ready storages plus memoized GPU readbacks and
-  pixel blocks of the layer versions and the `frozen_pixels` entries). `kind_calls`, `kind_gpu` and `kind_us`
+  pixel blocks of the layer versions and the `frozen_pixels` entries). `gpu_snapshot_bytes` and
+  `gpu_snapshot_versions` are the GPU ledger of frozen snapshots: every slot version and `frozen_pixels`
+  entry whose readback closure still owns a sink texture counts its canvas bytes once (`GfxState::
+  gpu_snapshot_ledger()` returns the same pair). `GfxState::set_gpu_snapshot_budget(bytes)` bounds it (64 MiB
+  on hosts, 16 MiB on Horizon by default); at every FrameEnd the coldest gpu-backed snapshots are read back
+  to CPU pixels and their closures released, at most eight per tick, so a hidden page's copies leave the GPU
+  without a gfx rebuild while a snapshot that is still read keeps its GPU copy (`FrozenSurface::
+  release_gpu()` drops it explicitly). `kind_calls`, `kind_gpu` and `kind_us`
   (indexed by `SurfaceCommandKind::index()`) count every published version per kind, the commands the sink
   took and the time spent inside `SurfaceSink::execute`, so `kind_calls` sums to `versions_created` and
   `kind_us` sums to `apply_us`; `kernel_ns` and `kind_kernel_ns` time the CPU kernels (`update_surface`,
@@ -436,7 +443,9 @@ version 1):
   deko3d aborts the process on an nvmap failure, so these budgets limit the memory held by command-heavy
   scenes. `WgpuRenderer::gpu_memory()` sums the live GPU
   bytes the renderer owns (targets, surfaces, texture cache, sink surfaces/uploads/readback, glyph atlas and
-  text layers, vertex buffers, frame-time text uploads), `gpu_budgets()` returns the eight caps as a
+  text layers, vertex buffers, frame-time text uploads; the sink part covers its surfaces, input textures,
+  readback and vertex buffers, exact composer scratch, its own target set, the produced textures awaiting
+  handover and the upload/fill inputs), `gpu_budgets()` returns the eight caps as a
   `GpuBudgets` (targets, renderer surfaces, sink surfaces, texture store, sink inputs, text layers, glyph
   atlas, idle texture pool; `set_gpu_budgets(&GpuBudgets)` applies all of them at once, evicting sink uploads
   and text caches down to the new caps and releasing the readback and vertex buffers so they rebuild at the
@@ -478,7 +487,12 @@ version 1):
   `memblock probe` curve confirms them. The Switch self-check prints the table
   (see [BUILD.md](BUILD.md#gpu-rendering-and-presentation)). `WgpuRenderer::cpu_memory()` sums the renderer's
   CPU holders (decoded texture cache, prefetch queue, composed text, text bases, glyph sheet blocks, host font
-  bytes), `texture_holders(id)` lists every registry that still holds a texture (`surfaces.*`, `targets`,
+  bytes); the prefetch queue charges every decode still running on a worker a reservation (a running average of
+  finished decode sizes, 1 MiB at first) against `prefetch_mb`, so dispatch, insert and eviction all compare
+  pooled plus reserved against the budget and a budget that cannot hold one reservation dispatches nothing.
+  `cache_counts()` also reports `hal_textures`, the live texture count from the device's internal counters, which
+  the macOS soak judges against the renderer ledgers. `texture_holders(id)` lists every registry that still
+  holds a texture (`surfaces.*`, `targets`,
   `textures.*`, `text_uploads`, `text_gpu.*`, `pipelines.*`, `exact_compose.bind_groups`, `sink.*`), and
   `texture_registry()` does so for every live id, which is the "why is this still alive" diagnostic behind the
   audit.

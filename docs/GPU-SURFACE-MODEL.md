@@ -723,6 +723,18 @@ SurfaceStore is the only pixel source of truth.
   at 14 MiB after the tick), not superseded copies, so neither lever would release them; they are bounded by
   the surface budget and share HAL blocks.
 
+A COPY hands one `FrozenSurface` to both `frozen_pixels` and the destination slot, and its readback closure
+owns the `Rc<TexRef>`, so neither `evict_installed` (which exempted snapshots) nor the pool could reclaim it;
+on the real game the settings page kept about a thousand textures per open/close until a gfx rebuild. Snapshot
+pixels cannot be rebuilt from the command log, so the ledger `SurfaceStats::gpu_snapshot_bytes` /
+`gpu_snapshot_versions` (slot versions ∪ `frozen_pixels`, deduplicated by storage identity) is bounded by
+`GfxState::set_gpu_snapshot_budget`: at every FrameEnd the coldest gpu-backed snapshots are read back to CPU
+pixels and their closures released (`FrozenSurface::release_gpu`), eight per tick at most, so the steady state
+keeps only hot snapshots on the GPU and cold ones on the CPU like any other asset. Reading a snapshot's pixels
+alone keeps its GPU copy so the presenter still adopts text versions. The surface pool derives its cap from
+the same runtime budget: `LayerSurfaces::acquire` checks the resident total (live, pending and pooled) and
+trims the pool to fit, and `recycle` only pools a texture the budget still holds. The macOS soak samples the
+live HAL texture count beside the ledgers and fails when textures beyond them grow during a run.
 **Handle types (decision).** `SurfaceVersion` keeps no explicit GPU handle type: a GPU-backed version holds
 its texture through the readback closure inside `Deferred::Lazy`, the cache identity stays the storage address
 plus its `WeakStorageHandle`, and the audit (`WgpuRenderer::pinned_groups`) — not a generation counter or a
