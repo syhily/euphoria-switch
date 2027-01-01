@@ -210,6 +210,7 @@ These modules are imported by the runner suites and are not standalone command-l
 | `vm_task_loop_evidence.py` | Trace/flat-TSV formatting and summary helpers shared by the VM boot/timeline task-loop oracles. |
 | `review_resize2.py`, `review_size.py` | Ad-hoc Unicorn probe scripts for `RESIZE`/`ID2` (`set99`/`REMALLOC` flag) and bilinear scaling edge cases; execute probes at module level and print results (no files written). |
 | `strict_review.py` | Static corpus bytecode scanner: writes `target_sites.tsv`, `system_lets.tsv`, `target_commands.tsv`, `font_commands.tsv`, `sd_calls.tsv`, and `strict-review-summary.json` into `results_dir()` (`reverse/.work/results/`) when run. |
+| `run_w0_copy_sites.py` | Corpus survey of every `CGACT[COPY2=1 ID=":/W0/"]` site: walks back to the tick start (previous frame command or label), expands the called subroutines through `ysl.ybn`, and writes `w0_copy_sites.tsv` / `w0_copy_sites.json` into `reverse/evidence/`. |
 | `eval_tags.json`, `eval_tags_game.json` | Evaluator tag tables for SDK and game builds. |
 
 ### Notes on evidence coverage

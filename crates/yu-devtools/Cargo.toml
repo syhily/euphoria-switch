@@ -11,6 +11,7 @@ log.workspace = true
 wgpu = { workspace = true, features = ["metal", "vulkan", "dx12", "gles"] }
 yu-engine = { path = "../yu-engine" }
 yu-format = { path = "../yu-format" }
+yu-gfx = { path = "../yu-gfx" }
 yu-host = { path = "../yu-host" }
 yu-render = { path = "../yu-render", features = ["backend-wgpu"] }
 yu-vfs = { path = "../yu-vfs" }

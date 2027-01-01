@@ -23,7 +23,9 @@ tools/run-tests.sh           # [default|gpu|aot]
 - `bash tools/rust-lints.sh all` runs `fmt` (root plus `macos/`, `windows/`, `linux/`, `switch/`,
   `tools/bindings/`), `style` (`tools/euphoria_rust_style_check.py`), root clippy
   (`--workspace --all-targets --locked -- -D warnings`), `yu-shader` with `codegen` (the only configuration
-  that compiles its two bins), the `backend-wgpu` off/on feature combinations of `yu-render`, and host desktop
+  that compiles its two bins), the `backend-wgpu` off/on feature combinations of `yu-render` (the off case
+  runs `--lib`: its dev-dependencies enable the feature for test targets, so `--all-targets` would never see
+  the feature-less build), and host desktop
   clippy (`macos/` on macOS, `linux/` on Linux,
   `windows/` with the `freetype` link override on Windows). Other modes: `fmt`, `style`, `clippy-root`,
   `clippy-local`, `clippy-macos`, `clippy-macos-cross` (Linux→macOS cross via zig), `clippy-windows`,
@@ -89,7 +91,8 @@ change, `python3 tools/euphoria_rust_style_check.py --check` on staged `.rs` fil
    `python3 tools/euphoria_rust_style_check.py --fix-header-order`, then `bash tools/rust-lints.sh fmt`.
 4. `super` hygiene: no `super::` paths anywhere — `tests/` child modules included; write `crate::...` to the
    defining module instead (`pub(super)` and Objective-C `super(...)` calls are exempt).
-5. Layering imports: no `use yu_vm::X` / `use yu_engine::X` where `X` is a re-export. The re-export list is
+5. Layering imports: no `use yu_vm::X` / `use yu_engine::X` and no fully-qualified `yu_vm::X` / `yu_engine::X`
+   path where `X` is a re-export. The re-export list is
    derived on every run from the `pub use yu_<other>::...` items under `crates/yu-vm/src` and
    `crates/yu-engine/src` (today `HostClock`, `HostLocalTime`, `SCRIPT_KEY`); the message names the defining
    path to import instead. Files inside the re-exporting crate's own directory are exempt.
@@ -155,7 +158,7 @@ Normal and target dependencies between workspace `yu-*` crates are acyclic (dev-
 | 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bin `yu-aot`) |
 | 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu` (also via feature `wgpu-backend`), `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`), `yu-test-support` (`yu-diag`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `test-support`, `yu-vfs`; dev-dependency-only test fixtures and reference compositor, owns `aot-fixture` bin) |
 | 6 | `yu-host` (`yu-engine`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu` via feature `wgpu-backend`, `yu-sound`, `yu-vfs`; platform-neutral helpers) |
-| 7 | `yu-devtools` (`yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`; `yu-unpack` in `yu_devtools::unpack`) |
+| 7 | `yu-devtools` (`yu-engine`, `yu-format`, `yu-gfx`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`; `yu-unpack` in `yu_devtools::unpack`) |
 
 The Linux package `euphoria-linux` lives in its own single-member workspace in `linux/` (like `macos/` and
 `windows/`). It depends on `yu-engine`, `yu-host`, `yu-render` (`backend-wgpu`), `yu-sound`, `yu-format`,

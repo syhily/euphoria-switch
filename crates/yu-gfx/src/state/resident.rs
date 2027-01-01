@@ -12,6 +12,7 @@ use crate::state::GfxState;
 use crate::state::cg::SurfaceEdit;
 use crate::surface::SurfaceAuthority;
 use crate::surface::SurfaceCommand;
+use crate::surface::SurfaceCommandKind;
 use crate::surface::SurfaceEntry;
 use crate::surface::SurfaceKey;
 use crate::surface::SurfaceSink;
@@ -31,6 +32,10 @@ impl GfxState {
             .map(|version| version.surface.cpu_pixels_bytes())
             .sum::<usize>();
         stats
+    }
+
+    pub(crate) fn note_kernel(&mut self, kind: SurfaceCommandKind, started: std::time::Instant) {
+        self.surfaces.borrow_mut().note_kernel(kind, started.elapsed());
     }
 
     pub(crate) fn record_copy_source(&mut self, source: &LayerId, missing: bool, group: bool) {

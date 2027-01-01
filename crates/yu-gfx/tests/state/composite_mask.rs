@@ -127,7 +127,7 @@ fn composite_masked_transition_matches_compositor_evidence() {
         );
         let surface = state
             .freeze_composite(&group, CopyRegion::Full)
-            .unwrap_or_else(|| panic!("{tag}: composition"));
+            .unwrap_or_else(|refusal| panic!("{tag}: composition refused: {refusal:?}"));
         let mut got = Vec::new();
         for x in 0..4 {
             let px = surface.pixel(x, 0).expect("pixel");

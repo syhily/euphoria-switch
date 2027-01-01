@@ -81,6 +81,98 @@ impl SurfaceCommandKind {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(usize)]
+pub enum SurfaceOpClass {
+    PageClear,
+
+    Load,
+
+    Meido,
+
+    Text,
+
+    Glyph,
+
+    Mask,
+
+    Merge,
+
+    Scale,
+
+    ScaleHundredths,
+
+    Size4,
+
+    Rotation,
+
+    Resize,
+
+    Transform,
+
+    Filter,
+
+    Repaint,
+
+    Copy,
+
+    Transition,
+
+    CatchUp,
+}
+
+impl SurfaceOpClass {
+    pub const ALL: [Self; 18] = [
+        Self::PageClear,
+        Self::Load,
+        Self::Meido,
+        Self::Text,
+        Self::Glyph,
+        Self::Mask,
+        Self::Merge,
+        Self::Scale,
+        Self::ScaleHundredths,
+        Self::Size4,
+        Self::Rotation,
+        Self::Resize,
+        Self::Transform,
+        Self::Filter,
+        Self::Repaint,
+        Self::Copy,
+        Self::Transition,
+        Self::CatchUp,
+    ];
+
+    pub const COUNT: usize = Self::ALL.len();
+
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::PageClear => "page_clear",
+            Self::Load => "load",
+            Self::Meido => "meido",
+            Self::Text => "text",
+            Self::Glyph => "glyph",
+            Self::Mask => "mask",
+            Self::Merge => "merge",
+            Self::Scale => "scale",
+            Self::ScaleHundredths => "scale_hundredths",
+            Self::Size4 => "size4",
+            Self::Rotation => "rotation",
+            Self::Resize => "resize",
+            Self::Transform => "transform",
+            Self::Filter => "filter",
+            Self::Repaint => "repaint",
+            Self::Copy => "copy",
+            Self::Transition => "transition",
+            Self::CatchUp => "catch_up",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SurfaceOp {
     PageClear,
@@ -171,6 +263,29 @@ pub enum SurfaceOp {
 }
 
 impl SurfaceOp {
+    pub const fn probe_class(&self) -> SurfaceOpClass {
+        match self {
+            Self::PageClear => SurfaceOpClass::PageClear,
+            Self::Load => SurfaceOpClass::Load,
+            Self::Meido(_) => SurfaceOpClass::Meido,
+            Self::Text(_) => SurfaceOpClass::Text,
+            Self::Glyph => SurfaceOpClass::Glyph,
+            Self::Mask => SurfaceOpClass::Mask,
+            Self::Merge(_) => SurfaceOpClass::Merge,
+            Self::Scale { .. } => SurfaceOpClass::Scale,
+            Self::ScaleHundredths { .. } => SurfaceOpClass::ScaleHundredths,
+            Self::Size4 { .. } => SurfaceOpClass::Size4,
+            Self::Rotation { .. } => SurfaceOpClass::Rotation,
+            Self::Resize { .. } => SurfaceOpClass::Resize,
+            Self::Transform(_) => SurfaceOpClass::Transform,
+            Self::Filter { .. } => SurfaceOpClass::Filter,
+            Self::Repaint { .. } => SurfaceOpClass::Repaint,
+            Self::Copy { .. } => SurfaceOpClass::Copy,
+            Self::Transition { .. } => SurfaceOpClass::Transition,
+            Self::CatchUp => SurfaceOpClass::CatchUp,
+        }
+    }
+
     pub fn kind(&self) -> SurfaceCommandKind {
         match self {
             Self::PageClear => SurfaceCommandKind::Blank,

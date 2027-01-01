@@ -12,7 +12,6 @@ use crate::core::texture::TextureStore;
 use crate::core::texture::code;
 #[cfg(feature = "backend-wgpu")]
 use crate::core::texture::live_asset_keys;
-#[cfg(feature = "backend-wgpu")]
 use crate::core::texture::unimplemented;
 
 impl TextureStore {
@@ -61,7 +60,6 @@ impl TextureStore {
         Err(diag)
     }
 
-    #[cfg(feature = "backend-wgpu")]
     pub fn resident(&self, key: &[u8]) -> bool {
         self.cache.get(key).is_some_and(|entry| entry.cached.result.is_ok())
     }

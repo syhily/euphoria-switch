@@ -107,7 +107,7 @@ fn main() {
 
     let project = Project::discover(Path::new(&root), None).expect("project");
     let source = project.open_source().expect("source");
-    let key = yu_engine::SCRIPT_KEY;
+    let key = yu_format::key::SCRIPT_KEY;
 
     let ysc = yscm::CommandTable::parse(&read(source.as_ref(), "ysbin/ysc.ybn"), b"ysc").expect("ysc");
     let ysl = yslb::YslLabels::parse(&read(source.as_ref(), "ysbin/ysl.ybn"), b"ysl").expect("ysl");

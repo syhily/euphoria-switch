@@ -65,7 +65,7 @@ impl SurfaceSession {
             sink.published(&command);
         }
         if self.commands.len() >= MAX_COMMANDS {
-            self.commands.remove(0);
+            self.commands.drain(..MAX_COMMANDS / 2);
         }
         self.commands.push(command);
         self.recorded = self.recorded.wrapping_add(1);

@@ -86,7 +86,12 @@ fn surface_model_self_check_runs_through_wgpu() {
         .next()
         .and_then(|total| total.parse().ok())
         .expect("the gpu total parses");
-    let cap: usize = cap.trim().parse().expect("the budget sum parses");
+    let cap: usize = cap
+        .split(' ')
+        .next()
+        .unwrap_or_default()
+        .parse()
+        .expect("the budget sum parses");
     assert!(total <= cap, "gpu memory {total} exceeds the budget sum {cap}");
     assert!(
         total > 24 * 1280 * 720 * 4,

@@ -6,7 +6,9 @@ use yu_format::script::yscm::Arg;
 use yu_format::script::yscm::Command;
 use yu_format::script::yscm::CommandTable;
 use yu_gfx::CopySource;
+use yu_gfx::FreezeRefusal;
 use yu_gfx::SurfaceCommandKind;
+use yu_gfx::SurfaceOpClass;
 use yu_gfx::TextureRef;
 use yu_gfx::TextureSampler;
 use yu_gfx::Viewport;
@@ -168,6 +170,9 @@ struct Sample {
     kind_gpu: [u64; SurfaceCommandKind::COUNT],
     kind_us: [u64; SurfaceCommandKind::COUNT],
     copy_sources: [u64; CopySource::COUNT],
+    kind_kernel_ns: [u64; SurfaceCommandKind::COUNT],
+    op_calls: [u64; SurfaceOpClass::COUNT],
+    freeze_refusals: [u64; FreezeRefusal::COUNT],
 }
 
 struct Scene {
@@ -363,6 +368,9 @@ impl Scene {
             kind_gpu: store.kind_gpu,
             kind_us: store.kind_us,
             copy_sources: store.copy_sources,
+            kind_kernel_ns: store.kind_kernel_ns,
+            op_calls: store.op_calls,
+            freeze_refusals: store.freeze_refusals,
         }
     }
 
@@ -408,14 +416,41 @@ fn kinds_summary(first: &Sample, last: &Sample) -> String {
             out.push(' ');
         }
         out.push_str(&format!(
-            "{}={}/{}gpu/{}us",
+            "{}={}/{}gpu/{}us/{}kus",
             kind.name(),
             calls,
             last.kind_gpu[index].saturating_sub(first.kind_gpu[index]),
-            last.kind_us[index].saturating_sub(first.kind_us[index])
+            last.kind_us[index].saturating_sub(first.kind_us[index]),
+            (last.kind_kernel_ns[index].saturating_sub(first.kind_kernel_ns[index])) / 1000
         ));
     }
     out
+}
+
+fn ops_summary(first: &Sample, last: &Sample) -> String {
+    SurfaceOpClass::ALL
+        .iter()
+        .filter_map(|class| {
+            let delta = last.op_calls[class.index()].saturating_sub(first.op_calls[class.index()]);
+            (delta > 0).then(|| format!("{}={}", class.name(), delta))
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn refusals_summary(first: &Sample, last: &Sample) -> String {
+    let out: Vec<String> = FreezeRefusal::ALL
+        .iter()
+        .filter_map(|refusal| {
+            let delta = last.freeze_refusals[refusal.index()].saturating_sub(first.freeze_refusals[refusal.index()]);
+            (delta > 0).then(|| format!("{}={}", refusal.name(), delta))
+        })
+        .collect();
+    if out.is_empty() {
+        "none".to_owned()
+    } else {
+        out.join(" ")
+    }
 }
 
 fn copy_sources_summary(first: &Sample, last: &Sample) -> String {
@@ -440,7 +475,7 @@ fn summary(samples: &[Sample]) -> String {
     let (tick_p50, tick_p95, tick_p99) = percentiles(&tick_us);
     let (apply_p50, apply_p95, _) = percentiles(&apply_us);
     format!(
-        "ticks={} tick_us p50/p95/p99={tick_p50}/{tick_p95}/{tick_p99} command_apply_us p50/p95={apply_p50}/{apply_p95} versions={} cow_bytes={} flushes={} encoder_submits={} readpoint_submits={} sink_executed={} upload_bytes={} readback_bytes={} readback_us={} retired_after_fence={} resident_bytes={} input_bytes={} gpu_total={} draw_calls={} skipped={} kinds: {} copy_sources: {}",
+        "ticks={} tick_us p50/p95/p99={tick_p50}/{tick_p95}/{tick_p99} command_apply_us p50/p95={apply_p50}/{apply_p95} versions={} cow_bytes={} flushes={} encoder_submits={} readpoint_submits={} sink_executed={} upload_bytes={} readback_bytes={} readback_us={} retired_after_fence={} resident_bytes={} input_bytes={} gpu_total={} draw_calls={} skipped={} kinds: {} ops: {} copy_sources: {} refusals: {}",
         samples.len(),
         last.versions.saturating_sub(first.versions),
         last.cow_bytes.saturating_sub(first.cow_bytes),
@@ -458,7 +493,9 @@ fn summary(samples: &[Sample]) -> String {
         last.draw_calls.saturating_sub(first.draw_calls),
         samples.iter().map(|sample| sample.skipped).sum::<usize>(),
         kinds_summary(&first, &last),
+        ops_summary(&first, &last),
         copy_sources_summary(&first, &last),
+        refusals_summary(&first, &last),
     )
 }
 

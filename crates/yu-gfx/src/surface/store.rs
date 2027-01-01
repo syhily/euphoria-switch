@@ -9,6 +9,7 @@ use crate::surface::FrozenSurface;
 use crate::surface::command::SurfaceCommand;
 use crate::surface::command::SurfaceCommandKind;
 use crate::surface::command::SurfaceOp;
+use crate::surface::command::SurfaceOpClass;
 use crate::surface::session::SurfaceInput;
 use crate::surface::session::SurfaceOutcome;
 use crate::surface::session::SurfaceSession;
@@ -92,6 +93,82 @@ pub struct SurfaceEntry {
     pub version: Option<Rc<SurfaceVersion>>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(usize)]
+pub enum FreezeRefusal {
+    NodeMissing,
+
+    HiddenWindow,
+
+    RegionOutOfBounds,
+
+    OverlayNotReady,
+
+    CompositeRejected,
+
+    TransitionUnsupported,
+
+    NestedNonGroup,
+
+    ChildNotExecutable,
+
+    ChildOffsetOverflow,
+
+    MainGroupNested,
+
+    GroupPendingText,
+
+    GroupCanvasEmpty,
+
+    ChildTextUnpaintable,
+
+    ChildNoPixels,
+}
+
+impl FreezeRefusal {
+    pub const ALL: [Self; 14] = [
+        Self::NodeMissing,
+        Self::HiddenWindow,
+        Self::RegionOutOfBounds,
+        Self::OverlayNotReady,
+        Self::CompositeRejected,
+        Self::TransitionUnsupported,
+        Self::NestedNonGroup,
+        Self::ChildNotExecutable,
+        Self::ChildOffsetOverflow,
+        Self::MainGroupNested,
+        Self::GroupPendingText,
+        Self::GroupCanvasEmpty,
+        Self::ChildTextUnpaintable,
+        Self::ChildNoPixels,
+    ];
+
+    pub const COUNT: usize = Self::ALL.len();
+
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::NodeMissing => "node_missing",
+            Self::HiddenWindow => "hidden_window",
+            Self::RegionOutOfBounds => "region_out_of_bounds",
+            Self::OverlayNotReady => "overlay_not_ready",
+            Self::CompositeRejected => "composite_rejected",
+            Self::TransitionUnsupported => "transition_unsupported",
+            Self::NestedNonGroup => "nested_non_group",
+            Self::ChildNotExecutable => "child_not_executable",
+            Self::ChildOffsetOverflow => "child_offset_overflow",
+            Self::MainGroupNested => "main_group_nested",
+            Self::GroupPendingText => "group_pending_text",
+            Self::GroupCanvasEmpty => "group_canvas_empty",
+            Self::ChildTextUnpaintable => "child_text_unpaintable",
+            Self::ChildNoPixels => "child_no_pixels",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SurfaceStats {
     pub commands: u64,
@@ -121,6 +198,14 @@ pub struct SurfaceStats {
     pub kind_us: [u64; SurfaceCommandKind::COUNT],
 
     pub copy_sources: [u64; CopySource::COUNT],
+
+    pub kernel_ns: u64,
+
+    pub kind_kernel_ns: [u64; SurfaceCommandKind::COUNT],
+
+    pub op_calls: [u64; SurfaceOpClass::COUNT],
+
+    pub freeze_refusals: [u64; FreezeRefusal::COUNT],
 }
 
 #[derive(Default)]
@@ -137,6 +222,19 @@ pub struct SurfaceStore {
     kind_gpu: [u64; SurfaceCommandKind::COUNT],
     kind_us: [u64; SurfaceCommandKind::COUNT],
     copy_sources: [u64; CopySource::COUNT],
+    kernel_ns: u64,
+    kind_kernel_ns: [u64; SurfaceCommandKind::COUNT],
+    op_calls: [u64; SurfaceOpClass::COUNT],
+    freeze_refusals: [u64; FreezeRefusal::COUNT],
+    installed_total: usize,
+}
+
+fn installed_bytes_of(version: &SurfaceVersion) -> usize {
+    if version.snapshot.is_none() {
+        version.pixel_bytes()
+    } else {
+        0
+    }
 }
 
 impl SurfaceStore {
@@ -216,12 +314,15 @@ impl SurfaceStore {
         let slot = self.slots.entry(layer.clone()).or_insert_with(SurfaceSlot::empty);
         if let Some(previous) = &slot.current {
             self.cow_bytes = self.cow_bytes.saturating_add(previous.shared_pixel_bytes() as u64);
+            self.installed_total = self.installed_total.saturating_sub(installed_bytes_of(previous));
         }
         self.next_version = self.next_version.wrapping_add(1);
         self.versions_created = self.versions_created.saturating_add(1);
         self.next_stamp = self.next_stamp.wrapping_add(1);
         let kind = op.kind().index();
         self.kind_calls[kind] = self.kind_calls[kind].saturating_add(1);
+        let class = op.probe_class().index();
+        self.op_calls[class] = self.op_calls[class].saturating_add(1);
         let id = result;
         let key = SurfaceKey {
             layer: layer.clone(),
@@ -237,6 +338,7 @@ impl SurfaceStore {
             content,
         ));
         slot.current = Some(Rc::clone(&version));
+        self.installed_total = self.installed_total.saturating_add(installed_bytes_of(&version));
         slot.authority = SurfaceAuthority::Resident;
         slot.stamp = self.next_stamp;
         self.session.record(SurfaceCommand {
@@ -263,6 +365,18 @@ impl SurfaceStore {
         outcome
     }
 
+    pub fn note_kernel(&mut self, kind: SurfaceCommandKind, elapsed: std::time::Duration) {
+        let ns = u64::try_from(elapsed.as_nanos()).unwrap_or(u64::MAX);
+        self.kernel_ns = self.kernel_ns.saturating_add(ns);
+        let index = kind.index();
+        self.kind_kernel_ns[index] = self.kind_kernel_ns[index].saturating_add(ns);
+    }
+
+    pub fn note_freeze_refusal(&mut self, refusal: FreezeRefusal) {
+        let index = refusal.index();
+        self.freeze_refusals[index] = self.freeze_refusals[index].saturating_add(1);
+    }
+
     pub fn note_copy_source(&mut self, source: CopySource) {
         let index = source.index();
         self.copy_sources[index] = self.copy_sources[index].saturating_add(1);
@@ -280,12 +394,19 @@ impl SurfaceStore {
     }
 
     pub fn drop_slot(&mut self, layer: &LayerId) {
-        self.slots.remove(layer);
+        if let Some(slot) = self.slots.remove(layer)
+            && let Some(version) = &slot.current
+        {
+            self.installed_total = self.installed_total.saturating_sub(installed_bytes_of(version));
+        }
     }
 
     pub fn reset(&mut self, layer: &LayerId) {
         let slot = self.slots.entry(layer.clone()).or_insert_with(SurfaceSlot::empty);
         slot.epoch = slot.epoch.wrapping_add(1);
+        if let Some(version) = &slot.current {
+            self.installed_total = self.installed_total.saturating_sub(installed_bytes_of(version));
+        }
         slot.current = None;
         slot.authority = SurfaceAuthority::Legacy;
     }
@@ -310,6 +431,7 @@ impl SurfaceStore {
                 continue;
             };
             if version.snapshot.is_some() && !keep(layer, version) {
+                self.installed_total = self.installed_total.saturating_sub(installed_bytes_of(version));
                 slot.current = None;
                 slot.authority = SurfaceAuthority::Legacy;
                 self.retired = self.retired.saturating_add(1);
@@ -350,6 +472,10 @@ impl SurfaceStore {
             kind_gpu: self.kind_gpu,
             kind_us: self.kind_us,
             copy_sources: self.copy_sources,
+            kernel_ns: self.kernel_ns,
+            kind_kernel_ns: self.kind_kernel_ns,
+            op_calls: self.op_calls,
+            freeze_refusals: self.freeze_refusals,
             ..SurfaceStats::default()
         };
         for slot in self.slots.values() {
@@ -361,27 +487,16 @@ impl SurfaceStore {
             }
             stats.resident_layers += 1;
             stats.cpu_pixels_bytes += version.content.cpu_pixels_bytes();
-            let bytes = version.pixel_bytes();
             if version.snapshot.is_some() {
-                stats.pinned_bytes += bytes;
-            } else {
-                stats.installed_bytes += bytes;
+                stats.pinned_bytes += version.pixel_bytes();
             }
         }
+        stats.installed_bytes = self.installed_total;
         stats
     }
 
-    fn installed_bytes(&self) -> usize {
-        self.slots
-            .values()
-            .filter_map(|slot| slot.current.as_ref())
-            .filter(|version| version.snapshot.is_none())
-            .map(|version| version.pixel_bytes())
-            .sum()
-    }
-
     fn evict_installed(&mut self, keep: &LayerId) {
-        while self.installed_bytes() > MAX_INSTALLED_BYTES {
+        while self.installed_total > MAX_INSTALLED_BYTES {
             let victim = self
                 .slots
                 .iter()
@@ -396,6 +511,9 @@ impl SurfaceStore {
             let Some(slot) = self.slots.get_mut(&victim) else {
                 break;
             };
+            if let Some(version) = &slot.current {
+                self.installed_total = self.installed_total.saturating_sub(installed_bytes_of(version));
+            }
             slot.current = None;
             slot.authority = SurfaceAuthority::Legacy;
         }

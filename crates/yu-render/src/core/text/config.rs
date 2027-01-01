@@ -24,11 +24,8 @@ impl TextComposer {
             catalog_faces: None,
             tunnel: None,
             cache_bytes: 0,
-            #[cfg(feature = "backend-wgpu")]
             base_cache: BTreeMap::new(),
-            #[cfg(feature = "backend-wgpu")]
             base_cache_bytes: 0,
-            #[cfg(feature = "backend-wgpu")]
             base_cache_enabled: true,
             tuning,
             cache_clock: 0,
@@ -63,11 +60,8 @@ impl TextComposer {
             catalog_faces: None,
             tunnel: None,
             cache_bytes: 0,
-            #[cfg(feature = "backend-wgpu")]
             base_cache: BTreeMap::new(),
-            #[cfg(feature = "backend-wgpu")]
             base_cache_bytes: 0,
-            #[cfg(feature = "backend-wgpu")]
             base_cache_enabled: true,
             tuning,
             cache_clock: 0,

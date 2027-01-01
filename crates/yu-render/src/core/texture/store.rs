@@ -12,7 +12,6 @@ use crate::core::texture::Prefetched;
 use crate::core::texture::Texture;
 use crate::core::tuning::RenderTuning;
 
-#[cfg(feature = "backend-wgpu")]
 pub struct TextureStore {
     pub(super) source: std::sync::Arc<dyn DataSource>,
     pub(super) probe_order: Vec<ImageFormat>,
@@ -82,7 +81,6 @@ impl TextureStore {
             clock: 0,
             failed_entries: 0,
             frame_load_attempts: FxHashSet::default(),
-            #[cfg(feature = "backend-wgpu")]
             fresh: FxHashSet::default(),
             evicted_keys: Vec::new(),
             budget_warned: false,

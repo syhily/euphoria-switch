@@ -165,25 +165,29 @@ impl GfxState {
                 }
                 return false;
             }
-            let frozen = self.freeze_composite(source, CopyRegion::Full);
-            if frozen.is_none()
-                && let CopyRequest::Kind(_) = request
-            {
-                self.defer_copy(kind, source, dest, CopyOffsetPair { x, y, x2, y2 });
-                self.copy_deferred_attributes(kind, source, dest);
-                self.push_diag(
-                    "CGACT",
-                    error::recoverable(
-                        error::code::COPY_SOURCE_GONE,
-                        format!(
-                            "copy source `{}` has a child without pixels yet; the copy waits for the next tick",
-                            source.display()
-                        ),
-                    ),
-                );
-                return false;
+            match self.freeze_composite(source, CopyRegion::Full) {
+                Ok(frozen) => Some(frozen),
+                Err(refusal) => {
+                    self.surfaces.borrow_mut().note_freeze_refusal(refusal);
+                    if let CopyRequest::Kind(_) = request {
+                        self.defer_copy(kind, source, dest, CopyOffsetPair { x, y, x2, y2 });
+                        self.copy_deferred_attributes(kind, source, dest);
+                        self.push_diag(
+                            "CGACT",
+                            error::recoverable(
+                                error::code::COPY_SOURCE_GONE,
+                                format!(
+                                    "copy source `{}` was not frozen: {}; the copy waits for the next tick",
+                                    source.display(),
+                                    refusal.name()
+                                ),
+                            ),
+                        );
+                        return false;
+                    }
+                    None
+                }
             }
-            frozen
         } else {
             let sheet = if region.is_glyph_cell()
                 && !self.nodes.get(dest).is_some_and(|n| n.layer.is_group())
@@ -279,7 +283,10 @@ impl GfxState {
         let surface = if let SurfaceOutcome::Gpu(gpu) = self.execute_surface(&command, &inputs) {
             (*gpu.surface).clone()
         } else {
-            surface.copy_region(region, display)
+            let started = std::time::Instant::now();
+            let cropped = surface.copy_region(region, display);
+            self.note_kernel(command.op.kind(), started);
+            cropped
         };
         if self.drain_readback_failure("CGACT") {
             return false;

@@ -33,6 +33,8 @@ SKIP_EVIDENCE = {
     "strict-review-summary.json",
     "target_commands.tsv",
     "target_sites.tsv",
+    "w0_copy_sites.tsv",
+    "w0_copy_sites.json",
     "sd_calls.tsv",
     "system_lets.tsv",
     "font_commands.tsv",

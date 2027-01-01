@@ -38,4 +38,49 @@ fn main() {
         bytes
     );
     println!("translation_counts={:?}", engine.translation_counts());
+    let Some(gfx) = engine.gfx_state() else {
+        return;
+    };
+    let stats = gfx.surface_stats();
+    let kinds = yu_gfx::SurfaceCommandKind::ALL
+        .iter()
+        .filter_map(|kind| {
+            let index = kind.index();
+            (stats.kind_calls[index] > 0).then(|| {
+                format!(
+                    "{}={}/{}gpu/{}us/{}kus",
+                    kind.name(),
+                    stats.kind_calls[index],
+                    stats.kind_gpu[index],
+                    stats.kind_us[index],
+                    stats.kind_kernel_ns[index] / 1000
+                )
+            })
+        })
+        .collect::<Vec<_>>();
+    let ops = yu_gfx::SurfaceOpClass::ALL
+        .iter()
+        .filter(|class| stats.op_calls[class.index()] > 0)
+        .map(|class| format!("{}={}", class.name(), stats.op_calls[class.index()]))
+        .collect::<Vec<_>>();
+    let sources = yu_gfx::CopySource::ALL
+        .iter()
+        .map(|source| format!("{}={}", source.name(), stats.copy_sources[source.index()]))
+        .collect::<Vec<_>>();
+    let refusals = yu_gfx::FreezeRefusal::ALL
+        .iter()
+        .filter(|refusal| stats.freeze_refusals[refusal.index()] > 0)
+        .map(|refusal| format!("{}={}", refusal.name(), stats.freeze_refusals[refusal.index()]))
+        .collect::<Vec<_>>();
+    println!("surface_kinds={}", kinds.join(" "));
+    println!("surface_ops={}", ops.join(" "));
+    println!(
+        "copy_sources={} freeze_refusals={}",
+        sources.join(" "),
+        if refusals.is_empty() {
+            "none".to_owned()
+        } else {
+            refusals.join(" ")
+        }
+    );
 }

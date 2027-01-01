@@ -1972,6 +1972,7 @@ dependencies = [
  "wgpu",
  "yu-engine",
  "yu-format",
+ "yu-gfx",
  "yu-host",
  "yu-model",
  "yu-render",

@@ -120,7 +120,13 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   (group and `:/W0/` sources of `COPY`/`COPY2`; `:/W0/` with or without the trailing slash is the main
   set) retries pending ops, materializes each child that still has pending text through one read
   (`materialize_leaf`), skips children without a texture, and composites the rest, so a screen or group copy
-  freezes into an independent version at command time; an empty screen freezes to its clear colour. A screen
+  freezes into an independent version at command time; an empty screen freezes to its clear colour. Every refusal
+  is a `FreezeRefusal` (`NodeMissing`, `HiddenWindow`, `RegionOutOfBounds`, `OverlayNotReady`,
+  `CompositeRejected`, `TransitionUnsupported`, `NestedNonGroup`, `ChildNotExecutable`, `ChildOffsetOverflow`,
+  `MainGroupNested`, `GroupPendingText`, `GroupCanvasEmpty`, `ChildTextUnpaintable`, `ChildNoPixels`; `ALL`,
+  `COUNT`, `index()`, `name()`), counted in `SurfaceStats::freeze_refusals` and named in the deferred copy's
+  diagnostic ("copy source `X` was not frozen: child_text_unpaintable; the copy waits for the next
+  tick"). A screen
   copy freezes what the frame presents: a subtitle overlay is composited over the tree, and a movie overlay
   takes the place of the tree (black clear, the movie frame, then the subtitle); only a hidden main window
   still defers the copy. A copy
@@ -175,7 +181,13 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   pixel blocks of the layer versions and the `frozen_pixels` entries). `kind_calls`, `kind_gpu` and `kind_us`
   (indexed by `SurfaceCommandKind::index()`) count every published version per kind, the commands the sink
   took and the time spent inside `SurfaceSink::execute`, so `kind_calls` sums to `versions_created` and
-  `kind_us` sums to `apply_us`; `copy_sources` (indexed by `CopySource::index()`) counts every issued
+  `kind_us` sums to `apply_us`; `kernel_ns` and `kind_kernel_ns` time the CPU kernels (`update_surface`,
+  `COPY` and `TRANSITION`) that run when the sink answers `Cpu`, so a kind with `kind_gpu == 0` shows its real
+  cost there while `kind_us` stays at the sink's share; `op_calls` (indexed by `SurfaceOpClass::index()`, one
+  class per `SurfaceOp` variant) splits the coarse kinds, so `Text`, `Glyph` and `Repaint` are told apart
+  under `Paint`.
+  `freeze_refusals` (indexed by `FreezeRefusal::index()`) counts every refused `freeze_composite`.
+  `copy_sources` (indexed by `CopySource::index()`) counts every issued
   `COPY`/`COPY2`/`TEXCOPY` command by source kind (`Root` is the main set, `Group` another group, `Layer` a
   source still on its base texture, `Snapshot` a source whose texture is a published snapshot, `Missing` an
   absent source), and a deferred copy that retries is counted once. `yu-gfx/tests/state/surface_store.rs` and

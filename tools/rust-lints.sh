@@ -21,9 +21,8 @@ clippy_root() {
 }
 
 clippy_yu_render_matrix() {
-  for feat in "" "backend-wgpu"; do
-    cargo clippy -p yu-render --all-targets --locked --no-default-features --features "$feat" -- -D warnings
-  done
+  cargo clippy -p yu-render --locked --no-default-features --lib -- -D warnings
+  cargo clippy -p yu-render --all-targets --locked --no-default-features --features backend-wgpu -- -D warnings
 }
 
 clippy_macos() {

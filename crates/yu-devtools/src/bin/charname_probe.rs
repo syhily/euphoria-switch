@@ -45,7 +45,7 @@ fn main() {
     let project = Project::discover(Path::new(&root), None).expect("project");
     let source = project.open_source().expect("source");
 
-    let key = yu_engine::SCRIPT_KEY;
+    let key = yu_format::key::SCRIPT_KEY;
     let list_bytes = read_optional(source.as_ref(), "ysbin/yst_list.ybn")
         .expect("reading yst_list")
         .expect("missing yst_list.ybn");

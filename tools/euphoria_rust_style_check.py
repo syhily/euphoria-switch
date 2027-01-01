@@ -432,8 +432,12 @@ def collect_reexports(root: Path) -> dict[str, dict[str, str]]:
 
 def check_reexport_imports(parsed: ParsedSource, rel: str, reexports: dict[str, dict[str, str]]) -> list[str]:
     problems: list[str] = []
+    tokens = parsed.tokens
+    in_use = [False] * len(tokens)
     for use_idx, end_idx in find_use_statements(parsed):
-        for segs, _ in use_tree_leaves(parsed.tokens, use_idx, end_idx, parsed.pairs):
+        for i in range(use_idx, end_idx + 1):
+            in_use[i] = True
+        for segs, _ in use_tree_leaves(tokens, use_idx, end_idx, parsed.pairs):
             if len(segs) < 2:
                 continue
             crate = segs[0]
@@ -442,10 +446,25 @@ def check_reexport_imports(parsed: ParsedSource, rel: str, reexports: dict[str, 
             origin = reexports[crate].get(segs[1])
             if origin is None:
                 continue
-            line_no = parsed.line_of(parsed.tokens[use_idx].start) + 1
+            line_no = parsed.line_of(tokens[use_idx].start) + 1
             problems.append(
                 f"{line_no}: `{crate}::{segs[1]}` is a re-export of `{origin}`; import `{origin}` instead"
             )
+    for i, tok in enumerate(tokens):
+        if tok.kind != "ident" or tok.text not in reexports or in_use[i]:
+            continue
+        if i + 2 >= len(tokens) or tokens[i + 1].text != "::" or tokens[i + 2].kind != "ident":
+            continue
+        crate = tok.text
+        if rel.startswith(f"crates/{crate.replace('_', '-')}/"):
+            continue
+        origin = reexports[crate].get(tokens[i + 2].text)
+        if origin is None:
+            continue
+        line_no = parsed.line_of(tok.start) + 1
+        problems.append(
+            f"{line_no}: `{crate}::{tokens[i + 2].text}` is a re-export of `{origin}`; use `{origin}` instead"
+        )
     return problems
 
 

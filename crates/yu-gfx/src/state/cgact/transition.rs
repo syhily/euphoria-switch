@@ -66,6 +66,7 @@ impl GfxState {
         let Some(base_surface) = self.layer_surface(dst) else {
             return false;
         };
+        let started = std::time::Instant::now();
         let from_tex = from_surface.to_texture();
         let to_tex = to_surface.to_texture();
         let display = base_surface.size();
@@ -113,6 +114,7 @@ impl GfxState {
             ))
             .with_display(display)
         };
+        self.note_kernel(crate::surface::SurfaceCommandKind::Transition, started);
         if self.drain_readback_failure("CGACT") {
             return false;
         }

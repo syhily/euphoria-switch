@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
 use yu_font::DrawMode;
+#[cfg(feature = "backend-wgpu")]
 use yu_font::Gradation;
+#[cfg(feature = "backend-wgpu")]
 use yu_font::Rgb;
 use yu_font::StylePolicy;
 use yu_gfx::TextDraw;
@@ -168,6 +170,7 @@ impl TextComposer {
         Ok((out, missing))
     }
 
+    #[cfg(feature = "backend-wgpu")]
     pub(crate) fn collect_layout_glyphs_skipping_missing(
         &mut self,
         layout: &yu_gfx::TextLayoutFrame,

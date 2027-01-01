@@ -9,6 +9,7 @@ use crate::layer::TextureRef;
 use crate::op::CopyRegion;
 use crate::state::GfxState;
 use crate::state::query::viewport_to_size;
+use crate::surface::FreezeRefusal;
 use crate::surface::composite::Composite;
 use crate::surface::composite::CompositeLayerInput;
 
@@ -46,12 +47,16 @@ impl GfxState {
         }))
     }
 
-    pub fn freeze_composite(&self, source: &LayerId, region: CopyRegion) -> Option<crate::FrozenSurface> {
-        let group = self.nodes.get(source)?;
+    pub fn freeze_composite(
+        &self,
+        source: &LayerId,
+        region: CopyRegion,
+    ) -> Result<crate::FrozenSurface, FreezeRefusal> {
+        let group = self.nodes.get(source).ok_or(FreezeRefusal::NodeMissing)?;
         let screen = self.is_main_group(source);
         let size = if screen {
             if self.windows.get(&0).is_some_and(|w| !w.visible) {
-                return None;
+                return Err(FreezeRefusal::HiddenWindow);
             }
             viewport_to_size(self.config.viewport)
         } else {
@@ -59,7 +64,7 @@ impl GfxState {
         };
         let (x0, y0, x1, y1) = region.resolve(size.width, size.height);
         if x0 < 0 || y0 < 0 || x1 < x0 || y1 < y0 || x1 >= i64::from(size.width) || y1 >= i64::from(size.height) {
-            return None;
+            return Err(FreezeRefusal::RegionOutOfBounds);
         }
         let output = SizeU32 {
             width: (x1 - x0 + 1) as u32,
@@ -67,11 +72,17 @@ impl GfxState {
         };
         if screen && let Some(overlay) = &self.movie_overlay {
             let mut composite = Composite::new(output, [0, 0, 0, 255]);
-            composite.push(self.overlay_input(&Self::movie_layer_arc(overlay), (x0, y0))?)?;
+            composite
+                .push(self.overlay_input(&Self::movie_layer_arc(overlay), (x0, y0))?)
+                .ok_or(FreezeRefusal::CompositeRejected)?;
             if let Some(sub) = &self.subtitle_overlay {
-                composite.push(self.overlay_input(&Self::subtitle_layer_arc(sub), (x0, y0))?)?;
+                composite
+                    .push(self.overlay_input(&Self::subtitle_layer_arc(sub), (x0, y0))?)
+                    .ok_or(FreezeRefusal::CompositeRejected)?;
             }
-            return composite.finish(&group.composite);
+            return composite
+                .finish(&group.composite)
+                .ok_or(FreezeRefusal::CompositeRejected);
         }
         let clear = if screen { self.config.clear.rgba } else { [0; 4] };
 
@@ -98,29 +109,38 @@ impl GfxState {
                     break;
                 };
                 if current.visible {
-                    let surface = current.composite.finish(current.cache)?;
+                    let surface = current
+                        .composite
+                        .finish(current.cache)
+                        .ok_or(FreezeRefusal::CompositeRejected)?;
                     let extent = surface.canvas();
-                    let transition = self.freeze_transition(layer, &surface).ok()?;
-                    parent.composite.push(crate::surface::composite::CompositeLayerInput {
-                        surface,
-                        extent,
-                        x: left,
-                        y: top,
-                        layer,
-                        pixel_alpha: false,
-                        filters: self.config.filter,
-                        transition,
-                    })?;
+                    let transition = self
+                        .freeze_transition(layer, &surface)
+                        .ok()
+                        .ok_or(FreezeRefusal::TransitionUnsupported)?;
+                    parent
+                        .composite
+                        .push(crate::surface::composite::CompositeLayerInput {
+                            surface,
+                            extent,
+                            x: left,
+                            y: top,
+                            layer,
+                            pixel_alpha: false,
+                            filters: self.config.filter,
+                            transition,
+                        })
+                        .ok_or(FreezeRefusal::CompositeRejected)?;
                     parent.visible = true;
                 }
                 current = parent;
                 continue;
             };
             current.next += 1;
-            let node = self.nodes.get(id)?;
+            let node = self.nodes.get(id).ok_or(FreezeRefusal::NodeMissing)?;
             let layer = &node.layer;
             if !node.children.is_empty() && !layer.is_group() {
-                return None;
+                return Err(FreezeRefusal::NestedNonGroup);
             }
             if !layer.visible || layer.alpha <= 0 || matches!(layer.texture, TextureRef::None) {
                 continue;
@@ -142,17 +162,24 @@ impl GfxState {
                 || layer.mask.is_some()
                 || layer.clip.is_some()
             {
-                return None;
+                return Err(FreezeRefusal::ChildNotExecutable);
             }
-            let left = (x as i64).checked_sub(current.origin.0)?;
-            let top = (y as i64).checked_sub(current.origin.1)?;
+            let left = (x as i64)
+                .checked_sub(current.origin.0)
+                .ok_or(FreezeRefusal::ChildOffsetOverflow)?;
+            let top = (y as i64)
+                .checked_sub(current.origin.1)
+                .ok_or(FreezeRefusal::ChildOffsetOverflow)?;
             if layer.is_group() {
-                if self.is_main_group(id) || self.surface_has_pending_draws(id) {
-                    return None;
+                if self.is_main_group(id) {
+                    return Err(FreezeRefusal::MainGroupNested);
+                }
+                if self.surface_has_pending_draws(id) {
+                    return Err(FreezeRefusal::GroupPendingText);
                 }
                 let size = self.set_canvas_size(id, layer);
                 if size.width == 0 || size.height == 0 {
-                    return None;
+                    return Err(FreezeRefusal::GroupCanvasEmpty);
                 }
                 let child = Scope {
                     cache: &node.composite,
@@ -168,53 +195,71 @@ impl GfxState {
             }
             let surface = match self.layer_surface(id) {
                 Some(surface) => surface,
-                None if self.text_pending(id) => self.materialize_leaf(id)?,
+                None if self.text_pending(id) => {
+                    self.materialize_leaf(id).ok_or(FreezeRefusal::ChildTextUnpaintable)?
+                }
                 None if matches!(layer.texture, TextureRef::SolidBlack1x1) => crate::FrozenFill::new(
                     layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
                     [0, 0, 0, 255],
                 )
-                .map(crate::FrozenSurface::Fill)?,
-                None => return None,
+                .map(crate::FrozenSurface::Fill)
+                .ok_or(FreezeRefusal::CompositeRejected)?,
+                None => return Err(FreezeRefusal::ChildNoPixels),
             };
             let extent = if layer.blend == BlendMode::Normal && !matches!(layer.texture, TextureRef::SolidBlack1x1) {
                 surface.size()
             } else {
                 surface.canvas()
             };
-            let transition = self.freeze_transition(layer, &surface).ok()?;
-            current.composite.push(crate::surface::composite::CompositeLayerInput {
-                surface,
-                extent,
-                x: left,
-                y: top,
-                layer,
-                pixel_alpha: self.layer_pixel_alpha(layer),
-                filters: self.config.filter,
-                transition,
-            })?;
+            let transition = self
+                .freeze_transition(layer, &surface)
+                .ok()
+                .ok_or(FreezeRefusal::TransitionUnsupported)?;
+            current
+                .composite
+                .push(crate::surface::composite::CompositeLayerInput {
+                    surface,
+                    extent,
+                    x: left,
+                    y: top,
+                    layer,
+                    pixel_alpha: self.layer_pixel_alpha(layer),
+                    filters: self.config.filter,
+                    transition,
+                })
+                .ok_or(FreezeRefusal::CompositeRejected)?;
             current.visible = true;
         }
         if screen && let Some(sub) = &self.subtitle_overlay {
             current
                 .composite
-                .push(self.overlay_input(&Self::subtitle_layer_arc(sub), (x0, y0))?)?;
+                .push(self.overlay_input(&Self::subtitle_layer_arc(sub), (x0, y0))?)
+                .ok_or(FreezeRefusal::CompositeRejected)?;
         }
-        current.composite.finish(current.cache)
+        current
+            .composite
+            .finish(current.cache)
+            .ok_or(FreezeRefusal::CompositeRejected)
     }
 
-    fn overlay_input<'a>(&self, layer: &'a Rc<Layer>, origin: (i64, i64)) -> Option<CompositeLayerInput<'a>> {
+    fn overlay_input<'a>(
+        &self,
+        layer: &'a Rc<Layer>,
+        origin: (i64, i64),
+    ) -> Result<CompositeLayerInput<'a>, FreezeRefusal> {
         let TextureRef::Asset(key) = &layer.texture else {
-            return None;
+            return Err(FreezeRefusal::OverlayNotReady);
         };
         let surface = match self.resident_asset(&key[..]) {
             Some(asset) => crate::FrozenSurface::Asset(asset),
             None if self.resident_assets.is_missing(&key[..]) => {
                 crate::FrozenFill::new(SizeU32 { width: 1, height: 1 }, [128, 128, 128, 0])
-                    .map(crate::FrozenSurface::Fill)?
+                    .map(crate::FrozenSurface::Fill)
+                    .ok_or(FreezeRefusal::CompositeRejected)?
             }
-            None => return None,
+            None => return Err(FreezeRefusal::OverlayNotReady),
         };
-        Some(CompositeLayerInput {
+        Ok(CompositeLayerInput {
             extent: layer.image_size().unwrap_or_else(|| surface.size()),
             x: layer.transform.x as i64 - origin.0,
             y: layer.transform.y as i64 - origin.1,

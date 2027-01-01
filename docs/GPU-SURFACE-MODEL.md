@@ -321,14 +321,17 @@ tree and a movie overlay takes the place of the tree; only a hidden main window 
 `CG[ID=FG E=0]` the copy is the composition without FG (`[0,0,255,255]`, not the frame-end `[128,0,128,255]`),
 and after `CGACT[ID=FG RECTPAINT=1]` it is the repainted composition (`[0,128,128,255]`), with the SDK and game
 binaries identical (`reverse/evidence/screen_copy_timing_vectors_game{,_diff}.json`). (iii) The corpus relies
-on it. Of the eight `CGACT[COPY2=1 ID=":/W0/"]` sites, five change visible layers in the same tick right
-before the capture — `es_scenario.yst` pc396–400 (`es.PRO.SMES.HIDE` is 11 × `CG E=0`, then
-`es.SP.NAME.SHOW` is `CG E=1`, then the thumbnail capture), `es_select2.yst` pc46–48 and pc145–147
-(`es.BT.DRAW`, then the capture into `_TMP`) and `es_sprite.yst` pc6276–6283 (`es.SP.DRAW`, two `CG E=0`,
-`es.BT.DRAW`, then the capture) — and none of the called subroutines contains a `WAIT`/`TEXT`/`DIALOG` on
-those paths (`reverse/.work/extracted/ysbin/ysl.ybn` resolves the labels), so each capture is meant to include
-the changes it follows. The other three sites (`es_debug.yst` pc216–217, `es_replaymode.yst` pc795–796,
-`es_staffmode.yst` pc37–38) only create the hidden target layer in the same tick, where both readings agree.
+on it. `reverse/scripts/run_w0_copy_sites.py` (labels resolved through `ysl.ybn`; evidence in
+`reverse/evidence/w0_copy_sites{.tsv,.json}`) walks every `CGACT[COPY2=1 ID=":/W0/"]` site back to its tick
+start and expands the called subroutines: five of the eight change visible layers in the same tick right
+before the capture — `ES.SCENARIO.SS` in `es_scenario.yst` pc379–400 (`es.PRO.SMES.HIDE` is 11 × `CG E=0`,
+then `es.SP.NAME.SHOW` is `CG E=1`, then the thumbnail capture), `ES.CSEL` and `ES.CSEL.BTN.SEL.ON` in
+`es_select2.yst` (pc42–48, pc144–147: `es.BT.DRAW`, then the capture into `_TMP`) and `es_SP.STREFRESH` in
+`es_sprite.yst` (pc6259–6283: `es.SP.DRAW`, two `CG E=0`, `es.BT.DRAW`, then the capture) — so each capture
+is meant to include the changes it follows; the only frame-advancing commands inside those subroutine trees
+are a fade wait in `es.SND` and the error `DIALOG` of `es._mes`, neither on the capture path. The other three
+sites (`ES.DEBUGMODE.BTN.SCREENSHOT.ON` pc216–217, `ES.RPMODE.JUMP` pc792–796,
+`ES.STAFFMODE.JUMP` pc34–38) only create the hidden target layer in the same tick, where both readings agree.
 Confidence: high. The gate for the "previous update-stage canvas" target stays closed.
 
 ### 4.5 LOAD restore

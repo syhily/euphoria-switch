@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use smallvec::SmallVec;
 use yu_gfx::CopySource;
+use yu_gfx::FreezeRefusal;
 use yu_gfx::FrozenAsset;
 use yu_gfx::FrozenSurface;
 use yu_gfx::LayerId;
@@ -11,6 +12,7 @@ use yu_gfx::SizeU32;
 use yu_gfx::SurfaceAuthority;
 use yu_gfx::SurfaceCommand;
 use yu_gfx::SurfaceCommandKind;
+use yu_gfx::SurfaceOpClass;
 use yu_gfx::SurfaceSink;
 use yu_gfx::SurfaceSource;
 use yu_gfx::TextureRef;
@@ -553,7 +555,7 @@ fn frame_end_retires_versions_that_no_longer_back_the_layer() {
             .state
             .diagnostics()
             .iter()
-            .any(|diag| diag.detail.contains("has a child without pixels yet")),
+            .any(|diag| diag.detail.contains("was not frozen: child_text_unpaintable")),
         "{:?}",
         scene.state.diagnostics()
     );
@@ -659,6 +661,53 @@ fn surface_stats_break_versions_down_by_kind_and_copy_source() {
         stats.apply_us,
         "the per-kind timings partition the total apply time"
     );
+    assert_eq!(
+        stats.kind_kernel_ns.iter().sum::<u64>(),
+        stats.kernel_ns,
+        "the per-kind kernel timings partition the total kernel time"
+    );
+    assert!(
+        stats.kind_kernel_ns[index(SurfaceCommandKind::Merge)] > 0,
+        "the merge kernel ran on the cpu"
+    );
+    assert_eq!(
+        stats.kind_kernel_ns[index(SurfaceCommandKind::Paint)],
+        0,
+        "the paint ran on the sink"
+    );
+    assert_eq!(stats.op_calls[SurfaceOpClass::Merge.index()], 1);
+    assert_eq!(stats.op_calls[SurfaceOpClass::Copy.index()], 3);
+    assert_eq!(
+        stats.op_calls[SurfaceOpClass::Repaint.index()],
+        1,
+        "the repaint is told apart from text"
+    );
+    assert_eq!(stats.op_calls[SurfaceOpClass::Text.index()], 0);
+    let scanned: usize = scene
+        .state
+        .surface_table()
+        .into_iter()
+        .filter_map(|entry| entry.version)
+        .filter(|version| version.snapshot.is_none())
+        .map(|version| match &*version.content {
+            yu_gfx::FrozenSurface::Asset(_) => {
+                let canvas = version.canvas();
+                canvas.width as usize * canvas.height as usize * 4
+            }
+
+            yu_gfx::FrozenSurface::Fill(_) => 0,
+        })
+        .sum();
+    assert_eq!(
+        stats.installed_bytes, scanned,
+        "the running total matches a scan of the table"
+    );
+    assert_eq!(
+        stats.freeze_refusals.iter().sum::<u64>(),
+        0,
+        "every screen copy above froze"
+    );
+
     let copy = |source: CopySource| stats.copy_sources[source.index()];
     assert_eq!(copy(CopySource::Root), 1, ":/W0/ is the main set");
     assert_eq!(
@@ -674,6 +723,27 @@ fn surface_stats_break_versions_down_by_kind_and_copy_source() {
         "deferred retries of the same copy are not counted twice"
     );
     assert_eq!(copy(CopySource::Missing), 1);
+
+    Rc::make_mut(&mut scene.state.nodes.get_mut(&layer_id("A")).expect("layer").layer)
+        .transform
+        .x = 0.5;
+    scene.copy2(":/W0", "H");
+    let stats = scene.state.surface_stats();
+    assert_eq!(stats.freeze_refusals[FreezeRefusal::ChildNotExecutable.index()], 1);
+    assert_eq!(
+        stats.copy_sources[CopySource::Root.index()],
+        2,
+        "the refused copy still counts as an issued command"
+    );
+    assert!(
+        scene
+            .state
+            .diagnostics()
+            .iter()
+            .any(|diag| diag.detail.contains("was not frozen: child_not_executable")),
+        "{:?}",
+        scene.state.diagnostics()
+    );
 }
 
 #[test]

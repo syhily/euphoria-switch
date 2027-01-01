@@ -142,7 +142,9 @@ impl GfxState {
                 ((*gpu.surface).clone(), new_size, gpu.alpha_aware)
             }
             SurfaceOutcome::Cpu => {
+                let started = std::time::Instant::now();
                 let parts = self.apply_surface_edit(target, surface, &edit, shared, cross_file, rotation_source);
+                self.note_kernel(command.op.kind(), started);
                 if self.drain_readback_failure("CGACT") {
                     return false;
                 }
