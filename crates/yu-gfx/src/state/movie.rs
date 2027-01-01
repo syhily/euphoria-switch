@@ -62,13 +62,8 @@ impl GfxState {
         })
     }
 
-    pub(crate) fn movie_only_frame(&self, overlay: &MovieOverlay) -> CompositorFrame {
-        let mut f = CompositorFrame::new(self.frame, self.config.viewport);
-        f.clear = Clear::default_black();
-        f.filter = self.config.filter;
-        f.image_probe_order.clone_from(&self.config.image_probe_order);
-        f.color_space = ColorSpace::GammaEncodedSrgb8;
-        let layer = Rc::new(Layer {
+    pub(crate) fn movie_layer_arc(overlay: &MovieOverlay) -> Rc<Layer> {
+        Rc::new(Layer {
             id: LayerId::new(b":/MOVIE"),
             kind: LayerKind::Image {
                 size: Some(SizeU32 {
@@ -83,7 +78,16 @@ impl GfxState {
                 affine: Default::default(),
             },
             ..Default::default()
-        });
+        })
+    }
+
+    pub(crate) fn movie_only_frame(&self, overlay: &MovieOverlay) -> CompositorFrame {
+        let mut f = CompositorFrame::new(self.frame, self.config.viewport);
+        f.clear = Clear::default_black();
+        f.filter = self.config.filter;
+        f.image_probe_order.clone_from(&self.config.image_probe_order);
+        f.color_space = ColorSpace::GammaEncodedSrgb8;
+        let layer = Self::movie_layer_arc(overlay);
         f.layers.push(Rc::clone(&layer));
         let mut pass = Pass::new(PassTarget::Screen);
         pass.ops.push(Op::Layer(layer));

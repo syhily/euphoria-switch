@@ -3,6 +3,7 @@ use std::rc::Rc;
 use smallvec::SmallVec;
 
 use crate::CopyId;
+use crate::CopySource;
 use crate::FrozenSurface;
 use crate::LayerId;
 use crate::TextureRef;
@@ -30,6 +31,27 @@ impl GfxState {
             .map(|version| version.surface.cpu_pixels_bytes())
             .sum::<usize>();
         stats
+    }
+
+    pub(crate) fn record_copy_source(&mut self, source: &LayerId, missing: bool, group: bool) {
+        let kind = if missing {
+            CopySource::Missing
+        } else if group {
+            if self.is_main_group(source) {
+                CopySource::Root
+            } else {
+                CopySource::Group
+            }
+        } else if self
+            .nodes
+            .get(source)
+            .is_some_and(|node| matches!(node.layer.texture, TextureRef::Snapshot(_)))
+        {
+            CopySource::Snapshot
+        } else {
+            CopySource::Layer
+        };
+        self.surfaces.borrow_mut().note_copy_source(kind);
     }
 
     pub fn surface_authority(&self, layer: &LayerId) -> SurfaceAuthority {

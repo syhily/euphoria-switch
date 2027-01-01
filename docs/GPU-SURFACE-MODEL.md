@@ -184,8 +184,12 @@ switch/src/deko3d/surface_store.rs     // only if the HAL needs its own resource
 
 ### 3.3 Root canvas, groups, and external textures
 
-- `W0` is a normal `LayerSlot` with its own `SurfaceVersion`. At the end of the update stage, the root version
-  is the previous update-stage canvas under official semantics; `COPY2 :/W0/` grabs that version directly.
+- `W0` is a normal `LayerSlot` with its own `SurfaceVersion`. A group-ID `CGACT` (an `ID` ending in `/`,
+  which is how `COPY2 :/W0/` addresses the root) composes the whole root tree at command entry, before the
+  pixel op, in the official engine (`docs/reverse/07-cg-layer-operations.md:126`, `0x4270c7` / `0x426b13`), so
+  `freeze_composite` builds the root version from the layer tree as it stands when the command runs. The
+  upstream report's "previous update-stage canvas" reading
+  (`/tmp/yuris-v2/docs/v2-rewrite-report-2026-12-20.md:168-172`) is not followed.
 - Groups also have a `LayerSlot`. The group version materializes on demand when a command reads the group,
   writes the group, the screen presents, or debug export runs; the group's materialization input must be
   frozen into a `SceneEpoch` so that child-layer commands cannot change the input mid-materialization.
@@ -298,10 +302,13 @@ number should become the primary key.
 states clearly that `COPY2 :/W0/` reads the root layer W0's update-stage canvas, not the back buffer or the
 current present (`/tmp/yuris-v2/docs/v2-rewrite-report-2026-12-20.md:168-172`).
 
-**New path**: the update stage freezes `W0`'s version as `previous_update_version`; at command time
-`COPY2 :/W0/` reads that version and creates an independent target version. UI changes made in the current
-tick do not alter the already-frozen W0. The first frame's initial transparent W0 version must have an
-explicit test.
+**New path**: `freeze_composite` composes the root tree at command time (`state/cgact/freeze.rs`), which is
+when the official engine recomposes the root for a group-ID `CGACT`
+(`docs/reverse/07-cg-layer-operations.md:125-126`: the frame loop composes the whole root tree after the VM and
+before present, and a group-ID `CGACT` composes it again at command entry before the pixel op). The composed
+`Deferred::Composite` is an independent version that the copy reads; later writes to the children do not alter
+it (`yu-gfx/tests/state/copy2.rs`). The upstream "previous update-stage canvas" reading quoted above is a fact
+about that report, not this project's semantics.
 
 ### 4.5 LOAD restore
 
@@ -335,10 +342,10 @@ no longer depends on whether frame replay can still rebuild historical passes.
 - `screen_prefix_reuse` may serve as a private present optimization, replacing the current pass signature
   with a layer version signature. It no longer carries COPY2/SAVE semantics. Existing tests only prove the
   reused result is pixel-identical to a full redraw (`yu-render/tests/wgpu/screen_prefix.rs:110-159`).
-- The per-frame full-screen screen copy can be removed once the W0 version freeze point and present target
-  lifetime tests pass. Upstream plans to target the 720p/1080p per-frame screen copy as optimization R-A2,
-  but that figure is an upstream estimate, not a measurement in this repository
-  (`/tmp/yuris-v2/docs/v2-rewrite-report-2026-12-20.md:948-953`).
+- The per-frame full-screen screen copy is gone: the whole-frame `ScreenSnapshot` was deleted in phase 6, the
+  screen target persists across frames and `push_blit` only serves crops. Upstream's 2–3 screen-texture rotation
+  serves its own `backbuffer` fallback for `COPY :/W0/`; this project's screen copy composes from the layer tree,
+  so no rotation is needed (`/tmp/yuris-v2/docs/v2-rewrite-report-2026-12-20.md:329-333`).
 
 ### 5.2 Switch-specific constraints
 
@@ -564,8 +571,10 @@ SurfaceStore is the only pixel source of truth.
 - **Phase 3 (W0 and groups)**: landed. `freeze_composite` retries pending ops, materializes children with
   pending text through one read, skips children without a texture and composites the rest, so `COPY2 :/W0/`
   (with or without the trailing slash) freezes an independent version at command time and an empty screen
-  freezes to its clear colour; the whole-frame `ScreenSnapshot` is deleted. External overlays (movie/subtitle)
-  and hidden windows still refuse the freeze with a diagnostic.
+  freezes to its clear colour; the whole-frame `ScreenSnapshot` is deleted. The freeze composites what the
+  frame presents: a subtitle overlay goes over the tree, a movie overlay takes the place of the tree (black
+  clear, movie frame, subtitle). Only a hidden main window still defers the copy
+  (`yu-gfx/tests/state/copy2.rs`).
 - **Phase 2f (`SIZE4` and positive `ROTATION`)**: landed with new integer shaders. `Program::Size4` replicates
   the box kernels (ratio-2 modern average, general sum with `i16` wrapping, supersample) and `Program::Rotate`
   replicates the 16.16 fixed-point rotation with its per-row span clipping; both are in the `yu-shader`
@@ -579,7 +588,9 @@ SurfaceStore is the only pixel source of truth.
   on-device experiment matrix is the built-in `surface-check` self-check (`switch/src/scene/surface.rs`,
   documented in [BUILD.md](BUILD.md#gpu-rendering-and-presentation)): §10's readback latency
   (1×1/64×64/720p/1080p), the 0/1/2/4/8 read-point tick distribution, the 300-tick scene matrix at 720p and
-  1080p with versions/COW/flush/encoder and read-point submit/upload/readback/retirement metrics, the pool
+  1080p with versions/COW/flush/encoder and read-point submit/upload/readback/retirement metrics plus the
+  per-kind `kinds: name=calls/gpu-calls/sink-us` and `copy_sources: root/group/layer/snapshot/missing`
+  breakdowns of `SurfaceStats`, the pool
   watermark against the Horizon budgets (with an optional `gpu-budget` override for the 32/64/128 MiB
   experiments; the sink's command-time textures count against the same surface budget), a forced 4 MiB
   budget proving the CPU fallback, and a `CGACT[TEXT]` parity step that shares the host font composer
@@ -685,7 +696,11 @@ no workload that needs a resource table. Revisit when a holder appears that the 
 2. **On-demand materialization**: `FrozenScene` freezes only layer/snapshot/asset references and materializes
    only when the root/group is actually read or written
    (`/tmp/yuris-v2/crates/yu-gfx/src/surface_session.rs:161-175,300-359`); its R2 data shows only 2
-   materializations in 300 frames (`/tmp/yuris-v2/PROGRESS.md:22050-22107`).
+   materializations in 300 frames (`/tmp/yuris-v2/PROGRESS.md:22050-22107`). Landed here as `freeze_composite`
+   building a by-reference `Deferred::Composite` (lazy, memoized per group, GPU-executable through
+   `gpu_plan()`); the upstream freeze point ("previous update-stage canvas") is superseded by
+   `docs/reverse/07-cg-layer-operations.md:126`, and the movie/subtitle overlays join the frozen screen
+   (phase 3 above).
 3. **Input-version memoization**: the upstream `SurfaceStore` uses `SurfaceVersionId`, a size cache, a
    transition cache, dirty layers, and retired versions
    (`/tmp/yuris-v2/crates/yu-gfx/src/surface_store.rs:186-235`). This project should borrow its "versions are

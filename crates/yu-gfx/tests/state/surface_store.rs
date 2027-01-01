@@ -3,6 +3,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use smallvec::SmallVec;
+use yu_gfx::CopySource;
 use yu_gfx::FrozenAsset;
 use yu_gfx::FrozenSurface;
 use yu_gfx::LayerId;
@@ -608,6 +609,71 @@ fn sink_sees_command_order_and_ticks_flush() {
     scene.state.on_event(&VmEvent::FrameStart { frame: 2 });
     assert!(scene.state.surface_commands().is_empty(), "the journal is per tick");
     assert_eq!(scene.state.surface_stats().commands, 3, "the counter is cumulative");
+}
+
+#[test]
+fn surface_stats_break_versions_down_by_kind_and_copy_source() {
+    let mut scene = Scene::new();
+    scene.state.set_surface_sink(Box::new(FakeGpuSink {
+        readbacks: Rc::new(Cell::new(0)),
+        failing: Rc::new(Cell::new(false)),
+        executed: RefCell::new(Vec::new()),
+        produced: RefCell::new(Vec::new()),
+        pending: RefCell::new(None),
+    }));
+    scene.merged_scene();
+    scene.state.on_event(&VmEvent::FrameStart { frame: 2 });
+    scene.copy2("A", "E");
+    scene.copy2("B", "C");
+    scene.copy2(":/W0", "D");
+    scene.copy2("absent", "G");
+    scene.paint("B", PAINT_SET);
+    let stats = scene.state.surface_stats();
+    let index = |kind: SurfaceCommandKind| kind.index();
+    assert_eq!(stats.kind_calls[index(SurfaceCommandKind::Merge)], 1);
+    assert_eq!(
+        stats.kind_calls[index(SurfaceCommandKind::Copy)],
+        3,
+        "the copy with a missing source publishes no version"
+    );
+    assert_eq!(stats.kind_calls[index(SurfaceCommandKind::Paint)], 1);
+    assert_eq!(stats.kind_calls[index(SurfaceCommandKind::Scale)], 0);
+    assert_eq!(
+        stats.kind_calls.iter().sum::<u64>(),
+        stats.versions_created,
+        "every published version is counted under exactly one kind"
+    );
+    assert_eq!(
+        stats.kind_gpu[index(SurfaceCommandKind::Paint)],
+        1,
+        "the sink took the repaint"
+    );
+    assert_eq!(
+        stats.kind_gpu[index(SurfaceCommandKind::Merge)],
+        0,
+        "merge ran on the cpu kernel"
+    );
+    assert_eq!(stats.kind_gpu[index(SurfaceCommandKind::Copy)], 0);
+    assert_eq!(
+        stats.kind_us.iter().sum::<u64>(),
+        stats.apply_us,
+        "the per-kind timings partition the total apply time"
+    );
+    let copy = |source: CopySource| stats.copy_sources[source.index()];
+    assert_eq!(copy(CopySource::Root), 1, ":/W0/ is the main set");
+    assert_eq!(
+        copy(CopySource::Group),
+        0,
+        "no group other than the main set was copied"
+    );
+    assert_eq!(copy(CopySource::Layer), 1, "A still shows its asset");
+    assert_eq!(copy(CopySource::Snapshot), 1, "the merged B shows its snapshot");
+    assert_eq!(
+        stats.copy_sources.iter().sum::<u64>(),
+        4,
+        "deferred retries of the same copy are not counted twice"
+    );
+    assert_eq!(copy(CopySource::Missing), 1);
 }
 
 #[test]

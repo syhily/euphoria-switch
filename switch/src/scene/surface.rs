@@ -5,6 +5,8 @@ use std::time::Instant;
 use yu_format::script::yscm::Arg;
 use yu_format::script::yscm::Command;
 use yu_format::script::yscm::CommandTable;
+use yu_gfx::CopySource;
+use yu_gfx::SurfaceCommandKind;
 use yu_gfx::TextureRef;
 use yu_gfx::TextureSampler;
 use yu_gfx::Viewport;
@@ -162,6 +164,10 @@ struct Sample {
     gpu_total: usize,
     draw_calls: u64,
     skipped: usize,
+    kind_calls: [u64; SurfaceCommandKind::COUNT],
+    kind_gpu: [u64; SurfaceCommandKind::COUNT],
+    kind_us: [u64; SurfaceCommandKind::COUNT],
+    copy_sources: [u64; CopySource::COUNT],
 }
 
 struct Scene {
@@ -353,6 +359,10 @@ impl Scene {
             draw_calls: phases.draw_calls,
             skipped: 0,
             tick_us: 0,
+            kind_calls: store.kind_calls,
+            kind_gpu: store.kind_gpu,
+            kind_us: store.kind_us,
+            copy_sources: store.copy_sources,
         }
     }
 
@@ -386,6 +396,43 @@ impl Scene {
     }
 }
 
+fn kinds_summary(first: &Sample, last: &Sample) -> String {
+    let mut out = String::new();
+    for kind in SurfaceCommandKind::ALL {
+        let index = kind.index();
+        let calls = last.kind_calls[index].saturating_sub(first.kind_calls[index]);
+        if calls == 0 {
+            continue;
+        }
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(&format!(
+            "{}={}/{}gpu/{}us",
+            kind.name(),
+            calls,
+            last.kind_gpu[index].saturating_sub(first.kind_gpu[index]),
+            last.kind_us[index].saturating_sub(first.kind_us[index])
+        ));
+    }
+    out
+}
+
+fn copy_sources_summary(first: &Sample, last: &Sample) -> String {
+    CopySource::ALL
+        .iter()
+        .map(|source| {
+            let index = source.index();
+            format!(
+                "{}={}",
+                source.name(),
+                last.copy_sources[index].saturating_sub(first.copy_sources[index])
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn summary(samples: &[Sample]) -> String {
     let (first, last) = (samples[0], samples[samples.len() - 1]);
     let tick_us: Vec<u64> = samples.iter().map(|sample| sample.tick_us).collect();
@@ -393,7 +440,7 @@ fn summary(samples: &[Sample]) -> String {
     let (tick_p50, tick_p95, tick_p99) = percentiles(&tick_us);
     let (apply_p50, apply_p95, _) = percentiles(&apply_us);
     format!(
-        "ticks={} tick_us p50/p95/p99={tick_p50}/{tick_p95}/{tick_p99} command_apply_us p50/p95={apply_p50}/{apply_p95} versions={} cow_bytes={} flushes={} encoder_submits={} readpoint_submits={} sink_executed={} upload_bytes={} readback_bytes={} readback_us={} retired_after_fence={} resident_bytes={} input_bytes={} gpu_total={} draw_calls={} skipped={}",
+        "ticks={} tick_us p50/p95/p99={tick_p50}/{tick_p95}/{tick_p99} command_apply_us p50/p95={apply_p50}/{apply_p95} versions={} cow_bytes={} flushes={} encoder_submits={} readpoint_submits={} sink_executed={} upload_bytes={} readback_bytes={} readback_us={} retired_after_fence={} resident_bytes={} input_bytes={} gpu_total={} draw_calls={} skipped={} kinds: {} copy_sources: {}",
         samples.len(),
         last.versions.saturating_sub(first.versions),
         last.cow_bytes.saturating_sub(first.cow_bytes),
@@ -410,6 +457,8 @@ fn summary(samples: &[Sample]) -> String {
         last.gpu_total,
         last.draw_calls.saturating_sub(first.draw_calls),
         samples.iter().map(|sample| sample.skipped).sum::<usize>(),
+        kinds_summary(&first, &last),
+        copy_sources_summary(&first, &last),
     )
 }
 

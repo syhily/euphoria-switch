@@ -7,6 +7,7 @@ use crate::layer::CopyId;
 use crate::layer::LayerId;
 use crate::surface::FrozenSurface;
 use crate::surface::command::SurfaceCommand;
+use crate::surface::command::SurfaceCommandKind;
 use crate::surface::command::SurfaceOp;
 use crate::surface::session::SurfaceInput;
 use crate::surface::session::SurfaceOutcome;
@@ -24,6 +25,40 @@ pub enum SurfaceAuthority {
     Legacy,
 
     Resident,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(usize)]
+pub enum CopySource {
+    Root,
+
+    Group,
+
+    Layer,
+
+    Snapshot,
+
+    Missing,
+}
+
+impl CopySource {
+    pub const ALL: [Self; 5] = [Self::Root, Self::Group, Self::Layer, Self::Snapshot, Self::Missing];
+
+    pub const COUNT: usize = Self::ALL.len();
+
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Root => "root",
+            Self::Group => "group",
+            Self::Layer => "layer",
+            Self::Snapshot => "snapshot",
+            Self::Missing => "missing",
+        }
+    }
 }
 
 struct SurfaceSlot {
@@ -78,6 +113,14 @@ pub struct SurfaceStats {
     pub retired: u64,
 
     pub cpu_pixels_bytes: usize,
+
+    pub kind_calls: [u64; SurfaceCommandKind::COUNT],
+
+    pub kind_gpu: [u64; SurfaceCommandKind::COUNT],
+
+    pub kind_us: [u64; SurfaceCommandKind::COUNT],
+
+    pub copy_sources: [u64; CopySource::COUNT],
 }
 
 #[derive(Default)]
@@ -90,6 +133,10 @@ pub struct SurfaceStore {
     cow_bytes: u64,
     apply_us: u64,
     retired: u64,
+    kind_calls: [u64; SurfaceCommandKind::COUNT],
+    kind_gpu: [u64; SurfaceCommandKind::COUNT],
+    kind_us: [u64; SurfaceCommandKind::COUNT],
+    copy_sources: [u64; CopySource::COUNT],
 }
 
 impl SurfaceStore {
@@ -173,6 +220,8 @@ impl SurfaceStore {
         self.next_version = self.next_version.wrapping_add(1);
         self.versions_created = self.versions_created.saturating_add(1);
         self.next_stamp = self.next_stamp.wrapping_add(1);
+        let kind = op.kind().index();
+        self.kind_calls[kind] = self.kind_calls[kind].saturating_add(1);
         let id = result;
         let key = SurfaceKey {
             layer: layer.clone(),
@@ -204,8 +253,19 @@ impl SurfaceStore {
     pub fn execute(&mut self, command: &SurfaceCommand, input: &[SurfaceInput]) -> SurfaceOutcome {
         let started = std::time::Instant::now();
         let outcome = self.session.execute(command, input);
-        self.apply_us = self.apply_us.saturating_add(started.elapsed().as_micros() as u64);
+        let elapsed = started.elapsed().as_micros() as u64;
+        self.apply_us = self.apply_us.saturating_add(elapsed);
+        let kind = command.op.kind().index();
+        self.kind_us[kind] = self.kind_us[kind].saturating_add(elapsed);
+        if matches!(outcome, SurfaceOutcome::Gpu(_)) {
+            self.kind_gpu[kind] = self.kind_gpu[kind].saturating_add(1);
+        }
         outcome
+    }
+
+    pub fn note_copy_source(&mut self, source: CopySource) {
+        let index = source.index();
+        self.copy_sources[index] = self.copy_sources[index].saturating_add(1);
     }
 
     pub fn supports(&self, op: &SurfaceOp) -> bool {
@@ -286,6 +346,10 @@ impl SurfaceStore {
             flushes: self.session.flushes(),
             apply_us: self.apply_us,
             retired: self.retired,
+            kind_calls: self.kind_calls,
+            kind_gpu: self.kind_gpu,
+            kind_us: self.kind_us,
+            copy_sources: self.copy_sources,
             ..SurfaceStats::default()
         };
         for slot in self.slots.values() {

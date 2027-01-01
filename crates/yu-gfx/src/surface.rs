@@ -25,6 +25,7 @@ pub use command::SurfaceCommandKind;
 pub use frozen::FrozenSurface;
 pub use session::SurfaceSession;
 pub use session::SurfaceSink;
+pub use store::CopySource;
 pub use store::SurfaceAuthority;
 pub use store::SurfaceEntry;
 pub use store::SurfaceStats;

@@ -242,3 +242,127 @@ fn copy2_region_boundaries_match_0474_vectors() {
     assert_eq!((tex.width, tex.height), (1, 1));
     assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
 }
+
+#[test]
+fn copy2_screen_source_freezes_the_presented_overlays() {
+    use yu_gfx::layer::MovieOverlay;
+    use yu_gfx::layer::RectI;
+    use yu_gfx::layer::SubtitleOverlay;
+    use yu_gfx::surface::ResidentAssets;
+    use yu_gfx::surface::Texture;
+    use yu_model::event::ArgValue;
+    use yu_model::event::Domain;
+    use yu_model::event::VmEvent;
+
+    let params = ["ID", "ID2", "COPY2"];
+    let table = ParamTable::new(
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
+            version: 474,
+            commands: vec![yu_format::script::yscm::Command {
+                name: "CGACT".into(),
+                argc: params.len() as u8,
+                args: params
+                    .iter()
+                    .map(|n| yu_format::script::yscm::Arg {
+                        name: (*n).into(),
+                        flag: u8::from(matches!(*n, "ID" | "ID2")),
+                        kind: 0,
+                    })
+                    .collect(),
+            }],
+            messages: Vec::new(),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
+        })
+        .unwrap(),
+    );
+    let slot = |n: &str| table.params("CGACT").unwrap().iter().position(|p| p.name == n).unwrap() as u8;
+    let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(4, 4)));
+    let assets = ResidentAssets::default();
+    state.set_resident_assets(assets.clone());
+    let a = add(&mut state, "A", 256, 0);
+    let tree = [10, 20, 30, 255];
+    Rc::make_mut(&mut state.nodes.get_mut(&a).expect("layer").layer).fill = Some(tree);
+    let movie = [200, 0, 0, 255];
+    let subtitle = [0, 0, 255, 128];
+    let mut keepalive = Vec::new();
+    let publish = |keepalive: &mut Vec<Rc<Texture>>, key: &[u8], rgba: [u8; 4]| {
+        let texture = Rc::new(Texture {
+            width: 1,
+            height: 1,
+            rgba: rgba.to_vec(),
+        });
+        assets.publish(Rc::from(key), &texture);
+        keepalive.push(texture);
+    };
+    publish(&mut keepalive, b"movie.png", movie);
+    publish(&mut keepalive, b"sub.png", subtitle);
+    let copy_screen = |state: &mut GfxState| {
+        state.on_event(&VmEvent::DomainCall {
+            frame: 1,
+            domain: Domain::Graphics,
+            name: "CGACT".into(),
+            args: vec![
+                ArgValue::new(slot("ID"), Value::Str(b":/W0/".to_vec())),
+                ArgValue::new(slot("ID2"), Value::Str(b"S".to_vec())),
+                ArgValue::new(slot("COPY2"), Value::Int(1)),
+            ],
+            script: None,
+            pc: None,
+        });
+    };
+    let frozen = |state: &GfxState| -> yu_gfx::surface::Texture {
+        let TextureRef::Snapshot(id) = state.nodes[&LayerId::new(b":/W0/S")].layer.texture else {
+            panic!(
+                "COPY2 from the screen leaves a frozen snapshot: {:?}",
+                state.diagnostics()
+            )
+        };
+        state.frozen_surface(id).expect("frozen screen").to_texture()
+    };
+    let pixel = |tex: &yu_gfx::surface::Texture, x: usize, y: usize| -> [u8; 4] {
+        let at = (y * tex.width as usize + x) * 4;
+        tex.rgba[at..at + 4].try_into().expect("rgba pixel")
+    };
+    let subtitle_rect = RectI {
+        x: 0,
+        y: 0,
+        width: 2,
+        height: 4,
+    };
+
+    state.set_subtitle_overlay(Some(SubtitleOverlay {
+        asset: b"sub.png".to_vec(),
+        rect: subtitle_rect,
+    }));
+    copy_screen(&mut state);
+    let tex = frozen(&state);
+    assert_eq!((tex.width, tex.height), (4, 4));
+    assert_eq!(pixel(&tex, 3, 0), tree, "the tree shows outside the subtitle");
+    let tinted = pixel(&tex, 0, 0);
+    assert_ne!(tinted, tree, "the subtitle is frozen over the tree");
+    assert!(tinted[2] > tree[2], "the blue subtitle tint: {tinted:?}");
+
+    state.set_movie_overlay(Some(MovieOverlay {
+        asset: b"movie.png".to_vec(),
+        rect: RectI {
+            x: 0,
+            y: 0,
+            width: 4,
+            height: 4,
+        },
+    }));
+    copy_screen(&mut state);
+    let tex = frozen(&state);
+    for y in 0..4 {
+        assert_eq!(pixel(&tex, 3, y), movie, "the movie replaces the tree");
+        assert_ne!(pixel(&tex, 0, y), movie, "the subtitle stays over the movie");
+    }
+    assert!(
+        state
+            .diagnostics()
+            .iter()
+            .all(|diag| !diag.detail.contains("waits for the next tick")),
+        "{:?}",
+        state.diagnostics()
+    );
+}

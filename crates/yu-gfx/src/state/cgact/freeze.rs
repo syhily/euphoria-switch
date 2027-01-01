@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use crate::layer::BlendMode;
 use crate::layer::Layer;
 use crate::layer::LayerId;
@@ -7,6 +9,8 @@ use crate::layer::TextureRef;
 use crate::op::CopyRegion;
 use crate::state::GfxState;
 use crate::state::query::viewport_to_size;
+use crate::surface::composite::Composite;
+use crate::surface::composite::CompositeLayerInput;
 
 impl GfxState {
     pub(crate) fn freeze_transition(
@@ -46,10 +50,7 @@ impl GfxState {
         let group = self.nodes.get(source)?;
         let screen = self.is_main_group(source);
         let size = if screen {
-            if self.windows.get(&0).is_some_and(|w| !w.visible)
-                || self.movie_overlay.is_some()
-                || self.subtitle_overlay.is_some()
-            {
+            if self.windows.get(&0).is_some_and(|w| !w.visible) {
                 return None;
             }
             viewport_to_size(self.config.viewport)
@@ -64,8 +65,15 @@ impl GfxState {
             width: (x1 - x0 + 1) as u32,
             height: (y1 - y0 + 1) as u32,
         };
+        if screen && let Some(overlay) = &self.movie_overlay {
+            let mut composite = Composite::new(output, [0, 0, 0, 255]);
+            composite.push(self.overlay_input(&Self::movie_layer_arc(overlay), (x0, y0))?)?;
+            if let Some(sub) = &self.subtitle_overlay {
+                composite.push(self.overlay_input(&Self::subtitle_layer_arc(sub), (x0, y0))?)?;
+            }
+            return composite.finish(&group.composite);
+        }
         let clear = if screen { self.config.clear.rgba } else { [0; 4] };
-        use crate::surface::composite::Composite;
 
         struct Scope<'a> {
             cache: &'a crate::surface::composite::PendingCache,
@@ -186,6 +194,35 @@ impl GfxState {
             })?;
             current.visible = true;
         }
+        if screen && let Some(sub) = &self.subtitle_overlay {
+            current
+                .composite
+                .push(self.overlay_input(&Self::subtitle_layer_arc(sub), (x0, y0))?)?;
+        }
         current.composite.finish(current.cache)
+    }
+
+    fn overlay_input<'a>(&self, layer: &'a Rc<Layer>, origin: (i64, i64)) -> Option<CompositeLayerInput<'a>> {
+        let TextureRef::Asset(key) = &layer.texture else {
+            return None;
+        };
+        let surface = match self.resident_asset(&key[..]) {
+            Some(asset) => crate::FrozenSurface::Asset(asset),
+            None if self.resident_assets.is_missing(&key[..]) => {
+                crate::FrozenFill::new(SizeU32 { width: 1, height: 1 }, [128, 128, 128, 0])
+                    .map(crate::FrozenSurface::Fill)?
+            }
+            None => return None,
+        };
+        Some(CompositeLayerInput {
+            extent: layer.image_size().unwrap_or_else(|| surface.size()),
+            x: layer.transform.x as i64 - origin.0,
+            y: layer.transform.y as i64 - origin.1,
+            layer,
+            pixel_alpha: self.layer_pixel_alpha(layer),
+            filters: self.config.filter,
+            transition: None,
+            surface,
+        })
     }
 }

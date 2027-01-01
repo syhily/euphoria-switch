@@ -120,7 +120,10 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   (group and `:/W0/` sources of `COPY`/`COPY2`; `:/W0/` with or without the trailing slash is the main
   set) retries pending ops, materializes each child that still has pending text through one read
   (`materialize_leaf`), skips children without a texture, and composites the rest, so a screen or group copy
-  freezes into an independent version at command time; an empty screen freezes to its clear colour. A copy
+  freezes into an independent version at command time; an empty screen freezes to its clear colour. A screen
+  copy freezes what the frame presents: a subtitle overlay is composited over the tree, and a movie overlay
+  takes the place of the tree (black clear, the movie frame, then the subtitle); only a hidden main window
+  still defers the copy. A copy
   whose source has pending text freezes the text-less base and moves the text draws to the target so they are
   painted over the copy. `COPY`/`COPY2` crop once: the sink crops the full source on the GPU, the CPU kernel
   crops `copy_region` itself. CG file reset,
@@ -169,8 +172,14 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   (bytes of shared storage replaced by a publish) and `flushes` (sink flushes that reported a submit), and a
   snapshot for `resident_layers`, `installed_bytes` and `pinned_bytes` (logical canvas bytes) and
   `cpu_pixels_bytes` (the CPU pixel memory actually held: ready storages plus memoized GPU readbacks and
-  pixel blocks of the layer versions and the `frozen_pixels` entries). `yu-gfx/tests/state/surface_store.rs`
-  pins these contracts.
+  pixel blocks of the layer versions and the `frozen_pixels` entries). `kind_calls`, `kind_gpu` and `kind_us`
+  (indexed by `SurfaceCommandKind::index()`) count every published version per kind, the commands the sink
+  took and the time spent inside `SurfaceSink::execute`, so `kind_calls` sums to `versions_created` and
+  `kind_us` sums to `apply_us`; `copy_sources` (indexed by `CopySource::index()`) counts every issued
+  `COPY`/`COPY2`/`TEXCOPY` command by source kind (`Root` is the main set, `Group` another group, `Layer` a
+  source still on its base texture, `Snapshot` a source whose texture is a published snapshot, `Missing` an
+  absent source), and a deferred copy that retries is counted once. `yu-gfx/tests/state/surface_store.rs` and
+  `yu-gfx/tests/state/copy2.rs` pin these contracts.
 
 ### `yu-engine`
 

@@ -76,6 +76,7 @@ pub use state::GfxConfig;
 pub use state::GfxState;
 pub use state::TextView;
 pub use state::TextureSampler;
+pub use surface::CopySource;
 pub use surface::FrozenAsset;
 pub use surface::FrozenSurface;
 pub use surface::ResidentAssets;

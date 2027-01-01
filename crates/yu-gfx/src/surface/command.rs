@@ -40,6 +40,28 @@ pub enum SurfaceCommandKind {
 }
 
 impl SurfaceCommandKind {
+    pub const ALL: [Self; 13] = [
+        Self::Paint,
+        Self::Merge,
+        Self::Scale,
+        Self::Resize,
+        Self::Filter,
+        Self::Mask,
+        Self::Transform,
+        Self::Rotation,
+        Self::Copy,
+        Self::Transition,
+        Self::Blank,
+        Self::Load,
+        Self::CatchUp,
+    ];
+
+    pub const COUNT: usize = Self::ALL.len();
+
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
     pub const fn name(self) -> &'static str {
         match self {
             Self::Paint => "paint",

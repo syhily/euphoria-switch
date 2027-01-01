@@ -67,6 +67,9 @@ impl GfxState {
         }
         let source_missing = !self.nodes.contains_key(source);
         let source_is_group = self.nodes.get(source).is_some_and(|n| n.layer.is_group());
+        if matches!(request, CopyRequest::Kind(_)) {
+            self.record_copy_source(source, source_missing, source_is_group);
+        }
         let blank_if_source_missing = kind == CopyKind::Copy2
             && !source_is_group
             && source != dest
