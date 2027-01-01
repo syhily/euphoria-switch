@@ -46,11 +46,14 @@ Sample-, AOT-, and backend-gated tests:
   `crates/yu-engine/tests/movie/fixtures/mp3_track.bin` (`yu-engine` playback and `yu-format` `tests/movie/mpeg.rs`
   packet walking), and the real `pac/*.ypf` movies are exercised when `game/pac/true_end.ypf` is present.
 - `tools/run-tests.sh soak` (macOS only) builds `macos-soak` and drives the real game on the native Metal host
-  through dialogue, skip, config, save/load, backlog, cg mode, movie, return-to-title and mixed scenarios
-  (`macos/tests/soak/`), sampling RSS/footprint, `MTLDevice.currentAllocatedSize`, renderer GPU and cache counts,
-  frame-time percentiles, threads and file descriptors into `soak.csv`; `report.md` and `verdict.txt` fail on
-  steady-state growth after warm-up, missing recycling after return-to-title, second-half latency growth, or any
-  validation, readback or script error. `SOAK_TIER=smoke|soak|overnight` selects the tier (~10 min, ~2 h, ~8 h);
+  through dialogue, skip, config, save/load, backlog, cg mode, movie, return-to-title, mixed and lifecycle
+  scenarios (engine restart, suspend/resume, window resize; `macos/tests/soak/`), sampling RSS/footprint,
+  `MTLDevice.currentAllocatedSize`, renderer GPU and cache counts, surface-sink statistics, CPU pixel memory,
+  frame-time percentiles, threads and file descriptors into `soak.csv`; `report.md` and `verdict.txt` fail when a
+  scenario was never entered, on steady-state growth after warm-up, missing recycling after return-to-title,
+  second-half latency growth, any validation, readback or script error, a bind group pinning a retired texture or
+  sink resident textures over the surface budget. `--baseline <dir>` compares a run with a previous output
+  directory per scenario (`compare.md`). `SOAK_TIER=smoke|soak|overnight` selects the tier (~10 min, ~2 h, ~8 h);
   see [macos/README.md](../macos/README.md).
 - AOT tests in `yu-vm` (and some `yu-model`) compile only when `YU_AOT_RS` points to a `yu-aot` `.rs` output
   with a sibling `.yuir`, enabling `cfg(yu_aot)` in `crates/yu-vm/build.rs` and `crates/yu-model/build.rs`:

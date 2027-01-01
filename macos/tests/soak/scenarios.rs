@@ -18,8 +18,17 @@ use super::metrics::Sample;
 use super::metrics::WindowStats;
 use super::tier::Tier;
 
-pub(crate) const SCENARIOS: [&str; 9] = [
-    "dialogue", "skip", "config", "saveload", "backlog", "cgmode", "movie", "title", "mixed",
+pub(crate) const SCENARIOS: [&str; 10] = [
+    "dialogue",
+    "skip",
+    "config",
+    "saveload",
+    "backlog",
+    "cgmode",
+    "movie",
+    "title",
+    "mixed",
+    "lifecycle",
 ];
 
 const TABS: [(i64, i64); 4] = [(240, 45), (392, 45), (548, 45), (724, 45)];
@@ -29,6 +38,16 @@ const CLICK_Y: i64 = 450;
 const START_X: i64 = 820;
 const START_Y: i64 = 405;
 const MAX_STUCK_ROUNDS: u32 = 40;
+
+pub(crate) fn expected_screens(scenario: &str) -> &'static [(&'static str, &'static str)] {
+    match scenario {
+        "title" => &[("Title", ""), ("GameMain", "")],
+        "config" => &[("GameMain", "Config")],
+        "saveload" => &[("GameMain", "Save|Load|QuickSave|QuickLoad")],
+        "backlog" => &[("GameMain", "Log|PrevSelect")],
+        _ => &[("GameMain", "")],
+    }
+}
 
 #[derive(Clone, Debug)]
 pub(crate) struct Options {
@@ -192,6 +211,7 @@ impl Soak {
         self.run_scenario("movie", tier, Self::scenario_movie);
         self.run_scenario("title", tier, Self::scenario_title);
         self.run_scenario("mixed", tier, Self::scenario_mixed);
+        self.run_scenario("lifecycle", tier, Self::scenario_lifecycle);
         Ok(())
     }
 
@@ -1045,6 +1065,47 @@ impl Soak {
             self.advance_lines(5)?;
             self.current.iters += 1;
         }
+        Ok(())
+    }
+
+    fn scenario_lifecycle(&mut self, tier: &Tier) -> Result<(), String> {
+        self.ensure_story()?;
+        while self.current.iters < tier.lifecycle_cycles && !self.timed_out {
+            let cycle = self.current.iters % 3;
+            match cycle {
+                0 => {
+                    self.restart_engine()?;
+                    self.ensure_story()?;
+                    self.current.note = Some("engine restart".to_string());
+                }
+                1 => {
+                    self.engine.set_host_suspended(true);
+                    std::thread::sleep(Duration::from_millis(500));
+                    self.engine.set_host_suspended(false);
+                    self.steps(180)?;
+                    self.current.note = Some("suspend and resume".to_string());
+                }
+                _ => {
+                    self.window.set_client_size(1024, 576);
+                    self.steps(120)?;
+                    self.window.reset_to_default_size();
+                    self.steps(120)?;
+                    self.current.note = Some("window resize".to_string());
+                }
+            }
+            self.advance_lines(3)?;
+            let point = self.recycle_point();
+            self.current.recycle_points.push(point);
+            eprintln!(
+                "[soak] lifecycle cycle {} ({cycle}) metal={} MiB footprint={} MiB gpu={} MiB",
+                self.current.iters,
+                point.metal_bytes / 1_048_576,
+                point.footprint_bytes / 1_048_576,
+                point.gpu_total / 1_048_576
+            );
+            self.current.iters += 1;
+        }
+        self.current.note = None;
         Ok(())
     }
 

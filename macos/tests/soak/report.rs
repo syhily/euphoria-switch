@@ -22,6 +22,8 @@ pub(crate) struct Thresholds {
 
     pub(crate) latency_ratio: f64,
 
+    pub(crate) compare_ratio: f64,
+
     pub(crate) fd_growth: u64,
 
     pub(crate) thread_growth: u64,
@@ -36,6 +38,7 @@ impl Default for Thresholds {
             footprint_mib_per_min: 1.0,
             recycle_ratio: 1.10,
             latency_ratio: 1.20,
+            compare_ratio: 1.15,
             fd_growth: 32,
             thread_growth: 2,
             warmup: Duration::from_secs(60),
@@ -347,6 +350,32 @@ fn recycling_verdicts(scenarios: &[ScenarioStats], thresholds: &Thresholds) -> V
         .collect()
 }
 
+fn entry_verdict(rows: &[Sample], scenario: &str) -> Verdict {
+    let samples = scenario_samples(rows, scenario);
+    let seen = |base: &str, overlays: &str| {
+        samples.iter().any(|row| {
+            row.base_screen == base
+                && (overlays.is_empty() && row.overlay_screen.is_empty()
+                    || overlays.split('|').any(|overlay| row.overlay_screen == overlay))
+        })
+    };
+    let expected = crate::scenarios::expected_screens(scenario);
+    let missing: Vec<String> = expected
+        .iter()
+        .filter(|(base, overlays)| !seen(base, overlays))
+        .map(|(base, overlays)| format!("{base}/{overlays}"))
+        .collect();
+    Verdict {
+        criterion: format!("entered the {scenario} scenario"),
+        status: if missing.is_empty() { Status::Pass } else { Status::Fail },
+        detail: if missing.is_empty() {
+            format!("{} sample(s) show the expected screens", samples.len())
+        } else {
+            format!("never reached {}", missing.join(", "))
+        },
+    }
+}
+
 fn counter_verdict(rows: &[Sample], criterion: &str, value: impl Fn(&Sample) -> u64) -> Verdict {
     let delta = rows
         .last()
@@ -394,6 +423,7 @@ pub(crate) fn verdicts(
 ) -> Vec<Verdict> {
     let mut verdicts = Vec::new();
     for row in table.iter().filter(|row| row.name != "warmup") {
+        verdicts.push(entry_verdict(rows, &row.name));
         verdicts.push(steady_verdict(
             &format!("gpu memory steady state ({})", row.name),
             row.metal_slope_mib_min,

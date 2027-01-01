@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
+mod compare;
 mod metrics;
 mod report;
 mod scenarios;
@@ -42,7 +43,7 @@ OPTIONS:
   --tier <name>                  smoke (~10 min), soak (~2 h) or overnight (~8 h); default smoke
   --duration <secs>              scale the tier so its budget matches this wall-clock time
   --out <dir>                    output directory for soak.csv, report.md and verdict.txt
-  --scenarios <list>             comma-separated subset of dialogue,skip,config,saveload,backlog,cgmode,movie,title,mixed
+  --scenarios <list>             comma-separated subset of dialogue,skip,config,saveload,backlog,cgmode,movie,title,mixed,lifecycle
   --sample-every <secs>          sampling interval; default 1
   --fast                         run engine ticks without 60 fps pacing
   --no-present                   skip presenting to the window surface
@@ -51,6 +52,9 @@ OPTIONS:
   --max-footprint-growth <MiB>   steady-state footprint growth limit; default 1.0
   --recycle-ratio <ratio>        return-to-title recycling limit; default 1.10
   --latency-ratio <ratio>        second-half latency growth limit; default 1.20
+  --baseline <dir>               a previous soak output directory; compares per-scenario steady-state
+                                 memory and p95 latency against it (compare.md) and fails on regressions
+  --compare-ratio <ratio>        baseline comparison limit; default 1.15
   --warmup <secs>                seconds skipped before slope fitting; default 60
   --stall <secs>                 single-frame watchdog; default 120
   --help";
@@ -69,6 +73,7 @@ struct Cli {
     stall: Duration,
     only: Vec<String>,
     thresholds: Thresholds,
+    baseline: Option<PathBuf>,
 }
 
 fn main() {
@@ -104,6 +109,7 @@ fn parse_args() -> Result<Cli, String> {
         stall: Duration::from_secs(120),
         only: Vec::new(),
         thresholds: Thresholds::default(),
+        baseline: None,
     };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -168,6 +174,13 @@ fn parse_args() -> Result<Cli, String> {
                 cli.thresholds.footprint_mib_per_min = value
                     .parse()
                     .map_err(|_| format!("invalid --max-footprint-growth `{value}`"))?;
+            }
+            "--baseline" => cli.baseline = Some(PathBuf::from(next("--baseline")?)),
+            "--compare-ratio" => {
+                let value = next("--compare-ratio")?;
+                cli.thresholds.compare_ratio = value
+                    .parse()
+                    .map_err(|_| format!("invalid --compare-ratio `{value}`"))?;
             }
             "--recycle-ratio" => {
                 let value = next("--recycle-ratio")?;
@@ -289,6 +302,13 @@ fn run(cli: Cli) -> Result<bool, String> {
     };
     let table = report::scenario_table(&soak.rows, &soak.scenarios, &cli.thresholds);
     let verdicts = report::verdicts(&soak.rows, &table, &soak.scenarios, &soak.failures, &cli.thresholds);
+    let mut verdicts = verdicts;
+    if let Some(baseline) = &cli.baseline {
+        let baseline_rows = compare::read_csv(&baseline.join("soak.csv"))?;
+        let (comparisons, md) = compare::compare(&baseline_rows, &soak.rows, cli.thresholds.compare_ratio);
+        compare::write_compare(&cli.out_dir, &md)?;
+        verdicts.extend(comparisons);
+    }
     let passed = report::write_report(
         &cli.out_dir,
         &info,

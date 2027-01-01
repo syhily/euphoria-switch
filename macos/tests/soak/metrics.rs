@@ -114,6 +114,16 @@ pub(crate) struct Sample {
     pub(crate) gpu_cap: usize,
 
     pub(crate) gpu_unaccounted: usize,
+
+    pub(crate) texture_store_bytes: usize,
+
+    pub(crate) texture_store_budget: usize,
+
+    pub(crate) gfx_installed_bytes: usize,
+
+    pub(crate) gfx_pinned_bytes: usize,
+
+    pub(crate) gfx_resident_layers: usize,
     pub(crate) pipelines: usize,
     pub(crate) bind_groups: usize,
     pub(crate) pipelines_created: u64,
@@ -181,6 +191,14 @@ impl Sample {
         self.gpu_vertices = memory.vertices;
         self.gpu_cap = renderer.map_or(0, |r| r.gpu_memory_cap());
         self.gpu_unaccounted = self.metal_bytes.saturating_sub(self.gpu_total as u64) as usize;
+        self.texture_store_bytes = renderer.map_or(0, |r| r.textures.resident_bytes());
+        self.texture_store_budget = renderer.map_or(0, |r| r.textures.budget_bytes());
+        if let Some(state) = engine.gfx_state() {
+            let stats = state.surface_stats();
+            self.gfx_installed_bytes = stats.installed_bytes;
+            self.gfx_pinned_bytes = stats.pinned_bytes;
+            self.gfx_resident_layers = stats.resident_layers;
+        }
         self.pipelines = counts.pipelines;
         self.bind_groups = counts.bind_groups;
         self.pipelines_created = counts.pipelines_created;
@@ -257,6 +275,11 @@ impl Sample {
             ("gpu_vertices", self.gpu_vertices.to_string()),
             ("gpu_cap", self.gpu_cap.to_string()),
             ("gpu_unaccounted", self.gpu_unaccounted.to_string()),
+            ("texture_store_bytes", self.texture_store_bytes.to_string()),
+            ("texture_store_budget", self.texture_store_budget.to_string()),
+            ("gfx_installed_bytes", self.gfx_installed_bytes.to_string()),
+            ("gfx_pinned_bytes", self.gfx_pinned_bytes.to_string()),
+            ("gfx_resident_layers", self.gfx_resident_layers.to_string()),
             ("pipelines", self.pipelines.to_string()),
             ("bind_groups", self.bind_groups.to_string()),
             ("pipelines_created", self.pipelines_created.to_string()),

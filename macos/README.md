@@ -114,15 +114,19 @@ cargo build --release --manifest-path macos/Cargo.toml --bin macos-self-test --l
 ```
 
 The long-running resource soak test (`tests/soak/`, binary `macos-soak`) drives the real game on the Metal host
-with automated input through nine scenarios (dialogue, skip, config, save/load, backlog, cg mode, movie,
-return-to-title, mixed) after a warm-up that enters the story and touches the settings page and backlog. Once per
-second it samples RSS and physical footprint (`mach_task_self` VM info), `MTLDevice.currentAllocatedSize`, the
-renderer's `gpu_memory()`/`cache_counts()` and surface-sink statistics, frame-time percentiles, thread and
-file-descriptor counts into `soak.csv`. `report.md` and `verdict.txt` apply the pass criteria: steady-state GPU
-and footprint growth at most 1 MiB/min after warm-up (fitted on 8 s window minima so overlay churn does not count),
+with automated input through ten scenarios (dialogue, skip, config, save/load, backlog, cg mode, movie,
+return-to-title, mixed, lifecycle) after a warm-up that enters the story and touches the settings page and
+backlog. The lifecycle scenario cycles through an engine restart, host suspend and resume, and a window resize,
+taking a settled checkpoint after each cycle. Once per second it samples RSS and physical footprint
+(`mach_task_self` VM info), `MTLDevice.currentAllocatedSize`, the renderer's `gpu_memory()`/`cache_counts()` and
+surface-sink statistics, the CPU pixel memory held by the surface versions, frame-time percentiles, thread and
+file-descriptor counts into `soak.csv`. `report.md` and `verdict.txt` apply the pass criteria: every scenario
+was actually entered (its samples show the expected `ScreenKind` base and overlay), steady-state GPU and
+footprint growth at most 1 MiB/min after warm-up (fitted on 8 s window minima so overlay churn does not count),
 per-iteration settled checkpoints of the cyclic scenarios and the return-to-title cycle within 110% of the first
-checkpoint, second-half dialogue latency growth at most 20%, zero validation, readback and script errors, stable
-file-descriptor and thread counts. The exit code is non-zero when any criterion fails.
+checkpoint, second-half dialogue latency growth at most 20%, zero validation, readback and script errors, no
+bind group pinning a retired texture, sink resident textures within the surface budget, stable file-descriptor
+and thread counts. The exit code is non-zero when any criterion fails.
 
 ```sh
 bash tools/run-tests.sh soak                         # smoke tier (~10 min) into target/macos-soak
@@ -134,4 +138,7 @@ SOAK_TIER=soak bash tools/run-tests.sh soak          # ~2 h; overnight runs ~8 h
 `--duration` rescales a tier to a wall-clock budget, `--scenarios` selects a subset, `--fast` removes the 60 fps
 pacing, `--validate` enables the Metal validation layer, and the thresholds accept overrides (`--max-gpu-growth`,
 `--max-footprint-growth`, `--recycle-ratio`, `--latency-ratio`, `--warmup`). Always pass `--save` so quick saves
-never touch the real save directory.
+never touch the real save directory. Pass `--baseline <dir>` with a previous output directory to compare the two
+builds: every scenario's steady-state (last third) median Metal, footprint, RSS and renderer GPU memory and its
+p95 tick and frame time are listed against the baseline in `compare.md`, and a scenario whose worst ratio exceeds
+`--compare-ratio` (default 1.15) fails the run, so a build-to-build regression is caught before a long soak.

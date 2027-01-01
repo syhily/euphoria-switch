@@ -20,6 +20,8 @@ pub(crate) struct Tier {
 
     pub(crate) title_returns: u32,
 
+    pub(crate) lifecycle_cycles: u32,
+
     pub(crate) mixed: Duration,
 
     pub(crate) scenario_cap: Duration,
@@ -48,6 +50,7 @@ impl Tier {
                 cg_cycles: 8,
                 movie_plays: 1,
                 title_returns: 3,
+                lifecycle_cycles: 3,
                 mixed: Duration::from_secs(60),
                 scenario_cap: Duration::from_secs(300),
                 warmup: Duration::from_secs(20),
@@ -62,6 +65,7 @@ impl Tier {
                 cg_cycles: 120,
                 movie_plays: 5,
                 title_returns: 20,
+                lifecycle_cycles: 10,
                 mixed: Duration::from_secs(30 * 60),
                 scenario_cap: Duration::from_secs(45 * 60),
                 warmup: Duration::from_secs(60),
@@ -76,6 +80,7 @@ impl Tier {
                 cg_cycles: 500,
                 movie_plays: 30,
                 title_returns: 50,
+                lifecycle_cycles: 20,
                 mixed: Duration::from_secs(150 * 60),
                 scenario_cap: Duration::from_secs(120 * 60),
                 warmup: Duration::from_secs(120),
@@ -111,6 +116,7 @@ impl Tier {
             cg_cycles: count(self.cg_cycles),
             movie_plays: count(self.movie_plays),
             title_returns: count(self.title_returns),
+            lifecycle_cycles: count(self.lifecycle_cycles),
             mixed: time(self.mixed),
             scenario_cap: time(self.scenario_cap),
             warmup: self.warmup,
