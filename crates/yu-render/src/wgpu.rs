@@ -77,7 +77,6 @@ struct VertexBufferSlot {
 }
 pub struct WgpuRenderer {
     pub textures: TextureStore,
-    gpu: GpuResources,
     exact_composer: Option<exact_compose::ExactComposer>,
     vertex_buffer: Option<VertexBufferSlot>,
     readback: ReadbackCache,
@@ -104,6 +103,10 @@ pub struct WgpuRenderer {
     surface_state: Option<Rc<RefCell<yu_gfx::GfxState>>>,
     surface_budget: Option<usize>,
     last_surface: Option<(yu_gfx::SurfaceStats, SurfaceSinkStats)>,
+
+    // Every other field owns wgpu handles, so the context drops last (struct fields drop in declaration
+    // order); Vulkan must destroy its resources before the device.
+    gpu: GpuResources,
 }
 
 impl Drop for WgpuRenderer {
@@ -112,9 +115,12 @@ impl Drop for WgpuRenderer {
     }
 }
 pub(crate) struct GpuResources {
-    pub(crate) ctx: GpuContext,
     pub(crate) pipelines: PipelineCache,
     pub(crate) gpu_textures: TextureCache,
     pub(crate) targets: TargetSet,
     pub(crate) surfaces: LayerSurfaces,
+
+    // Vulkan destroys the device when its last handle drops and wgpu frees a texture in its own Drop, so the
+    // context must outlive every resource field: struct fields drop in declaration order.
+    pub(crate) ctx: GpuContext,
 }

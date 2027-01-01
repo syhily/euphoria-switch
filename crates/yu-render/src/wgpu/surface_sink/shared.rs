@@ -43,7 +43,6 @@ pub(crate) struct ProducedTexture {
 }
 
 pub struct SinkShared {
-    pub(crate) ctx: GpuContext,
     pub(crate) pipelines: PipelineCache,
 
     pub(crate) exact: Option<ExactComposer>,
@@ -76,6 +75,10 @@ pub struct SinkShared {
     pub(crate) text_gpu: Rc<RefCell<crate::wgpu::text_gpu::TextGpuRenderer>>,
 
     pub stats: SurfaceSinkStats,
+
+    // Vulkan destroys the device when its last handle drops and wgpu frees a texture in its own Drop, so the
+    // context must outlive every resource field: struct fields drop in declaration order.
+    pub(crate) ctx: GpuContext,
 }
 
 impl Drop for SinkShared {
