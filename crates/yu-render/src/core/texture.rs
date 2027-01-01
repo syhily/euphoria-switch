@@ -80,6 +80,7 @@ impl Drop for PrefetchWorker {
     }
 }
 const PREFETCH_MAX_PENDING: usize = 128;
+pub(crate) const PREFETCH_IN_FLIGHT_RESERVE_BYTES: usize = 1024 * 1024;
 const PREFETCH_WORKER_THREADS: usize = 3;
 #[derive(Clone)]
 pub enum MovieSlot {

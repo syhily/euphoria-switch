@@ -78,7 +78,7 @@ fn missing_failure_recovers_through_prefetch_on_a_later_frame() {
 }
 
 #[test]
-fn prefetch_budget_drops_results_but_sync_path_still_works() {
+fn zero_prefetch_budget_dispatches_nothing_but_sync_path_still_works() {
     let mut store = store_with_tuning(
         &[
             (b"img/a.png", png_solid([1, 2, 3, 255])),
@@ -91,14 +91,14 @@ fn prefetch_budget_drops_results_but_sync_path_still_works() {
             ..yu_render::core::RenderTuning::default()
         },
     );
-    assert_eq!(store.prefetch_request(&[b"img/a".to_vec(), b"img/b".to_vec()]), 2);
-    wait_prefetch_idle(&mut store);
     assert_eq!(
-        store.prefetch_stats().bytes,
+        store.prefetch_request(&[b"img/a".to_vec(), b"img/b".to_vec()]),
         0,
-        "over-budget results must not stay in the pool"
+        "a budget that cannot hold one in-flight decode dispatches nothing"
     );
-    assert!(store.prefetch_stats().dropped >= 1, "over-budget must count as dropped");
+    wait_prefetch_idle(&mut store);
+    assert_eq!(store.prefetch_stats().bytes, 0, "nothing is decoded into the pool");
+    assert_eq!(store.decoded_count(), 0, "no worker decodes for an unreachable budget");
     assert!(!store.cached(b"img/a"));
 
     let tex = store.resolve(b"img/a").expect("sync fallback");
@@ -277,4 +277,43 @@ fn live_assets_survive_budget_eviction() {
     assert!(!store.cached(b"b/img"), "non-live assets are evicted LRU");
     assert_eq!(store.resident_bytes(), MB);
     assert_eq!(store.take_evicted_keys(), vec![b"b/img".to_vec()]);
+}
+
+#[test]
+fn in_flight_prefetch_decodes_reserve_the_budget() {
+    let mut store = store_with_tuning(
+        &[
+            (b"img/a.png", png_solid([1, 2, 3, 255])),
+            (b"img/b.png", png_solid([4, 5, 6, 255])),
+            (b"img/c.png", png_solid([7, 8, 9, 255])),
+        ],
+        vec![ImageFormat::Png],
+        yu_render::core::RenderTuning {
+            prefetch: true,
+            prefetch_mb: 2,
+            ..yu_render::core::RenderTuning::default()
+        },
+    );
+    let keys = |names: &[&[u8]]| names.iter().map(|n| n.to_vec()).collect::<Vec<_>>();
+    assert_eq!(
+        store.prefetch_request(&keys(&[b"img/a", b"img/b", b"img/c"])),
+        2,
+        "two in-flight decodes fill the 2 MiB budget at the 1 MiB reservation"
+    );
+    assert_eq!(
+        store.prefetch_bytes(),
+        2 * 1024 * 1024,
+        "in-flight decodes charge their reservation"
+    );
+    wait_prefetch_idle(&mut store);
+    assert_eq!(
+        store.prefetch_request(&keys(&[b"img/c"])),
+        1,
+        "the finished decodes free their reservations"
+    );
+    wait_prefetch_idle(&mut store);
+    assert!(
+        store.try_promote_for_upload(b"img/c"),
+        "the third decode lands in the pool once its reservation fits"
+    );
 }

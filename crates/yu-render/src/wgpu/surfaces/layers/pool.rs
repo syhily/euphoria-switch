@@ -43,14 +43,14 @@ impl LayerSurfaces {
             return Ok(tex);
         }
         let total = self.budget();
-        if self.live_bytes() + bytes > total {
-            self.reclaim();
-            if self.live_bytes() + bytes > total {
+        if self.resident_bytes() + bytes > total {
+            self.trim_pool(total.saturating_sub(bytes));
+            if self.resident_bytes() + bytes > total {
                 return Err(detail_diag(
                     "gpu.surface.budget",
                     format!(
                         "{width}x{height} (resident {}MB of {}MB)",
-                        self.live_bytes() / (1024 * 1024),
+                        self.resident_bytes() / (1024 * 1024),
                         total / (1024 * 1024)
                     ),
                 ));
@@ -130,6 +130,10 @@ impl LayerSurfaces {
         }
     }
     fn recycle(&mut self, serial: u64, tex: TexRef) {
+        if self.resident_bytes() + tex.bytes() > self.budget() {
+            self.retired.push(tex.id);
+            return;
+        }
         let entry = self.pool.entry((tex.width, tex.height)).or_default();
         if entry.len() >= POOL_PER_SIZE {
             self.retired.push(tex.id);
@@ -140,14 +144,27 @@ impl LayerSurfaces {
         self.stats.released += 1;
         self.stats.last_recycled = serial;
     }
+
+    fn trim_pool(&mut self, resident_below: usize) {
+        while self.resident_bytes() > resident_below {
+            let Some(list) = self
+                .pool
+                .values_mut()
+                .max_by_key(|list| list.first().map_or(0, TexRef::bytes))
+            else {
+                break;
+            };
+            let Some(tex) = list.pop() else {
+                break;
+            };
+            self.pooled_bytes = self.pooled_bytes.saturating_sub(tex.bytes());
+            self.retired.push(tex.id);
+        }
+    }
     pub(crate) fn drop_pool(&mut self) {
         self.retired.extend(self.pool.values().flatten().map(|tex| tex.id));
         self.pool.clear();
         self.pooled_bytes = 0;
-    }
-    pub(crate) fn reclaim(&mut self) {
-        self.drop_pool();
-        self.recycle_completed();
     }
     pub(crate) fn recycle_completed(&mut self) {
         let completed = self.completed.load(Ordering::Acquire);

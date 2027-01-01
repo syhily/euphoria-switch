@@ -18,7 +18,12 @@ impl TextureStore {
     }
 
     pub fn prefetch_bytes(&self) -> usize {
-        self.prefetch_bytes
+        self.prefetch_bytes + self.prefetch_in_flight_bytes()
+    }
+
+    pub(super) fn prefetch_in_flight_bytes(&self) -> usize {
+        let pending = self.prefetch.as_ref().map_or(0, |worker| worker.pending.len());
+        pending.saturating_mul(self.prefetch_in_flight_reserve)
     }
 
     pub fn set_budget_bytes(&mut self, bytes: usize) {

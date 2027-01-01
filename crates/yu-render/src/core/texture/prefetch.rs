@@ -122,6 +122,11 @@ impl TextureStore {
             if worker.pending.len() >= PREFETCH_MAX_PENDING {
                 break;
             }
+            if self.prefetch_bytes + self.prefetch_in_flight_bytes() + self.prefetch_in_flight_reserve
+                > self.prefetch_budget_bytes
+            {
+                break;
+            }
             let lookup = match self.resolve_lookup(key) {
                 Ok(value) => value,
                 Err(_) => continue,
@@ -172,7 +177,10 @@ impl TextureStore {
                         continue;
                     }
                     let bytes = texture.rgba.len();
-                    if self.prefetch_budget_bytes == 0 || bytes > self.prefetch_budget_bytes {
+                    self.prefetch_in_flight_reserve = self
+                        .prefetch_in_flight_reserve
+                        .saturating_add(bytes.saturating_sub(self.prefetch_in_flight_reserve) / 8);
+                    if bytes + self.prefetch_bytes + self.prefetch_in_flight_bytes() > self.prefetch_budget_bytes {
                         self.prefetch_dropped += 1;
                         continue;
                     }
@@ -196,7 +204,7 @@ impl TextureStore {
     }
 
     pub(crate) fn evict_prefetch(&mut self) {
-        if self.prefetch_bytes <= self.prefetch_budget_bytes {
+        if self.prefetch_bytes + self.prefetch_in_flight_bytes() <= self.prefetch_budget_bytes {
             return;
         }
         let mut candidates: Vec<(u64, Vec<u8>)> = self
@@ -206,7 +214,7 @@ impl TextureStore {
             .collect();
         candidates.sort_unstable_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
         for (_, key) in candidates {
-            if self.prefetch_bytes <= self.prefetch_budget_bytes {
+            if self.prefetch_bytes + self.prefetch_in_flight_bytes() <= self.prefetch_budget_bytes {
                 break;
             }
             if let Some(entry) = self.prefetch_pool.remove(&key) {
