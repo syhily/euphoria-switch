@@ -1,21 +1,21 @@
+mod handler;
+mod shell;
+
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
 
-use winit::application::ApplicationHandler;
+use handler::GameHandler;
+use shell::ShellParts;
+use shell::WindowSync;
+use shell::sync_window_with_engine;
 use winit::dpi::LogicalPosition;
 use winit::dpi::LogicalSize;
-use winit::event::ElementState;
-use winit::event::WindowEvent;
-use winit::event_loop::ActiveEventLoop;
 use winit::event_loop::EventLoop;
-use winit::keyboard::KeyCode;
-use winit::keyboard::PhysicalKey;
 use winit::platform::pump_events::EventLoopExtPumpEvents;
 use winit::window::Window;
-use winit::window::WindowId;
 use yu_engine::engine::Engine;
 use yu_gfx::WindowHostState;
 use yu_host::create::EmbeddedEngineSpec;
@@ -31,7 +31,6 @@ use crate::dialog_ui::pick_game_folder_dialog;
 use crate::dialog_ui::run_simple_dialog;
 use crate::input;
 use crate::locale::system_ui_language;
-use crate::menu_ui::run_menu_popup;
 use crate::paths::GAME_TITLE;
 use crate::paths::HostDirs;
 use crate::paths::LaunchOptions;
@@ -43,7 +42,6 @@ use crate::present::LinuxPresenter;
 use crate::present::create_window_on_loop;
 use crate::tray::TrayController;
 use crate::tray::TrayEvent;
-use crate::tray::build_menu_entries;
 use crate::ui_draw::FontBook;
 use crate::window::LinuxWindow;
 use crate::window::WINDOW_TITLE;
@@ -107,246 +105,6 @@ fn report_startup_error(message: &str) {
 fn write_boot_marker(dirs: &HostDirs, stage: &str) {
     let _ = fs::create_dir_all(&dirs.support_dir);
     let _ = fs::write(dirs.support_dir.join("boot.txt"), format!("{stage}\n"));
-}
-
-#[derive(Default)]
-struct WindowSync {
-    last_foreground: Option<bool>,
-    background_exec: bool,
-    engine_paused: bool,
-    cursor_kind: i64,
-    cursor_asset: Vec<u8>,
-    cursor_custom: Option<(u32, u32, Vec<u8>, u32, u32)>,
-    tray_icon_key: Vec<u8>,
-    tray_icon_rgba: Option<(u32, u32, Vec<u8>)>,
-    last_present_size: Option<(u32, u32)>,
-    alt_down: bool,
-}
-
-struct ShellParts {
-    presenter: LinuxPresenter,
-    tray: TrayController,
-    fonts: FontBook,
-    sync: WindowSync,
-}
-
-struct GameHandler<'a> {
-    window_id: WindowId,
-    window: &'a mut LinuxWindow,
-    engine: &'a mut Engine,
-    input_state: &'a mut HostInputBuffer,
-    alt_down: &'a mut bool,
-}
-
-impl GameHandler<'_> {
-    fn update_game_cursor(&mut self, lx: f64, ly: f64) {
-        let (vw, vh) = self.window.logical_size();
-        let vp = self.engine.viewport();
-        if let Some(pos) = input::window_point_to_game(lx, ly, vw, vh, vp.width, vp.height) {
-            self.input_state.set_cursor(pos);
-        }
-    }
-}
-
-impl ApplicationHandler for GameHandler<'_> {
-    fn resumed(&mut self, _event_loop: &ActiveEventLoop) {
-        self.window.state.suspended = false;
-    }
-
-    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
-        self.window.state.suspended = true;
-        self.input_state.release_all_held(self.engine);
-    }
-
-    fn window_event(&mut self, _event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
-        if id != self.window_id {
-            return;
-        }
-        match event {
-            WindowEvent::CloseRequested => {
-                self.input_state.quit = true;
-            }
-            WindowEvent::Resized(size) => {
-                self.window.state.physical_size = (size.width, size.height);
-            }
-            WindowEvent::ScaleFactorChanged { .. } => {
-                self.window.state.physical_size = self.window.backing_size();
-            }
-            WindowEvent::Focused(focused) => {
-                self.window.state.focused = focused;
-                if !focused {
-                    *self.alt_down = false;
-                    self.input_state.release_all_held(self.engine);
-                }
-                self.engine.set_window_host_state(
-                    0,
-                    WindowHostState {
-                        active: Some(focused),
-                        ..Default::default()
-                    },
-                );
-            }
-            WindowEvent::Occluded(occluded) => {
-                self.window.state.occluded = occluded;
-            }
-            WindowEvent::ModifiersChanged(modifiers) => {
-                *self.alt_down = modifiers.state().alt_key();
-            }
-            WindowEvent::KeyboardInput { event, .. } => {
-                let PhysicalKey::Code(code) = event.physical_key else {
-                    return;
-                };
-                let pressed = event.state == ElementState::Pressed;
-                if code == KeyCode::Enter && pressed && *self.alt_down {
-                    self.window.toggle_fullscreen();
-                    return;
-                }
-                if let Some(name) = input::button_name_for_keycode(code) {
-                    self.input_state.press_key_filtered(&name, pressed, event.repeat);
-                }
-            }
-            WindowEvent::CursorEntered { .. } => {
-                self.window.state.cursor_in_client = true;
-            }
-            WindowEvent::CursorLeft { .. } => {
-                self.window.state.cursor_in_client = false;
-            }
-            WindowEvent::CursorMoved { position, .. } => {
-                let scale = self.window.scale_factor().max(0.01);
-                let lx = position.x / scale;
-                let ly = position.y / scale;
-                self.window.set_cursor_logical(lx, ly);
-                self.update_game_cursor(lx, ly);
-            }
-            WindowEvent::MouseInput { state, button, .. } => {
-                let (lx, ly) = self.window.cursor_logical();
-                self.update_game_cursor(lx, ly);
-                if let Some(name) = input::mouse_button_name(button) {
-                    self.input_state.update_key_state(name, state.is_pressed());
-                }
-            }
-            WindowEvent::MouseWheel { delta, .. } => {
-                let lines = input::wheel_lines(&delta);
-                if lines.abs() >= 0.01 {
-                    let count = (lines.abs().round() as usize).clamp(1, 6);
-                    self.input_state.queue_scroll(lines > 0.0, count);
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
-fn sync_window_with_engine(
-    event_loop: &mut EventLoop<()>,
-    ctx: &GpuContext,
-    window: &mut LinuxWindow,
-    engine: &mut Engine,
-    parts: &mut ShellParts,
-    input_state: &mut HostInputBuffer,
-) {
-    let req = yu_host::window_sync::take_main_window_requests(engine);
-    if let Some(mode) = req.minimize {
-        window.apply_minimize_mode(mode);
-        if mode != 0 {
-            input_state.release_all_held(engine);
-        }
-    }
-    if let Some(max) = req.maximize {
-        window.set_maximized(max);
-    }
-    let logical = (engine.viewport().width.max(1), engine.viewport().height.max(1));
-    if let Some((w, h)) = yu_host::window_sync::resolve_client_resize(
-        req.resize,
-        yu_host::window_sync::WindowResizeContext {
-            current: window.client_size(),
-            logical,
-            fullscreen: window.fullscreen_flag(),
-            maximized: window.is_maximized(),
-        },
-    ) {
-        window.set_client_size(w, h);
-    }
-    if let Some((x, y)) = req.pos {
-        window.move_to(x, y);
-    }
-    if req.focus {
-        window.focus_window();
-    }
-    if let Some((count, timeout)) = req.flash {
-        window.flash_window(count, timeout);
-    }
-
-    let win_state = engine
-        .last_frame()
-        .and_then(|f| f.windows.iter().find(|w| w.number == 0).cloned())
-        .or_else(|| engine.main_window_state());
-    if let Some(ws) = &win_state {
-        if (ws.fullscreen != 0) != window.fullscreen_flag() {
-            window.set_fullscreen(ws.fullscreen != 0);
-        }
-        yu_host::window_sync::report_host_window_state(
-            engine,
-            yu_host::window_sync::HostStateSnapshot {
-                minimized: window.state.minimized,
-                maximized: window.is_maximized(),
-                active: window.is_foreground(),
-                client_size: window.client_size(),
-                pos: window.outer_pos(),
-            },
-        );
-    }
-
-    let desired_title = yu_host::tray::window_title_for(engine, WINDOW_TITLE);
-    window.set_title(&desired_title);
-
-    let tray = engine.tray_state().unwrap_or_default();
-    let menu_root = yu_host::tray::menu_root(&tray.menu_id);
-    if tray.enabled {
-        let entries = {
-            let items = engine.menu_items_for(&menu_root);
-            let mut children_of = |id: &[u8]| engine.menu_items_for(id);
-            build_menu_entries(&items, 0, &mut children_of)
-        };
-        if parts.sync.tray_icon_rgba.is_none() || tray.icon_id != parts.sync.tray_icon_key {
-            let icon_rgba = yu_host::tray::tray_icon_surface(engine, &tray.icon_id)
-                .map(|s| (s.width, s.height, s.rgba))
-                .filter(|(w, _, rgba)| *w > 0 && !rgba.is_empty());
-            parts.sync.tray_icon_key.clone_from(&tray.icon_id);
-            parts.sync.tray_icon_rgba = icon_rgba;
-        }
-        parts.tray.sync(
-            true,
-            &desired_title,
-            &decode_tray_tooltip(engine, &tray.name),
-            entries,
-            parts.sync.tray_icon_rgba.clone(),
-        );
-    } else {
-        parts.tray.sync(false, &desired_title, "", Vec::new(), None);
-    }
-
-    for (menu_id, _context) in engine.take_menu_popup_requests() {
-        let root = menu_id
-            .filter(|m| !m.is_empty())
-            .map_or_else(|| menu_root.clone(), |m| yu_host::tray::menu_root(&m));
-        let items = engine.menu_items_for(&root);
-        if items.is_empty() {
-            continue;
-        }
-        let pos = window.cursor_screen_position();
-        let chosen = {
-            let mut children_of = |id: &[u8]| engine.menu_items_for(id);
-            run_menu_popup(event_loop, ctx, items, pos, &mut children_of, &mut parts.fonts)
-        };
-        if let Some(code) = chosen.filter(|c| *c > 0) {
-            engine.set_menu_code(code);
-        }
-    }
-}
-
-fn decode_tray_tooltip(engine: &Engine, name: &[u8]) -> String {
-    yu_host::dialog::decode_dialog_text(engine.text_tunnel().as_ref(), name, b"script-text")
 }
 
 pub fn run(options: RunOptions) -> Result<(), String> {
