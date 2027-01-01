@@ -156,8 +156,8 @@ fn skipped_renders_settle_the_sink_encoder_before_the_next_tick() {
     let stats = gpu.wgpu_renderer().unwrap().surface_sink_stats().unwrap();
     assert_eq!(
         (stats.executed, stats.submits),
-        (5, 5),
-        "each skipped tick settled the sink encoder"
+        (6, 6),
+        "each skipped tick settled the sink encoder, fill-source paints included"
     );
     gpu.tick().unwrap();
     cpu.tick().unwrap();

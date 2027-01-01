@@ -38,12 +38,8 @@ fn plain_header() -> Vec<u8> {
     vec![0x0f]
 }
 
-fn fixture() -> Vec<u8> {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../yu-engine/tests/movie/fixtures/mp3_track.bin"
-    );
-    std::fs::read(path).expect("mp3_track.bin fixture")
+fn fixture() -> &'static [u8] {
+    include_bytes!("../../../yu-engine/tests/movie/fixtures/mp3_track.bin")
 }
 
 #[test]
