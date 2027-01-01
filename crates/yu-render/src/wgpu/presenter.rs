@@ -1,4 +1,6 @@
+mod overlay;
 use naga::ShaderStage;
+pub use overlay::PresentOverlay;
 pub use yu_gfx::ViewportRect;
 pub use yu_gfx::fit_viewport_rect;
 use yu_shader::plan;
@@ -102,7 +104,7 @@ impl WindowPresenter {
         })
     }
 
-    fn pipeline(
+    pub(crate) fn pipeline(
         ctx: &GpuContext,
         layout: &wgpu::PipelineLayout,
         modules: &ProgramModules,
@@ -142,7 +144,7 @@ impl WindowPresenter {
         Ok(pipeline)
     }
 
-    fn descriptor<'a>(
+    pub(crate) fn descriptor<'a>(
         layout: &'a wgpu::PipelineLayout,
         targets: &'a [Option<wgpu::ColorTargetState>],
         vertex_module: &'a wgpu::ShaderModule,
@@ -169,26 +171,6 @@ impl WindowPresenter {
             multiview_mask: None,
             cache: None,
         }
-    }
-
-    pub fn overlay_pipeline(&self, ctx: &GpuContext) -> Result<wgpu::RenderPipeline, String> {
-        let layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("window overlay layout"),
-            bind_group_layouts: &[Some(&self.bind_group_layout)],
-            immediate_size: 0,
-        });
-        let modules = ctx.create_program_shader_module(Program::Present);
-        Self::pipeline(
-            ctx,
-            &layout,
-            &modules,
-            self.config.format,
-            wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING,
-        )
-    }
-
-    pub fn overlay_binding(&self, ctx: &GpuContext, texture: &wgpu::Texture) -> wgpu::BindGroup {
-        self.make_bind_group(ctx, texture, "window overlay")
     }
 
     pub fn resize(&mut self, device: &wgpu::Device, width: u32, height: u32) {
@@ -246,7 +228,7 @@ impl WindowPresenter {
         Ok(out)
     }
 
-    fn ensure_cpu_texture(&mut self, ctx: &GpuContext, width: u32, height: u32) {
+    pub(crate) fn ensure_cpu_texture(&mut self, ctx: &GpuContext, width: u32, height: u32) {
         if self
             .cpu_texture
             .as_ref()
@@ -272,7 +254,7 @@ impl WindowPresenter {
         self.cpu_bind_group = None;
     }
 
-    fn make_bind_group(&self, ctx: &GpuContext, texture: &wgpu::Texture, label: &str) -> wgpu::BindGroup {
+    pub(crate) fn make_bind_group(&self, ctx: &GpuContext, texture: &wgpu::Texture, label: &str) -> wgpu::BindGroup {
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some(label),
@@ -290,7 +272,7 @@ impl WindowPresenter {
         })
     }
 
-    fn acquire_frame(&self, ctx: &GpuContext) -> Result<Option<wgpu::SurfaceTexture>, String> {
+    pub(crate) fn acquire_frame(&self, ctx: &GpuContext) -> Result<Option<wgpu::SurfaceTexture>, String> {
         match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
                 Ok(Some(frame))
@@ -315,7 +297,7 @@ impl WindowPresenter {
         }
     }
 
-    fn draw_frame(
+    pub(crate) fn draw_frame(
         &self,
         ctx: &GpuContext,
         bind_group: Option<&wgpu::BindGroup>,
@@ -400,54 +382,4 @@ impl WindowPresenter {
     ) -> Result<bool, String> {
         self.present_with_overlay(ctx, screen, content_changed, None)
     }
-
-    pub fn present_with_overlay(
-        &mut self,
-        ctx: &GpuContext,
-        screen: Option<(u64, u32, u32, &wgpu::Texture)>,
-        content_changed: bool,
-        overlay: Option<PresentOverlay<'_>>,
-    ) -> Result<bool, String> {
-        let Some((_, tex_w, tex_h, _)) = screen else {
-            return Ok(false);
-        };
-        let rect = fit_viewport_rect(
-            f64::from(self.config.width.max(1)),
-            f64::from(self.config.height.max(1)),
-            f64::from(tex_w),
-            f64::from(tex_h),
-        );
-        self.present_with_overlay_in(ctx, screen, content_changed, overlay, rect)
-    }
-
-    pub fn present_with_overlay_in(
-        &mut self,
-        ctx: &GpuContext,
-        screen: Option<(u64, u32, u32, &wgpu::Texture)>,
-        content_changed: bool,
-        overlay: Option<PresentOverlay<'_>>,
-        rect: ViewportRect,
-    ) -> Result<bool, String> {
-        if !self.needs_present && !content_changed {
-            return Ok(false);
-        }
-        let Some((id, _, _, texture)) = screen else {
-            return Ok(false);
-        };
-        if self.bound_screen_id != Some(id) {
-            self.screen_bind_group = Some(self.make_bind_group(ctx, texture, "window screen bind group"));
-            self.bound_screen_id = Some(id);
-        }
-        let out = self.draw_frame(ctx, self.screen_bind_group.as_ref(), overlay, &rect)?;
-        if out {
-            self.needs_present = false;
-        }
-        Ok(out)
-    }
-}
-
-pub struct PresentOverlay<'a> {
-    pub pipeline: &'a wgpu::RenderPipeline,
-    pub bind_group: &'a wgpu::BindGroup,
-    pub viewport: Option<(f32, f32, f32, f32)>,
 }
