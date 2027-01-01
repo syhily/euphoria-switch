@@ -17,12 +17,12 @@ use crate::wgpu::surface_sink::ResidentTexture;
 use crate::wgpu::surface_sink::SinkShared;
 use crate::wgpu::surfaces::TexRef;
 
-struct TextBatch {
-    base: Rc<TexRef>,
-    placements: Vec<GlyphPlacement>,
+pub(crate) struct TextBatch {
+    pub(crate) base: Rc<TexRef>,
+    pub(crate) placements: Vec<GlyphPlacement>,
 }
 
-enum TextVersion {
+pub(crate) enum TextVersion {
     Prefix { batch: Rc<RefCell<TextBatch>>, end: usize },
     Rendered(Rc<TexRef>),
 }
@@ -78,9 +78,9 @@ impl TextVersion {
     }
 }
 
-pub(super) struct PendingText {
-    source: WeakStorageHandle,
-    version: Weak<RefCell<TextVersion>>,
+pub(crate) struct PendingText {
+    pub(crate) source: WeakStorageHandle,
+    pub(crate) version: Weak<RefCell<TextVersion>>,
 }
 
 impl SinkShared {
@@ -213,5 +213,75 @@ impl SinkShared {
             });
         }
         self.text_versions = versions;
+    }
+}
+
+pub(crate) fn vertex_stride() -> u64 {
+    std::mem::size_of::<crate::wgpu::textures::Vertex>() as u64
+}
+
+impl SinkShared {
+    pub(crate) fn text_placements(
+        &self,
+        draw: &yu_gfx::TextDraw,
+        canvas: yu_gfx::SizeU32,
+    ) -> Result<Vec<crate::core::GlyphPlacement>, Diag> {
+        let placements = self
+            .text
+            .borrow_mut()
+            .collect_glyphs_skipping_missing(draw)
+            .map_err(|reason| Diag::recoverable("gpu.surface_sink.text", Boundary::Platform).with_detail(reason))?
+            .0;
+        Ok(placements
+            .into_iter()
+            .filter(|placement| {
+                let fits = i64::from(placement.x) + i64::from(placement.image.width) <= i64::from(canvas.width)
+                    && i64::from(placement.y) + i64::from(placement.image.height) <= i64::from(canvas.height);
+                !placement.image.is_empty() && fits
+            })
+            .collect())
+    }
+
+    pub(crate) fn render_text(
+        &mut self,
+        base: &Rc<TexRef>,
+        placements: &[crate::core::GlyphPlacement],
+    ) -> Result<Rc<TexRef>, Diag> {
+        let mut vertices = Vec::new();
+        let (target, mut planned) = self.text_gpu.borrow_mut().build(
+            &self.ctx,
+            &mut self.pipelines,
+            &mut self.surfaces,
+            crate::wgpu::text_gpu::TextLayerInput {
+                cache_key: None,
+                base: Rc::clone(base),
+                base_uv: [0.0, 0.0, 1.0, 1.0],
+                base_filter: crate::wgpu::pipelines::FilterKind::Point,
+                width: base.width,
+                height: base.height,
+                placements,
+                vertices: &mut vertices,
+            },
+        )?;
+        let (vertex_buffer, first_vertex) = self.write_vertices(bytemuck::cast_slice(&vertices))?;
+        planned.first_vertex += first_vertex;
+        let SinkShared { pipelines, encoder, .. } = self;
+        let encoder = encoder.get_or_insert_with(|| {
+            self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("yu-backend-wgpu surface sink"),
+            })
+        });
+        crate::wgpu::render::encode::pass::encode_quad_draw_run(
+            crate::wgpu::render::encode::pass::QuadDrawRun {
+                pipelines,
+                vertex_buffer: Some(&vertex_buffer),
+                target_view: &target.view,
+                pass: &planned,
+                index: 0,
+                next_load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+            },
+            encoder,
+        )?;
+        Ok(target)
     }
 }
