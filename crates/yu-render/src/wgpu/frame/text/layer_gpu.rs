@@ -128,8 +128,7 @@ pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
                 pipelines,
                 surfaces,
                 crate::wgpu::text_gpu::TextLayerInput {
-                    layer: id,
-                    identity,
+                    cache_key: Some((id, identity)),
                     base: Rc::clone(&raw.tex),
                     base_uv: raw.uv,
                     base_filter,

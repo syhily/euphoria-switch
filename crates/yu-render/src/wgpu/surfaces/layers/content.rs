@@ -40,7 +40,7 @@ impl LayerSurfaces {
             .pool
             .values()
             .flatten()
-            .chain(&self.checked_out)
+            .chain(self.checked_out.iter().map(Rc::as_ref))
             .chain(self.pending.iter().map(|(_, tex)| tex))
         {
             visit(tex.id, tex.bytes());

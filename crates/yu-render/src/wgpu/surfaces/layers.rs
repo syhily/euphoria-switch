@@ -15,10 +15,10 @@ use crate::wgpu::surfaces::TexRef;
 type ContentTrim = BTreeMap<(u64, u64, i64), Option<(i64, i64, i64, i64)>>;
 pub struct LayerSurfaces {
     pub(super) layers: BTreeMap<LayerId, LayerState>,
-    pub(super) pool: BTreeMap<(u32, u32), Vec<Rc<TexRef>>>,
+    pub(super) pool: BTreeMap<(u32, u32), Vec<TexRef>>,
     pub(super) content_trim: ContentTrim,
     pub(super) checked_out: Vec<Rc<TexRef>>,
-    pub(super) pending: std::collections::VecDeque<(u64, Rc<TexRef>)>,
+    pub(super) pending: std::collections::VecDeque<(u64, TexRef)>,
     pub(super) pending_bytes: usize,
     pub(super) submitted: u64,
     pub(super) completed: Arc<AtomicU64>,

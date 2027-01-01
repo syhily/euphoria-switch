@@ -5,8 +5,10 @@ use std::rc::Weak;
 
 use yu_diag::Boundary;
 use yu_diag::Diag;
+use yu_gfx::FrozenAsset;
 use yu_gfx::FrozenSurface;
 use yu_gfx::SurfaceCommand;
+use yu_gfx::WeakStorageHandle;
 use yu_gfx::surface::Paint;
 use yu_gfx::surface::Texture;
 use yu_gfx::surface::cgact_filter::CgactBlurKind;
@@ -93,13 +95,39 @@ pub(crate) struct SinkMemory {
 
 struct ProducedTexture {
     tick: u64,
-
     identity: usize,
-
+    source: WeakStorageHandle,
     texture: Rc<TexRef>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct UploadKey {
+    storage: usize,
+    origin: (u32, u32),
+    covered: (u32, u32),
+    canvas: (u32, u32),
+}
+
+impl UploadKey {
+    fn new(asset: &FrozenAsset) -> Self {
+        let (origin, covered) = asset.region();
+        let canvas = asset.canvas();
+        Self {
+            storage: asset.storage_identity(),
+            origin,
+            covered: (covered.width, covered.height),
+            canvas: (canvas.width, canvas.height),
+        }
+    }
+}
+
+struct ResidentTexture {
+    source: WeakStorageHandle,
+    texture: Weak<TexRef>,
+}
+
 struct UploadedInput {
+    source: WeakStorageHandle,
     id: u64,
 
     bytes: usize,
@@ -128,15 +156,14 @@ pub struct SinkShared {
     readback: ReadbackCache,
     vertices: Option<VertexSlot>,
     encoder: Option<wgpu::CommandEncoder>,
-    uploads: HashMap<usize, UploadedInput>,
+    uploads: HashMap<UploadKey, UploadedInput>,
     input_bytes: usize,
     input_clock: u64,
-    resident: HashMap<usize, Weak<TexRef>>,
+    resident: HashMap<usize, ResidentTexture>,
     produced: Vec<ProducedTexture>,
-    pending: Option<(usize, Rc<TexRef>)>,
+    pending: Option<ProducedTexture>,
     readback_samples: std::collections::VecDeque<u64>,
     tick: u64,
-    next_identity: u64,
     owner: Weak<RefCell<SinkShared>>,
     text: Rc<RefCell<crate::core::TextComposer>>,
     text_gpu: Rc<RefCell<crate::wgpu::text_gpu::TextGpuRenderer>>,
@@ -195,14 +222,19 @@ fn clip_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {
     (left as u32, (right - left).max(0) as u32)
 }
 
-fn identity_of(surface: &FrozenSurface) -> Option<usize> {
-    match surface {
-        FrozenSurface::Asset(asset) => Some(asset.storage_identity()),
-        FrozenSurface::Fill(_) => None,
-    }
-}
-
 impl SinkShared {
+    fn stage_output(&mut self, surface: &FrozenSurface, texture: Rc<TexRef>) {
+        self.pending = match surface {
+            FrozenSurface::Asset(asset) => Some(ProducedTexture {
+                tick: self.tick,
+                identity: asset.storage_identity(),
+                source: asset.weak_storage_handle(),
+                texture,
+            }),
+            FrozenSurface::Fill(_) => None,
+        };
+    }
+
     fn submit(&mut self) -> bool {
         let Some(encoder) = self.encoder.take() else {
             return false;
@@ -220,8 +252,10 @@ impl SinkShared {
         }
         self.release_cold_uploads();
         self.evict_uploads_to_budget();
-        self.resident.retain(|_, texture| texture.strong_count() != 0);
-        self.produced.retain(|produced| produced.tick == self.tick);
+        self.resident
+            .retain(|_, entry| entry.source.is_alive() && entry.texture.strong_count() != 0);
+        self.produced
+            .retain(|produced| produced.tick == self.tick && produced.source.is_alive());
         self.tick = self.tick.wrapping_add(1);
         self.surfaces.begin_frame(self.tick);
         if submitted {
@@ -230,23 +264,36 @@ impl SinkShared {
         submitted
     }
 
+    fn resident_texture(&self, asset: &FrozenAsset) -> Option<Rc<TexRef>> {
+        let entry = self.resident.get(&asset.storage_identity())?;
+        if !entry.source.matches(asset) || !asset.is_full() {
+            return None;
+        }
+        entry.texture.upgrade()
+    }
+
     fn resident(&self, source: &FrozenSurface) -> bool {
-        identity_of(source).is_some_and(|identity| {
-            self.uploads.contains_key(&identity)
-                || self
-                    .resident
-                    .get(&identity)
-                    .is_some_and(|texture| texture.strong_count() != 0)
-        })
+        let FrozenSurface::Asset(asset) = source else {
+            return false;
+        };
+        self.uploads
+            .get(&UploadKey::new(asset))
+            .is_some_and(|input| input.source.matches(asset))
+            || self.resident_texture(asset).is_some()
     }
 
     fn input_texture(&mut self, source: &FrozenSurface, pixels: Option<&Texture>) -> Result<Rc<TexRef>, Diag> {
-        let Some(identity) = identity_of(source) else {
+        let FrozenSurface::Asset(asset) = source else {
             return Err(Diag::recoverable("gpu.surface_sink.source", Boundary::Platform)
                 .with_detail("only pixel-backed surfaces execute on the gpu"));
         };
+        let identity = UploadKey::new(asset);
         let used = self.next_input_use();
-        if let Some(input) = self.uploads.get_mut(&identity) {
+        if let Some(input) = self
+            .uploads
+            .get_mut(&identity)
+            .filter(|input| input.source.matches(asset))
+        {
             input.tick = self.tick;
             input.used = used;
             return self
@@ -254,7 +301,7 @@ impl SinkShared {
                 .shared(input.id)
                 .ok_or_else(|| Diag::fatal("gpu.surface_sink.upload", Boundary::Platform));
         }
-        if let Some(texture) = self.resident.get(&identity).and_then(Weak::upgrade) {
+        if let Some(texture) = self.resident_texture(asset) {
             return Ok(texture);
         }
         let Some(pixels) = pixels else {
@@ -277,6 +324,7 @@ impl SinkShared {
         self.uploads.insert(
             identity,
             UploadedInput {
+                source: asset.weak_storage_handle(),
                 id,
                 bytes: pixels.rgba.len(),
                 tick: self.tick,
@@ -470,7 +518,7 @@ impl SinkShared {
         self.stats.executed = self.stats.executed.saturating_add(1);
         let read = self.readable(&out);
         let surface = Rc::new(gpu_surface(canvas, source.size(), read));
-        self.pending = Some((identity_of(&surface).unwrap_or(0), out));
+        self.stage_output(&surface, out);
         Ok(GpuSurface { surface, alpha_aware })
     }
 
@@ -563,7 +611,7 @@ impl SinkShared {
         self.stats.executed = self.stats.executed.saturating_add(1);
         let read = self.readable(&out);
         let surface = Rc::new(gpu_surface(display, display, read));
-        self.pending = Some((identity_of(&surface).unwrap_or(0), out));
+        self.stage_output(&surface, out);
         Ok(GpuSurface {
             surface,
             alpha_aware: None,
@@ -633,7 +681,7 @@ impl SinkShared {
         self.stats.executed = self.stats.executed.saturating_add(1);
         let read = self.readable(&out);
         let surface = Rc::new(gpu_surface(dst, dst, read));
-        self.pending = Some((identity_of(&surface).unwrap_or(0), out));
+        self.stage_output(&surface, out);
         Ok(GpuSurface {
             surface,
             alpha_aware: None,
@@ -706,7 +754,7 @@ impl SinkShared {
         self.stats.executed = self.stats.executed.saturating_add(1);
         let read = self.readable(&out);
         let surface = Rc::new(gpu_surface(canvas, lower.size(), read));
-        self.pending = Some((identity_of(&surface).unwrap_or(0), out));
+        self.stage_output(&surface, out);
         Ok(GpuSurface {
             surface,
             alpha_aware: None,
@@ -808,7 +856,7 @@ impl SinkShared {
             height: new_h as u32,
         };
         let surface = Rc::new(gpu_surface(size, size, read));
-        self.pending = Some((identity_of(&surface).unwrap_or(0), out));
+        self.stage_output(&surface, out);
         Ok(GpuSurface {
             surface,
             alpha_aware: None,
@@ -861,7 +909,7 @@ impl SinkShared {
         self.stats.executed = self.stats.executed.saturating_add(1);
         let read = self.readable(&out);
         let surface = Rc::new(gpu_surface(canvas, source.size(), read));
-        self.pending = Some((identity_of(&surface).unwrap_or(0), out));
+        self.stage_output(&surface, out);
         Ok(GpuSurface {
             surface,
             alpha_aware: None,
@@ -901,7 +949,7 @@ impl SinkShared {
         self.stats.executed = self.stats.executed.saturating_add(1);
         let read = self.readable(&current);
         let surface = Rc::new(gpu_surface(canvas, source.size(), read));
-        self.pending = Some((identity_of(&surface).unwrap_or(0), current));
+        self.stage_output(&surface, current);
         Ok(GpuSurface {
             surface,
             alpha_aware: None,
@@ -973,15 +1021,12 @@ impl SinkShared {
         }
         let base = self.input_texture(source, pixels)?;
         let mut vertices = Vec::new();
-        self.next_identity = self.next_identity.wrapping_add(1);
-        let identity = self.next_identity;
         let (target, mut planned) = self.text_gpu.borrow_mut().build(
             &self.ctx,
             &mut self.pipelines,
             &mut self.surfaces,
             crate::wgpu::text_gpu::TextLayerInput {
-                layer: &draw.target,
-                identity,
+                cache_key: None,
                 base: Rc::clone(&base),
                 base_uv: [0.0, 0.0, 1.0, 1.0],
                 base_filter: crate::wgpu::pipelines::FilterKind::Point,
@@ -1013,7 +1058,7 @@ impl SinkShared {
         self.stats.executed = self.stats.executed.saturating_add(1);
         let read = self.readable(&target);
         let surface = Rc::new(gpu_surface(canvas, source.size(), read));
-        self.pending = Some((identity_of(&surface).unwrap_or(0), target));
+        self.stage_output(&surface, target);
         Ok(GpuSurface {
             surface,
             alpha_aware: None,
@@ -1062,7 +1107,7 @@ impl SinkShared {
         self.stats.executed = self.stats.executed.saturating_add(1);
         let read = self.readable(&out);
         let surface = Rc::new(gpu_surface(size, size, read));
-        self.pending = Some((identity_of(&surface).unwrap_or(0), out));
+        self.stage_output(&surface, out);
         Ok(GpuSurface {
             surface,
             alpha_aware: None,
@@ -1195,6 +1240,7 @@ impl SinkShared {
     pub fn take_produced(&mut self) -> Vec<(usize, Rc<TexRef>)> {
         std::mem::take(&mut self.produced)
             .into_iter()
+            .filter(|produced| produced.source.is_alive())
             .map(|produced| (produced.identity, produced.texture))
             .collect()
     }
@@ -1300,7 +1346,6 @@ impl WgpuSurfaceSink {
                 pending: None,
                 readback_samples: std::collections::VecDeque::new(),
                 tick: 0,
-                next_identity: 0,
                 owner: owner.clone(),
                 text,
                 text_gpu,
@@ -1624,17 +1669,15 @@ impl SurfaceSink for WgpuSurfaceSink {
 
     fn published(&mut self, _command: &SurfaceCommand) {
         let mut shared = self.shared.borrow_mut();
-        if let Some((identity, texture)) = shared.pending.take() {
-            shared
-                .resident
-                .entry(identity)
-                .or_insert_with(|| Rc::downgrade(&texture));
-            let tick = shared.tick;
-            shared.produced.push(ProducedTexture {
-                tick,
-                identity,
-                texture,
-            });
+        if let Some(output) = shared.pending.take() {
+            shared.resident.insert(
+                output.identity,
+                ResidentTexture {
+                    source: output.source.clone(),
+                    texture: Rc::downgrade(&output.texture),
+                },
+            );
+            shared.produced.push(output);
         }
     }
 

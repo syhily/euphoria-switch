@@ -482,6 +482,43 @@ fn gpu_vs_cpu(renderer: &mut yu_render::wgpu::WgpuRenderer, action: &str, sx: i6
 }
 
 #[test]
+fn repeated_scales_and_transforms_keep_the_latest_background() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    let (gpu, assets, _gpu_keep) = scene();
+    let (cpu, _, _cpu_keep) = scene();
+    renderer.textures_mut().set_resident_assets(assets);
+    renderer.install_surface_sink(&gpu).unwrap();
+    let t = normalize(b"T", None, false).path;
+    let mut first_mismatch = None;
+    for frame in 1..=48 {
+        let scope = renderer
+            .context()
+            .device
+            .push_error_scope(wgpu::ErrorFilter::Validation);
+        for state in [&cpu, &gpu] {
+            state.borrow_mut().on_event(&VmEvent::FrameStart { frame });
+            scale(state, "SIZE", 8, 8, None);
+            filter(state, "HORIZONTAL", None, None);
+            scale(state, "SIZE", 4, 4, None);
+            state.borrow_mut().on_event(&VmEvent::FrameEnd { frame });
+        }
+        renderer.render_frame(&gpu.borrow().frame()).unwrap();
+        let actual = gpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
+        let expected = cpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
+        if let Some(error) = pollster::block_on(scope.pop()) {
+            panic!("frame {frame}: {error}");
+        }
+        if actual.rgba != expected.rgba {
+            first_mismatch.get_or_insert(frame);
+        }
+    }
+    assert_eq!(first_mismatch, None, "first frame with a stale background");
+    assert!(renderer.surface_sink_stats().unwrap().retired > 0);
+}
+
+#[test]
 fn gpu_sink_scale_matches_the_cpu_kernel() {
     let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
         return;
@@ -772,6 +809,47 @@ fn add_misans(mut composer: yu_render::driver::TextComposerRef<'_>) {
     let family = source.catalog()[0].name.clone();
     composer.add_font_bytes(&[font]);
     composer.set_default_font(Some(family));
+}
+
+#[test]
+fn replacing_dialogue_text_preserves_the_previous_scaled_background() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
+    let (gpu, _, _keep) = scene();
+    renderer.install_surface_sink(&gpu).unwrap();
+    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    let t = normalize(b"T", None, false).path;
+    let draw = |file: &[u8]| {
+        gpu.borrow_mut().on_event(&call(
+            1,
+            "CG",
+            vec![
+                arg("CG", "ID", Value::Str(b"T".to_vec())),
+                arg("CG", "FILE", Value::Str(file.to_vec())),
+                arg("CG", "Z", Value::Int(1)),
+            ],
+        ));
+        scale(&gpu, "SIZE", 64, 64, None);
+        gpu.borrow_mut().on_event(&call(
+            1,
+            "CGACT",
+            vec![
+                arg("CGACT", "ID", Value::Str(b"T".to_vec())),
+                arg("CGACT", "TEXT", Value::Int(1)),
+                arg("CGACT", "SETSTR", Value::Str(b"A".to_vec())),
+                arg("CGACT", "X", Value::Int(4)),
+                arg("CGACT", "Y", Value::Int(4)),
+            ],
+        ));
+        gpu.borrow().surface_version(&t).unwrap()
+    };
+    let first = draw(b"t.png");
+    let second = draw(b"u.png");
+    assert_eq!(renderer.surface_sink_stats().unwrap().executed, 4);
+    assert_eq!(&first.read_pixels().unwrap().rgba[..4], &[0, 255, 0, 255]);
+    assert_eq!(&second.read_pixels().unwrap().rgba[..4], &[255, 0, 255, 255]);
 }
 
 #[test]

@@ -25,8 +25,7 @@ use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::Vertex;
 
 pub(crate) struct TextLayerInput<'a> {
-    pub layer: &'a LayerId,
-    pub identity: u64,
+    pub cache_key: Option<(&'a LayerId, u64)>,
     pub base: Rc<TexRef>,
     pub base_uv: [f32; 4],
     pub base_filter: FilterKind,
@@ -111,8 +110,7 @@ impl TextGpuRenderer {
         input: TextLayerInput<'_>,
     ) -> Result<(Rc<TexRef>, PlannedPass), Diag> {
         let TextLayerInput {
-            layer,
-            identity,
+            cache_key,
             base,
             base_uv,
             base_filter,
@@ -125,9 +123,8 @@ impl TextGpuRenderer {
             return Err(code_diag("text.gpu.no_glyphs"));
         }
         pipelines.ensure_glyph_pipelines(ctx)?;
-        let reused = self
-            .cache
-            .get(layer)
+        let reused = cache_key
+            .and_then(|(layer, _)| self.cache.get(layer))
             .filter(|entry| entry.target.width == width && entry.target.height == height && entry.target.id != base.id)
             .map(|entry| Rc::clone(&entry.target));
         let target = match reused {
@@ -225,18 +222,20 @@ impl TextGpuRenderer {
             });
         }
 
-        let bytes = (width as usize) * (height as usize) * 4 + placements.len() * GLYPH_VERTEX_BYTES;
-        self.clock += 1;
-        self.cache.insert(
-            layer.clone(),
-            Entry {
-                identity,
-                target: Rc::clone(&target),
-                bytes,
-                last_use: self.clock,
-            },
-        );
-        self.evict();
+        if let Some((layer, identity)) = cache_key {
+            let bytes = (width as usize) * (height as usize) * 4 + placements.len() * GLYPH_VERTEX_BYTES;
+            self.clock += 1;
+            self.cache.insert(
+                layer.clone(),
+                Entry {
+                    identity,
+                    target: Rc::clone(&target),
+                    bytes,
+                    last_use: self.clock,
+                },
+            );
+            self.evict();
+        }
         Ok((target, planned))
     }
 

@@ -37,6 +37,7 @@ impl LayerSurfaces {
         {
             self.pooled_bytes = self.pooled_bytes.saturating_sub(tex.bytes());
             self.stats.reused += 1;
+            let tex = Rc::new(tex);
             self.checked_out.push(Rc::clone(&tex));
             return Ok(tex);
         }
@@ -109,7 +110,7 @@ impl LayerSurfaces {
                 index += 1;
                 continue;
             }
-            let tex = self.checked_out.swap_remove(index);
+            let tex = Rc::into_inner(self.checked_out.swap_remove(index)).expect("sole checked-out texture owner");
             let bytes = tex.bytes();
             if bytes > POOL_MAX_TEXTURE_BYTES || self.pending_bytes + self.pooled_bytes + bytes > POOL_MAX_BYTES {
                 continue;
@@ -125,10 +126,7 @@ impl LayerSurfaces {
             });
         }
     }
-    pub(crate) fn recycle(&mut self, serial: u64, tex: Rc<TexRef>) {
-        if Rc::strong_count(&tex) != 1 {
-            return;
-        }
+    fn recycle(&mut self, serial: u64, tex: TexRef) {
         let entry = self.pool.entry((tex.width, tex.height)).or_default();
         if entry.len() >= POOL_PER_SIZE {
             return;
@@ -148,30 +146,13 @@ impl LayerSurfaces {
     }
     pub(crate) fn recycle_completed(&mut self) {
         let completed = self.completed.load(Ordering::Acquire);
-        let limit = self.pending.len();
-        for _ in 0..limit {
-            let Some((serial, tex)) = self.pending.front() else {
-                break;
-            };
-            if *serial > completed {
-                break;
-            }
-            let serial = *serial;
-            if Rc::strong_count(tex) != 1 {
-                self.pending.rotate_left(1);
-                continue;
-            }
-            let (_, tex) = self.pending.pop_front().expect("front checked above");
+        while let Some((serial, tex)) = self.pending.pop_front_if(|(serial, _)| *serial <= completed) {
             self.pending_bytes -= tex.bytes();
             self.recycle(serial, tex);
         }
     }
     pub(crate) fn live_bytes(&self) -> usize {
-        self.checked_out
-            .iter()
-            .chain(self.pending.iter().map(|(_, tex)| tex))
-            .map(|tex| tex.bytes())
-            .sum()
+        self.checked_out.iter().map(|tex| tex.bytes()).sum::<usize>() + self.pending_bytes
     }
     pub(crate) fn resident_bytes(&self) -> usize {
         self.live_bytes() + self.pooled_bytes

@@ -289,6 +289,7 @@ fn switch_engine_prewarms_settings_textures_from_the_localization_overlay() {
 fn title_settings_through_switch_hal() {
     use euphoria_switch::display_flow::DisplayFlow;
     use euphoria_switch::horizon::pad::InputSnapshot;
+    use yu_gfx::surface::command::SurfaceOp;
     use yu_vm::screen_state::ScreenKind;
 
     let _guard = serial_lock();
@@ -303,6 +304,12 @@ fn title_settings_through_switch_hal() {
         ..Default::default()
     })
     .unwrap();
+    let errors = std::sync::Arc::new(parking_lot::Mutex::new(Vec::new()));
+    let captured = std::sync::Arc::clone(&errors);
+    ctx.device
+        .on_uncaptured_error(std::sync::Arc::new(move |error: wgpu::Error| {
+            captured.lock().push(error.to_string());
+        }));
     let mut engine = euphoria_switch::create_switch_engine(&game, &save, &ctx).unwrap();
     let mut flow = DisplayFlow::new(1280, 720);
     let mut tick = |engine: &mut yu_engine::engine::Engine, buttons| {
@@ -365,6 +372,37 @@ fn title_settings_through_switch_hal() {
         Some(ScreenKind::Config)
     );
     assert!(state().lock().peak_blocks < 600, "small UI images must share blocks");
+    tick(&mut engine, vec![(1, true)]);
+    tick(&mut engine, vec![(1, false)]);
+    for _ in 0..60 {
+        tick(&mut engine, vec![]);
+    }
+    assert_eq!(engine.ui_screen_state().and_then(|s| s.overlay()), None);
+    assert!(yu_host::button::trigger_game_button(&mut engine, b"ES.TITLE.BTN.START"));
+    let mut scaled = false;
+    let mut message_draws = 0;
+    for index in 0..600 {
+        if index % 30 == 0 {
+            engine.set_cursor(512, 450);
+            engine.set_input("MOUSE_L", true);
+        } else if index % 30 == 3 {
+            engine.set_input("MOUSE_L", false);
+        }
+        tick(&mut engine, vec![]);
+        for command in engine.gfx_state().unwrap().surface_commands() {
+            scaled |= command.op.kind() == yu_gfx::SurfaceCommandKind::Scale;
+            if scaled
+                && matches!(command.op, SurfaceOp::Text(_) | SurfaceOp::Glyph)
+                && command.target.layer.display().contains("GAMEMAIN.TIP.MESW.")
+            {
+                message_draws += 1;
+            }
+        }
+    }
+    report("dialogue");
+    assert_eq!(engine.ui_screen_state().map(|s| s.base()), Some(ScreenKind::GameMain));
+    assert!(message_draws >= 2, "expected message window draws after scaling");
+    assert_eq!(errors.lock().first(), None, "wgpu validation during gameplay");
     assert!(engine.script_errors().is_empty(), "{:?}", engine.script_errors());
     assert!(!engine.lifecycle().is_terminal());
     drop(engine);
