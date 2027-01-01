@@ -366,3 +366,127 @@ fn copy2_screen_source_freezes_the_presented_overlays() {
         state.diagnostics()
     );
 }
+
+#[test]
+fn copy2_screen_source_freezes_the_tree_as_it_stands_at_the_command() {
+    use yu_gfx::surface::ResidentAssets;
+    use yu_gfx::surface::Texture;
+    use yu_model::event::ArgValue;
+    use yu_model::event::Domain;
+    use yu_model::event::VmEvent;
+
+    let command = |name: &str, args: &[&str]| yu_format::script::yscm::Command {
+        name: name.into(),
+        argc: args.len() as u8,
+        args: args
+            .iter()
+            .map(|n| yu_format::script::yscm::Arg {
+                name: (*n).into(),
+                flag: u8::from(matches!(*n, "ID" | "ID2" | "FILE")),
+                kind: 0,
+            })
+            .collect(),
+    };
+    let table = ParamTable::new(
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
+            version: 474,
+            commands: vec![
+                command("CG", &["ID", "FILE", "Z"]),
+                command("CGACT", &["ID", "ID2", "COPY2"]),
+            ],
+            messages: Vec::new(),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
+        })
+        .unwrap(),
+    );
+    let slot = |cmd: &str, n: &str| table.params(cmd).unwrap().iter().position(|p| p.name == n).unwrap() as u8;
+    let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(4, 4)));
+    let assets = ResidentAssets::default();
+    state.set_resident_assets(assets.clone());
+    let a = add(&mut state, "A", 256, 0);
+    let shown_last_frame = [10, 20, 30, 255];
+    Rc::make_mut(&mut state.nodes.get_mut(&a).expect("layer").layer).fill = Some(shown_last_frame);
+    let after = [200, 0, 0, 255];
+    let later = [0, 200, 0, 255];
+    let mut keepalive = Vec::new();
+    for (key, rgba) in [(b"after.png".as_slice(), after), (b"later.png".as_slice(), later)] {
+        let texture = Rc::new(Texture {
+            width: 1,
+            height: 1,
+            rgba: rgba.to_vec(),
+        });
+        assets.publish(Rc::from(key), &texture);
+        keepalive.push(texture);
+    }
+    let call = |state: &mut GfxState, frame: u64, cmd: &'static str, args: Vec<ArgValue>| {
+        state.on_event(&VmEvent::DomainCall {
+            frame,
+            domain: Domain::Graphics,
+            name: cmd.into(),
+            args,
+            script: None,
+            pc: None,
+        });
+    };
+    let cg = |state: &mut GfxState, file: &str| {
+        call(
+            state,
+            2,
+            "CG",
+            vec![
+                ArgValue::new(slot("CG", "ID"), Value::Str(b"A".to_vec())),
+                ArgValue::new(slot("CG", "FILE"), Value::Str(file.as_bytes().to_vec())),
+                ArgValue::new(slot("CG", "Z"), Value::Int(0)),
+            ],
+        );
+    };
+    let copy_screen = |state: &mut GfxState| {
+        call(
+            state,
+            2,
+            "CGACT",
+            vec![
+                ArgValue::new(slot("CGACT", "ID"), Value::Str(b":/W0/".to_vec())),
+                ArgValue::new(slot("CGACT", "ID2"), Value::Str(b"S".to_vec())),
+                ArgValue::new(slot("CGACT", "COPY2"), Value::Int(1)),
+            ],
+        );
+    };
+    let frozen = |state: &GfxState| -> yu_gfx::surface::Texture {
+        let TextureRef::Snapshot(id) = state.nodes[&LayerId::new(b":/W0/S")].layer.texture else {
+            panic!(
+                "COPY2 from the screen leaves a frozen snapshot: {:?}",
+                state.diagnostics()
+            )
+        };
+        state.frozen_surface(id).expect("frozen screen").to_texture()
+    };
+    let pixel = |tex: &yu_gfx::surface::Texture, x: usize, y: usize| -> [u8; 4] {
+        let at = (y * tex.width as usize + x) * 4;
+        tex.rgba[at..at + 4].try_into().expect("rgba pixel")
+    };
+
+    state.on_event(&VmEvent::FrameEnd { frame: 1 });
+    cg(&mut state, "after.png");
+    copy_screen(&mut state);
+    let tex = frozen(&state);
+    assert_eq!((tex.width, tex.height), (4, 4));
+    assert_eq!(
+        pixel(&tex, 0, 0),
+        after,
+        "the copy sees the tree as the CG left it, not the fill the previous frame showed"
+    );
+    assert_ne!(
+        pixel(&tex, 1, 0),
+        shown_last_frame,
+        "the 1x1 asset no longer covers the row"
+    );
+    assert_ne!(pixel(&tex, 1, 0), after);
+
+    cg(&mut state, "later.png");
+    assert_eq!(
+        pixel(&frozen(&state), 0, 0),
+        after,
+        "a later CG on the child does not reach the frozen screen"
+    );
+}

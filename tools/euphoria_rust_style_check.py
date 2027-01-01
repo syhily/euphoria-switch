@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Euphoria Rust style contracts: use-block spacing, imports, crate:: paths, and header order."""
+"""Check Euphoria Rust style contracts: use-block spacing, imports, crate:: paths, header order, re-export imports."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ from bisect import bisect_right
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+REEXPORT_ROOTS = {"yu_vm": "crates/yu-vm/src", "yu_engine": "crates/yu-engine/src"}
 
 TOKEN_RE = re.compile(
     r"[A-Za-z_\u0080-\uffff][A-Za-z0-9_\u0080-\uffff]*"
@@ -352,6 +354,98 @@ def check_super_paths(parsed: ParsedSource) -> list[str]:
 
         line_no = parsed.line_of(tok.start) + 1
         problems.append(f"{line_no}: `super::` path is disallowed; use `crate::...`")
+    return problems
+
+
+def flatten_use_tree(
+    tokens: list[Token], i: int, end: int, pairs: dict[int, int], prefix: tuple[str, ...]
+) -> list[tuple[tuple[str, ...], str]]:
+    results: list[tuple[tuple[str, ...], str]] = []
+    segs = list(prefix)
+    while i < end and tokens[i].kind in ("ident", "kw") and tokens[i].text != "as":
+        segs.append(tokens[i].text)
+        i += 1
+        if i < end and tokens[i].text == "::":
+            i += 1
+            continue
+        break
+    if i < end and tokens[i].text == "{":
+        close = pairs[i]
+        j = i + 1
+        part_start = j
+        parts: list[tuple[int, int]] = []
+        while j < close:
+            if tokens[j].text in ("{", "(", "["):
+                j = pairs[j] + 1
+                continue
+            if tokens[j].text == ",":
+                parts.append((part_start, j))
+                part_start = j + 1
+            j += 1
+        if part_start < close:
+            parts.append((part_start, close))
+        for a, b in parts:
+            results.extend(flatten_use_tree(tokens, a, b, pairs, tuple(segs)))
+        return results
+    if i < end and tokens[i].text == "as":
+        results.append((tuple(segs), tokens[i + 1].text))
+        return results
+    if segs:
+        leaf = segs[-2] if segs[-1] == "self" and len(segs) >= 2 else segs[-1]
+        results.append((tuple(segs), leaf))
+    return results
+
+
+def use_tree_leaves(
+    tokens: list[Token], use_idx: int, end_idx: int, pairs: dict[int, int]
+) -> list[tuple[tuple[str, ...], str]]:
+    return flatten_use_tree(tokens, use_idx + 1, end_idx, pairs, ())
+
+
+def is_pub_use(tokens: list[Token], use_idx: int, pairs: dict[int, int]) -> bool:
+    if use_idx == 0:
+        return False
+    prev = tokens[use_idx - 1]
+    if prev.text == "pub":
+        return True
+    return prev.text == ")" and pairs.get(use_idx - 1, 0) > 0 and tokens[pairs[use_idx - 1] - 1].text == "pub"
+
+
+def collect_reexports(root: Path) -> dict[str, dict[str, str]]:
+    reexports: dict[str, dict[str, str]] = {}
+    for crate, rel_dir in REEXPORT_ROOTS.items():
+        names: dict[str, str] = {}
+        for path in sorted((root / rel_dir).rglob("*.rs")):
+            try:
+                parsed = ParsedSource(path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, ValueError):
+                continue
+            for use_idx, end_idx in find_use_statements(parsed):
+                if not is_pub_use(parsed.tokens, use_idx, parsed.pairs):
+                    continue
+                for segs, leaf in use_tree_leaves(parsed.tokens, use_idx, end_idx, parsed.pairs):
+                    if len(segs) >= 2 and segs[0].startswith("yu_") and segs[0] != crate:
+                        names[leaf] = "::".join(segs)
+        reexports[crate] = names
+    return reexports
+
+
+def check_reexport_imports(parsed: ParsedSource, rel: str, reexports: dict[str, dict[str, str]]) -> list[str]:
+    problems: list[str] = []
+    for use_idx, end_idx in find_use_statements(parsed):
+        for segs, _ in use_tree_leaves(parsed.tokens, use_idx, end_idx, parsed.pairs):
+            if len(segs) < 2:
+                continue
+            crate = segs[0]
+            if crate not in reexports or rel.startswith(f"crates/{crate.replace('_', '-')}/"):
+                continue
+            origin = reexports[crate].get(segs[1])
+            if origin is None:
+                continue
+            line_no = parsed.line_of(parsed.tokens[use_idx].start) + 1
+            problems.append(
+                f"{line_no}: `{crate}::{segs[1]}` is a re-export of `{origin}`; import `{origin}` instead"
+            )
     return problems
 
 
@@ -705,7 +799,10 @@ def in_style_scope(rel: str) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Check Euphoria Rust style rules (use-block blank lines, no glob imports, module header order).",
+        description=(
+            "Check Euphoria Rust style rules (use-block blank lines, no glob imports, module header order, "
+            "no imports through yu_vm/yu_engine re-exports)."
+        ),
     )
     parser.add_argument("--check", action="store_true", help="Read-only check (default behaviour).")
     parser.add_argument(
@@ -718,6 +815,7 @@ def main() -> int:
     args = parser.parse_args()
 
     root = Path(args.root).resolve()
+    reexports = {} if args.fix_header_order else collect_reexports(root)
     if args.files:
         rel_files = []
         for item in args.files:
@@ -761,7 +859,7 @@ def main() -> int:
 
             parsed = ParsedSource(src)
             use_problems = check_use_style(parsed) if in_style_scope(rel) else check_glob_only(parsed)
-            problems = use_problems + check_super_paths(parsed)
+            problems = use_problems + check_super_paths(parsed) + check_reexport_imports(parsed, rel, reexports)
             if in_style_scope(rel):
                 _, changed = reorder_top_level(src)
                 if changed:

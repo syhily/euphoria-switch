@@ -297,18 +297,28 @@ number should become the primary key.
 
 ### 4.4 `COPY2` screen source
 
-**Fact.** The current `cgact_copy` recognizes the main group as the screen source and calls
-`capture_screen_snapshot` (`state/cgact/copy.rs:81-91,186-188`). The upstream 0.495 semantic evidence report
-states clearly that `COPY2 :/W0/` reads the root layer W0's update-stage canvas, not the back buffer or the
-current present (`/tmp/yuris-v2/docs/v2-rewrite-report-2026-12-20.md:168-172`).
+**Fact (pre-migration).** `cgact_copy` recognized the main group as the screen source and called
+`capture_screen_snapshot` (`state/cgact/copy.rs:81-91,186-188`, deleted in phase 6). The upstream 0.495
+semantic evidence report states that `COPY2 :/W0/` reads the root layer W0's update-stage canvas, not the back
+buffer or the current present (`/tmp/yuris-v2/docs/v2-rewrite-report-2026-12-20.md:168-172`).
 
-**New path**: `freeze_composite` composes the root tree at command time (`state/cgact/freeze.rs`), which is
-when the official engine recomposes the root for a group-ID `CGACT`
+**Target (2026-12-20, retired 2027-01-01).** Freeze `W0`'s version at the end of the update stage and let
+`COPY2 :/W0/` read that previous update-stage canvas.
+
+**Landed (2027-01-01).** `freeze_composite` composes the root tree at command time (`state/cgact/freeze.rs`),
+which is when the official engine recomposes the root for a group-ID `CGACT`
 (`docs/reverse/07-cg-layer-operations.md:125-126`: the frame loop composes the whole root tree after the VM and
 before present, and a group-ID `CGACT` composes it again at command entry before the pixel op). The composed
-`Deferred::Composite` is an independent version that the copy reads; later writes to the children do not alter
-it (`yu-gfx/tests/state/copy2.rs`). The upstream "previous update-stage canvas" reading quoted above is a fact
-about that report, not this project's semantics.
+`Deferred::Composite` is an independent version that the copy reads: a `CG` on a child earlier in the same
+tick is part of the frozen screen, and later writes do not reach it (`yu-gfx/tests/state/copy2.rs`,
+`copy2_screen_source_freezes_the_tree_as_it_stands_at_the_command`). A subtitle overlay is composited over the
+tree and a movie overlay takes the place of the tree; only a hidden main window still defers the copy.
+
+**Evidence and confidence (2027-01-01).** The command-time reading rests on the official binary's behaviour
+recorded in `docs/reverse/07` (addresses above); those addresses were not re-verified against the disassembly
+for this decision, and the corpus sites (`reverse/evidence/target_commands.tsv`, eight
+`COPY2=1 ID='":/W0/"'`) have no exported pc context, so whether a script relies on a same-tick `CG` being
+excluded is unknown. The gate for changing the semantics stays closed on this evidence.
 
 ### 4.5 LOAD restore
 
@@ -571,10 +581,11 @@ SurfaceStore is the only pixel source of truth.
 - **Phase 3 (W0 and groups)**: landed. `freeze_composite` retries pending ops, materializes children with
   pending text through one read, skips children without a texture and composites the rest, so `COPY2 :/W0/`
   (with or without the trailing slash) freezes an independent version at command time and an empty screen
-  freezes to its clear colour; the whole-frame `ScreenSnapshot` is deleted. The freeze composites what the
-  frame presents: a subtitle overlay goes over the tree, a movie overlay takes the place of the tree (black
-  clear, movie frame, subtitle). Only a hidden main window still defers the copy
-  (`yu-gfx/tests/state/copy2.rs`).
+  freezes to its clear colour; the whole-frame `ScreenSnapshot` is deleted. Since 2027-01-01 the freeze
+  composites what the frame presents: a subtitle overlay goes over the tree, a movie overlay takes the place
+  of the tree (black clear, movie frame, subtitle). Only a hidden main window still defers the copy; the
+  same-tick `CG` → `COPY2 :/W0/` order is pinned in `yu-gfx/tests/state/copy2.rs` (see §4.4 for the dated
+  target/landed status).
 - **Phase 2f (`SIZE4` and positive `ROTATION`)**: landed with new integer shaders. `Program::Size4` replicates
   the box kernels (ratio-2 modern average, general sum with `i16` wrapping, supersample) and `Program::Rotate`
   replicates the 16.16 fixed-point rotation with its per-row span clipping; both are in the `yu-shader`

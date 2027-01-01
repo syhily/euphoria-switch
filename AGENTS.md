@@ -68,7 +68,8 @@ policy"). Every package uses `edition = "2024"`, `style_edition = "2024"`, and e
   and never `super::`; `pub(super)` and Objective-C `super(...)` are fine. Do not widen visibility to `pub`
   for imports.
 - **Layering**: cross-crate callers import types from the defining crate (`yu_model`, `yu_format`,
-  `yu_diag`), not re-exports through `yu_vm`/`yu_engine`, and respect the acyclic layer table in
+  `yu_diag`), not re-exports through `yu_vm`/`yu_engine` (the style checker rejects such imports; the
+  re-export list is derived from those crates' `pub use` items), and respect the acyclic layer table in
   `docs/DEVELOPMENT.md`. Place each item in the lowest crate and module that satisfies its imports (a tool
   importing only `yu-shader` is a `yu-shader` bin), and give each kind of artifact one home: a backend's code
   generation, a pack file format, the vertex layout.

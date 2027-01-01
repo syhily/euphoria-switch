@@ -75,7 +75,7 @@ change, `python3 tools/euphoria_rust_style_check.py --check` on staged `.rs` fil
 (`verify_doc_claims.py --fast`) on reverse files, and translation contract checks on
 `docs/translate/contracts/*.md`.
 
-`tools/euphoria_rust_style_check.py` (Python 3.9+ stdlib only) checks four rules on all `.rs` files
+`tools/euphoria_rust_style_check.py` (Python 3.9+ stdlib only) checks five rules on all `.rs` files
 (in `bash tools/rust-lints.sh style`, `all`, CI, and pre-commit):
 
 1. No `*` in any `use` or `pub use` (including `use Enum::*` and `::{bar::*}`).
@@ -89,6 +89,10 @@ change, `python3 tools/euphoria_rust_style_check.py --check` on staged `.rs` fil
    `python3 tools/euphoria_rust_style_check.py --fix-header-order`, then `bash tools/rust-lints.sh fmt`.
 4. `super` hygiene: no `super::` paths anywhere — `tests/` child modules included; write `crate::...` to the
    defining module instead (`pub(super)` and Objective-C `super(...)` calls are exempt).
+5. Layering imports: no `use yu_vm::X` / `use yu_engine::X` where `X` is a re-export. The re-export list is
+   derived on every run from the `pub use yu_<other>::...` items under `crates/yu-vm/src` and
+   `crates/yu-engine/src` (today `HostClock`, `HostLocalTime`, `SCRIPT_KEY`); the message names the defining
+   path to import instead. Files inside the re-exporting crate's own directory are exempt.
 
 Root `[workspace.lints]` is mirrored into `macos/Cargo.toml`, `windows/Cargo.toml`, `linux/Cargo.toml`, and
 `switch/Cargo.toml` (`[lints] workspace = true`); those packages keep separate workspaces/lockfiles because
