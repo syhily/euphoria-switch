@@ -91,6 +91,9 @@ impl SinkShared {
             readback: self.readback.capacity() as usize,
             vertices: self.vertices.as_ref().map_or(0, |slot| slot.capacity as usize),
             exact: self.exact.as_ref().map_or(0, ExactComposer::live_bytes),
+            targets: self.targets.allocated_bytes(),
+            produced: self.produced.iter().map(|produced| produced.texture.bytes()).sum(),
+            inputs: self.input_bytes,
         }
     }
 

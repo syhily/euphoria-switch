@@ -13,6 +13,8 @@ pub struct CacheCounts {
     pub gpu_textures: usize,
 
     pub snapshots: usize,
+
+    pub hal_textures: usize,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -67,7 +69,14 @@ impl WgpuRenderer {
         let surfaces = self.gpu.surfaces.resident_bytes();
         let textures = self.gpu.gpu_textures.live_bytes();
         let sink = sink.map_or(0, |memory| {
-            memory.surfaces + memory.textures + memory.readback + memory.vertices + memory.exact
+            memory.surfaces
+                + memory.textures
+                + memory.readback
+                + memory.vertices
+                + memory.exact
+                + memory.targets
+                + memory.produced
+                + memory.inputs
         });
         let readback = (self.readback.capacity() + self.snapshot_readback.capacity()) as usize;
         let text = self.text_gpu.borrow().live_bytes();
@@ -176,6 +185,7 @@ impl WgpuRenderer {
             bind_groups_created: self.gpu.pipelines.total_bind_groups_created,
             gpu_textures: self.gpu.gpu_textures.cached_textures(),
             snapshots: self.gpu.targets.snapshot_count(),
+            hal_textures: self.gpu.ctx.device.get_internal_counters().hal.textures.read().max(0) as usize,
         }
     }
 }

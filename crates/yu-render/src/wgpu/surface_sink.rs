@@ -96,6 +96,12 @@ pub(crate) struct SinkMemory {
 
     pub vertices: usize,
 
+    pub targets: usize,
+
+    pub produced: usize,
+
+    pub inputs: usize,
+
     pub exact: usize,
 }
 
