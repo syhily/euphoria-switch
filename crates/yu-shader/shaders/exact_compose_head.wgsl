@@ -120,7 +120,8 @@ fn sample_image(tex: texture_2d<f32>, pos: vec2f, size: vec2u, cropped: bool) ->
     let d = rgba(textureLoad(tex, next, 0));
     if (integral) { return bilinear16(a, b, c, d, fixed); }
     let w = vec4f(1.0 - f.x, f.x, 1.0 - f.x, f.x) * vec4f(1.0 - f.y, 1.0 - f.y, f.y, f.y);
-    return vec4u(round(vec4f(a) * w.x + vec4f(b) * w.y + vec4f(c) * w.z + vec4f(d) * w.w));
+    let sum = vec4f(a) * w.x + vec4f(b) * w.y + vec4f(c) * w.z + vec4f(d) * w.w;
+    return vec4u(floor(sum + 0.5));
 }
 
 fn source(p: vec2i) -> vec4u {

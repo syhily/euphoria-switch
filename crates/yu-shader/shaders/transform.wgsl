@@ -108,14 +108,6 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     if (u.mode == 2u) {
         return pack(load(vec2<i32>(p.x, d.y - 1 - p.y)));
     }
-    if (u.mode == 9u) {
-        let fx = f32(p.x) - u.m.z;
-        let fy = f32(p.y) - u.m.w;
-        let sx = u.m.y * fx + u.m.x * fy + u.m.z;
-        let sy = -(u.m.x) * fx + u.m.y * fy + u.m.w;
-
-        return pack(load(vec2<i32>(i32(round(sx)), i32(round(sy)))));
-    }
 
     var px = load(p);
     let rgb = vec3<u32>(px.x, px.y, px.z);

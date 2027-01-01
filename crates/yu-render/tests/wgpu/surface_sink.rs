@@ -23,7 +23,7 @@ use crate::support::try_test_renderer_with;
 
 const SET: i64 = 0xff00_00ff;
 
-fn table() -> ParamTable {
+pub(crate) fn table() -> ParamTable {
     let command = |name: &str, args: &[&str]| yu_format::script::yscm::Command {
         name: name.into(),
         argc: args.len() as u8,
@@ -1752,7 +1752,7 @@ fn gpu_sink_rotation_matches_the_cpu_kernel() {
     }
 }
 
-fn arg(cmd: &str, name: &str, value: Value) -> ArgValue {
+pub(crate) fn arg(cmd: &str, name: &str, value: Value) -> ArgValue {
     ArgValue::new(
         table()
             .params(cmd)
@@ -1764,7 +1764,7 @@ fn arg(cmd: &str, name: &str, value: Value) -> ArgValue {
     )
 }
 
-fn call(frame: u64, name: &str, args: Vec<ArgValue>) -> VmEvent {
+pub(crate) fn call(frame: u64, name: &str, args: Vec<ArgValue>) -> VmEvent {
     VmEvent::DomainCall {
         frame,
         domain: Domain::Graphics,

@@ -350,7 +350,8 @@ version 1):
   the frame path's mode codes; BLUR4 and region filters answer `Cpu` because the GPU kernel is whole-surface).
   Source surfaces are reused through their storage identity or uploaded once, vertex data is appended per
   command within the tick, and a read point submits the tick encoder before `ReadbackCache::read_now`. Pixel
-  transforms (`HORIZONTAL`/`VERTICAL`/`REVERSE`, Transform modes 1/2/0) and the official negative-angle
+  transforms (`HORIZONTAL`/`VERTICAL`/`REVERSE`, Transform modes 1/2/0; mode 9, the float rotation branch, was
+  removed on 2027-01-01 because no `SurfaceOp` ever produced it) and the official negative-angle
   `Size4` (`Program::Size4`: the ratio-2 modern average, the general box sum with `i16` wrapping and the
   supersample kernel) and `Rotation` (`Program::Rotate`: the 16.16 fixed-point kernel with the per-row span
   clipping, right angles and 180° as exact mappings; `yu_gfx::surface::rotation::fixed_point` computes the

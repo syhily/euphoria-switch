@@ -185,6 +185,7 @@ fn gpu_glyph_atlas_matches_cpu_text_composition() {
         let (x, y) = (index as u32 % WIDTH, index as u32 / WIDTH);
         let translucent_base = y >= 40 && !(x >= WIDTH - 8 && y >= HEIGHT - 8);
         let rgb_limit = if translucent_base { 24 } else { 2 };
+        let alpha_limit = if translucent_base { 64 } else { 2 };
         for channel in 0..3 {
             let delta = c[channel].abs_diff(g[channel]);
             assert!(
@@ -195,9 +196,11 @@ fn gpu_glyph_atlas_matches_cpu_text_composition() {
                 worst = worst.max(delta);
             }
         }
-        if !translucent_base {
-            assert!(c[3].abs_diff(g[3]) <= 2, "alpha at pixel {index}: cpu={c:?} gpu={g:?}");
-        }
+        let alpha_delta = c[3].abs_diff(g[3]);
+        assert!(
+            alpha_delta <= alpha_limit,
+            "alpha delta {alpha_delta} at pixel {index}: cpu={c:?} gpu={g:?}"
+        );
     }
     assert!(
         worst <= 2,

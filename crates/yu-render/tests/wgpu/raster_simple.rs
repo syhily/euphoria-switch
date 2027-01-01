@@ -24,7 +24,7 @@ use yu_vfs::MemSource;
 const WIDTH: u32 = 48;
 const HEIGHT: u32 = 32;
 
-fn store() -> TextureStore {
+pub(crate) fn store() -> TextureStore {
     let mut store = TextureStore::new(Box::new(MemSource::new()), vec![]);
     let count = (WIDTH * HEIGHT) as usize;
     let bg: Vec<u8> = (0..count)
@@ -74,7 +74,7 @@ fn layer(id: &str, key: &[u8], alpha: i16, alpha_aware: bool, x: f64, y: f64) ->
     })
 }
 
-fn frame(id: u64) -> CompositorFrame {
+pub(crate) fn frame(id: u64) -> CompositorFrame {
     let mut frame = CompositorFrame::new(id, Viewport::new(WIDTH, HEIGHT));
     frame.clear = Clear::explicit([5, 6, 7, 255]);
     let layers = [
