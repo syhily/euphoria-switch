@@ -38,6 +38,8 @@ const CLICK_Y: i64 = 450;
 const START_X: i64 = 820;
 const START_Y: i64 = 405;
 const MAX_STUCK_ROUNDS: u32 = 40;
+const STALL_FRAMES: u64 = 600;
+const MAX_CHOICES: u32 = 12;
 
 pub(crate) fn expected_screens(scenario: &str) -> &'static [(&'static str, &'static str)] {
     match scenario {
@@ -822,6 +824,52 @@ impl Soak {
         }
     }
 
+    fn pick_first_choice(&mut self) -> Result<bool, String> {
+        let candidates = self.choice_buttons();
+        if candidates.is_empty() {
+            return Ok(false);
+        }
+        eprintln!(
+            "[soak] choice appeared after {} lines; buttons: {candidates:?}",
+            self.lines
+        );
+        let Some((_, x, y)) = candidates.into_iter().min_by_key(|(_, x, y)| (*y, *x)) else {
+            return Ok(false);
+        };
+        self.click(x, y, 60)?;
+        Ok(true)
+    }
+
+    fn choice_buttons(&self) -> Vec<(String, i64, i64)> {
+        let Some(frame) = self.engine.last_frame() else {
+            return Vec::new();
+        };
+        let Some(gfx) = self.engine.gfx_state() else {
+            return Vec::new();
+        };
+        frame
+            .layers
+            .iter()
+            .filter(|layer| layer.visible && layer.alpha > 0 && layer.status == yu_gfx::LayerStatus::Executable)
+            .filter_map(|layer| {
+                let id = layer.id.display();
+                if !id.contains("/BT.") || !id.contains(".BTN.") || id.contains("GAMEMAIN.BTN.") {
+                    return None;
+                }
+                let size = layer.image_size().or_else(|| match &layer.texture {
+                    yu_gfx::TextureRef::Asset(key) => gfx.asset_size(key),
+                    _ => None,
+                })?;
+                let (sx, sy) = layer.affine_scale();
+                let center = (
+                    layer.transform.x + f64::from(size.width) * sx / 2.0,
+                    layer.transform.y + f64::from(size.height) * sy / 2.0,
+                );
+                Some((id, center.0.round() as i64, center.1.round() as i64))
+            })
+            .collect()
+    }
+
     fn visible_buttons(&self) -> Vec<String> {
         self.engine.last_frame().map_or_else(Vec::new, |frame| {
             frame
@@ -842,8 +890,15 @@ impl Soak {
 
     fn advance_lines(&mut self, count: u32) -> Result<(), String> {
         for _ in 0..count {
+            if !self.choice_buttons().is_empty() {
+                self.pick_first_choice()?;
+                continue;
+            }
             self.last_advance = Some(Instant::now());
             self.click(CLICK_X, CLICK_Y, 20)?;
+            if !self.choice_buttons().is_empty() {
+                self.pick_first_choice()?;
+            }
         }
         Ok(())
     }
@@ -852,6 +907,9 @@ impl Soak {
         self.ensure_story()?;
         let target = u64::from(tier.dialogue_lines);
         let mut idle = 0u32;
+        let mut seen = self.lines;
+        let mut progress_frame = self.current.frames;
+        let mut choices = 0;
         while self.lines < target && !self.timed_out {
             if self.engine.lifecycle().is_terminal() {
                 self.restart_engine()?;
@@ -862,6 +920,10 @@ impl Soak {
                 self.ensure_story()?;
                 continue;
             }
+            if !self.choice_buttons().is_empty() {
+                self.pick_first_choice()?;
+                continue;
+            }
             self.advance_lines(1)?;
             idle += 23;
             if self.lines == 0 && idle >= 900 {
@@ -870,6 +932,22 @@ impl Soak {
             }
             if self.lines > 0 {
                 idle = 0;
+            }
+            if self.lines > seen {
+                seen = self.lines;
+                progress_frame = self.current.frames;
+                choices = 0;
+            } else if self.lines > 0 && self.current.frames.saturating_sub(progress_frame) >= STALL_FRAMES {
+                if choices < MAX_CHOICES && self.pick_first_choice()? {
+                    choices += 1;
+                    progress_frame = self.current.frames;
+                    continue;
+                }
+                self.current.note = Some(format!(
+                    "story stopped advancing after {} lines and {} choice pick(s); scenario ended early",
+                    self.lines, choices
+                ));
+                break;
             }
         }
         Ok(())
