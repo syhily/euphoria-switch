@@ -216,6 +216,7 @@ fn a_destroyed_device_turns_the_next_frame_into_a_diag_and_a_new_device_recovers
         "{registry:?}"
     );
 
+    ctx.drain();
     ctx.device.destroy();
     gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 2 });
     gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 2 });

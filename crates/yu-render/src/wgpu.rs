@@ -105,6 +105,12 @@ pub struct WgpuRenderer {
     surface_budget: Option<usize>,
     last_surface: Option<(yu_gfx::SurfaceStats, SurfaceSinkStats)>,
 }
+
+impl Drop for WgpuRenderer {
+    fn drop(&mut self) {
+        self.gpu.ctx.drain();
+    }
+}
 pub(crate) struct GpuResources {
     pub(crate) ctx: GpuContext,
     pub(crate) pipelines: PipelineCache,

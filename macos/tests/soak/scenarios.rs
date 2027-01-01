@@ -676,6 +676,7 @@ impl Soak {
             self.enter_story()?;
             self.story_entered = true;
         }
+        self.clear_choices()?;
         if self.base() == Some(ScreenKind::GameMain) {
             return Ok(());
         }
@@ -824,6 +825,16 @@ impl Soak {
         }
     }
 
+    fn clear_choices(&mut self) -> Result<(), String> {
+        for _ in 0..3 {
+            if self.timed_out || self.choice_buttons().is_empty() {
+                break;
+            }
+            self.pick_first_choice()?;
+        }
+        Ok(())
+    }
+
     fn pick_first_choice(&mut self) -> Result<bool, String> {
         let candidates = self.choice_buttons();
         if candidates.is_empty() {
@@ -853,7 +864,7 @@ impl Soak {
             .filter(|layer| layer.visible && layer.alpha > 0 && layer.status == yu_gfx::LayerStatus::Executable)
             .filter_map(|layer| {
                 let id = layer.id.display();
-                if !id.contains("/BT.") || !id.contains(".BTN.") || id.contains("GAMEMAIN.BTN.") {
+                if !id.contains("SEL.BTN.") {
                     return None;
                 }
                 let size = layer.image_size().or_else(|| match &layer.texture {
@@ -969,7 +980,14 @@ impl Soak {
                 self.close_overlays()?;
                 self.hold("KEY_CTRL", true);
             }
-            self.steps(60)?;
+            if !self.choice_buttons().is_empty() {
+                self.hold("KEY_CTRL", false);
+                self.pick_first_choice()?;
+                self.hold("KEY_CTRL", true);
+            }
+            for _ in 0..4 {
+                self.steps(15)?;
+            }
             self.current.iters += 1;
         }
         self.hold("KEY_CTRL", false);

@@ -78,6 +78,12 @@ pub struct SinkShared {
     pub stats: SurfaceSinkStats,
 }
 
+impl Drop for SinkShared {
+    fn drop(&mut self) {
+        self.ctx.drain();
+    }
+}
+
 impl SinkShared {
     pub(crate) fn stage_output(&mut self, surface: &FrozenSurface, texture: Rc<TexRef>) {
         self.pending = match surface {

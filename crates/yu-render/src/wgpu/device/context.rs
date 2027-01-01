@@ -33,6 +33,13 @@ pub struct GpuContext {
 }
 
 impl GpuContext {
+    pub fn drain(&self) {
+        let _ = self.device.poll(wgpu::PollType::Wait {
+            submission_index: None,
+            timeout: None,
+        });
+    }
+
     pub fn new(options: &DeviceOptions) -> Result<Self, Diag> {
         let backends = options.backends.unwrap_or(wgpu::Backends::PRIMARY);
         let instance = match &options.instance {
