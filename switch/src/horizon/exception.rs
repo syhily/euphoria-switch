@@ -116,6 +116,30 @@ fn write_and_exit(buf: &Buffer, append: bool) -> ! {
     }
 }
 
+unsafe extern "C" {
+    #[link_name = "_ZN2dk6detail10RaiseErrorE8DkResult"]
+    fn dk_raise_error(code: u32) -> !;
+}
+
+fn raise_caller_offset() -> Option<u64> {
+    let frame: u64;
+    unsafe {
+        // SAFETY: x29 still holds the caller's frame pointer at function entry; reading it has no side effects.
+        core::arch::asm!("mov {}, x29", out(reg) frame, options(nomem, nostack, preserves_flags));
+        if frame == 0 || frame & 0xf != 0 {
+            return None;
+        }
+        // SAFETY: the frame pointer was validated as a 16-byte aligned stack address; the saved return
+        // address of the aborting caller lives at frame+8 per the AAPCS64 frame layout.
+        let caller = ((frame as *const u64).add(1)).read_volatile();
+        if caller == 0 {
+            return None;
+        }
+        let raise = dk_raise_error as *const () as u64;
+        Some(caller.wrapping_sub(raise))
+    }
+}
+
 #[unsafe(no_mangle)]
 pub(crate) unsafe extern "C" fn diagAbortWithResult(result: u32) -> ! {
     // SAFETY: process terminates inside write_and_exit, so the static buffer has exclusive lifetime.
@@ -127,6 +151,10 @@ pub(crate) unsafe extern "C" fn diagAbortWithResult(result: u32) -> ! {
     buf.push_usize_decimal((result & 0x1ff) as usize);
     buf.push_str("\ndescription=");
     buf.push_usize_decimal(((result >> 9) & 0x1fff) as usize);
+    if let Some(offset) = raise_caller_offset() {
+        buf.push_str("\nraise_caller_off=");
+        buf.push_hex(offset);
+    }
     buf.push_str("\n");
     write_and_exit(buf, false);
 }
