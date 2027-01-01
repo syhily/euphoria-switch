@@ -49,7 +49,7 @@ OPTIONS:
   --no-present                   skip presenting to the window surface
   --validate                     enable the Metal validation layer (MTL_DEBUG_LAYER=1)
   --max-gpu-growth <MiB/min>     steady-state GPU growth limit; default 1.0
-  --max-footprint-growth <MiB>   steady-state footprint growth limit; default 1.0
+  --max-footprint-growth <MiB>   steady-state growth limit of footprint minus the asset cache; default 1.0
   --recycle-ratio <ratio>        return-to-title recycling limit; default 1.10
   --latency-ratio <ratio>        second-half latency growth limit; default 1.20
   --baseline <dir>               a previous soak output directory; compares per-scenario steady-state

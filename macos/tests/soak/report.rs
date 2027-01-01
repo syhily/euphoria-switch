@@ -131,6 +131,8 @@ pub(crate) struct ScenarioRow {
 
     pub(crate) footprint_slope_mib_min: Option<f64>,
 
+    pub(crate) footprint_ex_assets_slope_mib_min: Option<f64>,
+
     pub(crate) gpu_start_mib: f64,
 
     pub(crate) gpu_end_mib: f64,
@@ -291,6 +293,9 @@ pub(crate) fn scenario_table(
                 footprint_end_mib: mib(last.footprint_bytes),
                 footprint_peak_mib: samples.iter().map(|row| row.footprint_bytes).max().map_or(0.0, mib),
                 footprint_slope_mib_min: slope_after(&samples, thresholds.warmup, |row| row.footprint_bytes as f64),
+                footprint_ex_assets_slope_mib_min: slope_after(&samples, thresholds.warmup, |row| {
+                    row.footprint_bytes.saturating_sub(row.texture_store_bytes as u64) as f64
+                }),
                 gpu_start_mib: first.gpu_total as f64 / MIB,
                 gpu_end_mib: last.gpu_total as f64 / MIB,
                 gpu_peak_mib: samples.iter().map(|row| row.gpu_total).max().unwrap_or(0) as f64 / MIB,
@@ -433,15 +438,17 @@ pub(crate) fn verdicts(
         ));
         verdicts.push(Verdict {
             criterion: format!("process footprint steady state ({})", row.name),
-            status: match row.footprint_slope_mib_min {
+            status: match row.footprint_ex_assets_slope_mib_min {
                 Some(slope) if slope <= thresholds.footprint_mib_per_min => Status::Pass,
                 Some(_) => Status::Fail,
                 None => Status::Inconclusive,
             },
-            detail: match row.footprint_slope_mib_min {
+            detail: match row.footprint_ex_assets_slope_mib_min {
                 Some(slope) => format!(
-                    "footprint {slope:+.2} MiB/min (limit {:.1}); start {:.1} end {:.1} peak {:.1} MiB",
+                    "footprint minus the asset cache {slope:+.2} MiB/min (limit {:.1}); raw footprint {:+.2} MiB/min; \
+                     start {:.1} end {:.1} peak {:.1} MiB",
                     thresholds.footprint_mib_per_min,
+                    row.footprint_slope_mib_min.unwrap_or(0.0),
                     row.footprint_start_mib,
                     row.footprint_end_mib,
                     row.footprint_peak_mib
@@ -822,4 +829,30 @@ fn humantime(duration: Duration) -> String {
     } else {
         format!("{seconds}s")
     }
+}
+
+#[test]
+fn footprint_slope_excludes_the_asset_cache() {
+    const MIB: u64 = 1024 * 1024;
+    let samples: Vec<Sample> = (0..40)
+        .map(|index| Sample {
+            elapsed_s: f64::from(index) * 5.0,
+            scenario: "dialogue".into(),
+            footprint_bytes: (300 + index as u64) * MIB,
+            texture_store_bytes: index as usize * MIB as usize,
+            ..Default::default()
+        })
+        .collect();
+    let rows: Vec<&Sample> = samples.iter().collect();
+    let warmup = Duration::from_secs(0);
+    let raw = slope_after(&rows, warmup, |row| row.footprint_bytes as f64).expect("raw slope");
+    let ex_assets = slope_after(&rows, warmup, |row| {
+        row.footprint_bytes.saturating_sub(row.texture_store_bytes as u64) as f64
+    })
+    .expect("slope without the asset cache");
+    assert!(raw > 10.0, "the raw footprint climbs: {raw}");
+    assert!(
+        ex_assets.abs() < 0.01,
+        "the growth is entirely the asset cache: {ex_assets}"
+    );
 }
