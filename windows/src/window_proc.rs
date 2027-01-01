@@ -79,7 +79,6 @@ use windows_sys::Win32::UI::WindowsAndMessaging::WM_SYSKEYDOWN;
 use windows_sys::Win32::UI::WindowsAndMessaging::WM_SYSKEYUP;
 use windows_sys::Win32::UI::WindowsAndMessaging::WM_XBUTTONDOWN;
 use windows_sys::Win32::UI::WindowsAndMessaging::WM_XBUTTONUP;
-use windows_sys::Win32::UI::WindowsAndMessaging::WMSZ_BOTTOM;
 use windows_sys::Win32::UI::WindowsAndMessaging::WMSZ_BOTTOMLEFT;
 use windows_sys::Win32::UI::WindowsAndMessaging::WMSZ_LEFT;
 use windows_sys::Win32::UI::WindowsAndMessaging::WMSZ_RIGHT;
@@ -88,8 +87,13 @@ use windows_sys::Win32::UI::WindowsAndMessaging::WMSZ_TOPLEFT;
 use windows_sys::Win32::UI::WindowsAndMessaging::WMSZ_TOPRIGHT;
 
 use crate::tray::TrayEventKind;
+pub use crate::window::geometry::aspect_clamped_client_size;
+pub use crate::window::geometry::fit_logical_client_size;
+pub use crate::window::geometry::logical_from_physical;
+pub use crate::window::geometry::physical_from_logical;
 
 #[derive(Clone, Copy, Debug)]
+
 pub struct ClientPoint {
     pub x: f64,
     pub y: f64,
@@ -138,28 +142,6 @@ pub fn mouse_button_for_message(msg: u32) -> Option<(&'static str, bool)> {
         WM_MBUTTONUP => Some(("MOUSE_M", false)),
         _ => None,
     }
-}
-
-pub fn logical_from_physical(px: u32, dpi: u32) -> u32 {
-    let dpi = if dpi < 96 { 96 } else { dpi } as u64;
-    ((u64::from(px) * 96 + dpi / 2) / dpi).max(1) as u32
-}
-
-pub fn physical_from_logical(logical: u32, dpi: u32) -> u32 {
-    let dpi = if dpi < 96 { 96 } else { dpi } as u64;
-    ((u64::from(logical) * dpi + 48) / 96).max(1) as u32
-}
-
-pub fn fit_logical_client_size(w: u32, h: u32, logical: (u32, u32)) -> (u32, u32) {
-    let (lw, lh) = (f64::from(logical.0.max(1)), f64::from(logical.1.max(1)));
-    let ratio = lw / lh;
-    let (mut tw, mut th) = (f64::from(w.max(1)), f64::from(h.max(1)));
-    if tw / th > ratio {
-        tw = th * ratio;
-    } else {
-        th = tw / ratio;
-    }
-    (tw.round().max(16.0) as u32, th.round().max(16.0) as u32)
 }
 
 thread_local! {
@@ -581,30 +563,4 @@ fn adjust_sizing_rect(hwnd: HWND, edge: u32, r: &mut RECT) {
             r.bottom = r.top + nh;
         }
     }
-}
-
-pub fn aspect_clamped_client_size(cw: i32, ch: i32, logical: (i32, i32), edge: u32) -> (i32, i32) {
-    let (lw, lh) = (logical.0.max(1) as f64, logical.1.max(1) as f64);
-    let ratio = lw / lh;
-    let cw = f64::from(cw.max(1));
-    let ch = f64::from(ch.max(1));
-    let (mut ncw, mut nch) = match edge {
-        WMSZ_LEFT | WMSZ_RIGHT => (cw, cw / ratio),
-        WMSZ_TOP | WMSZ_BOTTOM => (ch * ratio, ch),
-        _ => {
-            if cw / ch >= ratio {
-                (ch * ratio, ch)
-            } else {
-                (cw, cw / ratio)
-            }
-        }
-    };
-    let min_cw = (lw * 0.3125).max(320.0).round();
-    let min_ch = (min_cw / ratio).round();
-    if ncw < min_cw || nch < min_ch {
-        let scale = (min_cw / ncw).max(min_ch / nch);
-        ncw *= scale;
-        nch *= scale;
-    }
-    (ncw.round().max(1.0) as i32, nch.round().max(1.0) as i32)
 }
