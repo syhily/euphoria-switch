@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use crate::error;
+use crate::layer::CopyId;
 use crate::layer::LayerId;
 use crate::layer::LayerKind;
 use crate::layer::SizeU32;
@@ -198,5 +199,23 @@ impl GfxState {
 
     pub fn resident_assets(&self) -> crate::ResidentAssets {
         self.resident_assets.clone()
+    }
+}
+
+impl GfxState {
+    pub fn frozen_surface(&self, id: CopyId) -> Option<&crate::FrozenSurface> {
+        self.frozen_pixels.get(&id).map(|version| &version.surface)
+    }
+
+    pub(crate) fn snapshot_display_size(&self, id: CopyId) -> Option<crate::SizeU32> {
+        self.frozen_surface(id).map(crate::FrozenSurface::size)
+    }
+
+    pub(crate) fn retire_frozen_pixels(&mut self) {
+        self.frozen_pixels.retain(|id, version| {
+            self.nodes.get(&version.owner).is_some_and(|node| {
+                node.layer.texture == crate::TextureRef::Snapshot(*id) || node.layer.display_rect == Some(*id)
+            })
+        });
     }
 }

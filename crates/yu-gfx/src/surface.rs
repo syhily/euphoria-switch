@@ -320,7 +320,7 @@ impl PixelStorage {
 
     pub(crate) fn with_paints(&self, paints: &[PaintPatch]) -> Option<PixelStorage> {
         match self {
-            Self::Composite(op) if op.result.get().is_none() => Some(Self::Composite(op.with_paints(paints))),
+            Self::Composite(op) if !op.is_materialized() => Some(Self::Composite(op.with_paints(paints))),
             _ => None,
         }
     }

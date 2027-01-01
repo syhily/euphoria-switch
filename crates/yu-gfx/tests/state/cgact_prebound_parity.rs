@@ -1,8 +1,8 @@
 use yu_gfx::Viewport;
 use yu_gfx::layer::SizeU32;
 use yu_gfx::layer::TextureRef;
+use yu_gfx::state::GfxConfig;
 use yu_gfx::state::GfxState;
-use yu_gfx::state::config::GfxConfig;
 use yu_gfx::table::ParamTable;
 use yu_model::event::ArgValue;
 use yu_model::event::CgActCall;

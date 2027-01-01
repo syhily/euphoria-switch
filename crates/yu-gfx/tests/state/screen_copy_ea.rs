@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::EngineValue;
+use yu_gfx::state::GfxConfig;
 use yu_gfx::state::GfxState;
-use yu_gfx::state::config::GfxConfig;
 use yu_gfx::table::ParamTable;
 use yu_model::tables::YscmTable;
 use yu_model::value::Value;

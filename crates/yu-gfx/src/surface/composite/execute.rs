@@ -1,10 +1,11 @@
+use std::rc::Rc;
+
 use crate::FilterMode;
+use crate::FrozenFill;
 use crate::FrozenSurface;
 use crate::surface::Texture;
 use crate::surface::composite::Composite;
 use crate::surface::composite::Input;
-use crate::surface::composite::Source;
-use crate::surface::composite::row_slice_start;
 use crate::surface::engine_row::MaskedRowParams;
 use crate::surface::engine_row::MaskedRowStream;
 use crate::surface::engine_row::UnmaskedRowParams;
@@ -195,4 +196,17 @@ impl Composite {
         bgra_swap_rb_in_place(&mut dst.rgba);
         dst
     }
+}
+
+enum Source<'a> {
+    Rows(&'a Rc<Texture>),
+    Uniform([u8; 4]),
+    Canvas(&'a FrozenFill),
+    Sampled,
+}
+
+fn row_slice_start(pixels: &Texture, sx: u32, sy: u32, x: u32, y: u32, row: u32, origin: (i64, i64)) -> usize {
+    let source_x = sx + (i64::from(x) - origin.0) as u32;
+    let source_y = sy + (i64::from(y + row) - origin.1) as u32;
+    (source_y as usize * pixels.width as usize + source_x as usize) * 4
 }

@@ -1,7 +1,6 @@
 pub mod catch_up;
 pub mod cg;
 mod cgact;
-pub mod config;
 mod core;
 pub(crate) mod deferred;
 pub mod dispatch;
@@ -15,6 +14,7 @@ mod resident;
 pub mod text;
 mod window;
 
+pub use core::GfxConfig;
 pub use core::GfxState;
 
 pub use catch_up::CatchUpStats;
@@ -23,7 +23,6 @@ pub use cg::ScaleEdit;
 pub use cg::paint_flag;
 pub use cg::region_covers_whole;
 pub use cgact::CopyOffsetPair;
-pub use config::GfxConfig;
 pub use frame::ProbeCache;
 pub use frame::TextureSampler;
 pub use node::FrozenVersion;

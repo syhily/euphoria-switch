@@ -1,6 +1,5 @@
 mod affine;
 pub mod blend;
-mod engine_value;
 mod texture;
 
 use std::collections::BTreeMap;
@@ -19,11 +18,11 @@ pub use blend::StageArg;
 pub use blend::StageOp;
 pub use blend::StageState;
 pub use blend::TextureFactorRule;
-pub use engine_value::EngineValue;
 pub use texture::CopyId;
 pub use texture::ImageFormat;
 pub use texture::TextureRef;
 pub use yu_model::event::MovieInfo;
+use yu_model::value::Value;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer {
@@ -253,4 +252,44 @@ pub enum LayerKind {
 pub enum LayerStatus {
     Executable,
     Unimplemented(&'static str),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum EngineValue {
+    Int(i64),
+    Float(f64),
+    Str(Vec<u8>),
+}
+
+impl EngineValue {
+    pub fn from_value(v: &Value) -> Self {
+        match v {
+            Value::Int(i) => Self::Int(*i),
+            Value::Float(f) => Self::Float(*f),
+            Value::Str(b) => Self::Str(b.clone()),
+        }
+    }
+
+    pub fn as_int(&self) -> Option<i64> {
+        match self {
+            Self::Int(i) => Some(*i),
+            Self::Float(f) if f.fract() == 0.0 => Some(*f as i64),
+            _ => None,
+        }
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            Self::Int(i) => Some(*i as f64),
+            Self::Float(f) => Some(*f),
+            Self::Str(_) => None,
+        }
+    }
+
+    pub fn as_bytes(&self) -> Option<&[u8]> {
+        match self {
+            Self::Str(b) => Some(b),
+            _ => None,
+        }
+    }
 }

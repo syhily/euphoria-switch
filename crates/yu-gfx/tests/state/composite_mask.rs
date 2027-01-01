@@ -521,6 +521,90 @@ fn unmaterialized_composite_plan_exposes_layers_without_cpu_bake() {
 }
 
 #[test]
+fn unmaterialized_composite_plan_refuses_inputs_the_gpu_composer_cannot_express() {
+    use yu_gfx::frame::FilterMode;
+    use yu_gfx::surface::composite::Composite;
+    use yu_gfx::surface::composite::CompositeLayerInput;
+    use yu_gfx::surface::composite::PendingCache;
+
+    let size = SizeU32 { width: 4, height: 3 };
+    let clear = [7, 8, 9, 255];
+    let image = Rc::new(yu_gfx::surface::Texture {
+        width: 4,
+        height: 3,
+        rgba: [200, 100, 50, 255].repeat(12),
+    });
+    let compose = |layer: &yu_gfx::Layer, filters: TextureFilter, x: i64| -> yu_gfx::FrozenSurface {
+        let surface = yu_gfx::FrozenSurface::Asset(
+            yu_gfx::FrozenAsset::from_pixels(Rc::from(b"plan-guard".as_slice()), Rc::clone(&image)).unwrap(),
+        );
+        let mut composite = Composite::new(size, clear);
+        composite
+            .push(CompositeLayerInput {
+                surface,
+                extent: size,
+                x,
+                y: 0,
+                layer,
+                pixel_alpha: false,
+                filters,
+                transition: None,
+            })
+            .unwrap();
+        let surface = composite.finish(&PendingCache::default()).unwrap();
+        assert!(
+            surface.pending_depth() > 0,
+            "the composite stays deferred until a reader arrives"
+        );
+        surface
+    };
+    let plan_of = |surface: &yu_gfx::FrozenSurface| {
+        let yu_gfx::FrozenSurface::Asset(asset) = surface else {
+            panic!("expected composite asset");
+        };
+        asset.unmaterialized_composite_plan()
+    };
+    let opaque = yu_gfx::Layer {
+        alpha: 255,
+        blend: BlendMode::Normal,
+        ..Default::default()
+    };
+    let control = compose(&opaque, TextureFilter::unknown(), 0);
+    assert_eq!(plan_of(&control).map(|plan| plan.layers.len()), Some(1));
+    let opaque_pixels = control.to_texture().rgba;
+
+    let transparent = yu_gfx::Layer {
+        alpha: 0,
+        ..opaque.clone()
+    };
+    let surface = compose(&transparent, TextureFilter::unknown(), 0);
+    assert!(plan_of(&surface).is_none(), "a zero-alpha layer has no gpu form");
+    assert_eq!(surface.to_texture().rgba, clear.repeat(12));
+
+    let flipped = yu_gfx::Layer {
+        transform: yu_gfx::layer::Transform {
+            affine: yu_gfx::layer::Affine {
+                bx: -10000.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        ..opaque.clone()
+    };
+    let surface = compose(&flipped, TextureFilter::unknown(), 4);
+    assert!(plan_of(&surface).is_none(), "a mirrored layer has no gpu form");
+    assert_eq!(surface.to_texture().rgba, opaque_pixels);
+
+    let anisotropic = TextureFilter {
+        mag: FilterMode::Anisotropic,
+        min: FilterMode::Anisotropic,
+        ..TextureFilter::unknown()
+    };
+    let surface = compose(&opaque, anisotropic, 0);
+    assert!(plan_of(&surface).is_none(), "anisotropic sampling has no gpu form");
+    assert_eq!(surface.to_texture().rgba, opaque_pixels);
+}
+#[test]
 fn empty_file_canvas_layers_expose_gpu_plan_without_cpu_materialization() {
     use yu_gfx::surface::composite::Composite;
     use yu_gfx::surface::composite::CompositeLayerInput;
