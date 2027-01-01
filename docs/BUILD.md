@@ -219,12 +219,23 @@ then remove the file.
   `readpoint_submits`; a tick that reads must force at least one read-point submit); the 300-tick
   scene matrix (`dialogue`, `menu`, `transition`, `cg-switch` at 720p and 1080p) reports versions, COW bytes,
   flushes, encoder and read-point submits, sink executions, resident sink bytes, upload bytes, readback
-  bytes, retirements and draw calls per scene; `pool watermark` reports live target/surface bytes against the
-  Horizon budgets before and after `CGEND`, then forces a 4 MiB target budget to prove the sink falls back
-  to the CPU kernel with
+  bytes, retirements, the live GPU total and draw calls per scene; `pool watermark` reports the live GPU
+  total (`WgpuRenderer::gpu_memory()`: targets, surfaces, texture cache, sink, readback buffers, text
+  atlas/layers, vertex buffers) against the budget sum (`gpu_memory_cap()`) with 24 live 720p versions and
+  fails when the total exceeds it, then reports live target/surface bytes before and after `CGEND`, then
+  forces a 4 MiB target budget to prove the sink falls back to the CPU kernel with
   intact pixels. Put a byte count in `sdmc:/switch/euphoria/gpu-budget` to pin the total target budget for the
   watermark step (the report's 32/64/128 MiB pool experiments). `PASS surface model` ends a clean run; `FAIL`
   names the failing step.
+
+The budget sum on Horizon (the caps `gpu_memory_cap()` adds up) is: targets 192 MiB, surfaces 192 MiB for the
+renderer's pool and 192 MiB for the sink's pool, asset textures up to the texture store budget (64 MiB on
+Switch), sink input uploads 32 MiB, text layers 32 MiB, glyph atlas 64 MiB, idle texture pools 8 MiB each,
+readback buffers up to 32 MiB each (four), vertex buffers 16 MiB each. deko3d aborts the process on an nvmap
+failure (`diagAbortWithResult 0x367`, module 359 = deko3d, description 1 = `DkResult_Fail`), so these caps
+are the only protection; the self-check's `gpu_total` line shows what a scene really holds. On the Metal
+reference 24 live 720p versions hold about 176 MiB (one 3.5 MiB present target and one 3.5 MiB sink texture
+per version); the Horizon numbers come from the on-device `gpu-scene.log`.
 
 The deko3d HAL orders compute with `DkBarrier_Primitives` after every dispatch and at compute pass boundaries
 (`DkBarrier_Full` stays at compute pass entry and before CPU-visible copies), recycles retired command buffers with

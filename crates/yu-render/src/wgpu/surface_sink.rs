@@ -81,6 +81,24 @@ struct VertexSlot {
     cursor: u64,
 }
 
+pub(crate) struct SinkMemory {
+    pub surfaces: usize,
+
+    pub textures: usize,
+
+    pub readback: usize,
+
+    pub vertices: usize,
+}
+
+struct ProducedTexture {
+    tick: u64,
+
+    identity: usize,
+
+    texture: Rc<TexRef>,
+}
+
 struct UploadedInput {
     id: u64,
 
@@ -92,10 +110,10 @@ struct UploadedInput {
 }
 
 #[cfg(target_os = "horizon")]
-const SINK_INPUT_BUDGET_BYTES: usize = 32 * 1024 * 1024;
+pub(crate) const SINK_INPUT_BUDGET_BYTES: usize = 32 * 1024 * 1024;
 
 #[cfg(not(target_os = "horizon"))]
-const SINK_INPUT_BUDGET_BYTES: usize = 128 * 1024 * 1024;
+pub(crate) const SINK_INPUT_BUDGET_BYTES: usize = 128 * 1024 * 1024;
 
 fn vertex_stride() -> u64 {
     std::mem::size_of::<crate::wgpu::textures::Vertex>() as u64
@@ -114,7 +132,7 @@ pub struct SinkShared {
     input_bytes: usize,
     input_clock: u64,
     resident: HashMap<usize, Weak<TexRef>>,
-    produced: Vec<(usize, Rc<TexRef>)>,
+    produced: Vec<ProducedTexture>,
     pending: Option<(usize, Rc<TexRef>)>,
     readback_samples: std::collections::VecDeque<u64>,
     tick: u64,
@@ -203,6 +221,7 @@ impl SinkShared {
         self.release_cold_uploads();
         self.evict_uploads_to_budget();
         self.resident.retain(|_, texture| texture.strong_count() != 0);
+        self.produced.retain(|produced| produced.tick == self.tick);
         self.tick = self.tick.wrapping_add(1);
         self.surfaces.begin_frame(self.tick);
         if submitted {
@@ -1175,6 +1194,18 @@ impl SinkShared {
 
     pub fn take_produced(&mut self) -> Vec<(usize, Rc<TexRef>)> {
         std::mem::take(&mut self.produced)
+            .into_iter()
+            .map(|produced| (produced.identity, produced.texture))
+            .collect()
+    }
+
+    pub(crate) fn memory_bytes(&self) -> SinkMemory {
+        SinkMemory {
+            surfaces: self.surfaces.resident_bytes(),
+            textures: self.gpu.live_bytes(),
+            readback: self.readback.capacity() as usize,
+            vertices: self.vertices.as_ref().map_or(0, |slot| slot.capacity as usize),
+        }
     }
 
     pub fn stats(shared: &RefCell<Self>) -> SurfaceSinkStats {
@@ -1598,7 +1629,12 @@ impl SurfaceSink for WgpuSurfaceSink {
                 .resident
                 .entry(identity)
                 .or_insert_with(|| Rc::downgrade(&texture));
-            shared.produced.push((identity, texture));
+            let tick = shared.tick;
+            shared.produced.push(ProducedTexture {
+                tick,
+                identity,
+                texture,
+            });
         }
     }
 

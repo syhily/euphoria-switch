@@ -12,6 +12,11 @@ impl TextureStore {
         self.resident_bytes
     }
 
+    #[must_use]
+    pub fn budget_bytes(&self) -> usize {
+        self.budget_bytes
+    }
+
     pub fn take_evicted_keys(&mut self) -> Vec<Vec<u8>> {
         std::mem::take(&mut self.evicted_keys)
     }

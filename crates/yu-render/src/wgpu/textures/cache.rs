@@ -63,6 +63,10 @@ impl TextureCache {
         self.textures.len()
     }
 
+    pub(crate) fn live_bytes(&self) -> usize {
+        self.textures.values().map(|texture| texture.bytes()).sum::<usize>() + self.idle_texture_bytes
+    }
+
     pub(crate) fn bump(&mut self, id: u64) {
         *self.versions.entry(id).or_insert(0) += 1;
     }

@@ -86,9 +86,9 @@ impl GlyphKeyCache {
 
 pub(crate) const ATLAS_PAGE: u32 = 1024;
 #[cfg(target_os = "horizon")]
-const ATLAS_BUDGET_BYTES: usize = 64 * 1024 * 1024;
+pub(crate) const ATLAS_BUDGET_BYTES: usize = 64 * 1024 * 1024;
 #[cfg(not(target_os = "horizon"))]
-const ATLAS_BUDGET_BYTES: usize = 32 * 1024 * 1024;
+pub(crate) const ATLAS_BUDGET_BYTES: usize = 32 * 1024 * 1024;
 const ATLAS_IDLE_FRAMES: u64 = 120;
 
 pub(super) struct AtlasPage {
@@ -168,7 +168,7 @@ impl GlyphAtlas {
         }
     }
 
-    fn page_bytes(&self) -> usize {
+    pub(super) fn page_bytes(&self) -> usize {
         self.pages.iter().map(|page| page.bytes).sum()
     }
 

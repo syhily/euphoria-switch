@@ -3,6 +3,7 @@ mod atlas;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+pub(crate) use atlas::ATLAS_BUDGET_BYTES;
 use atlas::GlyphAtlas;
 pub use atlas::GlyphKeyCache;
 use yu_diag::Diag;
@@ -48,7 +49,10 @@ pub(crate) struct TextGpuRenderer {
     clock: u64,
 }
 
-pub(super) const TEXT_GPU_BUDGET_BYTES: usize = 128 * 1024 * 1024;
+#[cfg(target_os = "horizon")]
+pub(crate) const TEXT_GPU_BUDGET_BYTES: usize = 32 * 1024 * 1024;
+#[cfg(not(target_os = "horizon"))]
+pub(crate) const TEXT_GPU_BUDGET_BYTES: usize = 128 * 1024 * 1024;
 pub(super) const TEXT_GPU_MAX_ENTRIES: usize = 32;
 const GLYPH_VERTEX_BYTES: usize = 6 * 20;
 
@@ -89,6 +93,10 @@ impl TextGpuRenderer {
 
     pub(crate) fn mask_pages(&self) -> (usize, usize) {
         self.atlas.mask_pages()
+    }
+
+    pub(crate) fn live_bytes(&self) -> usize {
+        self.atlas.page_bytes() + self.cache.values().map(|entry| entry.bytes).sum::<usize>()
     }
 
     pub(crate) fn live_texture_ids(&self, out: &mut std::collections::BTreeSet<u64>) {

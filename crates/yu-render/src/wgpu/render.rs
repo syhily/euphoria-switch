@@ -3,6 +3,7 @@ pub(super) mod encode;
 
 use std::sync::Arc;
 
+pub use access::GpuMemory;
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Viewport;

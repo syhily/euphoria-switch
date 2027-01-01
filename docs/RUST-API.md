@@ -332,7 +332,12 @@ version 1):
   upload past the budget inside a tick submits the pending encoder and evicts the least recently used
   entries first. GPU-produced surfaces are tracked separately through `Weak` markers so a later op reuses
   the texture without a readback. deko3d aborts the process on an nvmap failure, so these budgets are what
-  keeps a command-heavy scene inside the device's memory.
+  keeps a command-heavy scene inside the device's memory. `WgpuRenderer::gpu_memory()` sums the live GPU
+  bytes the renderer owns (targets, surfaces, texture cache, sink surfaces/uploads/readback, glyph atlas and
+  text layers, vertex buffers) and `gpu_memory_cap()` the budget caps they are held to; the Switch
+  self-check prints both (see [BUILD.md](BUILD.md#gpu-rendering-and-presentation) for the Horizon numbers).
+  `ReadbackCache` buffers only grow (256 KiB granularity) so alternating read sizes do not rebuild them, and
+  the sink keeps `produced` textures only for the tick that made them.
   `yu-render/tests/wgpu/surface_sink.rs` pins GPU/CPU pixel and `alpha_aware`
   parity for every executed op, zero-upload adoption, the phase accounting, the budget watermark and the
   input upload budget.

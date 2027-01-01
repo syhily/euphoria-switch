@@ -179,7 +179,7 @@ impl LayerSurfaces {
     pub(crate) fn set_budget(&mut self, bytes: Option<usize>) {
         self.budget = bytes;
     }
-    fn budget(&self) -> usize {
+    pub(crate) fn budget(&self) -> usize {
         self.budget
             .unwrap_or_else(|| crate::wgpu::textures::total_budget(crate::wgpu::surfaces::MAX_SURFACE_TOTAL_BYTES))
     }

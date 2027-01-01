@@ -159,6 +159,7 @@ struct Sample {
     retired: u64,
     resident_bytes: usize,
     input_bytes: usize,
+    gpu_total: usize,
     draw_calls: u64,
     skipped: usize,
 }
@@ -348,6 +349,7 @@ impl Scene {
             retired: phases.surface.retired_after_fence,
             resident_bytes: sink.resident_bytes,
             input_bytes: sink.input_bytes,
+            gpu_total: self.renderer.gpu_memory().total,
             draw_calls: phases.draw_calls,
             skipped: 0,
             tick_us: 0,
@@ -391,7 +393,7 @@ fn summary(samples: &[Sample]) -> String {
     let (tick_p50, tick_p95, tick_p99) = percentiles(&tick_us);
     let (apply_p50, apply_p95, _) = percentiles(&apply_us);
     format!(
-        "ticks={} tick_us p50/p95/p99={tick_p50}/{tick_p95}/{tick_p99} command_apply_us p50/p95={apply_p50}/{apply_p95} versions={} cow_bytes={} flushes={} encoder_submits={} readpoint_submits={} sink_executed={} upload_bytes={} readback_bytes={} readback_us={} retired_after_fence={} resident_bytes={} input_bytes={} draw_calls={} skipped={}",
+        "ticks={} tick_us p50/p95/p99={tick_p50}/{tick_p95}/{tick_p99} command_apply_us p50/p95={apply_p50}/{apply_p95} versions={} cow_bytes={} flushes={} encoder_submits={} readpoint_submits={} sink_executed={} upload_bytes={} readback_bytes={} readback_us={} retired_after_fence={} resident_bytes={} input_bytes={} gpu_total={} draw_calls={} skipped={}",
         samples.len(),
         last.versions.saturating_sub(first.versions),
         last.cow_bytes.saturating_sub(first.cow_bytes),
@@ -405,6 +407,7 @@ fn summary(samples: &[Sample]) -> String {
         last.retired.saturating_sub(first.retired),
         last.resident_bytes,
         last.input_bytes,
+        last.gpu_total,
         last.draw_calls.saturating_sub(first.draw_calls),
         samples.iter().map(|sample| sample.skipped).sum::<usize>(),
     )
@@ -834,6 +837,25 @@ fn pool_watermark(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(), St
     let (bytes, cap) = scene.renderer.target_bytes();
     let surfaces = scene.renderer.surface_stats();
     let store = scene.state.borrow().surface_stats();
+    let memory = scene.renderer.gpu_memory();
+    let memory_cap = scene.renderer.gpu_memory_cap();
+    checkpoint(&format!(
+        "24 live 720p versions: gpu_total={} (targets={} surfaces={} textures={} sink={} readback={} text={} vertices={}) of cap {memory_cap}",
+        memory.total,
+        memory.targets,
+        memory.surfaces,
+        memory.textures,
+        memory.sink,
+        memory.readback,
+        memory.text,
+        memory.vertices
+    ));
+    if memory.total > memory_cap {
+        return Err(format!(
+            "gpu memory {} exceeds the budget sum {memory_cap}",
+            memory.total
+        ));
+    }
     checkpoint(&format!(
         "24 live 720p versions: targets={bytes}/{cap} live_surfaces={} live_bytes={} pooled={} pending={} pinned_bytes={} installed_bytes={} {}",
         surfaces.live_surfaces,

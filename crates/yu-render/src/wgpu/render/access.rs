@@ -119,6 +119,27 @@ impl WgpuRenderer {
     }
 }
 
+const VERTEX_BUDGET_BYTES: usize = 16 * 1024 * 1024;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GpuMemory {
+    pub targets: usize,
+
+    pub surfaces: usize,
+
+    pub textures: usize,
+
+    pub sink: usize,
+
+    pub readback: usize,
+
+    pub text: usize,
+
+    pub vertices: usize,
+
+    pub total: usize,
+}
+
 impl WgpuRenderer {
     pub fn adopt_text_composer(&mut self, text: Rc<RefCell<crate::core::TextComposer>>) {
         if let Some(shared) = &self.surface_sink {
@@ -140,6 +161,44 @@ impl WgpuRenderer {
 
     pub fn surface_sink_stats(&self) -> Option<SurfaceSinkStats> {
         self.surface_sink.as_ref().map(|shared| SinkShared::stats(shared))
+    }
+
+    #[must_use]
+    pub fn gpu_memory(&self) -> GpuMemory {
+        let sink = self.surface_sink.as_ref().map(|shared| shared.borrow().memory_bytes());
+        let targets = self.gpu.targets.allocated_bytes();
+        let surfaces = self.gpu.surfaces.resident_bytes();
+        let textures = self.gpu.gpu_textures.live_bytes();
+        let sink = sink.map_or(0, |memory| {
+            memory.surfaces + memory.textures + memory.readback + memory.vertices
+        });
+        let readback =
+            (self.readback.capacity() + self.snapshot_readback.capacity() + self.scale_readback.capacity()) as usize;
+        let text = self.text_gpu.borrow().live_bytes();
+        let vertices = self.vertex_buffer.as_ref().map_or(0, |slot| slot.capacity as usize);
+        GpuMemory {
+            targets,
+            surfaces,
+            textures,
+            sink,
+            readback,
+            text,
+            vertices,
+            total: targets + surfaces + textures + sink + readback + text + vertices,
+        }
+    }
+
+    #[must_use]
+    pub fn gpu_memory_cap(&self) -> usize {
+        self.gpu.targets.total_budget_bytes()
+            + self.gpu.surfaces.budget() * 2
+            + self.textures.budget_bytes()
+            + crate::wgpu::textures::IDLE_TEXTURE_POOL_MAX_BYTES * 2
+            + crate::wgpu::surface_sink::SINK_INPUT_BUDGET_BYTES
+            + crate::wgpu::text_gpu::TEXT_GPU_BUDGET_BYTES
+            + crate::wgpu::text_gpu::ATLAS_BUDGET_BYTES
+            + crate::wgpu::surfaces::MAX_SURFACE_BYTES * 4
+            + VERTEX_BUDGET_BYTES * 2
     }
 
     pub fn set_surface_budget(&mut self, bytes: Option<usize>) {

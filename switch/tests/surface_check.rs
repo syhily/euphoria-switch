@@ -74,4 +74,22 @@ fn surface_model_self_check_runs_through_wgpu() {
         lines.iter().any(|line| line.contains("cpu_fallback_centre_green=true")),
         "{lines:?}"
     );
+    let watermark = lines
+        .iter()
+        .find_map(|line| line.strip_prefix("24 live 720p versions: gpu_total="))
+        .expect("the watermark step reports the live gpu total");
+    let (total, cap) = watermark
+        .split_once(" of cap ")
+        .expect("the watermark line names the budget sum");
+    let total: usize = total
+        .split(' ')
+        .next()
+        .and_then(|total| total.parse().ok())
+        .expect("the gpu total parses");
+    let cap: usize = cap.trim().parse().expect("the budget sum parses");
+    assert!(total <= cap, "gpu memory {total} exceeds the budget sum {cap}");
+    assert!(
+        total > 24 * 1280 * 720 * 4,
+        "the 24 live versions are part of the total: {watermark}"
+    );
 }

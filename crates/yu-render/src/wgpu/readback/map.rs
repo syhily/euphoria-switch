@@ -114,7 +114,7 @@ impl ReadbackCache {
             return Ok(None);
         };
         let surface = {
-            let slice = buffer.slice(..);
+            let slice = buffer.slice(..padded_row * u64::from(height));
             let mapped = slice.get_mapped_range().map_err(|error| {
                 Diag::fatal(code::READBACK, yu_diag::Boundary::Platform)
                     .with_detail(format!("readback buffer map failed: {error}"))
@@ -138,10 +138,13 @@ impl ReadbackCache {
             return Ok(None);
         }
 
+        let Some((_, height, padded_row)) = self.layout else {
+            return Ok(None);
+        };
         if self.receiver.is_none()
             && let Some(buffer) = self.buffer.as_ref()
         {
-            let slice = buffer.slice(..);
+            let slice = buffer.slice(..padded_row * u64::from(height));
             let (sender, receiver) = mpsc::channel();
             slice.map_async(wgpu::MapMode::Read, move |result| {
                 let _ = sender.send(result);

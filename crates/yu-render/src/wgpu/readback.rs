@@ -18,6 +18,8 @@ use crate::core::Surface;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
 
+const READBACK_BUFFER_GRAIN: u64 = 256 * 1024;
+
 pub struct ReadbackCache {
     buffer: Option<wgpu::Buffer>,
     size: u64,
@@ -49,19 +51,24 @@ impl ReadbackCache {
     }
 
     fn ensure_buffer(&mut self, ctx: &GpuContext, size: u64) -> Result<&wgpu::Buffer, Diag> {
-        if self.size != size || self.buffer.is_none() {
-            let buffer = ctx.checked_oom(&format!("readback buffer {size}B"), || {
+        if self.size < size || self.buffer.is_none() {
+            let capacity = size.div_ceil(READBACK_BUFFER_GRAIN) * READBACK_BUFFER_GRAIN;
+            let buffer = ctx.checked_oom(&format!("readback buffer {capacity}B"), || {
                 ctx.device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("yu-backend-wgpu readback"),
-                    size,
+                    size: capacity,
                     usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
                     mapped_at_creation: false,
                 })
             })?;
             self.buffer = Some(buffer);
-            self.size = size;
+            self.size = capacity;
         }
         Ok(self.buffer.as_ref().expect("buffer created above"))
+    }
+
+    pub(crate) fn capacity(&self) -> u64 {
+        self.size
     }
 
     pub fn read(
@@ -103,7 +110,7 @@ impl ReadbackCache {
         self.layout = Some((width, height, padded_row));
         ctx.queue.submit(Some(encoder.finish()));
         if let Some(buffer) = self.buffer.as_ref() {
-            let slice = buffer.slice(..);
+            let slice = buffer.slice(..size);
             let (sender, receiver) = mpsc::channel();
 
             slice.map_async(wgpu::MapMode::Read, move |result| {

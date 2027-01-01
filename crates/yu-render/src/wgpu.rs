@@ -23,6 +23,7 @@ pub use device::AdapterSummary;
 pub use device::DeviceOptions;
 pub use device::GpuContext;
 pub use readback::ReadbackCache;
+pub use render::GpuMemory;
 pub use surface_sink::SinkShared;
 pub use surface_sink::SurfaceSinkStats;
 pub use surface_sink::WgpuSurfaceSink;
