@@ -7,7 +7,7 @@ use yu_vfs::DataSource;
 use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
 
-use crate::output;
+use crate::line;
 use crate::unpack::Manifest;
 use crate::unpack::UnpackReport;
 use crate::unpack::child_key;
@@ -94,7 +94,7 @@ pub(super) fn walk(
                     write_file(source, &child, &virtual_path, target, force, report, manifest);
                 } else {
                     manifest.record(&virtual_path, "file", entry.size, None, "listed");
-                    output::line(format!(
+                    line(format!(
                         "file\t{}\t{}",
                         entry.size.map_or_else(|| "-".to_string(), |size| size.to_string()),
                         virtual_path

@@ -5,7 +5,7 @@ use yu_engine::engine::Engine;
 use yu_gfx::PassTarget;
 use yu_host::button::trigger_game_button;
 use yu_host::config_visible;
-use yu_host::cursor_sync::sync_cursor_state;
+use yu_host::cursor::sync_cursor_state;
 #[cfg(target_os = "horizon")]
 use yu_host::input::adopt_engine_cursor;
 use yu_host::input::advance_pointer_axis;

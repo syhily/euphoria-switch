@@ -271,7 +271,7 @@ fn windows_camouflage_escmode_and_window_close_dialog() {
 #[test]
 #[ignore = "requires local game data"]
 fn windows_save_timestamp_uses_local_clock() {
-    let base = yu_engine::host_clock::local_now().expect("host local_now");
+    let base = yu_engine::local_now().expect("host local_now");
     assert!(
         base.year >= 2020,
         "local_now year must be real wall clock, got {base:?}"

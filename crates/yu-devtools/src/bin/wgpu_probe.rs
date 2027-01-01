@@ -64,7 +64,7 @@ fn main() {
             ..Default::default()
         },
         tuning,
-        local_time: yu_engine::host_clock::local_now(),
+        local_time: yu_engine::local_now(),
         ..EngineOptions::default()
     };
     let mut engine = Engine::new(project, options).expect("engine");

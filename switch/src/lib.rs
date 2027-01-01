@@ -101,7 +101,7 @@ pub fn create_switch_engine(
     let project =
         yu_engine::project::Project::discover(data_root, None).map_err(|error| format!("project discover: {error}"))?;
     install_host_assets(&project)?;
-    yu_host::create_engine_with_project(project, save_root, yu_engine::host_clock::local_now(), &config)
+    yu_host::create_engine_with_project(project, save_root, yu_engine::local_now(), &config)
 }
 
 pub fn install_host_assets(project: &yu_engine::project::Project) -> Result<(), String> {

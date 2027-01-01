@@ -16,10 +16,10 @@ use yu_diag::code;
 use crate::DirTree;
 use crate::LookupKey;
 use crate::ypf::YPF_PROFILE;
+use crate::ypf::YpfEntryInfo;
+use crate::ypf::YpfHeader;
+use crate::ypf::YpfParseStats;
 use crate::ypf::candidate::io_error;
-use crate::ypf::header::YpfEntryInfo;
-use crate::ypf::header::YpfHeader;
-use crate::ypf::header::YpfParseStats;
 
 pub struct YpfSource {
     pub(crate) path: PathBuf,

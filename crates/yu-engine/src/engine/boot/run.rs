@@ -1,9 +1,9 @@
-mod save_audio;
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::Mutex;
 use std::time::Instant;
 
-use save_audio::init_sound_and_save;
 use yu_gfx::GfxConfig;
 use yu_gfx::GfxHost;
 use yu_gfx::GfxState;
@@ -11,6 +11,10 @@ use yu_gfx::Viewport;
 use yu_gfx::probe_order_from_codes;
 use yu_render::core::TextureStore;
 use yu_save::NativeSaveFs;
+use yu_save::SaveHost;
+use yu_save::SaveState;
+use yu_sound::SoundHost;
+use yu_sound::SoundState;
 use yu_vm::BootConfig;
 use yu_vm::Vm;
 
@@ -21,6 +25,7 @@ use crate::engine::boot::BootBundle;
 use crate::engine::boot::StoreSampler;
 use crate::engine::boot::host_paths;
 use crate::engine::boot::read_save_path_type;
+use crate::engine::sound::VfsSoundLoader;
 use crate::project::Project;
 
 pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
@@ -171,4 +176,32 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         identity,
         tunnel,
     })
+}
+
+type SoundAndSave = (Option<SaveHost>, Option<Arc<Mutex<SoundState>>>);
+pub(crate) fn init_sound_and_save(
+    _opts: &EngineOptions,
+    project: &Project,
+    save_root: &std::path::Path,
+    vm: &mut Vm,
+) -> crate::CliResult<SoundAndSave> {
+    let loader = VfsSoundLoader {
+        source: Box::new(project.shared_mount()?),
+    };
+    let sound_state = Arc::new(Mutex::new(SoundState::new(Box::new(loader))));
+    let yscm = vm.tables().boot.yscm.clone();
+    vm.set_sound_host(Box::new(SoundHost::new(Arc::clone(&sound_state), yscm)));
+    let sound_state = Some(sound_state);
+    let save_host = {
+        let save_state = Arc::new(Mutex::new(SaveState::new(save_root, true)));
+        let yscm = vm.tables().boot.yscm.clone();
+        let host = SaveHost::new(save_state, yscm);
+        host.state()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .refresh_slots();
+        vm.set_save_host(Box::new(host.clone()));
+        Some(host)
+    };
+    Ok((save_host, sound_state))
 }

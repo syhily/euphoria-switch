@@ -1,9 +1,7 @@
 mod container;
 mod fileact;
 mod load;
-mod reserve;
 mod slots;
-mod write;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -14,6 +12,7 @@ use yu_model::event::CapturedImage;
 use yu_model::event::VarSnapshot;
 use yu_model::value::ElemType;
 use yu_model::value::Value;
+use yu_model::value::VarRef;
 
 use crate::error;
 use crate::error::code;
@@ -162,5 +161,75 @@ fn decode_name(bytes: &[u8]) -> String {
     match yu_format::codec::decode(bytes, b"save-name") {
         Ok(text) => text,
         Err(_) => String::from_utf8_lossy(bytes).into_owned(),
+    }
+}
+
+impl SaveState {
+    pub fn flush(&mut self, file: &str) -> Result<(), Diag> {
+        if !self.writable {
+            return Err(error::recoverable(
+                code::WRITE_REFUSED,
+                format!("SAVE[FILE={file}] rejected: the save root is read-only by construction"),
+            ));
+        }
+        let path = self.confined_path(file)?;
+        let preserved = self.existing_blocks(&path)?;
+        let bytes = self.build_container(preserved)?;
+        self.fs.write(&path, &bytes).map_err(|e| {
+            error::recoverable(
+                code::FILE_WRITE,
+                format!("SAVE[FILE={file}] write failed: {e} (target {})", path.display()),
+            )
+        })?;
+
+        self.reservations.clear();
+        self.refresh_flushed_slot(&path, &bytes);
+        Ok(())
+    }
+
+    pub fn save_end(&mut self) {
+        self.saveend_calls += 1;
+        self.reservations.clear();
+    }
+}
+
+impl SaveState {
+    pub fn reserve(&mut self, dno: u32, _var: VarRef, snap: &VarSnapshot) -> Result<(), Diag> {
+        self.save_calls += 1;
+        self.check_reservable_dno(dno)?;
+        self.reservations.insert(
+            dno,
+            ReservedFact::Variable {
+                dno,
+                snap: snap.clone(),
+            },
+        );
+        Ok(())
+    }
+
+    pub fn reserve_image(&mut self, dno: u32, image: &yu_model::event::CapturedImage) -> Result<(), Diag> {
+        self.save_calls += 1;
+        self.check_reservable_dno(dno)?;
+        let expected = image.len_bytes();
+        if image.rgba.len() != expected || expected == 0 {
+            return Err(error::recoverable(
+                code::IMAGE_SHAPE,
+                format!(
+                    "invalid SAVE[ID] image shape: {}x{} needs {} bytes, has {}",
+                    image.width,
+                    image.height,
+                    expected,
+                    image.rgba.len()
+                ),
+            ));
+        }
+        self.reservations.insert(
+            dno,
+            ReservedFact::Image {
+                dno,
+                image: image.clone(),
+            },
+        );
+        Ok(())
     }
 }

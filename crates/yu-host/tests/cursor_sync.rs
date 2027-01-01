@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
-use yu_host::cursor_sync::CursorSink;
-use yu_host::cursor_sync::sync_cursor_state;
+use yu_host::cursor::CursorSink;
+use yu_host::cursor::sync_cursor_state;
 
 #[derive(Default)]
 struct CursorLog {

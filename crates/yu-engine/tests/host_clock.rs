@@ -2,7 +2,7 @@
 
 #[test]
 fn local_now_reads_system_clock() {
-    let now = yu_engine::host_clock::local_now().expect("host clock must provide wall-clock time on all targets");
+    let now = yu_engine::local_now().expect("host clock must provide wall-clock time on all targets");
     assert!((2000..=2100).contains(&now.year), "abnormal local year: {now:?}");
     assert!((1..=12).contains(&now.month), "abnormal local month: {now:?}");
     assert!((1..=31).contains(&now.day), "abnormal local day: {now:?}");

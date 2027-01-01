@@ -8,8 +8,8 @@ use crate::LookupKey;
 use crate::ypf::HEADER_LEN;
 use crate::ypf::INDEX_START;
 use crate::ypf::YPF_PROFILE;
-use crate::ypf::header::YpfEntryInfo;
-use crate::ypf::header::YpfParseStats;
+use crate::ypf::YpfEntryInfo;
+use crate::ypf::YpfParseStats;
 use crate::ypf::parse::ParsedIndex;
 
 pub(super) struct SelectedLayout {

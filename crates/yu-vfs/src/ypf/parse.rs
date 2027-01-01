@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use crate::ypf::ENTRY_META_LEN;
+use crate::ypf::NAME_LEN_TABLE;
 use crate::ypf::YPF_PROFILE;
-use crate::ypf::name::NAME_LEN_TABLE;
 
 #[derive(Clone, Debug)]
 pub struct RawEntry {

@@ -11,7 +11,7 @@ use crate::Entry;
 use crate::LookupKey;
 use crate::missing;
 use crate::ypf::candidate::io_error;
-use crate::ypf::payload::decompress_payload;
+use crate::ypf::decompress_payload;
 use crate::ypf::source::YpfSource;
 use crate::ypf::zlib_prefix;
 

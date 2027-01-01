@@ -3,11 +3,8 @@ mod diagnostics;
 mod layer;
 mod load_file;
 mod loading;
-mod movie_audio;
 mod prefetch;
-mod prewarm;
 mod query;
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -17,13 +14,13 @@ pub use layer::Layer;
 pub use layer::QueryField;
 pub use load_file::LoadOutcome;
 pub use loading::SoundCommand;
-pub use prewarm::PrewarmedStream;
+pub use prefetch::PrewarmedStream;
 pub use query::SoundMeta;
 pub use query::SoundSnapshot;
 use yu_diag::Diag;
 
+use crate::SoundLoader;
 use crate::decode::Pcm;
-use crate::loader::SoundLoader;
 use crate::stream::LEAD_MS;
 use crate::stream::Stream;
 

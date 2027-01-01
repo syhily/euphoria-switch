@@ -10,7 +10,7 @@ use yu_engine::project::Project;
 use yu_engine::project::json_escape;
 use yu_vfs::LookupKey;
 
-use crate::output;
+use crate::line;
 use crate::unpack::Manifest;
 use crate::unpack::UnpackOptions;
 use crate::unpack::UnpackReport;
@@ -102,7 +102,7 @@ pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<U
                 );
             } else {
                 report.listed = 1;
-                output::line(format!("file\t{}\t{}", data.len(), display_key(&key)));
+                line(format!("file\t{}\t{}", data.len(), display_key(&key)));
                 manifest.record(&display_key(&key), "file", Some(data.len() as u64), None, "listed");
             }
         }

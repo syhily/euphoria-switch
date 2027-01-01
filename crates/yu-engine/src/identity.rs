@@ -1,6 +1,4 @@
-mod decode;
-
-use decode::decode_title;
+use yu_format::codec;
 
 pub const KERNEL_NAME: &str = "yuris-kernel";
 pub const KERNEL_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -52,4 +50,13 @@ impl Identity {
             self.kernel_version
         )
     }
+}
+
+pub(super) fn decode_title(bytes: &[u8]) -> Option<String> {
+    if bytes.is_empty() {
+        return None;
+    }
+    let text = codec::decode(bytes, b"ysbin/yscfg.ybn").ok()?;
+    let trimmed = text.trim_matches(|c: char| c == '\0' || c.is_whitespace()).to_string();
+    if trimmed.is_empty() { None } else { Some(trimmed) }
 }

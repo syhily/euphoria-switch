@@ -104,7 +104,7 @@ impl EmbeddedEngineSpec {
             yusub: self.yusub,
             subtitle_store,
             glyph_sheet: self.glyph_sheet,
-            local_time: yu_engine::host_clock::local_now(),
+            local_time: yu_engine::local_now(),
             tuning,
             #[cfg(feature = "wgpu-backend")]
             gpu_context: self.gpu_context,
@@ -119,7 +119,7 @@ pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, Strin
     create_engine_configured(
         data_root,
         save_root,
-        yu_engine::host_clock::local_now(),
+        yu_engine::local_now(),
         &EngineFactoryConfig::default(),
     )
 }

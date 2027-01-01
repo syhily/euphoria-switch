@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use yu_model::clock::HostClock;
+use yu_model::clock::HostLocalTime;
 
 use crate::CliResult;
 use crate::engine::Engine;
@@ -79,4 +80,17 @@ impl Engine {
     pub fn reset_realtime_clock(&mut self) {
         self.clock.reset(Instant::now());
     }
+}
+
+pub fn local_now() -> Option<HostLocalTime> {
+    let now = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
+    HostLocalTime::new(
+        now.year() as i64,
+        u8::from(now.month()) as i64,
+        now.day() as i64,
+        now.hour() as i64,
+        now.minute() as i64,
+        now.second() as i64,
+        now.millisecond() as i64,
+    )
 }

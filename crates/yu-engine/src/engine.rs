@@ -1,6 +1,6 @@
 mod access;
 mod boot;
-mod clock;
+pub(crate) mod clock;
 mod font;
 mod input;
 mod lifecycle;

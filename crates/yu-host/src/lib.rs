@@ -1,7 +1,6 @@
 pub mod button;
 pub mod create;
 pub mod cursor;
-pub mod cursor_sync;
 pub mod dialog;
 pub mod emergency;
 pub mod input;
