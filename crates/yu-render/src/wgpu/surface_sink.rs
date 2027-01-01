@@ -1,3 +1,5 @@
+mod text;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -160,6 +162,7 @@ pub struct SinkShared {
     input_bytes: usize,
     input_clock: u64,
     resident: HashMap<usize, ResidentTexture>,
+    text_versions: HashMap<usize, text::PendingText>,
     produced: Vec<ProducedTexture>,
     pending: Option<ProducedTexture>,
     readback_samples: std::collections::VecDeque<u64>,
@@ -241,11 +244,19 @@ impl SinkShared {
         };
         self.ctx.queue.submit(Some(encoder.finish()));
         self.surfaces.after_submit(&self.ctx.queue);
+        let mut live = std::collections::BTreeSet::new();
+        self.surfaces.live_texture_ids(&mut live);
+        self.gpu.live_texture_ids(&mut live);
+        self.text_gpu.borrow().live_texture_ids(&mut live);
+        self.pipelines.retain_textures(&live);
         self.stats.submits = self.stats.submits.saturating_add(1);
         true
     }
 
     fn flush(&mut self) -> bool {
+        self.finish_text();
+        self.produced
+            .retain(|produced| produced.tick == self.tick && produced.source.is_alive());
         let submitted = self.submit();
         if let Some(slot) = self.vertices.as_mut() {
             slot.cursor = 0;
@@ -254,8 +265,6 @@ impl SinkShared {
         self.evict_uploads_to_budget();
         self.resident
             .retain(|_, entry| entry.source.is_alive() && entry.texture.strong_count() != 0);
-        self.produced
-            .retain(|produced| produced.tick == self.tick && produced.source.is_alive());
         self.tick = self.tick.wrapping_add(1);
         self.surfaces.begin_frame(self.tick);
         if submitted {
@@ -280,6 +289,7 @@ impl SinkShared {
             .get(&UploadKey::new(asset))
             .is_some_and(|input| input.source.matches(asset))
             || self.resident_texture(asset).is_some()
+            || self.has_text(asset)
     }
 
     fn input_texture(&mut self, source: &FrozenSurface, pixels: Option<&Texture>) -> Result<Rc<TexRef>, Diag> {
@@ -302,6 +312,9 @@ impl SinkShared {
                 .ok_or_else(|| Diag::fatal("gpu.surface_sink.upload", Boundary::Platform));
         }
         if let Some(texture) = self.resident_texture(asset) {
+            return Ok(texture);
+        }
+        if let Some(texture) = self.text_input(asset)? {
             return Ok(texture);
         }
         let Some(pixels) = pixels else {
@@ -345,9 +358,6 @@ impl SinkShared {
 
     fn release_cold_uploads(&mut self) {
         let tick = self.tick;
-        if self.uploads.values().any(|input| input.tick != tick) {
-            self.wait_for_gpu();
-        }
         self.uploads.retain(|_, input| {
             if input.tick == tick {
                 return true;
@@ -362,7 +372,6 @@ impl SinkShared {
         if self.input_bytes <= SINK_INPUT_BUDGET_BYTES {
             return;
         }
-        self.wait_for_gpu();
         while self.input_bytes > SINK_INPUT_BUDGET_BYTES {
             let Some(identity) = self
                 .uploads
@@ -376,12 +385,6 @@ impl SinkShared {
                 break;
             };
             self.drop_upload(&input);
-        }
-    }
-
-    fn wait_for_gpu(&self) {
-        if let Err(error) = self.ctx.device.poll(wgpu::PollType::wait_indefinitely()) {
-            log::warn!(target: "yu-render", "waiting for surface sink GPU work failed: {error}");
         }
     }
 
@@ -1019,7 +1022,14 @@ impl SinkShared {
             return Err(Diag::recoverable("gpu.surface_sink.text", Boundary::Platform)
                 .with_detail("no glyph of the draw fits the target"));
         }
-        let base = self.input_texture(source, pixels)?;
+        self.queue_text(source, pixels, placements)
+    }
+
+    fn render_text(
+        &mut self,
+        base: &Rc<TexRef>,
+        placements: &[crate::core::GlyphPlacement],
+    ) -> Result<Rc<TexRef>, Diag> {
         let mut vertices = Vec::new();
         let (target, mut planned) = self.text_gpu.borrow_mut().build(
             &self.ctx,
@@ -1027,12 +1037,12 @@ impl SinkShared {
             &mut self.surfaces,
             crate::wgpu::text_gpu::TextLayerInput {
                 cache_key: None,
-                base: Rc::clone(&base),
+                base: Rc::clone(base),
                 base_uv: [0.0, 0.0, 1.0, 1.0],
                 base_filter: crate::wgpu::pipelines::FilterKind::Point,
-                width: canvas.width,
-                height: canvas.height,
-                placements: &placements,
+                width: base.width,
+                height: base.height,
+                placements,
                 vertices: &mut vertices,
             },
         )?;
@@ -1055,14 +1065,7 @@ impl SinkShared {
             },
             encoder,
         )?;
-        self.stats.executed = self.stats.executed.saturating_add(1);
-        let read = self.readable(&target);
-        let surface = Rc::new(gpu_surface(canvas, source.size(), read));
-        self.stage_output(&surface, target);
-        Ok(GpuSurface {
-            surface,
-            alpha_aware: None,
-        })
+        Ok(target)
     }
 
     fn geometry(&mut self, program: Program, bind: wgpu::BindGroup, size: yu_gfx::SizeU32) -> Result<GpuSurface, Diag> {
@@ -1238,6 +1241,10 @@ impl SinkShared {
     }
 
     pub fn take_produced(&mut self) -> Vec<(usize, Rc<TexRef>)> {
+        if !self.text_versions.is_empty() {
+            self.finish_text();
+            self.submit();
+        }
         std::mem::take(&mut self.produced)
             .into_iter()
             .filter(|produced| produced.source.is_alive())
@@ -1275,6 +1282,8 @@ impl SinkShared {
         self.uploads.clear();
         self.input_bytes = 0;
         self.resident.clear();
+        self.text_versions.clear();
+        self.pipelines.clear_runtime_groups();
         self.produced.clear();
         self.pending = None;
     }
@@ -1342,6 +1351,7 @@ impl WgpuSurfaceSink {
                 input_bytes: 0,
                 input_clock: 0,
                 resident: HashMap::new(),
+                text_versions: HashMap::new(),
                 produced: Vec::new(),
                 pending: None,
                 readback_samples: std::collections::VecDeque::new(),

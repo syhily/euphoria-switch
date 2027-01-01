@@ -853,6 +853,74 @@ fn replacing_dialogue_text_preserves_the_previous_scaled_background() {
 }
 
 #[test]
+fn dialogue_burst_materializes_only_observed_text_versions() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
+    let (gpu, _, _keep) = scene();
+    renderer.install_surface_sink(&gpu).unwrap();
+    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    let t = normalize(b"T", None, false).path;
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
+    scale(&gpu, "SIZE", 256, 64, None);
+    let draw = |x| {
+        gpu.borrow_mut().on_event(&call(
+            1,
+            "CGACT",
+            vec![
+                arg("CGACT", "ID", Value::Str(b"T".to_vec())),
+                arg("CGACT", "TEXT", Value::Int(1)),
+                arg("CGACT", "SETSTR", Value::Str(b"A".to_vec())),
+                arg("CGACT", "X", Value::Int(x)),
+                arg("CGACT", "Y", Value::Int(4)),
+            ],
+        ));
+    };
+    draw(4);
+    let first = gpu.borrow().surface_version(&t).unwrap();
+    for index in 0..79 {
+        draw(64 + index % 5 * 32);
+    }
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
+    let stats = renderer.surface_sink_stats().unwrap();
+    assert_eq!((stats.executed, stats.readbacks, stats.submits), (81, 0, 1));
+    assert!(stats.resident_bytes <= 3 * 256 * 64 * 4, "{stats:?}");
+    let last = gpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
+    let first = first.read_pixels().unwrap();
+    let white = |pixels: &Texture, start, end| {
+        pixels
+            .rgba
+            .chunks_exact(4)
+            .enumerate()
+            .filter(|(i, px)| (start..end).contains(&(i % 256)) && px[..3] == [255, 255, 255])
+            .count()
+    };
+    assert!(white(&first, 0, 64) > 0);
+    assert_eq!(white(&first, 64, 256), 0);
+    assert!(white(&last, 64, 256) > 0);
+
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 2 });
+    draw(4);
+    let mid = gpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
+    draw(220);
+    filter(&gpu, "HORIZONTAL", None, None);
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 2 });
+    assert_eq!(renderer.surface_sink_stats().unwrap().readbacks, 3);
+    let mirrored = gpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
+    assert_eq!(white(&mid, 220, 256), 0);
+    assert!(white(&mirrored, 0, 36) > 0);
+
+    gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 3 });
+    renderer.set_surface_budget(Some(1));
+    draw(112);
+    gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 3 });
+    let fallback = gpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
+    assert_ne!(fallback.rgba, mirrored.rgba);
+    assert_eq!(renderer.surface_sink_stats().unwrap().readback_failures, 0);
+}
+
+#[test]
 fn gpu_sink_paints_text_into_the_layer_version() {
     let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
         return;

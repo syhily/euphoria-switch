@@ -18,6 +18,10 @@
 )]
 #![allow(unused_unsafe)]
 
+pub const TASK_VM_INFO: u32 = 22;
+pub type __darwin_natural_t = ::core::ffi::c_uint;
+pub type __darwin_mach_port_name_t = __darwin_natural_t;
+pub type __darwin_mach_port_t = __darwin_mach_port_name_t;
 pub type SInt16 = ::core::ffi::c_short;
 pub type UInt32 = ::core::ffi::c_uint;
 pub type SInt32 = ::core::ffi::c_int;
@@ -175,6 +179,16 @@ pub struct CGPoint {
     pub x: CGFloat,
     pub y: CGFloat,
 }
+pub type natural_t = __darwin_natural_t;
+pub type integer_t = ::core::ffi::c_int;
+pub type vm_offset_t = usize;
+pub type vm_size_t = usize;
+pub type mach_vm_address_t = u64;
+pub type mach_vm_size_t = u64;
+pub type mach_port_t = __darwin_mach_port_t;
+pub type mach_port_array_t = *mut mach_port_t;
+pub type kern_return_t = ::core::ffi::c_int;
+pub type mach_msg_type_number_t = natural_t;
 #[repr(C)]
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
 pub struct AudioComponentDescription {
@@ -304,6 +318,68 @@ pub struct AURenderCallbackStruct {
     pub inputProc: AURenderCallback,
     pub inputProcRefCon: *mut ::core::ffi::c_void,
 }
+pub type vm_address_t = vm_offset_t;
+pub type vm_map_t = mach_port_t;
+pub type task_flavor_t = natural_t;
+pub type task_info_t = *mut integer_t;
+#[repr(C, packed(4))]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub struct task_vm_info {
+    pub virtual_size: mach_vm_size_t,
+    pub region_count: integer_t,
+    pub page_size: integer_t,
+    pub resident_size: mach_vm_size_t,
+    pub resident_size_peak: mach_vm_size_t,
+    pub device: mach_vm_size_t,
+    pub device_peak: mach_vm_size_t,
+    pub internal: mach_vm_size_t,
+    pub internal_peak: mach_vm_size_t,
+    pub external: mach_vm_size_t,
+    pub external_peak: mach_vm_size_t,
+    pub reusable: mach_vm_size_t,
+    pub reusable_peak: mach_vm_size_t,
+    pub purgeable_volatile_pmap: mach_vm_size_t,
+    pub purgeable_volatile_resident: mach_vm_size_t,
+    pub purgeable_volatile_virtual: mach_vm_size_t,
+    pub compressed: mach_vm_size_t,
+    pub compressed_peak: mach_vm_size_t,
+    pub compressed_lifetime: mach_vm_size_t,
+    pub phys_footprint: mach_vm_size_t,
+    pub min_address: mach_vm_address_t,
+    pub max_address: mach_vm_address_t,
+    pub ledger_phys_footprint_peak: i64,
+    pub ledger_purgeable_nonvolatile: i64,
+    pub ledger_purgeable_novolatile_compressed: i64,
+    pub ledger_purgeable_volatile: i64,
+    pub ledger_purgeable_volatile_compressed: i64,
+    pub ledger_tag_network_nonvolatile: i64,
+    pub ledger_tag_network_nonvolatile_compressed: i64,
+    pub ledger_tag_network_volatile: i64,
+    pub ledger_tag_network_volatile_compressed: i64,
+    pub ledger_tag_media_footprint: i64,
+    pub ledger_tag_media_footprint_compressed: i64,
+    pub ledger_tag_media_nofootprint: i64,
+    pub ledger_tag_media_nofootprint_compressed: i64,
+    pub ledger_tag_graphics_footprint: i64,
+    pub ledger_tag_graphics_footprint_compressed: i64,
+    pub ledger_tag_graphics_nofootprint: i64,
+    pub ledger_tag_graphics_nofootprint_compressed: i64,
+    pub ledger_tag_neural_footprint: i64,
+    pub ledger_tag_neural_footprint_compressed: i64,
+    pub ledger_tag_neural_nofootprint: i64,
+    pub ledger_tag_neural_nofootprint_compressed: i64,
+    pub limit_bytes_remaining: u64,
+    pub decompressions: integer_t,
+    pub ledger_swapins: i64,
+    pub ledger_tag_neural_nofootprint_total: i64,
+    pub ledger_tag_neural_nofootprint_peak: i64,
+}
+pub type task_vm_info_data_t = task_vm_info;
+pub type task_vm_info_t = *mut task_vm_info;
+pub type task_name_t = mach_port_t;
+pub type task_inspect_t = mach_port_t;
+pub type thread_act_t = mach_port_t;
+pub type thread_act_array_t = *mut thread_act_t;
 #[repr(C, packed(2))]
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
 pub struct ComponentInstanceRecord {
@@ -349,5 +425,18 @@ unsafe extern "C" {
     ) -> OSStatus;
     pub fn AudioOutputUnitStart(ci: AudioUnit) -> OSStatus;
     pub fn AudioOutputUnitStop(ci: AudioUnit) -> OSStatus;
+    pub fn task_threads(
+        target_task: task_inspect_t,
+        act_list: *mut thread_act_array_t,
+        act_listCnt: *mut mach_msg_type_number_t,
+    ) -> kern_return_t;
+    pub fn task_info(
+        target_task: task_name_t,
+        flavor: task_flavor_t,
+        task_info_out: task_info_t,
+        task_info_outCnt: *mut mach_msg_type_number_t,
+    ) -> kern_return_t;
+    pub fn vm_deallocate(target_task: vm_map_t, address: vm_address_t, size: vm_size_t) -> kern_return_t;
+    pub static mut mach_task_self_: mach_port_t;
     pub fn CGWarpMouseCursorPosition(newCursorPosition: CGPoint) -> CGError;
 }

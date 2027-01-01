@@ -1,0 +1,186 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::rc::Weak;
+
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_gfx::FrozenAsset;
+use yu_gfx::FrozenSurface;
+use yu_gfx::WeakStorageHandle;
+use yu_gfx::surface::Texture;
+use yu_gfx::surface::session::GpuSurface;
+use yu_gfx::surface::version::gpu_surface;
+
+use crate::core::GlyphPlacement;
+use crate::wgpu::surface_sink::ProducedTexture;
+use crate::wgpu::surface_sink::ResidentTexture;
+use crate::wgpu::surface_sink::SinkShared;
+use crate::wgpu::surfaces::TexRef;
+
+struct TextBatch {
+    base: Rc<TexRef>,
+    placements: Vec<GlyphPlacement>,
+}
+
+enum TextVersion {
+    Prefix { batch: Rc<RefCell<TextBatch>>, end: usize },
+    Rendered(Rc<TexRef>),
+}
+
+impl TextVersion {
+    fn read(&mut self, sink: &mut SinkShared) -> Result<Rc<Texture>, Diag> {
+        match self.render(sink) {
+            Ok(texture) => sink.read_back(&texture),
+            Err(diag) => {
+                let Self::Prefix { batch, end } = self else {
+                    return Err(diag);
+                };
+                if !matches!(diag.code.as_ref(), "gpu.surface.budget" | "gpu.surface.too_large") {
+                    return Err(diag);
+                }
+                let batch = batch.borrow();
+                let mut pixels = Rc::unwrap_or_clone(sink.read_back(&batch.base)?);
+                for glyph in &batch.placements[..*end] {
+                    glyph.image.draw_onto(
+                        &mut pixels.rgba,
+                        pixels.width,
+                        pixels.height,
+                        glyph.x,
+                        glyph.y,
+                        glyph.blend,
+                    );
+                }
+                Ok(Rc::new(pixels))
+            }
+        }
+    }
+
+    fn render(&mut self, sink: &mut SinkShared) -> Result<Rc<TexRef>, Diag> {
+        match self {
+            Self::Rendered(texture) => Ok(Rc::clone(texture)),
+            Self::Prefix { batch, end } => {
+                let target = {
+                    let batch = batch.borrow();
+                    sink.render_text(&batch.base, &batch.placements[..*end])?
+                };
+                *self = Self::Rendered(Rc::clone(&target));
+                Ok(target)
+            }
+        }
+    }
+}
+
+pub(super) struct PendingText {
+    source: WeakStorageHandle,
+    version: Weak<RefCell<TextVersion>>,
+}
+
+impl SinkShared {
+    fn text_version(&self, asset: &FrozenAsset) -> Option<Rc<RefCell<TextVersion>>> {
+        let pending = self.text_versions.get(&asset.storage_identity())?;
+        if !pending.source.matches(asset) || !asset.is_full() {
+            return None;
+        }
+        pending.version.upgrade()
+    }
+
+    pub(super) fn has_text(&self, asset: &FrozenAsset) -> bool {
+        self.text_version(asset).is_some()
+    }
+
+    pub(super) fn text_input(&mut self, asset: &FrozenAsset) -> Result<Option<Rc<TexRef>>, Diag> {
+        self.text_version(asset)
+            .map(|version| version.borrow_mut().render(self))
+            .transpose()
+    }
+
+    fn appendable(&self, source: &FrozenSurface) -> Option<Rc<RefCell<TextBatch>>> {
+        let FrozenSurface::Asset(asset) = source else {
+            return None;
+        };
+        let version = self.text_version(asset)?;
+        let version = version.borrow();
+        let TextVersion::Prefix { batch, end } = &*version else {
+            return None;
+        };
+        (*end == batch.borrow().placements.len()).then(|| Rc::clone(batch))
+    }
+
+    pub(super) fn queue_text(
+        &mut self,
+        source: &FrozenSurface,
+        pixels: Option<&Texture>,
+        placements: Vec<GlyphPlacement>,
+    ) -> Result<GpuSurface, Diag> {
+        let batch = match self.appendable(source) {
+            Some(batch) => batch,
+            None => Rc::new(RefCell::new(TextBatch {
+                base: self.input_texture(source, pixels)?,
+                placements: Vec::new(),
+            })),
+        };
+        let end = {
+            let mut batch = batch.borrow_mut();
+            batch.placements.extend(placements);
+            batch.placements.len()
+        };
+        let version = Rc::new(RefCell::new(TextVersion::Prefix { batch, end }));
+        let pending = Rc::downgrade(&version);
+        let owner = Weak::clone(&self.owner);
+        let read = Rc::new(move || {
+            let owner = owner
+                .upgrade()
+                .ok_or_else(|| Diag::recoverable("gpu.surface_sink.released", Boundary::Platform))?;
+            let mut sink = owner.borrow_mut();
+            version.borrow_mut().read(&mut sink)
+        });
+        let surface = Rc::new(gpu_surface(source.canvas(), source.size(), read));
+        if let FrozenSurface::Asset(asset) = &*surface {
+            self.text_versions.insert(
+                asset.storage_identity(),
+                PendingText {
+                    source: asset.weak_storage_handle(),
+                    version: pending,
+                },
+            );
+        }
+        self.stats.executed = self.stats.executed.saturating_add(1);
+        Ok(GpuSurface {
+            surface,
+            alpha_aware: None,
+        })
+    }
+
+    pub(super) fn finish_text(&mut self) {
+        if self.text_versions.is_empty() {
+            return;
+        }
+        let mut versions = std::mem::take(&mut self.text_versions);
+        for (identity, pending) in versions.drain() {
+            let Some(version) = pending.version.upgrade() else {
+                continue;
+            };
+            let texture = match version.borrow_mut().render(self) {
+                Ok(texture) => texture,
+                Err(diag) => {
+                    log::warn!(target: "yu-render", "[surface-sink] text materialization failed: {diag}");
+                    continue;
+                }
+            };
+            self.resident.insert(
+                identity,
+                ResidentTexture {
+                    source: pending.source.clone(),
+                    texture: Rc::downgrade(&texture),
+                },
+            );
+            self.produced.push(ProducedTexture {
+                tick: self.tick,
+                identity,
+                source: pending.source,
+                texture,
+            });
+        }
+        self.text_versions = versions;
+    }
+}

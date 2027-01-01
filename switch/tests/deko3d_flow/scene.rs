@@ -381,7 +381,8 @@ fn title_settings_through_switch_hal() {
     assert!(yu_host::button::trigger_game_button(&mut engine, b"ES.TITLE.BTN.START"));
     let mut scaled = false;
     let mut message_draws = 0;
-    for index in 0..600 {
+    let mut max_burst = 0;
+    for index in 0..1500 {
         if index % 30 == 0 {
             engine.set_cursor(512, 450);
             engine.set_input("MOUSE_L", true);
@@ -389,6 +390,7 @@ fn title_settings_through_switch_hal() {
             engine.set_input("MOUSE_L", false);
         }
         tick(&mut engine, vec![]);
+        let before = message_draws;
         for command in engine.gfx_state().unwrap().surface_commands() {
             scaled |= command.op.kind() == yu_gfx::SurfaceCommandKind::Scale;
             if scaled
@@ -398,8 +400,14 @@ fn title_settings_through_switch_hal() {
                 message_draws += 1;
             }
         }
+        max_burst = max_burst.max(message_draws - before);
     }
     report("dialogue");
+    assert!(max_burst >= 80, "expected a multi-glyph dialogue burst: {max_burst}");
+    assert!(
+        state().lock().peak_blocks < 600,
+        "dialogue must not accumulate text targets"
+    );
     assert_eq!(engine.ui_screen_state().map(|s| s.base()), Some(ScreenKind::GameMain));
     assert!(message_draws >= 2, "expected message window draws after scaling");
     assert_eq!(errors.lock().first(), None, "wgpu validation during gameplay");

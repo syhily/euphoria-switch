@@ -313,9 +313,11 @@ version 1):
   present-time text, the sink and the CPU rasterizer share one font stack and glyph cache
   (`FrameRenderer::text_composer` returns a `TextComposerRef` guard derefing to `TextComposer`);
   `CGACT[TEXT]` asks the sink first, the shared composer collects the glyphs, `TextGpuRenderer::build` places
-  them and the frame's `encode_quad_draw_run` draws them into the layer version at command time. Command
-  text shares the glyph atlas but publishes a separate target for each version; only frame-time text reuses
-  the per-layer output cache. A sink refusal falls back to the CPU rasterizer and then to a pending draw.
+  them and `encode_quad_draw_run` draws them. Each command freezes a prefix of the glyph placements over
+  its base. Reading or sampling a prefix materializes that version; frame end materializes the remaining
+  live versions. Consecutive draws can therefore share a batch without overwriting a saved version.
+  Only frame-time text reuses the per-layer output cache. A sink refusal falls back to the CPU rasterizer
+  and then to a pending draw.
   `yu-engine/tests/engine/surface_text.rs` drives `CGACT[TEXT]` from inside a VM tick and pins one sink
   execution plus byte parity with the soft renderer, before and after `Engine::restart()` (which reinstalls
   the sink into the fresh `GfxState`). The GPU glyph pipeline is the authority for version pixels (byte parity
@@ -331,7 +333,9 @@ version 1):
   own `TextureCache` for the tick that used it: `flush()` keeps the sources its tick used, trims them to
   an LRU byte budget (32 MiB on Horizon, 128 MiB elsewhere) and releases every other upload at once, and an
   upload past the budget inside a tick submits the pending encoder and evicts the least recently used
-  entries first. Uploads distinguish different regions and canvases of the same pixel storage. The sink
+  entries first. Upload eviction uses queue ordering without a blocking device poll. After submission the
+  sink discards bind groups that would otherwise retain released texture views. Uploads distinguish
+  different regions and canvases of the same pixel storage. The sink
   checks the weak pixel-storage handle before reusing an upload or a GPU result. Retiring a texture revokes
   weak references to its old contents before the pool makes the allocation available for another draw.
   deko3d aborts the process on an nvmap failure, so these budgets limit the memory held by command-heavy

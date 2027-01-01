@@ -553,9 +553,10 @@ SurfaceStore is the only pixel source of truth.
 - **Phase 3 (text and MEIDO)**: landed on the GPU. The engine owns one `TextComposer` handle and shares it
   with the renderer through `FrameRenderer::adopt_text_composer`, so present-time text, the sink and the CPU
   rasterizer resolve glyphs from the same font stack (`FrameRenderer::text_composer` returns a
-  `TextComposerRef` guard); `CGACT[TEXT]` asks the sink first and the glyph quads are drawn into the layer
-  version at command time through the frame's quad encoder; the CPU rasterizer and the pending-draw path
-  remain the fallbacks. `yu-engine/tests/engine/surface_text.rs` pins that a `CGACT[TEXT]` issued inside a VM
+  `TextComposerRef` guard). `CGACT[TEXT]` freezes the glyphs and their positions at command time. Consecutive
+  draws share a batch; the frame's quad encoder materializes each observed prefix on a read, as input to a
+  later GPU command, or at frame end if still live. The CPU rasterizer and pending draws remain fallbacks.
+  `yu-engine/tests/engine/surface_text.rs` pins that a `CGACT[TEXT]` issued inside a VM
   tick executes on the sink and matches the soft renderer byte for byte, before and after `restart()` (which
   reinstalls the sink). Per the project decision
   the GPU glyph pipeline is the authority for version pixels (byte parity with the CPU composer is not a gate;
