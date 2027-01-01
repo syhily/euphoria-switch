@@ -435,6 +435,15 @@ fn run_title_and_choice(desktop: bool) {
         if let Some(renderer) = engine.wgpu_renderer() {
             let memory = renderer.gpu_memory();
             let budgets = renderer.gpu_budgets();
+            let audit = renderer.audit_bind_groups();
+            if !audit.is_empty() {
+                let holders = audit
+                    .iter()
+                    .take(6)
+                    .map(|(id, cache)| format!("{id}@{cache}={:?}", renderer.texture_holders(*id)))
+                    .collect::<Vec<_>>();
+                eprintln!("{label}: audit offenders={} {holders:?}", audit.len());
+            }
             let sink = renderer.surface_sink_stats();
             eprintln!(
                 "{label}: memory={:?} budgets={:?} cpu={:?}",
@@ -481,7 +490,8 @@ fn run_title_and_choice(desktop: bool) {
                 }
             }
             eprintln!(
-                "{label}: commands total={total} cpu_kernels={cpu_kernels} {}",
+                "{label}: commands total={total} cpu_kernels={cpu_kernels} cpu_pixels={} {}",
+                stats.cpu_pixels_bytes,
                 lines.join(" ")
             );
         }

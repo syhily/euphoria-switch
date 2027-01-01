@@ -287,6 +287,28 @@ impl CpuFallback {
     }
 }
 
+type FillKey = (u32, u32, u32, u32, [u8; 4], [u8; 4]);
+
+struct FillInput {
+    id: u64,
+    bytes: usize,
+    used: u64,
+}
+
+fn whole_texture(texture: &wgpu::Texture) -> wgpu::TexelCopyTextureInfo<'_> {
+    wgpu::TexelCopyTextureInfo {
+        texture,
+        mip_level: 0,
+        origin: wgpu::Origin3d::ZERO,
+        aspect: wgpu::TextureAspect::All,
+    }
+}
+
+enum Either<L, R> {
+    Left(L),
+    Right(R),
+}
+
 fn released_diag() -> Diag {
     Diag::recoverable("gpu.surface_sink.released", Boundary::Platform)
         .with_detail("the surface sink was released before this read")
@@ -309,6 +331,7 @@ pub struct SinkShared {
     vertex_idle: u32,
     encoder: Option<wgpu::CommandEncoder>,
     uploads: HashMap<UploadKey, UploadedInput>,
+    fill_inputs: HashMap<FillKey, FillInput>,
     input_bytes: usize,
     input_budget: usize,
     input_clock: u64,
@@ -496,6 +519,9 @@ impl SinkShared {
         if self.uploads.values().any(|input| input.id == id) {
             holders.push("sink.uploads");
         }
+        if self.fill_inputs.values().any(|input| input.id == id) {
+            holders.push("sink.fill_inputs");
+        }
         if self.produced.iter().any(|produced| produced.texture.id == id) {
             holders.push("sink.produced");
         }
@@ -540,6 +566,7 @@ impl SinkShared {
         let handed_over = self.encoder.is_some();
         self.stats.peak_live_textures = self.surfaces.peak_live();
         self.release_cold_uploads();
+        self.release_fill_inputs();
         self.evict_uploads_to_budget();
         self.resident
             .retain(|_, entry| entry.source.is_alive() && entry.texture.strong_count() != 0);
@@ -596,8 +623,7 @@ impl SinkShared {
 
     fn input_texture(&mut self, source: &FrozenSurface, pixels: Option<&Texture>) -> Result<Rc<TexRef>, Diag> {
         let FrozenSurface::Asset(asset) = source else {
-            return Err(Diag::recoverable("gpu.surface_sink.source", Boundary::Platform)
-                .with_detail("only pixel-backed surfaces execute on the gpu"));
+            return self.fill_texture(source);
         };
         let identity = UploadKey::new(asset);
         let used = self.next_input_use();
@@ -660,14 +686,26 @@ impl SinkShared {
 
     fn release_cold_uploads(&mut self) {
         let tick = self.tick;
-        self.uploads.retain(|_, input| {
-            if input.tick == tick {
-                return true;
+        let cold: Vec<UploadKey> = self
+            .uploads
+            .iter()
+            .filter(|(_, input)| input.tick != tick)
+            .map(|(identity, _)| *identity)
+            .collect();
+        for identity in cold {
+            if let Some(input) = self.uploads.remove(&identity) {
+                self.input_bytes = self.input_bytes.saturating_sub(input.bytes);
+                self.drop_input_texture(input.id);
             }
+        }
+    }
+
+    fn release_fill_inputs(&mut self) {
+        let inputs: Vec<FillInput> = self.fill_inputs.drain().map(|(_, input)| input).collect();
+        for input in inputs {
             self.input_bytes = self.input_bytes.saturating_sub(input.bytes);
-            self.gpu.remove(input.id, &mut self.pipelines);
-            false
-        });
+            self.drop_input_texture(input.id);
+        }
     }
 
     fn evict_uploads_to_budget(&mut self) {
@@ -675,24 +713,51 @@ impl SinkShared {
             return;
         }
         while self.input_bytes > self.input_budget {
-            let Some(identity) = self
+            let oldest_upload = self
                 .uploads
                 .iter()
                 .min_by_key(|(_, input)| input.used)
-                .map(|(identity, _)| *identity)
-            else {
-                break;
+                .map(|(identity, input)| (input.used, Either::Left(*identity)));
+            let oldest_fill = self
+                .fill_inputs
+                .iter()
+                .min_by_key(|(_, input)| input.used)
+                .map(|(key, input)| (input.used, Either::Right(*key)));
+            let victim = match (oldest_upload, oldest_fill) {
+                (None, None) => break,
+                (Some(upload), None) => upload,
+                (None, Some(fill)) => fill,
+                (Some(upload), Some(fill)) if fill.0 < upload.0 => fill,
+                (Some(upload), Some(_)) => upload,
             };
-            let Some(input) = self.uploads.remove(&identity) else {
-                break;
-            };
-            self.drop_upload(&input);
+            match victim.1 {
+                Either::Left(identity) => {
+                    let Some(input) = self.uploads.remove(&identity) else {
+                        break;
+                    };
+                    self.drop_upload(&input);
+                }
+                Either::Right(key) => {
+                    let Some(input) = self.fill_inputs.remove(&key) else {
+                        break;
+                    };
+                    self.input_bytes = self.input_bytes.saturating_sub(input.bytes);
+                    self.drop_input_texture(input.id);
+                }
+            }
         }
     }
 
     fn drop_upload(&mut self, input: &UploadedInput) {
         self.input_bytes = self.input_bytes.saturating_sub(input.bytes);
-        self.gpu.remove(input.id, &mut self.pipelines);
+        self.drop_input_texture(input.id);
+    }
+
+    fn drop_input_texture(&mut self, id: u64) {
+        self.gpu.remove(id, &mut self.pipelines);
+        if let Some(exact) = &mut self.exact {
+            exact.forget_textures(&[id]);
+        }
     }
 
     fn write_vertices(&mut self, bytes: &[u8]) -> Result<(wgpu::Buffer, u32), Diag> {
@@ -1363,6 +1428,76 @@ impl SinkShared {
 
             FrozenSurface::Asset(_) => self.input_texture(surface, pixels),
         }
+    }
+
+    fn fill_texture(&mut self, source: &FrozenSurface) -> Result<Rc<TexRef>, Diag> {
+        let FrozenSurface::Fill(fill) = source else {
+            return Err(Diag::recoverable("gpu.surface_sink.source", Boundary::Platform)
+                .with_detail("only pixel-backed surfaces execute on the gpu"));
+        };
+        if fill.covered != fill.canvas && fill.covered != (yu_gfx::SizeU32 { width: 1, height: 1 }) {
+            return Err(Diag::recoverable("gpu.surface_sink.source", Boundary::Platform)
+                .with_detail("a cropped fill keeps the cpu kernel"));
+        }
+        let key: FillKey = (
+            fill.canvas.width,
+            fill.canvas.height,
+            fill.covered.width,
+            fill.covered.height,
+            fill.rgba,
+            fill.padding,
+        );
+        let used = self.next_input_use();
+        if let Some(input) = self.fill_inputs.get_mut(&key) {
+            input.used = used;
+            return self
+                .gpu
+                .shared(input.id)
+                .ok_or_else(|| Diag::fatal("gpu.surface_sink.fill", Boundary::Platform));
+        }
+        let bytes = fill.canvas.width as usize * fill.canvas.height as usize * 4;
+        let id = self.gpu.clear_texture(
+            &self.ctx,
+            fill.canvas.width,
+            fill.canvas.height,
+            "surface sink fill source",
+        )?;
+        let base = self
+            .gpu
+            .shared(id)
+            .ok_or_else(|| Diag::fatal("gpu.surface_sink.fill", Boundary::Platform))?;
+        if fill.covered == fill.canvas {
+            self.clear_texture(&base, fill.rgba)?;
+        } else {
+            let dot = self.gpu.clear_texture(&self.ctx, 1, 1, "surface sink fill pixel")?;
+            let dot = self
+                .gpu
+                .shared(dot)
+                .ok_or_else(|| Diag::fatal("gpu.surface_sink.fill", Boundary::Platform))?;
+            self.clear_texture(&dot, fill.rgba)?;
+            self.clear_texture(&base, fill.padding)?;
+            let SinkShared { ctx, encoder, .. } = self;
+            let encoder = encoder.get_or_insert_with(|| {
+                ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("yu-backend-wgpu surface sink"),
+                })
+            });
+            encoder.copy_texture_to_texture(
+                whole_texture(&dot.texture),
+                whole_texture(&base.texture),
+                wgpu::Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: 1,
+                },
+            );
+            let dot_id = dot.id;
+            drop(dot);
+            self.drop_input_texture(dot_id);
+        }
+        self.input_bytes = self.input_bytes.saturating_add(bytes);
+        self.fill_inputs.insert(key, FillInput { id, bytes, used });
+        Ok(base)
     }
 
     fn clear_texture(&mut self, out: &Rc<TexRef>, rgba: [u8; 4]) -> Result<(), Diag> {
@@ -2295,6 +2430,7 @@ impl SinkShared {
         self.vertex_idle = 0;
         self.encoder = None;
         self.uploads.clear();
+        self.fill_inputs.clear();
         self.input_bytes = 0;
         self.resident.clear();
         self.text_versions.clear();
@@ -2410,6 +2546,7 @@ impl WgpuSurfaceSink {
                 vertex_idle: 0,
                 encoder: None,
                 uploads: HashMap::new(),
+                fill_inputs: HashMap::new(),
                 input_bytes: 0,
                 input_budget: SINK_INPUT_BUDGET_BYTES,
                 input_clock: 0,

@@ -707,8 +707,11 @@ SurfaceStore is the only pixel source of truth.
   bytes, 16 KiB at 720p, built from the same CPU `axis` kernel so the GPU result stays bit-identical), and a
   dedicated pool slab (one chunk, at least half the idle budget) is destroyed as soon as its chunk returns.
   The settings-page HAL peak went from 258 MiB to 168 MiB with no block above 4 MiB outside the swapchain.
-  The same corpus settled the two remaining 🟡 items: only 214 of 4600 commands (4.7%) run the CPU kernel
-  (paint 5.8%, copy 1.4%, scale 0%), so the CPU path's whole-image copy-on-write clone stays as it is, and the
+  The same corpus settled the two remaining 🟡 items: 214 of 4600 commands (4.7%) ran the CPU kernel, every
+  one a paint, transform or text over a flat-colour `Fill` or a copy of one; the fills now build their GPU
+  base with a clear (and a one-pixel copy for the `FILE=""` canvas), which leaves 43 commands (0.9%) — fill
+  copies, which the CPU kernel crops as a descriptor without touching pixels, and blank clears — so the CPU
+  path's whole-image copy-on-write clone stays as it is, and the
   sink pool misses 1529 times only while the one-time title and settings layers are created — during the 1500
   dialogue ticks it reuses 23 textures and creates 2 — so size buckets would buy nothing.
   step creates dialogue-sized textures in batches on the console to measure the block curve. Deferring

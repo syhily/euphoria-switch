@@ -2510,3 +2510,75 @@ fn frozen_screen_matches_the_presented_frame_with_fractional_scaled_and_nested_l
     assert_eq!(renderer.pinned_groups(), 0);
     drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
 }
+
+#[test]
+fn painting_a_fill_layer_runs_on_the_gpu() {
+    let Some(mut renderer) = try_test_renderer_with(TextureStore::new(Box::new(MemSource::new()), Vec::new())) else {
+        return;
+    };
+    let (cpu_state, _cpu_assets, cpu_keep) = scene();
+    let (gpu_state, gpu_assets, gpu_keep) = scene();
+    assert!(yu_render::driver::FrameRenderer::install_surface_sink(
+        &mut renderer,
+        &gpu_state
+    ));
+    renderer.textures_mut().set_resident_assets(gpu_assets);
+    let fill = normalize(b"N", None, false).path;
+    let empty_file = |state: &Rc<std::cell::RefCell<GfxState>>| {
+        state.borrow_mut().on_event(&call(
+            1,
+            "CG",
+            vec![
+                arg("CG", "ID", Value::Str(b"N".to_vec())),
+                arg("CG", "FILE", Value::Str(b"".to_vec())),
+                arg("CG", "Z", Value::Int(1)),
+            ],
+        ));
+    };
+    let paint_fill = |state: &Rc<std::cell::RefCell<GfxState>>| {
+        state.borrow_mut().on_event(&call(
+            1,
+            "CGACT",
+            vec![
+                arg("CGACT", "ID", Value::Str(b"N".to_vec())),
+                arg("CGACT", "RECTPAINT3", Value::Int(1)),
+                arg("CGACT", "SET", Value::Int(SET)),
+                arg("CGACT", "X", Value::Int(1)),
+                arg("CGACT", "Y", Value::Int(1)),
+                arg("CGACT", "X2", Value::Int(2)),
+                arg("CGACT", "Y2", Value::Int(2)),
+            ],
+        ));
+    };
+    for state in [&cpu_state, &gpu_state] {
+        empty_file(state);
+    }
+    for state in [&cpu_state, &gpu_state] {
+        paint_fill(state);
+    }
+    let held = gpu_state.borrow().surface_version(&fill).unwrap();
+    let gpu_pixels = held.read_pixels().unwrap();
+    let cpu_pixels = cpu_state.borrow().layer_surface(&fill).unwrap().to_texture();
+    assert_eq!(
+        (gpu_pixels.width, gpu_pixels.height),
+        (cpu_pixels.width, cpu_pixels.height)
+    );
+    assert_eq!(
+        gpu_pixels.rgba, cpu_pixels.rgba,
+        "the gpu paint over the fill equals the cpu kernel"
+    );
+    eprintln!(
+        "DBG audit after fill paint: {:?} memory={:?}",
+        renderer.audit_bind_groups(),
+        renderer.gpu_memory()
+    );
+    let stats = renderer.surface_sink_stats().unwrap();
+    assert_eq!(stats.executed, 1, "{stats:?}");
+    assert_eq!(
+        stats.upload_bytes, 0,
+        "a fill base is cleared, never uploaded: {stats:?}"
+    );
+    assert_eq!(stats.cpu_fallbacks, 0, "{stats:?}");
+    assert_eq!(stats.readback_failures, 0, "{stats:?}");
+    drop((cpu_keep, gpu_keep));
+}

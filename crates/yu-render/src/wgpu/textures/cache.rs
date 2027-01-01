@@ -269,6 +269,50 @@ impl TextureCache {
         Ok(id)
     }
 
+    pub(crate) fn clear_texture(
+        &mut self,
+        ctx: &GpuContext,
+        width: u32,
+        height: u32,
+        label: &str,
+    ) -> Result<u64, Diag> {
+        ctx.check_dimensions(width, height, label)?;
+        let descriptor = wgpu::TextureDescriptor {
+            texture_binding_view_dimension: None,
+            label: Some(label),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: TARGET_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        };
+        let texture = ctx.checked_oom(&format!("{label} {width}x{height}"), || {
+            ctx.device.create_texture(&descriptor)
+        })?;
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let id = allocate_texture_id();
+        self.textures.insert(
+            id,
+            Rc::new(GpuTexture {
+                id,
+                width,
+                height,
+                texture,
+                view,
+            }),
+        );
+        Ok(id)
+    }
+
     pub(super) fn is_pinned(&self, id: u64) -> bool {
         self.solid_id == Some(id) || self.asset_texture_ids.contains(&id)
     }

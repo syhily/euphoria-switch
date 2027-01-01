@@ -452,8 +452,17 @@ version 1):
   reports the last table and `SurfaceSinkStats::cpu_fallbacks` counts the commands the sink handed back to the
   CPU kernel, split by `cpu_fallbacks_by` (`CpuFallback`: `InputShape`, `UnsupportedOp`, `FrameComposite`,
   `Budget`, `GpuFailure`) beside `budget_refusals`, the `acquire` calls that still failed after the recycle
-  retry. On the real game every fallback that reaches the sink is a `GpuFailure` whose source is a flat-colour
-  `Fill` (92 paints, 18 copies, 4 transforms, 2 texts); the 25 `blank` clears never reach the sink.
+  retry. A paint, transform or text over a `Fill` source runs on the GPU: `SinkShared::fill_texture` builds
+  the base from the fill alone — a uniform fill is one `clear(rgba)`, the `FILE=""` canvas (one grey pixel on
+  black padding) is `clear(padding)` plus a one-pixel copy from a cleared 1×1 texture — so nothing is
+  materialized on the CPU or uploaded. Bases live in the sink's `TextureCache` under the input budget, keyed
+  by the fill's canvas, covered size and colours (one base per distinct fill per tick, shared by every op on
+  it), and are released at `flush` with the cold uploads; dropping an input texture (`drop_input_texture`)
+  notifies both the sink's `PipelineCache` and its exact composer, which also cleared the stale
+  `sink.exact.bind_groups` the audit reported on the real game. On the real game the only fallbacks left are
+  the 18 copies of a `Fill` (the CPU kernel crops a fill as a descriptor, no pixels) and the 25 `blank`
+  clears that never reach the sink; the painted fill layers that are never presented now hold GPU textures
+  (+5–8 MiB of image blocks through the mock, 6–9 fewer blocks), CPU pixel bytes are unchanged.
   `SurfaceSinkStats::pool_created` / `pool_reused` accumulate the sink's `LayerSurfaces` pool hits across
   frames (`SurfaceStats::created` / `reused` themselves reset every `begin_frame`). The earlier
   per-pixel table (16 bytes per destination pixel, 14.75 MiB at 720p) was rebuilt and uploaded on every scale
