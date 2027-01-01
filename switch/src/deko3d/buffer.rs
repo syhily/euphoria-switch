@@ -84,8 +84,18 @@ impl Buffer {
                 let size = crate::deko3d::align_up(size, DK_MEMBLOCK_ALIGNMENT as u64);
                 let size = u32::try_from(size).map_err(|_| hal::DeviceError::OutOfMemory)?;
                 // SAFETY: The requested size is block aligned and the device is live.
-                let block = unsafe { crate::deko3d::mem_block(shared.device, size, kind.flags()) }
-                    .ok_or(hal::DeviceError::OutOfMemory)?;
+                let buffer_use = crate::deko3d::BufferUse::classify(desc.usage);
+                // SAFETY: The requested size is block aligned and the device is live.
+                let block = unsafe {
+                    crate::deko3d::mem_block_for_buffer(
+                        shared.device,
+                        size,
+                        kind.flags(),
+                        crate::deko3d::memory::BlockKind::Buffer,
+                        Some(buffer_use),
+                    )
+                }
+                .ok_or(hal::DeviceError::OutOfMemory)?;
                 // SAFETY: Both queries refer to the newly allocated CPU-visible deko3d block.
                 let (gpu, cpu) = unsafe { (dkMemBlockGetGpuAddr(block), dkMemBlockGetCpuAddr(block).cast::<u8>()) };
                 if cpu.is_null() {
@@ -156,6 +166,7 @@ struct Slab {
     block: DkMemBlock,
     size: usize,
     used: usize,
+    chunks: usize,
 }
 
 #[derive(Debug, Default)]
@@ -229,7 +240,15 @@ impl SlabPool {
 
         let size = Pool::slab_size(class);
         // SAFETY: size is a positive multiple of DK_MEMBLOCK_ALIGNMENT and device is live.
-        let block = unsafe { crate::deko3d::mem_block(device, size as u32, flags) }?;
+        let block = unsafe {
+            crate::deko3d::mem_block_for_buffer(
+                device,
+                size as u32,
+                flags,
+                crate::deko3d::memory::BlockKind::Buffer,
+                Some(crate::deko3d::BufferUse::Pool),
+            )
+        }?;
         // SAFETY: block is a live CPU-mapped memblock and both queries return its mapping.
         let (gpu, cpu) = unsafe { (dkMemBlockGetGpuAddr(block), dkMemBlockGetCpuAddr(block).cast::<u8>()) };
         if cpu.is_null() {
@@ -253,7 +272,15 @@ impl SlabPool {
                 offset: offset as u32,
             });
         }
-        self.slabs.insert(slab_id, Slab { block, size, used: 1 });
+        self.slabs.insert(
+            slab_id,
+            Slab {
+                block,
+                size,
+                used: 1,
+                chunks: count,
+            },
+        );
         Some(Chunk {
             gpu,
             cpu,
@@ -268,7 +295,15 @@ impl SlabPool {
             return;
         };
         let was_empty_after = slab.used == 1;
+        let dedicated = slab.chunks == 1 && slab.size >= POOL_IDLE_BUDGET / 2;
         slab.used = slab.used.saturating_sub(1);
+        if was_empty_after && dedicated {
+            let slab = self.slabs.remove(&chunk.slab).expect("slab was looked up above");
+            // SAFETY: A dedicated slab larger than half the idle budget is released with its last chunk once the
+            // GPU completed it; keeping it idle would crowd out the small-slab reuse the budget exists for.
+            unsafe { destroy_block(slab.block) };
+            return;
+        }
         self.free[class].push(chunk);
         if was_empty_after && slab.used == 0 {
             self.idle_slab_bytes = self.idle_slab_bytes.saturating_add(slab.size);

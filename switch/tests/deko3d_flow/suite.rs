@@ -1766,6 +1766,62 @@ fn pooled_large_slabs_reuse_and_trim_to_idle_budget() {
 }
 
 #[test]
+fn dedicated_slabs_over_half_the_idle_budget_are_released_with_their_last_chunk() {
+    let _guard = serial_lock();
+    // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
+    let open = unsafe { public_open() }.expect("open");
+    let dev = open.device;
+    let queue = open.queue;
+
+    // SAFETY: buffers are created and destroyed through the public HAL device contract.
+    unsafe {
+        use hal::Device as _;
+
+        let destroyed_before = state().lock().destroyed_blocks.len();
+        let startup_blocks = state().lock().live_blocks.len();
+        let mut tables = Vec::new();
+        for _ in 0..2 {
+            tables.push(
+                dev.create_buffer(&buffer_desc("resample-map", 14 * 1024 * 1024 + 512 * 1024))
+                    .unwrap()
+                    .0,
+            );
+        }
+        let with_tables = state().lock().live_blocks.len();
+        assert_eq!(
+            with_tables,
+            startup_blocks + 2,
+            "each 14.5 MiB table rounds to its own 16 MiB slab"
+        );
+        for buf in tables {
+            dev.destroy_buffer(buf);
+        }
+        {
+            let g = state().lock();
+            assert_eq!(
+                g.live_blocks.len(),
+                startup_blocks,
+                "a 16 MiB dedicated slab is not kept idle"
+            );
+            assert_eq!(
+                g.destroyed_blocks.len() - destroyed_before,
+                2,
+                "both slabs returned to the heap"
+            );
+        }
+
+        let b = dev.create_buffer(&buffer_desc("readback", 3_600_000)).unwrap().0;
+        dev.destroy_buffer(b);
+        let idle_slabs = state().lock().live_blocks.len() - startup_blocks;
+        assert_eq!(idle_slabs, 1, "a 4 MiB dedicated slab still stays idle for reuse");
+
+        drop(dev);
+        drop(queue);
+    }
+    assert_no_leaks();
+}
+
+#[test]
 fn finished_command_buffer_userdata_remains_valid_for_late_add_mem() {
     let _guard = serial_lock();
     // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.

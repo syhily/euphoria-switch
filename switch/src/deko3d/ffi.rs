@@ -64,6 +64,7 @@ pub use bindings::DkMemBlock;
 pub use bindings::DkMemBlockFlags_Code;
 pub use bindings::DkMemBlockFlags_CpuCached;
 pub use bindings::DkMemBlockFlags_CpuUncached;
+pub use bindings::DkMemBlockFlags_GpuAccessMask;
 pub use bindings::DkMemBlockFlags_GpuCached;
 pub use bindings::DkMemBlockFlags_Image;
 pub use bindings::DkMemBlockFlags_ZeroFillInit;

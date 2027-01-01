@@ -57,7 +57,10 @@ use ffi::DkStencilOp;
 use ffi::DkVtxAttribSize;
 use ffi::DkVtxAttribType;
 use ffi::DkWrapMode;
+pub use memory::BlockBucket;
+pub use memory::BufferUse;
 pub use memory::MemoryStats;
+pub use memory::block_histogram;
 pub use memory::memory_stats;
 use parking_lot::Mutex;
 pub use pipeline::BindGroup;
@@ -115,6 +118,17 @@ pub(crate) unsafe fn mem_block_of(
     flags: u32,
     kind: memory::BlockKind,
 ) -> Option<DkMemBlock> {
+    // SAFETY: The caller supplies a live device and an aligned size with matching access flags.
+    unsafe { mem_block_for_buffer(device, size, flags, kind, None) }
+}
+
+pub(crate) unsafe fn mem_block_for_buffer(
+    device: DkDevice,
+    size: u32,
+    flags: u32,
+    kind: memory::BlockKind,
+    buffer: Option<memory::BufferUse>,
+) -> Option<DkMemBlock> {
     let mut maker = DkMemBlockMaker::defaults(device, size);
     maker.flags = flags;
     // SAFETY: The caller supplies a live device and an aligned size with matching access flags.
@@ -122,7 +136,7 @@ pub(crate) unsafe fn mem_block_of(
     if mem_block.is_null() {
         return None;
     }
-    memory::note_created(mem_block, size, flags, kind);
+    memory::note_created(mem_block, size, flags, kind, buffer);
     Some(mem_block)
 }
 
