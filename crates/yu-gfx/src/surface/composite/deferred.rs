@@ -78,8 +78,8 @@ enum DeferredKind {
     },
     Lazy {
         size: SizeU32,
-        read: GpuReadback,
-        region: Option<GpuRegionRead>,
+        read: RefCell<Option<GpuReadback>>,
+        region: RefCell<Option<GpuRegionRead>>,
         region_result: RefCell<Vec<(PixelRegion, Rc<Texture>)>>,
     },
 }
@@ -107,13 +107,22 @@ impl Deferred {
         self.result.get().is_some()
     }
 
+    pub(crate) fn gpu_resident_bytes(&self) -> usize {
+        match &self.kind {
+            DeferredKind::Lazy { size, read, region, .. } if read.borrow().is_some() || region.borrow().is_some() => {
+                size.width as usize * size.height as usize * 4
+            }
+            _ => 0,
+        }
+    }
+
     pub(crate) fn lazy(size: SizeU32, read: GpuReadback, region: Option<GpuRegionRead>) -> Rc<Self> {
         Rc::new(Self {
             depth: 0,
             kind: DeferredKind::Lazy {
                 size,
-                read,
-                region,
+                read: RefCell::new(Some(read)),
+                region: RefCell::new(region),
                 region_result: RefCell::new(Vec::new()),
             },
             result: OnceCell::new(),
@@ -126,13 +135,15 @@ impl Deferred {
             return None;
         }
         let DeferredKind::Lazy {
-            region: Some(read),
+            region: region_read,
             region_result,
             ..
         } = &self.kind
         else {
             return None;
         };
+        let read_slot = region_read.borrow();
+        let read = read_slot.as_ref()?;
         if let Some((_, pixels)) = region_result.borrow().iter().find(|(cached, _)| *cached == region) {
             return Some(Ok(Rc::clone(pixels)));
         }
@@ -189,7 +200,28 @@ impl Deferred {
                 }
                 Ok(Rc::new(texture))
             }
-            DeferredKind::Lazy { read, .. } => read(),
+            DeferredKind::Lazy { read, .. } => match read.borrow().as_ref() {
+                Some(read) => read(),
+                None => Err(
+                    Diag::recoverable("gpu.surface_sink.released", yu_diag::Boundary::Platform)
+                        .with_detail("the gpu surface was released before this read"),
+                ),
+            },
+        }
+    }
+
+    pub(crate) fn release_gpu(&self) {
+        if let DeferredKind::Lazy {
+            read,
+            region,
+            region_result,
+            ..
+        } = &self.kind
+            && self.result.get().is_some()
+        {
+            read.borrow_mut().take();
+            region.borrow_mut().take();
+            region_result.borrow_mut().clear();
         }
     }
 

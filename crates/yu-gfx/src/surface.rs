@@ -332,6 +332,19 @@ impl PixelStorage {
         }
     }
 
+    pub(crate) fn gpu_resident_bytes(&self) -> usize {
+        match self {
+            Self::Ready(_) => 0,
+            Self::Composite(op) => op.gpu_resident_bytes(),
+        }
+    }
+
+    pub(crate) fn release_gpu(&self) {
+        if let Self::Composite(op) = self {
+            op.release_gpu();
+        }
+    }
+
     pub(crate) fn read_region(&self, region: composite::PixelRegion) -> Option<Result<Rc<Texture>, Diag>> {
         match self {
             Self::Composite(op) => op.read_region(region),

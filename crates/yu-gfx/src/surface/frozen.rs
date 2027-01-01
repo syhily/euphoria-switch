@@ -243,6 +243,19 @@ impl FrozenSurface {
             .map(|result| result.map(|pixels| pixels.pixel(sx - block_x, sy - block_y).unwrap_or([0; 4])))
     }
 
+    pub fn gpu_resident_bytes(&self) -> usize {
+        match self {
+            Self::Asset(asset) => asset.storage.gpu_resident_bytes(),
+            Self::Fill(_) => 0,
+        }
+    }
+
+    pub fn release_gpu(&self) {
+        if let Self::Asset(asset) = self {
+            asset.storage.release_gpu();
+        }
+    }
+
     pub fn cpu_pixels_bytes(&self) -> usize {
         match self {
             Self::Asset(asset) => asset.storage.cpu_pixels_bytes(),

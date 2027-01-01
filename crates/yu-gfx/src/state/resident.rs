@@ -31,6 +31,7 @@ impl GfxState {
             .values()
             .map(|version| version.surface.cpu_pixels_bytes())
             .sum::<usize>();
+        (stats.gpu_snapshot_bytes, stats.gpu_snapshot_versions) = self.gpu_snapshot_ledger();
         stats
     }
 
@@ -203,6 +204,7 @@ impl GfxState {
                     .is_some_and(|node| node.layer.texture == TextureRef::Snapshot(id))
             })
         });
+        self.enforce_snapshot_gpu_budget();
     }
 }
 

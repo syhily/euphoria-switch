@@ -167,6 +167,10 @@ pub struct SurfaceStats {
     pub op_gpu: [u64; SurfaceOpClass::COUNT],
 
     pub freeze_refusals: [u64; FreezeRefusal::COUNT],
+
+    pub gpu_snapshot_bytes: usize,
+
+    pub gpu_snapshot_versions: usize,
 }
 
 #[derive(Default)]

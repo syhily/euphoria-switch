@@ -67,6 +67,7 @@ pub struct GfxState {
     pub(super) glyph_chains: BTreeMap<LayerId, GlyphChain>,
     pub resident_assets: crate::ResidentAssets,
     pub frozen_pixels: BTreeMap<CopyId, FrozenVersion>,
+    pub(super) gpu_snapshot_budget: usize,
     pub(super) chain_diag_budget: u8,
     pub diags: BTreeMap<std::rc::Rc<(String, String, String)>, error::FrameDiag>,
     pub(super) last_diag_key: Option<std::rc::Rc<(String, String, String)>>,

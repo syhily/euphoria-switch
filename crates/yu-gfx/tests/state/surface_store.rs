@@ -1,3 +1,4 @@
+mod budget;
 mod commands;
 mod gpu_sink;
 mod readback;

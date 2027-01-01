@@ -11,6 +11,7 @@ pub mod node;
 pub mod params;
 pub mod query;
 mod resident;
+mod snapshots;
 pub mod text;
 mod window;
 

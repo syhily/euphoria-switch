@@ -91,6 +91,7 @@ impl GfxState {
             glyph_chains: BTreeMap::new(),
             resident_assets: Default::default(),
             frozen_pixels: BTreeMap::new(),
+            gpu_snapshot_budget: crate::state::snapshots::DEFAULT_SNAPSHOT_BUDGET_BYTES,
             chain_diag_budget: 8,
             diags: BTreeMap::new(),
             last_diag_key: None,

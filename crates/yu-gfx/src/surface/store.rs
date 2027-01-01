@@ -60,6 +60,8 @@ pub struct SurfaceEntry {
 
     pub authority: SurfaceAuthority,
 
+    pub stamp: u64,
+
     pub version: Option<Rc<SurfaceVersion>>,
 }
 
@@ -271,6 +273,7 @@ impl SurfaceStore {
             layer: layer.clone(),
             epoch: slot.epoch,
             authority: slot.authority,
+            stamp: slot.stamp,
             version: slot.current.clone(),
         })
     }
