@@ -275,6 +275,25 @@ GLSL without a GPU (the same checks as `cargo test -p yu-render --test pipeline_
 request but the pack does not contain fails the build instead of falling back to runtime compilation on desktops or
 failing on Switch with `precompiled DKSH missing`.
 
+### Real-game smoke
+
+`cargo run -p yu-devtools --bin euphoria-smoke -- <game-root> <frames> <png> [click-interval] [clicks]` boots the
+real game headlessly on the host GPU, ticks it for `<frames>`, writes a synchronous read of the screen texture
+to `<png>` and prints the surface probes (`surface_kinds=...`, `surface_ops=...`, `copy_sources=...`).
+`click-interval` clicks the centre every N frames; `clicks` is a scripted list `frame:x:y;frame:x:y` that presses
+at those viewport coordinates. A run that reaches the scenario and the in-game menu, where the save thumbnail
+capture (`ES.SCENARIO.SS`, `COPY2 :/W0/` into `SLTEMP_`) fires:
+
+```bash
+cargo run -p yu-devtools --bin euphoria-smoke -- game 3400 target/smoke.png 0 \
+  "1200:820:408;1700:512:384;2100:512:384;2500:480:750"
+```
+
+`1200:820:408` is the title's "start from beginning" after the disclaimer, the centre clicks advance the
+prologue dialogue, and `2500:480:750` is the dialogue toolbar's gear (SystemMenu). The probe line then reads
+`copy_sources=root=11 ... snapshot=2 ... freeze_refusals=none`: eight root copies from the title flow, three
+from the menu's thumbnail capture and its `SLTEMP_ → SLTEMP` crop.
+
 ## Switch host/libnx integration
 
 - `switch/src/horizon.rs` (`switch/src/horizon/`) holds libnx OS bindings (`RomFs` in `romfs.rs`,
