@@ -4,6 +4,7 @@ use yu_shader::plan::Program;
 use yu_shader::plan::program_spec;
 
 use crate::wgpu::device::code;
+use crate::wgpu::pipelines::GroupRef;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::RenderKey;
 use crate::wgpu::pipelines::program::ProgramResources;
@@ -39,17 +40,51 @@ impl PipelineCache {
         self.forget_textures(&[texture_id]);
     }
 
-    pub(crate) fn forget_textures(&mut self, ids: &[u64]) {
-        if ids.is_empty() {
-            return;
+    pub(super) fn index_group(&mut self, ids: impl IntoIterator<Item = u64>, key: GroupRef) {
+        for id in ids.into_iter().filter(|id| *id != 0) {
+            self.texture_refs.entry(id).or_default().push(key.clone());
         }
-        let mut retired = ids.to_vec();
-        retired.sort_unstable();
-        retired.dedup();
-        let gone = |id: &u64| retired.binary_search(id).is_ok();
-        self.param_groups.retain(|(_, ids, _), _| !ids.iter().any(gone));
-        self.bind_groups.retain(|(id, _), _| !gone(id));
-        self.scale_groups.retain(|(id, _, _), _| !gone(id));
+    }
+
+    pub(super) fn forget_evicted(&mut self, evicted: impl IntoIterator<Item = GroupRef>) {
+        for key in evicted {
+            self.drop_group(&key);
+        }
+    }
+
+    fn drop_group(&mut self, key: &GroupRef) {
+        let ids: Vec<u64> = match key {
+            GroupRef::Bind(texture, filter) => {
+                self.bind_groups.remove(&(*texture, *filter));
+                vec![*texture]
+            }
+            GroupRef::Param(param) => {
+                self.param_groups.remove(param);
+                param.1.to_vec()
+            }
+            GroupRef::Scale(texture, program, params) => {
+                self.scale_groups.remove(&(*texture, *program, *params));
+                vec![*texture]
+            }
+        };
+        for id in ids {
+            if let Some(refs) = self.texture_refs.get_mut(&id) {
+                refs.retain(|other| other != key);
+                if refs.is_empty() {
+                    self.texture_refs.remove(&id);
+                }
+            }
+        }
+    }
+
+    pub(crate) fn forget_textures(&mut self, ids: &[u64]) {
+        for id in ids {
+            if let Some(refs) = self.texture_refs.remove(id) {
+                for key in refs {
+                    self.drop_group(&key);
+                }
+            }
+        }
     }
 
     pub(crate) fn audit_groups(&self, live: &std::collections::BTreeSet<u64>) -> Vec<(u64, &'static str)> {
@@ -100,6 +135,7 @@ impl PipelineCache {
     }
 
     pub(crate) fn clear_runtime_groups(&mut self) {
+        self.texture_refs.clear();
         self.param_groups.clear();
         self.bind_groups.clear();
         self.scale_groups.clear();

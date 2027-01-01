@@ -38,23 +38,28 @@ impl<K: Copy + Eq + Hash> BoundedGroupCache<K> {
         self.entries.get(key).cloned()
     }
 
-    pub(crate) fn insert(&mut self, key: K, group: wgpu::BindGroup) {
+    pub(crate) fn insert(&mut self, key: K, group: wgpu::BindGroup) -> Vec<K> {
+        let mut evicted = Vec::new();
         if !self.entries.contains_key(&key) {
             if self.entries.len() >= self.capacity {
                 let evict = (self.capacity / 2).max(1);
                 for _ in 0..evict {
                     let Some(old) = self.order.pop_front() else { break };
-                    self.entries.remove(&old);
+                    if self.entries.remove(&old).is_some() {
+                        evicted.push(old);
+                    }
                 }
             }
             self.order.push_back(key);
         }
         self.entries.insert(key, group);
+        evicted
     }
 
-    pub(crate) fn retain(&mut self, mut keep: impl FnMut(&K, &wgpu::BindGroup) -> bool) {
-        self.entries.retain(|key, group| keep(key, group));
-        self.order.retain(|key| self.entries.contains_key(key));
+    pub(crate) fn remove(&mut self, key: &K) {
+        if self.entries.remove(key).is_some() {
+            self.order.retain(|queued| queued != key);
+        }
     }
 
     pub(crate) fn iter(&self) -> impl Iterator<Item = (&K, &wgpu::BindGroup)> {

@@ -612,7 +612,10 @@ SurfaceStore is the only pixel source of truth.
   texture that leaves `LayerSurfaces` (dropped, evicted from the pool, reset) or `TextureCache` (removed,
   evicted, asset or movie replacement) takes its cached groups with it in the same tick, in both the sink and
   the renderer; `WgpuRenderer::pinned_groups()` / `GpuMemory::unaccounted_groups` count the groups that still
-  reference a non-live texture and the tests assert zero. Consecutive text draws share one glyph batch and
+  reference a non-live texture and the tests assert zero. `PipelineCache` indexes every cached group by the
+  texture ids it names, so the drop is O(retired); the full audit sweep runs only through `pinned_groups()`,
+  the debug build's 60-frame log and the tests, never on a frame submit (it cost 1–1.5 ms per CG-switching
+  frame when it did). Consecutive text draws share one glyph batch and
   materialize only the observed prefixes (reads, inputs to other ops, and the versions still live at the
   `FrameEnd` flush), so a burst holds its base, its materialized prefix, the pool and the in-flight pair.
   `SurfaceSinkStats` reports `text_deferred`, `text_materialized` and `peak_live_textures`. An `acquire` over

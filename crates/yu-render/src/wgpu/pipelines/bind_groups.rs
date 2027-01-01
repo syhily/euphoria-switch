@@ -4,6 +4,7 @@ use yu_shader::plan::Program;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
 use crate::wgpu::pipelines::FilterKind;
+use crate::wgpu::pipelines::GroupRef;
 use crate::wgpu::pipelines::PipelineCache;
 
 impl PipelineCache {
@@ -39,7 +40,13 @@ impl PipelineCache {
                 ],
             })
         })?;
-        self.bind_groups.insert(key, bind_group);
+        let evicted = self.bind_groups.insert(key, bind_group);
+        self.index_group([key.0], GroupRef::Bind(key.0, key.1));
+        self.forget_evicted(
+            evicted
+                .into_iter()
+                .map(|(texture, filter)| GroupRef::Bind(texture, filter)),
+        );
         self.total_bind_groups_created += 1;
         Ok(())
     }

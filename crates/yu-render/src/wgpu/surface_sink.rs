@@ -313,12 +313,8 @@ impl SinkShared {
         let retired = self.surfaces.take_retired();
         self.pipelines.forget_textures(&retired);
         self.outbound.extend(retired);
-        let mut stale = self.audit_groups();
-        if !stale.is_empty() {
-            self.pipelines
-                .forget_textures(&stale.iter().map(|(id, _)| *id).collect::<Vec<_>>());
-            self.outbound.extend(stale.drain(..).map(|(id, _)| id));
-        }
+        let pages = self.text_gpu.borrow_mut().take_sink_retired();
+        self.pipelines.forget_textures(&pages);
     }
 
     pub(crate) fn live_texture_ids(&self, out: &mut std::collections::BTreeSet<u64>) {

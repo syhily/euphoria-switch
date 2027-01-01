@@ -150,6 +150,15 @@ const MAX_PARAM_GROUPS: usize = 1024;
 
 type ParamKey = (Program, [u64; 4], [u32; 12]);
 
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub(crate) enum GroupRef {
+    Bind(u64, FilterKind),
+
+    Param(ParamKey),
+
+    Scale(u64, Program, [u32; 4]),
+}
+
 pub struct PipelineCache {
     programs: BTreeMap<Program, ProgramResources>,
     samplers: [wgpu::Sampler; 2],
@@ -159,6 +168,7 @@ pub struct PipelineCache {
     bind_groups: BoundedGroupCache<(u64, FilterKind)>,
     param_groups: BoundedGroupCache<ParamKey>,
     scale_groups: BoundedGroupCache<(u64, Program, [u32; 4])>,
+    pub(super) texture_refs: rustc_hash::FxHashMap<u64, Vec<GroupRef>>,
     paint_groups: BoundedGroupCache<(bool, [u32; 4])>,
     pub total_pipelines_created: u64,
     pub total_bind_groups_created: u64,

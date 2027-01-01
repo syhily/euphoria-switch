@@ -45,6 +45,7 @@ pub(crate) struct TextGpuRenderer {
     cache: BTreeMap<LayerId, Entry>,
     atlas: GlyphAtlas,
     budget_bytes: usize,
+    sink_retired: Vec<u64>,
     clock: u64,
 }
 
@@ -65,6 +66,7 @@ impl TextGpuRenderer {
             cache: BTreeMap::new(),
             atlas: GlyphAtlas::new(),
             budget_bytes: TEXT_GPU_BUDGET_BYTES,
+            sink_retired: Vec::new(),
             clock: 0,
         }
     }
@@ -73,7 +75,12 @@ impl TextGpuRenderer {
         self.atlas.begin_frame();
         for id in self.atlas.retired_pages.drain(..) {
             pipelines.forget_texture(id);
+            self.sink_retired.push(id);
         }
+    }
+
+    pub(crate) fn take_sink_retired(&mut self) -> Vec<u64> {
+        std::mem::take(&mut self.sink_retired)
     }
 
     pub(crate) fn cached(&mut self, layer: &LayerId, identity: u64) -> Option<Rc<TexRef>> {

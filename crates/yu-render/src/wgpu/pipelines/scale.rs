@@ -5,6 +5,7 @@ use crate::wgpu::ScaleFilter;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
 use crate::wgpu::pipelines::FilterKind;
+use crate::wgpu::pipelines::GroupRef;
 use crate::wgpu::pipelines::PipelineCache;
 
 pub(super) const MAX_SCALE_GROUPS: usize = 1024;
@@ -62,7 +63,13 @@ impl PipelineCache {
                 ],
             })
         })?;
-        self.scale_groups.insert(key, group);
+        let evicted = self.scale_groups.insert(key, group);
+        self.index_group([key.0], GroupRef::Scale(key.0, key.1, key.2));
+        self.forget_evicted(
+            evicted
+                .into_iter()
+                .map(|(texture, program, params)| GroupRef::Scale(texture, program, params)),
+        );
         self.total_bind_groups_created += 1;
         Ok(())
     }

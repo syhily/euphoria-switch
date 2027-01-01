@@ -208,9 +208,12 @@ impl ExactComposer {
         if ids.is_empty() {
             return;
         }
+        let mut retired = ids.to_vec();
+        retired.sort_unstable();
+        let gone = |id: &u64| retired.binary_search(id).is_ok();
         self.bind_groups
             .borrow_mut()
-            .retain(|key, _| ![key.dst_id, key.src_id, key.mask_id].iter().any(|id| ids.contains(id)));
+            .retain(|key, _| ![key.dst_id, key.src_id, key.mask_id].iter().any(gone));
     }
 
     pub(crate) fn clear_bind_groups(&self) {

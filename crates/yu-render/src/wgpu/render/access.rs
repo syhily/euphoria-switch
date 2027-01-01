@@ -284,11 +284,6 @@ impl WgpuRenderer {
         if let Some(composer) = &self.exact_composer {
             composer.forget_textures(ids);
         }
-        let stale: Vec<u64> = self.audit_bind_groups().into_iter().map(|(id, _)| id).collect();
-        self.gpu.pipelines.forget_textures(&stale);
-        if let Some(composer) = &self.exact_composer {
-            composer.forget_textures(&stale);
-        }
     }
 
     #[cfg(debug_assertions)]

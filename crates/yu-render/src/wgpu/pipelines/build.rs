@@ -43,6 +43,7 @@ impl PipelineCache {
             bind_groups: BoundedGroupCache::new(4096),
             param_groups: BoundedGroupCache::new(MAX_PARAM_GROUPS),
             scale_groups: BoundedGroupCache::new(MAX_SCALE_GROUPS),
+            texture_refs: rustc_hash::FxHashMap::default(),
             paint_groups: BoundedGroupCache::new(MAX_PAINT_GROUPS),
             total_pipelines_created: 0,
             total_bind_groups_created: 0,

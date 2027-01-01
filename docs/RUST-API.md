@@ -372,11 +372,14 @@ version 1):
   (`ExactComposer::forget_textures`; its keys name the destination, source and mask textures) and the
   renderer collects the ids the sink, `TargetSet` and `TextureCache` retire, so a texture produced by the
   sink and adopted for present stops pinning groups in either cache once it dies.
-  Each retirement point also drops every group the audit finds referencing a non-live texture (the glyph
-  atlas is shared between the sink and the renderer, so a retired atlas page is forgotten in both caches even
-  though only the renderer drains `retired_pages`), and every renderer frame submit advances the sink's
-  retirement queue, so a texture that lost its last reference in a quiet scene — a CGEND with no later
-  command — still reaches the fence and the pool instead of waiting for the next sink submit.
+  `PipelineCache` keeps a reverse index (texture id → cached group), so retirement drops exactly the groups
+  that name a retired texture in O(retired); the atlas is shared between the sink and the renderer, so
+  `TextGpuRenderer::begin_frame` hands its retired page ids to the sink as well, and every renderer frame
+  submit advances the sink's retirement queue, so a texture that lost its last reference in a quiet scene — a
+  CGEND with no later command — still reaches the fence and the pool instead of waiting for the next sink
+  submit. The full audit sweep stays out of the per-frame path (it cost 1–1.5 ms per CG-switching frame when
+  it ran on every submit); it runs only through `pinned_groups()`, the debug build's 60-frame log and the
+  tests.
   `WgpuRenderer::pinned_groups()` and `GpuMemory::unaccounted_groups` count the groups that still reference a
   non-live texture across all three caches after that sweep (zero in the tests; debug builds log offenders
   every 60 frames).

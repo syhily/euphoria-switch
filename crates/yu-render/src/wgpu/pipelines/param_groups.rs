@@ -4,6 +4,7 @@ use yu_shader::plan::program_spec;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
+use crate::wgpu::pipelines::GroupRef;
 use crate::wgpu::pipelines::PipelineCache;
 
 impl PipelineCache {
@@ -21,7 +22,10 @@ impl PipelineCache {
         let label = format!("yu-backend-wgpu {} params", program_spec(program).name);
         let buffer = create_uniform_buffer(ctx, &label, &words);
         let group = create_group(ctx, self.group_layout(program, 0)?, views, &buffer)?;
-        self.param_groups.insert((program, ids, words), group.clone());
+        let key = (program, ids, words);
+        let evicted = self.param_groups.insert(key, group.clone());
+        self.index_group(ids, GroupRef::Param(key));
+        self.forget_evicted(evicted.into_iter().map(GroupRef::Param));
         self.total_bind_groups_created += 1;
         Ok(group)
     }

@@ -76,6 +76,10 @@ impl WgpuRenderer {
 
         self.adopt_surface_textures(frame);
         let mut sink = self.sink_handover();
+        if !streaming && let Some(buffer) = sink.as_mut().and_then(surface_sink::SinkHandover::take) {
+            self.gpu.ctx.queue.submit(Some(buffer));
+            Self::complete_sink(&sink);
+        }
         let mut prepared = Vec::new();
         let frozen = frame::prepare_frozen(&mut self.gpu, frame, self.tuning.exact_compute, &mut prepared)?;
         if !prepared.is_empty() {
