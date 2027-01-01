@@ -84,6 +84,7 @@ pub fn run() -> Result<(), String> {
     let mut engine = crate::create_switch_engine(Path::new(data_root), Path::new(save_root), &presenter.ctx)?;
     crate::scene::checkpoint("engine ready: wgpu exact");
     let mut first_present = true;
+    let mut config_open = false;
     let vp = engine.viewport();
     log::info!(
         "engine created (viewport {}x{}); entering main loop",
@@ -137,6 +138,14 @@ pub fn run() -> Result<(), String> {
             x: overlay_cursor.0,
             y: overlay_cursor.1,
         });
+        let config =
+            engine.ui_screen_state().and_then(|s| s.overlay()) == Some(yu_vm::screen_state::ScreenKind::Config);
+        if config != config_open {
+            config_open = config;
+            if let Some(renderer) = engine.wgpu_renderer() {
+                crate::scene::checkpoint(&format!("config open={config} gpu={:?}", renderer.gpu_memory()));
+            }
+        }
         let presented_now = presenter.present_in(
             engine.wgpu_renderer().ok_or("Switch GPU renderer missing")?,
             overlay,

@@ -222,6 +222,7 @@ fn build_open_device(
         ubo: blocks.ubo,
         placeholder_mem: blocks.placeholder_mem,
         buffers: Mutex::new(buffer::Pool::default()),
+        image_pool: Mutex::default(),
     });
     hal::OpenDevice {
         device: Device { shared: shared.clone() },

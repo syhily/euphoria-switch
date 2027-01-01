@@ -46,8 +46,6 @@ use crate::deko3d::ffi::DkImageFlags_UsageRender;
 use crate::deko3d::ffi::DkImageLayout;
 use crate::deko3d::ffi::DkImageLayoutMaker;
 use crate::deko3d::ffi::DkImageView;
-use crate::deko3d::ffi::DkMemBlockFlags_GpuCached;
-use crate::deko3d::ffi::DkMemBlockFlags_Image;
 use crate::deko3d::ffi::DkResult;
 use crate::deko3d::ffi::DkTileSize;
 use crate::deko3d::ffi::dkFenceWait;
@@ -55,11 +53,10 @@ use crate::deko3d::ffi::dkImageInitialize;
 use crate::deko3d::ffi::dkImageLayoutGetAlignment;
 use crate::deko3d::ffi::dkImageLayoutGetSize;
 use crate::deko3d::ffi::dkImageLayoutInitialize;
-use crate::deko3d::ffi::dkMemBlockDestroy;
 use crate::deko3d::ffi::dkMemBlockFlushCpuCache;
 use crate::deko3d::ffi::dkMemBlockGetGpuAddr;
-use crate::deko3d::mem_block;
 use crate::deko3d::shared::Pending;
+use crate::deko3d::texture::ImagePool;
 
 // External constraint: wgpu-hal trait signatures include parameters that deko3d does not consume.
 #[allow(unused_variables)]
@@ -170,12 +167,10 @@ impl hal::Device for Device {
         // SAFETY: The layout was initialized by deko3d for this image.
         let size = align_up(unsafe { dkImageLayoutGetSize(&layout) }, alignment);
         let size = u32::try_from(size).map_err(|_| hal::DeviceError::OutOfMemory)?;
-        // SAFETY: The aligned image storage covers the full layout and the device is retained.
-        let memory = unsafe { mem_block(dk, size, DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image) }
-            .ok_or(hal::DeviceError::OutOfMemory)?;
+        let memory = ImagePool::allocate(&self.shared, size, alignment).ok_or(hal::DeviceError::OutOfMemory)?;
         let mut image = Box::new(DkImage::default());
-        // SAFETY: The image owns aligned backing storage of at least the required size.
-        unsafe { dkImageInitialize(&mut *image, &layout, memory, 0) };
+        // SAFETY: The reserved range covers the layout and its offset satisfies dkImageLayoutGetAlignment.
+        unsafe { dkImageInitialize(&mut *image, &layout, memory.block, memory.offset) };
         Ok(Texture {
             image,
             mem_block: Some(memory),
@@ -192,9 +187,8 @@ impl hal::Device for Device {
         })
     }
     unsafe fn destroy_texture(&self, texture: Texture) {
-        if let Some(b) = texture.mem_block {
-            // SAFETY: The HAL retires all texture views and submissions before destroying the image block.
-            unsafe { dkMemBlockDestroy(b) };
+        if let Some(memory) = texture.mem_block {
+            ImagePool::release(&self.shared, memory);
         }
     }
     unsafe fn add_raw_texture(&self, _texture: &Texture) {}

@@ -121,27 +121,17 @@ unsafe extern "C" {
     fn dk_raise_error(code: u32) -> !;
 }
 
-fn raise_caller_offset() -> Option<u64> {
-    let frame: u64;
-    unsafe {
-        // SAFETY: x29 still holds the caller's frame pointer at function entry; reading it has no side effects.
-        core::arch::asm!("mov {}, x29", out(reg) frame, options(nomem, nostack, preserves_flags));
-        if frame == 0 || frame & 0xf != 0 {
-            return None;
-        }
-        // SAFETY: the frame pointer was validated as a 16-byte aligned stack address; the saved return
-        // address of the aborting caller lives at frame+8 per the AAPCS64 frame layout.
-        let caller = ((frame as *const u64).add(1)).read_volatile();
-        if caller == 0 {
-            return None;
-        }
-        let raise = dk_raise_error as *const () as u64;
-        Some(caller.wrapping_sub(raise))
-    }
+#[unsafe(naked)]
+#[unsafe(no_mangle)]
+pub(crate) unsafe extern "C" fn diagAbortWithResult(_result: u32) -> ! {
+    // AAPCS64: capture LR and the incoming stack pointer before the Rust prologue replaces x29.
+    core::arch::naked_asm!("mov x1, x30", "mov x2, sp", "b {}", sym report_result);
 }
 
-#[unsafe(no_mangle)]
-pub(crate) unsafe extern "C" fn diagAbortWithResult(result: u32) -> ! {
+unsafe extern "C" fn report_result(result: u32, lr: usize, stack: *const u64) -> ! {
+    if HANDLER_ENTERED.swap(true, Ordering::SeqCst) {
+        immediate_exit();
+    }
     // SAFETY: process terminates inside write_and_exit, so the static buffer has exclusive lifetime.
     let buf = unsafe { &mut *BUFFER.0.get() };
     *buf = Buffer::new();
@@ -151,9 +141,18 @@ pub(crate) unsafe extern "C" fn diagAbortWithResult(result: u32) -> ! {
     buf.push_usize_decimal((result & 0x1ff) as usize);
     buf.push_str("\ndescription=");
     buf.push_usize_decimal(((result >> 9) & 0x1fff) as usize);
-    if let Some(offset) = raise_caller_offset() {
-        buf.push_str("\nraise_caller_off=");
-        buf.push_hex(offset);
+    if result & 0x1ff == 359 {
+        let raise = dk_raise_error as *const () as usize;
+        let offset = lr.wrapping_sub(raise);
+        buf.push_str("\nraise_lr_off=");
+        buf.push_hex(offset as u64);
+        // libdeko3d.a RaiseError saves x29/x30 at SP and calls diagAbortWithResult at +0x14.
+        if offset == 0x18 {
+            // SAFETY: The verified RaiseError call site has a live two-word stack record at entry SP.
+            let caller = unsafe { stack.add(1).read() };
+            buf.push_str("\nraise_caller_off=");
+            buf.push_hex(caller.wrapping_sub(raise as u64));
+        }
     }
     buf.push_str("\n");
     write_and_exit(buf, false);

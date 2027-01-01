@@ -169,11 +169,12 @@ pub(crate) struct Shared {
     pub(crate) ubo: DkMemBlock,
     pub(crate) placeholder_mem: DkMemBlock,
     pub(crate) buffers: Mutex<buffer::Pool>,
+    pub(crate) image_pool: Mutex<crate::deko3d::texture::ImagePool>,
 }
 
 // SAFETY: deko3d handles are device-scoped; the last shared owner drains the queue before destroying them.
 unsafe impl Send for Shared {}
-// SAFETY: Queue, code, buffer pool and descriptor mutations are each serialized by their respective locks.
+// SAFETY: Queue, code, buffer and image pools, and descriptors are serialized by their respective locks.
 unsafe impl Sync for Shared {}
 
 impl Shared {

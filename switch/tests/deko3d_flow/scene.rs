@@ -285,6 +285,95 @@ fn switch_engine_prewarms_settings_textures_from_the_localization_overlay() {
 }
 
 #[test]
+#[ignore = "requires local game data"]
+fn title_settings_through_switch_hal() {
+    use euphoria_switch::display_flow::DisplayFlow;
+    use euphoria_switch::horizon::pad::InputSnapshot;
+    use yu_vm::screen_state::ScreenKind;
+
+    let _guard = serial_lock();
+    state().lock().fence_done_times = u32::MAX;
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let game = yu_test_support::game_root(&repo);
+    let save = repo.join(format!("target/yu-settings-hal-{}", std::process::id()));
+    std::fs::create_dir(&save).unwrap();
+    let ctx = GpuContext::new(&DeviceOptions {
+        backends: Some(wgpu::Backends::GL),
+        instance: Some(instance().into_wgpu()),
+        ..Default::default()
+    })
+    .unwrap();
+    let mut engine = euphoria_switch::create_switch_engine(&game, &save, &ctx).unwrap();
+    let mut flow = DisplayFlow::new(1280, 720);
+    let mut tick = |engine: &mut yu_engine::engine::Engine, buttons| {
+        flow.apply_snapshot(
+            InputSnapshot {
+                buttons,
+                axes: vec![],
+                touch: None,
+                touch2: None,
+                quit: false,
+                suspended: false,
+            },
+            (1280, 720),
+            engine,
+        );
+        engine.tick().unwrap();
+    };
+    for _ in 0..600 {
+        tick(&mut engine, vec![]);
+    }
+    for _ in 0..40 {
+        engine.set_cursor(820, 405);
+        engine.set_input("MOUSE_L", true);
+        for _ in 0..3 {
+            tick(&mut engine, vec![]);
+        }
+        engine.set_input("MOUSE_L", false);
+        for _ in 0..10 {
+            tick(&mut engine, vec![]);
+        }
+        if engine
+            .last_frame()
+            .is_some_and(|f| f.layers.iter().any(|l| l.id.display().contains("ES.TITLE.BTN.START")))
+        {
+            break;
+        }
+    }
+    for _ in 0..120 {
+        tick(&mut engine, vec![]);
+    }
+    let report = |label| {
+        let g = state().lock();
+        eprintln!(
+            "{label}: blocks={} bytes={} dispatches={} readbacks={}",
+            g.peak_blocks,
+            g.peak_bytes,
+            g.dispatches.len(),
+            g.readbacks
+        );
+    };
+    report("title");
+    tick(&mut engine, vec![(6, true)]);
+    tick(&mut engine, vec![(6, false)]);
+    for _ in 0..60 {
+        tick(&mut engine, vec![]);
+    }
+    report("settings");
+    assert_eq!(
+        engine.ui_screen_state().and_then(|s| s.overlay()),
+        Some(ScreenKind::Config)
+    );
+    assert!(state().lock().peak_blocks < 600, "small UI images must share blocks");
+    assert!(engine.script_errors().is_empty(), "{:?}", engine.script_errors());
+    assert!(!engine.lifecycle().is_terminal());
+    drop(engine);
+    drop(ctx);
+    std::fs::remove_dir_all(save).unwrap();
+    assert_no_leaks();
+}
+
+#[test]
 fn gpu_text_layers_render_glyph_quads_through_the_hal() {
     let _guard = serial_lock();
     state().lock().fence_done_times = u32::MAX;

@@ -81,6 +81,10 @@ pub(super) struct MockState {
     live_queues: i32,
     live_cmdbufs: i32,
     live_blocks: BTreeMap<usize, u32>,
+    pub(super) peak_blocks: usize,
+    pub(super) peak_bytes: u64,
+    image_ranges: Vec<(usize, u32)>,
+    live_bytes: u64,
     destroyed_blocks: Vec<(usize, u32, u32)>,
     double_destroy: bool,
     next_key: usize,
@@ -605,6 +609,9 @@ pub unsafe extern "C" fn dkImageInitialize(
     offset: u32,
 ) {
     if !obj.is_null() {
+        // SAFETY: The mock device retains the supplied memory block throughout initialization.
+        let key = unsafe { (*memBlock.cast::<MemObj>()).key };
+        state().lock().image_ranges.push((key, offset));
         // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
         unsafe {
             std::ptr::write_bytes(obj as *mut u8, 0, 128);
@@ -675,6 +682,9 @@ pub unsafe extern "C" fn dkMemBlockCreate(maker: *const DkMemBlockMaker) -> DkMe
     let gpu = g.next_gpu;
     g.next_gpu += u64::from(size).next_multiple_of(65536);
     g.live_blocks.insert(key, size);
+    g.live_bytes += u64::from(size);
+    g.peak_blocks = g.peak_blocks.max(g.live_blocks.len());
+    g.peak_bytes = g.peak_bytes.max(g.live_bytes);
     g.block_events.push((size, flags));
     let obj = Box::new(MemObj {
         key,
@@ -702,6 +712,7 @@ pub unsafe extern "C" fn dkMemBlockDestroy(obj: DkMemBlock) {
     let s = state();
     let mut g = s.lock();
     if g.live_blocks.remove(&key).is_some() {
+        g.live_bytes -= u64::from(sz);
         drop(g);
         // SAFETY: mock test harness maintains valid backing memory and handle invariants for FFI calls.
         unsafe {
@@ -1210,6 +1221,39 @@ fn texture_desc(usage: wgt::TextureUses) -> hal::TextureDescriptor<'static> {
         texture_binding_view_dimension: Some(wgt::TextureViewDimension::D2),
         view_formats: Vec::new(),
     }
+}
+
+#[test]
+fn small_images_share_disjoint_ranges_and_reuse_only_retired_pages() {
+    use hal::Device as _;
+
+    let _guard = serial_lock();
+    // SAFETY: The mock device retains each texture until its explicit destruction; there are no submissions.
+    unsafe {
+        let open = public_open().unwrap();
+        let dev = &open.device;
+        let desc = texture_desc(wgt::TextureUses::RESOURCE);
+        let mut textures = Vec::new();
+        for _ in 0..5 {
+            textures.push(dev.create_texture(&desc).unwrap());
+        }
+        let ranges = state().lock().image_ranges.clone();
+        let ranges = &ranges[ranges.len() - 5..];
+        let block = ranges[0].0;
+        for (i, range) in ranges[..4].iter().enumerate() {
+            assert_eq!(*range, (block, i as u32 * 65536));
+        }
+        assert_ne!(ranges[4].0, block);
+        dev.destroy_texture(textures.remove(1));
+        assert!(state().lock().live_blocks.contains_key(&block));
+        textures.push(dev.create_texture(&desc).unwrap());
+        assert_eq!(state().lock().image_ranges.last(), Some(&ranges[1]));
+        for texture in textures {
+            dev.destroy_texture(texture);
+        }
+        assert!(!state().lock().live_blocks.contains_key(&block));
+    }
+    assert_no_leaks();
 }
 
 fn view_desc(usage: wgt::TextureUses) -> hal::TextureViewDescriptor<'static> {

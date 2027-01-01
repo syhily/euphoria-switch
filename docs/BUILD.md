@@ -197,6 +197,12 @@ dynamically (`static=deko3d`, `dylib=nx`).
 The GPU screen target is presented onto the default `nwindow` swapchain (`Rgba8Unorm`, FIFO, up to 3 backbuffers)
 through `WindowPresenter::present_with_overlay`, scaling the game viewport into the letterbox rect.
 
+`gpu-scene.log` starts with `pooled images` in the device line and records renderer memory when the config
+screen opens or closes. For `diagAbortWithResult 0x367` (deko3d `DkResult_Fail`), keep the matching release
+ELF. Mapping, submission and swapchain failures can all produce this code. To locate the call instruction,
+add `error.txt`'s `raise_caller_off` to the ELF address of `_ZN2dk6detail10RaiseErrorE8DkResult`, subtract
+4 and wrap to 64 bits. The offset is available when `raise_lr_off` matches the pinned library's call site.
+
 Two optional built-in self-checks run through the HAL on device; each is triggered by an empty file on the SD
 card and logs to `sdmc:/switch/euphoria/gpu-scene.log` (collect it with `sdmc:/switch/euphoria/error.txt`),
 then remove the file.
@@ -231,9 +237,10 @@ then remove the file.
 The budget sum on Horizon (the caps `gpu_memory_cap()` adds up) is: targets 192 MiB, surfaces 192 MiB for the
 renderer's pool and 192 MiB for the sink's pool, asset textures up to the texture store budget (64 MiB on
 Switch), sink input uploads 32 MiB, text layers 32 MiB, glyph atlas 64 MiB, idle texture pools 8 MiB each,
-readback buffers up to 32 MiB each (four), vertex buffers 16 MiB each. deko3d aborts the process on an nvmap
-failure (`diagAbortWithResult 0x367`, module 359 = deko3d, description 1 = `DkResult_Fail`), so these caps
-are the only protection; the self-check's `gpu_total` line shows what a scene really holds. On the Metal
+readback buffers up to 32 MiB each (four), vertex buffers 16 MiB each. To reduce nvmap handle and GPU mapping
+counts, the HAL packs images up to 128 KiB with at most 4 KiB alignment into 256 KiB blocks. The last retired
+image frees its block. `gpu_total` counts renderer resources, excluding HAL padding and driver allocations.
+On the Metal
 reference 24 live 720p versions hold about 176 MiB (one 3.5 MiB present target and one 3.5 MiB sink texture
 per version); the Horizon numbers come from the on-device `gpu-scene.log`.
 

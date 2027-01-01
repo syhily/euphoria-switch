@@ -27,7 +27,7 @@ const LOG: &str = "sdmc:/switch/euphoria/gpu-scene.log";
 #[cfg(target_os = "horizon")]
 pub(crate) fn start_log() {
     let _ = std::fs::create_dir_all(crate::SWITCH_DIAG_DIR);
-    let _ = std::fs::write(LOG, "opening wgpu deko3d device\n");
+    let _ = std::fs::write(LOG, "opening wgpu deko3d device (pooled images)\n");
 }
 
 #[cfg(target_os = "horizon")]
