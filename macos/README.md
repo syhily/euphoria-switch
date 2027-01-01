@@ -121,8 +121,11 @@ taking a settled checkpoint after each cycle. Once per second it samples RSS and
 (`mach_task_self` VM info), `MTLDevice.currentAllocatedSize`, the renderer's `gpu_memory()`/`cache_counts()` and
 surface-sink statistics, the CPU pixel memory held by the surface versions, frame-time percentiles, thread and
 file-descriptor counts into `soak.csv`. `report.md` and `verdict.txt` apply the pass criteria: every scenario
-was actually entered (its samples show the expected `ScreenKind` base and overlay), steady-state GPU and
-footprint growth at most 1 MiB/min after warm-up (fitted on 8 s window minima so overlay churn does not count),
+was actually entered (its samples show the expected `ScreenKind` base and overlay), steady-state GPU growth and
+the growth of live malloc bytes (`mstats`, minus the asset cache) at most 1 MiB/min after warm-up (fitted on
+8 s window minima so overlay churn and the first fill of the bounded `TextureStore` cache do not count; in a
+cyclic scenario the first quarter of every cycle is skipped, and physical footprint is reported beside the live
+bytes because it also counts the freed-but-dirty pages the allocator keeps),
 per-iteration settled checkpoints of the cyclic scenarios and the return-to-title cycle within 110% of the first
 checkpoint, second-half dialogue latency growth at most 20%, zero validation, readback and script errors, no
 bind group pinning a retired texture, sink resident textures within the surface budget, stable file-descriptor
@@ -142,3 +145,26 @@ never touch the real save directory. Pass `--baseline <dir>` with a previous out
 builds: every scenario's steady-state (last third) median Metal, footprint, RSS and renderer GPU memory and its
 p95 tick and frame time are listed against the baseline in `compare.md`, and a scenario whose worst ratio exceeds
 `--compare-ratio` (default 1.15) fails the run, so a build-to-build regression is caught before a long soak.
+`--horizon-budgets` applies the Horizon GPU budget table (`GpuBudgets::HORIZON`, keeping the host asset-cache cap)
+to every scenario on Metal, which is how the Switch budgets are validated off the console; `swapchain_bytes` is
+the presenter's estimated drawable memory (extent × format × three drawables), the part of
+`metal_bytes − gpu_total` that the renderer does not own.
+
+When a verdict fails, attribute it before changing budgets or caches:
+
+1. Re-run the same scenarios with `--validate` and read `verdict.txt`: the failing criterion names the resource.
+2. For GPU growth, compare `gpu_total` with `metal_bytes` and `swapchain_bytes` per scenario: growth in both is a
+   renderer holder (`gpu_memory()` lists targets, surfaces, textures, sink, text, readback), growth only in
+   `metal_bytes` is wgpu/Metal internal (staging, pipeline heaps). `WgpuRenderer::texture_holders(id)` and
+   `texture_registry()` name the holder of every live texture.
+3. For CPU growth, compare `malloc_live_bytes` with `footprint_bytes` and `rss_bytes`: live bytes growing is
+   data (subtract `texture_store_bytes`, the bounded asset cache; `cpu_memory()` lists the renderer's other CPU
+   holders), footprint or RSS growing while live bytes stay flat is allocator retention and fragmentation
+   (`vmmap --summary <pid>` shows it as `FRAG SIZE` inside the malloc zones).
+4. For CPU-side attribution run `sample <pid> 15 -file sample.txt` during the scenario; for a leak that only
+   shows after an hour take an Instruments Allocations/VM Tracker snapshot at the start and end of the same
+   scenario, and a Metal System Trace to see per-frame submits and readbacks.
+5. For block counts and sizes the way the Switch sees them, run the real game through the Switch mock
+   (`cargo test --manifest-path switch/Cargo.toml --test deko3d_flow -- --ignored --nocapture
+   title_settings_through_switch_hal`): it prints `block_histogram()` output, the GPU mapping count and the
+   renderer's memory and budgets per stage.

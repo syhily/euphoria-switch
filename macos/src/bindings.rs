@@ -397,6 +397,15 @@ pub const CGError_kCGErrorTypeCheck: CGError = 1008;
 pub const CGError_kCGErrorInvalidOperation: CGError = 1010;
 pub const CGError_kCGErrorNoneAvailable: CGError = 1011;
 pub type CGError = i32;
+#[repr(C)]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub struct mstats {
+    pub bytes_total: usize,
+    pub chunks_used: usize,
+    pub bytes_used: usize,
+    pub chunks_free: usize,
+    pub bytes_free: usize,
+}
 unsafe extern "C" {
     pub fn AudioComponentFindNext(
         inComponent: AudioComponent,
@@ -439,4 +448,5 @@ unsafe extern "C" {
     pub fn vm_deallocate(target_task: vm_map_t, address: vm_address_t, size: vm_size_t) -> kern_return_t;
     pub static mut mach_task_self_: mach_port_t;
     pub fn CGWarpMouseCursorPosition(newCursorPosition: CGPoint) -> CGError;
+    pub fn mstats() -> mstats;
 }

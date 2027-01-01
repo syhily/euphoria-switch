@@ -119,6 +119,10 @@ pub(crate) struct Sample {
 
     pub(crate) texture_store_budget: usize,
 
+    pub(crate) swapchain_bytes: u64,
+
+    pub(crate) malloc_live_bytes: usize,
+
     pub(crate) gfx_installed_bytes: usize,
 
     pub(crate) gfx_pinned_bytes: usize,
@@ -178,6 +182,7 @@ impl Sample {
         self.footprint_bytes = process.footprint_bytes;
         self.virtual_bytes = process.virtual_bytes;
         self.compressed_bytes = process.compressed_bytes;
+        self.malloc_live_bytes = process.malloc_live_bytes;
         self.threads = process::thread_count().unwrap_or(0) as u64;
         self.fds = open_descriptors().unwrap_or(0);
         self.metal_bytes = metal_allocated_bytes().unwrap_or(0);
@@ -277,6 +282,8 @@ impl Sample {
             ("gpu_unaccounted", self.gpu_unaccounted.to_string()),
             ("texture_store_bytes", self.texture_store_bytes.to_string()),
             ("texture_store_budget", self.texture_store_budget.to_string()),
+            ("swapchain_bytes", self.swapchain_bytes.to_string()),
+            ("malloc_live_bytes", self.malloc_live_bytes.to_string()),
             ("gfx_installed_bytes", self.gfx_installed_bytes.to_string()),
             ("gfx_pinned_bytes", self.gfx_pinned_bytes.to_string()),
             ("gfx_resident_layers", self.gfx_resident_layers.to_string()),

@@ -382,6 +382,7 @@ impl Soak {
             lines: self.lines,
             ..Sample::default()
         };
+        sample.swapchain_bytes = self.presenter.swapchain_bytes();
         sample.fill(
             &self.engine,
             &self.errors,
@@ -504,7 +505,10 @@ impl Soak {
     }
 
     fn recycle_point(&mut self) -> RecyclePoint {
-        let mut sample = Sample::default();
+        let mut sample = Sample {
+            swapchain_bytes: self.presenter.swapchain_bytes(),
+            ..Default::default()
+        };
         sample.fill(
             &self.engine,
             &self.errors,

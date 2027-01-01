@@ -58,6 +58,8 @@ pub(crate) struct RunInfo {
 
     pub(crate) present: bool,
 
+    pub(crate) budgets: String,
+
     pub(crate) sample_every: Duration,
 
     pub(crate) total: Duration,
@@ -133,6 +135,8 @@ pub(crate) struct ScenarioRow {
 
     pub(crate) footprint_ex_assets_slope_mib_min: Option<f64>,
 
+    pub(crate) live_slope_mib_min: Option<f64>,
+
     pub(crate) gpu_start_mib: f64,
 
     pub(crate) gpu_end_mib: f64,
@@ -158,7 +162,7 @@ fn warmup_cut(scenario_rows: &[&Sample], warmup: Duration) -> f64 {
 
 fn window_minima(points: &[(f64, f64)]) -> Vec<(f64, f64)> {
     points
-        .chunks(SLOPE_WINDOW)
+        .chunks_exact(SLOPE_WINDOW)
         .map(|window| {
             let min = window.iter().map(|(_, value)| *value).fold(f64::INFINITY, f64::min);
             (window[0].0, min)
@@ -175,12 +179,33 @@ fn fit_slope(minima: &[(f64, f64)]) -> Option<f64> {
 
 fn slope_after(scenario_rows: &[&Sample], warmup: Duration, value: impl Fn(&Sample) -> f64) -> Option<f64> {
     let cut = warmup_cut(scenario_rows, warmup);
-    let points: Vec<(f64, f64)> = scenario_rows
+    let points: Vec<(f64, f64)> = steady_samples(scenario_rows)
         .iter()
         .filter(|row| row.elapsed_s >= cut)
         .map(|row| (row.elapsed_s, value(row)))
         .collect();
     fit_slope(&window_minima(&points))
+}
+
+fn steady_samples<'a>(scenario_rows: &[&'a Sample]) -> Vec<&'a Sample> {
+    let cyclic = scenario_rows.iter().any(|row| row.iter != scenario_rows[0].iter);
+    if !cyclic {
+        return scenario_rows.to_vec();
+    }
+    let mut kept = Vec::new();
+    let mut index = 0;
+    while index < scenario_rows.len() {
+        let iter = scenario_rows[index].iter;
+        let end = scenario_rows[index..]
+            .iter()
+            .position(|row| row.iter != iter)
+            .map_or(scenario_rows.len(), |offset| index + offset);
+        let group = &scenario_rows[index..end];
+        let fill = if group.len() >= 8 { group.len() / 4 } else { 0 };
+        kept.extend(&group[fill..]);
+        index = end;
+    }
+    kept
 }
 
 fn whole_run_cut(rows: &[Sample], warmup: Duration) -> f64 {
@@ -296,13 +321,23 @@ pub(crate) fn scenario_table(
                 footprint_ex_assets_slope_mib_min: slope_after(&samples, thresholds.warmup, |row| {
                     row.footprint_bytes.saturating_sub(row.texture_store_bytes as u64) as f64
                 }),
+                live_slope_mib_min: slope_after(&samples, thresholds.warmup, |row| {
+                    row.malloc_live_bytes.saturating_sub(row.texture_store_bytes) as f64
+                }),
                 gpu_start_mib: first.gpu_total as f64 / MIB,
                 gpu_end_mib: last.gpu_total as f64 / MIB,
                 gpu_peak_mib: samples.iter().map(|row| row.gpu_total).max().unwrap_or(0) as f64 / MIB,
                 gpu_slope_mib_min: slope_after(&samples, thresholds.warmup, |row| row.gpu_total as f64),
-                unaccounted_slope_mib_min: slope_after(&samples, thresholds.warmup, |row| row.gpu_unaccounted as f64),
+                unaccounted_slope_mib_min: None,
                 note: scenario.note.clone(),
             })
+        })
+        .map(|mut row| {
+            row.unaccounted_slope_mib_min = row
+                .metal_slope_mib_min
+                .zip(row.gpu_slope_mib_min)
+                .map(|(metal, gpu)| metal - gpu);
+            row
         })
         .collect()
 }
@@ -437,17 +472,18 @@ pub(crate) fn verdicts(
             thresholds.gpu_mib_per_min,
         ));
         verdicts.push(Verdict {
-            criterion: format!("process footprint steady state ({})", row.name),
-            status: match row.footprint_ex_assets_slope_mib_min {
+            criterion: format!("process live memory steady state ({})", row.name),
+            status: match row.live_slope_mib_min {
                 Some(slope) if slope <= thresholds.footprint_mib_per_min => Status::Pass,
                 Some(_) => Status::Fail,
                 None => Status::Inconclusive,
             },
-            detail: match row.footprint_ex_assets_slope_mib_min {
+            detail: match row.live_slope_mib_min {
                 Some(slope) => format!(
-                    "footprint minus the asset cache {slope:+.2} MiB/min (limit {:.1}); raw footprint {:+.2} MiB/min; \
-                     start {:.1} end {:.1} peak {:.1} MiB",
+                    "live malloc bytes minus the asset cache {slope:+.2} MiB/min (limit {:.1}); footprint minus the \
+                     cache {:+.2}, raw footprint {:+.2} MiB/min; footprint start {:.1} end {:.1} peak {:.1} MiB",
                     thresholds.footprint_mib_per_min,
+                    row.footprint_ex_assets_slope_mib_min.unwrap_or(0.0),
                     row.footprint_slope_mib_min.unwrap_or(0.0),
                     row.footprint_start_mib,
                     row.footprint_end_mib,
@@ -460,26 +496,34 @@ pub(crate) fn verdicts(
         });
     }
     let cut = whole_run_cut(rows, thresholds.warmup);
+    let whole_metal = slope_since(rows, cut, |row| row.metal_bytes as f64);
+    let whole_gpu = slope_since(rows, cut, |row| row.gpu_total as f64);
     verdicts.push(steady_verdict(
         "gpu memory steady state (whole run after warm-up)",
-        slope_since(rows, cut, |row| row.metal_bytes as f64),
-        slope_since(rows, cut, |row| row.gpu_total as f64),
-        slope_since(rows, cut, |row| row.gpu_unaccounted as f64),
+        whole_metal,
+        whole_gpu,
+        whole_metal.zip(whole_gpu).map(|(metal, gpu)| metal - gpu),
         thresholds.gpu_mib_per_min,
     ));
     verdicts.push(Verdict {
-        criterion: "process footprint steady state (whole run after warm-up)".to_string(),
-        status: match slope_since(rows, cut, |row| row.footprint_bytes as f64) {
+        criterion: "process live memory steady state (whole run after warm-up)".to_string(),
+        status: match slope_since(rows, cut, |row| {
+            row.malloc_live_bytes.saturating_sub(row.texture_store_bytes) as f64
+        }) {
             Some(slope) if slope <= thresholds.footprint_mib_per_min => Status::Pass,
             Some(_) => Status::Fail,
             None => Status::Inconclusive,
         },
         detail: format!(
-            "footprint {} MiB/min from {:.0}s on (limit {:.1})",
+            "live malloc bytes minus the asset cache {} MiB/min from {:.0}s on (limit {:.1}); raw footprint {} MiB/min",
+            slope_since(rows, cut, |row| {
+                row.malloc_live_bytes.saturating_sub(row.texture_store_bytes) as f64
+            })
+            .map_or_else(|| "n/a".to_string(), |slope| format!("{slope:+.2}")),
+            cut,
+            thresholds.footprint_mib_per_min,
             slope_since(rows, cut, |row| row.footprint_bytes as f64)
                 .map_or_else(|| "n/a".to_string(), |slope| format!("{slope:+.2}")),
-            cut,
-            thresholds.footprint_mib_per_min
         ),
     });
     verdicts.push(match table.iter().find(|row| row.name == "dialogue") {
@@ -596,8 +640,8 @@ pub(crate) fn write_report(
         last.map_or(0, |row| row.engine_frame)
     ));
     md.push_str(&format!(
-        "- adapter: {} | data: {} | pacing: {} | present: {}\n",
-        info.adapter, info.data_dir, info.pacing, info.present
+        "- adapter: {} | data: {} | pacing: {} | present: {} | budgets: {}\n",
+        info.adapter, info.data_dir, info.pacing, info.present, info.budgets
     ));
     md.push_str(&format!(
         "- sampling every {} | thresholds: gpu growth <= {:.1} MiB/min, footprint growth <= {:.1} MiB/min, recycling <= {:.0}%, latency growth <= +{:.0}%, fds +{}, threads +{}\n\n",
@@ -855,4 +899,40 @@ fn footprint_slope_excludes_the_asset_cache() {
         ex_assets.abs() < 0.01,
         "the growth is entirely the asset cache: {ex_assets}"
     );
+}
+
+#[test]
+fn steady_slope_ignores_the_fill_after_each_cycle_and_misaligned_minima() {
+    let mut rows: Vec<Sample> = (0..120)
+        .map(|index| {
+            let mut row = Sample {
+                elapsed_s: f64::from(index),
+                iter: index / 40,
+                ..Default::default()
+            };
+            let in_cycle = index % 40;
+            let fill = if in_cycle < 10 { 30 } else { 0 };
+            row.metal_bytes = (200 + fill) * 1024 * 1024;
+            row.gpu_total = (150 + fill) as usize * 1024 * 1024;
+            row.gpu_unaccounted = (row.metal_bytes - row.gpu_total as u64) as usize;
+            row
+        })
+        .collect();
+    for (index, row) in rows.iter_mut().enumerate() {
+        if index % 8 == 3 {
+            row.metal_bytes = 150 * 1024 * 1024;
+        }
+        if index % 8 == 6 {
+            row.gpu_total = 100 * 1024 * 1024;
+        }
+    }
+    let refs: Vec<&Sample> = rows.iter().collect();
+    let warmup = Duration::from_secs(0);
+    let metal = slope_after(&refs, warmup, |row| row.metal_bytes as f64).expect("metal slope");
+    let gpu = slope_after(&refs, warmup, |row| row.gpu_total as f64).expect("gpu slope");
+    assert!(
+        metal.abs() < 1e-6 && gpu.abs() < 1e-6,
+        "fills after each cycle stay out: {metal} {gpu}"
+    );
+    assert!((metal - gpu).abs() < 1e-6, "flat series give a flat unaccounted slope");
 }

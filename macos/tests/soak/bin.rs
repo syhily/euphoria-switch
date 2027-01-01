@@ -48,6 +48,8 @@ OPTIONS:
   --fast                         run engine ticks without 60 fps pacing
   --no-present                   skip presenting to the window surface
   --validate                     enable the Metal validation layer (MTL_DEBUG_LAYER=1)
+  --horizon-budgets              run every scenario under the Horizon GPU budget table (the asset
+                                 cache keeps its host cap) to validate it on Metal
   --max-gpu-growth <MiB/min>     steady-state GPU growth limit; default 1.0
   --max-footprint-growth <MiB>   steady-state growth limit of footprint minus the asset cache; default 1.0
   --recycle-ratio <ratio>        return-to-title recycling limit; default 1.10
@@ -70,6 +72,7 @@ struct Cli {
     fast: bool,
     present: bool,
     validate: bool,
+    horizon_budgets: bool,
     stall: Duration,
     only: Vec<String>,
     thresholds: Thresholds,
@@ -106,6 +109,7 @@ fn parse_args() -> Result<Cli, String> {
         fast: false,
         present: true,
         validate: false,
+        horizon_budgets: false,
         stall: Duration::from_secs(120),
         only: Vec::new(),
         thresholds: Thresholds::default(),
@@ -163,6 +167,7 @@ fn parse_args() -> Result<Cli, String> {
             "--fast" => cli.fast = true,
             "--no-present" => cli.present = false,
             "--validate" => cli.validate = true,
+            "--horizon-budgets" => cli.horizon_budgets = true,
             "--max-gpu-growth" => {
                 let value = next("--max-gpu-growth")?;
                 cli.thresholds.gpu_mib_per_min = value
@@ -257,6 +262,20 @@ fn run(cli: Cli) -> Result<bool, String> {
 
     let presenter = MetalPresenter::new(&ctx, window.content_view_ptr(), window.backing_size())?;
     let mut engine: Engine = build_game_engine(&dirs, &ctx)?;
+    if cli.horizon_budgets {
+        let renderer = engine
+            .wgpu_renderer_mut()
+            .ok_or("the soak needs the wgpu renderer to apply the Horizon budgets")?;
+        let texture_store = renderer.gpu_budgets().texture_store;
+        renderer.set_gpu_budgets(&yu_render::wgpu::GpuBudgets {
+            texture_store,
+            ..yu_render::wgpu::GpuBudgets::HORIZON
+        });
+        eprintln!(
+            "[soak] Horizon budgets applied: {:?}",
+            yu_render::wgpu::GpuBudgets::HORIZON
+        );
+    }
     install_builtin_cursors(&mut window);
     if let Err(error) = yu_host::create::prewarm_engine_assets(&mut engine) {
         eprintln!("[soak] asset prewarm failed: {error}");
@@ -297,6 +316,7 @@ fn run(cli: Cli) -> Result<bool, String> {
         data_dir: dirs.data_root.display().to_string(),
         pacing: if cli.fast { "unpaced" } else { "60 fps" }.to_string(),
         present: cli.present,
+        budgets: if cli.horizon_budgets { "horizon" } else { "host" }.to_string(),
         sample_every: cli.sample_every,
         total: cli.total,
     };

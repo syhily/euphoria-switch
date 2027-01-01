@@ -6,6 +6,7 @@ use crate::bindings::integer_t;
 use crate::bindings::mach_port_t;
 use crate::bindings::mach_task_self_;
 use crate::bindings::mach_vm_size_t;
+use crate::bindings::mstats;
 use crate::bindings::task_info;
 use crate::bindings::task_threads;
 use crate::bindings::task_vm_info;
@@ -22,6 +23,8 @@ pub struct ProcessMemory {
     pub virtual_bytes: mach_vm_size_t,
 
     pub compressed_bytes: mach_vm_size_t,
+
+    pub malloc_live_bytes: usize,
 }
 
 #[must_use]
@@ -45,6 +48,12 @@ pub fn process_memory() -> Option<ProcessMemory> {
         footprint_bytes: info.phys_footprint,
         virtual_bytes: info.virtual_size,
         compressed_bytes: info.compressed,
+        malloc_live_bytes: {
+            // mstats reports every malloc zone's live bytes; physical footprint also counts freed pages that
+            // the allocator still holds, so the difference is fragmentation rather than live data.
+            // SAFETY: mstats takes no arguments and only reads the allocator's own counters.
+            unsafe { mstats() }.bytes_used
+        },
     })
 }
 

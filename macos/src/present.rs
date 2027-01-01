@@ -30,6 +30,10 @@ impl MetalPresenter {
         self.0.reset_bindings();
     }
 
+    pub fn swapchain_bytes(&self) -> u64 {
+        self.0.swapchain_bytes()
+    }
+
     pub fn present(&mut self, ctx: &GpuContext, engine: &Engine) -> Result<bool, String> {
         let screen = engine.wgpu_renderer().and_then(|renderer| renderer.screen_target());
         self.0.present(ctx, screen)

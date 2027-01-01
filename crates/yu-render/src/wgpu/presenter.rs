@@ -379,6 +379,11 @@ impl WindowPresenter {
         self.needs_present = true;
     }
 
+    pub fn swapchain_bytes(&self) -> u64 {
+        let bytes_per_pixel = u64::from(self.config.format.block_copy_size(None).unwrap_or(4));
+        u64::from(self.config.width) * u64::from(self.config.height) * bytes_per_pixel * 3
+    }
+
     pub fn present(
         &mut self,
         ctx: &GpuContext,
