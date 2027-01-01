@@ -587,6 +587,12 @@ SurfaceStore is the only pixel source of truth.
   showed the CPU `TRANSITION` kernel costs about 6.5 ms per 720p blend on an Apple Silicon host, so a
   full-screen `TRANSITION` command on Switch is expected to take tens of milliseconds (a one-shot command
   in the corpus; a GPU transition pass would remove it).
+- **Sink input uploads**: a CPU-pixel source is uploaded into the sink's own texture cache for the tick
+  that used it; `flush()` keeps the tick's sources under an LRU byte budget (32 MiB on Horizon, 128 MiB
+  elsewhere) and releases the rest, and an in-tick overflow submits before it evicts. Before this, uploads
+  were never released (the cache held the strong reference while `inputs` only kept a `Weak`), which on
+  Horizon exhausted nvmap and made deko3d abort with `DkResult_Fail` (`0x367`) in command-heavy scenes
+  such as the settings page.
 - **Readback failure policy (§7)**: landed. `GpuReadback` is fallible and a failed read is never memoized
   (`Deferred`, `SurfaceVersion::pixels`): the next read retries. CPU kernels that cannot read their GPU
   source keep the old version and report a recoverable diag (command edits, `TRANSITION`, `COPY`, catch-up

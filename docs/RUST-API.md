@@ -325,9 +325,17 @@ version 1):
   reading back and uploading. `WgpuRenderer::surface_sink_stats()` reports `executed`, `flushes` (frame-end
   flushes that submitted), `submits` (every encoder submit), `readpoint_submits` (the ones a read point
   forced), `readbacks`, `upload_bytes`, `readback_bytes`, `readback_us`, the p50/p95/p99 of the last 256
-  readbacks, `retired` (textures recycled after their fence) and `resident_bytes` (live plus pooled
-  command-time textures); `yu-render/tests/wgpu/surface_sink.rs` pins GPU/CPU pixel and `alpha_aware`
-  parity for every executed op, zero-upload adoption, the phase accounting and the budget watermark.
+  readbacks, `retired` (textures recycled after their fence), `resident_bytes` (live plus pooled
+  command-time textures) and `input_bytes` (uploads of CPU-pixel sources). An upload lives in the sink's
+  own `TextureCache` for the tick that used it: `flush()` keeps the sources its tick used, trims them to
+  an LRU byte budget (32 MiB on Horizon, 128 MiB elsewhere) and releases every other upload at once, and an
+  upload past the budget inside a tick submits the pending encoder and evicts the least recently used
+  entries first. GPU-produced surfaces are tracked separately through `Weak` markers so a later op reuses
+  the texture without a readback. deko3d aborts the process on an nvmap failure, so these budgets are what
+  keeps a command-heavy scene inside the device's memory.
+  `yu-render/tests/wgpu/surface_sink.rs` pins GPU/CPU pixel and `alpha_aware`
+  parity for every executed op, zero-upload adoption, the phase accounting, the budget watermark and the
+  input upload budget.
   `RenderPhases.surface` (`SurfacePhases`) carries the per-frame deltas `command_apply_us`,
   `versions_created`, `cow_bytes`, `flush_count`, `encoder_submits`, `readpoint_submits`, `executed`,
   `readback_bytes`, `readback_us`, the readback percentiles, `retired_after_fence` and the `resident_bytes`

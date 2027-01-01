@@ -158,6 +158,7 @@ struct Sample {
     readback_us: u64,
     retired: u64,
     resident_bytes: usize,
+    input_bytes: usize,
     draw_calls: u64,
     skipped: usize,
 }
@@ -346,6 +347,7 @@ impl Scene {
             readback_us: sink.readback_us,
             retired: phases.surface.retired_after_fence,
             resident_bytes: sink.resident_bytes,
+            input_bytes: sink.input_bytes,
             draw_calls: phases.draw_calls,
             skipped: 0,
             tick_us: 0,
@@ -389,7 +391,7 @@ fn summary(samples: &[Sample]) -> String {
     let (tick_p50, tick_p95, tick_p99) = percentiles(&tick_us);
     let (apply_p50, apply_p95, _) = percentiles(&apply_us);
     format!(
-        "ticks={} tick_us p50/p95/p99={tick_p50}/{tick_p95}/{tick_p99} command_apply_us p50/p95={apply_p50}/{apply_p95} versions={} cow_bytes={} flushes={} encoder_submits={} readpoint_submits={} sink_executed={} upload_bytes={} readback_bytes={} readback_us={} retired_after_fence={} resident_bytes={} draw_calls={} skipped={}",
+        "ticks={} tick_us p50/p95/p99={tick_p50}/{tick_p95}/{tick_p99} command_apply_us p50/p95={apply_p50}/{apply_p95} versions={} cow_bytes={} flushes={} encoder_submits={} readpoint_submits={} sink_executed={} upload_bytes={} readback_bytes={} readback_us={} retired_after_fence={} resident_bytes={} input_bytes={} draw_calls={} skipped={}",
         samples.len(),
         last.versions.saturating_sub(first.versions),
         last.cow_bytes.saturating_sub(first.cow_bytes),
@@ -402,6 +404,7 @@ fn summary(samples: &[Sample]) -> String {
         last.readback_us.saturating_sub(first.readback_us),
         last.retired.saturating_sub(first.retired),
         last.resident_bytes,
+        last.input_bytes,
         last.draw_calls.saturating_sub(first.draw_calls),
         samples.iter().map(|sample| sample.skipped).sum::<usize>(),
     )

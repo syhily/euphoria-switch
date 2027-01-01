@@ -1151,3 +1151,184 @@ fn a_released_sink_reports_readbacks_instead_of_caching_transparent_pixels() {
     );
     assert!(surface.read_pixels().is_err(), "nothing cached the fallback");
 }
+
+fn wide_scene(layers: usize) -> (Rc<std::cell::RefCell<GfxState>>, Vec<Rc<Texture>>) {
+    let mut state = GfxState::new(table(), GfxConfig::new(Viewport::new(1280, 720)));
+    let assets = ResidentAssets::default();
+    let mut keepalive = Vec::new();
+    for index in 0..layers {
+        let mut rgba = vec![0u8; 1280 * 720 * 4];
+        rgba[..4].copy_from_slice(&[index as u8, 1, 2, 255]);
+        let texture = Rc::new(Texture {
+            width: 1280,
+            height: 720,
+            rgba,
+        });
+        assets.publish(Rc::from(format!("a{index}.png").as_bytes()), &texture);
+        keepalive.push(texture);
+    }
+    state.set_resident_assets(assets);
+    let gfx = Rc::new(std::cell::RefCell::new(state));
+    for index in 0..layers {
+        gfx.borrow_mut().on_event(&call(
+            1,
+            "CG",
+            vec![
+                arg("CG", "ID", Value::Str(format!("L{index}").into_bytes())),
+                arg("CG", "FILE", Value::Str(format!("a{index}.png").into_bytes())),
+                arg("CG", "Z", Value::Int(index as i64)),
+            ],
+        ));
+    }
+    (gfx, keepalive)
+}
+
+fn wide_paint(state: &Rc<std::cell::RefCell<GfxState>>, index: usize) {
+    state.borrow_mut().on_event(&call(
+        1,
+        "CGACT",
+        vec![
+            arg("CGACT", "ID", Value::Str(format!("L{index}").into_bytes())),
+            arg("CGACT", "RECTPAINT3", Value::Int(1)),
+            arg("CGACT", "SET", Value::Int(0xff00_0000 | index as i64)),
+            arg("CGACT", "X", Value::Int(10)),
+            arg("CGACT", "Y", Value::Int(10)),
+            arg("CGACT", "X2", Value::Int(1269)),
+            arg("CGACT", "Y2", Value::Int(709)),
+        ],
+    ));
+}
+
+#[test]
+fn sink_input_uploads_stay_within_budget() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    let (gpu, _gpu_keep) = wide_scene(40);
+    let (cpu, _cpu_keep) = wide_scene(40);
+    assert!(
+        yu_render::driver::FrameRenderer::install_surface_sink(&mut renderer, &gpu),
+        "the wgpu renderer installs its command sink"
+    );
+    for index in 0..40 {
+        wide_paint(&cpu, index);
+        wide_paint(&gpu, index);
+    }
+    let stats = renderer.surface_sink_stats().unwrap();
+    let one = 1280 * 720 * 4;
+    let budget = 128 * 1024 * 1024;
+    assert_eq!(stats.executed, 40, "every paint ran on the gpu sink");
+    assert!(
+        stats.input_bytes <= budget && stats.input_bytes >= budget - one,
+        "uploads trim to the budget: {}",
+        stats.input_bytes
+    );
+    assert!(
+        stats.submits > 0,
+        "trimming submits the pending encoder before it frees uploads"
+    );
+    for index in [0, 20, 39] {
+        let path = normalize(format!("L{index}").as_bytes(), None, false).path;
+        let cpu_pixels = cpu.borrow().layer_surface(&path).unwrap().to_texture().rgba;
+        let gpu_pixels = gpu.borrow().layer_surface(&path).unwrap().to_texture().rgba;
+        assert_eq!(cpu_pixels, gpu_pixels, "L{index}");
+    }
+    wide_paint(&gpu, 0);
+    let path = normalize(b"L0", None, false).path;
+    let gpu_pixels = gpu.borrow().layer_surface(&path).unwrap().to_texture().rgba;
+    wide_paint(&cpu, 0);
+    let cpu_pixels = cpu.borrow().layer_surface(&path).unwrap().to_texture().rgba;
+    assert_eq!(cpu_pixels, gpu_pixels, "an evicted upload is read again on demand");
+    assert_eq!(renderer.surface_sink_stats().unwrap().readback_failures, 0);
+}
+
+fn wide_merge(state: &Rc<std::cell::RefCell<GfxState>>) {
+    state.borrow_mut().on_event(&call(
+        1,
+        "CGACT",
+        vec![
+            arg("CGACT", "ID", Value::Str(b"L0".to_vec())),
+            arg("CGACT", "ID2", Value::Str(b"L1".to_vec())),
+            arg("CGACT", "MERGE", Value::Int(1)),
+        ],
+    ));
+}
+
+#[test]
+fn sink_input_uploads_live_for_one_tick_and_hot_sources_stay_cached() {
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
+    let (gpu, _gpu_keep) = wide_scene(2);
+    let (cpu, _cpu_keep) = wide_scene(2);
+    assert!(
+        yu_render::driver::FrameRenderer::install_surface_sink(&mut renderer, &gpu),
+        "the wgpu renderer installs its command sink"
+    );
+    let one = 1280 * 720 * 4;
+    let frame = |start: bool, frame: u64| {
+        let event = if start {
+            VmEvent::FrameStart { frame }
+        } else {
+            VmEvent::FrameEnd { frame }
+        };
+        gpu.borrow_mut().on_event(&event);
+        cpu.borrow_mut().on_event(&event);
+    };
+    let stats = |renderer: &yu_render::wgpu::WgpuRenderer| renderer.surface_sink_stats().unwrap();
+
+    frame(true, 1);
+    wide_merge(&gpu);
+    wide_merge(&cpu);
+    assert_eq!(
+        stats(&renderer).input_bytes,
+        2 * one,
+        "both cpu-pixel sources are uploaded for the tick"
+    );
+    frame(false, 1);
+    assert_eq!(
+        stats(&renderer).input_bytes,
+        2 * one,
+        "sources used this tick stay for reuse"
+    );
+
+    frame(true, 2);
+    wide_merge(&gpu);
+    wide_merge(&cpu);
+    assert_eq!(
+        stats(&renderer).upload_bytes,
+        (2 * one) as u64,
+        "the hot upper source is not uploaded again; the gpu destination is resident"
+    );
+    frame(false, 2);
+    assert_eq!(
+        stats(&renderer).input_bytes,
+        one,
+        "the source this tick did not use is released at flush"
+    );
+
+    frame(true, 3);
+    wide_paint(&gpu, 1);
+    wide_paint(&cpu, 1);
+    frame(false, 3);
+    assert_eq!(
+        stats(&renderer).input_bytes,
+        0,
+        "an upload lives until the end of the tick that last used it"
+    );
+
+    frame(true, 4);
+    wide_merge(&gpu);
+    wide_merge(&cpu);
+    assert_eq!(
+        stats(&renderer).upload_bytes,
+        (3 * one) as u64,
+        "a released source is uploaded again on demand"
+    );
+    frame(false, 4);
+    let path = normalize(b"L1", None, false).path;
+    let cpu_pixels = cpu.borrow().layer_surface(&path).unwrap().to_texture().rgba;
+    let gpu_pixels = gpu.borrow().layer_surface(&path).unwrap().to_texture().rgba;
+    assert_eq!(cpu_pixels, gpu_pixels, "the merged destination matches the cpu twin");
+    assert_eq!(stats(&renderer).readback_failures, 0);
+}

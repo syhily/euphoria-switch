@@ -178,6 +178,7 @@ impl WgpuRenderer {
             readback_p99_us: sink.readback_p99_us,
             retired_after_fence: sink.retired.saturating_sub(sink_before.retired),
             resident_bytes: sink.resident_bytes,
+            input_bytes: sink.input_bytes,
         };
         self.last_surface = Some((store, sink));
     }

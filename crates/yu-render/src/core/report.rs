@@ -137,6 +137,8 @@ pub struct SurfacePhases {
     pub retired_after_fence: u64,
 
     pub resident_bytes: usize,
+
+    pub input_bytes: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

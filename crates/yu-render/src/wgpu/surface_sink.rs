@@ -69,6 +69,8 @@ pub struct SurfaceSinkStats {
     pub retired: u64,
 
     pub resident_bytes: usize,
+
+    pub input_bytes: usize,
 }
 
 struct VertexSlot {
@@ -78,6 +80,22 @@ struct VertexSlot {
 
     cursor: u64,
 }
+
+struct UploadedInput {
+    id: u64,
+
+    bytes: usize,
+
+    tick: u64,
+
+    used: u64,
+}
+
+#[cfg(target_os = "horizon")]
+const SINK_INPUT_BUDGET_BYTES: usize = 32 * 1024 * 1024;
+
+#[cfg(not(target_os = "horizon"))]
+const SINK_INPUT_BUDGET_BYTES: usize = 128 * 1024 * 1024;
 
 fn vertex_stride() -> u64 {
     std::mem::size_of::<crate::wgpu::textures::Vertex>() as u64
@@ -92,7 +110,10 @@ pub struct SinkShared {
     readback: ReadbackCache,
     vertices: Option<VertexSlot>,
     encoder: Option<wgpu::CommandEncoder>,
-    inputs: HashMap<usize, (u64, Weak<TexRef>)>,
+    uploads: HashMap<usize, UploadedInput>,
+    input_bytes: usize,
+    input_clock: u64,
+    resident: HashMap<usize, Weak<TexRef>>,
     produced: Vec<(usize, Rc<TexRef>)>,
     pending: Option<(usize, Rc<TexRef>)>,
     readback_samples: std::collections::VecDeque<u64>,
@@ -179,15 +200,11 @@ impl SinkShared {
         if let Some(slot) = self.vertices.as_mut() {
             slot.cursor = 0;
         }
+        self.release_cold_uploads();
+        self.evict_uploads_to_budget();
+        self.resident.retain(|_, texture| texture.strong_count() != 0);
         self.tick = self.tick.wrapping_add(1);
         self.surfaces.begin_frame(self.tick);
-        self.inputs.retain(|_, (id, texture)| match texture.upgrade() {
-            Some(_) => true,
-            None => {
-                self.gpu.remove(*id, &mut self.pipelines);
-                false
-            }
-        });
         if submitted {
             self.stats.flushes = self.stats.flushes.saturating_add(1);
         }
@@ -196,10 +213,11 @@ impl SinkShared {
 
     fn resident(&self, source: &FrozenSurface) -> bool {
         identity_of(source).is_some_and(|identity| {
-            self.inputs
-                .get(&identity)
-                .and_then(|(_, texture)| texture.upgrade())
-                .is_some()
+            self.uploads.contains_key(&identity)
+                || self
+                    .resident
+                    .get(&identity)
+                    .is_some_and(|texture| texture.strong_count() != 0)
         })
     }
 
@@ -208,7 +226,16 @@ impl SinkShared {
             return Err(Diag::recoverable("gpu.surface_sink.source", Boundary::Platform)
                 .with_detail("only pixel-backed surfaces execute on the gpu"));
         };
-        if let Some(texture) = self.inputs.get(&identity).and_then(|(_, texture)| texture.upgrade()) {
+        let used = self.next_input_use();
+        if let Some(input) = self.uploads.get_mut(&identity) {
+            input.tick = self.tick;
+            input.used = used;
+            return self
+                .gpu
+                .shared(input.id)
+                .ok_or_else(|| Diag::fatal("gpu.surface_sink.upload", Boundary::Platform));
+        }
+        if let Some(texture) = self.resident.get(&identity).and_then(Weak::upgrade) {
             return Ok(texture);
         }
         let Some(pixels) = pixels else {
@@ -227,8 +254,73 @@ impl SinkShared {
             .shared(id)
             .ok_or_else(|| Diag::fatal("gpu.surface_sink.upload", Boundary::Platform))?;
         self.stats.upload_bytes = self.stats.upload_bytes.saturating_add(pixels.rgba.len() as u64);
-        self.inputs.insert(identity, (id, Rc::downgrade(&texture)));
+        self.input_bytes = self.input_bytes.saturating_add(pixels.rgba.len());
+        self.uploads.insert(
+            identity,
+            UploadedInput {
+                id,
+                bytes: pixels.rgba.len(),
+                tick: self.tick,
+                used,
+            },
+        );
+        if self.input_bytes > SINK_INPUT_BUDGET_BYTES {
+            self.submit();
+            self.evict_uploads_to_budget();
+        }
         Ok(texture)
+    }
+
+    fn next_input_use(&mut self) -> u64 {
+        self.input_clock = self.input_clock.wrapping_add(1);
+        self.input_clock
+    }
+
+    fn release_cold_uploads(&mut self) {
+        let tick = self.tick;
+        if self.uploads.values().any(|input| input.tick != tick) {
+            self.wait_for_gpu();
+        }
+        self.uploads.retain(|_, input| {
+            if input.tick == tick {
+                return true;
+            }
+            self.input_bytes = self.input_bytes.saturating_sub(input.bytes);
+            self.gpu.remove(input.id, &mut self.pipelines);
+            false
+        });
+    }
+
+    fn evict_uploads_to_budget(&mut self) {
+        if self.input_bytes <= SINK_INPUT_BUDGET_BYTES {
+            return;
+        }
+        self.wait_for_gpu();
+        while self.input_bytes > SINK_INPUT_BUDGET_BYTES {
+            let Some(identity) = self
+                .uploads
+                .iter()
+                .min_by_key(|(_, input)| input.used)
+                .map(|(identity, _)| *identity)
+            else {
+                break;
+            };
+            let Some(input) = self.uploads.remove(&identity) else {
+                break;
+            };
+            self.drop_upload(&input);
+        }
+    }
+
+    fn wait_for_gpu(&self) {
+        if let Err(error) = self.ctx.device.poll(wgpu::PollType::wait_indefinitely()) {
+            log::warn!(target: "yu-render", "waiting for surface sink GPU work failed: {error}");
+        }
+    }
+
+    fn drop_upload(&mut self, input: &UploadedInput) {
+        self.input_bytes = self.input_bytes.saturating_sub(input.bytes);
+        self.gpu.remove(input.id, &mut self.pipelines);
     }
 
     fn write_vertices(&mut self, bytes: &[u8]) -> Result<(wgpu::Buffer, u32), Diag> {
@@ -1090,6 +1182,7 @@ impl SinkShared {
         let mut stats = shared.stats;
         stats.retired = shared.surfaces.stats().retirement_completed;
         stats.resident_bytes = shared.surfaces.resident_bytes();
+        stats.input_bytes = shared.input_bytes;
         stats
     }
 
@@ -1102,7 +1195,9 @@ impl SinkShared {
         self.readback = ReadbackCache::new();
         self.vertices = None;
         self.encoder = None;
-        self.inputs.clear();
+        self.uploads.clear();
+        self.input_bytes = 0;
+        self.resident.clear();
         self.produced.clear();
         self.pending = None;
     }
@@ -1166,7 +1261,10 @@ impl WgpuSurfaceSink {
                 readback: ReadbackCache::new(),
                 vertices: None,
                 encoder: None,
-                inputs: HashMap::new(),
+                uploads: HashMap::new(),
+                input_bytes: 0,
+                input_clock: 0,
+                resident: HashMap::new(),
                 produced: Vec::new(),
                 pending: None,
                 readback_samples: std::collections::VecDeque::new(),
@@ -1497,9 +1595,9 @@ impl SurfaceSink for WgpuSurfaceSink {
         let mut shared = self.shared.borrow_mut();
         if let Some((identity, texture)) = shared.pending.take() {
             shared
-                .inputs
+                .resident
                 .entry(identity)
-                .or_insert_with(|| (texture.id, Rc::downgrade(&texture)));
+                .or_insert_with(|| Rc::downgrade(&texture));
             shared.produced.push((identity, texture));
         }
     }
