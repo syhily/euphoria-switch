@@ -3,13 +3,12 @@ use crate::deko3d::MAX_IMAGES;
 use crate::deko3d::MAX_SAMPLERS;
 use crate::deko3d::ZEROS_SIZE;
 use crate::deko3d::align_up;
-use crate::deko3d::budget::PLACEHOLDER_MEM_FLAGS;
-use crate::deko3d::budget::QUEUE_SCRATCH_BYTES;
 use crate::deko3d::ffi::DK_MEMBLOCK_ALIGNMENT;
 use crate::deko3d::ffi::DkImageDescriptor;
 use crate::deko3d::ffi::DkMemBlockFlags_Code;
 use crate::deko3d::ffi::DkMemBlockFlags_CpuUncached;
 use crate::deko3d::ffi::DkMemBlockFlags_GpuCached;
+use crate::deko3d::ffi::DkMemBlockFlags_Image;
 use crate::deko3d::ffi::DkMemBlockFlags_ZeroFillInit;
 use crate::deko3d::ffi::DkQueueFlags_Compute;
 use crate::deko3d::ffi::DkQueueFlags_Graphics;
@@ -90,3 +89,7 @@ pub(crate) fn blocks_to_destroy_on_failure<T>(handles: &[Option<T>]) -> Vec<&T> 
     }
     out
 }
+
+pub(crate) const PLACEHOLDER_MEM_FLAGS: u32 =
+    DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image;
+pub(crate) const QUEUE_SCRATCH_BYTES: u32 = 4096;

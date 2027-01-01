@@ -198,7 +198,7 @@ fn build_open_device(
     device: DkDevice,
     queue: crate::deko3d::ffi::DkQueue,
     queue_scratch_per_warp: u32,
-    shaders: crate::deko3d::store::ShaderStore,
+    shaders: crate::deko3d::ShaderStore,
     blocks: AllocatedBlocks,
 ) -> hal::OpenDevice<Api> {
     let shared = Arc::new(Shared {
@@ -318,7 +318,7 @@ impl hal::Adapter for Adapter {
 }
 
 #[derive(Debug)]
-pub struct Adapter(pub(crate) crate::deko3d::store::ShaderStore);
+pub struct Adapter(pub(crate) crate::deko3d::ShaderStore);
 
 unsafe fn init_placeholder_descriptors(
     device: DkDevice,

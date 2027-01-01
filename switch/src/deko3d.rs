@@ -1,23 +1,19 @@
 mod adapter;
 mod allocator;
-mod budget;
 mod buffer;
 mod command;
 pub mod conv;
 mod device;
 pub mod dksh;
+pub mod ffi;
 mod memory;
 mod open_plan;
-mod recording;
-pub mod ring;
-pub mod slots;
-mod store;
-
-pub mod ffi;
-
 mod pipeline;
 mod queue;
+mod recording;
+pub mod ring;
 mod shared;
+pub mod slots;
 mod surface;
 mod texture;
 
@@ -96,22 +92,18 @@ macro_rules! impl_dyn_resource {
         )*
     };
 }
-
 const ZEROS_SIZE: u32 = 64 * 1024;
 pub const CODE_MEMORY_SIZE: u32 = 512 * 1024;
 const MAX_IMAGES: u32 = 8192;
 const MAX_SAMPLERS: u32 = 2048;
 const DRIVER_UBO_SIZE: u32 = 256;
-
 pub(crate) fn align_up(value: u64, alignment: u64) -> u64 {
     (value + alignment - 1) & !(alignment - 1)
 }
-
 pub(crate) unsafe fn mem_block(device: DkDevice, size: u32, flags: u32) -> Option<DkMemBlock> {
     // SAFETY: The caller supplies a live device, an aligned size and matching access flags.
     unsafe { mem_block_of(device, size, flags, memory::classify(flags)) }
 }
-
 pub(crate) unsafe fn mem_block_of(
     device: DkDevice,
     size: u32,
@@ -121,7 +113,6 @@ pub(crate) unsafe fn mem_block_of(
     // SAFETY: The caller supplies a live device and an aligned size with matching access flags.
     unsafe { mem_block_for_buffer(device, size, flags, kind, None) }
 }
-
 pub(crate) unsafe fn mem_block_for_buffer(
     device: DkDevice,
     size: u32,
@@ -139,7 +130,6 @@ pub(crate) unsafe fn mem_block_for_buffer(
     memory::note_created(mem_block, size, flags, kind, buffer);
     Some(mem_block)
 }
-
 unsafe extern "C" fn debug_callback(
     _user: *mut c_void,
     context: *const core::ffi::c_char,
@@ -159,22 +149,19 @@ unsafe extern "C" fn debug_callback(
     crate::scene::checkpoint(&detail);
     log::error!("{detail}");
 }
-
 #[derive(Clone, Debug)]
 pub struct Api;
-
 #[derive(Debug)]
-pub struct Instance(store::ShaderStore);
-
+pub struct Instance(ShaderStore);
 impl Instance {
     #[cfg(target_os = "horizon")]
     pub(crate) fn embedded() -> Self {
-        Self(store::ShaderStore::embedded())
+        Self(ShaderStore::embedded())
     }
 
     #[cfg(not(target_os = "horizon"))]
     pub fn with_shaders(stages: impl IntoIterator<Item = (String, Vec<u8>)>) -> Self {
-        Self(store::ShaderStore::new(stages))
+        Self(ShaderStore::new(stages))
     }
 
     pub fn into_wgpu(self) -> wgpu::Instance {
@@ -182,12 +169,9 @@ impl Instance {
         unsafe { wgpu::Instance::from_hal::<Api>(self) }
     }
 }
-
 #[derive(Debug)]
 pub struct Resource;
-
 type DeviceResult<T> = Result<T, hal::DeviceError>;
-
 // External constraint: wgpu::Instance::from_hal registers A::VARIANT; wgpu has no deko3d Backend variant, so claim Gl.
 impl hal::Api for Api {
     const VARIANT: wgt::Backend = wgt::Backend::Gl;
@@ -219,7 +203,6 @@ impl hal::Api for Api {
     type RenderPipeline = RenderPipeline;
     type ComputePipeline = ComputePipeline;
 }
-
 impl_dyn_resource!(
     Adapter,
     BindGroup,
@@ -242,6 +225,9 @@ impl_dyn_resource!(
     TextureView
 );
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 impl hal::DynAccelerationStructure for Resource {}
 impl hal::DynRayTracingPipeline for Resource {}
 impl hal::DynBindGroup for BindGroup {}
@@ -258,20 +244,18 @@ impl hal::DynShaderModule for ShaderModule {}
 impl hal::DynSurfaceTexture for Texture {}
 impl hal::DynTexture for Texture {}
 impl hal::DynTextureView for TextureView {}
-
 impl core::borrow::Borrow<dyn hal::DynTexture> for Texture {
     fn borrow(&self) -> &dyn hal::DynTexture {
         self
     }
 }
-
 // External constraint: wgpu-hal trait signatures include parameters that deko3d does not consume.
 #[allow(unused_variables)]
 impl hal::Instance for Instance {
     type A = Api;
 
     unsafe fn init(desc: &hal::InstanceDescriptor) -> Result<Self, hal::InstanceError> {
-        Ok(Instance(store::ShaderStore::default()))
+        Ok(Instance(ShaderStore::default()))
     }
 
     unsafe fn create_surface(
@@ -296,5 +280,22 @@ impl hal::Instance for Instance {
             features: FEATURES,
             capabilities: capabilities(),
         }]
+    }
+}
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ShaderStore(Arc<BTreeMap<String, Vec<u8>>>);
+impl ShaderStore {
+    pub(crate) fn new(stages: impl IntoIterator<Item = (String, Vec<u8>)>) -> Self {
+        Self(Arc::new(stages.into_iter().collect()))
+    }
+
+    pub(crate) fn get(&self, key: &str) -> Option<&[u8]> {
+        self.0.get(key).map(Vec::as_slice)
+    }
+
+    #[cfg(target_os = "horizon")]
+    pub(crate) fn embedded() -> Self {
+        let pack: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/shader_pack.rs"));
+        Self::new(pack.iter().map(|(key, bytes)| (key.to_string(), bytes.to_vec())))
     }
 }

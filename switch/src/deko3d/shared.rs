@@ -163,7 +163,7 @@ impl Descriptors {
 
 #[derive(Debug)]
 pub(crate) struct Shared {
-    pub(crate) shaders: crate::deko3d::store::ShaderStore,
+    pub(crate) shaders: crate::deko3d::ShaderStore,
     pub(crate) device: DkDevice,
     pub(crate) queue: DkQueue,
     pub(crate) queue_lock: Mutex<QueueState>,
