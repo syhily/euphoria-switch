@@ -1,7 +1,5 @@
+mod compile;
 mod dksh;
-mod hlsl;
-mod msl;
-mod spv;
 
 use std::error::Error;
 use std::fs;
@@ -98,9 +96,9 @@ fn pack(target: Target, out_dir: &Path) -> Result<(), Box<dyn Error>> {
         let (module, info) = plan::parse(spec.program)?;
         for variant in plan::stages_of(spec.program) {
             let row = match target {
-                Target::Msl => msl::compile(variant, spec, &module, &info, dirs),
-                Target::Hlsl => hlsl::compile(variant, spec, &module, &info, dirs, &mut manifest),
-                Target::Spirv => spv::compile(variant, &module, &info, dirs),
+                Target::Msl => compile::msl(variant, spec, &module, &info, dirs),
+                Target::Hlsl => compile::hlsl(variant, spec, &module, &info, dirs, &mut manifest),
+                Target::Spirv => compile::spv(variant, &module, &info, dirs),
                 Target::Glsl => return Err("DKSH is packed before the desktop targets".into()),
             }?;
             let stem = variant.desktop_stem();
