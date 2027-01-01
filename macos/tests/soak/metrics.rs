@@ -134,6 +134,9 @@ pub(crate) struct Sample {
     pub(crate) bind_groups_created: u64,
     pub(crate) gpu_texture_count: usize,
     pub(crate) snapshots: usize,
+    pub(crate) hal_textures: usize,
+    pub(crate) gfx_gpu_snapshot_bytes: usize,
+    pub(crate) gfx_gpu_snapshot_versions: usize,
     pub(crate) sink_executed: u64,
     pub(crate) sink_submits: u64,
     pub(crate) sink_readpoint_submits: u64,
@@ -203,6 +206,8 @@ impl Sample {
             self.gfx_installed_bytes = stats.installed_bytes;
             self.gfx_pinned_bytes = stats.pinned_bytes;
             self.gfx_resident_layers = stats.resident_layers;
+            self.gfx_gpu_snapshot_bytes = stats.gpu_snapshot_bytes;
+            self.gfx_gpu_snapshot_versions = stats.gpu_snapshot_versions;
         }
         self.pipelines = counts.pipelines;
         self.bind_groups = counts.bind_groups;
@@ -210,6 +215,7 @@ impl Sample {
         self.bind_groups_created = counts.bind_groups_created;
         self.gpu_texture_count = counts.gpu_textures;
         self.snapshots = counts.snapshots;
+        self.hal_textures = counts.hal_textures;
         self.sink_executed = sink.executed;
         self.sink_submits = sink.submits;
         self.sink_readpoint_submits = sink.readpoint_submits;
@@ -293,6 +299,9 @@ impl Sample {
             ("bind_groups_created", self.bind_groups_created.to_string()),
             ("gpu_texture_count", self.gpu_texture_count.to_string()),
             ("snapshots", self.snapshots.to_string()),
+            ("hal_textures", self.hal_textures.to_string()),
+            ("gfx_gpu_snapshot_bytes", self.gfx_gpu_snapshot_bytes.to_string()),
+            ("gfx_gpu_snapshot_versions", self.gfx_gpu_snapshot_versions.to_string()),
             ("sink_executed", self.sink_executed.to_string()),
             ("sink_submits", self.sink_submits.to_string()),
             ("sink_readpoint_submits", self.sink_readpoint_submits.to_string()),

@@ -12,6 +12,10 @@ const MIN_SLOPE_WINDOWS: usize = 4;
 const MIN_SLOPE_SPAN_S: f64 = 30.0;
 const SLOPE_WINDOW: usize = 8;
 
+// Sink pool entries, glyph atlas pages, target sets and the swapchain textures are not
+// counted individually by the renderer ledgers.
+pub(crate) const HAL_TEXTURE_LEDGER_SLACK: u64 = 256;
+
 #[derive(Clone, Debug)]
 pub(crate) struct Thresholds {
     pub(crate) gpu_mib_per_min: f64,
@@ -589,6 +593,16 @@ pub(crate) fn verdicts(
         |row| row.sink_resident as u64,
         sink_budget,
     ));
+    verdicts.push(growth_verdict(
+        rows,
+        "live hal textures beyond the renderer ledger",
+        |row| {
+            row.hal_textures
+                .saturating_sub(row.gpu_texture_count + row.snapshots + row.gfx_gpu_snapshot_versions)
+                as u64
+        },
+        HAL_TEXTURE_LEDGER_SLACK,
+    ));
     verdicts.push(counter_verdict(rows, "present failures", |row| row.present_errors));
     verdicts.push(counter_verdict(rows, "script errors", |row| row.script_errors));
     verdicts.push(growth_verdict(
@@ -774,6 +788,18 @@ pub(crate) fn write_report(
                 first.snapshots,
                 last.snapshots,
                 peak(|row| row.snapshots as u64) as usize,
+            ),
+            (
+                "hal textures",
+                first.hal_textures,
+                last.hal_textures,
+                peak(|row| row.hal_textures as u64) as usize,
+            ),
+            (
+                "gpu snapshot bytes",
+                first.gfx_gpu_snapshot_bytes,
+                last.gfx_gpu_snapshot_bytes,
+                peak(|row| row.gfx_gpu_snapshot_bytes as u64) as usize,
             ),
             (
                 "threads",
