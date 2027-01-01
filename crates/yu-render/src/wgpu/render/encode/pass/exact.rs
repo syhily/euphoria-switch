@@ -22,11 +22,10 @@ impl WgpuRenderer {
             _ => 0,
         };
         let dst_tex = resolve_dst_texture(plan, targets, gpu, pass.target.as_ref()).ok_or_else(|| {
-            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
-                .with_detail("batch exact target texture missing")
+            Diag::fatal(device::TARGET, yu_diag::Boundary::Platform).with_detail("batch exact target texture missing")
         })?;
         let composer = self.exact_composer.as_ref().ok_or_else(|| {
-            Diag::fatal(device::code::PIPELINE, yu_diag::Boundary::Platform).with_detail("exact composer disabled")
+            Diag::fatal(device::PIPELINE, yu_diag::Boundary::Platform).with_detail("exact composer disabled")
         })?;
         let (scratch_tex, scratch_view, scratch_key) =
             composer.ensure_sequence_scratch(&self.gpu.ctx, dst_tex.width(), dst_tex.height());
@@ -82,7 +81,7 @@ impl WgpuRenderer {
             None
         };
         let composer = self.exact_composer.as_ref().ok_or_else(|| {
-            Diag::fatal(device::code::PIPELINE, yu_diag::Boundary::Platform).with_detail("exact composer disabled")
+            Diag::fatal(device::PIPELINE, yu_diag::Boundary::Platform).with_detail("exact composer disabled")
         })?;
         let (scratch_tex, scratch_view, scratch_key) =
             composer.ensure_sequence_scratch(&self.gpu.ctx, dst_tex.width(), dst_tex.height());
@@ -141,8 +140,7 @@ impl WgpuRenderer {
             Some(PlannedTarget::Commands) | None => 0,
         };
         let dst_tex = resolve_dst_texture(plan, targets, gpu, pass.target.as_ref()).ok_or_else(|| {
-            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
-                .with_detail("exact draw target texture missing")
+            Diag::fatal(device::TARGET, yu_diag::Boundary::Platform).with_detail("exact draw target texture missing")
         })?;
         Ok((dst_tex, dst_key))
     }

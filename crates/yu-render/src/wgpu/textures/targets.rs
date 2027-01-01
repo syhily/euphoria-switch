@@ -8,7 +8,7 @@ use yu_gfx::CopyId;
 use yu_gfx::LayerId;
 
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::device::code;
+use crate::wgpu::device::TARGET;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::MAX_TARGET_BYTES;
 use crate::wgpu::textures::RenderTarget;
@@ -113,7 +113,7 @@ impl TargetSet {
         if !reusable {
             let bytes = (width as usize).saturating_mul(height as usize).saturating_mul(4);
             if bytes > MAX_TARGET_BYTES {
-                return Err(Diag::recoverable(code::TARGET, yu_diag::Boundary::Platform)
+                return Err(Diag::recoverable(TARGET, yu_diag::Boundary::Platform)
                     .with_detail("group offscreen target exceeds single-target byte budget"));
             }
             let mut over = !self.budget_ok(Some(id), width, height);
@@ -121,7 +121,7 @@ impl TargetSet {
                 over = !self.budget_ok(Some(id), width, height);
             }
             if over {
-                return Err(Diag::recoverable(code::TARGET, yu_diag::Boundary::Platform)
+                return Err(Diag::recoverable(TARGET, yu_diag::Boundary::Platform)
                     .with_detail("group offscreen target over budget"));
             }
             if let Some(old) = self.offscreen.remove(id) {

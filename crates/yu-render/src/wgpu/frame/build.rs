@@ -1,14 +1,13 @@
 mod offscreen_ops;
-mod phases;
 mod screen_ops;
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::time::Duration;
 
 pub(crate) use offscreen_ops::plan_offscreen_pass_ops;
-use phases::build_frame_phases;
 use screen_ops::plan_screen_pass_ops;
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
@@ -18,8 +17,11 @@ use yu_gfx::TextureRef;
 
 use crate::core::RenderPhases;
 use crate::core::RenderReport;
+use crate::core::RenderTiming;
+use crate::core::RenderTransfer;
 use crate::core::TextComposer;
 use crate::core::TextureStore;
+use crate::wgpu::GpuResources;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::frame::SOURCE_TEXT_SUFFIX;
 use crate::wgpu::frame::TextUploads;
@@ -28,9 +30,9 @@ use crate::wgpu::frame::passes::FramePlan;
 use crate::wgpu::frame::text::TextPassInput;
 use crate::wgpu::frame::text::apply_text;
 use crate::wgpu::pipelines::PipelineCache;
-use crate::wgpu::resources::GpuResources;
 use crate::wgpu::surfaces::Contents;
 use crate::wgpu::surfaces::LayerSurfaces;
+use crate::wgpu::surfaces::SurfaceStats;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
@@ -43,7 +45,6 @@ pub(crate) struct PlanScratch {
     contents: Contents,
     chain_index: BTreeMap<LayerId, usize>,
 }
-
 pub(crate) struct PlanInput<'a> {
     pub(crate) gpu: &'a mut GpuResources,
     pub(crate) frame: &'a CompositorFrame,
@@ -56,7 +57,6 @@ pub(crate) struct PlanInput<'a> {
     pub(crate) scratch: &'a mut PlanScratch,
     pub(crate) screen_content: crate::wgpu::frame::passes::ScreenContentInput<'a>,
 }
-
 pub(crate) struct PassOpsInput<'a> {
     pub(crate) acc: &'a mut Accum,
     pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
@@ -74,7 +74,6 @@ pub(crate) struct PassOpsInput<'a> {
     pub(crate) exact_compute: bool,
     pub(crate) raster_simple: bool,
 }
-
 pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, RenderPhases), Diag> {
     let PlanInput {
         gpu,
@@ -221,7 +220,7 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
     let missing_assets = textures.issues();
     let total = started.elapsed();
     let stats = surfaces.stats();
-    let phases = build_frame_phases(phases::FramePhasesInput { stats: &stats, total });
+    let phases = build_frame_phases(FramePhasesInput { stats: &stats, total });
     Ok((
         FramePlan {
             passes,
@@ -233,7 +232,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         phases,
     ))
 }
-
 fn sync_layers(contents: &mut Contents, plan_layers: &[Rc<Layer>], surfaces: &mut LayerSurfaces, targets: &TargetSet) {
     for layer in plan_layers {
         let token = crate::wgpu::frame::text::base_token_of(targets, &layer.id, Some(layer), None);
@@ -248,5 +246,21 @@ fn sync_layers(contents: &mut Contents, plan_layers: &[Rc<Layer>], surfaces: &mu
             contents.insert(layer.id.clone(), content.clone());
             contents.set_base(&layer.id, layer.texture.clone());
         }
+    }
+}
+pub(crate) struct FramePhasesInput<'a> {
+    pub(crate) stats: &'a SurfaceStats,
+    pub(crate) total: Duration,
+}
+pub(crate) fn build_frame_phases(input: FramePhasesInput<'_>) -> RenderPhases {
+    RenderPhases {
+        timing: RenderTiming {
+            plan_us: input.total.as_micros() as u64,
+            ..RenderTiming::default()
+        },
+        transfer: RenderTransfer::default(),
+        surface_passes: input.stats.surface_passes,
+        blits: input.stats.blits,
+        ..RenderPhases::default()
     }
 }

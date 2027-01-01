@@ -32,7 +32,7 @@ impl WgpuRenderer {
     pub fn render_frame_streaming(&mut self, frame: &CompositorFrame) -> Result<StreamingFrameOutput, Diag> {
         let (out, screen) = self.render_inner(frame, true)?;
         let Some(screen) = screen else {
-            return Err(Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
+            return Err(Diag::fatal(device::TARGET, yu_diag::Boundary::Platform)
                 .with_detail("a streaming frame has no screen target"));
         };
         Ok(StreamingFrameOutput {
@@ -170,8 +170,7 @@ impl WgpuRenderer {
             (reused, 0u64)
         } else {
             let screen = self.gpu.targets.screen().ok_or_else(|| {
-                Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
-                    .with_detail("no screen target at frame end")
+                Diag::fatal(device::TARGET, yu_diag::Boundary::Platform).with_detail("no screen target at frame end")
             })?;
             let (prefix, chained) = Self::take_sink_prefix(&mut sink);
             let out = if streaming {

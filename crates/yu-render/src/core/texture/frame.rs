@@ -7,9 +7,10 @@ use crate::core::texture::AssetIssue;
 use crate::core::texture::CacheKey;
 use crate::core::texture::Cached;
 use crate::core::texture::Entry;
+use crate::core::texture::MISSING;
 use crate::core::texture::Texture;
 use crate::core::texture::TextureStore;
-use crate::core::texture::code;
+use crate::core::texture::UNSUPPORTED;
 #[cfg(feature = "backend-wgpu")]
 use crate::core::texture::live_asset_keys;
 use crate::core::texture::unimplemented;
@@ -69,13 +70,9 @@ impl TextureStore {
     }
 
     pub(super) fn retryable_failure(&self, key: &[u8]) -> bool {
-        self.cache.get(key).is_some_and(|entry| {
-            entry
-                .cached
-                .result
-                .as_ref()
-                .is_err_and(|diag| diag.code == code::MISSING)
-        })
+        self.cache
+            .get(key)
+            .is_some_and(|entry| entry.cached.result.as_ref().is_err_and(|diag| diag.code == MISSING))
     }
 
     #[must_use]
@@ -163,16 +160,16 @@ impl TextureStore {
             TextureRef::Movie { asset, frame } => self.resolve_movie(asset, *frame),
             TextureRef::SolidBlack1x1 => Ok(&self.solid),
             TextureRef::Offscreen(id) => Err(unimplemented(
-                code::UNSUPPORTED,
+                UNSUPPORTED,
                 id.as_bytes().to_vec(),
                 "offscreen textures come from the renderer's offscreen surface, not the asset pipeline",
             )),
             TextureRef::Snapshot(id) => Err(unimplemented(
-                code::UNSUPPORTED,
+                UNSUPPORTED,
                 id.0.to_le_bytes().to_vec(),
                 "snapshot textures: COPY timing is not evidenced; the backend does not materialize them",
             )),
-            TextureRef::None => Err(unimplemented(code::UNSUPPORTED, Vec::new(), "the layer has no texture")),
+            TextureRef::None => Err(unimplemented(UNSUPPORTED, Vec::new(), "the layer has no texture")),
         }
     }
 }

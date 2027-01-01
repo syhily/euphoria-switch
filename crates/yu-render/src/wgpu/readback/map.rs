@@ -7,7 +7,7 @@ use yu_diag::Diag;
 
 use crate::core::Surface;
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::device::code;
+use crate::wgpu::device::READBACK;
 use crate::wgpu::readback::ReadbackCache;
 
 pub(crate) struct CopyRegionRect {
@@ -69,7 +69,7 @@ impl ReadbackCache {
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(u32::try_from(padded_row).map_err(|_| {
-                        Diag::fatal(code::READBACK, Boundary::Platform).with_detail("readback row stride exceeds u32")
+                        Diag::fatal(READBACK, Boundary::Platform).with_detail("readback row stride exceeds u32")
                     })?),
                     rows_per_image: Some(height),
                 },
@@ -94,13 +94,14 @@ impl ReadbackCache {
             Ok(Ok(())) => {}
             Ok(Err(err)) => {
                 self.receiver = None;
-                return Err(Diag::fatal(code::READBACK, Boundary::Platform)
-                    .with_detail(format!("readback buffer map failed: {err}")));
+                return Err(
+                    Diag::fatal(READBACK, Boundary::Platform).with_detail(format!("readback buffer map failed: {err}"))
+                );
             }
             Err(mpsc::TryRecvError::Empty) => return Ok(()),
             Err(mpsc::TryRecvError::Disconnected) => {
                 self.receiver = None;
-                return Err(Diag::fatal(code::READBACK, Boundary::Platform).with_detail("readback map callback lost"));
+                return Err(Diag::fatal(READBACK, Boundary::Platform).with_detail("readback map callback lost"));
             }
         }
         self.receiver = None;
@@ -117,7 +118,7 @@ impl ReadbackCache {
         let surface = {
             let slice = buffer.slice(..padded_row * u64::from(height));
             let mapped = slice.get_mapped_range().map_err(|error| {
-                Diag::fatal(code::READBACK, yu_diag::Boundary::Platform)
+                Diag::fatal(READBACK, yu_diag::Boundary::Platform)
                     .with_detail(format!("readback buffer map failed: {error}"))
             })?;
             let unpadded_row = u64::from(width) * 4;
@@ -156,10 +157,9 @@ impl ReadbackCache {
         if let Some(receiver) = self.receiver.as_ref() {
             receiver
                 .recv()
-                .map_err(|_| Diag::fatal(code::READBACK, Boundary::Platform).with_detail("readback map callback lost"))?
+                .map_err(|_| Diag::fatal(READBACK, Boundary::Platform).with_detail("readback map callback lost"))?
                 .map_err(|err| {
-                    Diag::fatal(code::READBACK, Boundary::Platform)
-                        .with_detail(format!("readback buffer map failed: {err}"))
+                    Diag::fatal(READBACK, Boundary::Platform).with_detail(format!("readback buffer map failed: {err}"))
                 })?;
             self.receiver = None;
         }
@@ -177,7 +177,7 @@ impl ReadbackCache {
     ) -> Result<(), Diag> {
         let Some(submission) = submission else {
             return Err(
-                Diag::fatal(code::READBACK, Boundary::Platform).with_detail("the GPU rejected the readback submission")
+                Diag::fatal(READBACK, Boundary::Platform).with_detail("the GPU rejected the readback submission")
             );
         };
         ctx.device
@@ -187,10 +187,10 @@ impl ReadbackCache {
             })
             .map(|_| ())
             .map_err(|err| match err {
-                wgpu::PollError::Timeout => Diag::recoverable(code::READBACK, Boundary::Platform).with_detail(format!(
+                wgpu::PollError::Timeout => Diag::recoverable(READBACK, Boundary::Platform).with_detail(format!(
                     "GPU readback submission {submission:?} did not complete within {timeout:?}"
                 )),
-                other => Diag::fatal(code::READBACK, Boundary::Platform)
+                other => Diag::fatal(READBACK, Boundary::Platform)
                     .with_detail(format!("waiting for GPU readback failed: {other}")),
             })
     }

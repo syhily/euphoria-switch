@@ -3,11 +3,12 @@ use yu_diag::Diag;
 use yu_shader::plan::Program;
 use yu_shader::plan::program_spec;
 
-use crate::wgpu::device::code;
+use crate::wgpu::device::BIND_GROUP;
+use crate::wgpu::device::PIPELINE;
 use crate::wgpu::pipelines::GroupRef;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::RenderKey;
-use crate::wgpu::pipelines::program::ProgramResources;
+use crate::wgpu::pipelines::build::ProgramResources;
 
 impl PipelineCache {
     pub(crate) fn pipelines(&self) -> usize {
@@ -20,7 +21,7 @@ impl PipelineCache {
 
     pub(super) fn resources(&self, program: Program) -> Result<&ProgramResources, Diag> {
         self.programs.get(&program).ok_or_else(|| {
-            Diag::fatal(code::PIPELINE, Boundary::Platform).with_detail(format!(
+            Diag::fatal(PIPELINE, Boundary::Platform).with_detail(format!(
                 "the {} program has no pipeline resources",
                 program_spec(program).name
             ))
@@ -29,7 +30,7 @@ impl PipelineCache {
 
     pub(crate) fn group_layout(&self, program: Program, index: usize) -> Result<&wgpu::BindGroupLayout, Diag> {
         self.resources(program)?.group_layouts.get(index).ok_or_else(|| {
-            Diag::fatal(code::BIND_GROUP, Boundary::Platform).with_detail(format!(
+            Diag::fatal(BIND_GROUP, Boundary::Platform).with_detail(format!(
                 "the {} program has no bind group {index}",
                 program_spec(program).name
             ))

@@ -47,7 +47,7 @@ fn skipped_missing_asset_preserves_code_and_structured_diag() {
     assert_eq!(output.report.ops_drawn, 0);
     assert_eq!(output.report.skipped_ops_total, 1);
     let skipped = &output.report.skipped[0];
-    assert_eq!(skipped.reason, yu_render::core::texture::code::MISSING);
+    assert_eq!(skipped.reason, yu_render::core::texture::MISSING);
     assert!(
         output
             .report

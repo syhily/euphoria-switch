@@ -5,11 +5,15 @@ use yu_shader::plan;
 use yu_shader::plan::Program;
 use yu_shader::plan::StageVariant;
 
+use crate::wgpu::device::ADAPTER_UNAVAILABLE;
 use crate::wgpu::device::AdapterSummary;
+use crate::wgpu::device::DEVICE;
 use crate::wgpu::device::DeviceOptions;
+use crate::wgpu::device::LIMIT;
+use crate::wgpu::device::PIPELINE;
+use crate::wgpu::device::TARGET;
 use crate::wgpu::device::backend_name;
 use crate::wgpu::device::backends_name;
-use crate::wgpu::device::code;
 use crate::wgpu::device::record_device_error;
 use crate::wgpu::device::select_adapter_by_name;
 
@@ -60,7 +64,7 @@ impl GpuContext {
                 apply_limit_buckets: false,
             }))
             .map_err(|err| {
-                Diag::fatal(code::ADAPTER_UNAVAILABLE, Boundary::Platform).with_detail(format!(
+                Diag::fatal(ADAPTER_UNAVAILABLE, Boundary::Platform).with_detail(format!(
                     "request_adapter failed (backends={}): {err}",
                     backends_name(backends)
                 ))
@@ -92,7 +96,7 @@ impl GpuContext {
             trace: wgpu::Trace::Off,
         }))
         .map_err(|err| {
-            Diag::fatal(code::DEVICE, Boundary::Platform).with_detail(format!(
+            Diag::fatal(DEVICE, Boundary::Platform).with_detail(format!(
                 "request_device failed (adapter={} backend={}): {err}",
                 info.name,
                 backend_name(info.backend)
@@ -135,13 +139,13 @@ impl GpuContext {
             let detail = format!("{what} size {width}x{height}; cannot create the GPU target");
 
             log::warn!(target: "yu-render", "[wgpu] {detail}");
-            return Err(Diag::fatal(code::TARGET, Boundary::Platform).with_detail(detail));
+            return Err(Diag::fatal(TARGET, Boundary::Platform).with_detail(detail));
         }
         let max = self.max_texture_dimension_2d();
         if width > max || height > max {
             let detail = format!("{what} size {width}x{height} exceeds max_texture_dimension_2d={max}");
             log::warn!(target: "yu-render", "[wgpu] {detail}");
-            return Err(Diag::fatal(code::LIMIT, Boundary::Platform).with_detail(detail));
+            return Err(Diag::fatal(LIMIT, Boundary::Platform).with_detail(detail));
         }
         Ok(())
     }
@@ -156,13 +160,13 @@ impl GpuContext {
             let detail = format!("{what}: {error}");
             log::warn!(target: "yu-render", "[wgpu] creation failed: {detail}");
             record_device_error(self.error_file.as_deref(), &detail);
-            return Err(Diag::fatal(code::TARGET, Boundary::Platform).with_detail(detail));
+            return Err(Diag::fatal(TARGET, Boundary::Platform).with_detail(detail));
         }
         if let Some(error) = oom_error {
             let detail = format!("{what}: {error}");
             log::warn!(target: "yu-render", "[wgpu] allocation failed: {detail}");
             record_device_error(self.error_file.as_deref(), &detail);
-            return Err(Diag::fatal(code::TARGET, Boundary::Platform).with_detail(detail));
+            return Err(Diag::fatal(TARGET, Boundary::Platform).with_detail(detail));
         }
         Ok(value)
     }
@@ -279,7 +283,7 @@ impl GpuContext {
             log::error!(target: "yu-render", "{detail}");
         }
         fallback().map_err(|fallback| {
-            Diag::recoverable(code::PIPELINE, Boundary::Platform).with_detail(format!(
+            Diag::recoverable(PIPELINE, Boundary::Platform).with_detail(format!(
                 "{label}: precompiled pipeline failed ({first}); fallback failed ({fallback})"
             ))
         })
@@ -325,7 +329,7 @@ impl GpuContext {
         let (value, error) = self.with_pipeline_scopes(create);
         match error {
             Some(error) => {
-                Err(Diag::recoverable(code::PIPELINE, Boundary::Platform).with_detail(format!("{label}: {error}")))
+                Err(Diag::recoverable(PIPELINE, Boundary::Platform).with_detail(format!("{label}: {error}")))
             }
             None => Ok(value),
         }

@@ -6,21 +6,19 @@ use yu_diag::Diag;
 use yu_gfx::BlendMode;
 use yu_shader::plan;
 use yu_shader::plan::Program;
+use yu_shader::plan::ProgramSpec;
 use yu_shader::plan::StageVariant;
 
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::device::code;
+use crate::wgpu::device::PIPELINE;
+use crate::wgpu::device::ProgramModules;
 use crate::wgpu::pipelines::BoundedGroupCache;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::pipelines::MAX_PARAM_GROUPS;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::RenderKey;
 use crate::wgpu::pipelines::TARGET_FORMAT;
-use crate::wgpu::pipelines::layout::make_sampler;
-use crate::wgpu::pipelines::layout::primitive_state;
-use crate::wgpu::pipelines::layout::vertex_buffers;
-use crate::wgpu::pipelines::paint::MAX_PAINT_GROUPS;
-use crate::wgpu::pipelines::program::ProgramResources;
+use crate::wgpu::pipelines::texture_groups::MAX_PAINT_GROUPS;
 
 impl PipelineCache {
     pub fn new(ctx: &GpuContext) -> Result<Self, Diag> {
@@ -135,7 +133,7 @@ impl PipelineCache {
         let src_mode = key.src_mode();
         let stage = |stage: ShaderStage| {
             plan::render_stage(program, stage, src_mode).ok_or_else(|| {
-                Diag::fatal(code::PIPELINE, Boundary::Platform)
+                Diag::fatal(PIPELINE, Boundary::Platform)
                     .with_detail(format!("{} has no planned {stage:?} stage", key.label()))
             })
         };
@@ -224,5 +222,80 @@ fn render_descriptor<'a>(
             targets,
         }),
         cache: None,
+    }
+}
+
+pub(super) fn vertex_buffers() -> [Option<wgpu::VertexBufferLayout<'static>>; 1] {
+    [Some(wgpu::VertexBufferLayout {
+        array_stride: yu_shader::layouts::VERTEX_STRIDE,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &yu_shader::layouts::VERTEX_ATTRIBUTES,
+    })]
+}
+
+pub(super) fn primitive_state() -> wgpu::PrimitiveState {
+    wgpu::PrimitiveState {
+        topology: wgpu::PrimitiveTopology::TriangleList,
+        strip_index_format: None,
+        front_face: wgpu::FrontFace::Ccw,
+        cull_mode: None,
+        unclipped_depth: false,
+        polygon_mode: wgpu::PolygonMode::Fill,
+        conservative: false,
+    }
+}
+
+pub(super) fn make_sampler(ctx: &GpuContext, kind: FilterKind) -> wgpu::Sampler {
+    let filter = match kind {
+        FilterKind::Point => wgpu::FilterMode::Nearest,
+        FilterKind::Linear => wgpu::FilterMode::Linear,
+    };
+    ctx.device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("yu-backend-wgpu sampler"),
+        address_mode_u: wgpu::AddressMode::ClampToEdge,
+        address_mode_v: wgpu::AddressMode::ClampToEdge,
+        address_mode_w: wgpu::AddressMode::ClampToEdge,
+        mag_filter: filter,
+        min_filter: filter,
+        mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+        lod_min_clamp: 0.0,
+        lod_max_clamp: 0.0,
+        compare: None,
+        anisotropy_clamp: 1,
+        border_color: None,
+    })
+}
+
+pub(super) struct ProgramResources {
+    pub modules: ProgramModules,
+    pub group_layouts: Vec<wgpu::BindGroupLayout>,
+    pub layout: wgpu::PipelineLayout,
+}
+
+impl ProgramResources {
+    pub(super) fn build(ctx: &GpuContext, spec: &ProgramSpec) -> Self {
+        let name = format!("yu-backend-wgpu {}", spec.name);
+        let modules = ctx.create_program_shader_module(spec.program);
+        let group_layouts: Vec<wgpu::BindGroupLayout> = (spec.groups)()
+            .into_iter()
+            .enumerate()
+            .map(|(index, entries)| {
+                ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some(&format!("{name} bind group {index}")),
+                    entries: &entries,
+                })
+            })
+            .collect();
+        let bind_group_layouts: Vec<Option<&wgpu::BindGroupLayout>> = group_layouts.iter().map(Some).collect();
+        let layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(&format!("{name} pipeline layout")),
+            bind_group_layouts: &bind_group_layouts,
+            immediate_size: 0,
+        });
+        Self {
+            modules,
+            group_layouts,
+            layout,
+        }
     }
 }

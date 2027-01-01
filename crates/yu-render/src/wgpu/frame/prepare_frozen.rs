@@ -8,6 +8,7 @@ use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 
+use crate::wgpu::GpuResources;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::frame::content::crop_texture;
 use crate::wgpu::frame::passes::FramePlan;
@@ -19,7 +20,6 @@ use crate::wgpu::frame::passes::SurfaceWrites;
 use crate::wgpu::frame::passes::push_quad;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::RenderKey;
-use crate::wgpu::resources::GpuResources;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;

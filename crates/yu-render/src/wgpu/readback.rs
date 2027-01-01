@@ -1,15 +1,12 @@
 mod map;
 mod region;
-mod texture;
+
 mod trim;
 
 use std::sync::Arc;
 use std::sync::mpsc;
 use std::time::Duration;
 
-pub use texture::dump_texture;
-pub use texture::read_region_now_cached;
-pub use texture::read_texture;
 pub use trim::trim_bounds;
 pub use trim::trim_bounds_with;
 use yu_diag::Boundary;
@@ -17,7 +14,7 @@ use yu_diag::Diag;
 
 use crate::core::Surface;
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::device::code;
+use crate::wgpu::device::READBACK;
 
 const READBACK_BUFFER_GRAIN: u64 = 256 * 1024;
 
@@ -55,7 +52,7 @@ impl ReadbackCache {
         let alignment = u64::from(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let padded_row = unpadded_row.div_ceil(alignment) * alignment;
         let size = padded_row.checked_mul(u64::from(height)).ok_or_else(|| {
-            Diag::fatal(code::READBACK, Boundary::Platform)
+            Diag::fatal(READBACK, Boundary::Platform)
                 .with_detail(format!("readback buffer {width}x{height} size overflow"))
         })?;
         Ok((padded_row, size))
@@ -104,8 +101,9 @@ impl ReadbackCache {
         prefix: Option<wgpu::CommandBuffer>,
     ) -> Result<Arc<Surface>, Diag> {
         if width == 0 || height == 0 {
-            return Err(Diag::fatal(code::READBACK, Boundary::Platform)
-                .with_detail(format!("readback size is {width}x{height}")));
+            return Err(
+                Diag::fatal(READBACK, Boundary::Platform).with_detail(format!("readback size is {width}x{height}"))
+            );
         }
         if self.receiver.is_some() {
             self.try_collect(ctx)?;
@@ -170,8 +168,9 @@ impl ReadbackCache {
         prefix: Option<wgpu::CommandBuffer>,
     ) -> Result<Arc<Surface>, Diag> {
         if width == 0 || height == 0 {
-            return Err(Diag::fatal(code::READBACK, Boundary::Platform)
-                .with_detail(format!("readback size is {width}x{height}")));
+            return Err(
+                Diag::fatal(READBACK, Boundary::Platform).with_detail(format!("readback size is {width}x{height}"))
+            );
         }
 
         if self.receiver.is_some() {
@@ -185,7 +184,7 @@ impl ReadbackCache {
             .queue
             .submit(prefix.into_iter().chain(std::iter::once(encoder.finish())));
         self.collect_blocking(ctx)?.ok_or_else(|| {
-            Diag::fatal(code::READBACK, Boundary::Platform).with_detail("exact readback missing the buffer layout")
+            Diag::fatal(READBACK, Boundary::Platform).with_detail("exact readback missing the buffer layout")
         })
     }
 
@@ -199,7 +198,7 @@ impl ReadbackCache {
         mut encoder: wgpu::CommandEncoder,
     ) -> Result<Arc<Surface>, Diag> {
         if width == 0 || height == 0 {
-            return Err(Diag::fatal(code::READBACK, Boundary::Platform)
+            return Err(Diag::fatal(READBACK, Boundary::Platform)
                 .with_detail(format!("region readback size is {width}x{height}")));
         }
 
@@ -223,7 +222,7 @@ impl ReadbackCache {
         self.layout = Some((width, height, padded_row));
         self.submission = ctx.queue.submit(Some(encoder.finish()));
         self.collect_blocking(ctx)?.ok_or_else(|| {
-            Diag::fatal(code::READBACK, Boundary::Platform).with_detail("region readback missing the buffer layout")
+            Diag::fatal(READBACK, Boundary::Platform).with_detail("region readback missing the buffer layout")
         })
     }
 
@@ -231,5 +230,39 @@ impl ReadbackCache {
         self.last
             .as_ref()
             .map_or_else(|| Arc::new(Surface::new(width, height, [0, 0, 0, 255])), Arc::clone)
+    }
+}
+
+pub fn read_region_now_cached(
+    ctx: &GpuContext,
+    texture: &wgpu::Texture,
+    origin: (u32, u32),
+    width: u32,
+    height: u32,
+) -> Result<Surface, Diag> {
+    let mut cache = ReadbackCache::new();
+    cache.read_region_now(ctx, texture, origin, width, height)
+}
+
+pub fn read_texture(ctx: &GpuContext, texture: &wgpu::Texture, width: u32, height: u32) -> Result<Surface, Diag> {
+    let mut cache = ReadbackCache::new();
+    let encoder = ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("yu-backend-wgpu read texture"),
+    });
+    cache.read_now(ctx, texture, width, height, encoder)
+}
+
+pub fn dump_texture(ctx: &GpuContext, texture: &wgpu::Texture, width: u32, height: u32) -> Result<Vec<u8>, Diag> {
+    let mut cache = ReadbackCache::new();
+    let encoder = ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("yu-backend-wgpu dump texture"),
+    });
+    let surface = cache.read_now(ctx, texture, width, height, encoder)?;
+    Ok(surface.rgba)
+}
+
+impl Default for ReadbackCache {
+    fn default() -> Self {
+        Self::new()
     }
 }

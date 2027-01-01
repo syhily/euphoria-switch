@@ -1,4 +1,3 @@
-pub mod code;
 mod context;
 
 pub use context::GpuContext;
@@ -96,7 +95,7 @@ fn select_adapter_by_name(
     }
     available.sort();
     Err(
-        Diag::fatal(code::ADAPTER_UNAVAILABLE, Boundary::Platform).with_detail(format!(
+        Diag::fatal(ADAPTER_UNAVAILABLE, Boundary::Platform).with_detail(format!(
             "no adapter whose name contains {wanted:?}; available: {}",
             if available.is_empty() {
                 "(none)".to_string()
@@ -143,3 +142,11 @@ fn backends_name(backends: wgpu::Backends) -> &'static str {
         "custom"
     }
 }
+
+pub const ADAPTER_UNAVAILABLE: &str = "platform.gpu.adapter_unavailable";
+pub const DEVICE: &str = "platform.gpu.device";
+pub const LIMIT: &str = "platform.gpu.limit";
+pub const TARGET: &str = "platform.gpu.target";
+pub const PIPELINE: &str = "platform.gpu.pipeline";
+pub const BIND_GROUP: &str = "platform.gpu.bind_group";
+pub const READBACK: &str = "platform.gpu.readback";

@@ -5,7 +5,7 @@ use yu_diag::Diag;
 
 use crate::core::Surface;
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::device::code;
+use crate::wgpu::device::READBACK;
 use crate::wgpu::readback::READBACK_WAIT_TIMEOUT;
 use crate::wgpu::readback::ReadbackCache;
 use crate::wgpu::readback::map::CopyRegionRect;
@@ -20,7 +20,7 @@ impl ReadbackCache {
         height: u32,
     ) -> Result<Surface, Diag> {
         if width == 0 || height == 0 {
-            return Err(Diag::fatal(code::READBACK, Boundary::Platform)
+            return Err(Diag::fatal(READBACK, Boundary::Platform)
                 .with_detail(format!("region readback size is {width}x{height}")));
         }
         let (padded_row, size) = Self::row_layout(width, height)?;
@@ -59,10 +59,10 @@ impl ReadbackCache {
             receiver
                 .recv()
                 .map_err(|_| {
-                    Diag::fatal(code::READBACK, Boundary::Platform).with_detail("region readback map callback lost")
+                    Diag::fatal(READBACK, Boundary::Platform).with_detail("region readback map callback lost")
                 })?
                 .map_err(|err| {
-                    Diag::fatal(code::READBACK, Boundary::Platform)
+                    Diag::fatal(READBACK, Boundary::Platform)
                         .with_detail(format!("region readback buffer map failed: {err}"))
                 })?;
         }
@@ -70,7 +70,7 @@ impl ReadbackCache {
         {
             let slice = buffer.slice(..);
             let mapped = slice.get_mapped_range().map_err(|error| {
-                Diag::fatal(code::READBACK, yu_diag::Boundary::Platform)
+                Diag::fatal(READBACK, yu_diag::Boundary::Platform)
                     .with_detail(format!("readback buffer map failed: {error}"))
             })?;
             let unpadded_row = u64::from(width) * 4;

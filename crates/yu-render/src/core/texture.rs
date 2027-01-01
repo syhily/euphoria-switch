@@ -1,5 +1,5 @@
 mod budget;
-pub mod code;
+
 mod decode;
 mod frame;
 mod load;
@@ -139,7 +139,7 @@ fn live_asset_keys(frame: &yu_gfx::CompositorFrame) -> FxHashSet<&[u8]> {
 }
 fn movie_frame_error(asset: &[u8], frame: u32, frames: u32) -> Cached {
     Cached {
-        result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
+        result: Err(Diag::recoverable(MOVIE, Boundary::Data)
             .at_data(asset.to_vec(), 0)
             .with_detail(format!(
                 "frame number {frame} out of range ({frames} frames; the gfx side should have clamped)"
@@ -182,3 +182,8 @@ fn movie_cache_key(asset: &[u8], frame: u32) -> Vec<u8> {
     key.extend_from_slice(&frame.to_le_bytes());
     key
 }
+
+pub const MISSING: &str = "asset.missing";
+pub const DECODE: &str = "asset.decode";
+pub const UNSUPPORTED: &str = "asset.unsupported";
+pub const MOVIE: &str = "asset.movie";

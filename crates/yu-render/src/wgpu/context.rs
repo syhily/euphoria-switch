@@ -6,6 +6,7 @@ use yu_gfx::CopyId;
 
 use crate::wgpu::AdapterSummary;
 use crate::wgpu::GpuContext;
+use crate::wgpu::GpuResources;
 use crate::wgpu::ReadbackCache;
 use crate::wgpu::TextureCache;
 use crate::wgpu::TextureStore;
@@ -13,7 +14,6 @@ use crate::wgpu::WgpuRenderer;
 use crate::wgpu::exact_compose;
 use crate::wgpu::frame;
 use crate::wgpu::pipelines::PipelineCache;
-use crate::wgpu::resources;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::text_gpu;
 use crate::wgpu::textures::TargetSet;
@@ -56,7 +56,7 @@ impl WgpuRenderer {
         };
         let renderer = Self {
             textures,
-            gpu: resources::GpuResources {
+            gpu: GpuResources {
                 ctx,
                 pipelines,
                 gpu_textures,

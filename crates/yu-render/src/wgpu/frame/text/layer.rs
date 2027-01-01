@@ -25,7 +25,7 @@ use crate::wgpu::frame::text::AssetBaseCaches;
 use crate::wgpu::frame::text::asset_identity_base;
 use crate::wgpu::frame::text::content_cpu;
 use crate::wgpu::frame::text::layer_gpu::try_gpu_text_layer;
-use crate::wgpu::frame::text::signature::text_signature;
+use crate::wgpu::frame::text::text_signature;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::Contents;
 use crate::wgpu::surfaces::LayerSurfaces;

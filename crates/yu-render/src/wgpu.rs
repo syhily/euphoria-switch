@@ -8,7 +8,6 @@ pub mod pipelines;
 pub mod presenter;
 pub mod readback;
 mod render;
-mod resources;
 mod surface_sink;
 pub mod surfaces;
 pub mod text_gpu;
@@ -40,6 +39,9 @@ pub use crate::core::RenderReport;
 pub use crate::core::SkippedOp;
 pub use crate::core::Surface;
 pub use crate::core::TextureStore;
+use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::surfaces::LayerSurfaces;
+use crate::wgpu::textures::TargetSet;
 
 #[derive(Clone, Debug)]
 pub struct GpuStats {
@@ -55,14 +57,12 @@ pub struct GpuStats {
     pub vertex_bytes: u64,
     pub readback_bytes: u64,
 }
-
 #[derive(Clone, Debug)]
 pub struct WgpuRenderOutput {
     pub surface: Arc<Surface>,
     pub report: RenderReport,
     pub stats: GpuStats,
 }
-
 pub struct StreamingFrameOutput {
     pub surface: Arc<Surface>,
     pub report: RenderReport,
@@ -71,15 +71,13 @@ pub struct StreamingFrameOutput {
     pub screen_width: u32,
     pub screen_height: u32,
 }
-
 struct VertexBufferSlot {
     buffer: wgpu::Buffer,
     capacity: u64,
 }
-
 pub struct WgpuRenderer {
     pub textures: TextureStore,
-    gpu: resources::GpuResources,
+    gpu: GpuResources,
     exact_composer: Option<exact_compose::ExactComposer>,
     vertex_buffer: Option<VertexBufferSlot>,
     readback: ReadbackCache,
@@ -106,4 +104,11 @@ pub struct WgpuRenderer {
     surface_state: Option<Rc<RefCell<yu_gfx::GfxState>>>,
     surface_budget: Option<usize>,
     last_surface: Option<(yu_gfx::SurfaceStats, SurfaceSinkStats)>,
+}
+pub(crate) struct GpuResources {
+    pub(crate) ctx: GpuContext,
+    pub(crate) pipelines: PipelineCache,
+    pub(crate) gpu_textures: TextureCache,
+    pub(crate) targets: TargetSet,
+    pub(crate) surfaces: LayerSurfaces,
 }

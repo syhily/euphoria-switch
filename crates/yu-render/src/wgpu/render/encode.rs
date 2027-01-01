@@ -79,13 +79,13 @@ pub(in crate::wgpu) fn encode_command_pass(
 
     for blit in &pass.blits {
         let source = resolve_tex_in(plan, targets, gpu, blit.source_id).ok_or_else(|| {
-            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform).with_detail(format!(
+            Diag::fatal(device::TARGET, yu_diag::Boundary::Platform).with_detail(format!(
                 "blit({}) source texture {} missing",
                 blit.label, blit.source_id
             ))
         })?;
         let dest = resolve_tex_in(plan, targets, gpu, blit.dest_id).ok_or_else(|| {
-            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
+            Diag::fatal(device::TARGET, yu_diag::Boundary::Platform)
                 .with_detail(format!("blit({}) target texture {} missing", blit.label, blit.dest_id))
         })?;
         encoder.copy_texture_to_texture(
@@ -124,7 +124,7 @@ pub(in crate::wgpu) fn encode_command_pass(
     }
     for paint in &pass.paints {
         let Some(view) = resolve_view_in(plan, targets, gpu, paint.target_id) else {
-            return Err(Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
+            return Err(Diag::fatal(device::TARGET, yu_diag::Boundary::Platform)
                 .with_detail(format!("fill target {} missing", paint.target_id)));
         };
         let pipeline = pipelines
@@ -132,13 +132,12 @@ pub(in crate::wgpu) fn encode_command_pass(
                 alpha_only: paint.alpha_only,
             })
             .ok_or_else(|| {
-                Diag::fatal(device::code::PIPELINE, yu_diag::Boundary::Platform).with_detail("fill pipeline missing")
+                Diag::fatal(device::PIPELINE, yu_diag::Boundary::Platform).with_detail("fill pipeline missing")
             })?;
         let bind = pipelines
             .paint_bind_group(paint.alpha_only, paint.color)
             .ok_or_else(|| {
-                Diag::fatal(device::code::BIND_GROUP, yu_diag::Boundary::Platform)
-                    .with_detail("fill bind group missing")
+                Diag::fatal(device::BIND_GROUP, yu_diag::Boundary::Platform).with_detail("fill bind group missing")
             })?;
         let attachments = [Some(wgpu::RenderPassColorAttachment {
             view,

@@ -86,7 +86,7 @@ fn create_target(ctx: &GpuContext, width: u32, height: u32, what: &'static str) 
     let bytes = (width as usize).saturating_mul(height as usize).saturating_mul(4);
     if width == 0 || height == 0 || bytes > MAX_TARGET_BYTES {
         return Err(
-            Diag::recoverable(crate::wgpu::device::code::TARGET, yu_diag::Boundary::Platform)
+            Diag::recoverable(crate::wgpu::device::TARGET, yu_diag::Boundary::Platform)
                 .with_detail(format!("{what} size {width}x{height} exceeds per-target budget")),
         );
     }

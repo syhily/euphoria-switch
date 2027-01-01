@@ -2,6 +2,7 @@ use rustc_hash::FxHashSet;
 use yu_vfs::DataSource;
 
 use crate::core::texture::Cached;
+use crate::core::texture::MISSING;
 use crate::core::texture::PREFETCH_MAX_PENDING;
 use crate::core::texture::PREFETCH_WORKER_THREADS;
 use crate::core::texture::PrefetchDone;
@@ -10,7 +11,6 @@ use crate::core::texture::PrefetchOutcome;
 use crate::core::texture::PrefetchWorker;
 use crate::core::texture::Prefetched;
 use crate::core::texture::TextureStore;
-use crate::core::texture::code;
 use crate::core::texture::decode_asset;
 use crate::core::texture::source_has_alpha_channel;
 use crate::core::tuning::RenderTuning;
@@ -106,12 +106,7 @@ impl TextureStore {
                 continue;
             }
             if self.cache.get(key.as_slice()).is_some_and(|entry| {
-                entry.cached.result.is_ok()
-                    || entry
-                        .cached
-                        .result
-                        .as_ref()
-                        .is_err_and(|diag| diag.code != code::MISSING)
+                entry.cached.result.is_ok() || entry.cached.result.as_ref().is_err_and(|diag| diag.code != MISSING)
             }) {
                 continue;
             }

@@ -4,8 +4,9 @@ use yu_gfx::ImageFormat;
 use yu_vfs::LookupKey;
 
 use crate::core::texture::Cached;
+use crate::core::texture::MISSING;
 use crate::core::texture::TextureStore;
-use crate::core::texture::code;
+use crate::core::texture::UNSUPPORTED;
 use crate::core::texture::display_bytes;
 use crate::core::texture::unimplemented;
 
@@ -18,7 +19,7 @@ impl TextureStore {
                 Err(diag) => {
                     return Err(Cached {
                         result: Err(unimplemented(
-                            code::MISSING,
+                            MISSING,
                             key.to_vec(),
                             format!(
                                 "candidate path cannot be normalized: {} ({})",
@@ -37,7 +38,7 @@ impl TextureStore {
             {
                 return Err(Cached {
                     result: Err(unimplemented(
-                        code::UNSUPPORTED,
+                        UNSUPPORTED,
                         key.to_vec(),
                         format!(
                             "hit {}: no decoder for engine format code {}",
@@ -51,7 +52,7 @@ impl TextureStore {
         }
         let tried = self.candidates(key).len();
         Err(Cached {
-            result: Err(Diag::recoverable(code::MISSING, Boundary::Data)
+            result: Err(Diag::recoverable(MISSING, Boundary::Data)
                 .at_data(key.to_vec(), 0)
                 .with_detail(format!(
                     "asset {} does not exist; tried {tried} candidates",

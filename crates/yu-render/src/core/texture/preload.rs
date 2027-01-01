@@ -12,9 +12,10 @@ use yu_vfs::DataSource;
 use yu_vfs::LookupKey;
 
 use crate::core::texture::Cached;
+use crate::core::texture::DECODE;
+use crate::core::texture::MISSING;
 use crate::core::texture::Texture;
 use crate::core::texture::TextureStore;
-use crate::core::texture::code;
 use crate::core::texture::decode_asset;
 use crate::core::texture::display_bytes;
 use crate::core::texture::has_extension;
@@ -168,7 +169,7 @@ impl TextureStore {
                 self.insert_cached(
                     std::rc::Rc::from(key),
                     Cached {
-                        result: Err(Diag::recoverable(code::MISSING, Boundary::Data)
+                        result: Err(Diag::recoverable(MISSING, Boundary::Data)
                             .at_data(candidate.to_vec(), 0)
                             .with_detail(format!(
                                 "hit {} but reading failed: {}",
@@ -318,7 +319,7 @@ impl TextureStore {
                 }
             }
             Err(err) => Cached {
-                result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
+                result: Err(Diag::recoverable(DECODE, Boundary::Data)
                     .at_data(candidate.to_vec(), 0)
                     .with_detail(format!("hit {} but decoding failed: {err}", display_bytes(candidate)))),
             },

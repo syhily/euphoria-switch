@@ -1,16 +1,9 @@
-mod bind_groups;
 mod blend;
 mod build;
 mod cache;
-mod composite;
-mod geometry;
 mod group_cache;
-mod layout;
-mod paint;
-mod param_groups;
-mod program;
-mod resample;
-mod transform;
+mod program_groups;
+mod texture_groups;
 
 use std::collections::BTreeMap;
 
@@ -19,13 +12,13 @@ pub use blend::constant_blend_state;
 pub use blend::glyph_over_blend_state;
 pub(crate) use blend::quad_blend_key;
 pub use blend::src_mode;
-pub(crate) use composite::AnchorTransitionBindParams;
-pub(crate) use composite::CompositeBindParams;
-pub(crate) use composite::LayerMergeBindParams;
-pub(crate) use composite::LerpBindParams;
-pub(crate) use geometry::Size4Params;
 pub(crate) use group_cache::BoundedGroupCache;
-pub use resample::ResampleBindGroupRequest;
+pub(crate) use program_groups::AnchorTransitionBindParams;
+pub(crate) use program_groups::CompositeBindParams;
+pub(crate) use program_groups::LayerMergeBindParams;
+pub(crate) use program_groups::LerpBindParams;
+pub use program_groups::ResampleBindGroupRequest;
+pub(crate) use program_groups::Size4Params;
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;
 pub use yu_shader::plan::CONSTANT_SRC_MODE;
@@ -33,7 +26,7 @@ pub use yu_shader::plan::GLYPH_SRC_MODE;
 use yu_shader::plan::Program;
 pub use yu_shader::plan::QUAD_SRC_MODES;
 
-use crate::wgpu::pipelines::program::ProgramResources;
+use crate::wgpu::pipelines::build::ProgramResources;
 
 pub const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 

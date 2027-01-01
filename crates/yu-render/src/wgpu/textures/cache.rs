@@ -7,7 +7,8 @@ use std::rc::Rc;
 use yu_diag::Diag;
 
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::device::code;
+use crate::wgpu::device::LIMIT;
+use crate::wgpu::device::TARGET;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::TARGET_FORMAT;
 use crate::wgpu::surfaces::TexRef;
@@ -189,16 +190,14 @@ impl TextureCache {
             .checked_mul(height as usize)
             .and_then(|pixels| pixels.checked_mul(4))
             .ok_or_else(|| {
-                Diag::fatal(code::LIMIT, yu_diag::Boundary::Platform)
+                Diag::fatal(LIMIT, yu_diag::Boundary::Platform)
                     .with_detail(format!("{label} size {width}x{height} overflows usize"))
             })?;
         if rgba.len() != expected {
-            return Err(
-                Diag::fatal(code::TARGET, yu_diag::Boundary::Platform).with_detail(format!(
-                    "{label} byte count {} disagrees with {width}x{height}x4={expected}",
-                    rgba.len()
-                )),
-            );
+            return Err(Diag::fatal(TARGET, yu_diag::Boundary::Platform).with_detail(format!(
+                "{label} byte count {} disagrees with {width}x{height}x4={expected}",
+                rgba.len()
+            )));
         }
         ctx.check_dimensions(width, height, label)?;
 

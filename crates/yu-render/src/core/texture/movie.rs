@@ -3,10 +3,12 @@ use yu_diag::Diag;
 use yu_vfs::LookupKey;
 
 use crate::core::texture::Cached;
+use crate::core::texture::DECODE;
+use crate::core::texture::MISSING;
+use crate::core::texture::MOVIE;
 use crate::core::texture::MovieSlot;
 use crate::core::texture::Texture;
 use crate::core::texture::TextureStore;
-use crate::core::texture::code;
 use crate::core::texture::display_bytes;
 use crate::core::texture::movie_cache_key;
 use crate::core::texture::movie_frame_error;
@@ -131,7 +133,7 @@ impl TextureStore {
             MovieSlot::Missing => {
                 return Cached {
                     result: Err(unimplemented(
-                        code::MISSING,
+                        MISSING,
                         asset.to_vec(),
                         format!("movie asset does not exist: {}", display_bytes(asset)),
                     )),
@@ -139,7 +141,7 @@ impl TextureStore {
             }
             MovieSlot::Broken { code, detail, .. } => {
                 return Cached {
-                    result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
+                    result: Err(Diag::recoverable(MOVIE, Boundary::Data)
                         .at_data(asset.to_vec(), 0)
                         .with_detail(format!("{code}: {detail}"))),
                 };
@@ -151,7 +153,7 @@ impl TextureStore {
                 }
                 let Some((color, alpha)) = container.frame_planes(frame) else {
                     return Cached {
-                        result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
+                        result: Err(Diag::recoverable(MOVIE, Boundary::Data)
                             .at_data(asset.to_vec(), 0)
                             .with_detail(format!("the segment range of frame {frame} is unreadable"))),
                     };
@@ -165,7 +167,7 @@ impl TextureStore {
                 }
                 let Some((start, color_len, alpha_len)) = index.frame_span(frame) else {
                     return Cached {
-                        result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
+                        result: Err(Diag::recoverable(MOVIE, Boundary::Data)
                             .at_data(asset.to_vec(), 0)
                             .with_detail(format!("the segment range of frame {frame} is unreadable"))),
                     };
@@ -175,7 +177,7 @@ impl TextureStore {
                     Ok(bytes) if bytes.len() == total => bytes,
                     Ok(bytes) => {
                         return Cached {
-                            result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
+                            result: Err(Diag::recoverable(MOVIE, Boundary::Data)
                                 .at_data(asset.to_vec(), start)
                                 .with_detail(format!(
                                     "frame {frame} read was truncated (expected {total} bytes, got {})",
@@ -204,7 +206,7 @@ impl TextureStore {
             Ok(img) => img.to_rgb8(),
             Err(err) => {
                 return Cached {
-                    result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
+                    result: Err(Diag::recoverable(DECODE, Boundary::Data)
                         .at_data(asset.to_vec(), 0)
                         .with_detail(format!("color plane JPEG decode failed (frame {frame}): {err}"))),
                 };
@@ -213,7 +215,7 @@ impl TextureStore {
         let (width, height) = (color.width(), color.height());
         if width == 0 || height == 0 {
             return Cached {
-                result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
+                result: Err(Diag::recoverable(DECODE, Boundary::Data)
                     .at_data(asset.to_vec(), 0)
                     .with_detail(format!("color plane size is 0 (frame {frame})"))),
             };

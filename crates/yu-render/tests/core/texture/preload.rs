@@ -1,9 +1,11 @@
 use yu_gfx::ImageFormat;
 use yu_gfx::TextureRef;
 use yu_gfx::surface::Texture;
+use yu_render::core::texture::DECODE;
+use yu_render::core::texture::MISSING;
 use yu_render::core::texture::SOLID_BLACK_PX;
 use yu_render::core::texture::TextureStore;
-use yu_render::core::texture::code;
+use yu_render::core::texture::UNSUPPORTED;
 use yu_vfs::MemSource;
 
 use crate::texture::fixtures::CountingSource;
@@ -107,11 +109,11 @@ fn cached_assets_keep_their_alpha_flag_when_the_shared_set_is_replaced() {
 fn missing_asset_has_diag_and_issue() {
     let mut store = store(&[], vec![ImageFormat::Png, ImageFormat::Bmp]);
     let err = store.resolve(b"nope").expect_err("must fail");
-    assert_eq!(err.code, code::MISSING);
+    assert_eq!(err.code, MISSING);
     let issues = store.issues();
     assert_eq!(issues.len(), 1);
     assert_eq!(issues[0].key, b"nope");
-    assert_eq!(issues[0].code, code::MISSING);
+    assert_eq!(issues[0].code, MISSING);
 
     assert!(issues[0].detail.contains("tried 3 candidates"));
 }
@@ -136,7 +138,7 @@ fn decode_failure_is_terminal_for_first_hit() {
         vec![ImageFormat::Png, ImageFormat::Bmp],
     );
     let err = store.resolve(b"broken").expect_err("decode must fail");
-    assert_eq!(err.code, code::DECODE);
+    assert_eq!(err.code, DECODE);
     assert_eq!(store.decoded_count(), 0);
 }
 
@@ -161,8 +163,8 @@ fn decode_failure_is_not_read_again_on_a_later_frame() {
 fn psb_is_reported_as_unsupported() {
     let mut store = store(&[(b"cg/x.psb", vec![0u8; 4])], vec![ImageFormat::Psb]);
     let err = store.resolve(b"cg/x").expect_err("psb unsupported");
-    assert_eq!(err.code, code::UNSUPPORTED);
-    assert_eq!(store.issues()[0].code, code::UNSUPPORTED);
+    assert_eq!(err.code, UNSUPPORTED);
+    assert_eq!(store.issues()[0].code, UNSUPPORTED);
 }
 
 #[test]
@@ -179,7 +181,7 @@ fn solid_black_and_other_refs() {
         TextureRef::Offscreen(yu_gfx::LayerId::new(b":/W0/X")),
     ] {
         let err = store.resolve_ref(&texture).expect_err("unsupported");
-        assert_eq!(err.code, code::UNSUPPORTED);
+        assert_eq!(err.code, UNSUPPORTED);
     }
     assert!(
         store.issues().is_empty(),

@@ -111,7 +111,7 @@ impl WgpuRenderer {
         let gpu = &self.gpu.gpu_textures;
         for id in &pass.clear_targets {
             let Some(view) = resolve_view_in(plan, targets, gpu, *id) else {
-                return Err(Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
+                return Err(Diag::fatal(device::TARGET, yu_diag::Boundary::Platform)
                     .with_detail(format!("clear target {id} missing")));
             };
             let attachments = [Some(wgpu::RenderPassColorAttachment {
@@ -134,7 +134,7 @@ impl WgpuRenderer {
         }
         for (id, color) in &pass.clear_colors {
             let Some(view) = resolve_view_in(plan, targets, gpu, *id) else {
-                return Err(Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
+                return Err(Diag::fatal(device::TARGET, yu_diag::Boundary::Platform)
                     .with_detail(format!("solid clear target {id} missing")));
             };
             let attachments = [Some(wgpu::RenderPassColorAttachment {
@@ -170,7 +170,7 @@ impl WgpuRenderer {
     ) -> Result<&'a wgpu::TextureView, Diag> {
         match pass.target.as_ref() {
             Some(PlannedTarget::Screen) => self.gpu.targets.screen().map(|target| &target.view).ok_or_else(|| {
-                Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform).with_detail("missing the screen target")
+                Diag::fatal(device::TARGET, yu_diag::Boundary::Platform).with_detail("missing the screen target")
             }),
             Some(PlannedTarget::Offscreen(id)) => {
                 self.gpu
@@ -178,18 +178,17 @@ impl WgpuRenderer {
                     .offscreen(id)
                     .map(|target| &target.view)
                     .ok_or_else(|| {
-                        Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
+                        Diag::fatal(device::TARGET, yu_diag::Boundary::Platform)
                             .with_detail(format!("missing offscreen target {}", id.display()))
                     })
             }
             Some(PlannedTarget::Surface(id)) => resolve_view_in(plan, &self.gpu.targets, &self.gpu.gpu_textures, *id)
                 .ok_or_else(|| {
-                    Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
+                    Diag::fatal(device::TARGET, yu_diag::Boundary::Platform)
                         .with_detail(format!("missing layer surface {id}"))
                 }),
             Some(PlannedTarget::Commands) | None => {
-                Err(Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
-                    .with_detail("pass has no draw target"))
+                Err(Diag::fatal(device::TARGET, yu_diag::Boundary::Platform).with_detail("pass has no draw target"))
             }
         }
     }
@@ -281,7 +280,7 @@ pub(in crate::wgpu) fn encode_quad_draw_run(
             },
         };
         let pipeline = pipelines.render(key).ok_or_else(|| {
-            Diag::fatal(device::code::PIPELINE, yu_diag::Boundary::Platform).with_detail(format!(
+            Diag::fatal(device::PIPELINE, yu_diag::Boundary::Platform).with_detail(format!(
                 "missing the {} pipeline for blend {}",
                 key.label(),
                 draw.blend.name()
@@ -303,7 +302,7 @@ pub(in crate::wgpu) fn encode_quad_draw_run(
             current_constant = Some(draw.alpha);
         }
         let bind = pipelines.bind_group(draw.texture_id, draw.filter).ok_or_else(|| {
-            Diag::fatal(device::code::BIND_GROUP, yu_diag::Boundary::Platform).with_detail(format!(
+            Diag::fatal(device::BIND_GROUP, yu_diag::Boundary::Platform).with_detail(format!(
                 "missing the bind group for texture {} / {:?}",
                 draw.texture_id, draw.filter
             ))
@@ -317,7 +316,7 @@ pub(in crate::wgpu) fn encode_quad_draw_run(
             && current_tint != Some(*tint)
         {
             let tint_bind = pipelines.tint_bind_group(*tint).ok_or_else(|| {
-                Diag::fatal(device::code::BIND_GROUP, yu_diag::Boundary::Platform)
+                Diag::fatal(device::BIND_GROUP, yu_diag::Boundary::Platform)
                     .with_detail(format!("missing the glyph tint bind group for {tint:?}"))
             })?;
             render_pass.set_bind_group(1, tint_bind, &[]);

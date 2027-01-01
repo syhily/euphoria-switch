@@ -8,8 +8,8 @@ use crate::core::exact::ExactCarry;
 use crate::core::exact::ExactGpuParams;
 use crate::core::exact::ExactKernel;
 use crate::wgpu::device::GpuContext;
+use crate::wgpu::device::PIPELINE;
 use crate::wgpu::device::ProgramModules;
-use crate::wgpu::device::code;
 
 pub(super) struct Kernels {
     pipelines: [wgpu::ComputePipeline; ExactKernel::ALL.len()],
@@ -25,7 +25,7 @@ impl Kernels {
         }
         let pipelines = pipelines
             .try_into()
-            .map_err(|_| Diag::recoverable(code::PIPELINE, Boundary::Platform))?;
+            .map_err(|_| Diag::recoverable(PIPELINE, Boundary::Platform))?;
         Ok(Self { pipelines, carry })
     }
 

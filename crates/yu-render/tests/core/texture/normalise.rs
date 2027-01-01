@@ -1,7 +1,8 @@
 use yu_gfx::ImageFormat;
+use yu_render::core::texture::MISSING;
+use yu_render::core::texture::MOVIE;
 use yu_render::core::texture::MovieSlot;
 use yu_render::core::texture::PrefetchStats;
-use yu_render::core::texture::code;
 use yu_test_support::evidence::get;
 use yu_test_support::evidence::ints;
 use yu_test_support::evidence::rows;
@@ -142,14 +143,14 @@ fn movie_frame_composes_color_with_alpha_plane() {
     assert!(store.cached(frame0_key));
 
     let err = store.resolve_movie(b"pac/sample2", 3).expect_err("frame out of range");
-    assert_eq!(err.code, code::MOVIE);
+    assert_eq!(err.code, MOVIE);
 }
 
 #[test]
 fn movie_missing_asset_reports_missing() {
     let mut store = store(&[], vec![ImageFormat::Png]);
     let err = store.resolve_movie(b"pac/none", 0).expect_err("missing movie");
-    assert_eq!(err.code, code::MISSING);
+    assert_eq!(err.code, MISSING);
     let issues = store.issues();
     assert_eq!(issues.len(), 1);
     assert_eq!(issues[0].key, b"pac/none".to_vec());
