@@ -21,9 +21,13 @@ impl TextureStore {
         self.prefetch_bytes + self.prefetch_in_flight_bytes()
     }
 
+    #[must_use]
+    pub fn prefetch_budget_bytes(&self) -> usize {
+        self.prefetch_budget_bytes
+    }
+
     pub(super) fn prefetch_in_flight_bytes(&self) -> usize {
-        let pending = self.prefetch.as_ref().map_or(0, |worker| worker.pending.len());
-        pending.saturating_mul(self.prefetch_in_flight_reserve)
+        self.prefetch.as_ref().map_or(0, |worker| worker.pending.values().sum())
     }
 
     pub fn set_budget_bytes(&mut self, bytes: usize) {
@@ -63,6 +67,7 @@ impl TextureStore {
             bytes,
             used: self.clock,
             inserted: self.clock,
+            touched_frame: self.residency.frame,
             alpha_channel: self.resident_assets.has_alpha_channel(&key),
             issue: None,
         };
@@ -117,6 +122,8 @@ impl TextureStore {
             .filter(|(key, entry)| {
                 entry.bytes > 0
                     && !(skip_fresh && self.fresh.contains(&key[..]))
+                    && !self.residency.frame_touches.contains(&key[..])
+                    && entry.touched_frame.saturating_add(self.residency.warm_frames) < self.residency.frame
                     && !live.contains(&key[..])
                     && entry.cached.result.as_ref().is_ok_and(|texture| texture.is_evictable())
             })
@@ -129,6 +136,8 @@ impl TextureStore {
             }
             self.fresh.remove(&key);
             if let Some(entry) = self.cache.remove(&key) {
+                self.residency.evictions += 1;
+                self.residency.note_eviction(&key);
                 if let Ok(pixels) = &entry.cached.result {
                     self.resident_assets.release_pixels(&key, pixels);
                 }

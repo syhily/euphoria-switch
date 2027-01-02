@@ -180,11 +180,16 @@ fn prefetch_decodes_off_thread_and_promotes_without_second_decode() {
     let PrefetchStats {
         hits,
         dropped,
+        yielded,
         errors,
         bytes,
         pending,
+        in_flight_bytes,
     } = store.prefetch_stats();
-    assert_eq!((hits, dropped, errors, pending), (0, 0, 0, 0));
+    assert_eq!(
+        (hits, dropped, yielded, errors, pending, in_flight_bytes),
+        (0, 0, 0, 0, 0, 0)
+    );
     assert!(bytes > 0, "background results must enter the prefetch pool");
     assert!(
         !store.cached(b"img/foo"),

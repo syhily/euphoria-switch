@@ -7,6 +7,16 @@ use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;
 use yu_engine::project::Project;
 
+// target/macos-soak-evidence/l0-sweep/asset-{384,128,64,32}: nothing evicts above 32 MiB, and 32 MiB
+// remigrates 0.09 keys/s in config (columns asset_evictions, asset_remigrations) with unchanged tick p95
+// medians; the live set peaks at 69.3 MiB in title against the former 384 MiB.
+pub const HOST_ASSET_CACHE_MB: usize = 32;
+
+// target/macos-soak-evidence/l0-measure-3: the pool peaks at 30.5 MiB while the constant prewarm set is
+// promoted (0.5 MiB/s, columns cpu_texture_prefetch, prefetch_hits) and nothing is promoted afterwards,
+// because the static scan cannot see runtime `CG[FILE]` values; the old 192 MiB held 191 MiB unused.
+pub const HOST_PREFETCH_MB: usize = 32;
+
 #[derive(Clone, Default)]
 pub struct EngineFactoryConfig {
     pub font_bytes: Vec<Arc<Vec<u8>>>,
@@ -88,7 +98,7 @@ impl EmbeddedEngineSpec {
         let font = yu_engine::engine::preferred_host_font_choice(&self.fonts);
         let tuning = yu_render::core::RenderTuning {
             prefetch: true,
-            prefetch_mb: 192,
+            prefetch_mb: HOST_PREFETCH_MB,
             asset_cache_mb: self.asset_cache_mb,
             pipeline_prewarm: true,
             font_fallback: self.font_fallback,
@@ -157,8 +167,8 @@ fn build_engine(
     };
     let tuning = yu_render::core::RenderTuning {
         prefetch: true,
-        prefetch_mb: config.prefetch_mb.unwrap_or(192),
-        asset_cache_mb: config.asset_cache_mb.unwrap_or(384),
+        prefetch_mb: config.prefetch_mb.unwrap_or(HOST_PREFETCH_MB),
+        asset_cache_mb: config.asset_cache_mb.unwrap_or(HOST_ASSET_CACHE_MB),
         font_fallback: config.font_fallback,
         ..yu_render::core::RenderTuning::default()
     };

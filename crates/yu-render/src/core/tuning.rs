@@ -20,9 +20,11 @@ impl Default for RenderTuning {
     fn default() -> Self {
         Self {
             prefetch: false,
-            prefetch_mb: 128,
+            // yu_host::create::HOST_PREFETCH_MB / HOST_ASSET_CACHE_MB carry the soak evidence; hosts set
+            // both explicitly, these are the crate defaults for tooling.
+            prefetch_mb: 32,
             prefetch_window: 2048,
-            asset_cache_mb: 512,
+            asset_cache_mb: 32,
             exact_compute: true,
             exact_carry_relaxed: false,
             raster_simple_layers: false,

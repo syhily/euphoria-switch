@@ -175,6 +175,22 @@ pub struct SurfaceStats {
     pub gpu_snapshot_bytes: usize,
 
     pub gpu_snapshot_versions: usize,
+
+    pub cpu_hot_bytes: usize,
+
+    pub cpu_hot_storages: usize,
+
+    pub cpu_rebuildable_bytes: usize,
+
+    pub cpu_pinned_bytes: usize,
+
+    pub cpu_pixel_evictions: u64,
+
+    pub cpu_pixel_reloads: u64,
+
+    pub cpu_pixel_reload_gaps: crate::surface::composite::ReloadGaps,
+
+    pub composite_execute_ns: u64,
 }
 
 #[derive(Default)]
@@ -287,7 +303,7 @@ impl SurfaceStore {
                 continue;
             }
             stats.resident_layers += 1;
-            version.visit_cpu_leaves(&mut |leaf, bytes| {
+            version.visit_cpu_leaves(&mut |leaf, bytes, _, _| {
                 storages.insert(leaf, bytes);
             });
             if version.snapshot.is_some() {

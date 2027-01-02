@@ -58,6 +58,18 @@ impl Engine {
         (store.resident_bytes(), store.budget_bytes())
     }
 
+    pub fn auxiliary_residency(&self) -> yu_render::core::texture::AssetResidency {
+        self.auxiliary_store.borrow().asset_residency()
+    }
+
+    pub fn sound_pcm_stats(&self) -> yu_sound::PcmStats {
+        self.audio
+            .sound
+            .as_ref()
+            .and_then(|shared| yu_sound::SoundState::try_lock(shared))
+            .map_or_else(yu_sound::PcmStats::default, |sound| sound.pcm_stats())
+    }
+
     pub fn gfx_state(&self) -> Option<std::cell::Ref<'_, yu_gfx::GfxState>> {
         self.state.as_ref().map(|state| state.borrow())
     }

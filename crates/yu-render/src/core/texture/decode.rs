@@ -13,6 +13,34 @@ pub fn decode_asset(bytes: &[u8], tuning: RenderTuning) -> Result<Texture, Strin
     })
 }
 
+pub fn decode_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    if let Some(size) = yu_format::image::ycg::dimensions(bytes) {
+        return Some(size);
+    }
+    if let Some(size) = yu_format::image::ydg::dimensions(bytes) {
+        return Some(size);
+    }
+    if bytes.len() >= 14 && bytes.starts_with(b"qoif") {
+        let width = u32::from_be_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+        let height = u32::from_be_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
+        return (width > 0 && height > 0).then_some((width, height));
+    }
+    if bytes.len() >= 54 && &bytes[0..2] == b"BM" {
+        let width = i32::from_le_bytes([bytes[18], bytes[19], bytes[20], bytes[21]]);
+        let height = i32::from_le_bytes([bytes[22], bytes[23], bytes[24], bytes[25]]);
+        return (width > 0 && height != 0).then_some((width as u32, height.unsigned_abs()));
+    }
+    if is_png(bytes) && bytes.len() >= 24 && &bytes[12..16] == b"IHDR" {
+        let width = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
+        let height = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
+        return (width > 0 && height > 0).then_some((width, height));
+    }
+    let reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?;
+    reader.into_dimensions().ok()
+}
+
 pub(super) fn decode_asset_unnormalized(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> {
     if yu_format::image::ycg::is_ycg(bytes) {
         let image = yu_format::image::ycg::decode(bytes).map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;

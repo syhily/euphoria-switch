@@ -1,6 +1,7 @@
 mod audit;
 mod budgets;
 mod memory;
+mod residency;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -9,6 +10,7 @@ pub use budgets::GpuBudgets;
 pub use memory::CacheCounts;
 pub use memory::CpuMemory;
 pub use memory::GpuMemory;
+pub use residency::ResidencyStats;
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
@@ -226,6 +228,8 @@ impl WgpuRenderer {
 }
 
 impl GpuBudgets {
+    // Each row's evidence (host peaks in l0-final-host, peaks under this table in l0-final-horizon, both
+    // under target/macos-soak-evidence) is recorded in docs/GPU.md "GPU budgets".
     pub const HORIZON: GpuBudgets = GpuBudgets {
         targets: 64 * 1024 * 1024,
 
@@ -233,7 +237,7 @@ impl GpuBudgets {
 
         sink_surfaces: 96 * 1024 * 1024,
 
-        texture_store: 64 * 1024 * 1024,
+        texture_store: 32 * 1024 * 1024,
 
         sink_inputs: 32 * 1024 * 1024,
 
@@ -241,6 +245,6 @@ impl GpuBudgets {
 
         glyph_atlas: 32 * 1024 * 1024,
 
-        idle_textures: 8 * 1024 * 1024,
+        idle_textures: 0,
     };
 }

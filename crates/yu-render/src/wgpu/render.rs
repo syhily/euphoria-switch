@@ -8,6 +8,7 @@ pub use access::CacheCounts;
 pub use access::CpuMemory;
 pub use access::GpuBudgets;
 pub use access::GpuMemory;
+pub use access::ResidencyStats;
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 

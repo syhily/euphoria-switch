@@ -3,6 +3,9 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::metrics::Sample;
+use crate::residency::cpu_pixels_slope_verdict;
+use crate::residency::hot_set_md;
+use crate::residency::l0_verdict;
 use crate::scenarios::RecyclePoint;
 use crate::scenarios::ScenarioStats;
 use crate::stats;
@@ -229,6 +232,10 @@ fn whole_run_cut(rows: &[Sample], warmup: Duration) -> f64 {
     (warmup_end + warmup.as_secs_f64())
         .min(first + (last - first) * 0.4)
         .max(first + (last - first) * STEADY_FRACTION)
+}
+
+pub(crate) fn slope_since_public(rows: &[Sample], cut: f64, value: impl Fn(&Sample) -> f64) -> Option<f64> {
+    slope_since(rows, cut, value)
 }
 
 fn slope_since(rows: &[Sample], cut: f64, value: impl Fn(&Sample) -> f64) -> Option<f64> {
@@ -624,13 +631,8 @@ pub(crate) fn verdicts(
         |row| row.sink_resident as u64,
         sink_budget,
     ));
-    let pixel_budget = rows.first().map_or(0, |row| row.gfx_cpu_pixel_budget) as u64;
-    verdicts.push(ceiling_verdict(
-        rows,
-        "frozen cpu pixels within the pixel budget",
-        |row| row.cpu_pixels_bytes as u64,
-        pixel_budget,
-    ));
+    verdicts.push(l0_verdict(rows));
+    verdicts.push(cpu_pixels_slope_verdict(rows, cut, thresholds.footprint_mib_per_min));
     verdicts.push(growth_verdict(
         rows,
         "live hal textures beyond the renderer ledger",
@@ -670,15 +672,23 @@ pub(crate) fn verdicts(
     verdicts
 }
 
+pub(crate) struct ReportContext<'a> {
+    pub(crate) thresholds: &'a Thresholds,
+
+    pub(crate) failures: &'a [String],
+
+    pub(crate) scenarios: &'a [ScenarioStats],
+}
+
 pub(crate) fn write_report(
     out_dir: &Path,
     info: &RunInfo,
-    thresholds: &Thresholds,
+    context: &ReportContext,
     rows: &[Sample],
     table: &[ScenarioRow],
     verdicts: &[Verdict],
-    failures: &[String],
 ) -> Result<bool, String> {
+    let (thresholds, failures, scenarios) = (context.thresholds, context.failures, context.scenarios);
     let (first, last) = (rows.first(), rows.last());
     let peak = |value: fn(&Sample) -> u64| rows.iter().map(value).max().unwrap_or(0);
     let mut md = String::from("# macOS Soak Report\n\n");
@@ -901,6 +911,8 @@ pub(crate) fn write_report(
         ));
     }
     md.push('\n');
+
+    md.push_str(&hot_set_md(rows, scenarios));
 
     md.push_str("## Counters (whole run)\n\n");
     md.push_str("| counter | delta |\n|---|---:|\n");

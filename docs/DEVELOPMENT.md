@@ -60,9 +60,13 @@ Sample-, AOT-, and backend-gated tests:
   second-half latency growth, any validation, readback or script error, a bind group pinning a retired texture,
   sink resident textures over the surface budget or live HAL textures beyond the `texture_census()` registries;
   the GPU and live-malloc slopes are judged beyond the budgeted GPU caches and the attributed CPU caches.
-  `--baseline <dir>` compares a run with a previous output directory per scenario (`compare.md`).
-  `SOAK_TIER=smoke|soak|overnight` selects the tier (~10 min, ~2 h, ~8 h);
-  see [macos/README.md](../macos/README.md).
+  `--baseline <dir>` compares a run with a previous output directory per scenario (`compare.md`). The
+  residency columns (`l0_resident_bytes`, `asset_frame_touch_bytes`, `aux_sync_loads`, `prefetch_hits`, the
+  `*_remig_gap_*` histograms, pool hit rates) feed the "Hot sets" and "Residency counters" tables that every
+  cache default in [GPU.md](GPU.md#residency-tiers) cites, and the L0 verdict fails when the pixels read in a
+  tick exceed the derived pixel budget; `--asset-cache-mb`, `--prefetch-mb`, `--cpu-pixel-budget-mb` and
+  `--cpu-pixel-warm-ticks` override the defaults for sweeps. `SOAK_TIER=smoke|soak|overnight` selects the tier
+  (~10 min, ~2 h, ~8 h); see [macos/README.md](../macos/README.md).
 - AOT tests in `yu-vm` (and some `yu-model`) compile only when `YU_AOT_RS` points to a `yu-aot` `.rs` output
   with a sibling `.yuir`, enabling `cfg(yu_aot)` in `crates/yu-vm/build.rs` and `crates/yu-model/build.rs`:
 

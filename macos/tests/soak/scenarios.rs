@@ -51,6 +51,42 @@ pub(crate) fn expected_screens(scenario: &str) -> &'static [(&'static str, &'sta
     }
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct BudgetOverrides {
+    pub(crate) asset_cache_mb: Option<usize>,
+
+    pub(crate) prefetch_mb: Option<usize>,
+
+    pub(crate) cpu_pixel_budget_mb: Option<usize>,
+
+    pub(crate) cpu_pixel_warm_ticks: Option<u64>,
+}
+
+impl BudgetOverrides {
+    pub(crate) fn apply(&self, engine: &mut Engine) {
+        if let Some(mib) = self.cpu_pixel_budget_mb
+            && let Some(mut state) = engine.gfx_state_mut()
+        {
+            state.surfaces.set_cpu_pixel_budget(mib * 1024 * 1024);
+        }
+        if let Some(ticks) = self.cpu_pixel_warm_ticks
+            && let Some(mut state) = engine.gfx_state_mut()
+        {
+            state.surfaces.set_cpu_pixel_warm_ticks(ticks);
+        }
+        if let Some(mib) = self.asset_cache_mb
+            && let Some(renderer) = engine.wgpu_renderer_mut()
+        {
+            renderer.textures_mut().set_budget_bytes(mib * 1024 * 1024);
+        }
+        if let Some(mib) = self.prefetch_mb
+            && let Some(renderer) = engine.wgpu_renderer_mut()
+        {
+            renderer.set_prefetch_budget_bytes(mib * 1024 * 1024);
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Options {
     pub(crate) present: bool,
@@ -62,6 +98,8 @@ pub(crate) struct Options {
     pub(crate) stall_timeout: Duration,
 
     pub(crate) only: Vec<String>,
+
+    pub(crate) budgets: BudgetOverrides,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -653,6 +691,7 @@ impl Soak {
         self.engine
             .restart()
             .map_err(|error| format!("engine restart failed: {error}"))?;
+        self.options.budgets.apply(&mut self.engine);
         self.presenter.reset_bindings();
         self.line_hash = None;
         self.pending_hash = None;

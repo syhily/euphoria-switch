@@ -38,6 +38,9 @@ impl TextureStore {
     pub(super) fn begin_frame_inner(&mut self, live: Option<&FxHashSet<&[u8]>>) {
         self.issues.clear();
         self.frame_load_attempts.clear();
+        self.residency.frame_touches.clear();
+        self.residency.frame_touch_bytes = 0;
+        self.residency.frame = self.residency.frame.wrapping_add(1);
 
         self.drain_prefetch();
         self.harvest_preloads();
@@ -52,8 +55,10 @@ impl TextureStore {
     }
 
     pub fn resolve(&mut self, key: &[u8]) -> Result<&Texture, Diag> {
+        self.touch(key);
+        let frame = self.residency.frame;
         self.ensure(key);
-        let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
+        let entry = Self::touched_entry(&mut self.cache, &mut self.clock, frame, key);
         if let Ok(tex) = &entry.cached.result {
             return Ok(tex.get());
         }
@@ -83,8 +88,10 @@ impl TextureStore {
 
     #[track_caller]
     pub fn resolve_shared(&mut self, key: &[u8], kind: HoldKind) -> Result<yu_gfx::Pixels, Diag> {
+        self.touch(key);
+        let frame = self.residency.frame;
         self.ensure(key);
-        let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
+        let entry = Self::touched_entry(&mut self.cache, &mut self.clock, frame, key);
         if let Ok(tex) = &entry.cached.result {
             return Ok(tex.share_as(kind));
         }
@@ -93,9 +100,19 @@ impl TextureStore {
         Err(diag)
     }
 
+    fn touch(&mut self, key: &[u8]) {
+        if !self.residency.frame_touches.contains(key) {
+            self.residency.frame_touches.insert(std::rc::Rc::from(key));
+            if let Some(entry) = self.cache.get(key) {
+                self.residency.frame_touch_bytes = self.residency.frame_touch_bytes.saturating_add(entry.bytes);
+            }
+        }
+    }
+
     pub(super) fn ensure(&mut self, key: &[u8]) {
         let retry = self.retryable_failure(key);
         if self.cache.contains_key(key) && !retry {
+            self.residency.resolve_hits += 1;
             return;
         }
         self.drain_prefetch();
@@ -120,6 +137,7 @@ impl TextureStore {
         let Some(pixels) = self.resident_assets.shared(key) else {
             return false;
         };
+        self.residency.adoptions += 1;
         self.insert_cached(
             std::rc::Rc::from(key),
             Cached {
@@ -132,12 +150,14 @@ impl TextureStore {
     pub(super) fn touched_entry<'a>(
         cache: &'a mut FxHashMap<CacheKey, Entry>,
         clock: &mut u64,
+        frame: u64,
         key: &[u8],
     ) -> &'a mut Entry {
         *clock = clock.wrapping_add(1);
         let used = *clock;
         let entry = cache.get_mut(key).expect("cache entry inserted above");
         entry.used = used;
+        entry.touched_frame = frame;
         entry
     }
 

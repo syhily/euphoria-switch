@@ -50,6 +50,7 @@ struct BlockCache {
     budget: usize,
     clock: u64,
     decompressions: u64,
+    hits: u64,
 }
 
 pub struct GlyphSheet {
@@ -198,9 +199,12 @@ impl GlyphSheet {
         let mut cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
         cache.clock += 1;
         let clock = cache.clock;
-        if let Some(hit) = cache.entries.get_mut(&index) {
+        if let Some(data) = cache.entries.get_mut(&index).map(|hit| {
             hit.last_use = clock;
-            return Some(Arc::clone(&hit.data));
+            Arc::clone(&hit.data)
+        }) {
+            cache.hits += 1;
+            return Some(data);
         }
         let mut raw = Vec::with_capacity(entry.raw_len as usize);
         flate2::read::ZlibDecoder::new(compressed).read_to_end(&mut raw).ok()?;
@@ -256,6 +260,12 @@ impl GlyphSheet {
     #[must_use]
     pub fn block_decompressions(&self) -> u64 {
         self.cache.lock().unwrap_or_else(PoisonError::into_inner).decompressions
+    }
+
+    #[must_use]
+    pub fn block_cache_stats(&self) -> (u64, u64, usize) {
+        let cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
+        (cache.hits, cache.decompressions, cache.entries.len())
     }
 
     #[must_use]

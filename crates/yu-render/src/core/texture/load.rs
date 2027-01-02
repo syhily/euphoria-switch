@@ -108,9 +108,12 @@ impl TextureStore {
             Ok(value) => value,
             Err(cached) => return cached,
         };
+        let started = std::time::Instant::now();
         let decoded = decode_asset(&bytes, self.tuning);
         match decoded {
             Ok(texture) => {
+                self.residency
+                    .note_decode(key, texture.width, texture.height, started.elapsed());
                 self.decoded += 1;
                 self.set_alpha_channel(key, source_has_alpha_channel(&bytes));
                 Cached {

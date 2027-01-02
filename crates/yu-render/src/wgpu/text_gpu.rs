@@ -116,6 +116,10 @@ impl TextGpuRenderer {
         self.atlas.mask_pages()
     }
 
+    pub(crate) fn atlas_stats(&self) -> (u64, u64, usize) {
+        self.atlas.stats()
+    }
+
     pub(crate) fn live_bytes(&self) -> usize {
         self.atlas.page_bytes() + self.cache.values().map(|entry| entry.bytes).sum::<usize>()
     }

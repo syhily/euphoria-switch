@@ -31,6 +31,9 @@ pub struct SoundState {
     pub(super) prewarm_hits: u64,
     pub(super) pcm_cache: BTreeMap<Vec<u8>, std::sync::Arc<Pcm>>,
     pub(super) pcm_cache_bytes: usize,
+    pub(super) pcm_cache_cap: usize,
+    pub(super) pcm_cache_hits: u64,
+    pub(super) pcm_decodes: u64,
     pub(super) resolve_cache: BTreeMap<Vec<u8>, Option<Vec<u8>>>,
     pub(super) resolve_cache_hits: u64,
     pub(super) clock_ms: i64,
@@ -74,6 +77,9 @@ impl SoundState {
             prewarm_hits: 0,
             pcm_cache: BTreeMap::new(),
             pcm_cache_bytes: 0,
+            pcm_cache_cap: PCM_CACHE_CAP,
+            pcm_cache_hits: 0,
+            pcm_decodes: 0,
             resolve_cache: BTreeMap::new(),
             resolve_cache_hits: 0,
             clock_ms: 0,
@@ -95,6 +101,28 @@ impl SoundState {
                 .values()
                 .map(|entry| entry.as_ref().map_or(0, Vec::len))
                 .sum::<usize>()
+    }
+
+    pub fn pcm_stats(&self) -> PcmStats {
+        PcmStats {
+            bytes: self.pcm_cache_bytes,
+            entries: self.pcm_cache.len(),
+            hits: self.pcm_cache_hits,
+            decodes: self.pcm_decodes,
+            cap: self.pcm_cache_cap,
+        }
+    }
+
+    pub fn set_pcm_cache_cap(&mut self, bytes: usize) {
+        self.pcm_cache_cap = bytes;
+        while self.pcm_cache_bytes > bytes {
+            let Some((_, old)) = self.pcm_cache.pop_first() else {
+                break;
+            };
+            self.pcm_cache_bytes = self
+                .pcm_cache_bytes
+                .saturating_sub(old.samples.len() * std::mem::size_of::<i16>());
+        }
     }
 
     pub fn set_probe_opus(&mut self, on: bool) {
@@ -183,7 +211,23 @@ pub const QUERY_FIELDS_IN_ORDER: [QueryField; 22] = [
 ];
 
 const DIAG_CAP: usize = 4096;
-const PCM_CACHE_CAP: usize = 96 * 1024 * 1024;
+// target/macos-soak-evidence/l0-measure-3: zero whole-file PCM loads over the smoke tier (columns
+// pcm_hits, pcm_decodes; every voice, SE and BGM is an Ogg stream), so nothing is resident here and the
+// former 96 MiB cap bounded an empty cache.
+const PCM_CACHE_CAP: usize = 0;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PcmStats {
+    pub bytes: usize,
+
+    pub entries: usize,
+
+    pub hits: u64,
+
+    pub decodes: u64,
+
+    pub cap: usize,
+}
 const RESOLVE_CACHE_CAP: usize = 4096;
 const PREWARMED_STREAM_CAP: usize = 8;
 

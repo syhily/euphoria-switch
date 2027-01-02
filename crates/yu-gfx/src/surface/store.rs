@@ -222,8 +222,12 @@ impl SurfaceStore {
         }
     }
 
-    pub fn evict_pixels(&mut self, reload: &crate::state::AssetLoader, budget: usize) -> usize {
-        let loader = reload;
+    pub fn evict_pixels(
+        &mut self,
+        reload: &crate::state::AssetLoader,
+        store_held: &std::collections::BTreeSet<usize>,
+        cap: usize,
+    ) -> usize {
         let mut order: Vec<(LayerId, u64)> = self
             .slots
             .iter()
@@ -233,7 +237,7 @@ impl SurfaceStore {
         order.sort_by_key(|(_, stamp)| *stamp);
         let mut evicted = 0usize;
         for (layer, _) in order {
-            if self.cpu_pixels_bytes() <= budget || evicted >= crate::state::PIXEL_EVICTIONS_PER_TICK {
+            if evicted >= cap {
                 break;
             }
             let Some(slot) = self.slots.get_mut(&layer) else {
@@ -242,7 +246,7 @@ impl SurfaceStore {
             let Some(version) = &slot.current else {
                 continue;
             };
-            if let Some(next) = version.evicted(loader) {
+            if let Some(next) = version.evicted(reload, store_held) {
                 slot.current = Some(next);
                 evicted += 1;
             }
@@ -256,7 +260,7 @@ impl SurfaceStore {
             let Some(version) = &slot.current else {
                 continue;
             };
-            version.visit_cpu_leaves(&mut |leaf, bytes| {
+            version.visit_cpu_leaves(&mut |leaf, bytes, _, _| {
                 leaves.insert(leaf, bytes);
             });
         }

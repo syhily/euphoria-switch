@@ -5,7 +5,7 @@ use crate::vm::Vm;
 pub(crate) struct PrefetchScanState<'a> {
     pub depth: u32,
     pub budget: &'a mut usize,
-    pub seen_scripts: &'a mut std::collections::BTreeSet<u32>,
+    pub seen_scripts: &'a mut std::collections::BTreeSet<(u32, u32)>,
     pub seen_labels: &'a mut std::collections::BTreeSet<(u16, u32)>,
     pub seen_keys: &'a mut std::collections::BTreeSet<Vec<u8>>,
     pub seen_texts: &'a mut std::collections::BTreeSet<Vec<u8>>,
@@ -42,6 +42,7 @@ impl Vm {
             let mut budget = 4096usize;
             self.scan_prefetch(
                 node.script_id,
+                node.pc,
                 window,
                 PrefetchScanState {
                     depth: 0,
@@ -57,7 +58,7 @@ impl Vm {
         out
     }
 
-    pub(crate) fn scan_prefetch(&self, script_id: u32, window: usize, params: PrefetchScanState<'_>) {
+    pub(crate) fn scan_prefetch(&self, script_id: u32, start: u32, window: usize, params: PrefetchScanState<'_>) {
         let PrefetchScanState {
             depth,
             budget,
@@ -73,11 +74,12 @@ impl Vm {
         let Some(script) = self.tables.script(script_id) else {
             return;
         };
-        if !seen_scripts.insert(script_id) {
+        if !seen_scripts.insert((script_id, start)) {
             return;
         }
-        let end = window.min(script.group_count());
-        for pc in 0..end {
+        let start = start as usize;
+        let end = start.saturating_add(window).min(script.group_count());
+        for pc in start..end {
             if *budget == 0 {
                 break;
             }
@@ -147,6 +149,7 @@ impl Vm {
                         if seen_labels.insert(target) {
                             self.scan_prefetch(
                                 u32::from(label.script_id),
+                                label.pc,
                                 window,
                                 PrefetchScanState {
                                     depth: depth + 1,

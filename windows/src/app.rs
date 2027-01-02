@@ -80,7 +80,7 @@ pub(crate) fn build_engine(dirs: &HostDirs, gpu: Option<&GpuContext>) -> Result<
         yusub,
         glyph_sheet,
         font_fallback: false,
-        asset_cache_mb: 256,
+        asset_cache_mb: yu_host::create::HOST_ASSET_CACHE_MB,
         gpu_context: gpu.cloned(),
     }
     .build()

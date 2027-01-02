@@ -90,8 +90,8 @@ pub fn create_switch_engine(
 ) -> Result<yu_engine::engine::Engine, String> {
     let config = yu_host::EngineFactoryConfig {
         font_bytes: host_fonts(),
-        prefetch_mb: Some(24),
-        asset_cache_mb: Some(64),
+        prefetch_mb: Some(yu_host::create::HOST_PREFETCH_MB),
+        asset_cache_mb: Some(yu_host::create::HOST_ASSET_CACHE_MB),
         yusub: yusub_bytes(),
         glyph_sheet: glyph_sheet_bytes(),
         subtitles: host_subtitles(),

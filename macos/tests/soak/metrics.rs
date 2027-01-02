@@ -142,6 +142,12 @@ pub(crate) struct Sample {
 
     pub(crate) cpu_texture_prefetch: usize,
 
+    pub(crate) cache_entries: usize,
+
+    pub(crate) cache_walked_bytes: usize,
+
+    pub(crate) cache_pinned_bytes: usize,
+
     pub(crate) cpu_text_bases: usize,
 
     pub(crate) cpu_glyph_sheets: usize,
@@ -152,6 +158,16 @@ pub(crate) struct Sample {
 
     pub(crate) cpu_sound_bytes: usize,
 
+    pub(crate) pcm_cache_bytes: usize,
+
+    pub(crate) pcm_entries: usize,
+
+    pub(crate) pcm_hits: u64,
+
+    pub(crate) pcm_decodes: u64,
+
+    pub(crate) pcm_cap: usize,
+
     pub(crate) gfx_cpu_pixel_budget: usize,
 
     pub(crate) pixel_textures: usize,
@@ -159,6 +175,109 @@ pub(crate) struct Sample {
     pub(crate) pixel_bytes: usize,
 
     pub(crate) pixel_holders: String,
+    pub(crate) l0_resident_bytes: usize,
+
+    pub(crate) l0_storages: usize,
+
+    pub(crate) cpu_pixel_hot_peak: usize,
+
+    pub(crate) cpu_pixel_warm_ticks: u64,
+
+    pub(crate) cpu_pixels_storages: usize,
+
+    pub(crate) cpu_pixels_rebuildable_bytes: usize,
+
+    pub(crate) cpu_pixels_pinned_bytes: usize,
+
+    pub(crate) cpu_pixel_evictions: u64,
+
+    pub(crate) cpu_pixel_reloads: u64,
+
+    pub(crate) pixel_reload_gaps: [u64; 7],
+
+    pub(crate) composite_execute_us: u64,
+
+    pub(crate) asset_resolve_hits: u64,
+
+    pub(crate) asset_sync_loads: u64,
+
+    pub(crate) asset_sync_decode_us: u64,
+
+    pub(crate) asset_evictions: u64,
+
+    pub(crate) asset_remigrations: u64,
+
+    pub(crate) asset_remig_gaps: [u64; 7],
+
+    pub(crate) asset_frame_touches: usize,
+
+    pub(crate) asset_frame_touch_bytes: usize,
+
+    pub(crate) aux_texture_store_bytes: usize,
+
+    pub(crate) aux_exclusive_bytes: usize,
+
+    pub(crate) aux_pinned_bytes: usize,
+
+    pub(crate) aux_entries: usize,
+
+    pub(crate) aux_resolve_hits: u64,
+
+    pub(crate) aux_adoptions: u64,
+
+    pub(crate) aux_sync_loads: u64,
+
+    pub(crate) aux_sync_decode_us: u64,
+
+    pub(crate) aux_evictions: u64,
+
+    pub(crate) aux_remigrations: u64,
+
+    pub(crate) aux_remig_gaps: [u64; 7],
+
+    pub(crate) prefetch_hits: u64,
+
+    pub(crate) prefetch_dropped: u64,
+
+    pub(crate) prefetch_errors: u64,
+
+    pub(crate) prefetch_yielded: u64,
+
+    pub(crate) prefetch_pending: usize,
+
+    pub(crate) prefetch_in_flight_bytes: usize,
+
+    pub(crate) prefetch_promote_bytes: u64,
+
+    pub(crate) prefetch_decode_us: u64,
+
+    pub(crate) prefetch_decoded: u64,
+
+    pub(crate) idle_pool_hits: u64,
+
+    pub(crate) idle_pool_misses: u64,
+
+    pub(crate) sink_pool_created: u64,
+
+    pub(crate) sink_pool_reused: u64,
+
+    pub(crate) sink_pooled: usize,
+
+    pub(crate) sink_pooled_bytes: usize,
+
+    pub(crate) glyph_sheet_hits: u64,
+
+    pub(crate) glyph_sheet_decompressions: u64,
+
+    pub(crate) glyph_sheet_blocks: usize,
+
+    pub(crate) atlas_hits: u64,
+
+    pub(crate) atlas_uploads: u64,
+
+    pub(crate) atlas_entries: usize,
+
+    pub(crate) texture_prefetch_budget: usize,
 
     pub(crate) gfx_installed_bytes: usize,
 
@@ -298,11 +417,18 @@ impl Sample {
         self.texture_store_bytes = renderer.map_or(0, |r| r.textures.resident_bytes());
         let cpu = renderer.map_or_else(Default::default, |r| r.cpu_memory());
         self.cpu_texture_prefetch = cpu.texture_prefetch;
+
         self.cpu_text_bases = (cpu.composed_text + cpu.text_bases) as usize;
         self.cpu_glyph_sheets = cpu.glyph_sheet_blocks;
         self.cpu_fonts = cpu.host_fonts;
         self.cpu_movie_bytes = engine.movie_bytes();
         self.cpu_sound_bytes = engine.sound_bytes();
+        let pcm = engine.sound_pcm_stats();
+        self.pcm_cache_bytes = pcm.bytes;
+        self.pcm_entries = pcm.entries;
+        self.pcm_hits = pcm.hits;
+        self.pcm_decodes = pcm.decodes;
+        self.pcm_cap = pcm.cap;
         self.gfx_cpu_pixel_budget = engine.gfx_state().map_or(0, |state| state.surfaces.cpu_pixel_budget());
         let registry = yu_gfx::pixel_registry();
         self.pixel_textures = registry.textures;
@@ -327,6 +453,69 @@ impl Sample {
             self.gfx_resident_layers = stats.resident_layers;
             self.gfx_gpu_snapshot_bytes = stats.gpu_snapshot_bytes;
             self.gfx_gpu_snapshot_versions = stats.gpu_snapshot_versions;
+            self.l0_resident_bytes = stats.cpu_hot_bytes;
+            self.l0_storages = stats.cpu_hot_storages;
+            self.cpu_pixel_hot_peak = state.surfaces.cpu_pixel_hot_peak();
+            self.cpu_pixel_warm_ticks = state.surfaces.cpu_pixel_warm_ticks();
+            self.cpu_pixels_storages = stats.cpu_pixel_storages;
+            self.cpu_pixels_rebuildable_bytes = stats.cpu_rebuildable_bytes;
+            self.cpu_pixels_pinned_bytes = stats.cpu_pinned_bytes;
+            self.cpu_pixel_evictions = stats.cpu_pixel_evictions;
+            self.cpu_pixel_reloads = stats.cpu_pixel_reloads;
+            self.pixel_reload_gaps = stats.cpu_pixel_reload_gaps;
+            self.composite_execute_us = stats.composite_execute_ns / 1000;
+        }
+        {
+            let aux = engine.auxiliary_residency();
+            self.aux_texture_store_bytes = aux.bytes;
+            self.aux_exclusive_bytes = aux.exclusive_bytes;
+            self.aux_pinned_bytes = aux.pinned_bytes;
+            self.aux_entries = aux.entries;
+            self.aux_resolve_hits = aux.resolve_hits;
+            self.aux_adoptions = aux.adoptions;
+            self.aux_sync_loads = aux.sync_loads;
+            self.aux_sync_decode_us = aux.sync_decode_us;
+            self.aux_evictions = aux.evictions;
+            self.aux_remigrations = aux.remigrations;
+            self.aux_remig_gaps = aux.remig_gaps;
+        }
+        if let Some(renderer) = renderer {
+            let residency = renderer.residency_stats();
+            let asset = residency.asset;
+            self.asset_resolve_hits = asset.resolve_hits;
+            self.asset_sync_loads = asset.sync_loads;
+            self.asset_sync_decode_us = asset.sync_decode_us;
+            self.asset_evictions = asset.evictions;
+            self.asset_remigrations = asset.remigrations;
+            self.asset_remig_gaps = asset.remig_gaps;
+            self.asset_frame_touches = asset.frame_touches;
+            self.asset_frame_touch_bytes = asset.frame_touch_bytes;
+            self.cache_entries = asset.entries;
+            self.cache_walked_bytes = asset.exclusive_bytes;
+            self.cache_pinned_bytes = asset.pinned_bytes;
+            let prefetch = residency.prefetch;
+            self.prefetch_hits = prefetch.hits;
+            self.prefetch_dropped = prefetch.dropped;
+            self.prefetch_yielded = prefetch.yielded;
+            self.prefetch_errors = prefetch.errors;
+            self.prefetch_pending = prefetch.pending;
+            self.prefetch_in_flight_bytes = prefetch.in_flight_bytes;
+            self.prefetch_promote_bytes = asset.prefetch_promote_bytes;
+            self.prefetch_decode_us = asset.prefetch_decode_us;
+            self.prefetch_decoded = asset.prefetch_decoded;
+            self.idle_pool_hits = residency.idle_hits;
+            self.idle_pool_misses = residency.idle_misses;
+            self.sink_pool_created = residency.sink_pool_created;
+            self.sink_pool_reused = residency.sink_pool_reused;
+            self.sink_pooled = residency.sink_pooled;
+            self.sink_pooled_bytes = residency.sink_pooled_bytes;
+            self.glyph_sheet_hits = residency.glyph_sheet_hits;
+            self.glyph_sheet_decompressions = residency.glyph_sheet_decompressions;
+            self.glyph_sheet_blocks = residency.glyph_sheet_blocks;
+            self.atlas_hits = residency.atlas_hits;
+            self.atlas_uploads = residency.atlas_uploads;
+            self.atlas_entries = residency.atlas_entries;
+            self.texture_prefetch_budget = renderer.textures.prefetch_budget_bytes();
         }
         self.pipelines = counts.pipelines;
         self.bind_groups = counts.bind_groups;
@@ -450,15 +639,99 @@ impl Sample {
             ("swapchain_bytes", self.swapchain_bytes.to_string()),
             ("malloc_live_bytes", self.malloc_live_bytes.to_string()),
             ("cpu_texture_prefetch", self.cpu_texture_prefetch.to_string()),
+            ("cache_entries", self.cache_entries.to_string()),
+            ("cache_walked_bytes", self.cache_walked_bytes.to_string()),
+            ("cache_pinned_bytes", self.cache_pinned_bytes.to_string()),
             ("cpu_text_bases", self.cpu_text_bases.to_string()),
             ("cpu_glyph_sheets", self.cpu_glyph_sheets.to_string()),
             ("cpu_fonts", self.cpu_fonts.to_string()),
             ("cpu_movie_bytes", self.cpu_movie_bytes.to_string()),
             ("cpu_sound_bytes", self.cpu_sound_bytes.to_string()),
+            ("pcm_cache_bytes", self.pcm_cache_bytes.to_string()),
+            ("pcm_entries", self.pcm_entries.to_string()),
+            ("pcm_hits", self.pcm_hits.to_string()),
+            ("pcm_decodes", self.pcm_decodes.to_string()),
+            ("pcm_cap", self.pcm_cap.to_string()),
             ("gfx_cpu_pixel_budget", self.gfx_cpu_pixel_budget.to_string()),
             ("pixel_textures", self.pixel_textures.to_string()),
             ("pixel_bytes", self.pixel_bytes.to_string()),
             ("pixel_holders", self.pixel_holders.clone()),
+            ("l0_resident_bytes", self.l0_resident_bytes.to_string()),
+            ("l0_storages", self.l0_storages.to_string()),
+            ("cpu_pixel_hot_peak", self.cpu_pixel_hot_peak.to_string()),
+            ("cpu_pixel_warm_ticks", self.cpu_pixel_warm_ticks.to_string()),
+            ("cpu_pixels_storages", self.cpu_pixels_storages.to_string()),
+            (
+                "cpu_pixels_rebuildable_bytes",
+                self.cpu_pixels_rebuildable_bytes.to_string(),
+            ),
+            ("cpu_pixels_pinned_bytes", self.cpu_pixels_pinned_bytes.to_string()),
+            ("cpu_pixel_evictions", self.cpu_pixel_evictions.to_string()),
+            ("cpu_pixel_reloads", self.cpu_pixel_reloads.to_string()),
+            ("pixel_reload_gap_1s", self.pixel_reload_gaps[0].to_string()),
+            ("pixel_reload_gap_2s", self.pixel_reload_gaps[1].to_string()),
+            ("pixel_reload_gap_5s", self.pixel_reload_gaps[2].to_string()),
+            ("pixel_reload_gap_10s", self.pixel_reload_gaps[3].to_string()),
+            ("pixel_reload_gap_30s", self.pixel_reload_gaps[4].to_string()),
+            ("pixel_reload_gap_60s", self.pixel_reload_gaps[5].to_string()),
+            ("pixel_reload_gap_inf", self.pixel_reload_gaps[6].to_string()),
+            ("composite_execute_us", self.composite_execute_us.to_string()),
+            ("asset_resolve_hits", self.asset_resolve_hits.to_string()),
+            ("asset_sync_loads", self.asset_sync_loads.to_string()),
+            ("asset_sync_decode_us", self.asset_sync_decode_us.to_string()),
+            ("asset_evictions", self.asset_evictions.to_string()),
+            ("asset_remigrations", self.asset_remigrations.to_string()),
+            ("asset_remig_gap_1s", self.asset_remig_gaps[0].to_string()),
+            ("asset_remig_gap_2s", self.asset_remig_gaps[1].to_string()),
+            ("asset_remig_gap_5s", self.asset_remig_gaps[2].to_string()),
+            ("asset_remig_gap_10s", self.asset_remig_gaps[3].to_string()),
+            ("asset_remig_gap_30s", self.asset_remig_gaps[4].to_string()),
+            ("asset_remig_gap_60s", self.asset_remig_gaps[5].to_string()),
+            ("asset_remig_gap_inf", self.asset_remig_gaps[6].to_string()),
+            ("asset_frame_touches", self.asset_frame_touches.to_string()),
+            ("asset_frame_touch_bytes", self.asset_frame_touch_bytes.to_string()),
+            ("aux_texture_store_bytes", self.aux_texture_store_bytes.to_string()),
+            ("aux_exclusive_bytes", self.aux_exclusive_bytes.to_string()),
+            ("aux_pinned_bytes", self.aux_pinned_bytes.to_string()),
+            ("aux_entries", self.aux_entries.to_string()),
+            ("aux_resolve_hits", self.aux_resolve_hits.to_string()),
+            ("aux_adoptions", self.aux_adoptions.to_string()),
+            ("aux_sync_loads", self.aux_sync_loads.to_string()),
+            ("aux_sync_decode_us", self.aux_sync_decode_us.to_string()),
+            ("aux_evictions", self.aux_evictions.to_string()),
+            ("aux_remigrations", self.aux_remigrations.to_string()),
+            ("aux_remig_gap_1s", self.aux_remig_gaps[0].to_string()),
+            ("aux_remig_gap_2s", self.aux_remig_gaps[1].to_string()),
+            ("aux_remig_gap_5s", self.aux_remig_gaps[2].to_string()),
+            ("aux_remig_gap_10s", self.aux_remig_gaps[3].to_string()),
+            ("aux_remig_gap_30s", self.aux_remig_gaps[4].to_string()),
+            ("aux_remig_gap_60s", self.aux_remig_gaps[5].to_string()),
+            ("aux_remig_gap_inf", self.aux_remig_gaps[6].to_string()),
+            ("prefetch_hits", self.prefetch_hits.to_string()),
+            ("prefetch_dropped", self.prefetch_dropped.to_string()),
+            ("prefetch_yielded", self.prefetch_yielded.to_string()),
+            ("prefetch_errors", self.prefetch_errors.to_string()),
+            ("prefetch_pending", self.prefetch_pending.to_string()),
+            ("prefetch_in_flight_bytes", self.prefetch_in_flight_bytes.to_string()),
+            ("prefetch_promote_bytes", self.prefetch_promote_bytes.to_string()),
+            ("prefetch_decode_us", self.prefetch_decode_us.to_string()),
+            ("prefetch_decoded", self.prefetch_decoded.to_string()),
+            ("idle_pool_hits", self.idle_pool_hits.to_string()),
+            ("idle_pool_misses", self.idle_pool_misses.to_string()),
+            ("sink_pool_created", self.sink_pool_created.to_string()),
+            ("sink_pool_reused", self.sink_pool_reused.to_string()),
+            ("sink_pooled", self.sink_pooled.to_string()),
+            ("sink_pooled_bytes", self.sink_pooled_bytes.to_string()),
+            ("glyph_sheet_hits", self.glyph_sheet_hits.to_string()),
+            (
+                "glyph_sheet_decompressions",
+                self.glyph_sheet_decompressions.to_string(),
+            ),
+            ("glyph_sheet_blocks", self.glyph_sheet_blocks.to_string()),
+            ("atlas_hits", self.atlas_hits.to_string()),
+            ("atlas_uploads", self.atlas_uploads.to_string()),
+            ("atlas_entries", self.atlas_entries.to_string()),
+            ("texture_prefetch_budget", self.texture_prefetch_budget.to_string()),
             ("gfx_installed_bytes", self.gfx_installed_bytes.to_string()),
             ("gfx_pinned_bytes", self.gfx_pinned_bytes.to_string()),
             ("gfx_resident_layers", self.gfx_resident_layers.to_string()),

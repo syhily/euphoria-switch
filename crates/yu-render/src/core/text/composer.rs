@@ -57,6 +57,13 @@ impl TextComposer {
         (self.cache_bytes, self.base_cache_bytes, sheet, host_fonts)
     }
 
+    #[cfg(feature = "backend-wgpu")]
+    pub(crate) fn glyph_sheet_stats(&self) -> (u64, u64, usize) {
+        self.glyph_sheet
+            .as_ref()
+            .map_or((0, 0, 0), |sheet| sheet.block_cache_stats())
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self::with_tuning(RenderTuning::default())

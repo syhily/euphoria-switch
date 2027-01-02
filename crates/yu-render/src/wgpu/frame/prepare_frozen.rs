@@ -116,6 +116,7 @@ impl FrozenPreparer<'_, '_> {
             if !live.contains(&id) || self.targets.snapshot_is(id, surface) {
                 continue;
             }
+            surface.note_read();
             self.targets.bind_snapshot_source(id, surface);
             match surface {
                 yu_gfx::FrozenSurface::Asset(asset) => {

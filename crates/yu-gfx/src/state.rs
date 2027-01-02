@@ -45,6 +45,8 @@ pub use node::FrozenVersion;
 pub use node::Node;
 pub use pointer_state::PointerState;
 pub use script_meta::ScriptMeta;
+pub use surface_registry::PixelLeaf;
+pub use surface_registry::PixelTiers;
 pub use surface_registry::SurfaceRegistry;
 pub use text::LayerTexts;
 pub use text_runtime::TextRuntime;

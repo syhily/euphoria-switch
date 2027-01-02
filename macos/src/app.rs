@@ -430,7 +430,7 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
         yusub,
         glyph_sheet: GLYPH_SHEET.map(pack_range).transpose()?.map(yu_font::SheetBytes::new),
         font_fallback: true,
-        asset_cache_mb: 384,
+        asset_cache_mb: yu_host::create::HOST_ASSET_CACHE_MB,
         gpu_context: Some(ctx.clone()),
     }
     .build()

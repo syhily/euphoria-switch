@@ -12,32 +12,56 @@ pub(crate) const DEFAULT_SNAPSHOT_BUDGET_BYTES: usize = 16 * 1024 * 1024;
 #[cfg(not(target_os = "horizon"))]
 pub(crate) const DEFAULT_SNAPSHOT_BUDGET_BYTES: usize = 64 * 1024 * 1024;
 
+// Platform ceilings for the budget derived from the L0 hot set (soak column `l0_resident_bytes`:
+// peak 11.9 MiB, live peak 14 MiB over the smoke tier in target/macos-soak-evidence/l0-final-host);
+// Horizon's ceiling is the design limit for the 4 GiB console, exercised on Metal by
+// `macos-soak --horizon-budgets`.
 #[cfg(target_os = "horizon")]
-pub(crate) const DEFAULT_CPU_PIXEL_BUDGET_BYTES: usize = 32 * 1024 * 1024;
+pub(crate) const CPU_PIXEL_BUDGET_CAP_BYTES: usize = 16 * 1024 * 1024;
 
 #[cfg(not(target_os = "horizon"))]
-pub(crate) const DEFAULT_CPU_PIXEL_BUDGET_BYTES: usize = 128 * 1024 * 1024;
+pub(crate) const CPU_PIXEL_BUDGET_CAP_BYTES: usize = 64 * 1024 * 1024;
+
+pub(crate) const CPU_PIXEL_BUDGET_FLOOR_BYTES: usize = 1024 * 1024;
+
+pub(crate) const HOT_WINDOW_TICKS: usize = 600;
 
 impl GfxState {
     pub(crate) fn enforce_cpu_pixel_budget(&mut self) {
-        let budget = self.surfaces.cpu_pixel_budget;
+        let tiers = self.surfaces.cpu_pixel_tiers();
+        let read_this_tick = crate::surface::composite::take_pixel_read_bytes();
+        self.surfaces.note_hot_tick(tiers.hot_bytes.max(read_this_tick));
+        let budget = self.surfaces.cpu_pixel_budget();
+        let cap_bound = self.surfaces.cpu_pixel_budget_is_capped(tiers.hot_bytes);
+        if cap_bound && tiers.hot_bytes > budget {
+            self.push_diag(
+                "PIXEL-BUDGET",
+                crate::error::recoverable(
+                    "surface.pixels.l0_over_budget",
+                    format!(
+                        "frozen cpu pixels read this tick ({}) exceed the pixel budget ({}) and the platform cap cannot grow it further",
+                        tiers.hot_bytes, budget
+                    ),
+                ),
+            );
+        }
         let Some(reload) = self.assets.asset_loader.as_ref().map(std::rc::Rc::clone) else {
             return;
         };
-        let (mut bytes, _) = self.surfaces.cpu_pixel_ledger();
-        if bytes <= budget {
+        if tiers.bytes <= budget {
             return;
         }
+        let store_held = self.assets.resident_assets.held_addresses();
         let mut evicted = 0usize;
         let ids: Vec<crate::CopyId> = self.surfaces.frozen_pixels.keys().copied().collect();
         for id in ids {
-            if bytes <= budget || evicted >= crate::state::PIXEL_EVICTIONS_PER_TICK {
+            if evicted >= crate::state::PIXEL_EVICTIONS_PER_TICK {
                 break;
             }
             let Some(version) = self.surfaces.frozen_pixels.get(&id) else {
                 continue;
             };
-            if let Some(surface) = version.surface.evicted(&reload) {
+            if let Some(surface) = version.surface.evicted(&reload, &store_held) {
                 self.surfaces.frozen_pixels.insert(
                     id,
                     FrozenVersion {
@@ -47,15 +71,16 @@ impl GfxState {
                     },
                 );
                 evicted += 1;
-                bytes = self.surfaces.cpu_pixel_ledger().0;
             }
         }
-        if bytes > budget && evicted < crate::state::PIXEL_EVICTIONS_PER_TICK {
-            self.surfaces
-                .surfaces
-                .borrow_mut()
-                .evict_pixels(&reload, budget.saturating_add(self.surfaces.frozen_pixels_bytes()));
+        if evicted < crate::state::PIXEL_EVICTIONS_PER_TICK {
+            evicted += self.surfaces.surfaces.borrow_mut().evict_pixels(
+                &reload,
+                &store_held,
+                crate::state::PIXEL_EVICTIONS_PER_TICK - evicted,
+            );
         }
+        self.surfaces.cpu_pixel_evictions = self.surfaces.cpu_pixel_evictions.saturating_add(evicted as u64);
     }
 
     pub(crate) fn enforce_snapshot_gpu_budget(&mut self) {

@@ -32,7 +32,10 @@ const FROZEN_CACHE_CAP: usize = 192;
 #[cfg(target_os = "horizon")]
 pub(crate) const IDLE_TEXTURE_POOL_MAX_BYTES: usize = crate::wgpu::GpuBudgets::HORIZON.idle_textures;
 #[cfg(not(target_os = "horizon"))]
-pub(crate) const IDLE_TEXTURE_POOL_MAX_BYTES: usize = 64 * 1024 * 1024;
+// target/macos-soak-evidence/l0-measure-baseline: 8 hits in 5,384 uploads while holding 26-71 MiB
+// (columns idle_pool_hits, idle_pool_misses, idle_pool_bytes); the sink's LayerSurfaces pool carries the
+// real reuse (sink_pool_reused), so the byte budget is zero and IDLE_TEXTURE_POOL_PER_SIZE keeps the count.
+pub(crate) const IDLE_TEXTURE_POOL_MAX_BYTES: usize = 0;
 #[cfg(target_os = "horizon")]
 const IDLE_TEXTURE_POOL_PER_SIZE: usize = 2;
 #[cfg(not(target_os = "horizon"))]

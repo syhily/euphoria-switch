@@ -98,6 +98,7 @@ impl FrozenAsset {
         match &self.storage {
             PixelStorage::Ready(pixels) => {
                 self.read_at.set(crate::surface::composite::pixel_clock());
+                crate::surface::composite::note_pixel_read(pixels.as_ptr() as usize, pixels.bytes());
                 pixels.get()
             }
             PixelStorage::Composite(op) => op.pixels().get(),
@@ -109,9 +110,31 @@ impl FrozenAsset {
         match &self.storage {
             PixelStorage::Ready(pixels) => {
                 self.read_at.set(crate::surface::composite::pixel_clock());
+                crate::surface::composite::note_pixel_read(pixels.as_ptr() as usize, pixels.bytes());
                 Ok(pixels.share_as(kind))
             }
             PixelStorage::Composite(op) => op.read_pixels(kind),
+        }
+    }
+
+    pub(crate) fn visit_cpu_leaves(&self, visit: &mut impl FnMut(usize, usize, u64, bool)) {
+        match &self.storage {
+            PixelStorage::Ready(pixels) => {
+                visit(
+                    pixels.as_ptr() as usize,
+                    pixels.bytes(),
+                    self.read_at.get(),
+                    self.decoded,
+                );
+            }
+            PixelStorage::Composite(op) => op.visit_cpu_leaves(visit),
+        }
+    }
+
+    pub(crate) fn note_read(&self) {
+        match &self.storage {
+            PixelStorage::Ready(_) => self.read_at.set(crate::surface::composite::pixel_clock()),
+            PixelStorage::Composite(op) => op.note_read(),
         }
     }
 
@@ -212,6 +235,15 @@ impl ResidentAssets {
     #[track_caller]
     pub fn shared(&self, key: &[u8]) -> Option<Pixels> {
         self.pixels.borrow().get(key)?.upgrade_as(HoldKind::Cache)
+    }
+
+    pub(crate) fn held_addresses(&self) -> std::collections::BTreeSet<usize> {
+        self.pixels
+            .borrow()
+            .values()
+            .filter_map(|weak| weak.upgrade())
+            .map(|pixels| pixels.as_ptr() as usize)
+            .collect()
     }
 
     #[track_caller]

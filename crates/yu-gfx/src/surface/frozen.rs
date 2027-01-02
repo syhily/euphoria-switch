@@ -15,7 +15,7 @@ use crate::surface::Pixels;
 use crate::surface::Texture;
 use crate::surface::clip_axis;
 use crate::surface::composite::Deferred;
-use crate::surface::composite::pixel_clock;
+use crate::surface::composite::pixel_leaf_is_hot;
 
 const PIXEL_BLOCK: u32 = 32;
 
@@ -296,27 +296,43 @@ impl FrozenSurface {
 
     pub fn cpu_pixels_bytes(&self) -> usize {
         let mut total = 0usize;
-        self.visit_cpu_leaves(&mut |_, bytes| total = total.saturating_add(bytes));
+        self.visit_cpu_leaves(&mut |_, bytes, _, _| total = total.saturating_add(bytes));
         total
     }
 
-    pub(crate) fn visit_cpu_leaves(&self, visit: &mut impl FnMut(usize, usize)) {
+    pub(crate) fn visit_cpu_leaves(&self, visit: &mut impl FnMut(usize, usize, u64, bool)) {
         if let Self::Asset(asset) = self {
-            asset.storage.visit_cpu_leaves(visit);
+            asset.visit_cpu_leaves(visit);
         }
     }
 
-    pub(crate) fn evicted(&self, reload: &crate::state::AssetLoader) -> Option<Self> {
+    pub fn note_read(&self) {
+        if let Self::Asset(asset) = self {
+            asset.note_read();
+        }
+    }
+
+    pub(crate) fn evicted(
+        &self,
+        reload: &crate::state::AssetLoader,
+        store_held: &std::collections::BTreeSet<usize>,
+    ) -> Option<Self> {
         let Self::Asset(asset) = self else {
             return None;
         };
         let storage = match &asset.storage {
-            PixelStorage::Ready(pixels) if asset.decoded && asset.read_at.get() != pixel_clock() => {
+            PixelStorage::Ready(pixels)
+                if asset.decoded
+                    && !store_held.contains(&(pixels.as_ptr() as usize))
+                    && !pixel_leaf_is_hot(asset.read_at.get()) =>
+            {
                 let loader = std::rc::Rc::clone(reload);
                 let key = Rc::clone(&asset.key);
+                let evicted_at = std::time::Instant::now();
                 PixelStorage::Composite(Deferred::lazy(
                     asset.canvas,
                     Rc::new(move || {
+                        crate::surface::composite::note_pixel_reload(evicted_at);
                         loader(&key, HoldKind::Snapshot).ok_or_else(|| {
                             Diag::recoverable("surface.pixels.released", yu_diag::Boundary::Platform)
                                 .with_detail("the decoded pixels were evicted and the asset is gone")
@@ -325,7 +341,7 @@ impl FrozenSurface {
                     None,
                 ))
             }
-            PixelStorage::Composite(op) => PixelStorage::Composite(op.evicted(reload)?),
+            PixelStorage::Composite(op) => PixelStorage::Composite(op.evicted(reload, store_held)?),
             PixelStorage::Ready(_) => return None,
         };
         Some(Self::Asset(crate::surface::FrozenAsset {

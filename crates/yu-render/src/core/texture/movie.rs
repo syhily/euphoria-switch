@@ -117,7 +117,8 @@ impl TextureStore {
                 self.fresh.remove(stale.as_slice());
             }
         }
-        let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
+        let frame = self.residency.frame;
+        let entry = Self::touched_entry(&mut self.cache, &mut self.clock, frame, key);
         if let Ok(tex) = &entry.cached.result {
             return Ok(tex.share_as(kind));
         }

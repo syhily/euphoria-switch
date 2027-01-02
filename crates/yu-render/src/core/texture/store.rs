@@ -9,6 +9,7 @@ use crate::core::texture::Entry;
 use crate::core::texture::MovieSlot;
 use crate::core::texture::PrefetchWorker;
 use crate::core::texture::Prefetched;
+use crate::core::texture::Residency;
 use crate::core::texture::Texture;
 use crate::core::tuning::RenderTuning;
 
@@ -42,6 +43,10 @@ pub struct TextureStore {
     pub(super) prefetch_hits: u64,
     pub(super) prefetch_dropped: u64,
     pub(super) prefetch_errors: u64,
+
+    pub(super) prefetch_yielded: u64,
+
+    pub(super) residency: Residency,
 }
 
 impl TextureStore {
@@ -99,6 +104,8 @@ impl TextureStore {
             prefetch_hits: 0,
             prefetch_dropped: 0,
             prefetch_errors: 0,
+            prefetch_yielded: 0,
+            residency: Residency::default(),
         }
     }
 }

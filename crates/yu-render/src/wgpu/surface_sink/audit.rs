@@ -83,6 +83,7 @@ impl SinkShared {
         let surfaces = shared.surfaces.stats();
         stats.checked_out = surfaces.checked_out;
         stats.checked_out_held = surfaces.checked_out_held;
+        stats.pooled = surfaces.pooled;
         stats.pooled_bytes = surfaces.pooled_bytes;
         stats
     }

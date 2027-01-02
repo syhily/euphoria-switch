@@ -15,6 +15,7 @@ pub use meta::AudioMeta;
 pub use mixer::SoundMixer;
 pub use state::FileType;
 pub use state::Layer;
+pub use state::PcmStats;
 pub use state::PlayState;
 pub use state::PrewarmedStream;
 pub use state::QueryField;

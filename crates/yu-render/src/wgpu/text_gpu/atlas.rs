@@ -118,6 +118,8 @@ pub(super) struct GlyphAtlas {
     generation: u64,
     pub retired_pages: Vec<u64>,
     pub(super) budget_bytes: usize,
+    hits: u64,
+    uploads: u64,
 }
 
 pub(super) struct AtlasGlyph {
@@ -137,7 +139,13 @@ impl GlyphAtlas {
             generation: 0,
             retired_pages: Vec::new(),
             budget_bytes: ATLAS_BUDGET_BYTES,
+            hits: 0,
+            uploads: 0,
         }
+    }
+
+    pub(super) fn stats(&self) -> (u64, u64, usize) {
+        (self.hits, self.uploads, self.entries.len())
     }
 
     pub(super) fn begin_frame(&mut self) {
@@ -203,6 +211,7 @@ impl GlyphAtlas {
         );
         if let Some(entry) = self.entries.get(&key) {
             self.pages[entry.page].generation = self.generation;
+            self.hits += 1;
             return Ok(self.glyph(entry));
         }
         let (width, height) = (image.width, image.height);
@@ -242,6 +251,7 @@ impl GlyphAtlas {
             height,
         };
         self.entries.insert(key, entry);
+        self.uploads += 1;
         Ok(self.glyph(&entry))
     }
 
@@ -255,6 +265,7 @@ impl GlyphAtlas {
         debug_assert_eq!((key.width, key.height), (bitmap.width, bitmap.height));
         if let Some(entry) = self.entries.get(&key) {
             self.pages[entry.page].generation = self.generation;
+            self.hits += 1;
             return Ok(self.glyph(entry));
         }
         let (width, height) = (bitmap.width, bitmap.height);
@@ -294,6 +305,7 @@ impl GlyphAtlas {
             height,
         };
         self.entries.insert(key, entry);
+        self.uploads += 1;
         Ok(self.glyph(&entry))
     }
 

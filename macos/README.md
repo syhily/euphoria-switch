@@ -136,11 +136,28 @@ of a scenario or of the whole run, after the one-time caches have filled, a cycl
 first quarter of every cycle, and physical footprint is reported beside the live bytes because it also counts the freed-but-dirty pages the
 allocator keeps),
 per-iteration settled checkpoints of the cyclic scenarios and the return-to-title cycle within 110% of the first
-checkpoint (Metal and the renderer total beyond those caches), second-half dialogue latency growth at most 20%, zero validation, readback and script errors, no
-bind group pinning a retired texture, sink resident textures within the surface budget, frozen CPU pixels
+checkpoint (Metal and the renderer total beyond those caches), second-half dialogue latency growth at most 20%,
+zero validation, readback and script errors, no bind group pinning a retired texture, sink resident textures
+within the surface budget, frozen CPU pixels
 within the pixel budget, live HAL textures
 beyond the census (`registry + idle_pool`) growing by no more than the swapchain allowance, stable
 file-descriptor and thread counts. The exit code is non-zero when any criterion fails.
+
+The residency columns feed two more tables in `report.md`. "Hot sets" lists, per scenario, what each cache
+actually read against what it holds: frozen CPU pixels read within the warm window (`l0_resident_bytes`, the
+L0 set the derived pixel budget follows, with `cpu_pixel_hot_peak` the 600-tick window peak) against the live ledger,
+the distinct asset keys resolved per frame and their bytes (`asset_frame_touches`, `asset_frame_touch_bytes`)
+against the store, the command-time store's adoptions versus synchronous decodes (`aux_adoptions`,
+`aux_sync_loads`, `aux_sync_decode_us`), prefetch promotions against the pool, PCM loads, the idle and sink
+pools, and glyph sheet/atlas hits. "Residency counters" gives the per-scenario eviction and remigration counts
+with their idle-gap histograms (`pixel_reload_gap_*`, `asset_remig_gap_*`: under 1 s, 2 s, 5 s, 10 s, 30 s,
+60 s and never), the decode time prefetch saves, the composite replay time and the pool hit rates; the
+counters are summed from per-sample increases, so an engine restart that zeroes them does not go negative.
+The L0 verdict fails when the frozen CPU pixels read in a tick exceed the largest derived pixel budget of the
+run, and the cpu pixel verdict fails when the live pixel ledger grows after warm-up.
+`--asset-cache-mb`, `--prefetch-mb`, `--cpu-pixel-budget-mb` (pins the otherwise derived budget) and
+`--cpu-pixel-warm-ticks` override the defaults for budget sweeps; the overrides are re-applied after every
+engine restart.
 
 ```sh
 bash tools/run-tests.sh soak                         # smoke tier (~10 min) into target/macos-soak

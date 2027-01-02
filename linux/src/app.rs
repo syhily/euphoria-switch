@@ -90,7 +90,7 @@ pub fn build_game_engine(dirs: &HostDirs, ctx: &GpuContext) -> Result<Engine, St
         yusub,
         glyph_sheet,
         font_fallback: true,
-        asset_cache_mb: 384,
+        asset_cache_mb: yu_host::create::HOST_ASSET_CACHE_MB,
         gpu_context: Some(ctx.clone()),
     }
     .build()

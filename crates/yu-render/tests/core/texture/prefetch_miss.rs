@@ -282,40 +282,38 @@ fn live_assets_survive_budget_eviction() {
 }
 
 #[test]
-fn in_flight_prefetch_decodes_reserve_the_budget() {
-    let mut store = store_with_tuning(
-        &[
-            (b"img/a.png", png_solid([1, 2, 3, 255])),
-            (b"img/b.png", png_solid([4, 5, 6, 255])),
-            (b"img/c.png", png_solid([7, 8, 9, 255])),
-        ],
-        vec![ImageFormat::Png],
-        yu_render::core::RenderTuning {
-            prefetch: true,
-            prefetch_mb: 2,
-            ..yu_render::core::RenderTuning::default()
-        },
-    );
+fn in_flight_prefetch_decodes_reserve_their_decoded_size() {
+    let images: &[(&[u8], Vec<u8>)] = &[
+        (b"img/a.png", png_solid([1, 2, 3, 255])),
+        (b"img/b.png", png_solid([4, 5, 6, 255])),
+        (b"img/c.png", png_solid([7, 8, 9, 255])),
+    ];
+    let tuning = |prefetch_mb: usize| yu_render::core::RenderTuning {
+        prefetch: true,
+        prefetch_mb,
+        ..yu_render::core::RenderTuning::default()
+    };
+    let mut store = store_with_tuning(images, vec![ImageFormat::Png], tuning(2));
     let keys = |names: &[&[u8]]| names.iter().map(|n| n.to_vec()).collect::<Vec<_>>();
     assert_eq!(
         store.prefetch_request(&keys(&[b"img/a", b"img/b", b"img/c"])),
-        2,
-        "two in-flight decodes fill the 2 MiB budget at the 1 MiB reservation"
+        3,
+        "three 2x1 decodes reserve their 8 decoded bytes each, so all three fit"
     );
     assert_eq!(
         store.prefetch_bytes(),
-        2 * 1024 * 1024,
-        "in-flight decodes charge their reservation"
-    );
-    wait_prefetch_idle(&mut store);
-    assert_eq!(
-        store.prefetch_request(&keys(&[b"img/c"])),
-        1,
-        "the finished decodes free their reservations"
+        3 * 8,
+        "in-flight decodes charge the size read from their header"
     );
     wait_prefetch_idle(&mut store);
     assert!(
         store.try_promote_for_upload(b"img/c"),
-        "the third decode lands in the pool once its reservation fits"
+        "the finished decode lands in the pool"
+    );
+    let mut tiny = store_with_tuning(images, vec![ImageFormat::Png], tuning(0));
+    assert_eq!(
+        tiny.prefetch_request(&keys(&[b"img/a"])),
+        0,
+        "a budget smaller than one decoded image refuses the request"
     );
 }

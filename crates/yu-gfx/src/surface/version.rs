@@ -85,6 +85,8 @@ pub struct SurfaceVersion {
     pub content: Rc<FrozenSurface>,
 
     pixels: RefCell<Option<Pixels>>,
+
+    pixels_read_at: std::cell::Cell<u64>,
 }
 
 impl PartialEq for SurfaceVersion {
@@ -112,6 +114,7 @@ impl SurfaceVersion {
             snapshot,
             content,
             pixels: RefCell::new(None),
+            pixels_read_at: std::cell::Cell::new(0),
         }
     }
 
@@ -129,11 +132,15 @@ impl SurfaceVersion {
 
     #[track_caller]
     pub fn read_pixels(&self, kind: HoldKind) -> Result<Pixels, Diag> {
+        let clock = crate::surface::composite::pixel_clock();
         if let Some(hit) = self.pixels.borrow().as_ref() {
+            self.pixels_read_at.set(clock);
+            crate::surface::composite::note_pixel_read(hit.as_ptr() as usize, hit.bytes());
             return Ok(hit.share_as(kind));
         }
         let texture = self.content.read_pixels(kind)?;
         *self.pixels.borrow_mut() = Some(self.memo(&texture));
+        self.pixels_read_at.set(clock);
         Ok(texture)
     }
 
@@ -148,19 +155,34 @@ impl SurfaceVersion {
         })
     }
 
-    pub(crate) fn visit_cpu_leaves(&self, visit: &mut impl FnMut(usize, usize)) {
+    pub(crate) fn visit_cpu_leaves(&self, visit: &mut impl FnMut(usize, usize, u64, bool)) {
         self.content.visit_cpu_leaves(visit);
         if let Some(memo) = self.pixels.borrow().as_ref() {
-            visit(memo.as_ptr() as usize, memo.bytes());
+            visit(memo.as_ptr() as usize, memo.bytes(), self.pixels_read_at.get(), true);
         }
     }
 
-    pub(crate) fn evicted(&self, reload: &crate::state::AssetLoader) -> Option<Rc<Self>> {
-        let content = self.content.evicted(reload);
-        if content.is_none() && self.pixels.borrow().is_none() {
+    pub(crate) fn evicted(
+        &self,
+        reload: &crate::state::AssetLoader,
+        store_held: &std::collections::BTreeSet<usize>,
+    ) -> Option<Rc<Self>> {
+        let content = self.content.evicted(reload, store_held);
+        let memo_cold =
+            self.pixels.borrow().is_some() && !crate::surface::composite::pixel_leaf_is_hot(self.pixels_read_at.get());
+        if content.is_none() && !memo_cold {
             return None;
         }
         let content = content.map_or_else(|| Rc::clone(&self.content), Rc::new);
+        let pixels = if memo_cold {
+            None
+        } else {
+            self.pixels
+                .borrow()
+                .as_ref()
+                .map(|memo| memo.share_as(HoldKind::LiveSurface))
+        };
+        let pixels_read_at = if memo_cold { 0 } else { self.pixels_read_at.get() };
         Some(Rc::new(Self {
             id: self.id,
             key: self.key.clone(),
@@ -169,7 +191,8 @@ impl SurfaceVersion {
             sources: self.sources.clone(),
             snapshot: self.snapshot,
             content,
-            pixels: RefCell::new(None),
+            pixels: RefCell::new(pixels),
+            pixels_read_at: std::cell::Cell::new(pixels_read_at),
         }))
     }
 

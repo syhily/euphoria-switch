@@ -3,6 +3,7 @@
 mod compare;
 mod metrics;
 mod report;
+mod residency;
 mod scenarios;
 mod stats;
 mod tier;
@@ -54,6 +55,10 @@ OPTIONS:
   --max-footprint-growth <MiB>   steady-state growth limit of footprint minus the asset cache; default 1.0
   --recycle-ratio <ratio>        return-to-title recycling limit; default 1.10
   --latency-ratio <ratio>        second-half latency growth limit; default 1.20
+  --asset-cache-mb <MiB>         override the texture store budget (default: the host's 384 MiB)
+  --prefetch-mb <MiB>            override the prefetch pool budget (default: the host's 192 MiB)
+  --cpu-pixel-budget-mb <MiB>    pin the frozen cpu pixel budget instead of deriving it from the hot set
+  --cpu-pixel-warm-ticks <N>     keep frozen cpu pixels for N ticks after their last read (default 1)
   --baseline <dir>               a previous soak output directory; compares per-scenario steady-state
                                  memory and p95 latency against it (compare.md) and fails on regressions
   --compare-ratio <ratio>        baseline comparison limit; default 1.15
@@ -73,6 +78,10 @@ struct Cli {
     present: bool,
     validate: bool,
     horizon_budgets: bool,
+    asset_cache_mb: Option<usize>,
+    prefetch_mb: Option<usize>,
+    cpu_pixel_budget_mb: Option<usize>,
+    cpu_pixel_warm_ticks: Option<u64>,
     stall: Duration,
     only: Vec<String>,
     thresholds: Thresholds,
@@ -110,6 +119,10 @@ fn parse_args() -> Result<Cli, String> {
         present: true,
         validate: false,
         horizon_budgets: false,
+        asset_cache_mb: None,
+        prefetch_mb: None,
+        cpu_pixel_budget_mb: None,
+        cpu_pixel_warm_ticks: None,
         stall: Duration::from_secs(120),
         only: Vec::new(),
         thresholds: Thresholds::default(),
@@ -168,6 +181,34 @@ fn parse_args() -> Result<Cli, String> {
             "--no-present" => cli.present = false,
             "--validate" => cli.validate = true,
             "--horizon-budgets" => cli.horizon_budgets = true,
+            "--asset-cache-mb" => {
+                let value = next("--asset-cache-mb")?;
+                cli.asset_cache_mb = Some(
+                    value
+                        .parse()
+                        .map_err(|_| format!("invalid --asset-cache-mb `{value}`"))?,
+                );
+            }
+            "--prefetch-mb" => {
+                let value = next("--prefetch-mb")?;
+                cli.prefetch_mb = Some(value.parse().map_err(|_| format!("invalid --prefetch-mb `{value}`"))?);
+            }
+            "--cpu-pixel-budget-mb" => {
+                let value = next("--cpu-pixel-budget-mb")?;
+                cli.cpu_pixel_budget_mb = Some(
+                    value
+                        .parse()
+                        .map_err(|_| format!("invalid --cpu-pixel-budget-mb `{value}`"))?,
+                );
+            }
+            "--cpu-pixel-warm-ticks" => {
+                let value = next("--cpu-pixel-warm-ticks")?;
+                cli.cpu_pixel_warm_ticks = Some(
+                    value
+                        .parse()
+                        .map_err(|_| format!("invalid --cpu-pixel-warm-ticks `{value}`"))?,
+                );
+            }
             "--max-gpu-growth" => {
                 let value = next("--max-gpu-growth")?;
                 cli.thresholds.gpu_mib_per_min = value
@@ -276,6 +317,13 @@ fn run(cli: Cli) -> Result<bool, String> {
             yu_render::wgpu::GpuBudgets::HORIZON
         );
     }
+    let budgets = scenarios::BudgetOverrides {
+        asset_cache_mb: cli.asset_cache_mb,
+        prefetch_mb: cli.prefetch_mb,
+        cpu_pixel_budget_mb: cli.cpu_pixel_budget_mb,
+        cpu_pixel_warm_ticks: cli.cpu_pixel_warm_ticks,
+    };
+    budgets.apply(&mut engine);
     install_builtin_cursors(&mut window);
     if let Err(error) = yu_host::create::prewarm_engine_assets(&mut engine) {
         eprintln!("[soak] asset prewarm failed: {error}");
@@ -289,6 +337,7 @@ fn run(cli: Cli) -> Result<bool, String> {
         sample_every: cli.sample_every,
         stall_timeout: cli.stall,
         only: cli.only.clone(),
+        budgets,
     };
     let mut soak = Soak::new(
         engine,
@@ -301,11 +350,13 @@ fn run(cli: Cli) -> Result<bool, String> {
     );
     soak.write_csv_header()?;
     eprintln!(
-        "[soak] tier {}{} budget {}s adapter {adapter} metal={}",
+        "[soak] tier {}{} budget {}s adapter {adapter} metal={} asset_cache={:?} MiB prefetch={:?} MiB",
         cli.tier.name,
         if cli.scaled { " (scaled)" } else { "" },
         cli.total.as_secs(),
-        metrics::metal_allocated_bytes().map_or(0, |bytes| bytes / 1_048_576)
+        metrics::metal_allocated_bytes().map_or(0, |bytes| bytes / 1_048_576),
+        cli.asset_cache_mb,
+        cli.prefetch_mb
     );
     soak.warmup()?;
     soak.run(&cli.tier, cli.total)?;
@@ -332,11 +383,14 @@ fn run(cli: Cli) -> Result<bool, String> {
     let passed = report::write_report(
         &cli.out_dir,
         &info,
-        &cli.thresholds,
+        &report::ReportContext {
+            thresholds: &cli.thresholds,
+            failures: &soak.failures,
+            scenarios: &soak.scenarios,
+        },
         &soak.rows,
         &table,
         &verdicts,
-        &soak.failures,
     )?;
     fs::write(cli.out_dir.join("status.txt"), "complete\n").map_err(|error| format!("write status.txt: {error}"))?;
     for verdict in &verdicts {

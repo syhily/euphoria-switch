@@ -42,8 +42,8 @@ fn main() {
     let project = Project::discover(root, None).expect("project");
     let tuning = yu_render::core::RenderTuning {
         prefetch: true,
-        prefetch_mb: 192,
-        asset_cache_mb: 384,
+        prefetch_mb: 32,
+        asset_cache_mb: 32,
 
         ..yu_render::core::RenderTuning::default()
     };

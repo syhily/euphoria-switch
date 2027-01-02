@@ -1,7 +1,9 @@
-use rustc_hash::FxHashSet;
+use std::time::Instant;
+
 use yu_gfx::HoldKind;
 use yu_vfs::DataSource;
 
+use crate::core::texture::AssetResidency;
 use crate::core::texture::Cached;
 use crate::core::texture::MISSING;
 use crate::core::texture::PREFETCH_MAX_PENDING;
@@ -13,16 +15,21 @@ use crate::core::texture::PrefetchWorker;
 use crate::core::texture::Prefetched;
 use crate::core::texture::TextureStore;
 use crate::core::texture::decode_asset;
+use crate::core::texture::decode_dimensions;
 use crate::core::texture::source_has_alpha_channel;
 use crate::core::tuning::RenderTuning;
+
+const HEADER_PROBE_BYTES: usize = 64;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PrefetchStats {
     pub hits: u64,
     pub dropped: u64,
+    pub yielded: u64,
     pub errors: u64,
     pub bytes: usize,
     pub pending: usize,
+    pub in_flight_bytes: usize,
 }
 
 impl TextureStore {
@@ -47,6 +54,7 @@ impl TextureStore {
                 .stack_size(1024 * 1024)
                 .spawn(move || {
                     while let Ok(job) = job_rx.recv() {
+                        let started = Instant::now();
                         let outcome = match source.open(&job.lookup) {
                             Ok(bytes) => {
                                 let result = std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
@@ -55,7 +63,15 @@ impl TextureStore {
                             }
                             Err(_) => PrefetchOutcome::ReadFailed,
                         };
-                        if done_tx.send(PrefetchDone { key: job.key, outcome }).is_err() {
+                        let decode_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
+                        if done_tx
+                            .send(PrefetchDone {
+                                key: job.key,
+                                outcome,
+                                decode_us,
+                            })
+                            .is_err()
+                        {
                             break;
                         }
                     }
@@ -69,7 +85,7 @@ impl TextureStore {
             done: done_rx,
             handles,
             next_worker: 0,
-            pending: FxHashSet::default(),
+            pending: Default::default(),
         })
     }
 
@@ -83,10 +99,32 @@ impl TextureStore {
         PrefetchStats {
             hits: self.prefetch_hits,
             dropped: self.prefetch_dropped,
+            yielded: self.prefetch_yielded,
             errors: self.prefetch_errors,
             bytes: self.prefetch_bytes,
             pending: self.prefetch.as_ref().map_or(0, |w| w.pending.len()),
+            in_flight_bytes: self.prefetch_in_flight_bytes(),
         }
+    }
+
+    pub fn set_prefetch_budget_bytes(&mut self, bytes: usize) {
+        self.prefetch_budget_bytes = bytes;
+        self.evict_prefetch();
+    }
+
+    pub fn asset_residency(&self) -> AssetResidency {
+        let (mut exclusive_bytes, mut pinned_bytes) = (0usize, 0usize);
+        for entry in self.cache.values() {
+            if let Ok(pixels) = &entry.cached.result {
+                if pixels.strong_count() == 1 {
+                    exclusive_bytes = exclusive_bytes.saturating_add(entry.bytes);
+                } else {
+                    pinned_bytes = pinned_bytes.saturating_add(entry.bytes);
+                }
+            }
+        }
+        self.residency
+            .snapshot(self.resident_bytes, exclusive_bytes, pinned_bytes, self.cache.len())
     }
 
     #[cfg(feature = "backend-wgpu")]
@@ -94,6 +132,22 @@ impl TextureStore {
         self.prefetch
             .as_ref()
             .map_or(0, |worker| PREFETCH_MAX_PENDING.saturating_sub(worker.pending.len()))
+    }
+
+    fn in_flight_reserve(&mut self, key: &[u8], lookup: &yu_vfs::LookupKey) -> usize {
+        if let Some(known) = self.residency.known_size(key) {
+            return known;
+        }
+        let header = self
+            .source
+            .open_prefix(lookup, HEADER_PROBE_BYTES)
+            .ok()
+            .and_then(|bytes| decode_dimensions(&bytes))
+            .map(|(width, height)| width as usize * height as usize * 4);
+        if let Some(bytes) = header {
+            self.prefetch_in_flight_reserve = bytes;
+        }
+        header.unwrap_or(self.prefetch_in_flight_reserve)
     }
 
     pub fn prefetch_request(&mut self, keys: &[Vec<u8>]) -> u64 {
@@ -117,21 +171,21 @@ impl TextureStore {
             let Some(worker) = self.prefetch.as_ref() else {
                 break;
             };
-            if worker.pending.contains(key) {
+            if worker.pending.contains_key(key) {
                 continue;
             }
             if worker.pending.len() >= PREFETCH_MAX_PENDING {
-                break;
-            }
-            if self.prefetch_bytes + self.prefetch_in_flight_bytes() + self.prefetch_in_flight_reserve
-                > self.prefetch_budget_bytes
-            {
                 break;
             }
             let lookup = match self.resolve_lookup(key) {
                 Ok(value) => value,
                 Err(_) => continue,
             };
+            let reserve = self.in_flight_reserve(key, &lookup);
+            if reserve > self.prefetch_budget_bytes {
+                continue;
+            }
+            self.yield_prefetch_room(reserve);
             let Some(worker) = self.prefetch.as_mut() else {
                 break;
             };
@@ -147,7 +201,7 @@ impl TextureStore {
                 })
                 .is_ok();
             if sent {
-                worker.pending.insert(key.clone());
+                worker.pending.insert(key.clone(), reserve);
                 self.frame_load_attempts.insert(std::rc::Rc::from(key.as_slice()));
                 queued += 1;
             }
@@ -178,6 +232,10 @@ impl TextureStore {
                         continue;
                     }
                     let bytes = texture.rgba.len();
+                    self.residency.note_size(&result.key, texture.width, texture.height);
+                    self.residency.prefetch_decoded += 1;
+                    self.residency.prefetch_decode_us =
+                        self.residency.prefetch_decode_us.saturating_add(result.decode_us);
                     self.prefetch_in_flight_reserve = self
                         .prefetch_in_flight_reserve
                         .saturating_add(bytes.saturating_sub(self.prefetch_in_flight_reserve) / 8);
@@ -204,6 +262,24 @@ impl TextureStore {
 
                 PrefetchOutcome::Decoded(Err(_), _) => self.prefetch_errors += 1,
                 PrefetchOutcome::ReadFailed => {}
+            }
+        }
+    }
+
+    fn yield_prefetch_room(&mut self, reserve: usize) {
+        let mut candidates: Vec<(u64, Vec<u8>)> = self
+            .prefetch_pool
+            .iter()
+            .map(|(key, entry)| (entry.used, key.clone()))
+            .collect();
+        candidates.sort_unstable_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        for (_, key) in candidates {
+            if self.prefetch_bytes + self.prefetch_in_flight_bytes() + reserve <= self.prefetch_budget_bytes {
+                break;
+            }
+            if let Some(entry) = self.prefetch_pool.remove(&key) {
+                self.prefetch_bytes = self.prefetch_bytes.saturating_sub(entry.tex.bytes());
+                self.prefetch_yielded += 1;
             }
         }
     }
@@ -247,7 +323,7 @@ impl TextureStore {
     pub(crate) fn prefetch_pending(&self, key: &[u8]) -> bool {
         self.prefetch
             .as_ref()
-            .is_some_and(|worker| worker.pending.contains(key))
+            .is_some_and(|worker| worker.pending.contains_key(key))
     }
 
     pub(crate) fn promote_prefetch(&mut self, key: &[u8]) -> bool {
@@ -255,6 +331,13 @@ impl TextureStore {
             return false;
         };
         self.prefetch_bytes = self.prefetch_bytes.saturating_sub(entry.tex.bytes());
+        self.residency.prefetch_promote_bytes = self
+            .residency
+            .prefetch_promote_bytes
+            .saturating_add(entry.tex.bytes() as u64);
+        self.residency.note_repopulate(key);
+        self.residency
+            .note_size(key, entry.tex.get().width, entry.tex.get().height);
         self.decoded += 1;
         self.prefetch_hits += 1;
         self.set_alpha_channel(key, entry.alpha_channel);

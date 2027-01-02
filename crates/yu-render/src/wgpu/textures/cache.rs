@@ -32,6 +32,8 @@ pub struct TextureCache {
     pub(super) idle_textures: BTreeMap<(u32, u32), Vec<(wgpu::Texture, wgpu::TextureView)>>,
     pub(super) idle_texture_bytes: usize,
     pub(super) idle_budget: usize,
+    pub(super) idle_hits: u64,
+    pub(super) idle_misses: u64,
     pub(super) retired: Vec<u64>,
     pub total_upload_bytes: u64,
     pub asset_upload_bytes: u64,
@@ -56,6 +58,8 @@ impl TextureCache {
             idle_textures: BTreeMap::new(),
             idle_texture_bytes: 0,
             idle_budget: crate::wgpu::textures::IDLE_TEXTURE_POOL_MAX_BYTES,
+            idle_hits: 0,
+            idle_misses: 0,
             retired: Vec::new(),
             total_upload_bytes: 0,
             asset_upload_bytes: 0,
@@ -226,7 +230,13 @@ impl TextureCache {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         };
-        let (texture, view) = if let Some((texture, view)) = self.take_idle_texture(width, height) {
+        let idle = self.take_idle_texture(width, height);
+        if idle.is_some() {
+            self.idle_hits += 1;
+        } else {
+            self.idle_misses += 1;
+        }
+        let (texture, view) = if let Some((texture, view)) = idle {
             ctx.queue.write_texture(
                 wgpu::TexelCopyTextureInfo {
                     texture: &texture,
@@ -334,6 +344,10 @@ impl TextureCache {
 
     pub(crate) fn idle_pool(&self) -> (usize, usize) {
         (self.idle_textures.values().map(Vec::len).sum(), self.idle_texture_bytes)
+    }
+
+    pub(crate) fn idle_stats(&self) -> (u64, u64) {
+        (self.idle_hits, self.idle_misses)
     }
 
     pub fn remove(&mut self, id: u64, pipelines: &mut PipelineCache) {

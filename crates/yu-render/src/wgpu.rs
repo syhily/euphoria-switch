@@ -26,6 +26,7 @@ pub use render::CacheCounts;
 pub use render::CpuMemory;
 pub use render::GpuBudgets;
 pub use render::GpuMemory;
+pub use render::ResidencyStats;
 pub use surface_sink::CpuFallback;
 pub use surface_sink::SinkShared;
 pub use surface_sink::SurfaceSinkStats;

@@ -249,42 +249,93 @@ visible layers in the same tick right before the capture and rely on those chang
   evictable and a frozen version reloadable unless a `LiveSurface` holder pins the pixels, so two
   caches sharing one texture no longer pin each other. A memo stored inside a `#[track_caller]`
   function must take its share through a plain helper, or the holder is attributed to the caller.
-- The CPU side has the same ledger and bound as the GPU one: `SurfaceStats::cpu_pixels_bytes`/
-  `cpu_pixel_storages` are the registry's bytes and count of textures held from `yu-gfx` as
-  `Snapshot` or `LiveSurface` (a command-time
-  `COPY` freezes the decoded asset itself, 5 MiB per 1280×1024 CG), and `GfxState::set_cpu_pixel_budget`
-  (128 MiB on hosts, 32 MiB on Horizon) turns the coldest holders that were not read during the tick into a
-  lazy reload through the asset loader, at most eight per tick. The engine's auxiliary `TextureStore` (the
-  gfx asset loader, the VM texture sampler and layer capture) runs `begin_frame()` at the start of every
-  engine tick so its 16 MiB budget is enforced like the renderer's cache; the prefetch pool publishes every
-  decoded pixel to the shared `ResidentAssets` on insertion, so gfx freezes the prefetched copy instead of
-  decoding the asset again on the main thread. Only leaves the loader can reproduce are
-  evicted: `FrozenAsset::decoded` is set by `ResidentAssets::freeze` alone and cleared by every pixel edit,
-  so painted, scaled and composited results stay resident.
+- The CPU side has the same ledger as the GPU one: `SurfaceStats::cpu_pixels_bytes`/
+  `cpu_pixel_storages` are the registry's bytes and count of textures held from `yu-gfx` as `Snapshot` or
+  `LiveSurface` (a command-time `COPY` freezes the decoded asset itself, 5 MiB per 1280×1024 CG). The
+  engine's auxiliary `TextureStore` (the gfx asset loader, the VM texture sampler and layer capture) runs
+  `begin_frame()` at the start of every engine tick so its 16 MiB budget is enforced like the renderer's
+  cache, and the prefetch pool publishes every decoded pixel to the shared `ResidentAssets` on insertion.
+  Residency is tiered by the read clock
+  (`FrozenAsset::read_at`, stamped by `pixels()`/`read_pixels()`, by `Deferred::read_region`, and by
+  `FrozenSurface::note_read()`, which the presenter calls for every snapshot it uploads). L0 is every leaf read
+  within the warm window (`DEFAULT_PIXEL_WARM_TICKS` = 2 ticks, because FrameEnd enforcement precedes the
+  presenter's read within a tick, so a one-tick window would evict what the next frame presents); L0 is never
+  evicted and `SurfaceRegistry::cpu_pixel_tiers` reports it as `cpu_hot_bytes`. Everything older is L2, and
+  when the ledger exceeds the budget at most eight cold holders per tick become a lazy reload — but only leaves
+  whose rebuild the registry can reproduce and whose memory the eviction actually frees: `FrozenAsset::decoded`
+  pixels (set by `ResidentAssets::freeze` alone, cleared by every pixel edit) that no store holds any more
+  (`ResidentAssets::held_addresses()`; the stores' own budgets govern the rest) and `Patched` chains over them.
+  Painted, scaled, composited and captured results stay resident; a materialized `Deferred::Composite` drops its
+  plan (`take()`), because retaining it pinned every input's GPU texture through the readback closures (4,029
+  bind groups on retired textures and 1,402 HAL textures beyond the ledger in
+  `target/macos-soak-evidence/l0-measure-3`); a `Deferred::Lazy` readback result is never CPU-evicted, because
+  its rebuild is a synchronous GPU read (evicting the cold ones every tick cost 345 readbacks/s and +7 ms per
+  tick in `l0-measure-6`). The GPU snapshot ledger governs those versions instead. Over the smoke tier nothing
+  is evicted in practice: every decoded CG stays store-held and every readback result stays lazy, so the
+  eviction path fires 0 times (`cpu_pixel_evictions`, `l0-final-host`).
+- `GfxState::set_cpu_pixel_budget` pins the budget; otherwise it derives from a 600-tick sliding window of the
+  bytes read per tick (`SurfaceRegistry::cpu_pixel_hot_peak`: every `read_pixels`/`pixels`/`read_region` read
+  and every snapshot the presenter uploads is noted per leaf for the tick, so a composition that is retired at
+  the next FrameEnd still counts): `max(peak × 1.5, 1 MiB)` clamped to `CPU_PIXEL_BUDGET_CAP_BYTES` (64 MiB on
+  hosts, 16 MiB on Horizon). Over the smoke tier a quiet tick reads 0–1.3 MiB and the settings page reads
+  31 MiB in one tick (11.9 MiB of it still resident when sampled, soak column `l0_resident_bytes`), so the
+  derived budget sits at 47 MiB after that and at the 1 MiB floor in idle scenes; the live set peaks at 14 MiB.
+  When the L0 set exceeds the derived budget and the platform cap cannot grow it further the tick reports
+  `surface.pixels.l0_over_budget`.
+
+### Residency tiers
+
+Every cache is assigned to one tier by what reads it and what a rebuild costs. The hot sets were measured on
+the native Metal host over the smoke tier (`macos-soak`, columns named below; `target/macos-soak-evidence/`):
+the "Hot sets" and "Residency counters" tables in `report.md` reproduce them for every run.
+
+| Cache | Tier | Read clock | Rebuild | Measured hot set | Live peak | Budget |
+| --- | --- | --- | --- | --- | --- | --- |
+| Frozen CPU pixels under versions | L0 read within two ticks, L2 the rest (nothing is L1: a leaf is either warm or evictable) | `read_at` within `DEFAULT_PIXEL_WARM_TICKS`, every read noted per tick | decode (store-released) or GPU read (never) | 0–1.3 MiB p50, 31 MiB read in the busiest tick, 11.9 MiB resident peak (`l0_resident_bytes`, `cpu_pixel_hot_peak`) | 14 MiB | derived (47 MiB after the peak), cap 64/16 MiB |
+| GPU-backed snapshots | GPU ledger | — | readback | 36.6 MiB peak (`gfx_gpu_snapshot_bytes`) | 36.6 MiB | 64 MiB hosts, 16 MiB Horizon |
+| Asset cache (`TextureStore`) | L0 keys resolved this frame, by the frame, or held by versions; L1 the rest; L2 evicted LRU | `touched_frame`, `used` | decode, 6.0 ms mean per CG (`aux_sync_decode_us`/`aux_sync_loads`) | 4–19 keys, 0.8–5.6 MiB per frame (`asset_frame_touches`, `asset_frame_touch_bytes`) | 34.6 MiB at 32 MiB, 69.3 MiB at 384 MiB (`texture_store_bytes`) | 32 MiB: the sweep 384/128/64/32 MiB evicted nothing above 32; at 32 MiB the whole smoke tier evicts 284 keys and remigrates 53 (0.09/s, `l0-final-host`) with tick p95 medians unchanged |
+| Command-time store (`auxiliary_store`) | mirrors the asset cache through `ResidentAssets` | — | decode | 140 synchronous loads in skip (12.7 ms/s on the main thread, `aux_sync_loads`; the prefetch pool never holds the runtime-valued `CG[FILE]` keys the script loads, so `aux_adoptions` stays 0) | shared bytes only (`aux_exclusive_bytes`, 13 MiB peak) | 16 MiB cap, exclusive entries only |
+| Prefetch pool | L2 (speculative) | insert order | worker decode | prewarm 0.5 MiB/s promoted; 57 hits over the smoke tier after the static scan, which only sees constant `CG[FILE]` keys (`prefetch_hits`, 538 LRU yields) | 30.8 MiB peak at 32 MiB, formerly 191 MiB of mostly unused decodes at 192 MiB | 32 MiB: the prewarm set needs 30.5 MiB at once |
+| PCM cache | L2 | — | decode | 0 loads over the smoke tier (`pcm_hits`, `pcm_decodes`; all audio is Ogg-streamed) | 0 | 0 |
+| Renderer/sink `TextureCache` idle pools | L2 | — | `create_texture` | 8 hits in 5,384 uploads at 26–71 MiB (`idle_pool_hits`, `idle_pool_misses`) | 64 MiB | 0 MiB |
+| Sink `LayerSurfaces` pool | L1 | fence recycle | `create_texture` | 67–100% of acquires in dialogue/skip (`sink_pool_reused`) | within the sink surface budget | unchanged |
+| Glyph sheet block cache | L1 | `last_use` | zlib block | 95–100% hits, 42 blocks (`glyph_sheet_hits`) | 2.6 MiB | unchanged |
+| GPU glyph atlas | L1 | generation | rasterize + upload | 50–94% hits, 4,443 glyphs in skip (`atlas_hits`) | 13 MiB (`gpu_text`) | 32 MiB |
+
+Two defects the measurements exposed and fixed: the prefetch pool stopped requesting once full (`break` on
+the budget check, so 191 MiB of warm-up decodes sat unconsumed for 550 s; it now yields its coldest entry to a
+nearer request), and the scan window was anchored at `pc = 0` instead of the task's `pc`. The pool still only
+serves the constant-key prewarm because most `CG[FILE]` values are runtime expressions the scan cannot read.
 
 ### GPU budgets
 
 `GpuBudgets` (`WgpuRenderer::gpu_budgets` / `set_gpu_budgets`) is a runtime table of eight caps;
 `gpu_memory_cap()` is their sum plus the per-surface (`MAX_SURFACE_BYTES` × 4) and vertex
 (`VERTEX_BUDGET_BYTES` = 16 MiB × 2) allowances. `GpuBudgets::HORIZON` is applied on Horizon in
-`WgpuRenderer::new_with_context_and_tuning` and referenced by the `cfg(target_os = "horizon")` constants:
+`WgpuRenderer::new_with_context_and_tuning` and referenced by the `cfg(target_os = "horizon")` constants. The
+host peaks are the smoke-tier maxima over dialogue, skip, config, save/load, cg mode, title and mixed
+(`l0-measure-baseline`); the Horizon column is the peak under the table itself in `macos-soak --horizon-budgets`
+(`l0-final-horizon`), which runs every scenario on Metal with zero `gpu.surface.budget` refusals.
 
-| Cap | Horizon | Elsewhere |
-| --- | --- | --- |
-| targets (`TargetSet`) | 64 MiB total, 32 MiB per target | 2 GiB total, 128 MiB per target |
-| renderer surfaces (`LayerSurfaces`) | 64 MiB total, 32 MiB per surface | 2 GiB total, 128 MiB per surface |
-| sink surfaces | 96 MiB | 2 GiB |
-| texture store | 64 MiB (the Switch host's `asset_cache_mb`) | 256–384 MiB on the desktop hosts |
-| sink input uploads | 32 MiB | 128 MiB |
-| text layers | 32 MiB | 128 MiB |
-| glyph atlas | 32 MiB | 32 MiB |
-| idle texture pools (renderer and sink, one each) | 8 MiB | 64 MiB |
+| Cap | Horizon | Elsewhere | Host peak (MiB) | Peak under the table (MiB) |
+| --- | --- | --- | ---: | ---: |
+| targets (`TargetSet`) | 64 MiB total, 32 MiB per target | 2 GiB total, 128 MiB per target | 32.4 | 32.4 |
+| renderer surfaces (`LayerSurfaces`) | 64 MiB total, 32 MiB per surface | 2 GiB total, 128 MiB per surface | 15.3 | 15.3 |
+| sink surfaces | 96 MiB | 2 GiB | 93.1 | 91.0 (the cap binds: the pool recycles to stay under it) |
+| texture store | 32 MiB | 32 MiB | 34.6 CPU / 26.4 GPU | 31.6 CPU |
+| sink input uploads | 32 MiB | 128 MiB | 15.6 | 15.6 |
+| text layers | 32 MiB | 128 MiB | 13.0 | 13.0 |
+| glyph atlas | 32 MiB | 32 MiB | 13.0 | 13.0 |
+| idle texture pools (renderer and sink, one each) | 0 MiB (2 per size kept by count) | 0 MiB (8 per size kept by count) | 0 | 0 |
 
-Each Horizon line is 1.4–3.5× the peak the real game reaches through the Switch mock on the host (settings
-page: sink 68.5 MiB, renderer surfaces 21.1 MiB, targets 18.1 MiB), and the whole title → settings → 1500-tick
-dialogue flow runs under it with no `gpu.surface.budget` refusal; `macos-soak --horizon-budgets` repeats every
-soak scenario on Metal under the same table. The numbers stay provisional until the console's `memblock probe`
-curve confirms them.
+The host peaks are the smoke-tier maxima in `l0-final-host` and the last column the maxima in
+`l0-final-horizon` (`macos-soak --horizon-budgets`, every scenario on Metal under `GpuBudgets::HORIZON` with the
+sink resident under its 96 MiB cap and every recycle checkpoint within 110% of its first sample). The targets,
+renderer surfaces, sink surfaces, sink inputs, text layers and glyph atlas rows keep the console values the
+Switch mock validated (settings page: sink 68.5 MiB, renderer surfaces 21.1 MiB, targets 18.1 MiB; 1.4–3.5× the
+host peaks above); the two pool rows are stated as counts because the console's `memblock probe` curve is still
+the missing evidence for them. The Horizon GPU snapshot cap (16 MiB) and the Horizon CPU pixel cap (16 MiB) are
+`cfg(target_os = "horizon")` constants, so the Metal run exercises the derived budgets but not those two caps.
 
 ### Failure policy
 

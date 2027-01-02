@@ -82,6 +82,8 @@ pub struct SurfaceSinkStats {
 
     pub checked_out_held: usize,
 
+    pub pooled: usize,
+
     pub pooled_bytes: usize,
 
     pub cpu_fallbacks: u64,

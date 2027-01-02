@@ -9,7 +9,6 @@ use crate::error::code;
 use crate::meta;
 use crate::path::load_candidates;
 use crate::state::Fade;
-use crate::state::PCM_CACHE_CAP;
 use crate::state::PlayState;
 use crate::state::RESOLVE_CACHE_CAP;
 use crate::state::SoundState;
@@ -143,12 +142,14 @@ impl SoundState {
         prev: (Option<SoundMeta>, i64),
     ) {
         if let Some(hit) = self.pcm_cache.get(&key) {
+            self.pcm_cache_hits = self.pcm_cache_hits.saturating_add(1);
             let pcm = Arc::clone(hit);
             install_stream(layer, Arc::new(Mutex::new(Stream::pcm(key, pcm))));
             return;
         }
         match decode(&key, &bytes) {
             Ok(pcm) => {
+                self.pcm_decodes = self.pcm_decodes.saturating_add(1);
                 let pcm = Arc::new(pcm);
                 self.cache_put(key.clone(), Arc::clone(&pcm));
                 install_stream(layer, Arc::new(Mutex::new(Stream::pcm(key, pcm))));
@@ -167,10 +168,10 @@ impl SoundState {
                 .pcm_cache_bytes
                 .saturating_sub(old.samples.len() * std::mem::size_of::<i16>());
         }
-        if bytes_len > PCM_CACHE_CAP {
+        if bytes_len > self.pcm_cache_cap {
             return;
         }
-        while self.pcm_cache_bytes + bytes_len > PCM_CACHE_CAP {
+        while self.pcm_cache_bytes + bytes_len > self.pcm_cache_cap {
             let Some((_, old)) = self.pcm_cache.pop_first() else {
                 break;
             };

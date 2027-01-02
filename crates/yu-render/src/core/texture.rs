@@ -7,14 +7,20 @@ mod movie;
 mod paths;
 mod prefetch;
 pub(crate) mod preload;
+mod residency;
 mod store;
 
 pub use decode::decode_asset;
 pub use decode::decode_bmp32_bgra;
+pub use decode::decode_dimensions;
 pub use paths::has_extension;
 pub use paths::known_extension_format;
 pub use paths::last_component;
 pub use prefetch::PrefetchStats;
+pub use residency::AssetResidency;
+pub(crate) use residency::Residency;
+use rustc_hash::FxHashMap;
+#[cfg(feature = "backend-wgpu")]
 use rustc_hash::FxHashSet;
 pub use store::TextureStore;
 use yu_diag::Boundary;
@@ -45,6 +51,7 @@ struct Entry {
     bytes: usize,
     used: u64,
     inserted: u64,
+    touched_frame: u64,
     alpha_channel: bool,
     issue: Option<std::rc::Rc<AssetIssue>>,
 }
@@ -59,6 +66,7 @@ enum PrefetchOutcome {
 struct PrefetchDone {
     key: Vec<u8>,
     outcome: PrefetchOutcome,
+    decode_us: u64,
 }
 struct Prefetched {
     tex: yu_gfx::Pixels,
@@ -70,7 +78,7 @@ pub struct PrefetchWorker {
     done: std::sync::mpsc::Receiver<PrefetchDone>,
     handles: Vec<std::thread::JoinHandle<()>>,
     next_worker: usize,
-    pub pending: FxHashSet<Vec<u8>>,
+    pub pending: FxHashMap<Vec<u8>, usize>,
 }
 impl Drop for PrefetchWorker {
     fn drop(&mut self) {

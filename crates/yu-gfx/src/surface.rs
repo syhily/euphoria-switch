@@ -368,13 +368,6 @@ impl PixelStorage {
         }
     }
 
-    pub(crate) fn visit_cpu_leaves(&self, visit: &mut impl FnMut(usize, usize)) {
-        match self {
-            Self::Ready(pixels) => visit(pixels.as_ptr() as usize, pixels.bytes()),
-            Self::Composite(op) => op.visit_cpu_leaves(visit),
-        }
-    }
-
     pub(crate) fn gpu_resident_bytes(&self) -> usize {
         match self {
             Self::Ready(_) => 0,
