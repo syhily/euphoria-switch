@@ -131,11 +131,12 @@ caches, sink, text layers and uploads, each of which is judged by its own ceilin
 growth of live malloc bytes (`mstats`) beyond the
 attributed CPU memory (every decoded pixel from the `Pixels` registry, asset cache, prefetch queue, text bases,
 glyph sheets, fonts, movie decoder, sound PCM) at most 1 MiB/min after
-warm-up (fitted on 8 s window minima so overlay churn does not count; the slope is fitted on the last third
-of a scenario or, for the whole run, on each scenario's last third separately — the verdict judges the worst
-per-scenario slope, so a floor change between scenarios is not growth — after the one-time caches have filled,
-a cyclic scenario also skips the first quarter of every cycle, and physical footprint is reported beside the
-live bytes because it also counts the freed-but-dirty pages the allocator keeps),
+warm-up (a single-pass scenario is fitted on the 8 s window minima of its last quarter, after the one-time
+caches have filled, a cyclic scenario on the second half of its last iteration since its per-iteration settled
+checkpoints already compare the iterations, and the whole-run live-memory verdict groups the samples after the
+warm-up cut by scenario, fits each group the same way and judges the worst slope, so a floor change between
+scenarios is not growth; physical footprint is reported beside the live bytes because it also counts the
+freed-but-dirty pages the allocator keeps),
 per-iteration settled checkpoints of the cyclic scenarios and the return-to-title cycle within 110% of the first
 checkpoint (Metal and the renderer total beyond those caches), second-half dialogue latency growth at most 20%,
 zero validation, readback and script errors, no bind group pinning a retired texture, sink resident textures

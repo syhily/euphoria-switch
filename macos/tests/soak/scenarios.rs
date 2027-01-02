@@ -1016,6 +1016,7 @@ impl Soak {
                 self.restart_engine()?;
                 self.ensure_story()?;
                 self.hold("KEY_CTRL", true);
+                self.current.iters += 1;
             }
             if self.overlay().is_some() {
                 self.hold("KEY_CTRL", false);
@@ -1030,7 +1031,6 @@ impl Soak {
             for _ in 0..4 {
                 self.steps(15)?;
             }
-            self.current.iters += 1;
         }
         self.hold("KEY_CTRL", false);
         self.steps(30)

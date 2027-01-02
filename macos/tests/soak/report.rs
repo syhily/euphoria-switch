@@ -13,7 +13,8 @@ use crate::stats;
 const MIB: f64 = 1_048_576.0;
 const MIN_SLOPE_WINDOWS: usize = 4;
 const MIN_SLOPE_SPAN_S: f64 = 30.0;
-const STEADY_FRACTION: f64 = 2.0 / 3.0;
+const STEADY_FRACTION: f64 = 0.75;
+const WHOLE_RUN_FRACTION: f64 = 2.0 / 3.0;
 const SLOPE_WINDOW: usize = 8;
 
 // Sink pool entries, glyph atlas pages, target sets and the swapchain textures are not
@@ -185,15 +186,22 @@ fn fit_slope(minima: &[(f64, f64)]) -> Option<f64> {
     stats::linear_slope(minima).map(stats::bytes_per_second_to_mib_per_minute)
 }
 
-fn steady_cut(scenario_rows: &[&Sample], warmup: Duration) -> f64 {
-    let first = scenario_rows.first().map_or(0.0, |row| row.elapsed_s);
-    let last = scenario_rows.last().map_or(0.0, |row| row.elapsed_s);
-    warmup_cut(scenario_rows, warmup).max(first + (last - first) * STEADY_FRACTION)
+fn is_cyclic(scenario_rows: &[&Sample]) -> bool {
+    scenario_rows.iter().any(|row| row.iter != scenario_rows[0].iter)
 }
 
 fn slope_after(scenario_rows: &[&Sample], warmup: Duration, value: impl Fn(&Sample) -> f64) -> Option<f64> {
+    if is_cyclic(scenario_rows) {
+        let cut = last_iteration_cut(scenario_rows);
+        let points: Vec<(f64, f64)> = scenario_rows
+            .iter()
+            .filter(|row| row.elapsed_s >= cut)
+            .map(|row| (row.elapsed_s, value(row)))
+            .collect();
+        return fit_slope(&window_minima(&points));
+    }
     let cut = steady_cut(scenario_rows, warmup);
-    let points: Vec<(f64, f64)> = steady_samples(scenario_rows)
+    let points: Vec<(f64, f64)> = scenario_rows
         .iter()
         .filter(|row| row.elapsed_s >= cut)
         .map(|row| (row.elapsed_s, value(row)))
@@ -201,25 +209,22 @@ fn slope_after(scenario_rows: &[&Sample], warmup: Duration, value: impl Fn(&Samp
     fit_slope(&window_minima(&points))
 }
 
-fn steady_samples<'a>(scenario_rows: &[&'a Sample]) -> Vec<&'a Sample> {
-    let cyclic = scenario_rows.iter().any(|row| row.iter != scenario_rows[0].iter);
-    if !cyclic {
-        return scenario_rows.to_vec();
-    }
-    let mut kept = Vec::new();
-    let mut index = 0;
-    while index < scenario_rows.len() {
-        let iter = scenario_rows[index].iter;
-        let end = scenario_rows[index..]
-            .iter()
-            .position(|row| row.iter != iter)
-            .map_or(scenario_rows.len(), |offset| index + offset);
-        let group = &scenario_rows[index..end];
-        let fill = if group.len() >= 8 { group.len() / 4 } else { 0 };
-        kept.extend(&group[fill..]);
-        index = end;
-    }
-    kept
+fn last_iteration_cut(scenario_rows: &[&Sample]) -> f64 {
+    let last = scenario_rows.last().map_or(0.0, |row| row.elapsed_s);
+    let iter = scenario_rows.last().map_or(0, |row| row.iter);
+    let start = scenario_rows
+        .iter()
+        .rev()
+        .take_while(|row| row.iter == iter)
+        .last()
+        .map_or(last, |row| row.elapsed_s);
+    start + (last - start) / 2.0
+}
+
+fn steady_cut(scenario_rows: &[&Sample], warmup: Duration) -> f64 {
+    let first = scenario_rows.first().map_or(0.0, |row| row.elapsed_s);
+    let last = scenario_rows.last().map_or(0.0, |row| row.elapsed_s);
+    warmup_cut(scenario_rows, warmup).max(first + (last - first) * STEADY_FRACTION)
 }
 
 fn whole_run_cut(rows: &[Sample], warmup: Duration) -> f64 {
@@ -231,7 +236,7 @@ fn whole_run_cut(rows: &[Sample], warmup: Duration) -> f64 {
         .map_or(first, |row| row.elapsed_s);
     (warmup_end + warmup.as_secs_f64())
         .min(first + (last - first) * 0.4)
-        .max(first + (last - first) * STEADY_FRACTION)
+        .max(first + (last - first) * WHOLE_RUN_FRACTION)
 }
 
 pub(crate) fn slope_since_public(rows: &[Sample], cut: f64, value: impl Fn(&Sample) -> f64) -> Option<f64> {
