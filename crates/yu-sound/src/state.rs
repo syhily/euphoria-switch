@@ -95,7 +95,17 @@ impl SoundState {
         }
     }
     pub fn resident_bytes(&self) -> usize {
+        let streams = self
+            .layers
+            .values()
+            .filter_map(|layer| layer.stream.as_ref())
+            .chain(self.prewarmed_streams.values())
+            .filter_map(|shared| Stream::try_lock(shared))
+            .map(|stream| stream.resident_bytes())
+            .sum::<usize>();
         self.pcm_cache_bytes
+            + streams
+            + self.movie.borrow().resident_bytes()
             + self
                 .resolve_cache
                 .values()

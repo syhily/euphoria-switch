@@ -803,6 +803,12 @@ pub(crate) fn write_report(
         && let Some(last) = last
     {
         let mut rows = vec![
+            resource_row(
+                "startup footprint (live malloc at the first sample, MiB)",
+                first.malloc_live_bytes as u64,
+                first.malloc_live_bytes as u64,
+                first.malloc_live_bytes as u64,
+            ),
             resource_row("rss (MiB)", first.rss_bytes, last.rss_bytes, peak(|row| row.rss_bytes)),
             resource_row(
                 "footprint (MiB)",

@@ -161,6 +161,8 @@ fn unimplemented(code: &'static str, path: Vec<u8>, detail: impl Into<String>) -
         .at_data(path, 0)
         .with_detail(detail)
 }
+pub(crate) const ALPHA_HEADER_BYTES: usize = 64;
+
 fn source_has_alpha_channel(bytes: &[u8]) -> bool {
     if bytes.len() >= 26 && bytes.starts_with(b"\x89PNG\r\n\x1a\n") && &bytes[12..16] == b"IHDR" {
         return matches!(bytes[25], 4 | 6);

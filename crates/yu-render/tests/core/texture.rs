@@ -1,3 +1,4 @@
+mod alpha_probe;
 mod bmp32_ydg_decode;
 mod fixtures;
 mod normalise;

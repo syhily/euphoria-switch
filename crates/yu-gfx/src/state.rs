@@ -68,6 +68,8 @@ pub(crate) type AssetLoader = std::rc::Rc<dyn Fn(&[u8], crate::HoldKind) -> Opti
 
 pub(crate) const PIXEL_EVICTIONS_PER_TICK: usize = 8;
 pub(crate) type MovieLoader = Box<dyn Fn(&[u8], u32) -> Option<crate::Pixels>>;
+
+pub(crate) type AlphaProber = Box<dyn Fn(&[u8]) -> Option<bool>>;
 pub type TextView<'a> = (&'a [u8], Option<&'a [u8]>, &'a TextStyle, (i64, i64));
 pub enum TextPaintRequest<'a> {
     Draw(&'a TextDraw),

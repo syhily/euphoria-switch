@@ -30,6 +30,7 @@ pub struct Stream {
     pub(crate) total_frames: u64,
     pub(crate) total_ms: i64,
     pub(crate) kind: Kind,
+    pub(crate) source_bytes: usize,
     pub(crate) window: Vec<i16>,
     pub(crate) window_read: usize,
     pub(crate) window_start: u64,
@@ -43,6 +44,7 @@ pub struct Stream {
 impl Stream {
     pub fn ogg(name: Vec<u8>, bytes: Vec<u8>, meta: &AudioMeta) -> Result<Self, Diag> {
         let bytes: Arc<[u8]> = Arc::from(bytes.into_boxed_slice());
+        let source_bytes = bytes.len();
         let kind = if crate::meta::ogg_is_opus(&bytes) {
             let reader = Box::new(OggOpusReader::new(Cursor::new(Arc::clone(&bytes))).map_err(|e| {
                 error::recoverable(
@@ -92,6 +94,7 @@ impl Stream {
             total_frames: meta.total_frames.unwrap_or(0),
             total_ms: meta.total_ms().unwrap_or(0),
             kind,
+            source_bytes,
             window: Vec::new(),
             window_read: 0,
             window_start: 0,
@@ -110,6 +113,7 @@ impl Stream {
         let codec = pcm.codec;
         let total_ms = pcm.total_ms();
         let total_frames = pcm.frames();
+        let source_bytes = pcm.samples.capacity() * std::mem::size_of::<i16>();
         Self {
             name,
             channels,
@@ -119,6 +123,7 @@ impl Stream {
             total_frames,
             total_ms,
             kind: Kind::Pcm(pcm),
+            source_bytes,
             window: Vec::new(),
             window_read: 0,
             window_start: 0,
@@ -152,6 +157,14 @@ impl Stream {
 
     pub fn total_ms(&self) -> i64 {
         self.total_ms
+    }
+
+    pub fn resident_bytes(&self) -> usize {
+        let block = match &self.kind {
+            Kind::Opus { block, .. } => block.capacity() * std::mem::size_of::<i16>(),
+            Kind::Ogg { .. } | Kind::Pcm(_) => 0,
+        };
+        self.source_bytes + block + self.window.capacity() * std::mem::size_of::<i16>()
     }
 
     pub(crate) fn take_error(&mut self) -> Option<Diag> {

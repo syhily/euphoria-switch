@@ -24,15 +24,16 @@ impl GfxState {
         if layer.alpha_aware {
             return true;
         }
-        match &layer.texture {
-            TextureRef::Asset(key) => {
-                if !self.assets.resident_assets.has_alpha_channel(key) && !self.assets.resident_assets.is_missing(key) {
-                    self.resident_asset(key, HoldKind::Cache);
-                }
-                self.assets.resident_assets.has_alpha_channel(key)
+        let TextureRef::Asset(key) = &layer.texture else {
+            return false;
+        };
+        if !self.assets.resident_assets.has_alpha_channel(key) && !self.assets.resident_assets.is_missing(key) {
+            let probed = self.assets.probe_alpha_channel(key).is_some();
+            if !probed {
+                self.resident_asset(key, HoldKind::Cache);
             }
-            _ => false,
         }
+        self.assets.resident_assets.has_alpha_channel(key)
     }
 
     pub(crate) fn scale_identity(edit: &SurfaceEdit<'_>) -> Option<ScaleEdit> {

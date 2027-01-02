@@ -145,6 +145,11 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
             let pixels = loader.borrow_mut().load_shared(key, kind)?;
             Some(pixels)
         });
+        let prober = Rc::clone(&sampler);
+        state
+            .borrow_mut()
+            .assets
+            .set_alpha_prober(move |key| prober.borrow_mut().probe_alpha_channel(key));
     }
     gfx_host.set_texture_sampler(Box::new(StoreSampler { store: sampler }));
 

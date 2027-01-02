@@ -142,11 +142,11 @@ pub(crate) struct Sample {
 
     pub(crate) cpu_texture_prefetch: usize,
 
-    pub(crate) cache_entries: usize,
+    pub(crate) asset_entries: usize,
 
-    pub(crate) cache_walked_bytes: usize,
+    pub(crate) asset_exclusive_bytes: usize,
 
-    pub(crate) cache_pinned_bytes: usize,
+    pub(crate) asset_pinned_bytes: usize,
 
     pub(crate) cpu_text_bases: usize,
 
@@ -490,9 +490,9 @@ impl Sample {
             self.asset_remig_gaps = asset.remig_gaps;
             self.asset_frame_touches = asset.frame_touches;
             self.asset_frame_touch_bytes = asset.frame_touch_bytes;
-            self.cache_entries = asset.entries;
-            self.cache_walked_bytes = asset.exclusive_bytes;
-            self.cache_pinned_bytes = asset.pinned_bytes;
+            self.asset_entries = asset.entries;
+            self.asset_exclusive_bytes = asset.exclusive_bytes;
+            self.asset_pinned_bytes = asset.pinned_bytes;
             let prefetch = residency.prefetch;
             self.prefetch_hits = prefetch.hits;
             self.prefetch_dropped = prefetch.dropped;
@@ -639,9 +639,9 @@ impl Sample {
             ("swapchain_bytes", self.swapchain_bytes.to_string()),
             ("malloc_live_bytes", self.malloc_live_bytes.to_string()),
             ("cpu_texture_prefetch", self.cpu_texture_prefetch.to_string()),
-            ("cache_entries", self.cache_entries.to_string()),
-            ("cache_walked_bytes", self.cache_walked_bytes.to_string()),
-            ("cache_pinned_bytes", self.cache_pinned_bytes.to_string()),
+            ("asset_entries", self.asset_entries.to_string()),
+            ("asset_exclusive_bytes", self.asset_exclusive_bytes.to_string()),
+            ("asset_pinned_bytes", self.asset_pinned_bytes.to_string()),
             ("cpu_text_bases", self.cpu_text_bases.to_string()),
             ("cpu_glyph_sheets", self.cpu_glyph_sheets.to_string()),
             ("cpu_fonts", self.cpu_fonts.to_string()),

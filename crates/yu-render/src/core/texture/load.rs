@@ -3,6 +3,7 @@ use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_gfx::HoldKind;
 
+use crate::core::texture::ALPHA_HEADER_BYTES;
 use crate::core::texture::AssetIssue;
 use crate::core::texture::Cached;
 use crate::core::texture::DECODE;
@@ -103,6 +104,14 @@ impl TextureStore {
             }),
         }
     }
+    pub fn probe_alpha_channel(&mut self, key: &[u8]) -> Option<bool> {
+        let lookup = self.resolve_lookup(key).ok()?;
+        let header = self.source.open_prefix(&lookup, ALPHA_HEADER_BYTES).ok()?;
+        let present = source_has_alpha_channel(&header);
+        self.set_alpha_channel(key, present);
+        Some(present)
+    }
+
     pub(crate) fn load_inner(&mut self, key: &[u8]) -> Cached {
         let bytes = match self.read_source(key) {
             Ok(value) => value,

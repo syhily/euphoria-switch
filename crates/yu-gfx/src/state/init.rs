@@ -116,6 +116,7 @@ impl GfxState {
                 movie_overlay: None,
                 subtitle_overlay: None,
                 asset_loader: None,
+                alpha_prober: None,
                 movie_loader: None,
                 preload_pending: BTreeSet::new(),
                 preloaded: BTreeSet::new(),

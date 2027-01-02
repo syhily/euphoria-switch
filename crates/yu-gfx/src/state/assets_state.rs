@@ -7,11 +7,14 @@ use crate::SizeU32;
 use crate::layer::MovieInfo;
 use crate::layer::MovieOverlay;
 use crate::layer::SubtitleOverlay;
+use crate::state::AlphaProber;
 use crate::state::AssetLoader;
 use crate::state::MovieLoader;
 
 pub struct Assets {
     pub(super) asset_loader: Option<AssetLoader>,
+
+    pub(super) alpha_prober: Option<AlphaProber>,
 
     pub(super) movie_loader: Option<MovieLoader>,
 
@@ -39,6 +42,14 @@ impl Assets {
     pub fn asset_size(&self, key: &[u8]) -> Option<SizeU32> {
         self.asset_sizes.get(key).copied()
     }
+    pub fn set_alpha_prober(&mut self, probe: impl Fn(&[u8]) -> Option<bool> + 'static) {
+        self.alpha_prober = Some(Box::new(probe));
+    }
+
+    pub(crate) fn probe_alpha_channel(&self, key: &[u8]) -> Option<bool> {
+        self.alpha_prober.as_ref()?(key)
+    }
+
     pub fn set_asset_loader(&mut self, load: impl Fn(&[u8], HoldKind) -> Option<crate::Pixels> + 'static) {
         self.asset_loader = Some(std::rc::Rc::new(load));
     }

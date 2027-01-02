@@ -257,6 +257,10 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   budget eviction releases only the evicted pixel copy and leaves the flags in place while another store
   still serves the asset, and `TextureStore::set_resident_assets` republishes every cached texture with its
   flag into the new set so an `Engine::restart()` keeps alpha for textures the renderer still holds.
+  `GfxState::set_asset_loader` is paired with `GfxState::set_alpha_prober` (`TextureStore::probe_alpha_channel`):
+  `CGACT` copies, swaps and freezes ask whether a layer's asset has an alpha channel, and the prober answers
+  from the first 64 source bytes (PNG IHDR colour type, BMP bit depth) — the same flag a decode would record —
+  without decoding; without a prober the question falls back to loading the asset.
   `SAVE[ID]` (`LayerCapture::capture(&mut self,
   &mut GfxState, ..)`) reads the layer through `processed_layer_pixels` (retrying pending ops, reading a
   GPU-backed version back through its lazy storage), then `layer_surface`, then the frozen snapshot a

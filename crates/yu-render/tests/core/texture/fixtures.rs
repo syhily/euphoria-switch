@@ -34,6 +34,17 @@ fn encode_rgba8(width: u32, height: u32, data: &[u8]) -> Vec<u8> {
     out
 }
 
+pub(crate) fn png_rgb_solid(rgb: [u8; 3]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut encoder = rusty_png::Encoder::new(&mut out, 2, 1);
+    encoder.set_color(rusty_png::ColorType::Rgb);
+    encoder.set_depth(rusty_png::BitDepth::Eight);
+    let mut writer = encoder.write_header().expect("encode fixture png");
+    writer.write_image_data(&rgb.repeat(2)).expect("encode fixture png");
+    writer.finish().expect("encode fixture png");
+    out
+}
+
 pub(crate) fn store(files: &[(&[u8], Vec<u8>)], order: Vec<ImageFormat>) -> TextureStore {
     let mut source = MemSource::new();
     for (path, bytes) in files {

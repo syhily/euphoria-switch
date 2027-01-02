@@ -295,17 +295,19 @@ the "Hot sets" and "Residency counters" tables in `report.md` reproduce them for
 | GPU-backed snapshots | GPU ledger | — | readback | 36.6 MiB peak (`gfx_gpu_snapshot_bytes`) | 36.6 MiB | 64 MiB hosts, 16 MiB Horizon |
 | Asset cache (`TextureStore`) | L0 keys resolved this frame, by the frame, or held by versions; L1 the rest; L2 evicted LRU | `touched_frame`, `used` | decode, 6.0 ms mean per CG (`aux_sync_decode_us`/`aux_sync_loads`) | 4–19 keys, 0.8–5.6 MiB per frame (`asset_frame_touches`, `asset_frame_touch_bytes`) | 34.6 MiB at 32 MiB, 69.3 MiB at 384 MiB (`texture_store_bytes`) | 32 MiB: the sweep 384/128/64/32 MiB evicted nothing above 32; at 32 MiB the whole smoke tier evicts 284 keys and remigrates 53 (0.09/s, `l0-final-host`) with tick p95 medians unchanged |
 | Command-time store (`auxiliary_store`) | mirrors the asset cache through `ResidentAssets` | — | decode | 140 synchronous loads in skip (12.7 ms/s on the main thread, `aux_sync_loads`; the prefetch pool never holds the runtime-valued `CG[FILE]` keys the script loads, so `aux_adoptions` stays 0) | shared bytes only (`aux_exclusive_bytes`, 13 MiB peak) | 16 MiB cap, exclusive entries only |
-| Prefetch pool | L2 (speculative) | insert order | worker decode | prewarm 0.5 MiB/s promoted; 57 hits over the smoke tier after the static scan, which only sees constant `CG[FILE]` keys (`prefetch_hits`, 538 LRU yields) | 30.8 MiB peak at 32 MiB, formerly 191 MiB of mostly unused decodes at 192 MiB | 32 MiB: the prewarm set needs 30.5 MiB at once |
-| PCM cache | L2 | — | decode | 0 loads over the smoke tier (`pcm_hits`, `pcm_decodes`; all audio is Ogg-streamed) | 0 | 0 |
-| Renderer/sink `TextureCache` idle pools | L2 | — | `create_texture` | 8 hits in 5,384 uploads at 26–71 MiB (`idle_pool_hits`, `idle_pool_misses`) | 64 MiB | 0 MiB |
-| Sink `LayerSurfaces` pool | L1 | fence recycle | `create_texture` | 67–100% of acquires in dialogue/skip (`sink_pool_reused`) | within the sink surface budget | unchanged |
-| Glyph sheet block cache | L1 | `last_use` | zlib block | 95–100% hits, 42 blocks (`glyph_sheet_hits`) | 2.6 MiB | unchanged |
-| GPU glyph atlas | L1 | generation | rasterize + upload | 50–94% hits, 4,443 glyphs in skip (`atlas_hits`) | 13 MiB (`gpu_text`) | 32 MiB |
 
-Two defects the measurements exposed and fixed: the prefetch pool stopped requesting once full (`break` on
-the budget check, so 191 MiB of warm-up decodes sat unconsumed for 550 s; it now yields its coldest entry to a
-nearer request), and the scan window was anchored at `pc = 0` instead of the task's `pc`. The pool still only
-serves the constant-key prewarm because most `CG[FILE]` values are runtime expressions the scan cannot read.
+The plateau census (`target/macos-soak-evidence/l0-census`, `malloc_history -callTree` 60 s into the
+settings page, 241 MiB under stacks) attributes the live bytes beyond every cache: about 70 MiB is engine
+static (48.6 MiB of embedded fonts, glyph sheet, subtitles and decompressed assets, 8.7 MiB of YPF mount
+index, 7 MiB of boot tables; `build_game_engine` plus the prewarmed assets, reported as "startup footprint"
+in the soak), 36 MiB is GPU
+command streaming in process memory (Metal command-buffer storage pools, wgpu command buffers, the readback
+cache), 19 MiB is VM and scheduler state, and the rest is a long tail.
+
+Two findings from it are fixed: a layer's alpha channel is probed from the asset header instead of decoded
+(`TextureStore::probe_alpha_channel`; the settings page decoded three 3 MiB PNGs per tick for that flag), and
+the sound ledger now counts every stream's compressed source, decode window and the movie ring
+(`Stream::resident_bytes`; a 6.2 MiB Ogg window was unattributed).
 
 ### GPU budgets
 

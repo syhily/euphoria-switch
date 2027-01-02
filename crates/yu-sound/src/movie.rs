@@ -33,6 +33,10 @@ impl Default for MovieAudio {
 }
 
 impl MovieAudio {
+    pub fn resident_bytes(&self) -> usize {
+        self.ring.capacity() * std::mem::size_of::<i16>()
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self {
