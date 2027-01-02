@@ -380,10 +380,10 @@ impl ExactComposer {
                                 let mask_key = if has_mask { item.mask_key } else { 0 };
                                 let mask_view_ref = item.mask_view.as_ref().unwrap_or(&self.dummy_mask_view);
                                 let bg_key = BindGroupKey {
-                                    dst_id: out_key,
-                                    scratch_id: read_key,
-                                    src_id: item.src_key,
-                                    mask_id: mask_key,
+                                    dst: out_key,
+                                    scratch: read_key,
+                                    src: item.src_key,
+                                    mask: mask_key,
                                 };
                                 let bg =
                                     self.get_bind_group(bg_key, [out_view, &item.src_view, mask_view_ref, read_view]);

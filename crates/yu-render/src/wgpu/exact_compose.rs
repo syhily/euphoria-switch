@@ -189,6 +189,12 @@ impl ExactComposer {
         self.evict_bind_groups();
     }
 
+    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+        if let Some(scratch) = self.scratch.borrow().as_ref() {
+            visit(scratch.id, scratch.width as usize * scratch.height as usize * 4);
+        }
+    }
+
     pub(crate) fn live_bytes(&self) -> usize {
         let scratch = self.scratch.borrow().as_ref().map_or(0, |s| {
             s.width as usize * s.height as usize * 4 + s.width as usize * s.height as usize * 4
@@ -254,10 +260,10 @@ impl ExactComposer {
         let has_mask = mask_view.is_some();
         let mask_view_ref = mask_view.unwrap_or(&self.dummy_mask_view);
         let key = BindGroupKey {
-            dst_id: scratch_id | SEQUENCE_SCRATCH_BIT,
-            scratch_id: dst_key,
-            src_id: src_key,
-            mask_id: if has_mask { mask_key } else { 0 },
+            dst: dst_key,
+            scratch: scratch_id | SEQUENCE_SCRATCH_BIT,
+            src: src_key,
+            mask: if has_mask { mask_key } else { 0 },
         };
         let bg = self.get_bind_group(key, [&scratch_view, src_view, mask_view_ref, dst_view]);
 

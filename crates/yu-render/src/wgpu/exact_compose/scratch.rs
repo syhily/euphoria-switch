@@ -52,6 +52,9 @@ impl ExactComposer {
                 return (s.tex.clone(), s.view.clone(), s.id);
             }
         }
+        if let Some(old) = self.scratch.borrow_mut().take() {
+            self.forget_textures(&[old.id]);
+        }
         let tex = ctx.device.create_texture(&wgpu::TextureDescriptor {
             texture_binding_view_dimension: None,
             label: Some("yu-backend-wgpu exact compose scratch"),

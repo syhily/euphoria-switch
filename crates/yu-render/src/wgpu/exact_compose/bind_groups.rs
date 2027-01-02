@@ -10,10 +10,21 @@ pub(crate) struct CachedBindGroup {
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct BindGroupKey {
-    pub(crate) dst_id: u64,
-    pub(crate) scratch_id: u64,
-    pub(crate) src_id: u64,
-    pub(crate) mask_id: u64,
+    pub(crate) dst: u64,
+
+    pub(crate) scratch: u64,
+
+    pub(crate) src: u64,
+
+    pub(crate) mask: u64,
+}
+
+impl BindGroupKey {
+    fn references(&self, id: u64) -> bool {
+        [self.dst, self.scratch, self.src, self.mask]
+            .iter()
+            .any(|keyed| *keyed == id || *keyed == (id | SEQUENCE_SCRATCH_BIT))
+    }
 }
 
 impl ExactComposer {
@@ -21,12 +32,9 @@ impl ExactComposer {
         if ids.is_empty() {
             return;
         }
-        let mut retired = ids.to_vec();
-        retired.sort_unstable();
-        let gone = |id: &u64| retired.binary_search(id).is_ok();
         self.bind_groups
             .borrow_mut()
-            .retain(|key, _| ![key.dst_id, key.src_id, key.mask_id].iter().any(gone));
+            .retain(|key, _| !ids.iter().any(|id| key.references(*id)));
     }
 
     pub(crate) fn clear_bind_groups(&self) {
@@ -34,13 +42,19 @@ impl ExactComposer {
     }
 
     pub(crate) fn audit_groups(&self, live: &std::collections::BTreeSet<u64>) -> Vec<(u64, &'static str)> {
+        let scratch = self.scratch.borrow().as_ref().map_or(0, |s| s.id);
         let mut offenders = Vec::new();
         for key in self.bind_groups.borrow().keys() {
-            for id in [key.dst_id, key.src_id, key.mask_id] {
-                if id & SEQUENCE_SCRATCH_BIT != 0 {
+            for id in [key.dst, key.scratch, key.src, key.mask] {
+                if id == 0 {
                     continue;
                 }
-                if id != 0 && !live.contains(&id) {
+                let stale = if id & SEQUENCE_SCRATCH_BIT != 0 {
+                    id & !SEQUENCE_SCRATCH_BIT != scratch
+                } else {
+                    !live.contains(&id)
+                };
+                if stale {
                     offenders.push((id, "exact_compose"));
                 }
             }

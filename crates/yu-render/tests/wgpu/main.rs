@@ -3,6 +3,7 @@
 mod command_parity;
 mod engine_row_wgsl;
 mod exact_carry;
+mod exact_compose_cache;
 mod exact_composite_test;
 mod exact_disabled;
 mod filter_exactness;
