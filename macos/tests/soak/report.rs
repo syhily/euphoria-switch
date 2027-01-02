@@ -505,8 +505,8 @@ pub(crate) fn verdicts(
             },
             detail: match row.live_slope_mib_min {
                 Some(slope) => format!(
-                    "live malloc bytes beyond the asset, prefetch and text caches {slope:+.2} MiB/min (limit {:.1}); footprint minus the \
-                     cache {:+.2}, raw footprint {:+.2} MiB/min; footprint start {:.1} end {:.1} peak {:.1} MiB",
+                    "live malloc bytes beyond every decoded pixel, glyph sheet, font, movie and sound cache {slope:+.2} MiB/min (limit {:.1}); \
+                     footprint minus the asset cache {:+.2}, raw footprint {:+.2} MiB/min; footprint start {:.1} end {:.1} peak {:.1} MiB",
                     thresholds.footprint_mib_per_min,
                     row.footprint_ex_assets_slope_mib_min.unwrap_or(0.0),
                     row.footprint_slope_mib_min.unwrap_or(0.0),
