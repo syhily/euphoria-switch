@@ -5,13 +5,74 @@ use yu_render::core::Surface;
 use yu_render::wgpu::readback::ReadbackCache;
 use yu_render::wgpu::readback::trim_bounds_with;
 
-fn layer(texture: &wgpu::Texture) -> wgpu::TexelCopyTextureInfo<'_> {
-    wgpu::TexelCopyTextureInfo {
-        texture,
-        mip_level: 0,
-        origin: wgpu::Origin3d::ZERO,
-        aspect: wgpu::TextureAspect::All,
+const SPIN_WGSL: &str = r#"
+@group(0) @binding(0) var<storage, read_write> sink: array<u32>;
+
+@compute @workgroup_size(64)
+fn spin(@builtin(local_invocation_id) id: vec3<u32>) {
+    var x: u32 = id.x + 1u;
+    for (var i: u32 = 0u; i < 20_000_000u; i++) {
+        x = x * 747796405u + 2891336453u;
     }
+    if (x == 1u) {
+        sink[0] = x;
+    }
+}
+"#;
+
+fn spin_shader(ctx: &yu_render::wgpu::GpuContext) -> wgpu::CommandBuffer {
+    let sink = ctx.device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("readback busy sink"),
+        size: 4,
+        usage: wgpu::BufferUsages::STORAGE,
+        mapped_at_creation: false,
+    });
+    let module = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("readback busy spin"),
+        source: wgpu::ShaderSource::Wgsl(SPIN_WGSL.into()),
+    });
+    let layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("readback busy layout"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::COMPUTE,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Storage { read_only: false },
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    });
+    let group = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("readback busy group"),
+        layout: &layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: sink.as_entire_binding(),
+        }],
+    });
+    let pipeline = ctx.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        label: Some("readback busy pipeline"),
+        layout: None,
+        module: &module,
+        entry_point: None,
+        compilation_options: Default::default(),
+        cache: None,
+    });
+    let mut busy = ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("readback busy"),
+    });
+    {
+        let mut pass = busy.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some("readback busy pass"),
+            timestamp_writes: None,
+        });
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.dispatch_workgroups(1, 1, 1);
+    }
+    busy.finish()
 }
 
 #[test]
@@ -19,12 +80,11 @@ fn blocking_readback_gives_up_after_its_timeout() {
     let Some(ctx) = crate::support::test_gpu_context() else {
         return;
     };
-    let side = 2048;
     let descriptor = wgpu::TextureDescriptor {
         label: Some("readback busy texture"),
         size: wgpu::Extent3d {
-            width: side,
-            height: side,
+            width: 4,
+            height: 4,
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,
@@ -36,21 +96,9 @@ fn blocking_readback_gives_up_after_its_timeout() {
         texture_binding_view_dimension: None,
     };
     let a = ctx.device.create_texture(&descriptor);
-    let b = ctx.device.create_texture(&descriptor);
-    let extent = wgpu::Extent3d {
-        width: side,
-        height: side,
-        depth_or_array_layers: 1,
-    };
-    let mut busy = ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("readback busy"),
-    });
-    // Lavapipe copies at tens of GB/s; 2.5 GiB keeps the queue busy well past the zero-timeout poll.
-    for _ in 0..80 {
-        busy.copy_texture_to_texture(layer(&a), layer(&b), extent);
-        busy.copy_texture_to_texture(layer(&b), layer(&a), extent);
-    }
-    ctx.queue.submit(Some(busy.finish()));
+    // The spin loop outlives a zero-timeout poll on every backend and stays under the default
+    // timeout on lavapipe, where one workgroup runs on one CPU thread.
+    ctx.submit(Some(spin_shader(&ctx)));
     let encoder = || {
         ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("readback probe"),
