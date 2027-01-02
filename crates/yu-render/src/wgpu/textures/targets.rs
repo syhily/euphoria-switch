@@ -9,7 +9,6 @@ use yu_gfx::LayerId;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::TARGET;
-use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::MAX_TARGET_BYTES;
 use crate::wgpu::textures::RenderTarget;
 use crate::wgpu::textures::create_target;
@@ -18,7 +17,7 @@ use crate::wgpu::textures::total_target_budget;
 pub struct TargetSet {
     pub(super) screen: Option<RenderTarget>,
     pub(super) offscreen: BTreeMap<LayerId, RenderTarget>,
-    pub(super) snapshots: BTreeMap<CopyId, std::rc::Rc<TexRef>>,
+    pub(super) snapshots: BTreeMap<CopyId, crate::wgpu::surfaces::GpuPixels>,
     pub(super) snapshot_sources: BTreeMap<CopyId, usize>,
     pub(super) retired: Vec<u64>,
 }
@@ -134,29 +133,25 @@ impl TargetSet {
         Ok(self.offscreen.get(id).expect("offscreen target set above"))
     }
 
-    pub(crate) fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
-        self.visit_textures(&mut |id, _| {
-            out.insert(id);
-        });
-    }
-
-    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+    pub(crate) fn parked_textures(&self, visit: &mut impl FnMut(u64, usize)) {
         for target in self.screen.iter().chain(self.offscreen.values()) {
             visit(target.id, target.width as usize * target.height as usize * 4);
-        }
-        for tex in self.snapshots.values() {
-            visit(tex.id, tex.bytes());
         }
     }
 
     pub(crate) fn allocated_bytes(&self) -> usize {
         let mut seen = BTreeSet::new();
         let mut total = 0usize;
-        self.visit_textures(&mut |id, bytes| {
+        self.parked_textures(&mut |id, bytes| {
             if seen.insert(id) {
                 total = total.saturating_add(bytes);
             }
         });
+        for tex in self.snapshots.values() {
+            if seen.insert(tex.id) {
+                total = total.saturating_add(tex.bytes());
+            }
+        }
         total
     }
 
@@ -171,10 +166,6 @@ impl TargetSet {
 
     pub(crate) fn total_budget_bytes(&self) -> usize {
         total_target_budget()
-    }
-
-    pub(crate) fn holds_texture(&self, id: u64) -> bool {
-        self.view_by_id(id).is_some()
     }
 
     pub(crate) fn take_retired(&mut self) -> Vec<u64> {

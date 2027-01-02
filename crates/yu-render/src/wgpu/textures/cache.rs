@@ -2,7 +2,6 @@ mod assets;
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::rc::Rc;
 
 use yu_diag::Diag;
 
@@ -11,14 +10,14 @@ use crate::wgpu::device::LIMIT;
 use crate::wgpu::device::TARGET;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::TARGET_FORMAT;
-use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::textures::FrozenEntry;
 use crate::wgpu::textures::GpuTexture;
 use crate::wgpu::textures::MovieSlot;
 use crate::wgpu::textures::allocate_texture_id;
 
 pub struct TextureCache {
-    pub(super) textures: rustc_hash::FxHashMap<u64, Rc<GpuTexture>>,
+    pub(super) textures: rustc_hash::FxHashMap<u64, crate::wgpu::surfaces::GpuPixels>,
     pub(super) asset_ids: BTreeMap<Vec<u8>, (u64, u64)>,
     pub(super) asset_texture_ids: std::collections::BTreeSet<u64>,
     pub(super) asset_keys: rustc_hash::FxHashMap<u64, Vec<u8>>,
@@ -62,21 +61,6 @@ impl TextureCache {
             asset_upload_us: 0,
             total_uploads: 0,
         }
-    }
-
-    pub(crate) fn holds_texture(&self, id: u64) -> Vec<&'static str> {
-        let mut holders = Vec::new();
-        if self.textures.contains_key(&id) {
-            holders.push("textures.cache");
-        }
-        if self
-            .frozen_assets
-            .values()
-            .any(|entry| entry.texture.upgrade().is_some_and(|texture| texture.id == id))
-        {
-            holders.push("textures.frozen");
-        }
-        holders
     }
 
     pub(crate) fn idle_budget(&self) -> usize {
@@ -151,25 +135,27 @@ impl TextureCache {
     }
 
     pub fn get(&self, id: u64) -> Option<&GpuTexture> {
-        self.textures.get(&id).map(Rc::as_ref)
+        self.textures.get(&id).map(|tex| tex.get())
     }
 
-    pub(crate) fn shared(&self, id: u64) -> Option<Rc<TexRef>> {
-        self.textures.get(&id).cloned()
+    #[track_caller]
+    pub(crate) fn shared(&self, id: u64) -> Option<GpuPixels> {
+        let tex = self.textures.get(&id)?;
+        Some(tex.share())
     }
 
     pub(super) fn can_overwrite(&self, id: u64, width: u32, height: u32) -> bool {
         self.textures
             .get(&id)
-            .is_some_and(|entry| Rc::strong_count(entry) == 1 && entry.width == width && entry.height == height)
+            .is_some_and(|entry| entry.is_exclusive() && entry.width == width && entry.height == height)
     }
 
     pub fn asset_id(&self, key: &[u8]) -> Option<u64> {
         self.asset_ids.get(key).map(|(id, _)| *id)
     }
 
-    pub(super) fn recycle_texture(&mut self, tex: Rc<GpuTexture>) {
-        let Ok(owned) = Rc::try_unwrap(tex) else {
+    pub(super) fn recycle_texture(&mut self, tex: crate::wgpu::surfaces::GpuPixels) {
+        let Ok(owned) = tex.take_exclusive() else {
             return;
         };
         let (width, height) = (owned.width, owned.height);
@@ -278,7 +264,7 @@ impl TextureCache {
         let id = allocate_texture_id();
         self.textures.insert(
             id,
-            Rc::new(GpuTexture {
+            crate::wgpu::surfaces::GpuPixels::new(GpuTexture {
                 id,
                 width,
                 height,
@@ -324,7 +310,7 @@ impl TextureCache {
         let id = allocate_texture_id();
         self.textures.insert(
             id,
-            Rc::new(GpuTexture {
+            crate::wgpu::surfaces::GpuPixels::new(GpuTexture {
                 id,
                 width,
                 height,
@@ -337,23 +323,6 @@ impl TextureCache {
 
     pub(super) fn is_pinned(&self, id: u64) -> bool {
         self.solid_id == Some(id) || self.asset_texture_ids.contains(&id)
-    }
-
-    pub(crate) fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
-        self.visit_textures(&mut |id, _| {
-            out.insert(id);
-        });
-    }
-
-    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
-        for texture in self.textures.values() {
-            visit(texture.id, texture.bytes());
-        }
-        for entry in self.frozen_assets.values() {
-            if let Some(tex) = entry.texture.upgrade() {
-                visit(tex.id, tex.bytes());
-            }
-        }
     }
 
     pub(crate) fn idle_pool(&self) -> (usize, usize) {

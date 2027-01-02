@@ -6,7 +6,6 @@ mod prepare_frozen;
 pub(crate) mod text;
 
 use std::collections::BTreeMap;
-use std::rc::Rc;
 
 pub(in crate::wgpu) use build::PlanInput;
 pub(crate) use build::PlanScratch;
@@ -23,6 +22,7 @@ use crate::core::TextureStore;
 use crate::core::report::code_diag;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::surfaces::Content;
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
@@ -60,14 +60,15 @@ fn texref_token(texture: &TextureRef) -> u64 {
     hash
 }
 
+#[track_caller]
 pub(crate) fn resolve_ref(
     ctx: &GpuContext,
     textures: &mut TextureStore,
     gpu: &mut TextureCache,
     targets: &TargetSet,
     params: ResolveRefRequest<'_>,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
-) -> Result<Rc<TexRef>, Diag> {
+    bases: &mut BTreeMap<(LayerId, u64), GpuPixels>,
+) -> Result<GpuPixels, Diag> {
     let ResolveRefRequest {
         id,
         texture,
@@ -79,9 +80,9 @@ pub(crate) fn resolve_ref(
         texref_token(texture) ^ fill_token(fill) ^ fill_token(Some(blank)).rotate_left(17),
     );
     if let Some(hit) = bases.get(&key) {
-        return Ok(hit.clone());
+        return Ok(hit.share());
     }
-    let tex: Rc<TexRef> = match texture {
+    let tex: GpuPixels = match texture {
         TextureRef::Movie { asset, frame } => {
             let gpu_id = gpu.ensure_movie(ctx, textures, asset, *frame)?;
             gpu.shared(gpu_id).ok_or_else(|| code_diag("gpu.asset_missing"))?
@@ -93,7 +94,7 @@ pub(crate) fn resolve_ref(
         TextureRef::SolidBlack1x1 => {
             let gpu_id = gpu.ensure_solid_color(ctx, fill.unwrap_or(blank))?;
             let uploaded = gpu.get(gpu_id).ok_or_else(|| code_diag("gpu.solid_missing"))?;
-            Rc::new(TexRef {
+            GpuPixels::new(TexRef {
                 id: uploaded.id,
                 width: uploaded.width,
                 height: uploaded.height,
@@ -102,17 +103,15 @@ pub(crate) fn resolve_ref(
             })
         }
         TextureRef::Snapshot(copy_id) => targets
-            .snapshot(*copy_id)
-            .cloned()
+            .snapshot_shared(*copy_id)
             .ok_or_else(|| code_diag(code::COPY_SNAPSHOT_MISSING))?,
         TextureRef::Offscreen(group) => targets
             .offscreen(group)
-            .map(TexRef::from_target)
-            .map(Rc::new)
+            .map(|target| GpuPixels::new(TexRef::from_target(target)))
             .ok_or_else(|| code_diag("gfx.copy.source.offscreen_missing"))?,
         TextureRef::None => return Err(code_diag("gfx.copy.source.texture_none")),
     };
-    bases.insert(key, tex.clone());
+    bases.insert(key, tex.share());
     Ok(tex)
 }
 
@@ -128,7 +127,7 @@ fn fill_token(fill: Option<[u8; 4]>) -> u64 {
 
 #[derive(Default)]
 pub(crate) struct TextUploads {
-    layers: BTreeMap<LayerId, (u64, Rc<TexRef>)>,
+    layers: BTreeMap<LayerId, (u64, GpuPixels)>,
 }
 
 fn text_gpu_identity(revision: u64, signature: u64, raw_hash: u64, base_key: u64) -> u64 {

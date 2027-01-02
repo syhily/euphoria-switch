@@ -1,7 +1,6 @@
 use yu_gfx::CopyId;
 use yu_gfx::LayerId;
 
-use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::RenderTarget;
 use crate::wgpu::textures::targets::TargetSet;
 
@@ -14,8 +13,14 @@ impl TargetSet {
         self.offscreen.get(id)
     }
 
-    pub fn snapshot(&self, id: CopyId) -> Option<&std::rc::Rc<TexRef>> {
+    pub fn snapshot(&self, id: CopyId) -> Option<&crate::wgpu::surfaces::GpuPixels> {
         self.snapshots.get(&id)
+    }
+
+    #[track_caller]
+    pub fn snapshot_shared(&self, id: CopyId) -> Option<crate::wgpu::surfaces::GpuPixels> {
+        let tex = self.snapshots.get(&id)?;
+        Some(tex.share())
     }
 
     pub(crate) fn holds_snapshot_texture(&self, id: u64) -> bool {
@@ -26,11 +31,8 @@ impl TargetSet {
         self.snapshots.contains_key(&id)
     }
 
-    pub(crate) fn snapshot_refs(&self) -> Vec<(CopyId, std::rc::Rc<TexRef>)> {
-        self.snapshots
-            .iter()
-            .map(|(id, tex)| (*id, std::rc::Rc::clone(tex)))
-            .collect()
+    pub(crate) fn snapshot_refs(&self) -> Vec<(CopyId, crate::wgpu::surfaces::GpuPixels)> {
+        self.snapshots.iter().map(|(id, tex)| (*id, tex.share())).collect()
     }
 
     pub(crate) fn snapshot_is(&self, id: CopyId, surface: &yu_gfx::FrozenSurface) -> bool {
@@ -41,7 +43,7 @@ impl TargetSet {
         self.snapshot_sources.insert(id, surface.storage_identity());
     }
 
-    pub(crate) fn set_snapshot(&mut self, id: CopyId, tex: std::rc::Rc<TexRef>) {
+    pub(crate) fn set_snapshot(&mut self, id: CopyId, tex: crate::wgpu::surfaces::GpuPixels) {
         self.snapshots.insert(id, tex);
     }
 

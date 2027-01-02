@@ -20,76 +20,33 @@ impl SinkShared {
         }
     }
 
-    pub(crate) fn live_texture_ids(&self, out: &mut std::collections::BTreeSet<u64>) {
-        self.visit_textures(&mut |id, _| {
-            out.insert(id);
-        });
-    }
-
-    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
-        self.surfaces.visit_textures(visit);
-        self.gpu.visit_textures(visit);
-        self.targets.visit_textures(visit);
-        self.text_gpu.borrow().visit_textures(visit);
-        if let Some(exact) = &self.exact {
-            exact.visit_textures(visit);
-        }
-    }
-
     pub(crate) fn idle_pool(&self) -> (usize, usize) {
         self.gpu.idle_pool()
     }
 
-    pub(crate) fn holds_texture(&self, id: u64) -> Vec<&'static str> {
-        let mut holders = self
-            .surfaces
-            .holds_texture(id)
-            .into_iter()
-            .map(|holder| match holder {
-                "surfaces.layers" => "sink.surfaces.layers",
-                "surfaces.checked_out" => "sink.surfaces.checked_out",
-                "surfaces.pending" => "sink.surfaces.pending",
-                _ => "sink.surfaces.pool",
-            })
-            .collect::<Vec<_>>();
-        if !self.gpu.holds_texture(id).is_empty() {
-            holders.push("sink.textures");
+    pub(crate) fn parked_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+        self.targets.parked_textures(visit);
+        self.text_gpu.borrow().parked_textures(visit);
+        if let Some(exact) = &self.exact {
+            exact.parked_textures(visit);
         }
-        if self.uploads.values().any(|input| input.id == id) {
-            holders.push("sink.uploads");
-        }
-        if self.fill_inputs.values().any(|input| input.id == id) {
-            holders.push("sink.fill_inputs");
-        }
-        if self.produced.iter().any(|produced| produced.texture.id == id) {
-            holders.push("sink.produced");
-        }
-        if self.holds_text_texture(id) {
-            holders.push("sink.text_batches");
-        }
-        holders
     }
 
     pub(crate) fn take_outbound(&mut self) -> Vec<u64> {
         std::mem::take(&mut self.outbound)
     }
 
-    pub(crate) fn audit_groups(&self) -> Vec<(u64, &'static str)> {
-        let mut live = std::collections::BTreeSet::new();
-        self.surfaces.live_texture_ids(&mut live);
-        self.gpu.live_texture_ids(&mut live);
-        self.text_gpu.borrow().live_texture_ids(&mut live);
-        self.targets.live_texture_ids(&mut live);
+    pub(crate) fn audit_groups(&self, live: &std::collections::BTreeSet<u64>) -> Vec<(u64, &'static str)> {
         let mut pinned = self
             .pipelines
-            .audit_groups(&live)
+            .audit_groups(live)
             .into_iter()
             .map(|(id, _)| (id, "sink.bind_groups"))
             .collect::<Vec<_>>();
         if let Some(exact) = &self.exact {
             pinned.extend(
                 exact
-                    .audit_groups(&live)
+                    .audit_groups(live)
                     .into_iter()
                     .map(|(id, _)| (id, "sink.exact.bind_groups")),
             );
@@ -128,9 +85,5 @@ impl SinkShared {
         stats.checked_out_held = surfaces.checked_out_held;
         stats.pooled_bytes = surfaces.pooled_bytes;
         stats
-    }
-
-    pub(crate) fn pinned_groups(&self) -> usize {
-        self.audit_groups().len()
     }
 }

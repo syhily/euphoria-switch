@@ -153,7 +153,11 @@ fn cgend_retires_the_layer_textures_and_leaves_no_holder() {
     let before = renderer.texture_registry();
     let layer_textures: Vec<u64> = before
         .iter()
-        .filter(|(_, holders)| holders.contains(&"sink.surfaces.checked_out"))
+        .filter(|(_, holders)| {
+            holders
+                .iter()
+                .any(|holder| holder.file.ends_with("surfaces/layers/pool.rs"))
+        })
         .map(|(id, _)| *id)
         .collect();
     assert!(!layer_textures.is_empty(), "{before:?}");
@@ -174,10 +178,8 @@ fn cgend_retires_the_layer_textures_and_leaves_no_holder() {
     for id in &layer_textures {
         let holders = after.get(id).map_or(&[][..], |holders| holders.as_slice());
         assert!(
-            holders
-                .iter()
-                .all(|holder| holder.contains("pool") || holder.contains("pending")),
-            "texture {id} left the live set after CGEND: {holders:?}"
+            holders.is_empty(),
+            "texture {id} went back to the bare pool and left the registry after CGEND: {holders:?}"
         );
     }
     assert!(after.values().all(|holders| !holders.is_empty()));
@@ -210,9 +212,9 @@ fn a_destroyed_device_turns_the_next_frame_into_a_diag_and_a_new_device_recovers
     renderer.render_frame(&gpu.borrow().frame()).unwrap();
     let registry = renderer.texture_registry();
     assert!(
-        registry
-            .values()
-            .any(|holders| holders.contains(&"sink.surfaces.checked_out")),
+        registry.values().any(|holders| holders
+            .iter()
+            .any(|holder| holder.file.ends_with("surfaces/layers/pool.rs"))),
         "{registry:?}"
     );
 

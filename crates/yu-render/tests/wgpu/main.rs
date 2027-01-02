@@ -8,6 +8,7 @@ mod exact_composite_test;
 mod exact_disabled;
 mod filter_exactness;
 mod frozen_gpu_composite;
+mod gpu_pixels;
 mod param_cache;
 mod pipelines;
 mod present_parity;

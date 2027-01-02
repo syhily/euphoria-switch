@@ -9,7 +9,7 @@ use crate::wgpu::surface_sink::shared::VERTEX_IDLE_CAPACITY;
 use crate::wgpu::surface_sink::shared::VERTEX_IDLE_FLUSHES;
 use crate::wgpu::surface_sink::shared::VertexSlot;
 use crate::wgpu::surface_sink::text::vertex_stride;
-use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::surfaces::GpuPixels;
 
 pub(crate) struct SinkHandover {
     pub(crate) buffer: Option<wgpu::CommandBuffer>,
@@ -79,7 +79,7 @@ impl SinkShared {
         }
     }
 
-    pub(crate) fn acquire(&mut self, width: u32, height: u32, what: &'static str) -> Result<Rc<TexRef>, Diag> {
+    pub(crate) fn acquire(&mut self, width: u32, height: u32, what: &'static str) -> Result<GpuPixels, Diag> {
         let before = self.surfaces.stats();
         let result = match self.surfaces.acquire(&self.ctx, width, height, what) {
             Ok(texture) => Ok(texture),

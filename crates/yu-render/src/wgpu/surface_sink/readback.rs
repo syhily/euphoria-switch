@@ -1,5 +1,3 @@
-use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -10,6 +8,7 @@ use yu_gfx::Pixels;
 use yu_gfx::surface::Texture;
 
 use crate::wgpu::surface_sink::shared::SinkShared;
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::surfaces::TexRef;
 
 pub(crate) fn released_diag() -> Diag {
@@ -17,53 +16,8 @@ pub(crate) fn released_diag() -> Diag {
         .with_detail("the surface sink was released before this read")
 }
 
-thread_local! {
-    static CLOSURE_HELD: RefCell<HashMap<u64, (u32, usize)>> = RefCell::new(HashMap::new());
-}
-
 pub(crate) fn closure_held_textures() -> (usize, usize) {
-    CLOSURE_HELD.with(|held| {
-        held.borrow()
-            .values()
-            .fold((0usize, 0usize), |(count, bytes), (_, bytes_of_one)| {
-                (count + 1, bytes + bytes_of_one)
-            })
-    })
-}
-
-struct HeldTexture {
-    owner: Weak<RefCell<SinkShared>>,
-
-    texture: Rc<TexRef>,
-}
-
-impl Drop for HeldTexture {
-    fn drop(&mut self) {
-        let id = self.texture.id;
-        CLOSURE_HELD.with(|held| {
-            let mut held = held.borrow_mut();
-            match held.get_mut(&id) {
-                Some((refs, _)) if *refs > 1 => *refs -= 1,
-                _ => {
-                    held.remove(&id);
-                }
-            }
-        });
-    }
-}
-
-impl HeldTexture {
-    fn new(owner: &Weak<RefCell<SinkShared>>, texture: &Rc<TexRef>) -> Self {
-        CLOSURE_HELD.with(|held| {
-            let mut held = held.borrow_mut();
-            let entry = held.entry(texture.id).or_insert_with(|| (0, texture.bytes()));
-            entry.0 += 1;
-        });
-        Self {
-            owner: Weak::clone(owner),
-            texture: Rc::clone(texture),
-        }
-    }
+    crate::wgpu::surfaces::gpu_pixel_held_in("surface_sink/readback.rs")
 }
 
 impl SinkShared {
@@ -74,22 +28,23 @@ impl SinkShared {
         surface.read_pixels().map(Some)
     }
 
-    pub(crate) fn readable(&self, texture: &Rc<TexRef>) -> yu_gfx::surface::composite::GpuReadback {
-        let held = HeldTexture::new(&self.owner, texture);
+    pub(crate) fn readable(&self, texture: &GpuPixels) -> yu_gfx::surface::composite::GpuReadback {
+        let owner = Weak::clone(&self.owner);
+        let held = texture.share();
         Rc::new(move || {
-            held.owner.upgrade().map_or_else(
-                || Err(released_diag()),
-                |shared| shared.borrow_mut().read_back(&held.texture),
-            )
+            owner
+                .upgrade()
+                .map_or_else(|| Err(released_diag()), |shared| shared.borrow_mut().read_back(&held))
         })
     }
 
-    pub(crate) fn readable_region(&self, texture: &Rc<TexRef>) -> yu_gfx::surface::composite::GpuRegionRead {
-        let held = HeldTexture::new(&self.owner, texture);
+    pub(crate) fn readable_region(&self, texture: &GpuPixels) -> yu_gfx::surface::composite::GpuRegionRead {
+        let owner = Weak::clone(&self.owner);
+        let held = texture.share();
         Rc::new(move |region| {
-            held.owner.upgrade().map_or_else(
+            owner.upgrade().map_or_else(
                 || Err(released_diag()),
-                |shared| shared.borrow_mut().read_back_region(&held.texture, region),
+                |shared| shared.borrow_mut().read_back_region(&held, region),
             )
         })
     }

@@ -802,10 +802,22 @@ def first_misplaced_import_line(src: str) -> int:
 
 
 RAW_PIXEL_RC = re.compile(
-    r"\b(?:Rc|Weak)<(?:yu_gfx::surface::|crate::surface::|crate::core::texture::)?Texture>\b"
+    r"\b(?:Rc|Weak)<(?:yu_gfx::surface::|crate::surface::|crate::core::texture::)?Texture>(?![\w])"
     r"|\bRc::new\((?:yu_gfx::surface::|crate::surface::)?Texture\s*\{"
 )
 PIXELS_HOME = "crates/yu-gfx/src/surface/pixels.rs"
+RAW_GPU_HANDLE = re.compile(r"\b(?:Rc|Weak)<(?:TexRef|GpuTexture)>(?![\w])")
+GPU_PIXELS_HOME = "crates/yu-render/src/wgpu/surfaces/pixels.rs"
+
+
+def raw_handle_rule(src: str, rel: str, home: str, pattern: re.Pattern, handle: str) -> list[str]:
+    if rel == home:
+        return []
+    return [
+        f"{src.count(chr(10), 0, m.start()) + 1}: `{m.group(0)}` keeps a GPU texture outside {home}; "
+        f"hold it through {handle} so the registry can attribute the holder"
+        for m in pattern.finditer(src)
+    ]
 
 
 def check_raw_pixel_rc(src: str, rel: str) -> list[str]:
@@ -816,6 +828,10 @@ def check_raw_pixel_rc(src: str, rel: str) -> list[str]:
         "hold it through yu_gfx::Pixels so the pixel registry can attribute the holder"
         for m in RAW_PIXEL_RC.finditer(src)
     ]
+
+
+def check_raw_gpu_handle(src: str, rel: str) -> list[str]:
+    return raw_handle_rule(src, rel, GPU_PIXELS_HOME, RAW_GPU_HANDLE, "GpuPixels")
 
 
 def in_style_scope(rel: str) -> bool:
@@ -900,6 +916,7 @@ def main() -> int:
                 + check_super_paths(parsed)
                 + check_reexport_imports(parsed, rel, reexports)
                 + check_raw_pixel_rc(src, rel)
+                + check_raw_gpu_handle(src, rel)
             )
             if in_style_scope(rel):
                 _, changed = reorder_top_level(src)

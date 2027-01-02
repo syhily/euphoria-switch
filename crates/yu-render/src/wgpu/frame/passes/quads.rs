@@ -1,7 +1,6 @@
 use yu_gfx::Clear;
 
 use crate::wgpu::frame::passes::PlannedPass;
-use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 use crate::wgpu::textures::Vertex;
@@ -27,14 +26,15 @@ pub(crate) struct SurfaceWrites<'a> {
     pub(crate) vertices: &'a mut Vec<Vertex>,
     pub(crate) views: &'a mut rustc_hash::FxHashMap<u64, wgpu::TextureView>,
     pub(crate) textures: &'a mut rustc_hash::FxHashMap<u64, wgpu::Texture>,
-    pub(crate) keepalive: &'a mut rustc_hash::FxHashMap<u64, std::rc::Rc<TexRef>>,
+    pub(crate) keepalive: &'a mut rustc_hash::FxHashMap<u64, crate::wgpu::surfaces::GpuPixels>,
 }
 
 impl SurfaceWrites<'_> {
-    pub(crate) fn remember(&mut self, tex: &std::rc::Rc<TexRef>) {
+    #[track_caller]
+    pub(crate) fn remember(&mut self, tex: &crate::wgpu::surfaces::GpuPixels) {
         self.views.insert(tex.id, tex.view.clone());
         self.textures.insert(tex.id, tex.texture.clone());
-        self.keepalive.insert(tex.id, tex.clone());
+        self.keepalive.insert(tex.id, tex.share());
     }
 }
 

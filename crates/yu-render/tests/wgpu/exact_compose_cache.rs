@@ -139,10 +139,22 @@ fn exact_composer_bind_groups_release_retired_targets_and_scratch() {
         "{:?}",
         renderer.audit_bind_groups()
     );
-    let orphaned = census.hal_textures.saturating_sub(census.registry + census.idle_pool);
+    let orphaned = census
+        .hal_textures
+        .saturating_sub(census.registry + census.parked + census.idle_pool);
     let baseline_orphans = baseline
         .hal_textures
-        .saturating_sub(baseline.registry + baseline.idle_pool);
+        .saturating_sub(baseline.registry + baseline.parked + baseline.idle_pool);
+    for (id, holders) in renderer.texture_registry() {
+        assert!(
+            renderer
+                .texture_holders(id)
+                .iter()
+                .map(|holder| holder.line)
+                .eq(holders.iter().map(|holder| holder.line)),
+            "texture {id}: the registry names the same call sites as texture_holders"
+        );
+    }
     assert!(
         orphaned <= baseline_orphans + 4,
         "hal textures {orphaned} beyond the registry after the groups retired (baseline {baseline_orphans})"

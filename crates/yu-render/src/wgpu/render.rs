@@ -141,19 +141,10 @@ impl WgpuRenderer {
         let surface_released = self.gpu.surfaces.stats().released;
         if !evicted.is_empty() || surface_released != self.last_surface_released || frame.frame % 60 == 0 {
             self.last_surface_released = surface_released;
-            self.live_tex_scratch.clear();
-            self.gpu.surfaces.live_texture_ids(&mut self.live_tex_scratch);
-            self.gpu.targets.live_texture_ids(&mut self.live_tex_scratch);
-            self.gpu.gpu_textures.live_texture_ids(&mut self.live_tex_scratch);
-            self.source_text_uploads.live_texture_ids(&mut self.live_tex_scratch);
-            self.text_uploads.live_texture_ids(&mut self.live_tex_scratch);
-            self.text_gpu.borrow().live_texture_ids(&mut self.live_tex_scratch);
-            if let Some(shared) = &self.surface_sink {
-                shared.borrow().live_texture_ids(&mut self.live_tex_scratch);
-            }
-            self.gpu.gpu_textures.retain_versions(&self.live_tex_scratch);
+            let live = self.owned_texture_ids();
+            self.gpu.gpu_textures.retain_versions(&live);
             #[cfg(debug_assertions)]
-            self.audit_live_groups();
+            self.audit_live_groups(&live);
         }
 
         let screen_width = frame.viewport.width;

@@ -1,4 +1,3 @@
-use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -9,6 +8,7 @@ use crate::core::report::code_diag;
 use crate::core::report::detail_diag;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::pipelines::TARGET_FORMAT;
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::surfaces::MAX_SURFACE_BYTES;
 use crate::wgpu::surfaces::POOL_MAX_BYTES;
 use crate::wgpu::surfaces::POOL_MAX_TEXTURE_BYTES;
@@ -24,7 +24,7 @@ impl LayerSurfaces {
         width: u32,
         height: u32,
         what: &'static str,
-    ) -> Result<Rc<TexRef>, Diag> {
+    ) -> Result<GpuPixels, Diag> {
         if width == 0 || height == 0 {
             return Err(code_diag("gpu.surface.zero_size"));
         }
@@ -37,8 +37,8 @@ impl LayerSurfaces {
         {
             self.pooled_bytes = self.pooled_bytes.saturating_sub(tex.bytes());
             self.stats.reused += 1;
-            let tex = Rc::new(tex);
-            self.checked_out.push(Rc::clone(&tex));
+            let tex = GpuPixels::new(tex);
+            self.checked_out.push(tex.share());
             self.note_live();
             return Ok(tex);
         }
@@ -82,14 +82,14 @@ impl LayerSurfaces {
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         self.stats.created += 1;
         let id = crate::wgpu::textures::allocate_texture_id();
-        let tex = Rc::new(TexRef {
+        let tex = GpuPixels::new(TexRef {
             id,
             width,
             height,
             texture,
             view,
         });
-        self.checked_out.push(Rc::clone(&tex));
+        self.checked_out.push(tex.share());
         self.note_live();
         Ok(tex)
     }
@@ -108,11 +108,15 @@ impl LayerSurfaces {
         let serial = self.submitted + 1;
         let mut index = 0;
         while index < self.checked_out.len() {
-            if Rc::strong_count(&self.checked_out[index]) != 1 {
+            if self.checked_out[index].strong_count() != 1 {
                 index += 1;
                 continue;
             }
-            let tex = Rc::into_inner(self.checked_out.swap_remove(index)).expect("sole checked-out texture owner");
+            let tex = self
+                .checked_out
+                .swap_remove(index)
+                .take_exclusive()
+                .expect("sole checked-out texture owner");
             let bytes = tex.bytes();
             if bytes > POOL_MAX_TEXTURE_BYTES || self.pending_bytes + self.pooled_bytes + bytes > POOL_MAX_BYTES {
                 self.retired.push(tex.id);
@@ -185,6 +189,21 @@ impl LayerSurfaces {
             self.peak_live = live;
         }
     }
+    pub(crate) fn idle_ids(&self, out: &mut std::collections::BTreeSet<u64>) {
+        out.extend(self.pending.iter().map(|(_, tex)| tex.id));
+        out.extend(self.pool.values().flatten().map(|tex| tex.id));
+    }
+
+    pub(crate) fn idle_pool(&self) -> (usize, usize) {
+        let mut count = self.pending.len();
+        let mut bytes = self.pending.iter().map(|(_, tex)| tex.bytes()).sum::<usize>();
+        for list in self.pool.values() {
+            count += list.len();
+            bytes = bytes.saturating_add(list.iter().map(|tex| tex.bytes()).sum::<usize>());
+        }
+        (count, bytes)
+    }
+
     pub(crate) fn live_bytes(&self) -> usize {
         self.checked_out.iter().map(|tex| tex.bytes()).sum::<usize>() + self.pending_bytes
     }

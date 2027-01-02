@@ -2,7 +2,6 @@ mod composite;
 
 use std::collections::BTreeSet;
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
@@ -20,8 +19,8 @@ use crate::wgpu::frame::passes::SurfaceWrites;
 use crate::wgpu::frame::passes::push_quad;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::RenderKey;
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::surfaces::LayerSurfaces;
-use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 
@@ -33,8 +32,8 @@ struct FrozenPreparer<'a, 'w> {
     targets: &'a mut TargetSet,
     surfaces: &'a mut LayerSurfaces,
     writes: &'a mut SurfaceWrites<'w>,
-    sources: HashMap<usize, Rc<TexRef>>,
-    crops: HashMap<SubCropKey, Rc<TexRef>>,
+    sources: HashMap<usize, GpuPixels>,
+    crops: HashMap<SubCropKey, GpuPixels>,
     preparing: BTreeSet<usize>,
     exact_compute: bool,
 }
@@ -42,7 +41,7 @@ pub(in crate::wgpu) fn prepare_frozen(
     resources: &mut GpuResources,
     frame: &CompositorFrame,
     exact_compute: bool,
-    prepared: &mut Vec<(CopyId, Rc<TexRef>)>,
+    prepared: &mut Vec<(CopyId, GpuPixels)>,
 ) -> Result<FramePlan, Diag> {
     let GpuResources {
         ctx,
@@ -110,7 +109,7 @@ impl FrozenPreparer<'_, '_> {
         &mut self,
         frame: &CompositorFrame,
         live: &BTreeSet<CopyId>,
-        prepared: &mut Vec<(CopyId, Rc<TexRef>)>,
+        prepared: &mut Vec<(CopyId, GpuPixels)>,
     ) -> Result<(), Diag> {
         for (&id, surface) in &frame.frozen_pixels {
             if !live.contains(&id) || self.targets.snapshot_is(id, surface) {
@@ -133,7 +132,7 @@ impl FrozenPreparer<'_, '_> {
         Ok(())
     }
 
-    fn prepare_asset(&mut self, id: CopyId, asset: &yu_gfx::FrozenAsset) -> Result<Option<Rc<TexRef>>, Diag> {
+    fn prepare_asset(&mut self, id: CopyId, asset: &yu_gfx::FrozenAsset) -> Result<Option<GpuPixels>, Diag> {
         if let Some(source) = self.prepare_deferred_asset(asset)? {
             if asset.is_full() {
                 return Ok(Some(source));
@@ -164,32 +163,32 @@ impl FrozenPreparer<'_, '_> {
         Ok(Some(tex))
     }
 
-    fn source_tex(&mut self, asset: &yu_gfx::FrozenAsset) -> Result<Rc<TexRef>, Diag> {
+    fn source_tex(&mut self, asset: &yu_gfx::FrozenAsset) -> Result<GpuPixels, Diag> {
         Ok(match self.sources.entry(asset.storage_identity()) {
-            std::collections::hash_map::Entry::Occupied(entry) => Rc::clone(entry.get()),
+            std::collections::hash_map::Entry::Occupied(entry) => entry.get().share(),
             std::collections::hash_map::Entry::Vacant(entry) => {
-                Rc::clone(entry.insert(self.gpu.frozen_asset(self.ctx, asset)?))
+                entry.insert(self.gpu.frozen_asset(self.ctx, asset)?).share()
             }
         })
     }
 
     fn crop_cached(
         &mut self,
-        source: &Rc<TexRef>,
+        source: &GpuPixels,
         out_wh: (u32, u32),
         origin: (u32, u32),
         size: (u32, u32),
-    ) -> Result<Rc<TexRef>, Diag> {
+    ) -> Result<GpuPixels, Diag> {
         let key = (source.id, origin.0, origin.1, size.0, size.1);
         if let Some(tex) = self.crops.get(&key) {
-            return Ok(Rc::clone(tex));
+            return Ok(tex.share());
         }
         let tex = crop_texture(self.ctx, self.surfaces, self.writes, source, out_wh, origin, size)?;
-        self.crops.insert(key, Rc::clone(&tex));
+        self.crops.insert(key, tex.share());
         Ok(tex)
     }
 
-    fn prepare_snapshot_fill(&mut self, id: CopyId, fill: &yu_gfx::FrozenFill) -> Result<Option<Rc<TexRef>>, Diag> {
+    fn prepare_snapshot_fill(&mut self, id: CopyId, fill: &yu_gfx::FrozenFill) -> Result<Option<GpuPixels>, Diag> {
         let (width, height) = (fill.canvas.width, fill.canvas.height);
         if fill.covered == fill.canvas && (width, height) == (1, 1) {
             let tex = self.gpu.ensure_solid_color(self.ctx, fill.rgba)?;
@@ -243,7 +242,7 @@ impl FrozenPreparer<'_, '_> {
         Ok(Some(out))
     }
 
-    fn prepare_deferred_asset(&mut self, asset: &yu_gfx::FrozenAsset) -> Result<Option<Rc<TexRef>>, Diag> {
+    fn prepare_deferred_asset(&mut self, asset: &yu_gfx::FrozenAsset) -> Result<Option<GpuPixels>, Diag> {
         if !self.exact_compute {
             return Ok(None);
         }
@@ -268,7 +267,7 @@ impl FrozenPreparer<'_, '_> {
     fn layer_source_tex(
         &mut self,
         layer: &yu_gfx::surface::composite::GpuCompositeLayer,
-    ) -> Result<Option<(Rc<TexRef>, bool)>, Diag> {
+    ) -> Result<Option<(GpuPixels, bool)>, Diag> {
         if let Some(rgba) = layer.solid {
             let id = self.gpu.ensure_solid_color(self.ctx, rgba)?;
             let Some(tex) = self.gpu.shared(id) else {

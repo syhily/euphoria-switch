@@ -48,6 +48,10 @@ Required checks before finishing (must exit 0; preserve `cargo test`'s exit code
   every other module holds decoded pixels through `yu_gfx::Pixels` (`share()` copies, `get()` reads,
   `weak()`/`WeakPixels::upgrade()` for weak handles, `#[track_caller]` on helpers that share for a caller) so
   `pixel_registry()` can attribute every holder; `tools/euphoria_rust_style_check.py` rejects the raw handle.
+- GPU textures: `Rc<TexRef>`, `Weak<TexRef>` and their `GpuTexture` aliases appear only in
+  `crates/yu-render/src/wgpu/surfaces/pixels.rs`; every other module holds a texture through `GpuPixels`
+  (`share()` copies, `Deref` reads, `weak()`/`take_exclusive()`), so `gpu_pixel_registry()` attributes every
+  holder and `texture_census()` splits live textures into the registry, bare owners and idle pools.
 - FFI declarations are rust-bindgen output committed as `bindings.rs` (`switch/src/deko3d/ffi/`,
   `crates/yu-nx/`, `macos/src/`, `linux/src/`). Never edit or hand-write them: change the allowlists in
   `tools/bindings/src/` and regenerate (`deko3d`/`libnx` run inside the devkitPro image from `tools/build`,

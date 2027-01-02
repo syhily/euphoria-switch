@@ -16,7 +16,7 @@ use crate::wgpu::frame::passes::ExactDrawParams;
 use crate::wgpu::pipelines::RenderKey;
 use crate::wgpu::surface_sink::inputs::ResidentTexture;
 use crate::wgpu::surface_sink::shared::SinkShared;
-use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::surfaces::GpuPixels;
 
 pub(crate) fn shared_composite_crop(
     shared: &mut SinkShared,
@@ -43,22 +43,22 @@ pub(crate) fn shared_composite_crop(
 
 pub(crate) struct FrameDrawCall<'a> {
     pub(crate) layer: &'a yu_gfx::Layer,
-    pub(crate) src: Rc<TexRef>,
+    pub(crate) src: GpuPixels,
     pub(crate) size: (u32, u32),
     pub(crate) filter: crate::wgpu::pipelines::FilterKind,
-    pub(crate) mask: Option<(Rc<TexRef>, i32)>,
+    pub(crate) mask: Option<(GpuPixels, i32)>,
     pub(crate) t: i16,
     pub(crate) ta: i16,
 }
 
 pub(crate) struct ExactFrameDraw {
-    pub(crate) src: Rc<TexRef>,
+    pub(crate) src: GpuPixels,
     pub(crate) layer_a: i16,
     pub(crate) pixel_alpha: bool,
     pub(crate) mode_code: u8,
     pub(crate) t: i32,
     pub(crate) ta: i32,
-    pub(crate) mask: Option<(Rc<TexRef>, i32)>,
+    pub(crate) mask: Option<(GpuPixels, i32)>,
     pub(crate) linear_filter: bool,
     pub(crate) x: f64,
     pub(crate) y: f64,
@@ -68,7 +68,7 @@ pub(crate) struct ExactFrameDraw {
 }
 
 impl SinkShared {
-    pub(crate) fn compose(&mut self, spec: &GpuCompositePlan) -> Result<Rc<TexRef>, Diag> {
+    pub(crate) fn compose(&mut self, spec: &GpuCompositePlan) -> Result<GpuPixels, Diag> {
         if self.exact.is_none() {
             return Err(Diag::recoverable("gpu.surface_sink.compose", Boundary::Platform)
                 .with_detail("exact composition is disabled; the cpu composite runs"));
@@ -165,8 +165,8 @@ impl SinkShared {
         frame: &yu_gfx::CompositorFrame,
         texture: &yu_gfx::TextureRef,
         fill: Option<[u8; 4]>,
-        offscreens: &HashMap<LayerId, Rc<TexRef>>,
-    ) -> Result<Option<Rc<TexRef>>, Diag> {
+        offscreens: &HashMap<LayerId, GpuPixels>,
+    ) -> Result<Option<GpuPixels>, Diag> {
         match texture {
             yu_gfx::TextureRef::Snapshot(id) => {
                 let surface = frame.frozen_pixels.get(id).ok_or_else(|| {
@@ -187,7 +187,7 @@ impl SinkShared {
                 Ok(self.gpu.shared(id))
             }
 
-            yu_gfx::TextureRef::Offscreen(id) => Ok(offscreens.get(id).cloned()),
+            yu_gfx::TextureRef::Offscreen(id) => Ok(offscreens.get(id).map(|tex| tex.share())),
 
             yu_gfx::TextureRef::None => Ok(None),
 
@@ -198,7 +198,7 @@ impl SinkShared {
         }
     }
 
-    pub(crate) fn exact_clip(out: &Rc<TexRef>, x: f64, y: f64, draw_w: f64, draw_h: f64) -> (i32, i32, u32, u32) {
+    pub(crate) fn exact_clip(out: &GpuPixels, x: f64, y: f64, draw_w: f64, draw_h: f64) -> (i32, i32, u32, u32) {
         let left = if draw_w < 0.0 { x + draw_w } else { x };
         let top = if draw_h < 0.0 { y + draw_h } else { y };
         let x0 = left.floor().max(0.0);
@@ -210,7 +210,7 @@ impl SinkShared {
         (x0 as i32, y0 as i32, w as u32, h as u32)
     }
 
-    pub(crate) fn exact_submit(&mut self, out: &Rc<TexRef>, call: ExactFrameDraw) -> Result<(), Diag> {
+    pub(crate) fn exact_submit(&mut self, out: &GpuPixels, call: ExactFrameDraw) -> Result<(), Diag> {
         if self.exact.as_ref().is_some_and(|exact| exact.uniform_room() == 0) {
             self.submit();
             self.reset_uniform_ring();
@@ -272,7 +272,7 @@ impl SinkShared {
         Ok(())
     }
 
-    pub(crate) fn frame_draw(&mut self, call: FrameDrawCall<'_>, out: &Rc<TexRef>) -> Result<(), Diag> {
+    pub(crate) fn frame_draw(&mut self, call: FrameDrawCall<'_>, out: &GpuPixels) -> Result<(), Diag> {
         let FrameDrawCall {
             layer,
             src,
@@ -319,8 +319,8 @@ impl SinkShared {
         &mut self,
         frame: &yu_gfx::CompositorFrame,
         layer: &yu_gfx::Layer,
-        out: &Rc<TexRef>,
-        offscreens: &HashMap<LayerId, Rc<TexRef>>,
+        out: &GpuPixels,
+        offscreens: &HashMap<LayerId, GpuPixels>,
     ) -> Result<(), Diag> {
         let Some(src) = self.frame_texture(frame, &layer.texture, layer.fill, offscreens)? else {
             return Ok(());
@@ -348,10 +348,10 @@ impl SinkShared {
         &mut self,
         frame: &yu_gfx::CompositorFrame,
         group: &yu_gfx::op::GroupDraw,
-        out: &Rc<TexRef>,
-        offscreens: &HashMap<LayerId, Rc<TexRef>>,
+        out: &GpuPixels,
+        offscreens: &HashMap<LayerId, GpuPixels>,
     ) -> Result<(), Diag> {
-        let Some(src) = offscreens.get(&group.offscreen).cloned() else {
+        let Some(src) = offscreens.get(&group.offscreen).map(|tex| tex.share()) else {
             return Ok(());
         };
         let size = (src.width, src.height);
@@ -377,8 +377,8 @@ impl SinkShared {
         &mut self,
         frame: &yu_gfx::CompositorFrame,
         transition: &yu_gfx::TransitionDraw,
-        out: &Rc<TexRef>,
-        offscreens: &HashMap<LayerId, Rc<TexRef>>,
+        out: &GpuPixels,
+        offscreens: &HashMap<LayerId, GpuPixels>,
     ) -> Result<(), Diag> {
         let layer = &transition.layer;
         if !layer.visible {
@@ -419,8 +419,8 @@ impl SinkShared {
         &mut self,
         frame: &yu_gfx::CompositorFrame,
         pass: &yu_gfx::pass::Pass,
-        out: &Rc<TexRef>,
-        offscreens: &HashMap<LayerId, Rc<TexRef>>,
+        out: &GpuPixels,
+        offscreens: &HashMap<LayerId, GpuPixels>,
     ) -> Result<(), Diag> {
         for op in &pass.ops {
             match op {
@@ -440,12 +440,12 @@ impl SinkShared {
         &mut self,
         frame: &yu_gfx::CompositorFrame,
         target: &yu_gfx::pass::PassTarget,
-    ) -> Result<Rc<TexRef>, Diag> {
+    ) -> Result<GpuPixels, Diag> {
         if self.exact.is_none() {
             return Err(Diag::recoverable("gpu.surface_sink.compose", Boundary::Platform)
                 .with_detail("exact composition is disabled; the cpu composite runs"));
         }
-        let mut offscreens: HashMap<LayerId, Rc<TexRef>> = HashMap::new();
+        let mut offscreens: HashMap<LayerId, GpuPixels> = HashMap::new();
         for pass in &frame.passes {
             let yu_gfx::pass::PassTarget::Offscreen(id) = &pass.target else {
                 continue;
@@ -490,14 +490,14 @@ impl SinkShared {
         Ok(out)
     }
 
-    pub(crate) fn stage_composed(&mut self, texture: Rc<TexRef>, canvas: yu_gfx::SizeU32) -> Rc<FrozenSurface> {
+    pub(crate) fn stage_composed(&mut self, texture: GpuPixels, canvas: yu_gfx::SizeU32) -> Rc<FrozenSurface> {
         let surface = self.gpu_output(&texture, canvas, canvas);
         if let FrozenSurface::Asset(asset) = surface.as_ref() {
             self.resident.insert(
                 asset.storage_identity(),
                 ResidentTexture {
                     source: asset.weak_storage_handle(),
-                    texture: Rc::downgrade(&texture),
+                    texture: texture.weak(),
                 },
             );
         }
@@ -507,7 +507,7 @@ impl SinkShared {
 
     pub(crate) fn draw_fullscreen(
         &mut self,
-        out: &Rc<TexRef>,
+        out: &GpuPixels,
         program: Program,
         bind: &wgpu::BindGroup,
     ) -> Result<(), Diag> {

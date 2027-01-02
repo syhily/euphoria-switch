@@ -71,7 +71,7 @@ impl SinkShared {
         let out = if anchored {
             let mask_tex = match mask {
                 Some((surface, pixels)) => self.any_input_texture(surface, pixels)?,
-                None => Rc::clone(&to_tex),
+                None => to_tex.share(),
             };
             self.pipelines
                 .ensure_render(&self.ctx, RenderKey::Program(Program::Transition))?;

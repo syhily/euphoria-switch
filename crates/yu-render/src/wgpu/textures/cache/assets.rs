@@ -1,10 +1,8 @@
-use std::rc::Rc;
-
 use yu_diag::Diag;
 
 use crate::core::TextureStore;
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::textures::FROZEN_CACHE_CAP;
 use crate::wgpu::textures::FrozenEntry;
 use crate::wgpu::textures::MOVIE_SLOTS;
@@ -12,7 +10,7 @@ use crate::wgpu::textures::MovieSlot;
 use crate::wgpu::textures::cache::TextureCache;
 
 impl TextureCache {
-    pub(crate) fn cached_frozen(&mut self, asset: &yu_gfx::FrozenAsset) -> Option<Rc<TexRef>> {
+    pub(crate) fn cached_frozen(&mut self, asset: &yu_gfx::FrozenAsset) -> Option<GpuPixels> {
         let key = asset.storage_identity();
         let (used, texture) = {
             let entry = self.frozen_assets.get(&key)?;
@@ -51,7 +49,7 @@ impl TextureCache {
         }
     }
 
-    pub(crate) fn insert_frozen_gpu(&mut self, asset: &yu_gfx::FrozenAsset, texture: &Rc<TexRef>) {
+    pub(crate) fn insert_frozen_gpu(&mut self, asset: &yu_gfx::FrozenAsset, texture: &GpuPixels) {
         let key = asset.storage_identity();
         self.frozen_clock = self.frozen_clock.saturating_add(1);
         let used = self.frozen_clock;
@@ -60,7 +58,7 @@ impl TextureCache {
             key,
             FrozenEntry {
                 source: asset.weak_storage_handle(),
-                texture: Rc::downgrade(texture),
+                texture: texture.weak(),
                 used,
             },
         ) {
@@ -69,7 +67,7 @@ impl TextureCache {
         self.frozen_lru.insert((used, key));
     }
 
-    pub(crate) fn frozen_asset(&mut self, ctx: &GpuContext, asset: &yu_gfx::FrozenAsset) -> Result<Rc<TexRef>, Diag> {
+    pub(crate) fn frozen_asset(&mut self, ctx: &GpuContext, asset: &yu_gfx::FrozenAsset) -> Result<GpuPixels, Diag> {
         let key = asset.storage_identity();
         self.frozen_clock = self.frozen_clock.saturating_add(1);
         let used = self.frozen_clock;
@@ -95,7 +93,7 @@ impl TextureCache {
             key,
             FrozenEntry {
                 source: asset.weak_storage_handle(),
-                texture: Rc::downgrade(&texture),
+                texture: texture.weak(),
                 used,
             },
         ) {

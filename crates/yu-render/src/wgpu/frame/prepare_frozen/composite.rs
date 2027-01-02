@@ -1,5 +1,3 @@
-use std::rc::Rc;
-
 use yu_diag::Diag;
 use yu_gfx::BlendMode;
 
@@ -12,13 +10,13 @@ use crate::wgpu::frame::passes::QuadRectU32;
 use crate::wgpu::frame::passes::push_quad;
 use crate::wgpu::frame::prepare_frozen::FrozenPreparer;
 use crate::wgpu::pipelines::RenderKey;
-use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::surfaces::GpuPixels;
 
 impl FrozenPreparer<'_, '_> {
     pub(super) fn build_gpu_composite(
         &mut self,
         spec: &yu_gfx::surface::composite::GpuCompositePlan,
-    ) -> Result<Option<Rc<TexRef>>, Diag> {
+    ) -> Result<Option<GpuPixels>, Diag> {
         let width = spec.size.width;
         let height = spec.size.height;
         if width == 0 || height == 0 {

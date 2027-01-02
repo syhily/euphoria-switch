@@ -513,20 +513,27 @@ version 1):
   write, `take_exclusive()` reclaims a sole owner's `Texture`, and `weak()`/`WeakPixels::upgrade()` keep
   weak handles from counting as holders. Every helper that shares on a caller's behalf is `#[track_caller]`
   (`read_pixels`, `resolve_shared`, the `Clone` impls of `FrozenSurface`, `FrozenAsset` and
-  `ComposedLayer`), so `pixel_registry()` names the real holding line.
+  `ComposedLayer`), so `pixel_registry()` names the real holding line. `#[track_caller]` does not cross
+  closures: a share taken inside a `map`/`filter` closure is attributed to that closure's line.
   `cache_counts()` also reports the live HAL counts from the device's internal counters (`hal_textures`,
   `hal_views`, `hal_buffers`, `hal_bind_groups`, `hal_encoders`; real because the workspace enables wgpu's
-  `counters` feature, and on the Switch HAL counted in deko3d's own allocator). `texture_census()` sums the
-  registries into `registry`/`registry_bytes` and the idle pools into `idle_pool`/`idle_pool_bytes`, so
-  `hal_textures − registry − idle_pool` is the number of live textures no registry explains;
-  `SurfaceSinkStats::held_textures`/`held_bytes` count the textures the sink's readback closures still own,
+  `counters` feature, and on the Switch HAL counted in deko3d's own allocator). `texture_census()` reads the
+  `GpuPixels` registry into `registry`/`registry_bytes` (one entry per texture id), the bare owners (screen
+  and offscreen targets, glyph atlas pages, exact composer scratch) into `parked`/`parked_bytes` and the idle
+  pools plus the surface pool and its retirement queue into `idle_pool`/`idle_pool_bytes`, so
+  `hal_textures − registry − parked − idle_pool` is the number of live textures no ledger explains;
+  `SurfaceSinkStats::held_textures`/`held_bytes` are the shares the sink's readback closures still own,
   `checked_out`/`checked_out_held` the pool's outstanding textures and `pooled_bytes` the idle surface pool,
   which the macOS soak subtracts, together with every other budgeted GPU cache, from the Metal and renderer
   totals before judging growth, since those caches are bounded by their own budget verdicts. `GpuMemory` breaks the
   sink total into
-  `sink_textures`, `sink_targets`, `sink_exact`, `sink_inputs` and `sink_produced`. `texture_holders(id)` lists
-  every registry that still holds a texture (`surfaces.*`, `targets`, `textures.*`, `text_uploads`, `text_gpu.*`,
-  `pipelines.*`, `exact_compose.bind_groups`, `sink.*`), and `texture_registry()` does so for every live id,
+  `sink_textures`, `sink_targets`, `sink_exact`, `sink_inputs` and `sink_produced`. `texture_holders(id)` and
+  `texture_registry()` read the `GpuPixels` registry and name the call sites (`file`, `line`, handles,
+  bytes) holding each live texture, which is the "why is this still alive" diagnostic behind the audit.
+  GPU textures follow the same rule as decoded pixels: `Rc<TexRef>`/`Weak<TexRef>` are named only in
+  `crates/yu-render/src/wgpu/surfaces/pixels.rs`; `GpuPixels` has no `Clone`, `share()` is the only copy,
+  `take_exclusive()` reclaims a sole owner's `TexRef`, `weak()`/`WeakGpuPixels::upgrade()` keep weak handles
+  from counting, and `Deref` exposes the `TexRef` fields. `queue_flights()` reports the
   which is the "why is this still alive" diagnostic behind the audit. `queue_flights()` reports the
   submissions still in flight, the peak, the longest completion lag and the throttling waits:
   every queue submission goes through `GpuContext::submit`, which waits for the oldest flight once six are

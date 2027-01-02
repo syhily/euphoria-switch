@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
@@ -28,6 +27,7 @@ use crate::wgpu::frame::text::layer_gpu::try_gpu_text_layer;
 use crate::wgpu::frame::text::text_signature;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::Contents;
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
@@ -42,7 +42,7 @@ pub(super) struct TextLayerInput<'a> {
     pub(super) pipelines: &'a mut PipelineCache,
     pub(super) surfaces: &'a mut LayerSurfaces,
     pub(super) contents: &'a mut Contents,
-    pub(super) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    pub(super) bases: &'a mut BTreeMap<(LayerId, u64), GpuPixels>,
     pub(super) text_uploads: &'a mut TextUploads,
     pub(super) text: &'a mut TextComposer,
     pub(super) acc: &'a mut Accum,
@@ -239,9 +239,9 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         }
         return;
     };
-    let existing = text_uploads.layers.get(&id).map(|(hash, tex)| (*hash, Rc::clone(tex)));
+    let existing = text_uploads.layers.get(&id).map(|(hash, tex)| (*hash, tex.share()));
     let old_upload = existing.as_ref().map(|(_, tex)| tex.id);
-    let (tex, cache_hash): (Rc<TexRef>, Option<u64>) = match existing {
+    let (tex, cache_hash): (GpuPixels, Option<u64>) = match existing {
         Some((hash, tex))
             if hash == composed.hash
                 && tex.width == composed.texture.get().width
@@ -302,7 +302,7 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
                 }
             };
             let uploaded = gpu.get(id_upload).expect("uploaded text texture exists");
-            let tex = Rc::new(TexRef {
+            let tex = GpuPixels::new(TexRef {
                 id: id_upload,
                 width: uploaded.width,
                 height: uploaded.height,
@@ -316,7 +316,7 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         }
     };
     if let Some(hash) = cache_hash {
-        text_uploads.layers.insert(id.clone(), (hash, Rc::clone(&tex)));
+        text_uploads.layers.insert(id.clone(), (hash, tex.share()));
     }
     let content = finish_content(surfaces, tex, dims.0, dims.1, raw.display, None);
     surfaces.set_text_content(&id, content.clone(), raw.clone());

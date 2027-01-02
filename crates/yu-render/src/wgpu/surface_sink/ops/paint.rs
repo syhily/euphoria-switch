@@ -18,7 +18,7 @@ use crate::wgpu::pipelines::RenderKey;
 use crate::wgpu::render::encode::CommandPassEncodeCtx;
 use crate::wgpu::render::encode::encode_command_pass;
 use crate::wgpu::surface_sink::shared::SinkShared;
-use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::surfaces::GpuPixels;
 
 pub(crate) fn clip_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {
     let left = start.clamp(0, i64::from(limit));
@@ -276,7 +276,7 @@ impl SinkShared {
 
     pub(crate) fn paint_onto(
         &mut self,
-        out: &Rc<TexRef>,
+        out: &GpuPixels,
         alpha_only: bool,
         rgba: [u8; 4],
         region: (i64, i64, i64, i64),

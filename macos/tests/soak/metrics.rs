@@ -194,9 +194,19 @@ pub(crate) struct Sample {
 
     pub(crate) registry_bytes: usize,
 
+    pub(crate) parked_textures: usize,
+
+    pub(crate) parked_bytes: usize,
+
     pub(crate) idle_pool: usize,
 
     pub(crate) idle_pool_bytes: usize,
+
+    pub(crate) gpu_pixel_textures: usize,
+
+    pub(crate) gpu_pixel_bytes: usize,
+
+    pub(crate) gpu_pixel_holders: String,
 
     pub(crate) gpu_cached_bytes: usize,
     pub(crate) gfx_gpu_snapshot_bytes: usize,
@@ -323,8 +333,20 @@ impl Sample {
             let census = renderer.texture_census();
             self.registry_textures = census.registry;
             self.registry_bytes = census.registry_bytes;
+            self.parked_textures = census.parked;
+            self.parked_bytes = census.parked_bytes;
             self.idle_pool = census.idle_pool;
             self.idle_pool_bytes = census.idle_pool_bytes;
+            let gpu = yu_render::wgpu::surfaces::gpu_pixel_registry();
+            self.gpu_pixel_textures = gpu.textures;
+            self.gpu_pixel_bytes = gpu.bytes;
+            self.gpu_pixel_holders = gpu
+                .holders
+                .iter()
+                .take(10)
+                .map(|holder| format!("{}:{}={}", site_label(holder.file), holder.line, holder.bytes))
+                .collect::<Vec<_>>()
+                .join(";");
             self.gpu_cached_bytes =
                 memory.targets + memory.surfaces + memory.textures + memory.sink + memory.text + memory.text_uploads;
         }
@@ -442,8 +464,13 @@ impl Sample {
             ("queue_wait_us", self.queue_wait_us.to_string()),
             ("registry_textures", self.registry_textures.to_string()),
             ("registry_bytes", self.registry_bytes.to_string()),
+            ("parked_textures", self.parked_textures.to_string()),
+            ("parked_bytes", self.parked_bytes.to_string()),
             ("idle_pool", self.idle_pool.to_string()),
             ("idle_pool_bytes", self.idle_pool_bytes.to_string()),
+            ("gpu_pixel_textures", self.gpu_pixel_textures.to_string()),
+            ("gpu_pixel_bytes", self.gpu_pixel_bytes.to_string()),
+            ("gpu_pixel_holders", self.gpu_pixel_holders.clone()),
             ("gpu_cached_bytes", self.gpu_cached_bytes.to_string()),
             ("gfx_gpu_snapshot_bytes", self.gfx_gpu_snapshot_bytes.to_string()),
             ("gfx_gpu_snapshot_versions", self.gfx_gpu_snapshot_versions.to_string()),

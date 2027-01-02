@@ -1,10 +1,7 @@
-use std::collections::BTreeSet;
-use std::rc::Rc;
-
 use yu_gfx::LayerId;
 
 use crate::wgpu::surfaces::Content;
-use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::surfaces::layers::LayerSurfaces;
 
 impl LayerSurfaces {
@@ -12,62 +9,11 @@ impl LayerSurfaces {
         self.layers.get(id).and_then(|state| state.content.as_ref())
     }
 
-    pub(crate) fn materialized_layers(&self) -> Vec<(LayerId, Rc<TexRef>)> {
+    pub(crate) fn materialized_layers(&self) -> Vec<(LayerId, GpuPixels)> {
         self.layers
             .iter()
-            .filter_map(|(id, state)| {
-                state
-                    .content
-                    .as_ref()
-                    .map(|content| (id.clone(), Rc::clone(&content.tex)))
-            })
+            .filter_map(|(id, state)| state.content.as_ref().map(|content| (id.clone(), content.tex.share())))
             .collect()
-    }
-
-    pub(crate) fn holds_texture(&self, id: u64) -> Vec<&'static str> {
-        let mut holders = Vec::new();
-        if self.layers.values().any(|state| {
-            state
-                .content
-                .iter()
-                .chain(&state.raw)
-                .any(|content| content.tex.id == id)
-        }) {
-            holders.push("surfaces.layers");
-        }
-        if self.checked_out.iter().any(|tex| tex.id == id) {
-            holders.push("surfaces.checked_out");
-        }
-        if self.pending.iter().any(|(_, tex)| tex.id == id) {
-            holders.push("surfaces.pending");
-        }
-        if self.pool.values().flatten().any(|tex| tex.id == id) {
-            holders.push("surfaces.pool");
-        }
-        holders
-    }
-
-    pub(crate) fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
-        self.visit_textures(&mut |id, _| {
-            out.insert(id);
-        });
-    }
-
-    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
-        for state in self.layers.values() {
-            for content in state.content.iter().chain(&state.raw) {
-                visit(content.tex.id, content.tex.bytes());
-            }
-        }
-        for tex in self
-            .pool
-            .values()
-            .flatten()
-            .chain(self.checked_out.iter().map(Rc::as_ref))
-            .chain(self.pending.iter().map(|(_, tex)| tex))
-        {
-            visit(tex.id, tex.bytes());
-        }
     }
 
     pub(crate) fn sync_base(&mut self, id: &LayerId, base: u64) -> bool {

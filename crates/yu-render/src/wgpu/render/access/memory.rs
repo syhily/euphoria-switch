@@ -48,6 +48,10 @@ pub struct TextureCensus {
 
     pub registry_bytes: usize,
 
+    pub parked: usize,
+
+    pub parked_bytes: usize,
+
     pub idle_pool: usize,
 
     pub idle_pool_bytes: usize,
@@ -182,18 +186,8 @@ impl WgpuRenderer {
         }
     }
 
-    pub fn texture_registry(&self) -> std::collections::BTreeMap<u64, Vec<&'static str>> {
-        let mut live = std::collections::BTreeSet::new();
-        self.gpu.surfaces.live_texture_ids(&mut live);
-        self.gpu.targets.live_texture_ids(&mut live);
-        self.gpu.gpu_textures.live_texture_ids(&mut live);
-        self.text_uploads.live_texture_ids(&mut live);
-        self.source_text_uploads.live_texture_ids(&mut live);
-        self.text_gpu.borrow().live_texture_ids(&mut live);
-        if let Some(shared) = &self.surface_sink {
-            shared.borrow().live_texture_ids(&mut live);
-        }
-        live.into_iter().map(|id| (id, self.texture_holders(id))).collect()
+    pub fn texture_registry(&self) -> std::collections::BTreeMap<u64, Vec<yu_gfx::PixelHolder>> {
+        crate::wgpu::surfaces::gpu_pixel_registry_by_id()
     }
 
     #[must_use]
@@ -204,72 +198,46 @@ impl WgpuRenderer {
     #[must_use]
     pub fn texture_census(&self) -> TextureCensus {
         let counts = self.cache_counts();
+        let registry = crate::wgpu::surfaces::gpu_pixel_registry();
         let mut census = TextureCensus {
             hal_textures: counts.hal_textures,
             hal_views: counts.hal_views,
             hal_bind_groups: counts.hal_bind_groups,
+            registry: registry.textures,
+            registry_bytes: registry.bytes,
             ..TextureCensus::default()
         };
-        let mut seen = std::collections::BTreeSet::new();
-        let mut visit = |id: u64, bytes: usize| {
+        let mut seen = crate::wgpu::surfaces::gpu_pixel_live_ids();
+        let mut park = |id: u64, bytes: usize| {
             if seen.insert(id) {
-                census.registry += 1;
-                census.registry_bytes = census.registry_bytes.saturating_add(bytes);
+                census.parked += 1;
+                census.parked_bytes = census.parked_bytes.saturating_add(bytes);
             }
         };
-        self.gpu.surfaces.visit_textures(&mut visit);
-        self.gpu.targets.visit_textures(&mut visit);
-        self.gpu.gpu_textures.visit_textures(&mut visit);
-        self.text_uploads.visit_textures(&mut visit);
-        self.source_text_uploads.visit_textures(&mut visit);
-        self.text_gpu.borrow().visit_textures(&mut visit);
+        self.gpu.targets.parked_textures(&mut park);
+        self.text_gpu.borrow().parked_textures(&mut park);
         if let Some(composer) = &self.exact_composer {
-            composer.visit_textures(&mut visit);
+            composer.parked_textures(&mut park);
         }
         if let Some(shared) = &self.surface_sink {
-            let sink = shared.borrow();
-            sink.visit_textures(&mut visit);
-            let idle = sink.idle_pool();
-            census.idle_pool += idle.0;
-            census.idle_pool_bytes += idle.1;
+            shared.borrow().parked_textures(&mut park);
         }
-        let idle = self.gpu.gpu_textures.idle_pool();
-        census.idle_pool += idle.0;
-        census.idle_pool_bytes += idle.1;
+        let mut idle = |(count, bytes): (usize, usize)| {
+            census.idle_pool += count;
+            census.idle_pool_bytes = census.idle_pool_bytes.saturating_add(bytes);
+        };
+        idle(self.gpu.surfaces.idle_pool());
+        idle(self.gpu.gpu_textures.idle_pool());
+        if let Some(shared) = &self.surface_sink {
+            idle(shared.borrow().idle_pool());
+        }
         census
     }
 
-    pub fn texture_holders(&self, id: u64) -> Vec<&'static str> {
-        let mut holders = self.gpu.surfaces.holds_texture(id);
-        if self.gpu.targets.holds_texture(id) {
-            holders.push("targets");
-        }
-        holders.extend(self.gpu.gpu_textures.holds_texture(id));
-        if self.text_uploads.holds_texture(id) {
-            holders.push("text_uploads");
-        }
-        if self.source_text_uploads.holds_texture(id) {
-            holders.push("source_text_uploads");
-        }
-        holders.extend(self.text_gpu.borrow().holds_texture(id));
-        holders.extend(self.gpu.pipelines.holds_texture(id));
-        if let Some(composer) = &self.exact_composer
-            && composer
-                .audit_groups(&std::collections::BTreeSet::new())
-                .iter()
-                .any(|(texture, _)| *texture == id)
-        {
-            holders.push("exact_compose.bind_groups");
-        }
-        if let Some(shared) = &self.surface_sink {
-            holders.extend(shared.borrow().holds_texture(id));
-        }
-        holders.sort_unstable();
-        holders.dedup();
-        holders
+    pub fn texture_holders(&self, id: u64) -> Vec<yu_gfx::PixelHolder> {
+        crate::wgpu::surfaces::gpu_pixel_holders_by_id(id)
     }
 
-    #[must_use]
     pub fn cache_counts(&self) -> CacheCounts {
         let hal = self.gpu.ctx.device.get_internal_counters().hal;
         macro_rules! count {

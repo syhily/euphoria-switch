@@ -1,11 +1,22 @@
 mod layers;
+mod pixels;
 
 use std::collections::BTreeMap;
 use std::ops::Deref;
 use std::ops::DerefMut;
-use std::rc::Rc;
 
 pub use layers::LayerSurfaces;
+pub use pixels::GpuPixelHolder;
+pub use pixels::GpuPixelRegistry;
+pub use pixels::GpuPixels;
+pub use pixels::WeakGpuPixels;
+pub use pixels::gpu_pixel_bytes_in;
+pub use pixels::gpu_pixel_held_in;
+pub use pixels::gpu_pixel_holders_by_id;
+pub use pixels::gpu_pixel_holders_of;
+pub use pixels::gpu_pixel_live_ids;
+pub use pixels::gpu_pixel_registry;
+pub use pixels::gpu_pixel_registry_by_id;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
@@ -36,19 +47,39 @@ impl TexRef {
     }
 }
 
-#[derive(Clone)]
 pub struct Content {
-    pub tex: Rc<TexRef>,
+    pub tex: GpuPixels,
+
     pub uv: [f32; 4],
+
     pub width: u32,
+
     pub height: u32,
+
     pub bilinear: bool,
+
     pub display: Option<(f64, f64)>,
+
     pub hash: u64,
 }
 
+impl Clone for Content {
+    #[track_caller]
+    fn clone(&self) -> Self {
+        Self {
+            tex: self.tex.share(),
+            uv: self.uv,
+            width: self.width,
+            height: self.height,
+            bilinear: self.bilinear,
+            display: self.display,
+            hash: self.hash,
+        }
+    }
+}
+
 impl Content {
-    pub fn identity(tex: Rc<TexRef>, hash: u64) -> Self {
+    pub fn identity(tex: GpuPixels, hash: u64) -> Self {
         let (width, height) = (tex.width, tex.height);
         Self {
             tex,

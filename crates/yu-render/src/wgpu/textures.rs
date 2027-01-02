@@ -40,7 +40,7 @@ const IDLE_TEXTURE_POOL_PER_SIZE: usize = 8;
 
 struct FrozenEntry {
     source: yu_gfx::WeakStorageHandle,
-    texture: std::rc::Weak<GpuTexture>,
+    texture: crate::wgpu::surfaces::WeakGpuPixels,
     used: u64,
 }
 

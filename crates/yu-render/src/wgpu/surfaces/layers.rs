@@ -1,13 +1,13 @@
 mod content;
 mod pool;
 use std::collections::BTreeMap;
-use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 
 use yu_gfx::LayerId;
 
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::surfaces::LayerState;
 use crate::wgpu::surfaces::SurfaceStats;
 use crate::wgpu::surfaces::TexRef;
@@ -17,7 +17,7 @@ pub struct LayerSurfaces {
     pub(super) layers: BTreeMap<LayerId, LayerState>,
     pub(super) pool: BTreeMap<(u32, u32), Vec<TexRef>>,
     pub(super) content_trim: ContentTrim,
-    pub(super) checked_out: Vec<Rc<TexRef>>,
+    pub(super) checked_out: Vec<GpuPixels>,
     pub(super) pending: std::collections::VecDeque<(u64, TexRef)>,
     pub(super) pending_bytes: usize,
     pub(super) submitted: u64,
@@ -69,7 +69,7 @@ impl LayerSurfaces {
             retirement_submitted: self.submitted,
             retirement_completed: self.completed.load(Ordering::Acquire),
             checked_out: self.checked_out.len(),
-            checked_out_held: self.checked_out.iter().filter(|tex| Rc::strong_count(tex) > 1).count(),
+            checked_out_held: self.checked_out.iter().filter(|tex| tex.strong_count() > 1).count(),
             ..self.stats
         }
     }

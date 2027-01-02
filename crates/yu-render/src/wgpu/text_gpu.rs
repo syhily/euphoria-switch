@@ -1,7 +1,6 @@
 mod atlas;
 
 use std::collections::BTreeMap;
-use std::rc::Rc;
 
 use atlas::GlyphAtlas;
 pub use atlas::GlyphKeyCache;
@@ -19,13 +18,13 @@ use crate::wgpu::frame::passes::QuadRectF;
 use crate::wgpu::frame::passes::push_quad_uv;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::surfaces::LayerSurfaces;
-use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::Vertex;
 
 pub(crate) struct TextLayerInput<'a> {
     pub cache_key: Option<(&'a LayerId, u64)>,
-    pub base: Rc<TexRef>,
+    pub base: GpuPixels,
     pub base_uv: [f32; 4],
     pub base_filter: FilterKind,
     pub width: u32,
@@ -36,7 +35,7 @@ pub(crate) struct TextLayerInput<'a> {
 
 struct Entry {
     identity: u64,
-    target: Rc<TexRef>,
+    target: GpuPixels,
     bytes: usize,
     last_use: u64,
 }
@@ -61,6 +60,10 @@ fn tint_rgb(tint: yu_font::Rgb) -> [u8; 3] {
 }
 
 impl TextGpuRenderer {
+    pub(crate) fn parked_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+        self.atlas.parked_textures(visit);
+    }
+
     pub(crate) fn new() -> Self {
         Self {
             cache: BTreeMap::new(),
@@ -83,32 +86,19 @@ impl TextGpuRenderer {
         std::mem::take(&mut self.sink_retired)
     }
 
-    pub(crate) fn cached(&mut self, layer: &LayerId, identity: u64) -> Option<Rc<TexRef>> {
+    pub(crate) fn cached(&mut self, layer: &LayerId, identity: u64) -> Option<GpuPixels> {
         let entry = self.cache.get_mut(layer)?;
         if entry.identity != identity {
             return None;
         }
         self.clock += 1;
         entry.last_use = self.clock;
-        Some(Rc::clone(&entry.target))
+        Some(entry.target.share())
     }
 
     pub(crate) fn clear(&mut self) {
         self.cache.clear();
         self.atlas = GlyphAtlas::new();
-    }
-
-    pub(crate) fn holds_texture(&self, id: u64) -> Vec<&'static str> {
-        let mut holders = Vec::new();
-        if self.cache.values().any(|entry| entry.target.id == id) {
-            holders.push("text_gpu.layer_cache");
-        }
-        let mut atlas = std::collections::BTreeSet::new();
-        self.atlas.live_texture_ids(&mut atlas);
-        if atlas.contains(&id) {
-            holders.push("text_gpu.atlas");
-        }
-        holders
     }
 
     pub(crate) fn set_budgets(&mut self, text_layers: usize, glyph_atlas: usize) {
@@ -129,23 +119,13 @@ impl TextGpuRenderer {
         self.atlas.page_bytes() + self.cache.values().map(|entry| entry.bytes).sum::<usize>()
     }
 
-    pub(crate) fn live_texture_ids(&self, out: &mut std::collections::BTreeSet<u64>) {
-        self.visit_textures(&mut |id, _| {
-            out.insert(id);
-        });
-    }
-
-    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
-        self.atlas.visit_textures(visit);
-    }
-
     pub(crate) fn build(
         &mut self,
         ctx: &GpuContext,
         pipelines: &mut PipelineCache,
         surfaces: &mut LayerSurfaces,
         input: TextLayerInput<'_>,
-    ) -> Result<(Rc<TexRef>, PlannedPass), Diag> {
+    ) -> Result<(GpuPixels, PlannedPass), Diag> {
         let TextLayerInput {
             cache_key,
             base,
@@ -163,7 +143,7 @@ impl TextGpuRenderer {
         let reused = cache_key
             .and_then(|(layer, _)| self.cache.get(layer))
             .filter(|entry| entry.target.width == width && entry.target.height == height && entry.target.id != base.id)
-            .map(|entry| Rc::clone(&entry.target));
+            .map(|entry| entry.target.share());
         let target = match reused {
             Some(target) => target,
             None => surfaces.acquire(ctx, width, height, "text_gpu")?,
@@ -266,7 +246,7 @@ impl TextGpuRenderer {
                 layer.clone(),
                 Entry {
                     identity,
-                    target: Rc::clone(&target),
+                    target: target.share(),
                     bytes,
                     last_use: self.clock,
                 },

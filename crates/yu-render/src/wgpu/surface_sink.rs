@@ -302,7 +302,7 @@ impl SurfaceSink for WgpuSurfaceSink {
                 output.identity,
                 ResidentTexture {
                     source: output.source.clone(),
-                    texture: Rc::downgrade(&output.texture),
+                    texture: output.texture.weak(),
                 },
             );
             shared.produced.push(output);

@@ -191,9 +191,14 @@ visible layers in the same tick right before the capture and rely on those chang
   submit advances the sink's retirement queue, so a version dropped by CGEND in a quiet scene reaches the pool
   without waiting for the next sink command.
 - The texture census makes the audit falsifiable. The workspace enables wgpu's `counters` feature and
-  `WgpuRenderer::texture_census` sums the registries into `registry`/`registry_bytes` and the idle pools into
-  `idle_pool`; `hal_textures − registry − idle_pool` is the number of live textures no registry explains, and
-  the macOS soak fails when it grows past the swapchain allowance. Two holders were found this way:
+  `WgpuRenderer::texture_census` reads the `GpuPixels` registry into `registry`/`registry_bytes` (one entry per
+  texture id, however many handles wrap it), the bare owners into `parked` (the screen and offscreen
+  `RenderTarget`s, the glyph atlas pages and the exact composer scratch, which no handle holds) and the idle
+  pools into `idle_pool` (the texture cache's and the sink's idle slabs plus the surface pool and its
+  retirement queue); `hal_textures − registry − parked − idle_pool` is the number of live textures no ledger
+  explains, and the macOS soak fails when it grows past the swapchain allowance. `owned_texture_ids()` is the
+  union of the three and is what the bind-group audits and the asset-cache version retention treat as live.
+  Two holders were found this way:
   `SinkShared::any_input_texture` uploaded a `Fill` transition input without registering it (now part of the
   `fill_inputs` bookkeeping), and the `ExactComposer` bind-group key stored the scratch id in its `dst_id` slot
   while `forget_textures`/`audit_groups` only looked at `dst_id` (the key now names `dst`/`scratch`/`src`/`mask`
@@ -206,8 +211,8 @@ visible layers in the same tick right before the capture and rely on those chang
   owned a 16 MiB buffer-pool slab per `SIZE`. `ReadbackCache` buffers only grow (256 KiB granularity) and the
   sink vertex buffer shrinks back to 64 KiB after 16 submits without a write.
 - A `COPY` hands one `FrozenSurface` to both `frozen_pixels` and the destination slot, and its readback closure
-  owns the `Rc<TexRef>`. The GPU snapshot ledger (`SurfaceStats::gpu_snapshot_bytes`/`gpu_snapshot_versions`,
-  deduplicated by storage identity and walking every GPU leaf under a version) is bounded by
+  owns a `GpuPixels` share of the texture. The GPU snapshot ledger (`SurfaceStats::gpu_snapshot_bytes`/
+  `gpu_snapshot_versions`, deduplicated by storage identity and walking every GPU leaf under a version) is bounded by
   `GfxState::set_gpu_snapshot_budget` (64 MiB on hosts, 16 MiB on Horizon): at every `FrameEnd` the coldest
   GPU-backed snapshots are read back to CPU pixels, at most eight per tick, so hot snapshots stay on the GPU and
   cold ones on the CPU.
@@ -217,12 +222,29 @@ visible layers in the same tick right before the capture and rely on those chang
   `pixel_registry()` attributes every live decoded texture to the call sites holding it (count and bytes per
   `file:line`) without heap forensics, and `pixel_bytes_in(path)`/`pixel_textures_in(path)` select the
   textures held from one crate. Weak handles go through `WeakPixels`, whose `upgrade()` registers like a
-  share; the macOS soak reports the registry totals and the ten largest holder sites.
+  share; the macOS soak reports the registry totals and the ten largest holder sites. Holder sites are
+  interned once into a thread-local table (`yu_gfx::pixels::Site`, a `u32`), so both registries keep a small
+  `(Site, count)` array per texture and compare no strings on the hot path. `#[track_caller]` does not cross
+  closures: a share taken inside a `map`/`filter` closure is attributed to that closure's line, so a helper that
+  must attribute to its caller takes the share in its own body.
+- GPU textures go through the same registry: `Rc<TexRef>`/`Weak<TexRef>` are named only in
+  `crates/yu-render/src/wgpu/surfaces/pixels.rs`, every other module holds a texture through `GpuPixels`
+  (`share()`, `weak()`, `take_exclusive()`, `Deref<Target = TexRef>`; the style checker rejects the raw handle),
+  and `gpu_pixel_registry()`/`gpu_pixel_holders_by_id(id)` attribute every live texture to the call sites
+  holding it. `WgpuRenderer::texture_registry()`/`texture_holders(id)` read it, `SurfaceSinkStats::
+  held_textures`/`held_bytes` are the shares captured by the readback closures in
+  `surface_sink/readback.rs`, and the per-subsystem `holds_texture`/`live_texture_ids`/`visit_textures`
+  walks are gone. The macOS soak reports `gpu_pixel_textures`/`gpu_pixel_bytes` and the ten largest GPU
+  holder sites.
 - The CPU side has the same ledger and bound as the GPU one: `SurfaceStats::cpu_pixels_bytes`/
   `cpu_pixel_storages` are the registry's bytes and count of textures held from `yu-gfx` (a command-time
   `COPY` freezes the decoded asset itself, 5 MiB per 1280×1024 CG), and `GfxState::set_cpu_pixel_budget`
   (128 MiB on hosts, 32 MiB on Horizon) turns the coldest holders that were not read during the tick into a
-  lazy reload through the asset loader, at most eight per tick. Only leaves the loader can reproduce are
+  lazy reload through the asset loader, at most eight per tick. The engine's auxiliary `TextureStore` (the
+  gfx asset loader, the VM texture sampler and layer capture) runs `begin_frame()` at the start of every
+  engine tick so its 16 MiB budget is enforced like the renderer's cache; the prefetch pool publishes every
+  decoded pixel to the shared `ResidentAssets` on insertion, so gfx freezes the prefetched copy instead of
+  decoding the asset again on the main thread. Only leaves the loader can reproduce are
   evicted: `FrozenAsset::decoded` is set by `ResidentAssets::freeze` alone and cleared by every pixel edit,
   so painted, scaled and composited results stay resident.
 

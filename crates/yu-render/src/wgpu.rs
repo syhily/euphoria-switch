@@ -91,7 +91,6 @@ pub struct WgpuRenderer {
     screen_surface: Rc<RefCell<Option<surfaces::TexRef>>>,
     text: Rc<RefCell<crate::core::TextComposer>>,
     text_gpu: Rc<RefCell<text_gpu::TextGpuRenderer>>,
-    live_tex_scratch: std::collections::BTreeSet<u64>,
     plan_scratch: frame::PlanScratch,
     last_surface_released: u64,
     pub warm_requests: std::vec::IntoIter<Vec<u8>>,

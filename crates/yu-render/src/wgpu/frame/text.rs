@@ -4,7 +4,6 @@ mod layer_gpu;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
@@ -29,8 +28,8 @@ use crate::wgpu::frame::text::layer::apply_text_for_layer;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::Content;
 use crate::wgpu::surfaces::Contents;
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::surfaces::LayerSurfaces;
-use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 
@@ -38,7 +37,7 @@ pub(crate) struct AssetBaseCaches<'p> {
     pub textures: &'p mut TextureStore,
     pub gpu: &'p mut TextureCache,
     pub targets: &'p TargetSet,
-    pub bases: &'p mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    pub bases: &'p mut BTreeMap<(LayerId, u64), GpuPixels>,
 }
 
 impl TextUploads {
@@ -74,22 +73,6 @@ impl TextUploads {
                 None => true,
             });
         removed
-    }
-
-    pub(crate) fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
-        self.visit_textures(&mut |id, _| {
-            out.insert(id);
-        });
-    }
-
-    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
-        for (_, tex) in self.layers.values() {
-            visit(tex.id, tex.bytes());
-        }
-    }
-
-    pub(crate) fn holds_texture(&self, id: u64) -> bool {
-        self.layers.values().any(|(_, tex)| tex.id == id)
     }
 
     pub(crate) fn live_bytes(&self) -> usize {
@@ -259,7 +242,7 @@ pub(crate) struct TextPassInput<'a> {
     pub(crate) pipelines: &'a mut PipelineCache,
     pub(crate) surfaces: &'a mut LayerSurfaces,
     pub(crate) contents: &'a mut Contents,
-    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), GpuPixels>,
     pub(crate) text_uploads: &'a mut TextUploads,
     pub(crate) text: &'a mut TextComposer,
     pub(crate) acc: &'a mut Accum,

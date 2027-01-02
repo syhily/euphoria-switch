@@ -624,7 +624,10 @@ pub(crate) fn verdicts(
     verdicts.push(growth_verdict(
         rows,
         "live hal textures beyond the renderer ledger",
-        |row| row.hal_textures.saturating_sub(row.registry_textures + row.idle_pool) as u64,
+        |row| {
+            row.hal_textures
+                .saturating_sub(row.registry_textures + row.parked_textures + row.idle_pool) as u64
+        },
         HAL_TEXTURE_LEDGER_SLACK,
     ));
     verdicts.push(counter_verdict(rows, "present failures", |row| row.present_errors));
@@ -773,6 +776,18 @@ pub(crate) fn write_report(
             last.pixel_bytes as u64,
             peak(|row| row.pixel_bytes as u64),
         ));
+        rows.push(resource_row(
+            "gpu textures through GpuPixels (MiB)",
+            first.gpu_pixel_bytes as u64,
+            last.gpu_pixel_bytes as u64,
+            peak(|row| row.gpu_pixel_bytes as u64),
+        ));
+        if !last.gpu_pixel_holders.is_empty() {
+            rows.push(format!(
+                "| gpu texture holder sites at the end | {} |\n",
+                last.gpu_pixel_holders.replace(';', " · ")
+            ));
+        }
         if !last.pixel_holders.is_empty() {
             rows.push(format!(
                 "| decoded pixel holders at the end | {} |\n",

@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use yu_diag::Diag;
 use yu_gfx::Layer;
@@ -17,8 +16,8 @@ use crate::wgpu::frame::fnv_bytes;
 use crate::wgpu::frame::fnv_mix;
 use crate::wgpu::frame::resolve_ref;
 use crate::wgpu::surfaces::Content;
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::surfaces::LayerSurfaces;
-use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 
@@ -35,7 +34,7 @@ pub(crate) struct SourceContext<'a> {
     pub(crate) textures: &'a mut TextureStore,
     pub(crate) gpu: &'a mut TextureCache,
     pub(crate) targets: &'a TargetSet,
-    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), GpuPixels>,
 }
 
 pub(crate) fn resolve_source(
@@ -97,8 +96,8 @@ pub(crate) fn resolve_source(
 pub(crate) fn push_blit(
     writes: &mut crate::wgpu::frame::passes::SurfaceWrites<'_>,
     label: &'static str,
-    src: &Rc<TexRef>,
-    dst: &Rc<TexRef>,
+    src: &GpuPixels,
+    dst: &GpuPixels,
     params: BlitCopyRegion,
 ) -> Result<(), Diag> {
     let BlitCopyRegion {
@@ -146,11 +145,11 @@ pub(crate) fn crop_texture(
     ctx: &GpuContext,
     surfaces: &mut LayerSurfaces,
     writes: &mut crate::wgpu::frame::passes::SurfaceWrites<'_>,
-    source: &Rc<TexRef>,
+    source: &GpuPixels,
     (out_w, out_h): (u32, u32),
     origin: (u32, u32),
     (width, height): (u32, u32),
-) -> Result<Rc<TexRef>, Diag> {
+) -> Result<GpuPixels, Diag> {
     let out = surfaces.acquire(ctx, out_w, out_h, "copy snapshot")?;
     writes.remember(&out);
 
@@ -183,7 +182,7 @@ pub(crate) fn crop_texture(
 
 pub(crate) fn finish_content(
     surfaces: &mut LayerSurfaces,
-    tex: Rc<TexRef>,
+    tex: GpuPixels,
     width: u32,
     height: u32,
     display: Option<(f64, f64)>,

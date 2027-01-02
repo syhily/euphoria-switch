@@ -6,16 +6,199 @@ use std::rc::Weak;
 
 use crate::surface::Texture;
 
-type Site = (&'static str, u32);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Site(u32);
 
-pub(crate) struct LivePixels {
-    pub(crate) bytes: usize,
+type SiteLabel = (&'static str, u32);
 
-    pub(crate) holders: BTreeMap<Site, u32>,
+struct SiteTable {
+    labels: Vec<SiteLabel>,
+
+    ids: BTreeMap<SiteLabel, u32>,
+}
+
+thread_local! {
+    static SITES: RefCell<SiteTable> = const {
+        RefCell::new(SiteTable {
+            labels: Vec::new(),
+            ids: BTreeMap::new(),
+        })
+    };
+}
+
+#[track_caller]
+pub fn site() -> Site {
+    let caller = Location::caller();
+    intern((caller.file(), caller.line()))
+}
+
+fn intern(label: SiteLabel) -> Site {
+    SITES.with(|table| {
+        let mut table = table.borrow_mut();
+        if let Some(&id) = table.ids.get(&label) {
+            return Site(id);
+        }
+        let id = table.labels.len() as u32;
+        table.labels.push(label);
+        table.ids.insert(label, id);
+        Site(id)
+    })
+}
+
+pub fn site_label(site: Site) -> SiteLabel {
+    SITES.with(|table| table.borrow().labels[site.0 as usize])
+}
+
+pub fn in_path(file: &str, path: &str) -> bool {
+    file.replace('\\', "/").contains(path)
+}
+
+pub struct Tracked {
+    pub bytes: usize,
+
+    pub tag: u64,
+
+    holders: Vec<(Site, u32)>,
+}
+
+impl Tracked {
+    fn bump(&mut self, site: Site, delta: i32) {
+        match self.holders.iter_mut().find(|(held, _)| *held == site) {
+            Some((_, count)) => *count = (*count as i64 + i64::from(delta)).max(0) as u32,
+            None if delta > 0 => self.holders.push((site, delta as u32)),
+            None => {}
+        }
+        self.holders.retain(|(_, count)| *count > 0);
+    }
+
+    pub fn holders(&self) -> &[(Site, u32)] {
+        &self.holders
+    }
+
+    pub fn held_from(&self, path: &str) -> bool {
+        self.holders.iter().any(|&(site, _)| in_path(site_label(site).0, path))
+    }
+}
+
+pub struct Holder {
+    pub key: usize,
+
+    pub site: Site,
+}
+
+impl Holder {
+    pub fn track(live: &mut BTreeMap<usize, Tracked>, key: usize, bytes: usize, tag: u64, site: Site) -> Self {
+        live.entry(key)
+            .or_insert_with(|| Tracked {
+                bytes,
+                tag,
+                holders: Vec::new(),
+            })
+            .bump(site, 1);
+        Self { key, site }
+    }
+
+    pub fn release(&self, live: &mut BTreeMap<usize, Tracked>) {
+        let Some(entry) = live.get_mut(&self.key) else {
+            return;
+        };
+        entry.bump(self.site, -1);
+        if entry.holders.is_empty() {
+            live.remove(&self.key);
+        }
+    }
+}
+
+pub struct SiteCount {
+    pub site: Site,
+
+    pub textures: usize,
+
+    pub bytes: usize,
+}
+
+pub struct SiteCounts {
+    pub textures: usize,
+
+    pub bytes: usize,
+
+    pub sites: Vec<SiteCount>,
+}
+
+pub fn summarize(live: &BTreeMap<usize, Tracked>) -> SiteCounts {
+    let mut sites: BTreeMap<Site, (usize, usize)> = BTreeMap::new();
+    let mut bytes = 0usize;
+    let mut textures = 0usize;
+    let mut seen_tags = std::collections::BTreeSet::new();
+    for entry in live.values() {
+        if entry.tag == 0 || seen_tags.insert(entry.tag) {
+            textures += 1;
+            bytes += entry.bytes;
+        }
+        for &(site, count) in &entry.holders {
+            let slot = sites.entry(site).or_insert((0, 0));
+            slot.0 += count as usize;
+            slot.1 += entry.bytes;
+        }
+    }
+    let mut sites: Vec<SiteCount> = sites
+        .into_iter()
+        .map(|(site, (textures, bytes))| SiteCount { site, textures, bytes })
+        .collect();
+    sites.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.site.cmp(&b.site)));
+    SiteCounts { textures, bytes, sites }
+}
+
+pub fn held_in<'a>(live: &'a BTreeMap<usize, Tracked>, path: &'a str) -> impl Iterator<Item = (usize, usize)> + 'a {
+    live.iter()
+        .filter(|(_, entry)| entry.held_from(path))
+        .map(|(key, entry)| (*key, entry.bytes))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct PixelHolder {
+    pub file: &'static str,
+
+    pub line: u32,
+
+    pub textures: usize,
+
+    pub bytes: usize,
+}
+
+impl From<SiteCount> for PixelHolder {
+    fn from(count: SiteCount) -> Self {
+        let (file, line) = site_label(count.site);
+        Self {
+            file,
+            line,
+            textures: count.textures,
+            bytes: count.bytes,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PixelRegistry {
+    pub textures: usize,
+
+    pub bytes: usize,
+
+    pub holders: Vec<PixelHolder>,
+}
+
+impl From<SiteCounts> for PixelRegistry {
+    fn from(counts: SiteCounts) -> Self {
+        Self {
+            textures: counts.textures,
+            bytes: counts.bytes,
+            holders: counts.sites.into_iter().map(PixelHolder::from).collect(),
+        }
+    }
 }
 
 pub(crate) struct Registry {
-    pub(crate) live: BTreeMap<usize, LivePixels>,
+    pub(crate) live: BTreeMap<usize, Tracked>,
 }
 
 impl Registry {
@@ -31,54 +214,16 @@ thread_local! {
     pub(crate) static REGISTRY: RefCell<Registry> = const { RefCell::new(Registry { live: BTreeMap::new() }) };
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct PixelHolder {
-    pub file: &'static str,
+struct Guard(Holder);
 
-    pub line: u32,
-
-    pub textures: usize,
-
-    pub bytes: usize,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct PixelRegistry {
-    pub textures: usize,
-
-    pub bytes: usize,
-
-    pub holders: Vec<PixelHolder>,
-}
-
-struct Holder {
-    key: usize,
-
-    site: Site,
-}
-
-impl Drop for Holder {
+impl Drop for Guard {
     fn drop(&mut self) {
-        REGISTRY.with(|registry| {
-            let registry = &mut registry.borrow_mut().live;
-            let Some(entry) = registry.get_mut(&self.key) else {
-                return;
-            };
-            if let Some(count) = entry.holders.get_mut(&self.site) {
-                *count = count.saturating_sub(1);
-                if *count == 0 {
-                    entry.holders.remove(&self.site);
-                }
-            }
-            if entry.holders.is_empty() {
-                registry.remove(&self.key);
-            }
-        });
+        REGISTRY.with(|registry| self.0.release(&mut registry.borrow_mut().live));
     }
 }
 
 pub struct Pixels {
-    holder: Holder,
+    holder: Guard,
 
     inner: Rc<Texture>,
 }
@@ -88,26 +233,13 @@ pub struct WeakPixels {
     inner: Weak<Texture>,
 }
 
-#[track_caller]
-fn site() -> Site {
-    let caller = Location::caller();
-    (caller.file(), caller.line())
-}
-
 fn register(inner: Rc<Texture>, site: Site) -> Pixels {
-    let bytes = inner.rgba.len();
     let key = Rc::as_ptr(&inner) as usize;
-    REGISTRY.with(|registry| {
-        let registry = &mut registry.borrow_mut().live;
-        let entry = registry.entry(key).or_insert_with(|| LivePixels {
-            bytes,
-            holders: BTreeMap::new(),
-        });
-        *entry.holders.entry(site).or_insert(0) += 1;
-    });
+    let holder =
+        REGISTRY.with(|registry| Holder::track(&mut registry.borrow_mut().live, key, inner.rgba.len(), 0, site));
     Pixels {
+        holder: Guard(holder),
         inner,
-        holder: Holder { key, site },
     }
 }
 
@@ -156,7 +288,7 @@ impl Pixels {
         let holder = self.holder;
         match Rc::try_unwrap(self.inner) {
             Ok(texture) => Ok(texture),
-            Err(inner) => Err(Self { inner, holder }),
+            Err(inner) => Err(Self { holder, inner }),
         }
     }
 
@@ -165,7 +297,7 @@ impl Pixels {
             return texture;
         }
         let copied = (*self.inner).clone();
-        *self = register(Rc::new(copied), self.holder.site);
+        *self = register(Rc::new(copied), self.holder.0.site);
         Rc::get_mut(&mut self.inner).expect("a fresh registration is exclusive")
     }
 }
@@ -192,89 +324,40 @@ impl WeakPixels {
 }
 
 pub fn pixel_registry() -> PixelRegistry {
-    let mut holders: BTreeMap<Site, (usize, usize)> = BTreeMap::new();
-    let mut bytes = 0usize;
-    REGISTRY.with(|registry| {
-        for entry in registry.borrow().live.values() {
-            bytes += entry.bytes;
-            for (site, count) in &entry.holders {
-                let slot = holders.entry(*site).or_insert((0, 0));
-                slot.0 += *count as usize;
-                slot.1 += entry.bytes;
-            }
-        }
-    });
-    let mut holders: Vec<PixelHolder> = holders
-        .into_iter()
-        .map(|((file, line), (textures, bytes))| PixelHolder {
-            file,
-            line,
-            textures,
-            bytes,
-        })
-        .collect();
-    holders.sort_by(|a, b| {
-        b.bytes
-            .cmp(&a.bytes)
-            .then_with(|| a.file.cmp(b.file))
-            .then(a.line.cmp(&b.line))
-    });
-    let textures = REGISTRY.with(|registry| registry.borrow().live.len());
-    PixelRegistry {
-        textures,
-        bytes,
-        holders,
-    }
-}
-
-fn in_path(file: &str, path: &str) -> bool {
-    file.replace('\\', "/").contains(path)
+    REGISTRY.with(|registry| summarize(&registry.borrow().live)).into()
 }
 
 pub fn pixel_textures_in(path: &str) -> impl Iterator<Item = usize> + '_ {
     REGISTRY
-        .with(|registry| {
-            registry
-                .borrow()
-                .live
-                .iter()
-                .filter(|(_, entry)| entry.holders.keys().any(|(file, _)| in_path(file, path)))
-                .map(|(key, _)| *key)
-                .collect::<Vec<_>>()
-        })
+        .with(|registry| held_in(&registry.borrow().live, path).collect::<Vec<_>>())
         .into_iter()
+        .map(|(key, _)| key)
 }
 
 pub fn pixel_bytes_in(path: &str) -> usize {
-    REGISTRY.with(|registry| {
-        registry
-            .borrow()
-            .live
-            .values()
-            .filter(|entry| entry.holders.keys().any(|(file, _)| in_path(file, path)))
-            .map(|entry| entry.bytes)
-            .sum()
-    })
+    REGISTRY.with(|registry| held_in(&registry.borrow().live, path).map(|(_, bytes)| bytes).sum())
 }
 
 pub fn pixel_holders_of(pixels: &Pixels) -> Vec<PixelHolder> {
     let key = Rc::as_ptr(&pixels.inner) as usize;
-    let mut holders: Vec<PixelHolder> = REGISTRY.with(|registry| {
+    REGISTRY.with(|registry| {
         registry
             .borrow()
             .live
             .get(&key)
             .into_iter()
             .flat_map(|entry| {
-                entry.holders.iter().map(|((file, line), count)| PixelHolder {
-                    file,
-                    line: *line,
-                    textures: *count as usize,
-                    bytes: entry.bytes,
-                })
+                entry
+                    .holders()
+                    .iter()
+                    .map(|&(site, count)| SiteCount {
+                        site,
+                        textures: count as usize,
+                        bytes: entry.bytes,
+                    })
+                    .map(PixelHolder::from)
+                    .collect::<Vec<_>>()
             })
             .collect()
-    });
-    holders.sort_by(|a, b| b.bytes.cmp(&a.bytes).then(a.line.cmp(&b.line)));
-    holders
+    })
 }

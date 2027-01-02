@@ -31,17 +31,17 @@ use crate::wgpu::frame::text::TextPassInput;
 use crate::wgpu::frame::text::apply_text;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::Contents;
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::SurfaceStats;
-use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 use crate::wgpu::textures::Vertex;
 
 #[derive(Default)]
 pub(crate) struct PlanScratch {
-    keepalive: rustc_hash::FxHashMap<u64, Rc<TexRef>>,
-    bases: BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    keepalive: rustc_hash::FxHashMap<u64, GpuPixels>,
+    bases: BTreeMap<(LayerId, u64), GpuPixels>,
     contents: Contents,
     chain_index: BTreeMap<LayerId, usize>,
 }
@@ -59,7 +59,7 @@ pub(crate) struct PlanInput<'a> {
 }
 pub(crate) struct PassOpsInput<'a> {
     pub(crate) acc: &'a mut Accum,
-    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), GpuPixels>,
     pub(crate) contents: &'a Contents,
     pub(crate) ctx: &'a GpuContext,
     pub(crate) frame: &'a CompositorFrame,

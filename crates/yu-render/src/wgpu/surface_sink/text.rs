@@ -16,26 +16,19 @@ use crate::core::GlyphPlacement;
 use crate::wgpu::surface_sink::ProducedTexture;
 use crate::wgpu::surface_sink::ResidentTexture;
 use crate::wgpu::surface_sink::SinkShared;
-use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::surfaces::GpuPixels;
 
 pub(crate) struct TextBatch {
-    pub(crate) base: Rc<TexRef>,
+    pub(crate) base: GpuPixels,
     pub(crate) placements: Vec<GlyphPlacement>,
 }
 
 pub(crate) enum TextVersion {
     Prefix { batch: Rc<RefCell<TextBatch>>, end: usize },
-    Rendered(Rc<TexRef>),
+    Rendered(GpuPixels),
 }
 
 impl TextVersion {
-    fn holds_texture(&self, id: u64) -> bool {
-        match self {
-            Self::Prefix { batch, .. } => batch.borrow().base.id == id,
-            Self::Rendered(texture) => texture.id == id,
-        }
-    }
-
     fn read(&mut self, sink: &mut SinkShared) -> Result<Pixels, Diag> {
         match self.render(sink) {
             Ok(texture) => sink.read_back(&texture),
@@ -66,16 +59,16 @@ impl TextVersion {
         }
     }
 
-    fn render(&mut self, sink: &mut SinkShared) -> Result<Rc<TexRef>, Diag> {
+    fn render(&mut self, sink: &mut SinkShared) -> Result<GpuPixels, Diag> {
         match self {
-            Self::Rendered(texture) => Ok(Rc::clone(texture)),
+            Self::Rendered(texture) => Ok(texture.share()),
             Self::Prefix { batch, end } => {
                 let target = {
                     let batch = batch.borrow();
                     sink.render_text(&batch.base, &batch.placements[..*end])?
                 };
                 sink.stats.text_materialized = sink.stats.text_materialized.saturating_add(1);
-                *self = Self::Rendered(Rc::clone(&target));
+                *self = Self::Rendered(target.share());
                 Ok(target)
             }
         }
@@ -96,18 +89,11 @@ impl SinkShared {
         pending.version.upgrade()
     }
 
-    pub(super) fn holds_text_texture(&self, id: u64) -> bool {
-        self.text_versions
-            .values()
-            .filter_map(|pending| pending.version.upgrade())
-            .any(|version| version.borrow().holds_texture(id))
-    }
-
     pub(super) fn has_text(&self, asset: &FrozenAsset) -> bool {
         self.text_version(asset).is_some()
     }
 
-    pub(super) fn text_input(&mut self, asset: &FrozenAsset) -> Result<Option<Rc<TexRef>>, Diag> {
+    pub(super) fn text_input(&mut self, asset: &FrozenAsset) -> Result<Option<GpuPixels>, Diag> {
         self.text_version(asset)
             .map(|version| version.borrow_mut().render(self))
             .transpose()
@@ -206,7 +192,7 @@ impl SinkShared {
                 identity,
                 ResidentTexture {
                     source: pending.source.clone(),
-                    texture: Rc::downgrade(&texture),
+                    texture: texture.weak(),
                 },
             );
             self.produced.push(ProducedTexture {
@@ -248,9 +234,9 @@ impl SinkShared {
 
     pub(crate) fn render_text(
         &mut self,
-        base: &Rc<TexRef>,
+        base: &GpuPixels,
         placements: &[crate::core::GlyphPlacement],
-    ) -> Result<Rc<TexRef>, Diag> {
+    ) -> Result<GpuPixels, Diag> {
         let mut vertices = Vec::new();
         let (target, mut planned) = self.text_gpu.borrow_mut().build(
             &self.ctx,
@@ -258,7 +244,7 @@ impl SinkShared {
             &mut self.surfaces,
             crate::wgpu::text_gpu::TextLayerInput {
                 cache_key: None,
-                base: Rc::clone(base),
+                base: base.share(),
                 base_uv: [0.0, 0.0, 1.0, 1.0],
                 base_filter: crate::wgpu::pipelines::FilterKind::Point,
                 width: base.width,

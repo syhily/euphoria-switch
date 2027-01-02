@@ -77,7 +77,6 @@ impl WgpuRenderer {
             screen_surface: Rc::new(RefCell::new(None)),
             text: Rc::new(RefCell::new(crate::core::TextComposer::with_tuning(tuning))),
             text_gpu: Rc::new(RefCell::new(text_gpu)),
-            live_tex_scratch: std::collections::BTreeSet::new(),
             plan_scratch: frame::PlanScratch::default(),
             last_surface_released: 0,
             warm_requests: Default::default(),

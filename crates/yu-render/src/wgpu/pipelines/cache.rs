@@ -109,17 +109,6 @@ impl PipelineCache {
             + self.bind_groups.len() * 64
     }
 
-    pub(crate) fn holds_texture(&self, id: u64) -> Vec<&'static str> {
-        let mut holders = Vec::new();
-        if self.bind_groups.iter().any(|((texture, _), _)| *texture == id) {
-            holders.push("pipelines.bind_groups");
-        }
-        if self.param_groups.iter().any(|((_, ids, _), _)| ids.contains(&id)) {
-            holders.push("pipelines.param_groups");
-        }
-        holders
-    }
-
     pub(crate) fn bind_group_count(&self) -> usize {
         self.bind_groups.len()
     }

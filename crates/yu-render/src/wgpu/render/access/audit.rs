@@ -1,47 +1,50 @@
 use crate::wgpu::WgpuRenderer;
 
 impl WgpuRenderer {
-    #[must_use]
-    pub fn pinned_groups(&self) -> usize {
-        let mut live = std::collections::BTreeSet::new();
-        self.gpu.surfaces.live_texture_ids(&mut live);
-        self.gpu.targets.live_texture_ids(&mut live);
-        self.gpu.gpu_textures.live_texture_ids(&mut live);
-        self.source_text_uploads.live_texture_ids(&mut live);
-        self.text_uploads.live_texture_ids(&mut live);
-        self.text_gpu.borrow().live_texture_ids(&mut live);
+    pub(crate) fn owned_texture_ids(&self) -> std::collections::BTreeSet<u64> {
+        let mut live = crate::wgpu::surfaces::gpu_pixel_live_ids();
+        {
+            let mut park = |id: u64, _: usize| {
+                live.insert(id);
+            };
+            self.gpu.targets.parked_textures(&mut park);
+            self.text_gpu.borrow().parked_textures(&mut park);
+            if let Some(composer) = &self.exact_composer {
+                composer.parked_textures(&mut park);
+            }
+            if let Some(shared) = &self.surface_sink {
+                shared.borrow().parked_textures(&mut park);
+            }
+        }
+        self.gpu.surfaces.idle_ids(&mut live);
         if let Some(shared) = &self.surface_sink {
-            shared.borrow().live_texture_ids(&mut live);
+            shared.borrow().surfaces.idle_ids(&mut live);
         }
-        let mut offenders = self.gpu.pipelines.audit_groups(&live);
-        if let Some(composer) = &self.exact_composer {
-            offenders.extend(composer.audit_groups(&live));
-        }
-        offenders.len()
-            + self
-                .surface_sink
-                .as_ref()
-                .map_or(0, |shared| shared.borrow().pinned_groups())
+        live
     }
 
-    pub fn audit_bind_groups(&self) -> Vec<(u64, &'static str)> {
-        let mut live = std::collections::BTreeSet::new();
-        self.gpu.surfaces.live_texture_ids(&mut live);
-        self.gpu.targets.live_texture_ids(&mut live);
-        self.gpu.gpu_textures.live_texture_ids(&mut live);
-        self.source_text_uploads.live_texture_ids(&mut live);
-        self.text_uploads.live_texture_ids(&mut live);
-        self.text_gpu.borrow().live_texture_ids(&mut live);
-        let mut offenders = self.gpu.pipelines.audit_groups(&live);
+    fn offenders(&self, live: &std::collections::BTreeSet<u64>) -> Vec<(u64, &'static str)> {
+        let mut offenders = self.gpu.pipelines.audit_groups(live);
         if let Some(composer) = &self.exact_composer {
-            offenders.extend(composer.audit_groups(&live));
+            offenders.extend(composer.audit_groups(live));
         }
         if let Some(shared) = &self.surface_sink {
-            offenders.extend(shared.borrow().audit_groups());
+            offenders.extend(shared.borrow().audit_groups(live));
         }
         offenders.sort_unstable();
         offenders.dedup();
         offenders
+    }
+
+    #[must_use]
+    pub fn pinned_groups(&self) -> usize {
+        let live = self.owned_texture_ids();
+        self.offenders(&live).len()
+    }
+
+    pub fn audit_bind_groups(&self) -> Vec<(u64, &'static str)> {
+        let live = self.owned_texture_ids();
+        self.offenders(&live)
     }
 
     pub(crate) fn forget_retired(&mut self, ids: &[u64]) {
@@ -52,10 +55,10 @@ impl WgpuRenderer {
     }
 
     #[cfg(debug_assertions)]
-    pub(crate) fn audit_live_groups(&self) {
-        let mut offenders = self.gpu.pipelines.audit_groups(&self.live_tex_scratch);
+    pub(crate) fn audit_live_groups(&self, live: &std::collections::BTreeSet<u64>) {
+        let mut offenders = self.gpu.pipelines.audit_groups(live);
         if let Some(composer) = &self.exact_composer {
-            offenders.extend(composer.audit_groups(&self.live_tex_scratch));
+            offenders.extend(composer.audit_groups(live));
         }
         if !offenders.is_empty() {
             log::warn!(

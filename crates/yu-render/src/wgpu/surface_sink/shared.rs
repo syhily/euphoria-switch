@@ -18,8 +18,8 @@ use crate::wgpu::surface_sink::inputs::ResidentTexture;
 use crate::wgpu::surface_sink::inputs::UploadKey;
 use crate::wgpu::surface_sink::inputs::UploadedInput;
 use crate::wgpu::surface_sink::text::PendingText;
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::surfaces::LayerSurfaces;
-use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 
@@ -39,7 +39,7 @@ pub(crate) struct ProducedTexture {
     pub(crate) tick: u64,
     pub(crate) identity: usize,
     pub(crate) source: WeakStorageHandle,
-    pub(crate) texture: Rc<TexRef>,
+    pub(crate) texture: GpuPixels,
 }
 
 pub struct SinkShared {
@@ -88,7 +88,7 @@ impl Drop for SinkShared {
 }
 
 impl SinkShared {
-    pub(crate) fn stage_output(&mut self, surface: &FrozenSurface, texture: Rc<TexRef>) {
+    pub(crate) fn stage_output(&mut self, surface: &FrozenSurface, texture: GpuPixels) {
         self.pending = match surface {
             FrozenSurface::Asset(asset) => Some(ProducedTexture {
                 tick: self.tick,
@@ -102,7 +102,7 @@ impl SinkShared {
 
     pub(crate) fn gpu_output(
         &self,
-        texture: &Rc<TexRef>,
+        texture: &GpuPixels,
         canvas: yu_gfx::SizeU32,
         display: yu_gfx::SizeU32,
     ) -> Rc<FrozenSurface> {
@@ -114,7 +114,7 @@ impl SinkShared {
         ))
     }
 
-    pub fn take_produced(&mut self) -> Vec<(usize, Rc<TexRef>)> {
+    pub fn take_produced(&mut self) -> Vec<(usize, GpuPixels)> {
         self.finish_text();
         std::mem::take(&mut self.produced)
             .into_iter()

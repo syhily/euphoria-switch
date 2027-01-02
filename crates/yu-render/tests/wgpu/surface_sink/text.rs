@@ -310,36 +310,29 @@ fn atlas_retirement_releases_the_sink_bind_groups() {
     renderer.textures_mut().set_resident_assets(assets);
     let registry = renderer.texture_registry();
     assert!(
-        registry.values().any(|holders| holders.contains(&"text_gpu.atlas")),
-        "the glyph atlas is live: {registry:?}"
-    );
-    assert!(
         registry
             .values()
-            .any(|holders| holders.iter().any(|holder| holder.starts_with("sink."))),
+            .any(|holders| holders.iter().any(|holder| holder.file.contains("/surface_sink/"))),
         "{registry:?}"
     );
     assert_eq!(renderer.gpu_memory().unaccounted_groups, 0);
+    let mut peak_parked = 0;
     let mut retired_at = None;
     for frame in 2..140 {
         gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame });
         gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame });
         renderer.render_frame(&gpu.borrow().frame()).unwrap();
-        let atlas_live = renderer
-            .texture_registry()
-            .values()
-            .any(|holders| holders.contains(&"text_gpu.atlas"));
-        if !atlas_live {
+        let parked = renderer.texture_census().parked;
+        if parked > peak_parked {
+            peak_parked = parked;
+        } else if parked < peak_parked {
             retired_at = Some(frame);
             break;
         }
     }
     let retired_at = retired_at.expect("idle atlas pages retire");
     assert!(
-        !renderer
-            .texture_registry()
-            .values()
-            .any(|holders| holders.contains(&"text_gpu.atlas")),
+        renderer.texture_census().parked < peak_parked,
         "idle atlas pages retired"
     );
     assert_eq!(

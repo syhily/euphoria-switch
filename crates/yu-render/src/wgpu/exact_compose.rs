@@ -189,7 +189,7 @@ impl ExactComposer {
         self.evict_bind_groups();
     }
 
-    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+    pub(crate) fn parked_textures(&self, visit: &mut impl FnMut(u64, usize)) {
         if let Some(scratch) = self.scratch.borrow().as_ref() {
             visit(scratch.id, scratch.width as usize * scratch.height as usize * 4);
         }

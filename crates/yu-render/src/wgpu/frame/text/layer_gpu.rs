@@ -1,5 +1,3 @@
-use std::rc::Rc;
-
 use yu_gfx::LayerId;
 use yu_gfx::TextDraw;
 use yu_gfx::TextLayoutFrame;
@@ -129,7 +127,7 @@ pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
                 surfaces,
                 crate::wgpu::text_gpu::TextLayerInput {
                     cache_key: Some((id, identity)),
-                    base: Rc::clone(&raw.tex),
+                    base: raw.tex.share(),
                     base_uv: raw.uv,
                     base_filter,
                     width: dims.0,

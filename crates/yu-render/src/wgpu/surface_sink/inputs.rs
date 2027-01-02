@@ -1,6 +1,3 @@
-use std::rc::Rc;
-use std::rc::Weak;
-
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_gfx::FrozenAsset;
@@ -9,7 +6,8 @@ use yu_gfx::WeakStorageHandle;
 use yu_gfx::surface::Texture;
 
 use crate::wgpu::surface_sink::shared::SinkShared;
-use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::surfaces::GpuPixels;
+use crate::wgpu::surfaces::WeakGpuPixels;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct UploadKey {
@@ -21,7 +19,7 @@ pub(crate) struct UploadKey {
 
 pub(crate) struct ResidentTexture {
     pub(crate) source: WeakStorageHandle,
-    pub(crate) texture: Weak<TexRef>,
+    pub(crate) texture: WeakGpuPixels,
 }
 
 pub(crate) struct UploadedInput {
@@ -88,7 +86,7 @@ impl UploadKey {
 }
 
 impl SinkShared {
-    pub(crate) fn resident_texture(&self, asset: &FrozenAsset) -> Option<Rc<TexRef>> {
+    pub(crate) fn resident_texture(&self, asset: &FrozenAsset) -> Option<GpuPixels> {
         let entry = self.resident.get(&asset.storage_identity())?;
         if !entry.source.matches(asset) || !asset.is_full() {
             return None;
@@ -111,7 +109,7 @@ impl SinkShared {
         &mut self,
         source: &FrozenSurface,
         pixels: Option<&Texture>,
-    ) -> Result<Rc<TexRef>, Diag> {
+    ) -> Result<GpuPixels, Diag> {
         let FrozenSurface::Asset(asset) = source else {
             return self.fill_texture(source);
         };
@@ -254,7 +252,7 @@ impl SinkShared {
         &mut self,
         surface: &FrozenSurface,
         pixels: Option<&Texture>,
-    ) -> Result<Rc<TexRef>, Diag> {
+    ) -> Result<GpuPixels, Diag> {
         match surface {
             FrozenSurface::Fill(_) => self.fill_pixels_texture(surface),
 
@@ -262,7 +260,7 @@ impl SinkShared {
         }
     }
 
-    fn fill_pixels_texture(&mut self, source: &FrozenSurface) -> Result<Rc<TexRef>, Diag> {
+    fn fill_pixels_texture(&mut self, source: &FrozenSurface) -> Result<GpuPixels, Diag> {
         let FrozenSurface::Fill(fill) = source else {
             return Err(Diag::recoverable("gpu.surface_sink.source", Boundary::Platform)
                 .with_detail("only pixel-backed surfaces execute on the gpu"));
@@ -301,7 +299,7 @@ impl SinkShared {
         Ok(shared)
     }
 
-    pub(crate) fn fill_texture(&mut self, source: &FrozenSurface) -> Result<Rc<TexRef>, Diag> {
+    pub(crate) fn fill_texture(&mut self, source: &FrozenSurface) -> Result<GpuPixels, Diag> {
         let FrozenSurface::Fill(fill) = source else {
             return Err(Diag::recoverable("gpu.surface_sink.source", Boundary::Platform)
                 .with_detail("only pixel-backed surfaces execute on the gpu"));
@@ -364,7 +362,7 @@ impl SinkShared {
         Ok(base)
     }
 
-    pub(crate) fn clear_texture(&mut self, out: &Rc<TexRef>, rgba: [u8; 4]) -> Result<(), Diag> {
+    pub(crate) fn clear_texture(&mut self, out: &GpuPixels, rgba: [u8; 4]) -> Result<(), Diag> {
         let SinkShared { ctx, encoder, .. } = self;
         let encoder = encoder.get_or_insert_with(|| {
             ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {

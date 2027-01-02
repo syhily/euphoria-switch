@@ -89,7 +89,7 @@ impl WgpuRenderer {
             written += 1;
         }
 
-        let snaps: Vec<(u64, Rc<crate::wgpu::surfaces::TexRef>)> = self
+        let snaps: Vec<(u64, crate::wgpu::surfaces::GpuPixels)> = self
             .gpu
             .targets
             .snapshot_refs()
@@ -214,7 +214,7 @@ impl WgpuRenderer {
         if produced.is_empty() {
             return;
         }
-        let by_identity: HashMap<usize, Rc<surfaces::TexRef>> = produced.into_iter().collect();
+        let by_identity: HashMap<usize, surfaces::GpuPixels> = produced.into_iter().collect();
         for surface in frame.frozen_pixels.values() {
             if let yu_gfx::FrozenSurface::Asset(asset) = surface
                 && let Some(texture) = by_identity.get(&asset.storage_identity())

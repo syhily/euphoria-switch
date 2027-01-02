@@ -5,7 +5,6 @@ mod source;
 
 use std::collections::BTreeMap;
 use std::collections::HashMap;
-use std::rc::Rc;
 
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
@@ -23,7 +22,7 @@ use crate::wgpu::frame::passes::planner::draw::UvDrawDesc;
 use crate::wgpu::frame::passes::status_reason;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::Contents;
-use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::surfaces::GpuPixels;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 use crate::wgpu::textures::Vertex;
@@ -39,7 +38,7 @@ pub(crate) struct Planner<'a> {
     pub(crate) vertices: &'a mut Vec<Vertex>,
     pub(crate) acc: &'a mut Accum,
     pub(crate) contents: &'a Contents,
-    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), GpuPixels>,
     pub(crate) views: &'a rustc_hash::FxHashMap<u64, wgpu::TextureView>,
     pub(crate) dst_width: u32,
     pub(crate) dst_height: u32,
