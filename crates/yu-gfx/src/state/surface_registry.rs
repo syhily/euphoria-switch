@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use crate::CopyId;
@@ -83,24 +82,21 @@ impl SurfaceRegistry {
         self.gpu_snapshot_budget
     }
     pub fn gpu_snapshot_ledger(&self) -> (usize, usize) {
-        let mut seen = BTreeSet::new();
-        let (mut bytes, mut versions) = (0, 0);
+        let mut leaves = BTreeMap::new();
         for entry in self.surfaces.borrow().entries() {
             let Some(version) = &entry.version else {
                 continue;
             };
-            if seen.insert(version.content.storage_identity()) {
-                bytes += version.content.gpu_resident_bytes();
-                versions += usize::from(version.content.gpu_resident_bytes() > 0);
-            }
+            version.content.visit_gpu_leaves(&mut |leaf, bytes| {
+                leaves.insert(leaf, bytes);
+            });
         }
         for version in self.frozen_pixels.values() {
-            if seen.insert(version.surface.storage_identity()) {
-                bytes += version.surface.gpu_resident_bytes();
-                versions += usize::from(version.surface.gpu_resident_bytes() > 0);
-            }
+            version.surface.visit_gpu_leaves(&mut |leaf, bytes| {
+                leaves.insert(leaf, bytes);
+            });
         }
-        (bytes, versions)
+        (leaves.values().sum(), leaves.len())
     }
     pub(crate) fn defer_copy(&mut self, kind: CopyKind, source: &LayerId, dest: &LayerId, offsets: CopyOffsetPair) {
         self.deferred_ops.push(DeferredOp::Copy(Box::new(DeferredCopy {

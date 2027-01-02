@@ -60,7 +60,7 @@ pub struct TransitionInput {
 
 #[derive(PartialEq)]
 pub struct Input {
-    surface: FrozenSurface,
+    pub(crate) surface: FrozenSurface,
     mode: BlendMode,
     raw_alpha: i16,
     pixel_alpha: bool,

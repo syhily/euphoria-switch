@@ -339,6 +339,12 @@ impl PixelStorage {
         }
     }
 
+    pub(crate) fn visit_gpu_leaves(&self, visit: &mut impl FnMut(usize, usize)) {
+        if let Self::Composite(op) = self {
+            op.visit_gpu_leaves(visit);
+        }
+    }
+
     pub(crate) fn release_gpu(&self) {
         if let Self::Composite(op) = self {
             op.release_gpu();

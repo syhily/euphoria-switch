@@ -250,6 +250,12 @@ impl FrozenSurface {
         }
     }
 
+    pub(crate) fn visit_gpu_leaves(&self, visit: &mut impl FnMut(usize, usize)) {
+        if let Self::Asset(asset) = self {
+            asset.storage.visit_gpu_leaves(visit);
+        }
+    }
+
     pub fn release_gpu(&self) {
         if let Self::Asset(asset) = self {
             asset.storage.release_gpu();

@@ -108,11 +108,28 @@ impl Deferred {
     }
 
     pub(crate) fn gpu_resident_bytes(&self) -> usize {
+        let mut total = 0usize;
+        self.visit_gpu_leaves(&mut |_, bytes| total = total.saturating_add(bytes));
+        total
+    }
+
+    pub(crate) fn visit_gpu_leaves(&self, visit: &mut impl FnMut(usize, usize)) {
         match &self.kind {
             DeferredKind::Lazy { size, read, region, .. } if read.borrow().is_some() || region.borrow().is_some() => {
-                size.width as usize * size.height as usize * 4
+                visit(
+                    std::ptr::from_ref(self) as usize,
+                    size.width as usize * size.height as usize * 4,
+                );
             }
-            _ => 0,
+            DeferredKind::Patched { base, .. } => base.visit_gpu_leaves(visit),
+            DeferredKind::Composite(op) => {
+                if let Some(op) = op.borrow().as_ref() {
+                    for input in &op.inputs {
+                        input.surface.visit_gpu_leaves(visit);
+                    }
+                }
+            }
+            _ => {}
         }
     }
 
