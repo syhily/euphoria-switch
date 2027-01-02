@@ -8,6 +8,7 @@ use crate::layer::SizeU32;
 use crate::layer::TextureRef;
 use crate::state::FrozenVersion;
 use crate::state::GfxState;
+use crate::surface::Pixels;
 
 impl GfxState {
     pub fn set_asset_size(&mut self, key: &[u8], size: SizeU32) {
@@ -104,15 +105,14 @@ impl GfxState {
             self.create_image(id, TextureRef::None, Some(size));
         }
         self.forget_pixels(id);
-        let pixels = Rc::new(crate::surface::Texture {
-            width: size.width,
-            height: size.height,
-            rgba,
-        });
         let surface = crate::FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
             Rc::default(),
             None,
-            pixels,
+            Pixels::new(crate::surface::Texture {
+                width: size.width,
+                height: size.height,
+                rgba,
+            }),
         ));
         let copy_id = crate::layer::CopyId(self.surfaces.next_copy());
         let command = self.surface_command(id, crate::surface::command::SurfaceOp::Load, None);

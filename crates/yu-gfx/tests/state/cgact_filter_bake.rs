@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use yu_format::json::Value as JValue;
+use yu_gfx::Pixels;
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::LayerId;
 use yu_gfx::layer::SizeU32;
@@ -132,7 +133,7 @@ fn bgra_list_to_rgba_tex(bgra: &[[u8; 4]], w: u32, h: u32) -> Texture {
     }
 }
 
-thread_local! { static ASSET_KEEPALIVE: std::cell::RefCell<Vec<Rc<Texture>>> = const { std::cell::RefCell::new(Vec::new()) }; }
+thread_local! { static ASSET_KEEPALIVE: std::cell::RefCell<Vec<Pixels>> = const { std::cell::RefCell::new(Vec::new()) }; }
 
 fn publish_layer(
     state: &mut GfxState,
@@ -143,7 +144,7 @@ fn publish_layer(
 ) -> LayerId {
     let id = LayerId::new(format!(":/W0/{name}").into_bytes());
     let key: Rc<[u8]> = Rc::from(format!("{name}.png").into_bytes());
-    let tex_rc = Rc::new(Texture {
+    let tex_rc = Pixels::new(Texture {
         width: tex.width,
         height: tex.height,
         rgba: tex.rgba.clone(),

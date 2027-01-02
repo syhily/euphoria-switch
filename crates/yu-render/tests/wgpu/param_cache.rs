@@ -25,11 +25,7 @@ fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     png
 }
 
-fn fixture() -> (
-    Option<yu_render::wgpu::WgpuRenderer>,
-    GfxState,
-    Vec<std::rc::Rc<yu_gfx::surface::Texture>>,
-) {
+fn fixture() -> (Option<yu_render::wgpu::WgpuRenderer>, GfxState, Vec<yu_gfx::Pixels>) {
     let Some(ctx) = crate::support::test_gpu_context() else {
         return (None, empty_state(), Vec::new());
     };
@@ -49,7 +45,7 @@ fn fixture() -> (
     let assets = state.assets.resident_assets();
     let mut keepalive = Vec::new();
     for (key, rgba) in [(b"a.png".as_slice(), &a_rgba), (b"b.png".as_slice(), &b_rgba)] {
-        let tex = std::rc::Rc::new(yu_gfx::surface::Texture {
+        let tex = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
             width: 4,
             height: 4,
             rgba: rgba.clone(),

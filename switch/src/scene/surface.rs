@@ -181,7 +181,7 @@ struct Scene {
     state: SharedState,
     renderer: WgpuRenderer,
     table: ParamTable,
-    keepalive: Vec<Rc<yu_gfx::surface::Texture>>,
+    keepalive: Vec<yu_gfx::Pixels>,
 }
 impl Scene {
     fn new(
@@ -312,14 +312,14 @@ impl Scene {
                 rgba.extend_from_slice(&[(x * 7) as u8, (y * 5) as u8, ((x + y) * 3) as u8, 255]);
             }
         }
-        let pixels = Rc::new(yu_gfx::surface::Texture { width, height, rgba });
+        let pixels = yu_gfx::Pixels::new(yu_gfx::surface::Texture { width, height, rgba });
         let mut state = self.state.borrow_mut();
         state.assets.resident_assets().publish(Rc::from(key), &pixels);
         state.set_asset_size(key, SizeU32 { width, height });
         drop(state);
         self.renderer
             .textures_mut()
-            .insert_rgba(key, width, height, pixels.rgba.clone());
+            .insert_rgba(key, width, height, pixels.get().rgba.clone());
         self.keepalive.push(pixels);
     }
 

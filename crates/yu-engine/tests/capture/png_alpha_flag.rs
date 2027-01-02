@@ -33,7 +33,7 @@ fn fixture_png(w: u32, h: u32) -> Vec<u8> {
 fn make_state(w: u32, h: u32, png: &[u8]) -> GfxState {
     let decoded = decode_asset(png, yu_render::core::RenderTuning::default()).unwrap();
     let key: Rc<[u8]> = Rc::from(b"stand.png".as_slice());
-    let tex = Rc::new(yu_gfx::surface::Texture {
+    let tex = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
         width: decoded.width,
         height: decoded.height,
         rgba: decoded.rgba,

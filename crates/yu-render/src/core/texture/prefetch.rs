@@ -186,12 +186,12 @@ impl TextureStore {
                     }
                     self.prefetch_clock = self.prefetch_clock.wrapping_add(1);
                     let entry = Prefetched {
-                        tex: std::rc::Rc::new(texture),
+                        tex: yu_gfx::Pixels::new(texture),
                         used: self.prefetch_clock,
                         alpha_channel,
                     };
                     if let Some(old) = self.prefetch_pool.insert(result.key, entry) {
-                        self.prefetch_bytes = self.prefetch_bytes.saturating_sub(old.tex.rgba.len());
+                        self.prefetch_bytes = self.prefetch_bytes.saturating_sub(old.tex.bytes());
                     }
                     self.prefetch_bytes = self.prefetch_bytes.saturating_add(bytes);
                     self.evict_prefetch();
@@ -218,7 +218,7 @@ impl TextureStore {
                 break;
             }
             if let Some(entry) = self.prefetch_pool.remove(&key) {
-                self.prefetch_bytes = self.prefetch_bytes.saturating_sub(entry.tex.rgba.len());
+                self.prefetch_bytes = self.prefetch_bytes.saturating_sub(entry.tex.bytes());
                 self.prefetch_dropped += 1;
             }
         }
@@ -231,7 +231,7 @@ impl TextureStore {
         let Some(entry) = self.prefetch_pool.get(key) else {
             return false;
         };
-        if self.budget_bytes != 0 && entry.tex.rgba.len() > self.budget_bytes.saturating_sub(self.resident_bytes) {
+        if self.budget_bytes != 0 && entry.tex.bytes() > self.budget_bytes.saturating_sub(self.resident_bytes) {
             return false;
         }
         self.promote_prefetch(key)
@@ -248,7 +248,7 @@ impl TextureStore {
         let Some(entry) = self.prefetch_pool.remove(key) else {
             return false;
         };
-        self.prefetch_bytes = self.prefetch_bytes.saturating_sub(entry.tex.rgba.len());
+        self.prefetch_bytes = self.prefetch_bytes.saturating_sub(entry.tex.bytes());
         self.decoded += 1;
         self.prefetch_hits += 1;
         self.set_alpha_channel(key, entry.alpha_channel);

@@ -76,15 +76,14 @@ fn composite_masked_transition_matches_compositor_evidence() {
         );
         let group = group_path.clone();
         let image = |state: &mut GfxState, id: &LayerId, pixels: Vec<u8>, key: &str| {
-            let texture = std::rc::Rc::new(yu_gfx::surface::Texture {
+            let texture = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
                 width: 4,
                 height: 1,
                 rgba: pixels,
             });
             let frozen = CopyId(state.surfaces.next_copy());
             let surface = yu_gfx::FrozenSurface::Asset(
-                yu_gfx::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_bytes()), std::rc::Rc::clone(&texture))
-                    .unwrap(),
+                yu_gfx::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_bytes()), texture.share()).unwrap(),
             );
             state.surfaces.frozen_pixels.insert(
                 frozen,
@@ -153,7 +152,7 @@ fn non_normal_composite_uses_cropped_asset_origin() {
         rgba: vec![10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 255, 100, 110, 120, 255],
     };
     let asset =
-        yu_gfx::FrozenAsset::from_pixels(std::rc::Rc::from(b"crop".as_slice()), std::rc::Rc::new(pixels)).unwrap();
+        yu_gfx::FrozenAsset::from_pixels(std::rc::Rc::from(b"crop".as_slice()), yu_gfx::Pixels::new(pixels)).unwrap();
     let surface = yu_gfx::FrozenSurface::Asset(asset).copy_region(
         CopyRegion::Partial {
             x: Some(1),
@@ -201,7 +200,7 @@ fn deferred_repaint_patches_preserve_pixels_and_share_base_across_edits() {
     let s1 = path::normalize(b"G/S1", None, false).path;
     let s2 = path::normalize(b"G/S2", None, false).path;
     let mk_img = |st: &mut GfxState, id: &LayerId, rgba: Vec<u8>, tag: &str, size: SizeU32| {
-        let texture = Rc::new(yu_gfx::surface::Texture {
+        let texture = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
             width: size.width,
             height: size.height,
             rgba,

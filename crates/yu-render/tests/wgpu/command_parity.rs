@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use yu_gfx::Pixels;
 use yu_gfx::SurfaceCommandKind as CommandKind;
 use yu_gfx::SurfaceOpClass as OpClass;
 use yu_gfx::frame::Viewport;
@@ -40,15 +41,15 @@ fn pattern(width: u32, height: u32, alpha_base: u8) -> Vec<u8> {
         .collect()
 }
 
-fn sized_scene(upper: (u32, u32)) -> (Rc<RefCell<GfxState>>, Vec<Rc<Texture>>) {
+fn sized_scene(upper: (u32, u32)) -> (Rc<RefCell<GfxState>>, Vec<Pixels>) {
     let mut state = GfxState::new(table(), GfxConfig::new(Viewport::new(WIDTH, HEIGHT)));
     let assets = ResidentAssets::default();
-    let lower = Rc::new(Texture {
+    let lower = Pixels::new(Texture {
         width: WIDTH,
         height: HEIGHT,
         rgba: pattern(WIDTH, HEIGHT, 160),
     });
-    let top = Rc::new(Texture {
+    let top = Pixels::new(Texture {
         width: upper.0,
         height: upper.1,
         rgba: pattern(upper.0, upper.1, 200),

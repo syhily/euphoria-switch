@@ -79,7 +79,7 @@ impl TextRuntime {
         self.text_draws.get(id).is_some_and(|t| !t.draws.is_empty())
             || self.text_surface.layer.as_ref() == Some(id) && !self.text_surface.glyphs.is_empty()
     }
-    pub fn set_glyph_loader(&mut self, load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static) {
+    pub fn set_glyph_loader(&mut self, load: impl Fn(&[u8]) -> Option<crate::Pixels> + 'static) {
         self.glyph_loader = Some(Box::new(load));
     }
     pub(crate) fn bump_text_draws(&mut self) {

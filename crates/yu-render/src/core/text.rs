@@ -22,9 +22,8 @@ pub use hash::content_hash_rgba;
 pub use hash::text_base_key;
 pub use hash::texture_content_hash;
 use layout_cache::LayoutStats;
+use yu_gfx::Pixels;
 use yu_gfx::TextDrawKey;
-
-use crate::core::texture::Texture;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TextRect {
@@ -98,7 +97,7 @@ impl TextPaintStats {
 pub struct ComposeCacheEntry {
     revision: u64,
     base_key: u64,
-    texture: Rc<Texture>,
+    texture: Pixels,
     kind: CachedKind,
     hash: u64,
     last_use: u64,
@@ -151,19 +150,30 @@ pub struct GlyphMask {
     pub tint: yu_font::Rgb,
 }
 
-#[derive(Clone)]
 pub struct ComposedLayer {
-    pub texture: Rc<Texture>,
+    pub texture: Pixels,
     pub hash: u64,
     pub dirty: Option<TextRect>,
     pub prev_hash: Option<u64>,
+}
+
+impl Clone for ComposedLayer {
+    #[track_caller]
+    fn clone(&self) -> Self {
+        Self {
+            texture: self.texture.share(),
+            hash: self.hash,
+            dirty: self.dirty,
+            prev_hash: self.prev_hash,
+        }
+    }
 }
 
 #[cfg(feature = "backend-wgpu")]
 pub fn text_images_for_draws(
     textures: &mut crate::core::TextureStore,
     draws: &[&yu_gfx::TextDraw],
-) -> std::collections::BTreeMap<Vec<u8>, Rc<Texture>> {
+) -> std::collections::BTreeMap<Vec<u8>, Pixels> {
     let mut images = std::collections::BTreeMap::new();
     for draw in draws {
         let Some(image) = &draw.image else {

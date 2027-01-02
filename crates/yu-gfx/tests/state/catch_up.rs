@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use yu_gfx::Pixels;
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::LayerId;
 use yu_gfx::state::GfxConfig;
@@ -35,7 +36,7 @@ impl TextureSampler for NoSampler {
 struct Scene {
     state: GfxState,
     assets: ResidentAssets,
-    keepalive: Vec<Rc<Texture>>,
+    keepalive: Vec<Pixels>,
     table: ParamTable,
 }
 
@@ -172,7 +173,7 @@ impl Scene {
     }
 
     fn publish_sized(&mut self, key: &[u8], rgba: &[u8], width: u32, height: u32) {
-        let texture = Rc::new(Texture {
+        let texture = Pixels::new(Texture {
             width,
             height,
             rgba: rgba.to_vec(),
@@ -193,7 +194,7 @@ impl Scene {
     fn pixels(&mut self, name: &str) -> Option<Vec<u8>> {
         self.state
             .processed_layer_pixels(&layer_id(name))
-            .map(|texture| texture.rgba.clone())
+            .map(|texture| texture.get().rgba.clone())
     }
 
     fn install_solid_text_painter(&mut self, color: [u8; 4]) {

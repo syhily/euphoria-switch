@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
-use std::rc::Rc;
 
 use yu_gfx::LayerId;
+use yu_gfx::Pixels;
 use yu_gfx::TextDraw;
 use yu_gfx::TextImage;
 use yu_gfx::TextLayoutFrame;
@@ -55,7 +55,7 @@ fn image_glyph_cell_samples_subrect_only() {
         rgba,
     };
     let mut assets = BTreeMap::new();
-    assets.insert(b"g".to_vec(), Rc::new(sheet));
+    assets.insert(b"g".to_vec(), Pixels::new(sheet));
     let draw = image_draw_with(0, 0, None, Some((2, 2, 2, 2)));
     let (out, stats) = composer.compose_layer_assets(&base, &[draw], None, &assets);
     let out = out.expect("composed");
@@ -86,7 +86,7 @@ fn image_glyph_paints_and_tints() {
         rgba: vec![255; 2 * 2 * 4],
     };
     let mut assets = BTreeMap::new();
-    assets.insert(b"g".to_vec(), Rc::new(glyph));
+    assets.insert(b"g".to_vec(), Pixels::new(glyph));
     let (out, stats) = composer.compose_layer_assets(&base, &[image_draw(2, 2, Some(0x40_4040))], None, &assets);
     let out = out.expect("composed");
     let px = &out.rgba[((2 * 8 + 2) * 4)..((2 * 8 + 2) * 4 + 4)];
@@ -104,7 +104,7 @@ fn image_glyph_paints_and_tints() {
 fn mixed_layout_cache_preserves_image_prefix_across_replay() {
     let mut composer = TextComposer::new();
     let layer = LayerId::new(b"T");
-    let base = Rc::new(Texture {
+    let base = Pixels::new(Texture {
         width: 8,
         height: 4,
         rgba: vec![0; 8 * 4 * 4],
@@ -121,7 +121,7 @@ fn mixed_layout_cache_preserves_image_prefix_across_replay() {
     };
     let images = BTreeMap::from([(
         b"g".to_vec(),
-        Rc::new(Texture {
+        Pixels::new(Texture {
             width: 2,
             height: 2,
             rgba: [255, 255, 255, 128].repeat(4),
@@ -131,7 +131,7 @@ fn mixed_layout_cache_preserves_image_prefix_across_replay() {
     let tail = image_draw(2, 0, Some(0x4080ff));
     let first = [&head][..].to_vec();
     let both = [&head, &tail];
-    let (reference, _) = composer.compose_layer_refs_assets(&base, &both, Some(&layout), &images);
+    let (reference, _) = composer.compose_layer_refs_assets(base.get(), &both, Some(&layout), &images);
     let reference = reference.expect("uncached mixed surface");
     assert_eq!(reference.rgba[3], 128, "prefix fixture must have ink");
     for (rev, draws) in [(1, first.as_slice()), (2, both.as_slice()), (2, both.as_slice())] {
@@ -146,13 +146,13 @@ fn mixed_layout_cache_preserves_image_prefix_across_replay() {
                     layout: Some(&layout),
                 },
                 &images,
-                || Ok::<_, yu_diag::Diag>(Rc::clone(&base)),
+                || Ok::<_, yu_diag::Diag>(base.share()),
             )
             .expect("mixed surface");
         let actual = actual.expect("baked");
-        assert_eq!(actual.texture.rgba[3], 128, "prefix dropped or double-painted");
+        assert_eq!(actual.texture.get().rgba[3], 128, "prefix dropped or double-painted");
         if rev == 2 {
-            assert_eq!(actual.texture.rgba, reference.rgba);
+            assert_eq!(actual.texture.get().rgba, reference.rgba);
         }
     }
 }
@@ -160,7 +160,7 @@ fn mixed_layout_cache_preserves_image_prefix_across_replay() {
 #[test]
 fn missing_image_is_not_cached_and_retries() {
     let mut composer = TextComposer::new();
-    let base = Rc::new(Texture {
+    let base = Pixels::new(Texture {
         width: 8,
         height: 8,
         rgba: vec![0; 8 * 8 * 4],
@@ -180,7 +180,7 @@ fn missing_image_is_not_cached_and_retries() {
                 layout: None,
             },
             &BTreeMap::new(),
-            || Ok::<_, yu_diag::Diag>(Rc::clone(&base)),
+            || Ok::<_, yu_diag::Diag>(base.share()),
         )
         .expect("compose");
     assert!(out.is_some());
@@ -193,7 +193,7 @@ fn missing_image_is_not_cached_and_retries() {
     let mut assets = BTreeMap::new();
     assets.insert(
         b"g".to_vec(),
-        Rc::new(Texture {
+        Pixels::new(Texture {
             width: 2,
             height: 2,
             rgba: vec![255; 2 * 2 * 4],
@@ -210,11 +210,11 @@ fn missing_image_is_not_cached_and_retries() {
                 layout: None,
             },
             &assets,
-            || Ok::<_, yu_diag::Diag>(Rc::clone(&base)),
+            || Ok::<_, yu_diag::Diag>(base.share()),
         )
         .expect("compose");
     assert_eq!(stats.glyphs, 1);
     let out = out.expect("composed");
-    let px = &out.texture.rgba[((2 * 8 + 2) * 4)..((2 * 8 + 2) * 4 + 4)];
+    let px = &out.texture.get().rgba[((2 * 8 + 2) * 4)..((2 * 8 + 2) * 4 + 4)];
     assert_eq!(px, [255, 255, 255, 255]);
 }

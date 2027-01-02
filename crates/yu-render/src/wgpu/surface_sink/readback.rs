@@ -6,6 +6,7 @@ use std::rc::Weak;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_gfx::FrozenSurface;
+use yu_gfx::Pixels;
 use yu_gfx::surface::Texture;
 
 use crate::wgpu::surface_sink::shared::SinkShared;
@@ -66,7 +67,7 @@ impl HeldTexture {
 }
 
 impl SinkShared {
-    pub(crate) fn source_pixels_shared(&self, surface: &FrozenSurface) -> Result<Option<Rc<Texture>>, Diag> {
+    pub(crate) fn source_pixels_shared(&self, surface: &FrozenSurface) -> Result<Option<Pixels>, Diag> {
         if self.resident(surface) {
             return Ok(None);
         }
@@ -134,7 +135,7 @@ impl SinkShared {
             .saturating_add(started.elapsed().as_micros() as u64);
     }
 
-    pub(crate) fn read_back(&mut self, texture: &TexRef) -> Result<Rc<Texture>, Diag> {
+    pub(crate) fn read_back(&mut self, texture: &TexRef) -> Result<Pixels, Diag> {
         let started = std::time::Instant::now();
         self.read_point();
         let surface = match self.readback.read_now(
@@ -151,7 +152,7 @@ impl SinkShared {
             }
         };
         self.note_readback(started, surface.rgba.len());
-        Ok(Rc::new(Texture {
+        Ok(Pixels::new(Texture {
             width: surface.width,
             height: surface.height,
             rgba: surface.rgba,
@@ -162,7 +163,7 @@ impl SinkShared {
         &mut self,
         texture: &TexRef,
         region: yu_gfx::surface::composite::PixelRegion,
-    ) -> Result<Rc<Texture>, Diag> {
+    ) -> Result<Pixels, Diag> {
         let started = std::time::Instant::now();
         let width = region.width.min(texture.width.saturating_sub(region.x));
         let height = region.height.min(texture.height.saturating_sub(region.y));
@@ -186,7 +187,7 @@ impl SinkShared {
             }
         };
         self.note_readback(started, surface.rgba.len());
-        Ok(Rc::new(Texture {
+        Ok(Pixels::new(Texture {
             width: surface.width,
             height: surface.height,
             rgba: surface.rgba.clone(),

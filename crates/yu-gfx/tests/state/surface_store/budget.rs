@@ -2,6 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use yu_gfx::FrozenSurface;
+use yu_gfx::Pixels;
 use yu_gfx::layer::CopyId;
 use yu_gfx::layer::LayerId;
 use yu_gfx::layer::SizeU32;
@@ -33,7 +34,7 @@ fn gpu_snapshot(drops: &Rc<Cell<usize>>, reads: &Rc<Cell<usize>>) -> FrozenSurfa
         Rc::new(move || {
             let _probe = &probe;
             reads.set(reads.get() + 1);
-            Ok(Rc::new(Texture {
+            Ok(Pixels::new(Texture {
                 width: 2,
                 height: 2,
                 rgba: GPU_PIXELS.repeat(4),
@@ -49,7 +50,7 @@ fn a_materialized_gpu_surface_keeps_its_texture_until_released() {
     let surface = gpu_snapshot(&drops, &reads);
     assert_eq!(surface.gpu_resident_bytes(), BYTES_PER_SNAPSHOT);
     let pixels = surface.read_pixels().expect("readback");
-    assert_eq!(pixels.rgba, GPU_PIXELS.repeat(4));
+    assert_eq!(pixels.get().rgba, GPU_PIXELS.repeat(4));
     assert_eq!(
         (drops.get(), surface.gpu_resident_bytes()),
         (0, BYTES_PER_SNAPSHOT),
@@ -58,7 +59,7 @@ fn a_materialized_gpu_surface_keeps_its_texture_until_released() {
     surface.release_gpu();
     assert!(!surface.gpu_resident_bytes() > 0, "the released copy leaves the ledger");
     assert_eq!(drops.get(), 1);
-    assert_eq!(surface.read_pixels().expect("memo").rgba, GPU_PIXELS.repeat(4));
+    assert_eq!(surface.read_pixels().expect("memo").get().rgba, GPU_PIXELS.repeat(4));
     assert_eq!(reads.get(), 1, "later reads hit the memo");
 }
 
@@ -118,7 +119,7 @@ fn gpu_snapshot_budget_materializes_cold_snapshots_eight_per_tick() {
         .surface
         .read_pixels()
         .expect("materialized");
-    assert_eq!(pixels.rgba, GPU_PIXELS.repeat(4));
+    assert_eq!(pixels.get().rgba, GPU_PIXELS.repeat(4));
     assert_eq!(
         scene.state.surfaces.frozen_pixels.len(),
         20,

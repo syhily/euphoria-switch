@@ -89,7 +89,7 @@ fn gpu_sink_filters_match_the_cpu_kernel() {
             state
                 .layer_surface(&t)
                 .map(|surface| surface.to_texture().rgba)
-                .or_else(|| state.processed_layer_pixels(&t).map(|pixels| pixels.rgba.clone()))
+                .or_else(|| state.processed_layer_pixels(&t).map(|pixels| pixels.get().rgba.clone()))
                 .unwrap_or_else(|| panic!("{action} keeps a cpu reference"))
         };
         assert_eq!(
@@ -180,7 +180,7 @@ fn gpu_sink_transforms_and_rotation_match_the_cpu_kernel() {
             state
                 .layer_surface(&t)
                 .map(|surface| surface.to_texture().rgba)
-                .or_else(|| state.processed_layer_pixels(&t).map(|pixels| pixels.rgba.clone()))
+                .or_else(|| state.processed_layer_pixels(&t).map(|pixels| pixels.get().rgba.clone()))
                 .unwrap_or_else(|| panic!("{action} keeps a cpu reference"))
         };
         assert_eq!(

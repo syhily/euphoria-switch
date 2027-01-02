@@ -6,16 +6,15 @@ use yu_font::Gradation;
 #[cfg(feature = "backend-wgpu")]
 use yu_font::Rgb;
 use yu_font::StylePolicy;
+use yu_gfx::Pixels;
 use yu_gfx::TextDraw;
 
 use crate::core::text::FaceFallback;
 use crate::core::text::GlyphMask;
 use crate::core::text::GlyphPlacement;
-use crate::core::text::Rc;
 use crate::core::text::TextComposer;
 use crate::core::text::TextPaintStats;
 use crate::core::text::touch_rect;
-use crate::core::texture::Texture;
 
 pub(crate) struct GlyphImagePaint<'p> {
     pub w: u32,
@@ -225,7 +224,7 @@ impl TextComposer {
         &self,
         dst: &mut [u8],
         params: GlyphImagePaint<'_>,
-        images: &BTreeMap<Vec<u8>, Rc<Texture>>,
+        images: &BTreeMap<Vec<u8>, Pixels>,
         stats: &mut TextPaintStats,
     ) {
         let GlyphImagePaint { w, h, draw, image } = params;
@@ -241,7 +240,7 @@ impl TextComposer {
             return;
         };
 
-        let Some(glyph) = yu_gfx::surface::glyph::ImageGlyph::new(image, src) else {
+        let Some(glyph) = yu_gfx::surface::glyph::ImageGlyph::new(image, src.get()) else {
             stats.missing += 1;
             stats.note("text.image_size_unknown");
             return;

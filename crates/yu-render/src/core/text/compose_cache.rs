@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use yu_gfx::LayerId;
+use yu_gfx::Pixels;
 use yu_gfx::TextDraw;
 use yu_gfx::TextLayoutFrame;
 
@@ -9,12 +10,10 @@ use crate::core::text::COMPOSE_CACHE_MAX_ENTRIES;
 use crate::core::text::CachedKind;
 use crate::core::text::ComposeCacheEntry;
 use crate::core::text::ComposedLayer;
-use crate::core::text::Rc;
 use crate::core::text::TextComposer;
 use crate::core::text::TextPaintStats;
 use crate::core::text::content_hash_rgba;
 use crate::core::text::hash::incremental_identity;
-use crate::core::texture::Texture;
 
 pub(crate) struct CachedDrawsInput<'p> {
     pub base_key: u64,
@@ -35,8 +34,8 @@ impl TextComposer {
         layer: &LayerId,
         revision: u64,
         params: LayerComposeInput<'_>,
-        images: &BTreeMap<Vec<u8>, Rc<Texture>>,
-        resolve_base: impl FnOnce() -> Result<Rc<Texture>, E>,
+        images: &BTreeMap<Vec<u8>, Pixels>,
+        resolve_base: impl FnOnce() -> Result<Pixels, E>,
     ) -> Result<(Option<ComposedLayer>, TextPaintStats), E> {
         let LayerComposeInput {
             base_key,
@@ -47,10 +46,10 @@ impl TextComposer {
         if layout.is_some() && !draws.is_empty() {
             self.forget_compose_cache(layer);
             let base = resolve_base()?;
-            let (texture, stats) = self.compose_layer_refs_assets(&base, draws, layout, images);
+            let (texture, stats) = self.compose_layer_refs_assets(base.get(), draws, layout, images);
             let composed = texture.map(|texture| ComposedLayer {
                 hash: content_hash_rgba(texture.width, texture.height, &texture.rgba),
-                texture: Rc::new(texture),
+                texture: Pixels::new(texture),
                 dirty: None,
                 prev_hash: None,
             });
@@ -77,8 +76,8 @@ impl TextComposer {
         layer: &LayerId,
         revision: u64,
         params: CachedDrawsInput<'_>,
-        images: &BTreeMap<Vec<u8>, Rc<Texture>>,
-        resolve_base: impl FnOnce() -> Result<Rc<Texture>, E>,
+        images: &BTreeMap<Vec<u8>, Pixels>,
+        resolve_base: impl FnOnce() -> Result<Pixels, E>,
     ) -> Result<(Option<ComposedLayer>, TextPaintStats), E> {
         let CachedDrawsInput {
             base_key,
@@ -99,13 +98,13 @@ impl TextComposer {
             && matches!(hit.kind, CachedKind::Draws { .. })
             && hit.revision == revision
             && hit.base_key == base_key
-            && hit.texture.width == base_dims.0
-            && hit.texture.height == base_dims.1
+            && hit.texture.get().width == base_dims.0
+            && hit.texture.get().height == base_dims.1
         {
             self.cache_clock += 1;
             hit.last_use = self.cache_clock;
             let composed = ComposedLayer {
-                texture: hit.texture.clone(),
+                texture: hit.texture.share(),
                 hash: hit.hash,
                 dirty: None,
                 prev_hash: None,
@@ -118,8 +117,8 @@ impl TextComposer {
             let extends = match &hit.kind {
                 CachedKind::Draws { baked } => {
                     hit.base_key == base_key
-                        && hit.texture.width == base_dims.0
-                        && hit.texture.height == base_dims.1
+                        && hit.texture.get().width == base_dims.0
+                        && hit.texture.get().height == base_dims.1
                         && draws.len() > baked.len()
                         && draws[..baked.len()]
                             .iter()
@@ -133,9 +132,9 @@ impl TextComposer {
                     unreachable!("extends only holds for Draws");
                 };
                 let baked_len = old_baked.len();
-                let mut texture = match Rc::try_unwrap(hit.texture) {
+                let mut texture = match hit.texture.take_exclusive() {
                     Ok(texture) => texture,
-                    Err(rc) => (*rc).clone(),
+                    Err(shared) => shared.get().clone(),
                 };
                 let stats = self.paint_draw_refs_assets(
                     &mut texture.rgba,
@@ -150,7 +149,7 @@ impl TextComposer {
                 let mut baked = old_baked;
                 baked.extend(draws[baked_len..].iter().map(|d| d.dedup_key()));
                 let bytes = texture.rgba.len() as u64;
-                let texture = Rc::new(texture);
+                let texture = Pixels::new(texture);
                 if image_missing {
                     self.cache_bytes = self.cache_bytes.saturating_sub(hit.bytes);
                     return Ok((
@@ -170,7 +169,7 @@ impl TextComposer {
                     ComposeCacheEntry {
                         revision,
                         base_key,
-                        texture: texture.clone(),
+                        texture: texture.share(),
                         kind: CachedKind::Draws { baked },
                         hash,
                         last_use: self.cache_clock,
@@ -191,13 +190,13 @@ impl TextComposer {
             self.cache_bytes = self.cache_bytes.saturating_sub(hit.bytes);
         }
         let base = resolve_base()?;
-        let (out, stats) = self.compose_layer_refs_assets(&base, draws, None, images);
+        let (out, stats) = self.compose_layer_refs_assets(base.get(), draws, None, images);
         let Some(texture) = out else {
             return Ok((None, stats));
         };
         let hash = content_hash_rgba(texture.width, texture.height, &texture.rgba);
         let bytes = texture.rgba.len() as u64;
-        let texture = Rc::new(texture);
+        let texture = Pixels::new(texture);
         if image_missing {
             return Ok((
                 Some(ComposedLayer {
@@ -216,7 +215,7 @@ impl TextComposer {
             ComposeCacheEntry {
                 revision,
                 base_key,
-                texture: texture.clone(),
+                texture: texture.share(),
                 kind: CachedKind::Draws {
                     baked: draws.iter().map(|d| d.dedup_key()).collect(),
                 },

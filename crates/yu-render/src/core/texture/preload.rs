@@ -315,7 +315,7 @@ impl TextureStore {
                 self.decoded += 1;
                 self.set_alpha_channel(key, has_alpha);
                 Cached {
-                    result: Ok(std::rc::Rc::new(texture)),
+                    result: Ok(yu_gfx::Pixels::new(texture)),
                 }
             }
             Err(err) => Cached {

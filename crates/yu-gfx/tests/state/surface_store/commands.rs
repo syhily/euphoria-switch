@@ -336,7 +336,7 @@ fn load_installs_the_image_as_a_version_in_a_new_epoch() {
     assert_eq!(loaded.kind, SurfaceCommandKind::Load);
     assert_eq!(loaded.key.epoch, 1, "LOAD starts a new layer epoch");
     assert_eq!(loaded.canvas(), SizeU32 { width: 3, height: 2 });
-    assert_eq!(loaded.pixels().rgba, rgba);
+    assert_eq!(loaded.pixels().get().rgba, rgba);
     assert_eq!(
         scene.state.tree.layer(&layer_id("T")).map(|l| l.texture.clone()),
         Some(TextureRef::Snapshot(loaded.snapshot.expect("bound to the layer")))

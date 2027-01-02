@@ -151,7 +151,7 @@ fn swap_renames_recorded_image_and_copy_bindings() {
     );
 
     let assets = yu_gfx::surface::ResidentAssets::default();
-    let keepalive = Rc::new(yu_gfx::surface::Texture {
+    let keepalive = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
         width: 1,
         height: 1,
         rgba: vec![10, 20, 30, 255],

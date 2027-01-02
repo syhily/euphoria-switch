@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use yu_gfx::Pixels;
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::LayerId;
 use yu_gfx::layer::LayerKind;
@@ -314,8 +315,8 @@ fn copy2_screen_source_freezes_the_presented_overlays() {
     let movie = [200, 0, 0, 255];
     let subtitle = [0, 0, 255, 128];
     let mut keepalive = Vec::new();
-    let publish = |keepalive: &mut Vec<Rc<Texture>>, key: &[u8], rgba: [u8; 4]| {
-        let texture = Rc::new(Texture {
+    let publish = |keepalive: &mut Vec<Pixels>, key: &[u8], rgba: [u8; 4]| {
+        let texture = Pixels::new(Texture {
             width: 1,
             height: 1,
             rgba: rgba.to_vec(),
@@ -440,7 +441,7 @@ fn copy2_screen_source_freezes_the_tree_as_it_stands_at_the_command() {
     let later = [0, 200, 0, 255];
     let mut keepalive = Vec::new();
     for (key, rgba) in [(b"after.png".as_slice(), after), (b"later.png".as_slice(), later)] {
-        let texture = Rc::new(Texture {
+        let texture = Pixels::new(Texture {
             width: 1,
             height: 1,
             rgba: rgba.to_vec(),

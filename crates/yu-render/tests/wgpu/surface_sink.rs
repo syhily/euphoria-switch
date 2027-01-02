@@ -10,6 +10,7 @@ mod transition;
 
 use std::rc::Rc;
 
+use yu_gfx::Pixels;
 use yu_gfx::frame::Viewport;
 use yu_gfx::path::normalize;
 use yu_gfx::state::GfxConfig;
@@ -105,15 +106,15 @@ fn pattern() -> Vec<u8> {
         .collect()
 }
 
-fn scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<Rc<Texture>>) {
+fn scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<Pixels>) {
     let mut state = GfxState::new(table(), GfxConfig::new(Viewport::new(4, 4)));
     let assets = ResidentAssets::default();
-    let texture = Rc::new(Texture {
+    let texture = Pixels::new(Texture {
         width: 4,
         height: 4,
         rgba: pattern(),
     });
-    let upper = Rc::new(Texture {
+    let upper = Pixels::new(Texture {
         width: 4,
         height: 4,
         rgba: (0..16).flat_map(|i| [255 - i * 7, i * 11, 255 - i * 13, 255]).collect(),
@@ -523,14 +524,14 @@ fn hd_paint(state: &Rc<std::cell::RefCell<GfxState>>, index: usize) {
     }
 }
 
-fn wide_scene(layers: usize) -> (Rc<std::cell::RefCell<GfxState>>, Vec<Rc<Texture>>) {
+fn wide_scene(layers: usize) -> (Rc<std::cell::RefCell<GfxState>>, Vec<Pixels>) {
     let mut state = GfxState::new(table(), GfxConfig::new(Viewport::new(1280, 720)));
     let assets = ResidentAssets::default();
     let mut keepalive = Vec::new();
     for index in 0..layers {
         let mut rgba = vec![0u8; 1280 * 720 * 4];
         rgba[..4].copy_from_slice(&[index as u8, 1, 2, 255]);
-        let texture = Rc::new(Texture {
+        let texture = Pixels::new(Texture {
             width: 1280,
             height: 720,
             rgba,
@@ -582,24 +583,24 @@ fn wide_merge(state: &Rc<std::cell::RefCell<GfxState>>) {
     ));
 }
 
-fn transition_scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<Rc<Texture>>) {
+fn transition_scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<Pixels>) {
     let mut state = GfxState::new(table(), GfxConfig::new(Viewport::new(8, 8)));
     let assets = ResidentAssets::default();
-    let from = Rc::new(Texture {
+    let from = Pixels::new(Texture {
         width: 5,
         height: 3,
         rgba: (0..15)
             .flat_map(|i| [(i * 17) as u8, (255 - i * 9) as u8, (i * 5) as u8, (200 + i) as u8])
             .collect(),
     });
-    let to = Rc::new(Texture {
+    let to = Pixels::new(Texture {
         width: 4,
         height: 3,
         rgba: (0..12)
             .flat_map(|i| [(255 - i * 13) as u8, (i * 19) as u8, (128 + i * 3) as u8, 255])
             .collect(),
     });
-    let mask = Rc::new(Texture {
+    let mask = Pixels::new(Texture {
         width: 5,
         height: 3,
         rgba: (0..15).flat_map(|i| [0, 0, (i * 18) as u8, 255]).collect(),
@@ -746,7 +747,7 @@ fn max_channel_delta(a: &[u8], b: &[u8]) -> u8 {
         .unwrap_or(0)
 }
 
-fn fractional_scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<Rc<Texture>>) {
+fn fractional_scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<Pixels>) {
     let (state, assets, keep) = scene();
     let g = normalize(b"G", None, false).path;
     let u = normalize(b"G/U", None, false).path;

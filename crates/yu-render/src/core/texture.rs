@@ -20,6 +20,7 @@ pub use store::TextureStore;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::Severity;
+pub use yu_gfx::Pixels;
 #[cfg(feature = "backend-wgpu")]
 use yu_gfx::TextureRef;
 pub use yu_gfx::surface::Texture;
@@ -37,7 +38,7 @@ impl AssetIssue {}
 const MAX_FAILED_CACHE_ENTRIES: usize = 4096;
 type CacheKey = std::rc::Rc<[u8]>;
 pub(crate) struct Cached {
-    result: Result<std::rc::Rc<Texture>, Diag>,
+    result: Result<yu_gfx::Pixels, Diag>,
 }
 struct Entry {
     cached: Cached,
@@ -60,7 +61,7 @@ struct PrefetchDone {
     outcome: PrefetchOutcome,
 }
 struct Prefetched {
-    tex: std::rc::Rc<Texture>,
+    tex: yu_gfx::Pixels,
     used: u64,
     alpha_channel: bool,
 }

@@ -5,6 +5,7 @@ use crate::layer::LayerId;
 use crate::layer::LayerStatus;
 use crate::layer::TextureRef;
 use crate::state::GfxState;
+use crate::surface::Pixels;
 use crate::surface::session::SurfaceInput;
 use crate::surface::session::SurfaceOutcome;
 
@@ -171,7 +172,7 @@ impl GfxState {
             crate::FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
                 Rc::default(),
                 None,
-                Rc::new(out),
+                Pixels::new(out),
             ))
             .with_display(display)
         } else {
@@ -185,7 +186,7 @@ impl GfxState {
             crate::FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
                 Rc::default(),
                 None,
-                Rc::new(blended),
+                Pixels::new(blended),
             ))
             .with_display(display)
         }

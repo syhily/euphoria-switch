@@ -2,6 +2,7 @@ use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use yu_gfx::Pixels;
 use yu_gfx::SizeU32;
 use yu_gfx::SurfaceCommandKind;
 use yu_gfx::surface::Texture;
@@ -31,7 +32,7 @@ fn lazy_readback_errors_are_not_memoized() {
                     yu_diag::Boundary::Platform,
                 ));
             }
-            Ok(Rc::new(Texture {
+            Ok(Pixels::new(Texture {
                 width: 1,
                 height: 1,
                 rgba: vec![7, 8, 9, 255],
@@ -47,7 +48,7 @@ fn lazy_readback_errors_are_not_memoized() {
     assert!(surface.read_pixels().is_err(), "nothing cached the fallback");
     failing.set(false);
     assert_eq!(
-        surface.read_pixels().unwrap().rgba,
+        surface.read_pixels().unwrap().get().rgba,
         [7, 8, 9, 255],
         "the next read retries"
     );
@@ -135,7 +136,7 @@ fn failed_readback_keeps_the_old_version_and_reports() {
         .surface_version(&layer_id("A"))
         .expect("the retry publishes a version");
     assert_eq!(merged.kind, SurfaceCommandKind::Merge);
-    assert_eq!(merged.pixels().rgba, expected, "the retry read the gpu pixels");
+    assert_eq!(merged.pixels().get().rgba, expected, "the retry read the gpu pixels");
     assert_eq!(
         readbacks.get(),
         2,
@@ -194,7 +195,7 @@ fn catch_up_text_over_a_failed_readback_falls_back_without_caching() {
         .processed_layer_pixels(&layer_id("B"))
         .expect("the retry paints the text");
     assert_eq!(
-        painted.rgba,
+        painted.get().rgba,
         [255, 0, 0, 255],
         "the text lands on the read-back gpu pixels"
     );

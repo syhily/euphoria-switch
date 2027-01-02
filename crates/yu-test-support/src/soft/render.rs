@@ -23,6 +23,7 @@ use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
+use yu_gfx::Pixels;
 use yu_gfx::TextureRef;
 use yu_render::core::RenderReport;
 use yu_render::core::SOLID_BLACK_PX;
@@ -49,15 +50,22 @@ impl std::ops::Deref for Snapshot {
 
 pub(crate) type Snapshots = BTreeMap<CopyId, Snapshot>;
 
+pub(crate) fn share_pixels(textures: &BTreeMap<LayerId, Pixels>) -> BTreeMap<LayerId, Pixels> {
+    textures
+        .iter()
+        .map(|(id, pixels)| (id.clone(), pixels.share()))
+        .collect()
+}
+
 pub(crate) enum SharedSourceImage {
-    Texture(std::rc::Rc<Texture>),
+    Texture(Pixels),
     Surface(Arc<Surface>),
 }
 
 impl SharedSourceImage {
     pub(crate) fn image(&self) -> ImageRef<'_> {
         match self {
-            Self::Texture(t) => ImageRef::from_texture(t),
+            Self::Texture(t) => ImageRef::from_texture(t.get()),
             Self::Surface(s) => ImageRef::from_surface(s),
         }
     }
@@ -74,7 +82,7 @@ pub(super) fn resolve_source_with_override<'a>(
     if let Some(id) = layer
         && let Some(owned) = st.texture_overrides.get(id)
     {
-        return Ok(SharedSourceImage::Texture(std::rc::Rc::clone(owned)));
+        return Ok(SharedSourceImage::Texture(owned.share()));
     }
     resolve_source(textures, snapshots, st, fill, texture)
 }
@@ -95,7 +103,7 @@ fn resolve_source(
             .resolve_movie_shared(asset, *frame)
             .map(SharedSourceImage::Texture)
             .map_err(|diag| diag.code.to_string()),
-        TextureRef::SolidBlack1x1 => Ok(SharedSourceImage::Texture(std::rc::Rc::new(Texture {
+        TextureRef::SolidBlack1x1 => Ok(SharedSourceImage::Texture(Pixels::new(Texture {
             width: 1,
             height: 1,
             rgba: fill.unwrap_or(SOLID_BLACK_PX).to_vec(),

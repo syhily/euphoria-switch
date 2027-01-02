@@ -48,12 +48,12 @@ pub(crate) fn draw_layer(
     if let Some(texture) = st.texture_overrides.get(&layer.id).filter(|_| override_ok) {
         let (width, height) = match layer.image_size() {
             Some(size) => (size.width, size.height),
-            None => (texture.width, texture.height),
+            None => (texture.get().width, texture.get().height),
         };
-        let filter = pick_filter(frame, texture.width, texture.height, width, height);
+        let filter = pick_filter(frame, texture.get().width, texture.get().height, width, height);
         let (x, y) = (layer.transform.x, layer.transform.y);
         {
-            let image = ImageRef::from_texture(texture);
+            let image = ImageRef::from_texture(texture.get());
             let (draw_w, draw_h) = scaled_dims(layer, width, height);
             draw_image(
                 dst,

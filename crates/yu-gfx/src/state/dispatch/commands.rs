@@ -330,7 +330,7 @@ impl GfxState {
                         .or_else(|| self.assets.resident_assets.shared(key.as_bytes()));
                     let mut rgb = None;
                     if let Some(tex) = tex {
-                        let (tw, th) = (tex.width.max(1), tex.height.max(1));
+                        let (tw, th) = (tex.get().width.max(1), tex.get().height.max(1));
                         let w = tw.min(256);
                         let h = th.min(256);
                         let mut rgba = Vec::with_capacity((w * h * 4) as usize);
@@ -339,8 +339,8 @@ impl GfxState {
                                 let tx = x * tw / w;
                                 let ty = y * th / h;
                                 let idx = ((ty * tw + tx) as usize) * 4;
-                                if idx + 4 <= tex.rgba.len() {
-                                    rgba.extend_from_slice(&tex.rgba[idx..idx + 4]);
+                                if idx + 4 <= tex.get().rgba.len() {
+                                    rgba.extend_from_slice(&tex.get().rgba[idx..idx + 4]);
                                 } else {
                                     rgba.extend_from_slice(&[0, 0, 0, 0]);
                                 }

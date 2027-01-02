@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use yu_gfx::Pixels;
 use yu_gfx::SurfaceCommandKind as CommandKind;
 use yu_gfx::path::normalize;
 use yu_gfx::surface::Texture;
@@ -58,8 +59,8 @@ fn replacing_dialogue_text_preserves_the_previous_scaled_background() {
     let first = draw(b"t.png");
     let second = draw(b"u.png");
     assert_eq!(renderer.surface_sink_stats().unwrap().executed, 4);
-    assert_eq!(&first.read_pixels().unwrap().rgba[..4], &[0, 255, 0, 255]);
-    assert_eq!(&second.read_pixels().unwrap().rgba[..4], &[255, 0, 255, 255]);
+    assert_eq!(&first.read_pixels().unwrap().get().rgba[..4], &[0, 255, 0, 255]);
+    assert_eq!(&second.read_pixels().unwrap().get().rgba[..4], &[255, 0, 255, 255]);
 }
 
 #[test]
@@ -114,8 +115,9 @@ fn dialogue_burst_materializes_only_observed_text_versions() {
         1,
         "the read point submitted the pending encoder"
     );
-    let white = |pixels: &Texture, start, end| {
+    let white = |pixels: &Pixels, start, end| {
         pixels
+            .get()
             .rgba
             .chunks_exact(4)
             .enumerate()
@@ -160,7 +162,7 @@ fn dialogue_burst_materializes_only_observed_text_versions() {
         .unwrap()
         .read_pixels()
         .unwrap();
-    assert_ne!(fallback.rgba, mirrored.rgba);
+    assert_ne!(fallback.get().rgba, mirrored.get().rgba);
     assert_eq!(renderer.surface_sink_stats().unwrap().readback_failures, 0);
 }
 
@@ -182,7 +184,10 @@ fn empty_text_draw_publishes_alias_without_readback() {
     assert_ne!(before.id, after.id, "the empty draw still publishes a version");
     let stats = renderer.surface_sink_stats().unwrap();
     assert_eq!((stats.executed, stats.readbacks), (2, 0), "{stats:?}");
-    assert_eq!(before.read_pixels().unwrap().rgba, after.read_pixels().unwrap().rgba);
+    assert_eq!(
+        before.read_pixels().unwrap().get().rgba,
+        after.read_pixels().unwrap().get().rgba
+    );
     gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
     assert_eq!(
         renderer.surface_sink_stats().unwrap().readbacks,
@@ -211,8 +216,9 @@ fn observed_text_prefixes_stay_independent() {
     }
     let last = gpu.borrow().surfaces.surface_version(&t).unwrap();
     let last_pixels = last.read_pixels().unwrap();
-    let white = |pixels: &Texture, start, end| {
+    let white = |pixels: &Pixels, start, end| {
         pixels
+            .get()
             .rgba
             .chunks_exact(4)
             .enumerate()
@@ -237,8 +243,12 @@ fn observed_text_prefixes_stay_independent() {
         .unwrap()
         .read_pixels()
         .unwrap();
-    assert_eq!(current.rgba, last_pixels.rgba, "the layer keeps the last prefix");
-    assert_eq!(first.read_pixels().unwrap().rgba, first_pixels.rgba);
+    assert_eq!(
+        current.get().rgba,
+        last_pixels.get().rgba,
+        "the layer keeps the last prefix"
+    );
+    assert_eq!(first.read_pixels().unwrap().get().rgba, first_pixels.get().rgba);
 }
 
 #[test]
@@ -296,7 +306,7 @@ fn atlas_retirement_releases_the_sink_bind_groups() {
     gfx_text(&gpu, 4);
     gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
     let held = gpu.borrow().surfaces.surface_version(&t).unwrap();
-    assert_eq!(held.read_pixels().unwrap().width, 64);
+    assert_eq!(held.read_pixels().unwrap().get().width, 64);
     renderer.textures_mut().set_resident_assets(assets);
     let registry = renderer.texture_registry();
     assert!(
@@ -373,7 +383,7 @@ fn gpu_sink_paints_text_into_the_layer_version() {
     };
     for (name, state) in [("cpu", &cpu_state), ("gpu", &gpu_state)] {
         let assets = state.borrow().assets.resident_assets();
-        let texture = Rc::new(Texture {
+        let texture = Pixels::new(Texture {
             width: 64,
             height: 64,
             rgba: vec![0; 64 * 64 * 4],
@@ -433,6 +443,7 @@ fn gpu_sink_paints_text_into_the_layer_version() {
     );
     let pixels = version.pixels();
     let text_pixels = pixels
+        .get()
         .rgba
         .chunks_exact(4)
         .filter(|px| px[1] > 200 && px[2] > 200)

@@ -27,9 +27,9 @@ fn repeated_cross_scale_reuse_follows_the_input_texture_not_a_buffer_address() {
     let mut state = state();
     let assets = yu_gfx::ResidentAssets::default();
     let mut store = Vec::new();
-    let publish = |store: &mut Vec<std::rc::Rc<yu_gfx::surface::Texture>>, name: &[u8], base: u8| {
+    let publish = |store: &mut Vec<yu_gfx::Pixels>, name: &[u8], base: u8| {
         let key: std::rc::Rc<[u8]> = std::rc::Rc::from(name);
-        let pixels = std::rc::Rc::new(yu_gfx::surface::Texture {
+        let pixels = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
             width: 4,
             height: 2,
             rgba: (0..8u8)
@@ -130,7 +130,7 @@ fn identical_scales_of_one_input_share_pixels_across_targets() {
     let mut state = state();
     let assets = yu_gfx::ResidentAssets::default();
     let key: std::rc::Rc<[u8]> = std::rc::Rc::from(b"a.png".as_slice());
-    let pixels = std::rc::Rc::new(yu_gfx::surface::Texture {
+    let pixels = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
         width: 4,
         height: 2,
         rgba: (0..8u8).flat_map(|n| [n * 3, n, 255 - n, 255]).collect(),

@@ -6,10 +6,10 @@ use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
+use yu_gfx::Pixels;
 use yu_gfx::error::code;
 
 use crate::core::TextComposer;
-use crate::core::Texture;
 use crate::core::TextureStore;
 use crate::core::text::LayerComposeInput;
 use crate::core::text::text_images_for_draws;
@@ -166,7 +166,7 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         return;
     };
 
-    let cpu_base: Result<Rc<Texture>, Diag> = if let Some(hit) = text.cached_base(&id, base_key) {
+    let cpu_base: Result<Pixels, Diag> = if let Some(hit) = text.cached_base(&id, base_key) {
         Ok(hit)
     } else if let Some(asset) = asset_identity_base(
         ctx,
@@ -180,13 +180,13 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         &id,
         &raw,
     ) {
-        text.store_base(&id, base_key, Rc::clone(&asset));
+        text.store_base(&id, base_key, &asset);
         Ok(asset)
     } else {
         match content_cpu(ctx, layers, textures, contents, &id, &raw) {
             Ok(texture) => {
-                let texture = Rc::new(texture);
-                text.store_base(&id, base_key, Rc::clone(&texture));
+                let texture = Pixels::new(texture);
+                text.store_base(&id, base_key, &texture);
                 Ok(texture)
             }
             Err(reason) => Err(reason),
@@ -244,8 +244,8 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
     let (tex, cache_hash): (Rc<TexRef>, Option<u64>) = match existing {
         Some((hash, tex))
             if hash == composed.hash
-                && tex.width == composed.texture.width
-                && tex.height == composed.texture.height =>
+                && tex.width == composed.texture.get().width
+                && tex.height == composed.texture.get().height =>
         {
             (tex, None)
         }
@@ -253,11 +253,11 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
             if composed.dirty.is_some()
                 && !targets.holds_snapshot_texture(tex.id)
                 && composed.prev_hash == Some(hash)
-                && tex.width == composed.texture.width
-                && tex.height == composed.texture.height =>
+                && tex.width == composed.texture.get().width
+                && tex.height == composed.texture.get().height =>
         {
             let rect = composed.dirty.expect("dirty checked above");
-            let stride = composed.texture.width as usize * 4;
+            let stride = composed.texture.get().width as usize * 4;
             let offset = rect.y0 as usize * stride + rect.x0 as usize * 4;
             let width = rect.x1 - rect.x0;
             let height = rect.y1 - rect.y0;
@@ -272,7 +272,7 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
                     },
                     aspect: wgpu::TextureAspect::All,
                 },
-                &composed.texture.rgba[offset..],
+                &composed.texture.get().rgba[offset..],
                 wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(stride as u32),
@@ -290,9 +290,9 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         _ => {
             let id_upload = match gpu.upload(
                 ctx,
-                composed.texture.width,
-                composed.texture.height,
-                &composed.texture.rgba,
+                composed.texture.get().width,
+                composed.texture.get().height,
+                &composed.texture.get().rgba,
                 "text layer",
             ) {
                 Ok(id) => id,

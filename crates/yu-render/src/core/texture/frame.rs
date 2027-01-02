@@ -54,7 +54,7 @@ impl TextureStore {
         self.ensure(key);
         let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
         if let Ok(tex) = &entry.cached.result {
-            return Ok(tex.as_ref());
+            return Ok(tex.get());
         }
         let (diag, issue) = Self::failure_issue(entry, key);
         self.issues.insert((key.to_vec(), diag.code.clone()), issue);
@@ -80,11 +80,12 @@ impl TextureStore {
         self.cache.get(key).map(|entry| entry.inserted)
     }
 
-    pub fn resolve_shared(&mut self, key: &[u8]) -> Result<std::rc::Rc<Texture>, Diag> {
+    #[track_caller]
+    pub fn resolve_shared(&mut self, key: &[u8]) -> Result<yu_gfx::Pixels, Diag> {
         self.ensure(key);
         let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
         if let Ok(tex) = &entry.cached.result {
-            return Ok(std::rc::Rc::clone(tex));
+            return Ok(tex.share());
         }
         let (diag, issue) = Self::failure_issue(entry, key);
         self.issues.insert((key.to_vec(), diag.code.clone()), issue);
@@ -118,7 +119,12 @@ impl TextureStore {
         let Some(pixels) = self.resident_assets.shared(key) else {
             return false;
         };
-        self.insert_cached(std::rc::Rc::from(key), Cached { result: Ok(pixels) });
+        self.insert_cached(
+            std::rc::Rc::from(key),
+            Cached {
+                result: Ok(pixels.share()),
+            },
+        );
         true
     }
 

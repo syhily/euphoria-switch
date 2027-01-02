@@ -45,9 +45,9 @@ impl Surface {
             return Ok(Self::new(fill.canvas.width, fill.canvas.height, fill.rgba));
         }
         surface.read_pixels().map(|pixels| Self {
-            width: pixels.width,
-            height: pixels.height,
-            rgba: pixels.rgba.clone(),
+            width: pixels.get().width,
+            height: pixels.get().height,
+            rgba: pixels.get().rgba.clone(),
         })
     }
 

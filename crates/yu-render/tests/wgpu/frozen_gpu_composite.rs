@@ -61,7 +61,7 @@ fn setup_group_copy(state: &mut GfxState, size: SizeU32, group_name: &str, dest_
     .enumerate()
     {
         let child = path::normalize(format!("{group_name}C{idx}").as_bytes(), None, false).path;
-        let tex = Rc::new(yu_gfx::surface::Texture {
+        let tex = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
             width: size.width,
             height: size.height,
             rgba: (0..size.width * size.height)

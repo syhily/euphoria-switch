@@ -27,7 +27,8 @@ impl TextureStore {
         self.ensure(key);
         self.has_alpha_channel(key)
     }
-    pub fn load_shared(&mut self, key: &[u8]) -> Option<std::rc::Rc<Texture>> {
+    #[track_caller]
+    pub fn load_shared(&mut self, key: &[u8]) -> Option<yu_gfx::Pixels> {
         self.resolve_shared(key).ok()
     }
     pub fn insert_rgba_with_alpha_channel(
@@ -45,7 +46,7 @@ impl TextureStore {
         debug_assert_eq!(rgba.len(), width as usize * height as usize * 4);
         let spare = self.take_rgba_vec(key);
         self.set_alpha_channel(key, false);
-        let texture = std::rc::Rc::new(Texture { width, height, rgba });
+        let texture = yu_gfx::Pixels::new(Texture { width, height, rgba });
         let key: std::rc::Rc<[u8]> = std::rc::Rc::from(key);
         let cached = Cached { result: Ok(texture) };
         self.insert_cached(key, cached);
@@ -57,8 +58,8 @@ impl TextureStore {
             Ok(rc) => rc,
             Err(_) => return None,
         };
-        let old = std::mem::replace(slot, std::rc::Rc::new(Texture::solid_black_1x1()));
-        match std::rc::Rc::try_unwrap(old) {
+        let old = std::mem::replace(slot, yu_gfx::Pixels::new(Texture::solid_black_1x1()));
+        match old.take_exclusive() {
             Ok(texture) => Some(texture.rgba),
             Err(old) => {
                 *slot = old;
@@ -109,7 +110,7 @@ impl TextureStore {
                 self.decoded += 1;
                 self.set_alpha_channel(key, source_has_alpha_channel(&bytes));
                 Cached {
-                    result: Ok(std::rc::Rc::new(texture)),
+                    result: Ok(yu_gfx::Pixels::new(texture)),
                 }
             }
             Err(err) => Cached {

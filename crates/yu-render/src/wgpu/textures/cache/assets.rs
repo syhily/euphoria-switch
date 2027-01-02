@@ -78,11 +78,17 @@ impl TextureCache {
         }
         let pixels = asset.read_pixels()?;
         let started = std::time::Instant::now();
-        let id = self.upload(ctx, pixels.width, pixels.height, &pixels.rgba, "frozen asset")?;
+        let id = self.upload(
+            ctx,
+            pixels.get().width,
+            pixels.get().height,
+            &pixels.get().rgba,
+            "frozen asset",
+        )?;
         self.asset_upload_us = self
             .asset_upload_us
             .saturating_add(started.elapsed().as_micros() as u64);
-        self.asset_upload_bytes = self.asset_upload_bytes.saturating_add(pixels.rgba.len() as u64);
+        self.asset_upload_bytes = self.asset_upload_bytes.saturating_add(pixels.bytes() as u64);
         let texture = self.textures.remove(&id).expect("uploaded frozen texture");
         self.evict_frozen_room();
         if let Some(old) = self.frozen_assets.insert(
@@ -102,7 +108,7 @@ impl TextureCache {
     pub(crate) fn ensure_asset(&mut self, ctx: &GpuContext, store: &mut TextureStore, key: &[u8]) -> Result<u64, Diag> {
         let texture = store.resolve_shared(key)?;
         let generation = store.generation(key).unwrap_or(0);
-        let (width, height) = (texture.width, texture.height);
+        let (width, height) = (texture.get().width, texture.get().height);
         if let Some((id, cached)) = self.asset_ids.get(key).copied() {
             if cached == generation {
                 return Ok(id);
@@ -119,7 +125,7 @@ impl TextureCache {
                 };
                 ctx.queue.write_texture(
                     upload,
-                    &texture.rgba,
+                    &texture.get().rgba,
                     wgpu::TexelCopyBufferLayout {
                         offset: 0,
                         bytes_per_row: Some(width * 4),
@@ -131,9 +137,9 @@ impl TextureCache {
                         depth_or_array_layers: 1,
                     },
                 );
-                self.total_upload_bytes = self.total_upload_bytes.saturating_add(texture.rgba.len() as u64);
+                self.total_upload_bytes = self.total_upload_bytes.saturating_add(texture.bytes() as u64);
                 self.total_uploads = self.total_uploads.saturating_add(1);
-                self.asset_upload_bytes = self.asset_upload_bytes.saturating_add(texture.rgba.len() as u64);
+                self.asset_upload_bytes = self.asset_upload_bytes.saturating_add(texture.bytes() as u64);
                 self.asset_upload_us = self
                     .asset_upload_us
                     .saturating_add(started.elapsed().as_micros() as u64);
@@ -147,9 +153,9 @@ impl TextureCache {
             self.asset_ids.remove(key);
             self.retire(id);
         }
-        let bytes = texture.rgba.len();
+        let bytes = texture.bytes();
         let started = std::time::Instant::now();
-        let uploaded = self.upload(ctx, width, height, &texture.rgba, "asset texture")?;
+        let uploaded = self.upload(ctx, width, height, &texture.get().rgba, "asset texture")?;
         let upload_us = started.elapsed().as_micros() as u64;
         self.asset_ids.insert(key.to_vec(), (uploaded, generation));
         self.asset_texture_ids.insert(uploaded);

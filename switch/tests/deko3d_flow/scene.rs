@@ -277,7 +277,8 @@ fn switch_engine_prewarms_settings_textures_from_the_localization_overlay() {
         .resolve_shared(b"cgsys/config/back_system")
         .unwrap();
     assert_eq!(
-        prewarmed.rgba, expected.rgba,
+        prewarmed.get().rgba,
+        expected.rgba,
         "the prewarmed settings background must come from the embedded localization, not the original pack"
     );
     drop(engine);

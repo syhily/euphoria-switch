@@ -80,7 +80,7 @@ impl FrozenSurface {
         Self::Asset(FrozenAsset::from_full_pixels(
             key,
             source_file,
-            Rc::new(Texture {
+            crate::surface::Pixels::new(Texture {
                 width: size.width,
                 height: size.height,
                 rgba,

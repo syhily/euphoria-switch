@@ -68,9 +68,9 @@ fn asset_layer(state: &mut GfxState, name: &str) -> LayerId {
     id
 }
 
-fn publish(state: &mut GfxState, key: &[u8], rgba: [u8; 4], keep: &mut Vec<Rc<yu_gfx::surface::Texture>>) {
+fn publish(state: &mut GfxState, key: &[u8], rgba: [u8; 4], keep: &mut Vec<yu_gfx::Pixels>) {
     let assets = state.assets.resident_assets();
-    let tex = Rc::new(yu_gfx::surface::Texture {
+    let tex = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
         width: 1,
         height: 1,
         rgba: rgba.to_vec(),

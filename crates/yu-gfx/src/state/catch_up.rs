@@ -13,7 +13,7 @@ use crate::layer::LayerId;
 use crate::state::GfxState;
 use crate::state::TextPaintRequest;
 use crate::state::TextRasterizer;
-use crate::surface::Texture;
+use crate::surface::Pixels;
 use crate::text::TextDraw;
 
 const MAX_ENTRIES: usize = 16;
@@ -27,7 +27,7 @@ struct TextEntry {
 
     auto_rev: u64,
 
-    surface: Rc<Texture>,
+    surface: Pixels,
 
     bytes: usize,
 }
@@ -45,14 +45,14 @@ impl CatchUpCache {
         }
     }
 
-    fn text(&mut self, id: &LayerId, version: u64, text_rev: u64, auto_rev: u64) -> Option<Rc<Texture>> {
+    fn text(&mut self, id: &LayerId, version: u64, text_rev: u64, auto_rev: u64) -> Option<Pixels> {
         let entry = self.texts.get(id)?;
         (entry.version == version && entry.text_rev == text_rev && entry.auto_rev == auto_rev)
-            .then(|| Rc::clone(&entry.surface))
+            .then(|| entry.surface.share())
     }
 
-    fn insert_text(&mut self, id: &LayerId, version: u64, text_rev: u64, auto_rev: u64, surface: Rc<Texture>) {
-        let bytes = surface.rgba.len();
+    fn insert_text(&mut self, id: &LayerId, version: u64, text_rev: u64, auto_rev: u64, surface: Pixels) {
+        let bytes = surface.bytes();
         if let Some(old) = self.texts.remove(id) {
             self.text_bytes = self.text_bytes.saturating_sub(old.bytes);
         }
@@ -89,7 +89,8 @@ impl GfxState {
         self.surface_has_pending_draws(id)
     }
 
-    pub fn processed_layer_pixels(&mut self, id: &LayerId) -> Option<Rc<Texture>> {
+    #[track_caller]
+    pub fn processed_layer_pixels(&mut self, id: &LayerId) -> Option<Pixels> {
         self.retry_deferred_ops();
         if !self.layer_needs_catch_up(id) && self.surfaces.resident_version(id).is_none() {
             return None;
@@ -116,7 +117,7 @@ impl GfxState {
         )))
     }
 
-    fn catch_up_pixels(&self, id: &LayerId) -> Result<Rc<Texture>, FallbackReason> {
+    fn catch_up_pixels(&self, id: &LayerId) -> Result<Pixels, FallbackReason> {
         if self.tree.layer(id).is_none() {
             return Err(FallbackReason::MissingField);
         }
@@ -128,7 +129,7 @@ impl GfxState {
             }
             None => {
                 let surface = self.layer_surface(id).ok_or(FallbackReason::MissingField)?;
-                self.install_resident(id, Rc::new(surface))
+                self.install_resident(id, std::rc::Rc::new(surface))
             }
         };
         let pixels = version.read_pixels().map_err(|_| FallbackReason::Readback)?;
@@ -151,11 +152,11 @@ impl GfxState {
             return Ok(hit);
         }
         let painted = self.paint_layer_text((*version.content).clone(), id)?;
-        let texture = Rc::new(painted.to_texture());
+        let texture = Pixels::new(painted.to_texture());
         self.catch_up
             .catch_up_cache
             .borrow_mut()
-            .insert_text(id, stamp, text_rev, auto_rev, Rc::clone(&texture));
+            .insert_text(id, stamp, text_rev, auto_rev, texture.share());
         Ok(texture)
     }
 

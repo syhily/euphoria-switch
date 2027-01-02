@@ -4,6 +4,7 @@ use rustc_hash::FxHashMap;
 use yu_font::FontRenderer;
 use yu_format::text::TunnelTable;
 use yu_gfx::LayerId;
+use yu_gfx::Pixels;
 use yu_gfx::TextDraw;
 use yu_gfx::TextLayoutFrame;
 
@@ -81,7 +82,7 @@ impl TextComposer {
         base: &Texture,
         draws: &[TextDraw],
         layout: Option<&TextLayoutFrame>,
-        images: &BTreeMap<Vec<u8>, Rc<Texture>>,
+        images: &BTreeMap<Vec<u8>, Pixels>,
     ) -> (Option<Texture>, TextPaintStats) {
         let refs: Vec<&TextDraw> = draws.iter().collect();
         self.compose_layer_refs_assets(base, &refs, layout, images)
@@ -92,7 +93,7 @@ impl TextComposer {
         base: &Texture,
         draws: &[&TextDraw],
         layout: Option<&TextLayoutFrame>,
-        images: &BTreeMap<Vec<u8>, Rc<Texture>>,
+        images: &BTreeMap<Vec<u8>, Pixels>,
     ) -> (Option<Texture>, TextPaintStats) {
         if draws.is_empty() && layout.is_none() {
             return (None, TextPaintStats::default());

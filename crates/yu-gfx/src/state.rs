@@ -61,11 +61,11 @@ use crate::text::TextStyle;
 type PixelPaint<'a> = dyn Fn(&mut [u8], u32, u32) + 'a;
 pub type TextPaint = Box<PixelPaint<'static>>;
 pub(crate) type TextRasterizer = Box<dyn FnMut(TextPaintRequest<'_>) -> Option<TextPaint>>;
-type GlyphLoader = Box<dyn Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>>>;
-pub(crate) type AssetLoader = std::rc::Rc<dyn Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>>>;
+type GlyphLoader = Box<dyn Fn(&[u8]) -> Option<crate::Pixels>>;
+pub(crate) type AssetLoader = std::rc::Rc<dyn Fn(&[u8]) -> Option<crate::Pixels>>;
 
 pub(crate) const PIXEL_EVICTIONS_PER_TICK: usize = 8;
-pub(crate) type MovieLoader = Box<dyn Fn(&[u8], u32) -> Option<std::rc::Rc<crate::surface::Texture>>>;
+pub(crate) type MovieLoader = Box<dyn Fn(&[u8], u32) -> Option<crate::Pixels>>;
 pub type TextView<'a> = (&'a [u8], Option<&'a [u8]>, &'a TextStyle, (i64, i64));
 pub enum TextPaintRequest<'a> {
     Draw(&'a TextDraw),

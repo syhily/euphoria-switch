@@ -132,10 +132,10 @@ fn a_skipped_render_settles_the_sink_encoder() {
     };
     let held_pixels = held.read_pixels().unwrap();
     assert!(
-        white(&held_pixels, 0, 255) > 40,
+        white(held_pixels.get(), 0, 255) > 40,
         "the settled frame kept its glyph vertices"
     );
-    assert_eq!(white(&held_pixels, 0, 11), white(&held_pixels, 0, 11));
+    assert_eq!(white(held_pixels.get(), 0, 11), white(held_pixels.get(), 0, 11));
 }
 
 #[test]

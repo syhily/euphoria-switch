@@ -38,17 +38,14 @@ impl Assets {
     pub fn asset_size(&self, key: &[u8]) -> Option<SizeU32> {
         self.asset_sizes.get(key).copied()
     }
-    pub fn set_asset_loader(&mut self, load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static) {
+    pub fn set_asset_loader(&mut self, load: impl Fn(&[u8]) -> Option<crate::Pixels> + 'static) {
         self.asset_loader = Some(std::rc::Rc::new(load));
     }
     pub fn clear_asset_loader(&mut self) {
         self.asset_loader = None;
     }
 
-    pub fn set_movie_loader(
-        &mut self,
-        load: impl Fn(&[u8], u32) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static,
-    ) {
+    pub fn set_movie_loader(&mut self, load: impl Fn(&[u8], u32) -> Option<crate::Pixels> + 'static) {
         self.movie_loader = Some(Box::new(load));
     }
     pub fn resident_assets(&self) -> crate::ResidentAssets {

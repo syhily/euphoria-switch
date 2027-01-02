@@ -1,6 +1,5 @@
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::rc::Weak;
 
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
@@ -8,11 +7,12 @@ use yu_diag::Diag;
 
 use crate::SizeU32;
 use crate::surface::PixelStorage;
+use crate::surface::Pixels;
 use crate::surface::Texture;
+use crate::surface::WeakPixels;
 
-type SharedPixels = Rc<RefCell<FxHashMap<Rc<[u8]>, Weak<Texture>>>>;
+type SharedPixels = Rc<RefCell<FxHashMap<Rc<[u8]>, WeakPixels>>>;
 
-#[derive(Clone)]
 pub struct FrozenAsset {
     pub key: Rc<[u8]>,
     pub(super) source_file: Option<Rc<[u8]>>,
@@ -24,6 +24,23 @@ pub struct FrozenAsset {
     pub(super) origin: (u32, u32),
     pub(super) covered: SizeU32,
     pub(super) display: SizeU32,
+}
+
+impl Clone for FrozenAsset {
+    #[track_caller]
+    fn clone(&self) -> Self {
+        Self {
+            key: Rc::clone(&self.key),
+            source_file: self.source_file.clone(),
+            storage: self.storage.clone(),
+            decoded: self.decoded,
+            read_at: std::cell::Cell::new(self.read_at.get()),
+            canvas: self.canvas,
+            origin: self.origin,
+            covered: self.covered,
+            display: self.display,
+        }
+    }
 }
 
 impl FrozenAsset {
@@ -39,7 +56,9 @@ impl FrozenAsset {
         self.origin == (0, 0)
             && self.covered == self.canvas
             && match &self.storage {
-                PixelStorage::Ready(pixels) => (pixels.width, pixels.height) == (self.canvas.width, self.canvas.height),
+                PixelStorage::Ready(pixels) => {
+                    (pixels.get().width, pixels.get().height) == (self.canvas.width, self.canvas.height)
+                }
                 PixelStorage::Composite(op) => op.size() == self.canvas,
             }
     }
@@ -51,21 +70,29 @@ impl FrozenAsset {
         }
     }
 
-    pub fn pixels(&self) -> &Rc<Texture> {
+    pub(crate) fn storage_pixels(&self) -> &Pixels {
         match &self.storage {
-            PixelStorage::Ready(pixels) => {
-                self.read_at.set(crate::surface::composite::pixel_clock());
-                pixels
-            }
+            PixelStorage::Ready(pixels) => pixels,
             PixelStorage::Composite(op) => op.pixels(),
         }
     }
 
-    pub fn read_pixels(&self) -> Result<Rc<Texture>, Diag> {
+    pub fn pixels(&self) -> &Texture {
         match &self.storage {
             PixelStorage::Ready(pixels) => {
                 self.read_at.set(crate::surface::composite::pixel_clock());
-                Ok(Rc::clone(pixels))
+                pixels.get()
+            }
+            PixelStorage::Composite(op) => op.pixels().get(),
+        }
+    }
+
+    #[track_caller]
+    pub fn read_pixels(&self) -> Result<Pixels, Diag> {
+        match &self.storage {
+            PixelStorage::Ready(pixels) => {
+                self.read_at.set(crate::surface::composite::pixel_clock());
+                Ok(pixels.share())
             }
             PixelStorage::Composite(op) => op.read_pixels(),
         }
@@ -125,9 +152,9 @@ fn alpha_key_stem(key: &[u8]) -> &[u8] {
 }
 
 impl ResidentAssets {
-    pub fn publish(&self, key: Rc<[u8]>, pixels: &Rc<Texture>) {
+    pub fn publish(&self, key: Rc<[u8]>, pixels: &Pixels) {
         self.missing.borrow_mut().remove(&key);
-        self.pixels.borrow_mut().insert(key, Rc::downgrade(pixels));
+        self.pixels.borrow_mut().insert(key, pixels.weak());
     }
 
     pub fn set_alpha_channel(&self, key: Rc<[u8]>, present: bool) {
@@ -145,12 +172,9 @@ impl ResidentAssets {
         self.alpha_channels.borrow().contains(alpha_key_stem(key))
     }
 
-    pub fn release_pixels(&self, key: &[u8], pixels: &Rc<Texture>) {
+    pub fn release_pixels(&self, key: &[u8], pixels: &Pixels) {
         let mut entries = self.pixels.borrow_mut();
-        if entries
-            .get(key)
-            .is_some_and(|current| std::ptr::eq(current.as_ptr(), Rc::as_ptr(pixels)))
-        {
+        if entries.get(key).is_some_and(|current| current.is_same(pixels)) {
             entries.remove(key);
         }
     }
@@ -168,10 +192,12 @@ impl ResidentAssets {
         self.missing.borrow().contains(key)
     }
 
-    pub fn shared(&self, key: &[u8]) -> Option<Rc<Texture>> {
+    #[track_caller]
+    pub fn shared(&self, key: &[u8]) -> Option<Pixels> {
         self.pixels.borrow().get(key)?.upgrade()
     }
 
+    #[track_caller]
     pub(crate) fn freeze(&self, key: &[u8]) -> Option<FrozenAsset> {
         let entries = self.pixels.borrow();
         let (key, weak) = entries.get_key_value(key)?;
@@ -182,10 +208,10 @@ impl ResidentAssets {
 }
 
 impl FrozenAsset {
-    pub(crate) fn from_full_pixels(key: Rc<[u8]>, source_file: Option<Rc<[u8]>>, pixels: Rc<Texture>) -> Self {
+    pub(crate) fn from_full_pixels(key: Rc<[u8]>, source_file: Option<Rc<[u8]>>, pixels: Pixels) -> Self {
         let size = SizeU32 {
-            width: pixels.width,
-            height: pixels.height,
+            width: pixels.get().width,
+            height: pixels.get().height,
         };
         Self {
             key,
@@ -200,14 +226,14 @@ impl FrozenAsset {
         }
     }
 
-    pub fn from_pixels(key: Rc<[u8]>, pixels: Rc<Texture>) -> Option<Self> {
-        let len = u64::from(pixels.width) * u64::from(pixels.height);
-        if len == 0 || len.checked_mul(4)? != pixels.rgba.len() as u64 {
+    pub fn from_pixels(key: Rc<[u8]>, pixels: Pixels) -> Option<Self> {
+        let len = u64::from(pixels.get().width) * u64::from(pixels.get().height);
+        if len == 0 || len.checked_mul(4)? != pixels.get().rgba.len() as u64 {
             return None;
         }
         let size = SizeU32 {
-            width: pixels.width,
-            height: pixels.height,
+            width: pixels.get().width,
+            height: pixels.get().height,
         };
         Some(FrozenAsset {
             source_file: Some(Rc::clone(&key)),

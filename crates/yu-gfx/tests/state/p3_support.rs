@@ -79,14 +79,13 @@ pub(crate) fn setup_dispatch_state() -> (GfxState, LayerId, LayerId) {
     for i in 0..16u8 {
         rgba.extend_from_slice(&[30 + i, 20 + i, 10 + i, 40 + i]);
     }
-    let pixels = std::rc::Rc::new(yu_gfx::surface::Texture {
+    let pixels = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
         width: 4,
         height: 4,
         rgba,
     });
-    let surface = yu_gfx::FrozenSurface::Asset(
-        yu_gfx::FrozenAsset::from_pixels(key, std::rc::Rc::clone(&pixels)).expect("gradient asset"),
-    );
+    let surface =
+        yu_gfx::FrozenSurface::Asset(yu_gfx::FrozenAsset::from_pixels(key, pixels.share()).expect("gradient asset"));
     let initial = CopyId(st.surfaces.next_copy());
     st.surfaces.frozen_pixels.insert(
         initial,

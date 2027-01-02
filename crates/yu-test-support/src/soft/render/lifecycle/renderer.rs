@@ -26,8 +26,8 @@ use crate::soft::render::lifecycle::cache::snapshot_non_screen_passes;
 use crate::soft::render::lifecycle::cache::update_report_identity;
 use crate::soft::render::lifecycle::frame_state::RenderState;
 use crate::soft::render::lifecycle::prune_snapshots;
+use crate::soft::render::share_pixels;
 use crate::soft::text::TextComposer;
-use crate::soft::texture::Texture;
 use crate::soft::texture::TextureStore;
 
 pub struct SoftRenderer {
@@ -36,7 +36,7 @@ pub struct SoftRenderer {
     pub(crate) last_screen: Option<Arc<Surface>>,
     pub(crate) text: TextComposer,
     pub(crate) diffusion_seed: u32,
-    pub(crate) override_hash_memo: std::collections::HashMap<usize, (std::rc::Weak<Texture>, u64)>,
+    pub(crate) override_hash_memo: std::collections::HashMap<usize, (yu_gfx::WeakPixels, u64)>,
     screen_cache: Option<ScreenCache>,
 }
 
@@ -219,7 +219,7 @@ impl SoftRenderer {
             let is_last_screen = pass_idx + 1 == frame.passes.len() && matches!(pass.target, PassTarget::Screen);
             if is_last_screen && screen_cacheable {
                 let (mut s, start_idx) = if let Some(cp) = restore_cp {
-                    st.texture_overrides.clone_from(&cp.texture_overrides);
+                    st.texture_overrides = share_pixels(&cp.texture_overrides);
                     st.override_bases.clone_from(&cp.override_bases);
                     st.text_override_ids.clone_from(&cp.text_override_ids);
                     st.text_composed.clone_from(&cp.text_composed);

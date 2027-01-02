@@ -1,8 +1,7 @@
-use std::rc::Rc;
-
 use crate::FilterMode;
 use crate::FrozenFill;
 use crate::FrozenSurface;
+use crate::surface::Pixels;
 use crate::surface::Texture;
 use crate::surface::composite::Composite;
 use crate::surface::composite::Input;
@@ -100,7 +99,7 @@ impl Composite {
             let unscaled = active_transition.is_none() && flip == (false, false) && extent == covered;
             let source = match &surface {
                 FrozenSurface::Asset(asset) if unscaled && asset.origin == (0, 0) && asset.canvas == asset.covered => {
-                    Source::Rows(asset.pixels())
+                    Source::Rows(asset.storage_pixels())
                 }
                 FrozenSurface::Fill(fill) if fill.padding != [0; 4] || fill.covered != fill.canvas => {
                     Source::Canvas(fill)
@@ -155,8 +154,8 @@ impl Composite {
                     && unscaled
                     && matches!(&surface, FrozenSurface::Asset(a) if a.origin == (0, 0) && a.canvas == a.covered)
                 {
-                    let start = row_slice_start(pixels, sx, sy, x, y, row, origin);
-                    stream.blend_row_bgra_target(line, &pixels.rgba[start..start + count], offset);
+                    let start = row_slice_start(pixels.get(), sx, sy, x, y, row, origin);
+                    stream.blend_row_bgra_target(line, &pixels.get().rgba[start..start + count], offset);
                     continue;
                 }
                 src_line.clear();
@@ -165,8 +164,8 @@ impl Composite {
                         if unscaled
                             && matches!(&surface, FrozenSurface::Asset(a) if a.origin == (0, 0) && a.canvas == a.covered) =>
                     {
-                        let start = row_slice_start(pixels, sx, sy, x, y, row, origin);
-                        src_line.extend_from_slice(&pixels.rgba[start..start + count]);
+                        let start = row_slice_start(pixels.get(), sx, sy, x, y, row, origin);
+                        src_line.extend_from_slice(&pixels.get().rgba[start..start + count]);
                     }
                     Source::Uniform(px) if unscaled => {
                         src_line.resize(count, 0);
@@ -199,7 +198,7 @@ impl Composite {
 }
 
 enum Source<'a> {
-    Rows(&'a Rc<Texture>),
+    Rows(&'a Pixels),
     Uniform([u8; 4]),
     Canvas(&'a FrozenFill),
     Sampled,

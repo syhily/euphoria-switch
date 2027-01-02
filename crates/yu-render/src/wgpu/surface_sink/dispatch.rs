@@ -2,9 +2,9 @@ use std::rc::Rc;
 
 use yu_diag::Diag;
 use yu_gfx::FrozenSurface;
+use yu_gfx::Pixels;
 use yu_gfx::SurfaceCommand;
 use yu_gfx::surface::Paint;
-use yu_gfx::surface::Texture;
 use yu_gfx::surface::command::SurfaceOp;
 use yu_gfx::surface::session::GpuSurface;
 use yu_gfx::surface::session::SurfaceInput;
@@ -19,7 +19,7 @@ use crate::wgpu::surface_sink::ops::transition::TransitionArgs;
 use crate::wgpu::surface_sink::ops::transition::TransitionRequest;
 
 impl WgpuSurfaceSink {
-    pub(crate) fn source_pixels(&self, surface: &Rc<FrozenSurface>) -> Result<Option<Rc<Texture>>, Diag> {
+    pub(crate) fn source_pixels(&self, surface: &Rc<FrozenSurface>) -> Result<Option<Pixels>, Diag> {
         if self.shared.borrow().resident(surface) {
             return Ok(None);
         }
@@ -72,11 +72,13 @@ impl WgpuSurfaceSink {
         let Ok(pixels) = self.source_pixels(source) else {
             return SurfaceOutcome::Cpu;
         };
-        match self
-            .shared
-            .borrow_mut()
-            .resample(source, pixels.as_deref(), dst, map_mode, &axes)
-        {
+        match self.shared.borrow_mut().resample(
+            source,
+            pixels.as_ref().map(|pixels| pixels.get()),
+            dst,
+            map_mode,
+            &axes,
+        ) {
             Ok(outcome) => SurfaceOutcome::Gpu(outcome),
             Err(diag) => {
                 log::warn!(target: "yu-render", "[surface-sink] scale falls back to the cpu kernel: {diag}");
@@ -89,7 +91,11 @@ impl WgpuSurfaceSink {
         let Ok(pixels) = self.source_pixels(source) else {
             return SurfaceOutcome::Cpu;
         };
-        match self.shared.borrow_mut().transform(source, pixels.as_deref(), &passes) {
+        match self
+            .shared
+            .borrow_mut()
+            .transform(source, pixels.as_ref().map(|pixels| pixels.get()), &passes)
+        {
             Ok(outcome) => SurfaceOutcome::Gpu(outcome),
             Err(diag) => {
                 log::warn!(target: "yu-render", "[surface-sink] transform falls back to the cpu kernel: {diag}");
@@ -130,14 +136,14 @@ impl WgpuSurfaceSink {
         };
         match self.shared.borrow_mut().transition(TransitionRequest {
             base,
-            base_pixels: base_pixels.as_deref(),
+            base_pixels: base_pixels.as_ref().map(|pixels| pixels.get()),
             from,
-            from_pixels: from_pixels.as_deref(),
+            from_pixels: from_pixels.as_ref().map(|pixels| pixels.get()),
             to,
-            to_pixels: to_pixels.as_deref(),
+            to_pixels: to_pixels.as_ref().map(|pixels| pixels.get()),
             mask: mask_pixels
                 .as_ref()
-                .map(|(surface, pixels)| (surface, pixels.as_deref())),
+                .map(|(surface, pixels)| (surface, pixels.as_ref().map(|pixels| pixels.get()))),
             anchored,
             dx,
             dy,
@@ -223,11 +229,12 @@ impl WgpuSurfaceSink {
                 let Ok(pixels) = self.source_pixels(source) else {
                     return SurfaceOutcome::Cpu;
                 };
-                return match self
-                    .shared
-                    .borrow_mut()
-                    .copy_crop(source, pixels.as_deref(), *region, *display)
-                {
+                return match self.shared.borrow_mut().copy_crop(
+                    source,
+                    pixels.as_ref().map(|pixels| pixels.get()),
+                    *region,
+                    *display,
+                ) {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] copy falls back to the cpu kernel: {diag}");
@@ -259,11 +266,11 @@ impl WgpuSurfaceSink {
                 let Ok(pixels) = self.source_pixels(source) else {
                     return SurfaceOutcome::Cpu;
                 };
-                return match self
-                    .shared
-                    .borrow_mut()
-                    .queue_text(source, pixels.as_deref(), placements)
-                {
+                return match self.shared.borrow_mut().queue_text(
+                    source,
+                    pixels.as_ref().map(|pixels| pixels.get()),
+                    placements,
+                ) {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] text falls back to the cpu kernel: {diag}");
@@ -281,7 +288,11 @@ impl WgpuSurfaceSink {
                 let Ok(pixels) = self.source_pixels(source) else {
                     return SurfaceOutcome::Cpu;
                 };
-                return match self.shared.borrow_mut().transform(source, pixels.as_deref(), &passes) {
+                return match self.shared.borrow_mut().transform(
+                    source,
+                    pixels.as_ref().map(|pixels| pixels.get()),
+                    &passes,
+                ) {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] filter falls back to the cpu kernel: {diag}");
@@ -297,11 +308,13 @@ impl WgpuSurfaceSink {
                 let Ok(pixels) = self.source_pixels(source) else {
                     return SurfaceOutcome::Cpu;
                 };
-                return match self
-                    .shared
-                    .borrow_mut()
-                    .size4(source, pixels.as_deref(), *size, *region, *supersample)
-                {
+                return match self.shared.borrow_mut().size4(
+                    source,
+                    pixels.as_ref().map(|pixels| pixels.get()),
+                    *size,
+                    *region,
+                    *supersample,
+                ) {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] size4 falls back to the cpu kernel: {diag}");
@@ -313,7 +326,11 @@ impl WgpuSurfaceSink {
                 let Ok(pixels) = self.source_pixels(source) else {
                     return SurfaceOutcome::Cpu;
                 };
-                return match self.shared.borrow_mut().rotate(source, pixels.as_deref(), *degrees) {
+                return match self.shared.borrow_mut().rotate(
+                    source,
+                    pixels.as_ref().map(|pixels| pixels.get()),
+                    *degrees,
+                ) {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] rotation falls back to the cpu kernel: {diag}");
@@ -333,7 +350,11 @@ impl WgpuSurfaceSink {
                 let Ok(pixels) = self.source_pixels(source) else {
                     return SurfaceOutcome::Cpu;
                 };
-                return match self.shared.borrow_mut().fill(source, pixels.as_deref(), [0xcc; 4]) {
+                return match self.shared.borrow_mut().fill(
+                    source,
+                    pixels.as_ref().map(|pixels| pixels.get()),
+                    [0xcc; 4],
+                ) {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] rotation falls back to the cpu kernel: {diag}");
@@ -345,11 +366,11 @@ impl WgpuSurfaceSink {
                 let Ok(pixels) = self.source_pixels(source) else {
                     return SurfaceOutcome::Cpu;
                 };
-                return match self
-                    .shared
-                    .borrow_mut()
-                    .resize(source, pixels.as_deref(), (*x, *y, *x2, *y2))
-                {
+                return match self.shared.borrow_mut().resize(
+                    source,
+                    pixels.as_ref().map(|pixels| pixels.get()),
+                    (*x, *y, *x2, *y2),
+                ) {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
                     Err(diag) => {
                         log::warn!(target: "yu-render", "[surface-sink] resize falls back to the cpu kernel: {diag}");
@@ -386,9 +407,9 @@ impl WgpuSurfaceSink {
                 };
                 return match self.shared.borrow_mut().merge(
                     source,
-                    source_pixels.as_deref(),
+                    source_pixels.as_ref().map(|pixels| pixels.get()),
                     upper,
-                    upper_pixels.as_deref(),
+                    upper_pixels.as_ref().map(|pixels| pixels.get()),
                     *blend,
                 ) {
                     Ok(outcome) => SurfaceOutcome::Gpu(outcome),
@@ -424,11 +445,13 @@ impl WgpuSurfaceSink {
         let Ok(pixels) = self.source_pixels(source) else {
             return SurfaceOutcome::Cpu;
         };
-        match self
-            .shared
-            .borrow_mut()
-            .paint(source, pixels.as_deref(), paint, region, alpha_aware)
-        {
+        match self.shared.borrow_mut().paint(
+            source,
+            pixels.as_ref().map(|pixels| pixels.get()),
+            paint,
+            region,
+            alpha_aware,
+        ) {
             Ok(outcome) => SurfaceOutcome::Gpu(outcome),
             Err(diag) => {
                 log::warn!(target: "yu-render", "[surface-sink] paint falls back to the cpu kernel: {diag}");

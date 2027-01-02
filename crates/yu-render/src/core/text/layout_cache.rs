@@ -1,10 +1,10 @@
 use yu_gfx::LayerId;
+use yu_gfx::Pixels;
 use yu_gfx::TextLayoutFrame;
 
 use crate::core::text::CachedKind;
 use crate::core::text::ComposeCacheEntry;
 use crate::core::text::ComposedLayer;
-use crate::core::text::Rc;
 use crate::core::text::TextComposer;
 use crate::core::text::TextPaintStats;
 use crate::core::text::content_hash_rgba;
@@ -12,7 +12,6 @@ use crate::core::text::hash::incremental_identity;
 use crate::core::text::hash::layout_header;
 use crate::core::text::hash::layout_prefix;
 use crate::core::text::layout_paint::LayoutPaintSpan;
-use crate::core::texture::Texture;
 
 #[derive(Clone, Default)]
 pub(in crate::core) struct LayoutStats {
@@ -54,14 +53,15 @@ impl TextComposer {
         base_key: u64,
         base_dims: (u32, u32),
         layout: &TextLayoutFrame,
-        resolve_base: impl FnOnce() -> Result<Rc<Texture>, E>,
+        resolve_base: impl FnOnce() -> Result<Pixels, E>,
     ) -> Result<(Option<ComposedLayer>, TextPaintStats), E> {
         let visible = layout.glyphs.len();
         let header = layout_header(layout);
 
         if let Some(hit) = self.compose_cache.remove(layer) {
-            let dims_ok =
-                hit.base_key == base_key && hit.texture.width == base_dims.0 && hit.texture.height == base_dims.1;
+            let dims_ok = hit.base_key == base_key
+                && hit.texture.get().width == base_dims.0
+                && hit.texture.get().height == base_dims.1;
             let baked_visible = match (&hit.kind, dims_ok) {
                 (
                     CachedKind::Layout {
@@ -90,7 +90,7 @@ impl TextComposer {
                     };
                     let stats = stats.paint_stats(layout.chars);
                     let composed = ComposedLayer {
-                        texture: Rc::clone(&hit.texture),
+                        texture: hit.texture.share(),
                         hash: hit.hash,
                         dirty: None,
                         prev_hash: None,
@@ -107,9 +107,9 @@ impl TextComposer {
                     };
                     let mut stats = cached_stats.paint_stats(layout.chars);
                     let bytes_before = hit.bytes;
-                    let mut texture = match Rc::try_unwrap(hit.texture) {
+                    let mut texture = match hit.texture.take_exclusive() {
                         Ok(texture) => texture,
-                        Err(rc) => (*rc).clone(),
+                        Err(shared) => shared.get().clone(),
                     };
                     let painted = self.paint_layout_range(
                         &mut texture.rgba,
@@ -134,7 +134,7 @@ impl TextComposer {
 
                             let hash = incremental_identity(hit.hash, revision, visible as u64, base_key);
                             let bytes = texture.rgba.len() as u64;
-                            let texture = Rc::new(texture);
+                            let texture = Pixels::new(texture);
                             self.cache_bytes = self.cache_bytes + bytes - bytes_before;
                             self.cache_clock += 1;
                             self.compose_cache.insert(
@@ -142,7 +142,7 @@ impl TextComposer {
                                 ComposeCacheEntry {
                                     revision,
                                     base_key,
-                                    texture: texture.clone(),
+                                    texture: texture.share(),
                                     kind: CachedKind::Layout {
                                         header,
                                         prefix: layout_prefix(layout, visible),
@@ -178,14 +178,11 @@ impl TextComposer {
             }
         }
         let base = resolve_base()?;
-        let base = match Rc::try_unwrap(base) {
-            Ok(texture) => texture,
-            Err(rc) => (*rc).clone(),
-        };
+        let base = base.take_exclusive().unwrap_or_else(|shared| shared.get().clone());
         let (texture, stats) = self.compose_layer_layout_owned(base, layout);
         let hash = content_hash_rgba(texture.width, texture.height, &texture.rgba);
         let bytes = texture.rgba.len() as u64;
-        let texture = Rc::new(texture);
+        let texture = Pixels::new(texture);
         self.cache_bytes += bytes;
         self.cache_clock += 1;
         self.compose_cache.insert(
@@ -193,7 +190,7 @@ impl TextComposer {
             ComposeCacheEntry {
                 revision,
                 base_key,
-                texture: texture.clone(),
+                texture: texture.share(),
                 kind: CachedKind::Layout {
                     header,
                     prefix: layout_prefix(layout, visible),

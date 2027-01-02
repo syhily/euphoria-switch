@@ -30,9 +30,9 @@ impl LayerCapture for GfxCapture {
             && let Some(texture) = state.processed_layer_pixels(&parsed.path)
         {
             catch_up = Some(Surface {
-                width: texture.width,
-                height: texture.height,
-                rgba: texture.rgba.clone(),
+                width: texture.get().width,
+                height: texture.get().height,
+                rgba: texture.get().rgba.clone(),
             });
         }
         let frozen = state.layer_surface(&parsed.path);

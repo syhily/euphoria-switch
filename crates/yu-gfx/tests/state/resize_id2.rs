@@ -92,7 +92,7 @@ fn resize_into_id2_matches_the_engine() {
             let new = LayerId::new(b":/W0/NEW");
             let assets = yu_gfx::ResidentAssets::default();
             let key: std::rc::Rc<[u8]> = std::rc::Rc::from(b"tip_c01.png".as_slice());
-            let pixels = std::rc::Rc::new(yu_gfx::surface::Texture {
+            let pixels = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
                 width: w,
                 height: h,
                 rgba: (0..w as usize * h as usize)

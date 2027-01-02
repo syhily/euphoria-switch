@@ -5,16 +5,15 @@ use yu_font::Gradation;
 use yu_font::Rgb;
 use yu_font::StylePolicy;
 use yu_font::TextStyle as FontStyle;
+use yu_gfx::Pixels;
 use yu_gfx::TextDraw;
 use yu_gfx::TextLayoutFrame;
 
 use crate::core::text::FaceFallback;
-use crate::core::text::Rc;
 use crate::core::text::TextComposer;
 use crate::core::text::TextPaintStats;
 use crate::core::text::glyph_paint::GlyphImagePaint;
 use crate::core::text::touch_rect;
-use crate::core::texture::Texture;
 
 pub(crate) struct LayoutPaintSpan {
     pub w: u32,
@@ -47,7 +46,7 @@ impl TextComposer {
         w: u32,
         h: u32,
         draws: &[&TextDraw],
-        images: &BTreeMap<Vec<u8>, Rc<Texture>>,
+        images: &BTreeMap<Vec<u8>, Pixels>,
     ) -> TextPaintStats {
         let mut stats = TextPaintStats::default();
         if w == 0 || h == 0 || dst.len() < (w as usize) * (h as usize) * 4 {

@@ -2,6 +2,7 @@ use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use yu_gfx::Pixels;
 use yu_gfx::SizeU32;
 use yu_gfx::SurfaceCommand;
 use yu_gfx::SurfaceCommandKind;
@@ -70,7 +71,7 @@ impl SurfaceSink for FakeGpuSink {
                                 .with_detail("injected"),
                         );
                     }
-                    Ok(Rc::new(Texture {
+                    Ok(Pixels::new(Texture {
                         width: 1,
                         height: 1,
                         rgba: FakeGpuSink::OUTPUT.to_vec(),
@@ -212,7 +213,7 @@ fn gpu_versions_feed_later_cpu_edits_queries_and_replay() {
     control.merge("A", "B");
     let expected = control.version_pixels("B").expect("cpu reference merge");
     assert_eq!(
-        merged.pixels().rgba,
+        merged.pixels().get().rgba,
         expected,
         "the cpu kernel read the gpu pixels back"
     );

@@ -57,7 +57,7 @@ impl TextureStore {
             }
         }
         self.clock = self.clock.wrapping_add(1);
-        let bytes = cached.result.as_ref().map_or(0, |texture| texture.rgba.len());
+        let bytes = cached.result.as_ref().map_or(0, |texture| texture.bytes());
         let entry = Entry {
             cached,
             bytes,
@@ -118,11 +118,7 @@ impl TextureStore {
                 entry.bytes > 0
                     && !(skip_fresh && self.fresh.contains(&key[..]))
                     && !live.contains(&key[..])
-                    && entry
-                        .cached
-                        .result
-                        .as_ref()
-                        .is_ok_and(|texture| std::rc::Rc::strong_count(texture) == 1)
+                    && entry.cached.result.as_ref().is_ok_and(|texture| texture.is_exclusive())
             })
             .map(|(key, entry)| (entry.used, key.clone()))
             .collect();

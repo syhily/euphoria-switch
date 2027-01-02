@@ -6,6 +6,7 @@ use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_gfx::FrozenAsset;
 use yu_gfx::FrozenSurface;
+use yu_gfx::Pixels;
 use yu_gfx::WeakStorageHandle;
 use yu_gfx::surface::Texture;
 use yu_gfx::surface::session::GpuSurface;
@@ -35,7 +36,7 @@ impl TextVersion {
         }
     }
 
-    fn read(&mut self, sink: &mut SinkShared) -> Result<Rc<Texture>, Diag> {
+    fn read(&mut self, sink: &mut SinkShared) -> Result<Pixels, Diag> {
         match self.render(sink) {
             Ok(texture) => sink.read_back(&texture),
             Err(diag) => {
@@ -46,7 +47,10 @@ impl TextVersion {
                     return Err(diag);
                 }
                 let batch = batch.borrow();
-                let mut pixels = Rc::unwrap_or_clone(sink.read_back(&batch.base)?);
+                let mut pixels = sink
+                    .read_back(&batch.base)?
+                    .take_exclusive()
+                    .unwrap_or_else(|shared| shared.get().clone());
                 for glyph in &batch.placements[..*end] {
                     glyph.image.draw_onto(
                         &mut pixels.rgba,
@@ -57,7 +61,7 @@ impl TextVersion {
                         glyph.blend,
                     );
                 }
-                Ok(Rc::new(pixels))
+                Ok(Pixels::new(pixels))
             }
         }
     }

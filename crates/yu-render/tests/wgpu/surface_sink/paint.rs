@@ -270,11 +270,12 @@ fn painting_a_fill_layer_runs_on_the_gpu() {
     let gpu_pixels = held.read_pixels().unwrap();
     let cpu_pixels = cpu_state.borrow().layer_surface(&fill).unwrap().to_texture();
     assert_eq!(
-        (gpu_pixels.width, gpu_pixels.height),
+        (gpu_pixels.get().width, gpu_pixels.get().height),
         (cpu_pixels.width, cpu_pixels.height)
     );
     assert_eq!(
-        gpu_pixels.rgba, cpu_pixels.rgba,
+        gpu_pixels.get().rgba,
+        cpu_pixels.rgba,
         "the gpu paint over the fill equals the cpu kernel"
     );
     eprintln!(

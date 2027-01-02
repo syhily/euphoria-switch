@@ -70,7 +70,7 @@ impl FrozenSurface {
         let result = FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
             key,
             source_file,
-            std::rc::Rc::new(crate::surface::Texture {
+            crate::surface::Pixels::new(crate::surface::Texture {
                 width: out.width,
                 height: out.height,
                 rgba: out.rgba,

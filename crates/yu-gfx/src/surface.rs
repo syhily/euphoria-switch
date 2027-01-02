@@ -8,6 +8,7 @@ pub mod glyph;
 pub mod kernels;
 pub mod merge;
 pub mod noise;
+pub(crate) mod pixels;
 pub mod rotation;
 pub mod scale;
 pub mod session;
@@ -24,6 +25,14 @@ pub use command::SurfaceCommand;
 pub use command::SurfaceCommandKind;
 pub use command::SurfaceOpClass;
 pub use frozen::FrozenSurface;
+pub use pixels::PixelHolder;
+pub use pixels::PixelRegistry;
+pub use pixels::Pixels;
+pub use pixels::WeakPixels;
+pub use pixels::pixel_bytes_in;
+pub use pixels::pixel_holders_of;
+pub use pixels::pixel_registry;
+pub use pixels::pixel_textures_in;
 pub use session::SurfaceSession;
 pub use session::SurfaceSink;
 pub use store::CopySource;
@@ -243,9 +252,8 @@ impl Paint {
     }
 }
 
-#[derive(Clone)]
 pub enum PixelStorage {
-    Ready(Rc<Texture>),
+    Ready(Pixels),
     Composite(Rc<composite::Deferred>),
 }
 
@@ -257,7 +265,7 @@ pub struct WeakStorageHandle {
 
 #[derive(Clone)]
 enum WeakStorageInner {
-    Ready(Weak<Texture>),
+    Ready(WeakPixels),
     Composite(Weak<composite::Deferred>),
 }
 
@@ -275,7 +283,7 @@ impl WeakStorageHandle {
 
     fn is_alive_for(&self, storage: &PixelStorage) -> bool {
         match (&self.inner, storage) {
-            (WeakStorageInner::Ready(w), PixelStorage::Ready(r)) => w.upgrade().is_some_and(|p| Rc::ptr_eq(&p, r)),
+            (WeakStorageInner::Ready(w), PixelStorage::Ready(r)) => w.is_same(r),
             (WeakStorageInner::Composite(w), PixelStorage::Composite(op)) => {
                 w.upgrade().is_some_and(|p| Rc::ptr_eq(&p, op))
             }
@@ -284,10 +292,20 @@ impl WeakStorageHandle {
     }
 }
 
+impl Clone for PixelStorage {
+    #[track_caller]
+    fn clone(&self) -> Self {
+        match self {
+            Self::Ready(pixels) => Self::Ready(pixels.share()),
+            Self::Composite(op) => Self::Composite(Rc::clone(op)),
+        }
+    }
+}
+
 impl PixelStorage {
     pub(crate) fn weak_handle(&self) -> WeakStorageHandle {
         let inner = match self {
-            Self::Ready(r) => WeakStorageInner::Ready(Rc::downgrade(r)),
+            Self::Ready(r) => WeakStorageInner::Ready(r.weak()),
             Self::Composite(op) => WeakStorageInner::Composite(Rc::downgrade(op)),
         };
         WeakStorageHandle {
@@ -298,21 +316,21 @@ impl PixelStorage {
 
     pub(crate) fn storage_identity(&self) -> usize {
         match self {
-            Self::Ready(r) => Rc::as_ptr(r) as usize,
+            Self::Ready(r) => r.as_ptr() as usize,
             Self::Composite(op) => Rc::as_ptr(op) as usize,
         }
     }
 
     pub(super) fn is_shared(&self) -> bool {
         match self {
-            Self::Ready(r) => Rc::strong_count(r) > 1,
+            Self::Ready(r) => !r.is_exclusive(),
             Self::Composite(op) => Rc::strong_count(op) > 1,
         }
     }
 
     fn same_version(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Ready(a), Self::Ready(b)) => Rc::ptr_eq(a, b),
+            (Self::Ready(a), Self::Ready(b)) => a.ptr_eq(b),
             (Self::Composite(a), Self::Composite(b)) => Rc::ptr_eq(a, b),
             _ => false,
         }
@@ -325,10 +343,10 @@ impl PixelStorage {
         }
     }
 
-    pub(crate) fn cpu_pixels_bytes(&self) -> usize {
+    pub(crate) fn visit_cpu_leaves(&self, visit: &mut impl FnMut(usize, usize)) {
         match self {
-            Self::Ready(pixels) => pixels.rgba.len(),
-            Self::Composite(op) => op.cpu_pixels_bytes(),
+            Self::Ready(pixels) => visit(pixels.as_ptr() as usize, pixels.bytes()),
+            Self::Composite(op) => op.visit_cpu_leaves(visit),
         }
     }
 
@@ -351,7 +369,8 @@ impl PixelStorage {
         }
     }
 
-    pub(crate) fn read_region(&self, region: composite::PixelRegion) -> Option<Result<Rc<Texture>, Diag>> {
+    #[track_caller]
+    pub(crate) fn read_region(&self, region: composite::PixelRegion) -> Option<Result<Pixels, Diag>> {
         match self {
             Self::Composite(op) => op.read_region(region),
             Self::Ready(_) => None,
@@ -360,9 +379,9 @@ impl PixelStorage {
 
     fn make_mut(&mut self) -> &mut Texture {
         if matches!(self, Self::Composite(_)) {
-            let Self::Composite(mut op) = std::mem::replace(
+            let Self::Composite(op) = std::mem::replace(
                 self,
-                Self::Ready(Rc::new(Texture {
+                Self::Ready(Pixels::new(Texture {
                     width: 0,
                     height: 0,
                     rgba: Vec::new(),
@@ -370,14 +389,11 @@ impl PixelStorage {
             ) else {
                 unreachable!()
             };
-            let pixels = match Rc::get_mut(&mut op) {
-                Some(deferred) => Rc::clone(deferred.pixels()),
-                None => op.pixels().clone(),
-            };
+            let pixels = Pixels::new(op.pixels().get().clone());
             *self = Self::Ready(pixels);
         }
         let Self::Ready(pixels) = self else { unreachable!() };
-        Rc::make_mut(pixels)
+        pixels.make_mut()
     }
 }
 

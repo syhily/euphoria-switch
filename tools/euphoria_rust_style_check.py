@@ -801,6 +801,23 @@ def first_misplaced_import_line(src: str) -> int:
     return 1
 
 
+RAW_PIXEL_RC = re.compile(
+    r"\b(?:Rc|Weak)<(?:yu_gfx::surface::|crate::surface::|crate::core::texture::)?Texture>\b"
+    r"|\bRc::new\((?:yu_gfx::surface::|crate::surface::)?Texture\s*\{"
+)
+PIXELS_HOME = "crates/yu-gfx/src/surface/pixels.rs"
+
+
+def check_raw_pixel_rc(src: str, rel: str) -> list[str]:
+    if rel == PIXELS_HOME:
+        return []
+    return [
+        f"{src.count(chr(10), 0, m.start()) + 1}: `{m.group(0)}` keeps a decoded Texture outside {PIXELS_HOME}; "
+        "hold it through yu_gfx::Pixels so the pixel registry can attribute the holder"
+        for m in RAW_PIXEL_RC.finditer(src)
+    ]
+
+
 def in_style_scope(rel: str) -> bool:
     parts = rel.split("/")
     if len(parts) < 3 or not rel.endswith(".rs"):
@@ -820,7 +837,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
             "Check Euphoria Rust style rules (use-block blank lines, no glob imports, module header order, "
-            "no imports through yu_vm/yu_engine re-exports)."
+            "no imports through yu_vm/yu_engine re-exports, decoded Textures only through yu_gfx::Pixels)."
         ),
     )
     parser.add_argument("--check", action="store_true", help="Read-only check (default behaviour).")
@@ -878,7 +895,12 @@ def main() -> int:
 
             parsed = ParsedSource(src)
             use_problems = check_use_style(parsed) if in_style_scope(rel) else check_glob_only(parsed)
-            problems = use_problems + check_super_paths(parsed) + check_reexport_imports(parsed, rel, reexports)
+            problems = (
+                use_problems
+                + check_super_paths(parsed)
+                + check_reexport_imports(parsed, rel, reexports)
+                + check_raw_pixel_rc(src, rel)
+            )
             if in_style_scope(rel):
                 _, changed = reorder_top_level(src)
                 if changed:

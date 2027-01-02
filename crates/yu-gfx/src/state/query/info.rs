@@ -129,12 +129,12 @@ impl GfxState {
 
         let pending = self.layer_needs_catch_up(&layer.id);
         if pending && let Some(texture) = self.processed_layer_pixels(&layer.id) {
-            let tx = lx * i64::from(texture.width) / i64::from(display.width);
-            let ty = ly * i64::from(texture.height) / i64::from(display.height);
+            let tx = lx * i64::from(texture.get().width) / i64::from(display.width);
+            let ty = ly * i64::from(texture.get().height) / i64::from(display.height);
             let px = u32::try_from(tx)
                 .ok()
                 .zip(u32::try_from(ty).ok())
-                .and_then(|(tx, ty)| texture.pixel(tx, ty));
+                .and_then(|(tx, ty)| texture.get().pixel(tx, ty));
             return Ok(px.map_or(Value::Int(-1), |px| pixel_value(flag, px)));
         }
 

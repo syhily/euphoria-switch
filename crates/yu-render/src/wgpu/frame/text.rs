@@ -10,6 +10,7 @@ use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
+use yu_gfx::Pixels;
 use yu_gfx::TextureRef;
 
 use crate::core::SOLID_BLACK_PX;
@@ -102,7 +103,7 @@ pub(super) fn asset_identity_base(
     params: AssetBaseCaches<'_>,
     id: &LayerId,
     raw: &Content,
-) -> Option<Rc<Texture>> {
+) -> Option<Pixels> {
     let AssetBaseCaches {
         textures,
         gpu,
@@ -135,8 +136,8 @@ pub(super) fn asset_identity_base(
         return Some(asset);
     }
     let region = content_region(raw);
-    Some(Rc::new(crate::core::scale_region(
-        &asset,
+    Some(Pixels::new(crate::core::scale_region(
+        asset.get(),
         raw.width,
         raw.height,
         Some(region),

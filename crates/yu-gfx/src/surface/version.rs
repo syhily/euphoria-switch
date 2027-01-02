@@ -11,6 +11,7 @@ use crate::layer::TextureRef;
 use crate::surface::FrozenAsset;
 use crate::surface::FrozenSurface;
 use crate::surface::PixelStorage;
+use crate::surface::Pixels;
 use crate::surface::Texture;
 use crate::surface::command::SurfaceCommandKind;
 use crate::surface::composite::Deferred;
@@ -82,7 +83,7 @@ pub struct SurfaceVersion {
 
     pub content: Rc<FrozenSurface>,
 
-    pixels: RefCell<Option<Rc<Texture>>>,
+    pixels: RefCell<Option<Pixels>>,
 }
 
 impl PartialEq for SurfaceVersion {
@@ -125,26 +126,31 @@ impl SurfaceVersion {
         self.content.pixel(x, y)
     }
 
-    pub fn read_pixels(&self) -> Result<Rc<Texture>, Diag> {
+    #[track_caller]
+    pub fn read_pixels(&self) -> Result<Pixels, Diag> {
         if let Some(hit) = self.pixels.borrow().as_ref() {
-            return Ok(Rc::clone(hit));
+            return Ok(hit.share());
         }
         let texture = self.content.read_pixels()?;
-        *self.pixels.borrow_mut() = Some(Rc::clone(&texture));
+        *self.pixels.borrow_mut() = Some(self.memo(&texture));
         Ok(texture)
     }
 
-    pub fn pixels(&self) -> Rc<Texture> {
+    fn memo(&self, texture: &Pixels) -> Pixels {
+        texture.share()
+    }
+
+    pub fn pixels(&self) -> Pixels {
         self.read_pixels().unwrap_or_else(|diag| {
             crate::surface::composite::note_readback_failure(diag);
-            Rc::new(Texture::transparent(self.content.canvas()))
+            Pixels::new(Texture::transparent(self.content.canvas()))
         })
     }
 
     pub(crate) fn visit_cpu_leaves(&self, visit: &mut impl FnMut(usize, usize)) {
         self.content.visit_cpu_leaves(visit);
         if let Some(memo) = self.pixels.borrow().as_ref() {
-            visit(Rc::as_ptr(memo) as usize, memo.rgba.len());
+            visit(memo.as_ptr() as usize, memo.bytes());
         }
     }
 

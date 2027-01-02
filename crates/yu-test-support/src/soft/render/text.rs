@@ -1,7 +1,6 @@
-use std::rc::Rc;
-
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
+use yu_gfx::Pixels;
 use yu_gfx::TextDraw;
 use yu_render::core::RenderReport;
 use yu_render::core::text::LayerComposeInput;
@@ -39,7 +38,7 @@ pub(super) fn apply_layer_text(
     }
 
     let revision = frame.text_revisions.get(&layer.id).copied().unwrap_or(0);
-    let override_rc = st.texture_overrides.get(&layer.id).cloned();
+    let override_rc = st.texture_overrides.get(&layer.id).map(|pixels| pixels.share());
     let override_hash = override_rc.as_ref().map(|t| st.memo_texture_hash(t)).or_else(|| {
         layer.fill.map(|px| {
             let mut h = 0xcbf2_9ce4_8422_2325u64;
@@ -52,7 +51,7 @@ pub(super) fn apply_layer_text(
     });
     let base_key = text_base_key(&layer.texture, override_hash);
     let dims = match &override_rc {
-        Some(t) => Ok((t.width, t.height)),
+        Some(t) => Ok((t.get().width, t.get().height)),
         None => layer_base_dims(textures, snapshots, layer),
     };
     let images = text_images_for_draws(textures, &draws);
@@ -68,8 +67,8 @@ pub(super) fn apply_layer_text(
             },
             &images,
             || match &override_rc {
-                Some(t) => Ok(t.clone()),
-                None => layer_base(textures, snapshots, layer).map(Rc::new),
+                Some(t) => Ok(t.share()),
+                None => layer_base(textures, snapshots, layer).map(Pixels::new),
             },
         ),
         Err(reason) => Err(reason),

@@ -9,6 +9,7 @@ use yu_diag::Diag;
 use crate::SizeU32;
 use crate::surface::PaintPatch;
 use crate::surface::PixelStorage;
+use crate::surface::Pixels;
 use crate::surface::Texture;
 use crate::surface::composite::Composite;
 use crate::surface::composite::GpuCompositePlan;
@@ -18,7 +19,7 @@ const MAX_PENDING_DEPTH: u8 = 16;
 #[derive(Default)]
 pub struct PendingCache(RefCell<Weak<Deferred>>);
 
-pub type GpuReadback = Rc<dyn Fn() -> Result<Rc<Texture>, Diag>>;
+pub type GpuReadback = Rc<dyn Fn() -> Result<Pixels, Diag>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PixelRegion {
@@ -31,7 +32,7 @@ pub struct PixelRegion {
     pub height: u32,
 }
 
-pub type GpuRegionRead = Rc<dyn Fn(PixelRegion) -> Result<Rc<Texture>, Diag>>;
+pub type GpuRegionRead = Rc<dyn Fn(PixelRegion) -> Result<Pixels, Diag>>;
 
 thread_local! {
     static READBACK_FAILURE: RefCell<Option<Diag>> = const { RefCell::new(None) };
@@ -57,7 +58,7 @@ pub(crate) fn take_readback_failure() -> Option<Diag> {
 impl PendingCache {
     pub(super) fn composite_storage(&self, op: Composite, depth: u8) -> PixelStorage {
         if depth >= MAX_PENDING_DEPTH {
-            return PixelStorage::Ready(Rc::new(op.execute()));
+            return PixelStorage::Ready(Pixels::new(op.execute()));
         }
         let hit = self.0.borrow().upgrade().filter(|cached| cached.wraps(&op));
         PixelStorage::Composite(hit.unwrap_or_else(|| {
@@ -77,8 +78,8 @@ impl PendingCache {
 pub struct Deferred {
     depth: u8,
     kind: DeferredKind,
-    result: OnceCell<Rc<Texture>>,
-    fallback: OnceCell<Rc<Texture>>,
+    result: OnceCell<Pixels>,
+    fallback: OnceCell<Pixels>,
     read_at: Cell<u64>,
 }
 
@@ -92,7 +93,7 @@ enum DeferredKind {
         size: SizeU32,
         read: RefCell<Option<GpuReadback>>,
         region: RefCell<Option<GpuRegionRead>>,
-        region_result: RefCell<Vec<(PixelRegion, Rc<Texture>)>>,
+        region_result: RefCell<Vec<(PixelRegion, Pixels)>>,
     },
 }
 
@@ -107,7 +108,7 @@ impl Deferred {
 
     pub(crate) fn visit_cpu_leaves(&self, visit: &mut impl FnMut(usize, usize)) {
         if let Some(memo) = self.result.get() {
-            visit(std::ptr::from_ref(memo) as usize, memo.rgba.len());
+            visit(memo.as_ptr() as usize, memo.bytes());
         }
         match &self.kind {
             DeferredKind::Patched { base, .. } => base.visit_cpu_leaves(visit),
@@ -120,7 +121,7 @@ impl Deferred {
             }
             DeferredKind::Lazy { region_result, .. } => {
                 for (_, pixels) in region_result.borrow().iter() {
-                    visit(std::ptr::from_ref(pixels) as usize, pixels.rgba.len());
+                    visit(pixels.as_ptr() as usize, pixels.bytes());
                 }
             }
         }
@@ -227,7 +228,8 @@ impl Deferred {
         })
     }
 
-    pub(crate) fn read_region(&self, region: PixelRegion) -> Option<Result<Rc<Texture>, Diag>> {
+    #[track_caller]
+    pub(crate) fn read_region(&self, region: PixelRegion) -> Option<Result<Pixels, Diag>> {
         if self.result.get().is_some() || region.width == 0 || region.height == 0 {
             return None;
         }
@@ -242,16 +244,20 @@ impl Deferred {
         let read_slot = region_read.borrow();
         let read = read_slot.as_ref()?;
         if let Some((_, pixels)) = region_result.borrow().iter().find(|(cached, _)| *cached == region) {
-            return Some(Ok(Rc::clone(pixels)));
+            return Some(Ok(pixels.share()));
         }
         if !region_result.borrow().is_empty() {
             return None;
         }
         let pixels = read(region);
         if let Ok(pixels) = &pixels {
-            region_result.borrow_mut().push((region, Rc::clone(pixels)));
+            region_result.borrow_mut().push((region, self.memo(pixels)));
         }
         Some(pixels)
+    }
+
+    fn memo(&self, pixels: &Pixels) -> Pixels {
+        pixels.share()
     }
 
     pub(crate) fn with_paints(self: &Rc<Self>, paints: &[PaintPatch]) -> Rc<Self> {
@@ -285,19 +291,19 @@ impl Deferred {
         }
     }
 
-    fn materialize(&self) -> Result<Rc<Texture>, Diag> {
+    fn materialize(&self) -> Result<Pixels, Diag> {
         self.read_at.set(pixel_clock());
         match &self.kind {
             DeferredKind::Composite(op) => {
                 let op = op.borrow_mut().take().expect("acyclic composite");
-                Ok(Rc::new(op.execute()))
+                Ok(Pixels::new(op.execute()))
             }
             DeferredKind::Patched { base, paints } => {
-                let mut texture = (*base.read_pixels()?).clone();
+                let mut texture = base.read_pixels()?.get().clone();
                 for &(paint, region) in paints {
                     paint.apply(&mut texture, region);
                 }
-                Ok(Rc::new(texture))
+                Ok(Pixels::new(texture))
             }
             DeferredKind::Lazy { read, .. } => match read.borrow().as_ref() {
                 Some(read) => read(),
@@ -324,16 +330,17 @@ impl Deferred {
         }
     }
 
-    pub(crate) fn read_pixels(&self) -> Result<Rc<Texture>, Diag> {
+    #[track_caller]
+    pub(crate) fn read_pixels(&self) -> Result<Pixels, Diag> {
         if let Some(hit) = self.result.get() {
-            return Ok(Rc::clone(hit));
+            return Ok(hit.share());
         }
-        let pixels = self.materialize()?;
-        let _ = self.result.set(Rc::clone(&pixels));
-        Ok(pixels)
+        let made = self.materialize()?;
+        let _ = self.result.set(self.memo(&made));
+        Ok(made)
     }
 
-    pub(crate) fn pixels(&self) -> &Rc<Texture> {
+    pub(crate) fn pixels(&self) -> &Pixels {
         if let Some(hit) = self.result.get() {
             return hit;
         }
@@ -342,7 +349,7 @@ impl Deferred {
             Ok(pixels) => self.result.get_or_init(|| pixels),
             Err(diag) => {
                 note_readback_failure(diag);
-                self.fallback.get_or_init(|| Rc::new(Texture::transparent(size)))
+                self.fallback.get_or_init(|| Pixels::new(Texture::transparent(size)))
             }
         }
     }
@@ -350,8 +357,8 @@ impl Deferred {
     pub(crate) fn size(&self) -> SizeU32 {
         if let Some(pixels) = self.result.get() {
             return SizeU32 {
-                width: pixels.width,
-                height: pixels.height,
+                width: pixels.get().width,
+                height: pixels.get().height,
             };
         }
         match &self.kind {

@@ -71,7 +71,7 @@ fn evicting_another_stores_copy_preserves_live_ui_alpha() {
             auxiliary.preload_parallel(&[key.to_vec()]);
         }
         let pixels = renderer.resolve_shared(key).unwrap();
-        assert!(!std::rc::Rc::ptr_eq(&pixels, &auxiliary.resolve_shared(key).unwrap()));
+        assert!(!pixels.ptr_eq(&auxiliary.resolve_shared(key).unwrap()));
         assert!(renderer.has_alpha_channel(key));
         auxiliary.begin_frame();
         auxiliary.insert_rgba(b"choice", 512, 512, vec![0; 512 * 512 * 4]);
@@ -80,7 +80,7 @@ fn evicting_another_stores_copy_preserves_live_ui_alpha() {
         assert!(renderer.has_alpha_channel(key), "renderer still holds the UI texture");
         assert!(shared.has_alpha_channel(b"ui/window.png"));
         if preload_first {
-            assert!(std::rc::Rc::ptr_eq(&pixels, &shared.shared(key).unwrap()));
+            assert!(pixels.ptr_eq(&shared.shared(key).unwrap()));
         }
         assert_eq!(renderer.decoded_count(), 1);
     }
@@ -197,7 +197,7 @@ fn resident_assets_track_source_alpha_channel() {
 
     store.insert_rgba_with_alpha_channel(b"movie", 1, 1, vec![1, 2, 3, 4]);
     assert!(assets.has_alpha_channel(b"movie"));
-    assert_eq!(store.resolve_shared(b"movie").unwrap().rgba, vec![1, 2, 3, 4]);
+    assert_eq!(store.resolve_shared(b"movie").unwrap().get().rgba, vec![1, 2, 3, 4]);
 
     store.insert_rgba(b"movie", 1, 1, vec![5, 6, 7, 255]);
     assert!(!assets.has_alpha_channel(b"movie"));
@@ -207,7 +207,7 @@ fn resident_assets_track_source_alpha_channel() {
 fn published_pixels_are_adopted_without_a_decode() {
     let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     assert!(store.resolve_shared(b"late.png").is_err());
-    let pixels = std::rc::Rc::new(Texture {
+    let pixels = yu_gfx::Pixels::new(Texture {
         width: 2,
         height: 1,
         rgba: vec![9, 8, 7, 255, 6, 5, 4, 255],
@@ -216,10 +216,10 @@ fn published_pixels_are_adopted_without_a_decode() {
         .resident_assets()
         .publish(std::rc::Rc::from(b"late.png".as_slice()), &pixels);
     let adopted = store.load_shared(b"late.png").expect("adopted");
-    assert!(std::rc::Rc::ptr_eq(&adopted, &pixels));
+    assert!(adopted.ptr_eq(&pixels));
     assert_eq!(store.decoded_count(), 0);
     let again = store.load_shared(b"late.png").expect("cached");
-    assert!(std::rc::Rc::ptr_eq(&again, &pixels));
+    assert!(again.ptr_eq(&pixels));
     assert!(store.load_shared(b"absent.png").is_none());
 }
 
@@ -231,7 +231,7 @@ fn insert_rgba_returns_replaced_buffer() {
     let spare = store.insert_rgba(b"movie", 1, 1, vec![5, 6, 7, 8]);
     assert_eq!(spare.as_deref(), Some(&[1u8, 2, 3, 4][..]));
     let texture = store.resolve_shared(b"movie").expect("texture");
-    assert_eq!(texture.rgba, vec![5, 6, 7, 8]);
+    assert_eq!(texture.get().rgba, vec![5, 6, 7, 8]);
 }
 
 #[test]

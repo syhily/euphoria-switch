@@ -25,7 +25,7 @@ impl FrozenSurface {
         Some(Self::Asset(FrozenAsset::from_full_pixels(
             Rc::default(),
             self.source_file().cloned(),
-            Rc::new(Texture {
+            crate::surface::Pixels::new(Texture {
                 width: new_w,
                 height: new_h,
                 rgba,

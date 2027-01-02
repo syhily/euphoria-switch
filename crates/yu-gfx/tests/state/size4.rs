@@ -52,7 +52,7 @@ fn size4_value_selects_box_filter_or_supersampler() {
     let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
     let assets = yu_gfx::ResidentAssets::default();
     let key: std::rc::Rc<[u8]> = std::rc::Rc::from(b"a.png".as_slice());
-    let pixels = std::rc::Rc::new(yu_gfx::surface::Texture {
+    let pixels = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
         width: 5,
         height: 4,
         rgba: (0..20u8).flat_map(|i| [i, 10 + i, 20 + i, 30 + i]).collect(),

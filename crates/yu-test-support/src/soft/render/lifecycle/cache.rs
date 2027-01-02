@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use yu_gfx::Clear;
@@ -11,20 +10,21 @@ use yu_gfx::LayerId;
 use yu_gfx::Op;
 use yu_gfx::OpStatus;
 use yu_gfx::PassTarget;
+use yu_gfx::Pixels;
 use yu_gfx::TextureRef;
 use yu_render::core::RenderReport;
 use yu_render::core::Surface;
 
 use crate::soft::render::Snapshots;
 use crate::soft::render::lifecycle::frame_state::RenderState;
-use crate::soft::texture::Texture;
+use crate::soft::render::share_pixels;
 
 pub(super) struct PrefixCheckpoint {
     pub(super) prefix_len: usize,
     pub(super) ops_prefix: Vec<Op>,
     pub(super) snapshot_pins: Vec<(CopyId, Arc<Surface>)>,
     pub(super) surface: Surface,
-    pub(super) texture_overrides: BTreeMap<LayerId, Rc<Texture>>,
+    pub(super) texture_overrides: BTreeMap<LayerId, Pixels>,
     pub(super) override_bases: BTreeMap<LayerId, yu_gfx::TextureRef>,
     pub(super) text_override_ids: BTreeSet<LayerId>,
     pub(super) text_composed: BTreeSet<LayerId>,
@@ -77,7 +77,7 @@ pub(super) fn snapshot_checkpoint(
         ops_prefix: ops_prefix.to_vec(),
         snapshot_pins,
         surface: surface.clone(),
-        texture_overrides: st.texture_overrides.clone(),
+        texture_overrides: share_pixels(&st.texture_overrides),
         override_bases: st.override_bases.clone(),
         text_override_ids: st.text_override_ids.clone(),
         text_composed: st.text_composed.clone(),

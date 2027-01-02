@@ -93,7 +93,7 @@ impl SinkShared {
                 (tex, 1, 1)
             } else {
                 let pixels = self.source_pixels_shared(&layer.source)?;
-                let tex = self.any_input_texture(&layer.source, pixels.as_deref())?;
+                let tex = self.any_input_texture(&layer.source, pixels.as_ref().map(|pixels| pixels.get()))?;
                 if tex.width != layer.width || tex.height != layer.height {
                     return Err(Diag::recoverable("gpu.surface_sink.compose", Boundary::Platform)
                         .with_detail("a clipped or scaled layer keeps the cpu composite"));
@@ -174,7 +174,10 @@ impl SinkShared {
                         .with_detail("the frozen frame lacks a snapshot it references")
                 })?;
                 let pixels = self.source_pixels_shared(surface)?;
-                Ok(Some(self.any_input_texture(surface, pixels.as_deref())?))
+                Ok(Some(self.any_input_texture(
+                    surface,
+                    pixels.as_ref().map(|pixels| pixels.get()),
+                )?))
             }
 
             yu_gfx::TextureRef::SolidBlack1x1 => {

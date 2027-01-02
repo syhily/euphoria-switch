@@ -1,12 +1,13 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use yu_gfx::Pixels;
 use yu_gfx::layer::LayerId;
 use yu_gfx::surface::Texture;
 use yu_model::event::VmEvent;
 
-use super::BLUE;
-use super::HALF_RED;
+use crate::surface_store::BLUE;
+use crate::surface_store::HALF_RED;
 use crate::surface_store::Scene;
 use crate::surface_store::layer_id;
 
@@ -22,7 +23,7 @@ fn scene_with_counting_loader(decodes: &Rc<Cell<usize>>) -> Scene {
             b"b.png" => BLUE,
             _ => return None,
         };
-        Some(Rc::new(Texture {
+        Some(Pixels::new(Texture {
             width: 1,
             height: 1,
             rgba: rgba.to_vec(),
@@ -54,7 +55,7 @@ fn copy_scene(count: usize, decodes: &Rc<Cell<usize>>) -> (Scene, Vec<LayerId>) 
 #[test]
 fn cpu_pixel_ledger_counts_shared_decoded_copies_once() {
     let decodes = Rc::new(Cell::new(0));
-    let (mut scene, _layers) = copy_scene(20, &decodes);
+    let (scene, _layers) = copy_scene(20, &decodes);
     let stats = scene.state.surfaces.surface_stats();
     assert_eq!(stats.frozen_pixels, 20, "every copy freezes a snapshot");
     assert_eq!(
@@ -91,12 +92,12 @@ fn cpu_pixel_budget_evicts_decoded_copies_and_reloads_them_on_read() {
         .expect("copy version")
         .read_pixels()
         .expect("reloaded");
-    assert_eq!(pixels.rgba, BLUE, "the copy reloads the asset it froze");
+    assert_eq!(pixels.get().rgba, BLUE, "the copy reloads the asset it froze");
     assert_eq!(decodes.get(), 1, "the first read after eviction decodes once");
     assert_eq!(
-        scene.state.surfaces.cpu_pixel_ledger().0,
-        2 * MERGED_BYTES,
-        "the memo re-enters the ledger"
+        scene.state.surfaces.cpu_pixel_ledger(),
+        (MERGED_BYTES, 1),
+        "the reloaded texture re-enters the ledger once through its two memos"
     );
     tick(&mut scene, 7);
     assert_eq!(
@@ -120,7 +121,7 @@ fn cpu_pixels_read_every_tick_stay_resident() {
             .expect("snapshot")
             .read_pixels()
             .expect("pixels");
-        assert_eq!(hot.rgba, HALF_RED);
+        assert_eq!(hot.get().rgba, HALF_RED);
         scene.state.on_event(&VmEvent::FrameEnd { frame });
     }
     assert_eq!(decodes.get(), 0, "a snapshot read every tick never decodes");

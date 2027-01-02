@@ -23,7 +23,7 @@ fn unmaterialized_composite_plan_exposes_layers_without_cpu_bake() {
     use yu_gfx::surface::composite::PendingCache;
 
     let size = SizeU32 { width: 4, height: 3 };
-    let pixels = Rc::new(yu_gfx::surface::Texture {
+    let pixels = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
         width: 4,
         height: 3,
         rgba: (0..12u32).flat_map(|i| [(i * 10) as u8, 50, 100, 255]).collect(),
@@ -98,12 +98,12 @@ fn unmaterialized_composite_plan_exposes_layers_without_cpu_bake() {
     let mut child_texs = Vec::new();
     for (idx, rgba) in [[40, 90, 160, 255], [120, 30, 60, 200]].into_iter().enumerate() {
         let child = path::normalize(format!("PG/C{idx}").as_bytes(), None, false).path;
-        let child_tex = Rc::new(yu_gfx::surface::Texture {
+        let child_tex = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
             width: size.width,
             height: size.height,
             rgba: rgba.repeat((size.width * size.height) as usize),
         });
-        child_texs.push(child_tex.clone());
+        child_texs.push(child_tex.share());
         let child_frozen = CopyId(state.surfaces.next_copy());
         state.surfaces.frozen_pixels.insert(
             child_frozen,
@@ -152,7 +152,7 @@ fn unmaterialized_composite_plan_exposes_layers_without_cpu_bake() {
         reference
             .push(CompositeLayerInput {
                 surface: yu_gfx::FrozenSurface::Asset(
-                    yu_gfx::FrozenAsset::from_pixels(Rc::from(format!("ref-{idx}").as_bytes()), tex.clone()).unwrap(),
+                    yu_gfx::FrozenAsset::from_pixels(Rc::from(format!("ref-{idx}").as_bytes()), tex.share()).unwrap(),
                 ),
                 extent: size,
                 x: 0,
@@ -241,14 +241,14 @@ fn unmaterialized_composite_plan_refuses_inputs_the_gpu_composer_cannot_express(
 
     let size = SizeU32 { width: 4, height: 3 };
     let clear = [7, 8, 9, 255];
-    let image = Rc::new(yu_gfx::surface::Texture {
+    let image = yu_gfx::Pixels::new(yu_gfx::surface::Texture {
         width: 4,
         height: 3,
         rgba: [200, 100, 50, 255].repeat(12),
     });
     let compose = |layer: &yu_gfx::Layer, filters: TextureFilter, x: i64| -> yu_gfx::FrozenSurface {
         let surface = yu_gfx::FrozenSurface::Asset(
-            yu_gfx::FrozenAsset::from_pixels(Rc::from(b"plan-guard".as_slice()), Rc::clone(&image)).unwrap(),
+            yu_gfx::FrozenAsset::from_pixels(Rc::from(b"plan-guard".as_slice()), image.share()).unwrap(),
         );
         let mut composite = Composite::new(size, clear);
         composite

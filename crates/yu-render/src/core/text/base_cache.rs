@@ -1,9 +1,7 @@
-use std::rc::Rc;
-
 use yu_gfx::LayerId;
+use yu_gfx::Pixels;
 
 use crate::core::text::TextComposer;
-use crate::core::texture::Texture;
 
 #[cfg(target_os = "horizon")]
 const BASE_CACHE_BUDGET_BYTES: u64 = 12 * 1024 * 1024;
@@ -15,13 +13,13 @@ const BASE_CACHE_MAX_ENTRIES: usize = 24;
 const BASE_CACHE_MAX_ENTRIES: usize = 32;
 
 pub(super) struct BaseCacheEntry {
-    pub(super) texture: Rc<Texture>,
+    pub(super) texture: Pixels,
     pub(super) last_use: u64,
     pub(super) bytes: u64,
 }
 
 impl TextComposer {
-    pub fn cached_base(&mut self, layer: &LayerId, base_hash: u64) -> Option<Rc<Texture>> {
+    pub fn cached_base(&mut self, layer: &LayerId, base_hash: u64) -> Option<Pixels> {
         if !self.base_cache_enabled {
             return None;
         }
@@ -29,14 +27,15 @@ impl TextComposer {
         let entry = self.base_cache.get_mut(&key)?;
         self.cache_clock += 1;
         entry.last_use = self.cache_clock;
-        Some(Rc::clone(&entry.texture))
+        Some(entry.texture.share())
     }
 
-    pub fn store_base(&mut self, layer: &LayerId, base_hash: u64, texture: Rc<Texture>) {
+    pub fn store_base(&mut self, layer: &LayerId, base_hash: u64, texture: &Pixels) {
         if !self.base_cache_enabled {
             return;
         }
-        let bytes = texture.rgba.len() as u64;
+        let texture = texture.share();
+        let bytes = texture.bytes() as u64;
         let key = (layer.clone(), base_hash);
         if let Some(old) = self.base_cache.remove(&key) {
             self.base_cache_bytes = self.base_cache_bytes.saturating_sub(old.bytes);

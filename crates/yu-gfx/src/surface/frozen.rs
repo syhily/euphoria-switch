@@ -10,6 +10,7 @@ use crate::SizeU32;
 use crate::surface::FrozenAsset;
 use crate::surface::Paint;
 use crate::surface::PixelStorage;
+use crate::surface::Pixels;
 use crate::surface::Texture;
 use crate::surface::clip_axis;
 use crate::surface::composite::Deferred;
@@ -19,10 +20,20 @@ const PIXEL_BLOCK: u32 = 32;
 
 const PIXEL_BLOCK_FULL: u32 = 32 * 1024;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub enum FrozenSurface {
     Fill(FrozenFill),
     Asset(FrozenAsset),
+}
+
+impl Clone for FrozenSurface {
+    #[track_caller]
+    fn clone(&self) -> Self {
+        match self {
+            Self::Fill(fill) => Self::Fill(fill.clone()),
+            Self::Asset(asset) => Self::Asset(asset.clone()),
+        }
+    }
 }
 
 impl FrozenSurface {
@@ -79,11 +90,14 @@ impl FrozenSurface {
         }
     }
 
-    pub fn read_pixels(&self) -> Result<Rc<Texture>, Diag> {
+    #[track_caller]
+    pub fn read_pixels(&self) -> Result<Pixels, Diag> {
         match self {
             Self::Asset(asset) if asset.is_full() => asset.read_pixels(),
-            Self::Asset(asset) => asset.read_pixels().map(|pixels| Rc::new(Self::expand(asset, &pixels))),
-            Self::Fill(fill) => Ok(Rc::new(Self::fill_texture(fill))),
+            Self::Asset(asset) => asset
+                .read_pixels()
+                .map(|pixels| Pixels::new(Self::expand(asset, pixels.get()))),
+            Self::Fill(fill) => Ok(Pixels::new(Self::fill_texture(fill))),
         }
     }
 
@@ -175,7 +189,7 @@ impl FrozenSurface {
                 },
                 read_at: std::cell::Cell::new(0),
                 canvas,
-                storage: PixelStorage::Ready(Rc::new(other.to_texture())),
+                storage: PixelStorage::Ready(Pixels::new(other.to_texture())),
                 decoded: false,
                 origin: (0, 0),
                 covered: canvas,
@@ -212,7 +226,7 @@ impl FrozenSurface {
                     .read_pixels()
                     .inspect_err(|diag| crate::surface::composite::note_readback_failure(diag.clone()))
                     .ok()?;
-                pixels.pixel(asset.origin.0 + x, asset.origin.1 + y)
+                pixels.get().pixel(asset.origin.0 + x, asset.origin.1 + y)
             }
             Self::Asset(asset) if x < asset.canvas.width && y < asset.canvas.height => Some([0; 4]),
             Self::Asset(_) => None,
@@ -248,7 +262,7 @@ impl FrozenSurface {
         asset
             .storage
             .read_region(region)
-            .map(|result| result.map(|pixels| pixels.pixel(sx - block_x, sy - block_y).unwrap_or([0; 4])))
+            .map(|result| result.map(|pixels| pixels.get().pixel(sx - block_x, sy - block_y).unwrap_or([0; 4])))
     }
 
     pub fn gpu_resident_bytes(&self) -> usize {

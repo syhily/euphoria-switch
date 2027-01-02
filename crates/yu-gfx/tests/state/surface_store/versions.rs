@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use yu_gfx::FrozenAsset;
+use yu_gfx::Pixels;
 use yu_gfx::SizeU32;
 use yu_gfx::SurfaceCommandKind;
 use yu_gfx::TextureRef;
@@ -152,7 +153,7 @@ fn movie_frames_resolve_at_command_time_and_reset_with_the_frame() {
     scene.state.assets.set_movie_loader(move |asset, frame| {
         assert_eq!(asset, b"film.ymv");
         counter.set(counter.get() + 1);
-        Some(Rc::new(Texture {
+        Some(Pixels::new(Texture {
             width: 4,
             height: 4,
             rgba: if frame == 0 { [255, 0, 0, 255] } else { [0, 0, 255, 255] }.repeat(16),
@@ -247,7 +248,7 @@ fn movie_frames_resolve_at_command_time_and_reset_with_the_frame() {
 fn address_identity_never_reuses_while_weak_exists() {
     let key: Rc<[u8]> = Rc::from(&b"a.png"[..]);
     let size = SizeU32 { width: 8, height: 8 };
-    let make = || FrozenAsset::from_pixels(Rc::clone(&key), Rc::new(Texture::transparent(size))).unwrap();
+    let make = || FrozenAsset::from_pixels(Rc::clone(&key), Pixels::new(Texture::transparent(size))).unwrap();
     let first = make();
     let handle = first.weak_storage_handle();
     let old_identity = first.storage_identity();

@@ -5,6 +5,7 @@ use yu_engine::capture::GfxCapture;
 use yu_gfx::GfxConfig;
 use yu_gfx::GfxState;
 use yu_gfx::LayerCapture;
+use yu_gfx::Pixels;
 use yu_gfx::Viewport;
 use yu_gfx::surface::ResidentAssets;
 use yu_gfx::surface::Texture;
@@ -30,7 +31,7 @@ pub(super) fn save_on_a_released_sink_fails_instead_of_capturing_transparent_pix
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(4, 4)));
     let assets = ResidentAssets::default();
-    let tile = Rc::new(Texture {
+    let tile = Pixels::new(Texture {
         width: 4,
         height: 4,
         rgba: (0..16).flat_map(|i| [i * 3, 255 - i * 3, i, 255]).collect(),
@@ -92,7 +93,7 @@ pub(super) fn transition_on_a_released_sink_keeps_the_old_version() {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(4, 4)));
     let assets = ResidentAssets::default();
-    let tile = Rc::new(Texture {
+    let tile = Pixels::new(Texture {
         width: 4,
         height: 4,
         rgba: (0..16).flat_map(|i| [i * 3, 255 - i * 3, i, 255]).collect(),

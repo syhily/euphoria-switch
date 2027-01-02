@@ -28,7 +28,7 @@ fn command_time_reads_load_an_asset_that_is_not_resident_yet() {
     state.assets.set_asset_loader(move |key| {
         assert_eq!(key, b"late.png");
         counter.set(counter.get() + 1);
-        Some(std::rc::Rc::new(yu_gfx::surface::Texture {
+        Some(yu_gfx::Pixels::new(yu_gfx::surface::Texture {
             width: 2,
             height: 1,
             rgba: vec![1, 2, 3, 255, 4, 5, 6, 255],
