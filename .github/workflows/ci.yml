@@ -103,7 +103,9 @@ jobs:
       - name: Test yu-render wgpu backend on Lavapipe
         env:
           YU_REQUIRE_GPU: "1"
-        run: cargo test -p yu-render --features backend-wgpu --profile fast --locked --test wgpu -- --test-threads=2
+        # Lavapipe's worker threads segfault intermittently when one test destroys its device while another
+        # test's command buffer is still executing in the same process; one thread keeps them apart.
+        run: cargo test -p yu-render --features backend-wgpu --profile fast --locked --test wgpu -- --test-threads=1
 
   windows-check:
     runs-on: windows-latest
