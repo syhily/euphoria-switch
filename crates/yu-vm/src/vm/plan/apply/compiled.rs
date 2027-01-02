@@ -23,7 +23,7 @@ pub(crate) struct CompiledCgSpans {
 
 impl Vm {
     fn eval_compiled_cg_arg_into(&self, st: &ExecState, script_id: u32, arg: &CgArg, dst: &mut ArgValue) -> Option<()> {
-        let table = self.compiled.get(script_id as usize)?.as_ref()?;
+        let table = self.plans.compiled.get(script_id as usize)?.as_ref()?;
         macro_rules! reuse_str_buf {
             ($bytes:expr) => {{
                 let bytes = $bytes;
@@ -75,7 +75,7 @@ impl Vm {
 
     #[inline]
     pub(crate) fn apply_compiled_varinfo(&mut self, st: &ExecState, script_id: u32, index: u32) -> bool {
-        let plan = self.compiled[script_id as usize]
+        let plan = self.plans.compiled[script_id as usize]
             .as_ref()
             .expect("script compiled")
             .varinfos[index as usize];
@@ -148,7 +148,9 @@ impl Vm {
                         n.max(0) as usize
                     }
                 };
-                let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
+                let table = self.plans.compiled[script_id as usize]
+                    .as_ref()
+                    .expect("script compiled");
                 let Some(found) = self.store.search_1d_str(plan.set, start, table.str_bytes(span)) else {
                     return false;
                 };
@@ -168,14 +170,14 @@ impl Vm {
                         n.max(0) as usize
                     }
                 };
-                let mut scratch = std::mem::take(&mut self.str_scratch);
+                let mut scratch = std::mem::take(&mut self.scratch.str_scratch);
                 let built = self.eval_str_parts_into(st, script_id, parts_start, parts_len, &mut scratch);
                 let found = if built {
                     self.store.search_1d_str(plan.set, start, &scratch)
                 } else {
                     None
                 };
-                self.str_scratch = scratch;
+                self.scratch.str_scratch = scratch;
                 let Some(found) = found else {
                     return false;
                 };
@@ -207,18 +209,20 @@ impl Vm {
             args_len,
             file_slot,
         } = params;
-        if self.graphics_host.is_none() {
+        if self.hosts.graphics_host.is_none() {
             return false;
         }
-        let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
-        let mut id_buf = std::mem::take(&mut self.str_scratch);
+        let table = self.plans.compiled[script_id as usize]
+            .as_ref()
+            .expect("script compiled");
+        let mut id_buf = std::mem::take(&mut self.scratch.str_scratch);
         let built = self.eval_str_parts_into(st, script_id, id_start, id_len as u8, &mut id_buf);
         let idno_value = if idno_len == 0 {
             Some(None)
         } else {
             self.eval_expr_stack_at(st, script_id, idno_start, idno_len).map(Some)
         };
-        let mut args = std::mem::take(&mut self.domain_args_scratch);
+        let mut args = std::mem::take(&mut self.scratch.domain_args_scratch);
         let count = usize::from(args_len);
         let ok = built
             && idno_value.is_some()
@@ -238,25 +242,25 @@ impl Vm {
             .is_some();
         if !ok {
             id_buf.clear();
-            self.str_scratch = id_buf;
-            self.domain_args_scratch = args;
+            self.scratch.str_scratch = id_buf;
+            self.scratch.domain_args_scratch = args;
             return false;
         }
         let used = &args[..count];
         self.note_cg_asset_size_slot(file_slot, used);
-        let frame = self.frame;
-        if let Some(host) = self.graphics_host.as_mut() {
+        let frame = self.clock.frame;
+        if let Some(host) = self.hosts.graphics_host.as_mut() {
             host.apply_cg(&id_buf, idno_value.flatten(), used, frame, Some(script_id), Some(pc));
         }
         id_buf.clear();
-        self.str_scratch = id_buf;
-        self.domain_args_scratch = args;
+        self.scratch.str_scratch = id_buf;
+        self.scratch.domain_args_scratch = args;
         true
     }
 
     #[inline]
     pub(crate) fn apply_compiled_cgact(&mut self, st: &ExecState, script_id: u32, pc: u32, index: u32) -> bool {
-        if self.graphics_host.is_none() {
+        if self.hosts.graphics_host.is_none() {
             return false;
         }
         let Some(CgActPlan {
@@ -269,6 +273,7 @@ impl Vm {
             args_start,
             args_len,
         }) = self
+            .plans
             .compiled
             .get(script_id as usize)
             .and_then(Option::as_ref)
@@ -277,13 +282,13 @@ impl Vm {
         else {
             return false;
         };
-        let mut id_bufs = std::mem::take(&mut self.cgact_id_scratch);
+        let mut id_bufs = std::mem::take(&mut self.scratch.cgact_id_scratch);
         for i in 0..4 {
             id_bufs[i].clear();
             if id_lens[i] != 0
                 && !self.eval_str_parts_into(st, script_id, id_starts[i], id_lens[i] as u8, &mut id_bufs[i])
             {
-                self.cgact_id_scratch = id_bufs;
+                self.scratch.cgact_id_scratch = id_bufs;
                 return false;
             }
         }
@@ -292,16 +297,16 @@ impl Vm {
         for i in 0..4 {
             if idno_lens[i] != 0 {
                 let Some(value) = self.eval_expr_stack_at(st, script_id, idno_starts[i], idno_lens[i]) else {
-                    self.cgact_id_scratch = id_bufs;
+                    self.scratch.cgact_id_scratch = id_bufs;
                     return false;
                 };
                 idnos[i] = Some(value);
             }
         }
-        let mut args = std::mem::take(&mut self.domain_args_small);
+        let mut args = std::mem::take(&mut self.scratch.domain_args_small);
         let count = usize::from(args_len);
         let ok = (|| -> Option<()> {
-            let table = self.compiled.get(script_id as usize)?.as_ref()?;
+            let table = self.plans.compiled.get(script_id as usize)?.as_ref()?;
             let start = args_start as usize;
             for (i, arg) in table.cg_args[start..start + count].iter().enumerate() {
                 if i < args.len() {
@@ -324,19 +329,19 @@ impl Vm {
                 idnos,
                 idno_slots,
                 params: used,
-                frame: self.frame,
+                frame: self.clock.frame,
                 script: Some(script_id),
                 pc: Some(pc),
             };
             if valid {
                 self.sync_vertical_text(st);
-                if let Some(host) = self.graphics_host.as_mut() {
+                if let Some(host) = self.hosts.graphics_host.as_mut() {
                     host.apply_cgact_prebound(&call);
                 }
             }
         }
-        self.domain_args_small = args;
-        self.cgact_id_scratch = id_bufs;
+        self.scratch.domain_args_small = args;
+        self.scratch.cgact_id_scratch = id_bufs;
         valid
     }
 }

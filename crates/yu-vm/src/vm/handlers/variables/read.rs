@@ -17,7 +17,7 @@ impl Vm {
         query: &str,
     ) -> Result<std::borrow::Cow<'a, [u8]>, VmError> {
         let canon = self.canonical_var(var);
-        if canon.id >= self.sys_count
+        if canon.id >= self.env.sys_count
             && let Some(bytes) = self.store.read_str(canon, indices)?
         {
             return Ok(std::borrow::Cow::Borrowed(bytes));

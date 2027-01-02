@@ -49,15 +49,15 @@ impl Vm {
                 Ok(StepOutcome::Yield)
             }
             WaitOutcome::Deadline(ms) => {
-                task.deadline_ms = Some(self.logical_now_ms().wrapping_add(ms));
+                task.deadline_ms = Some(self.clock.logical_now_ms().wrapping_add(ms));
                 Ok(StepOutcome::Yield)
             }
         }
     }
 
     pub(crate) fn op_fps(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
-        let mut fps = self.fps();
-        let mut skip = self.fps_skip();
+        let mut fps = self.clock.fps();
+        let mut skip = self.clock.fps_skip();
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;
@@ -87,7 +87,7 @@ impl Vm {
                 }
             }
         }
-        self.set_fps(fps, skip);
+        self.clock.set_fps(fps, skip);
         Ok(StepOutcome::Continue)
     }
 

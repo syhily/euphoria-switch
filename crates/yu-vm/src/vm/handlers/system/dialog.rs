@@ -28,7 +28,7 @@ impl Vm {
                 continue;
             };
             let value = v.as_int().unwrap_or(0) as u8;
-            if let Some(slot) = self.command_enable.get_mut(opcode) {
+            if let Some(slot) = self.settings.command_enable.get_mut(opcode) {
                 *slot = value;
             }
         }
@@ -79,7 +79,7 @@ impl Vm {
                 }
                 "LET" | "LETSTR" => {
                     let lv = self.eval_lvalue_window(st, w)?;
-                    if lv.var.id < self.sys_count {
+                    if lv.var.id < self.env.sys_count {
                         return Err(diag::unimplemented(
                             code::rt::SYSVAR_WRITE,
                             Boundary::Script,
@@ -203,10 +203,10 @@ impl Vm {
             crate::dialog::DialogButtons::Ok
         };
 
-        let id = self.next_dialog_id;
-        self.next_dialog_id = self.next_dialog_id.wrapping_add(1).max(1);
-        let task = self.cur_task.clone();
-        self.dialogs.push(crate::dialog::DialogRequest {
+        let id = self.dialogs.next_dialog_id;
+        self.dialogs.next_dialog_id = self.dialogs.next_dialog_id.wrapping_add(1).max(1);
+        let task = self.cursor.cur_task.clone();
+        self.dialogs.dialogs.push(crate::dialog::DialogRequest {
             id,
             task,
             caption,

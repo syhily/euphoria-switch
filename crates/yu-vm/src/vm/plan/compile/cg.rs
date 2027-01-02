@@ -56,7 +56,7 @@ impl Vm {
                             if let Some(bytes) = self.decode_str_literal(&instrs) {
                                 CallArgExpr::StrLit(builder.add_str(&bytes)?)
                             } else if let Some(var) = yu_model::expr::single_value_var(&instrs) {
-                                if var.space == VarSpace::Dollar && var.id >= self.sys_count {
+                                if var.space == VarSpace::Dollar && var.id >= self.env.sys_count {
                                     CallArgExpr::StrVar(var)
                                 } else {
                                     builder.rollback(mark);
@@ -167,7 +167,7 @@ impl Vm {
                         if let Some(bytes) = self.decode_str_literal(&instrs) {
                             CallArgExpr::StrLit(builder.add_str(&bytes)?)
                         } else if let Some(var) = yu_model::expr::single_value_var(&instrs) {
-                            if var.space == VarSpace::Dollar && var.id >= self.sys_count {
+                            if var.space == VarSpace::Dollar && var.id >= self.env.sys_count {
                                 CallArgExpr::StrVar(var)
                             } else {
                                 return None;

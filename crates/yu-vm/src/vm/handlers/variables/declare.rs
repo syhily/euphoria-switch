@@ -76,7 +76,7 @@ impl Vm {
         v: &Value,
     ) -> Result<(), VmError> {
         let var = self.canonical_var(target.var);
-        if var.id < self.sys_count {
+        if var.id < self.env.sys_count {
             return Err(diag::unimplemented(
                 code::rt::SYSVAR_WRITE,
                 Boundary::Script,
@@ -98,7 +98,7 @@ impl Vm {
         v: Value,
     ) -> Result<(), VmError> {
         let var = self.canonical_var(target.var);
-        if var.id < self.sys_count {
+        if var.id < self.env.sys_count {
             return Err(diag::unimplemented(
                 code::rt::SYSVAR_WRITE,
                 Boundary::Script,

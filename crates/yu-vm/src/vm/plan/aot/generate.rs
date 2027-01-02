@@ -139,7 +139,7 @@ impl Vm {
         selected.sort_by_key(|(_, id, pc, _)| (*id, *pc));
         let mut code = String::new();
         code.push_str("static RUNTIME: &[Option<Runtime>] = &[\n");
-        for kind in &self.handler_of {
+        for kind in &self.plans.handler_of {
             let kind = match kind {
                 HandlerKind::Unknown => {
                     code.push_str("None,\n");
@@ -154,7 +154,7 @@ impl Vm {
             );
         }
         code.push_str("];\n");
-        let label_sites = &self.screen_label_map;
+        let label_sites = &self.screens.screen_label_map;
         for (_, id, pc, body) in &selected {
             let label_pcs: std::collections::BTreeSet<usize> = label_sites
                 .keys()

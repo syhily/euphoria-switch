@@ -40,9 +40,9 @@ impl Chain {
             return Flow::Guard;
         }
         self.blocks += 1;
-        if !vm.pending_effects.is_empty() {
-            vm.cur_script = script;
-            vm.cur_pc = pc;
+        if !vm.outbox.pending_effects.is_empty() {
+            vm.cursor.cur_script = script;
+            vm.cursor.cur_pc = pc;
             Flow::Effect
         } else if finished {
             Flow::Next
@@ -78,7 +78,7 @@ pub type Entry<'a> = (usize, &'a str, Native, Option<(Link, &'a [usize])>);
 
 #[cfg(yu_aot)]
 pub(crate) fn load(vm: &Vm, id: u32) -> Option<(Vec<Op>, ScriptBuilder)> {
-    if !*vm.archive_compatible.get_or_init(|| archive::abi(vm) == ABI) {
+    if !*vm.plans.archive_compatible.get_or_init(|| archive::abi(vm) == ABI) {
         return None;
     }
     let script = vm.tables.script(id)?;
@@ -91,7 +91,7 @@ pub(crate) fn load(vm: &Vm, id: u32) -> Option<(Vec<Op>, ScriptBuilder)> {
     if builder.windows.len() != script.windows.len() {
         return None;
     }
-    if let Some(translations) = &vm.translation {
+    if let Some(translations) = &vm.script_text.translation {
         for (i, op) in ops.iter_mut().enumerate() {
             let pc = i as u32;
             if translations.has_literals(id, pc)

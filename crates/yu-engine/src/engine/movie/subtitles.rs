@@ -51,7 +51,7 @@ impl Engine {
 
     fn pick_subtitle_line(&self) -> Option<(Vec<u8>, usize, String)> {
         let store = self.subtitles.as_ref()?;
-        let movie = self.vm.as_ref().map(|vm| vm.movie_state());
+        let movie = self.vm.as_ref().map(|vm| vm.media.movie_state());
         if let Some(state) = movie
             && state.playing
             && let (Some(file), Some(clock)) = (state.file.as_deref(), self.last_movie_av_clock)

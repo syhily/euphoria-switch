@@ -110,10 +110,11 @@ impl Vm {
             return op;
         };
         op.opcode = group.opcode;
-        let Some(kind) = self.handler_of.get(usize::from(group.opcode)).copied() else {
+        let Some(kind) = self.plans.handler_of.get(usize::from(group.opcode)).copied() else {
             return op;
         };
         if self
+            .script_text
             .translation
             .as_ref()
             .is_some_and(|table| table.has_literals(script_id, pc))
@@ -210,6 +211,7 @@ impl Vm {
             .unwrap_or(Plan::Generic),
             HandlerKind::Gosub if !windows.is_empty() => {
                 let call_translated = self
+                    .script_text
                     .translation
                     .as_ref()
                     .is_some_and(|table| table.has_call(script_id, pc));

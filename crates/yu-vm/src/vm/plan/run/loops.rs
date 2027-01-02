@@ -21,21 +21,21 @@ impl Vm {
         match plan {
             #[cfg(yu_aot)]
             Plan::Native(index) => {
-                let (_, original) = self.compiled[script_id as usize]
+                let (_, original) = self.plans.compiled[script_id as usize]
                     .as_ref()
                     .expect("compiled script")
                     .native[index as usize];
                 self.run_op(st, script_id, pc, original)
             }
             Plan::NumberedLayers(index) => {
-                let table = self.compiled[script_id as usize].as_ref().expect("compiled loop");
+                let table = self.plans.compiled[script_id as usize].as_ref().expect("compiled loop");
                 let plan = &table.numbered[index as usize];
                 let Some(limit) = self.eval_expr_ref(st, script_id, plan.limit) else {
                     return Ok(None);
                 };
                 if let (Some(extra), Some(host), Some(slot)) = (
-                    &mut self.fused_commands,
-                    &mut self.graphics_host,
+                    &mut self.plans.fused_commands,
+                    &mut self.hosts.graphics_host,
                     self.store.slot(plan.names),
                 ) && let ([len], yu_model::value::SlotData::Str(values), Ok(count)) =
                     (slot.dims.as_slice(), &slot.storage, usize::try_from(limit))
@@ -49,7 +49,7 @@ impl Vm {
                         names: &values[1..=count],
                         suffix: &plan.suffix,
                         slot: plan.slot,
-                        frame: self.frame,
+                        frame: self.clock.frame,
                         script: script_id,
                         pc: pc + 1,
                     });
@@ -68,7 +68,7 @@ impl Vm {
                 count,
                 ..
             } => {
-                if let Some(extra) = &mut self.fused_commands {
+                if let Some(extra) = &mut self.plans.fused_commands {
                     let index = |id| {
                         self.store
                             .scalar_int(VarRef::new(VarSpace::At, id))
@@ -94,9 +94,9 @@ impl Vm {
                 enter_loop(st, pc, pc + 2, i64::from(count))
             }
             Plan::RowCopy(index) => {
-                let table = self.compiled[script_id as usize].as_ref().expect("compiled loop");
+                let table = self.plans.compiled[script_id as usize].as_ref().expect("compiled loop");
                 let row = &table.row_copies[index as usize];
-                if let Some(extra) = &mut self.fused_commands
+                if let Some(extra) = &mut self.plans.fused_commands
                     && st.loops.len() < NEST_LIMIT
                     && row.apply(&mut self.store)
                 {
@@ -108,14 +108,14 @@ impl Vm {
                 enter_loop(st, pc, row.end_pc, i64::from(row.count))
             }
             Plan::LoopFill(idx) => {
-                let plan = self.compiled[script_id as usize]
+                let plan = self.plans.compiled[script_id as usize]
                     .as_ref()
                     .expect("script compiled")
                     .loop_fills[idx as usize];
                 let Some(limit) = self.eval_expr_ref(st, script_id, plan.limit) else {
                     return Ok(None);
                 };
-                if self.fused_commands.is_none() {
+                if self.plans.fused_commands.is_none() {
                     return enter_loop(st, pc, pc + 2, limit);
                 }
                 if st.loops.len() >= NEST_LIMIT || limit < 0 {
@@ -143,7 +143,9 @@ impl Vm {
                     }
                     None => None,
                 };
-                let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
+                let table = self.plans.compiled[script_id as usize]
+                    .as_ref()
+                    .expect("script compiled");
                 let ok = match plan.value {
                     LoopFillValue::Int(v) => match row {
                         None => self.store.fill_1d_int(plan.var, start, count, v),
@@ -170,7 +172,7 @@ impl Vm {
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::Shift { var, pos, push } => {
-                if self.fused_commands.is_none() {
+                if self.plans.fused_commands.is_none() {
                     return Ok(None);
                 }
                 let Some(index) = self.store.scalar_int(VarRef::new(VarSpace::At, pos)) else {

@@ -74,7 +74,7 @@ impl Vm {
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::Gosub(call_idx) => {
-                let plan = self.compiled[script_id as usize]
+                let plan = self.plans.compiled[script_id as usize]
                     .as_ref()
                     .expect("script compiled")
                     .calls[call_idx as usize];
@@ -86,7 +86,7 @@ impl Vm {
                     let start = plan.args_start as usize;
                     let end = start + usize::from(plan.args_len);
                     for i in start..end {
-                        let arg = self.compiled[script_id as usize]
+                        let arg = self.plans.compiled[script_id as usize]
                             .as_ref()
                             .expect("script compiled")
                             .call_args[i];
@@ -103,7 +103,9 @@ impl Vm {
                 }
                 frame.if_depth = st.if_stack.len();
                 frame.loop_depth = st.loops.len();
-                frame.vertical_text = self.enters_vertical_output(plan.target.script_id, plan.target.pc);
+                frame.vertical_text = self
+                    .script_text
+                    .enters_vertical_output(plan.target.script_id, plan.target.pc);
                 st.frames.push(frame);
                 let base_a = st.base_a;
                 self.fast_jump(st, plan.target.script_id, plan.target.pc, base_a)?;
@@ -125,13 +127,13 @@ impl Vm {
                     self.fast_jump(st, return_script, return_pc, base_a)?;
                     return Ok(Some(StepOutcome::Continue));
                 }
-                let mut rets = std::mem::take(&mut self.call_ret_scratch);
+                let mut rets = std::mem::take(&mut self.scratch.call_ret_scratch);
                 rets.clear();
                 let start = rets_start as usize;
                 let end = start + usize::from(rets_len);
                 let mut ok = true;
                 for i in start..end {
-                    let arg = self.compiled[script_id as usize]
+                    let arg = self.plans.compiled[script_id as usize]
                         .as_ref()
                         .expect("script compiled")
                         .call_args[i];
@@ -147,7 +149,7 @@ impl Vm {
                             st.recycle_str_buf(buf);
                         }
                     }
-                    self.call_ret_scratch = rets;
+                    self.scratch.call_ret_scratch = rets;
                     return Ok(None);
                 }
                 let frame = st.frames.pop().expect("frame count > 1");
@@ -164,7 +166,7 @@ impl Vm {
                 } else {
                     rets.clear();
                 }
-                self.call_ret_scratch = rets;
+                self.scratch.call_ret_scratch = rets;
                 st.recycle_frame(frame);
                 self.fast_jump(st, return_script, return_pc, base_a)?;
                 Ok(Some(StepOutcome::Continue))

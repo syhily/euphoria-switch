@@ -45,7 +45,7 @@ impl Vm {
         }
         let constant = w.label_const;
         let site = (st.script_id, cmd.pc);
-        if constant && let Some(hit) = self.label_cache.get(&site) {
+        if constant && let Some(hit) = self.plans.label_cache.get(&site) {
             return Ok(Some(*hit));
         }
         let value = self.eval_window(st, w)?;
@@ -79,7 +79,7 @@ impl Vm {
         })?;
         let target = label;
         if constant {
-            self.label_cache.insert(site, target);
+            self.plans.label_cache.insert(site, target);
         }
         Ok(Some(target))
     }

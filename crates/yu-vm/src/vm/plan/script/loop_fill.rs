@@ -16,7 +16,7 @@ impl Vm {
     pub(crate) fn is_lc_instr(&self, ins: &RawInstr) -> bool {
         ins.op == 0x48
             && var_of_instr(ins).is_some_and(|v| {
-                v.id < self.sys_count && self.tables.boot.sysvars.get(v.id).is_some_and(|d| d.name == "_LC")
+                v.id < self.env.sys_count && self.tables.boot.sysvars.get(v.id).is_some_and(|d| d.name == "_LC")
             })
     }
 
@@ -78,12 +78,12 @@ impl Vm {
         let body_pc = pc + 1;
         let let_group = script.group(body_pc as usize)?;
         let end_group = script.group(end_pc as usize)?;
-        if self.handler_of.get(usize::from(let_group.opcode)).copied() != Some(HandlerKind::Let)
-            || self.handler_of.get(usize::from(end_group.opcode)).copied() != Some(HandlerKind::Loopend)
+        if self.plans.handler_of.get(usize::from(let_group.opcode)).copied() != Some(HandlerKind::Let)
+            || self.plans.handler_of.get(usize::from(end_group.opcode)).copied() != Some(HandlerKind::Loopend)
         {
             return None;
         }
-        if let Some(table) = self.translation.as_ref()
+        if let Some(table) = self.script_text.translation.as_ref()
             && (table.has_literals(script_id, body_pc) || table.has_literals(script_id, end_pc))
         {
             return None;

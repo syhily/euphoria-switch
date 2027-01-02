@@ -15,23 +15,24 @@ impl Engine {
                 self.movie_audio_buf = buf;
                 return;
             };
-            if !vm.movie_mode() {
+            if !vm.media.movie_mode() {
                 None
             } else {
                 let (playing, volume, file, backend) = {
-                    let state = vm.movie_state();
+                    let state = vm.media.movie_state();
                     (
                         state.playing,
                         state.volume,
                         state.file.clone(),
-                        vm.movie_host_mut().map_or("none", |host| host.backend_label()),
+                        vm.hosts.movie_host_mut().map_or("none", |host| host.backend_label()),
                     )
                 };
 
                 let info = vm
+                    .hosts
                     .movie_host_mut()
                     .and_then(|host| host.take_audio_limited(&mut buf, audio_free));
-                let written = vm.movie_host_mut().and_then(|host| host.audio_written_pts());
+                let written = vm.hosts.movie_host_mut().and_then(|host| host.audio_written_pts());
                 Some(Probe {
                     playing,
                     volume,

@@ -78,7 +78,7 @@ pub(super) fn scan_counted_prefix(vm: &mut Vm, st: &mut ExecState, array: u16, o
     let skipped = scan_prefix(vm, st, array, op, constant);
     if skipped > 0 {
         assert!(vm.store.write_skipped_counter(at(id), skipped));
-        *vm.fused_commands.as_mut().expect("uncapped execution") += skipped;
+        *vm.plans.fused_commands.as_mut().expect("uncapped execution") += skipped;
     }
 }
 
@@ -96,7 +96,7 @@ pub(super) fn scan_prefix(vm: &mut Vm, st: &mut ExecState, array: u16, op: u8, c
     };
     let skipped = scan_false_iterations(st, values, op, constant);
     if skipped != 0 {
-        *vm.fused_commands.as_mut().expect("uncapped execution") += skipped * 3;
+        *vm.plans.fused_commands.as_mut().expect("uncapped execution") += skipped * 3;
     }
     skipped
 }

@@ -24,7 +24,7 @@ impl Vm {
             if matches!(
                 var.space,
                 yu_model::value::VarSpace::At | yu_model::value::VarSpace::Dollar
-            ) && var.id >= self.sys_count
+            ) && var.id >= self.env.sys_count
                 && let Some(indices) = self.lvalue_indices_fast(plan)
             {
                 if let Some(value) = &cmd.windows[1].const_value {
@@ -46,7 +46,7 @@ impl Vm {
                     if matches!(
                         src.space,
                         yu_model::value::VarSpace::At | yu_model::value::VarSpace::Dollar
-                    ) && src.id >= self.sys_count
+                    ) && src.id >= self.env.sys_count
                     {
                         if src.space == yu_model::value::VarSpace::At {
                             if let Some(n) = self.store.scalar_int(src) {
@@ -90,13 +90,13 @@ impl Vm {
             .into());
         }
 
-        if lval.var.id < self.sys_count
+        if lval.var.id < self.env.sys_count
             && let Some(outcome) = self.assign_system_var(st, &lval, cmd)?
         {
             return Ok(outcome);
         }
 
-        if lval.var.id < self.sys_count {
+        if lval.var.id < self.env.sys_count {
             let name = self
                 .sysvars()
                 .get(lval.var.id)
@@ -131,13 +131,13 @@ impl Vm {
             let value = match *expr {
                 yu_model::expr::IndexExpr::Const(v) => v,
                 yu_model::expr::IndexExpr::Var(var) => {
-                    if var.space != yu_model::value::VarSpace::At || var.id < self.sys_count {
+                    if var.space != yu_model::value::VarSpace::At || var.id < self.env.sys_count {
                         return None;
                     }
                     self.store.scalar_int(var)?
                 }
                 yu_model::expr::IndexExpr::VarOpConst { var, op, value } => {
-                    if var.space != yu_model::value::VarSpace::At || var.id < self.sys_count {
+                    if var.space != yu_model::value::VarSpace::At || var.id < self.env.sys_count {
                         return None;
                     }
                     let lhs = self.store.scalar_int(var)?;

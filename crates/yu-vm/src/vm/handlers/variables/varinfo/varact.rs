@@ -79,7 +79,7 @@ impl Vm {
         let set_var = set.var;
 
         if let Some(t) = &letv
-            && t.var.id < self.sys_count
+            && t.var.id < self.env.sys_count
         {
             return Err(diag::unimplemented(
                 code::rt::SYSVAR_WRITE,
@@ -257,7 +257,7 @@ impl Vm {
         let owned_fallback: Vec<u8>;
         let bytes: &[u8] = {
             let canon = self.canonical_var(set_var);
-            if canon.id >= self.sys_count {
+            if canon.id >= self.env.sys_count {
                 match self.store.read_str(canon, set_indices)? {
                     Some(bytes) => bytes,
                     None => {

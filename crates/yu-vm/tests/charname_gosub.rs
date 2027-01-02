@@ -167,7 +167,7 @@ fn run_vm(translation: Option<TranslationTable>) -> Vec<(u16, Value)> {
     for _ in 0..3 {
         vm.tick(&timeline);
     }
-    let diags = vm.take_diags();
+    let diags = vm.outbox.take_diags();
     assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
 
     [2500u16, 2510, 2511, 2512, 2520]

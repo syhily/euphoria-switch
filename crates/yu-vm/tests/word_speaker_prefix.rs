@@ -144,7 +144,7 @@ fn run_words(
     for _ in 0..5 {
         vm.tick(&timeline);
     }
-    (vm.text_bytes().to_vec(), vm.text_flags())
+    (vm.script_text.text_bytes().to_vec(), vm.script_text.text_flags())
 }
 
 #[test]

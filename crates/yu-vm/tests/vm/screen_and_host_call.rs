@@ -114,7 +114,12 @@ fn screen_state_applies_active_and_return_transitions_and_expires() {
 #[test]
 fn call_task_at_label_stops_before_vm_frame_cap_without_nesting_error() {
     let mut vm = build_vm();
-    assert!(vm.task_positions().iter().any(|(name, _, _)| name == "SYSTEM"));
+    assert!(
+        vm.exec_frames
+            .task_positions()
+            .iter()
+            .any(|(name, _, _)| name == "SYSTEM")
+    );
 
     // Fill SYSTEM GOSUB frames by jumping to recursive GOSUB label (pc 1).
     let mut calls_before_refusal = 0;
@@ -133,5 +138,10 @@ fn call_task_at_label_stops_before_vm_frame_cap_without_nesting_error() {
         "expected safety margin below 64 cap, got {calls_before_refusal}"
     );
     assert!(vm.screen_state().current().is_none());
-    assert!(vm.take_diags().iter().all(|d| !format!("{d:?}").contains("rt.nesting")));
+    assert!(
+        vm.outbox
+            .take_diags()
+            .iter()
+            .all(|d| !format!("{d:?}").contains("rt.nesting"))
+    );
 }

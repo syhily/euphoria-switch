@@ -31,14 +31,14 @@ impl Vm {
     pub(super) fn native_chain(&mut self, st: &mut ExecState, task: &mut crate::task::TaskNode) -> NativeChainRun {
         use crate::task::StepOutcome;
 
-        debug_assert!(self.fused_commands.is_some());
+        debug_assert!(self.plans.fused_commands.is_some());
         let mut chain = Chain { ..Chain::default() };
         let mut inline_commands = 0usize;
         let mut early = None;
         loop {
             let (script, pc) = (st.script_id, st.pc);
             self.note_screen_site(script, pc);
-            let Some(Some(table)) = self.compiled.get(script as usize) else {
+            let Some(Some(table)) = self.plans.compiled.get(script as usize) else {
                 break;
             };
             let Some(op) = table.ops.get(pc as usize) else {
@@ -48,6 +48,7 @@ impl Vm {
                 let entry = *op;
                 if matches!(entry.plan, Plan::Generic) {
                     let handler = self
+                        .plans
                         .handler_of
                         .get(usize::from(entry.opcode))
                         .copied()
@@ -82,7 +83,7 @@ impl Vm {
                     self.restore_cmd(script, pc, cmd);
                     inline_commands += 1;
                     match result {
-                        Ok(StepOutcome::Continue) if self.pending_effects.is_empty() => continue,
+                        Ok(StepOutcome::Continue) if self.outbox.pending_effects.is_empty() => continue,
                         Ok(StepOutcome::Continue) => break,
                         Ok(other) => {
                             early = Some(Ok(other));
@@ -141,7 +142,7 @@ impl Vm {
                 }
                 st.pc = pc.wrapping_add(1);
                 match self.run_op(st, script, pc, entry) {
-                    Ok(Some(StepOutcome::Continue)) if self.pending_effects.is_empty() => {
+                    Ok(Some(StepOutcome::Continue)) if self.outbox.pending_effects.is_empty() => {
                         inline_commands += 1;
                         continue;
                     }
@@ -171,7 +172,7 @@ impl Vm {
     }
 
     pub(crate) fn bound_runtime(&self, id: u32, opcode: u8) -> Option<Runtime> {
-        if self.fused_commands.is_none() || !self.compiled.get(id as usize)?.as_ref()?.from_archive {
+        if self.plans.fused_commands.is_none() || !self.plans.compiled.get(id as usize)?.as_ref()?.from_archive {
             return None;
         }
         RUNTIME.get(opcode as usize).copied().flatten()

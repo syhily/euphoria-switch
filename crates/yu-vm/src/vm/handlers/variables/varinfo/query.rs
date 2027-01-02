@@ -85,7 +85,7 @@ impl Vm {
 
         if let (Value::Int(n), Some(t)) = (&result_val, &target) {
             let tvar = self.canonical_var(t.var);
-            if tvar.id >= self.sys_count
+            if tvar.id >= self.env.sys_count
                 && self.var_type(tvar) == Some(ElemType::Int)
                 && self.store.write_int_op(tvar, &t.indices, 0, *n)
             {

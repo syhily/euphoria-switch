@@ -14,7 +14,7 @@ impl Vm {
         let vals = self.named_command_values(st, cmd)?;
         let get = |name: &str| -> Option<&Value> { vals.iter().rev().find(|(_, n, _)| *n == name).map(|(_, _, v)| v) };
         let flag = |name: &str| get(name).and_then(|v| v.as_int()).map(|v| v != 0);
-        self.input.apply_input(flag("KEY"), flag("PAD"), flag("MOUSE"));
+        self.inputs.input.apply_input(flag("KEY"), flag("PAD"), flag("MOUSE"));
         self.emit_domain_from_values("INPUT", Domain::System, vals);
         Ok(StepOutcome::Continue)
     }
@@ -27,7 +27,7 @@ impl Vm {
             Some(Value::Str(bytes)) => Some(bytes.as_slice()),
             _ => None,
         };
-        self.input.apply_mouse(MouseSettingsPatch {
+        self.inputs.input.apply_mouse(MouseSettingsPatch {
             mode: int("MODE"),
             time_ms: int("TIME"),
             move_reactive: int("MOVE"),

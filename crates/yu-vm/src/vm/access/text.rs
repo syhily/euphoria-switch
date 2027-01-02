@@ -1,75 +1,26 @@
-use std::collections::BTreeMap;
-
 use crate::vm::Vm;
 
 impl Vm {
-    pub fn texts(&self) -> &BTreeMap<String, Vec<u8>> {
-        &self.texts
-    }
-
-    pub fn current_text(&self) -> Vec<u8> {
-        self.text.bytes.clone()
-    }
-
-    pub fn text_flags(&self) -> Vec<u8> {
-        self.text.flags.clone()
-    }
-
-    pub fn text_bytes(&self) -> &[u8] {
-        &self.text.bytes
-    }
-
-    pub fn text_output_mode(&self) -> u8 {
-        self.text.output_mode
-    }
-
-    pub fn text_state(&self) -> yu_model::text::TextSnapshot {
-        yu_model::text::TextSnapshot::from(&self.text)
-    }
-
-    pub fn text_frame(&self, since: usize) -> yu_model::text::TextFrame {
-        self.text.text_frame(since)
-    }
-
-    pub fn text_page_clear_seq(&self) -> u64 {
-        self.text.page_clear_seq
-    }
-
     pub(crate) fn text_advance_buttons(&self) -> (bool, bool) {
         (
-            self.input.text_click_requested(&self.text.click_buttons),
-            self.input.text_skip_requested(&self.text.skip_buttons),
+            self.inputs
+                .input
+                .text_click_requested(&self.script_text.text.click_buttons),
+            self.inputs
+                .input
+                .text_skip_requested(&self.script_text.text.skip_buttons),
         )
     }
 
-    pub fn text_layer_id(&self) -> &[u8] {
-        &self.text.layer_id
-    }
-
-    pub fn set_text_layer_probe(&mut self, probe: Option<crate::vm::state::TextLayerProbe>) {
-        self.text_layer_probe = probe;
-    }
-
-    #[must_use]
-    pub fn translation_counts(&self) -> Option<(usize, usize, usize)> {
-        self.translation
-            .as_ref()
-            .map(|table| (table.word_count(), table.scenario_count(), table.call_count()))
-    }
-
-    pub fn set_text_window(&mut self, size: Option<(i64, i64)>) {
-        self.text.set_window(size);
-    }
-
     pub(crate) fn append_text_for_script(&mut self, bytes: &[u8]) {
-        self.text.append_text(bytes);
+        self.script_text.text.append_text(bytes);
     }
 
     pub(crate) fn set_text(&mut self, bytes: Vec<u8>) {
-        self.text.bytes = bytes;
+        self.script_text.text.bytes = bytes;
     }
 
     pub(crate) fn set_text_flags(&mut self, bytes: Vec<u8>) {
-        self.text.flags = bytes;
+        self.script_text.text.flags = bytes;
     }
 }

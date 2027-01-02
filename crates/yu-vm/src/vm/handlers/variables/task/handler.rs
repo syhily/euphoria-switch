@@ -154,27 +154,27 @@ impl Vm {
                     }
                     *st = fresh;
                 } else {
-                    if let Some(old) = self.exec.get(&seed.id) {
+                    if let Some(old) = self.exec_frames.exec.get(&seed.id) {
                         fresh.text_line = old.text_line;
                         fresh.next_voice = old.next_voice;
                     }
                     if let (Some(sp), Some(sid)) = (decoded_pos.take(), decoded_sid) {
                         Self::apply_scriptpos(&mut fresh, sp, sid);
                     }
-                    self.exec.insert(seed.id.clone(), Box::new(fresh));
+                    self.exec_frames.exec.insert(seed.id.clone(), Box::new(fresh));
                 }
-                self.push_effect(Effect::SpawnTask(seed));
+                self.outbox.push_effect(Effect::SpawnTask(seed));
             }
             None => {
                 if let (Some(sp), Some(sid)) = (decoded_pos.take(), decoded_sid) {
                     if target_id == task.id {
                         Self::apply_scriptpos(st, sp, sid);
-                    } else if let Some(target_st) = self.exec.get_mut(&target_id) {
+                    } else if let Some(target_st) = self.exec_frames.exec.get_mut(&target_id) {
                         Self::apply_scriptpos(target_st, sp, sid);
-                    } else if self.task_view().iter().any(|n| n.id == target_id && !n.finished) {
+                    } else if self.cursor.task_view().iter().any(|n| n.id == target_id && !n.finished) {
                         let mut fresh = ExecState::new(sid, sp.pc);
                         Self::apply_scriptpos(&mut fresh, sp, sid);
-                        self.exec.insert(target_id.clone(), Box::new(fresh));
+                        self.exec_frames.exec.insert(target_id.clone(), Box::new(fresh));
                     } else {
                         return Err(diag::fatal(
                             code::rt::TASK,
@@ -186,15 +186,15 @@ impl Vm {
                 }
 
                 if enabled_param {
-                    self.push_effect(Effect::SetEnabled(target_id.clone(), enabled));
+                    self.outbox.push_effect(Effect::SetEnabled(target_id.clone(), enabled));
                 }
                 if active_param {
-                    self.push_effect(Effect::SetActive(target_id, active));
+                    self.outbox.push_effect(Effect::SetActive(target_id, active));
                 }
             }
         }
         if request_restart {
-            self.push_effect(Effect::RequestExtraFrame);
+            self.outbox.push_effect(Effect::RequestExtraFrame);
         }
         Ok(StepOutcome::Continue)
     }

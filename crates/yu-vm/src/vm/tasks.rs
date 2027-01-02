@@ -9,29 +9,15 @@ use crate::vm::LabelTarget;
 use crate::vm::Vm;
 
 impl Vm {
-    #[must_use]
-    pub fn task_positions(&self) -> Vec<(String, u32, u32)> {
-        let mut out: Vec<(String, u32, u32)> = self
-            .exec
-            .iter()
-            .map(|(name, state)| (name.clone(), state.script_id, state.pc))
-            .collect();
-        if let Some((name, state)) = &self.exec_slot {
-            out.push((name.clone(), state.script_id, state.pc));
-        }
-        out.sort();
-        out
-    }
-
     pub fn answer_dialog(&mut self, id: u64, button: u8, text: Option<&[u8]>) -> Result<(), yu_diag::Diag> {
-        let Some(pos) = self.dialogs.iter().position(|d| d.id == id) else {
+        let Some(pos) = self.dialogs.dialogs.iter().position(|d| d.id == id) else {
             return Err(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
                 format!("DIALOG#{id} does not exist or is already answered"),
             ));
         };
-        let request = &self.dialogs[pos];
+        let request = &self.dialogs.dialogs[pos];
         if !request.accepts_button(button) {
             return Err(diag::recoverable(
                 code::rt::CMD_SLOT,
@@ -50,7 +36,7 @@ impl Vm {
                 format!("DIALOG#{id} is a text input box; answer must include text (use Some(b\"\") for empty string)"),
             ));
         }
-        let request = self.dialogs.remove(pos);
+        let request = self.dialogs.dialogs.remove(pos);
 
         if let Some(target) = &request.let_target {
             let var = self.canonical_var(target.var);

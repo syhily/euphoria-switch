@@ -140,6 +140,7 @@ impl Vm {
         };
         let subkey = &key[prefix_len..];
         let value = self
+            .hosts
             .registry_host
             .as_mut()
             .and_then(|h| h.read_value(hive, subkey, name.as_deref()));
@@ -187,7 +188,7 @@ impl Vm {
             let found = i64::from(self.find_label_target(&name).is_some());
             let var = self.canonical_var(t.var);
             if t.indices.is_empty()
-                && var.id >= self.sys_count
+                && var.id >= self.env.sys_count
                 && var.space == yu_model::value::VarSpace::At
                 && self.store.write_scalar_int_op(var, 0, found)
             {
@@ -222,14 +223,14 @@ impl Vm {
                     if let Ok(v) = self.eval_window(st, w)
                         && let Some(n) = v.as_int()
                     {
-                        self.background_exec = n != 0;
+                        self.settings.background_exec = n != 0;
                     }
                 }
                 "SCREENSAVER" => {
                     if let Ok(v) = self.eval_window(st, w)
                         && let Some(n) = v.as_int()
                     {
-                        self.screensaver_allowed = n != 0;
+                        self.settings.screensaver_allowed = n != 0;
                     }
                 }
                 _ => {}
@@ -242,10 +243,10 @@ impl Vm {
             return;
         }
         let (width, height) = (sx as u32, sy as u32);
-        if self.screen() == (width, height) {
+        if self.screens.screen() == (width, height) {
             return;
         }
-        self.set_screen(width, height);
+        self.screens.set_screen(width, height);
         self.report(diag::verbose(
             code::rt::SYSTEM_TRACE,
             Boundary::Script,

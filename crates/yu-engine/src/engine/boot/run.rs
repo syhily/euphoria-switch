@@ -119,7 +119,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     let state = Rc::new(RefCell::new(gfx_state));
     {
         let gfx = Rc::clone(&state);
-        vm.set_text_layer_probe(Some(Box::new(move |id: &[u8]| {
+        vm.script_text.set_text_layer_probe(Some(Box::new(move |id: &[u8]| {
             gfx.try_borrow().ok().and_then(|g| g.text_layer_surface(id))
         })));
     }
@@ -158,7 +158,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         gfx_mount_started.elapsed().as_secs_f64() * 1000.0
     );
     vm.set_graphics_host(Box::new(gfx_host));
-    vm.set_movie_host(crate::movie::build_movie_host());
+    vm.hosts.set_movie_host(crate::movie::build_movie_host());
     let (save_host, sound_state) = init_sound_and_save(opts, project, &save_root, &mut vm)?;
     log::info!(
         target : "yu-cli::engine", "startup: boot rest (gfx hosts/sound/save)={:.1}ms total_boot={:.1}ms",
@@ -190,7 +190,8 @@ pub(crate) fn init_sound_and_save(
     };
     let sound_state = Arc::new(Mutex::new(SoundState::new(Box::new(loader))));
     let yscm = vm.tables().boot.yscm.clone();
-    vm.set_sound_host(Box::new(SoundHost::new(Arc::clone(&sound_state), yscm)));
+    vm.hosts
+        .set_sound_host(Box::new(SoundHost::new(Arc::clone(&sound_state), yscm)));
     let sound_state = Some(sound_state);
     let save_host = {
         let save_state = Arc::new(Mutex::new(SaveState::new(save_root, true)));
@@ -200,7 +201,7 @@ pub(crate) fn init_sound_and_save(
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .refresh_slots();
-        vm.set_save_host(Box::new(host.clone()));
+        vm.hosts.set_save_host(Box::new(host.clone()));
         Some(host)
     };
     Ok((save_host, sound_state))

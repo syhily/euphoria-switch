@@ -7,7 +7,7 @@ use crate::vm::handlers::IMAGE_HEADER_PROBE;
 
 impl Vm {
     pub(crate) fn resolve_movie_meta(&mut self, key: &[u8]) -> Option<yu_model::event::MovieInfo> {
-        if let Some(hit) = self.movie_meta_cache.get(key) {
+        if let Some(hit) = self.media.movie_meta_cache.get(key) {
             return *hit;
         }
         let mut candidates: Vec<Vec<u8>> = vec![key.to_vec()];
@@ -40,12 +40,12 @@ impl Vm {
                 }
             }
         }
-        self.movie_meta_cache.insert(key.to_vec(), found);
+        self.media.movie_meta_cache.insert(key.to_vec(), found);
         found
     }
 
     pub(crate) fn resolve_asset_size(&mut self, key: &[u8]) -> Option<(u32, u32)> {
-        if let Some(hit) = self.asset_size_cache.get(key) {
+        if let Some(hit) = self.media.asset_size_cache.get(key) {
             return *hit;
         }
         let mut found = None;
@@ -89,7 +89,7 @@ impl Vm {
                 break 'probe;
             }
         }
-        self.asset_size_cache.insert(key.to_vec(), found);
+        self.media.asset_size_cache.insert(key.to_vec(), found);
         found
     }
 }

@@ -8,7 +8,7 @@ use crate::vm::Vm;
 
 impl Vm {
     pub(crate) fn read_var(&self, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Value, Diag> {
-        if var.id < self.sys_count {
+        if var.id < self.env.sys_count {
             return crate::sysvar::read(self, st, var, indices);
         }
         self.store.read(var, indices)
@@ -24,7 +24,7 @@ impl Vm {
             yu_model::value::ElemType::Int
         } else if self.store.shape(VarRef::new(VarSpace::Dollar, var.id)).is_some() {
             yu_model::value::ElemType::Str
-        } else if var.id < self.sys_count {
+        } else if var.id < self.env.sys_count {
             match self.sysvars().get(var.id).map(|d| d.value_type) {
                 Some(3) => yu_model::value::ElemType::Str,
                 Some(2) => yu_model::value::ElemType::Float,
@@ -45,7 +45,7 @@ impl Vm {
         var: VarRef,
         out: &mut smallvec::SmallVec<[usize; 8]>,
     ) -> Option<yu_model::value::ElemType> {
-        if var.id < self.sys_count {
+        if var.id < self.env.sys_count {
             let d = self.sysvars().get(var.id)?;
             let ty = match d.value_type {
                 2 => yu_model::value::ElemType::Float,
@@ -68,7 +68,7 @@ impl Vm {
     }
 
     pub(crate) fn var_type(&self, var: VarRef) -> Option<yu_model::value::ElemType> {
-        if var.id < self.sys_count {
+        if var.id < self.env.sys_count {
             let d = self.sysvars().get(var.id)?;
             return Some(match d.value_type {
                 2 => yu_model::value::ElemType::Float,

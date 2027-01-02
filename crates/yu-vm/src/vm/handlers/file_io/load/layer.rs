@@ -33,13 +33,13 @@ impl Vm {
             return Ok(StepOutcome::Continue);
         }
 
-        let loaded = match self.save_host.as_mut() {
+        let loaded = match self.hosts.save_host.as_mut() {
             Some(host) => host.load_image(&Self::ensure_sd_ext(file.unwrap_or_default()), dno as u32),
             None => return Ok(StepOutcome::Continue),
         };
         match loaded {
             Ok(image) => {
-                let applied = match self.graphics_host.as_mut() {
+                let applied = match self.hosts.graphics_host.as_mut() {
                     Some(host) => host.restore_layer(id, &image),
                     None => Ok(false),
                 };

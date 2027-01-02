@@ -27,6 +27,7 @@ impl Vm {
         cmd: &Cmd,
     ) -> Result<StepOutcome, VmError> {
         let kind = self
+            .plans
             .handler_of
             .get(cmd.opcode as usize)
             .copied()
@@ -106,8 +107,8 @@ impl Vm {
 
             HandlerKind::Noop => Ok(StepOutcome::Continue),
             HandlerKind::ScriptError => {
-                if !self.script_error_reported() {
-                    self.mark_script_error_reported();
+                if !self.reports.script_error_reported() {
+                    self.reports.mark_script_error_reported();
                     self.report(diag::recoverable(
                         code::rt::SCRIPT_ERROR,
                         Boundary::Script,
@@ -134,11 +135,11 @@ impl Vm {
                     }
                 }
 
-                if domain == Domain::Sound && cmd.name == "SOUNDINFO" && self.sound_host.is_some() {
+                if domain == Domain::Sound && cmd.name == "SOUNDINFO" && self.hosts.sound_host.is_some() {
                     return self.op_soundinfo(st, cmd);
                 }
 
-                if domain == Domain::Save && self.save_host.is_some() {
+                if domain == Domain::Save && self.hosts.save_host.is_some() {
                     match cmd.name.as_str() {
                         "SAVE" => return self.op_save(st, cmd),
                         "LOAD" => return self.op_load(st, cmd),
@@ -158,9 +159,9 @@ impl Vm {
                     && (matches!(domain, Domain::Graphics | Domain::Window | Domain::Menu)
                         || (domain == Domain::System
                             && matches!(cmd.name.as_str(), "SYSTEM" | "MOUSE" | "INPUT" | "TRAY")))
-                    && self.graphics_host.is_some()
+                    && self.hosts.graphics_host.is_some()
                 {
-                    let mut scratch = std::mem::take(&mut self.domain_args_scratch);
+                    let mut scratch = std::mem::take(&mut self.scratch.domain_args_scratch);
                     self.eval_arg_windows_into(st, cmd, &mut scratch);
                     if domain == Domain::Graphics && cmd.name == "CG" {
                         self.note_cg_asset_size(cmd, &scratch);
@@ -168,7 +169,7 @@ impl Vm {
                     self.sync_vertical_text(st);
                     self.emit_domain_slice(domain, &cmd.name, &scratch);
                     scratch.clear();
-                    self.domain_args_scratch = scratch;
+                    self.scratch.domain_args_scratch = scratch;
                     return Ok(StepOutcome::Continue);
                 }
 
@@ -179,16 +180,17 @@ impl Vm {
                 self.sync_vertical_text(st);
                 self.emit_domain_borrowed(domain, &cmd.name, args);
 
-                let handled = (self.graphics_host.is_some() && matches!(domain, Domain::Graphics | Domain::Window))
-                    || (self.graphics_host.is_some() && domain == Domain::Menu)
-                    || (self.graphics_host.is_some()
+                let handled = (self.hosts.graphics_host.is_some()
+                    && matches!(domain, Domain::Graphics | Domain::Window))
+                    || (self.hosts.graphics_host.is_some() && domain == Domain::Menu)
+                    || (self.hosts.graphics_host.is_some()
                         && domain == Domain::System
                         && matches!(cmd.name.as_str(), "SYSTEM" | "MOUSE" | "INPUT" | "TRAY"))
-                    || (self.graphics_host.is_some() && domain == Domain::Movie && cmd.name == "YMVEND")
-                    || (self.sound_host.is_some()
+                    || (self.hosts.graphics_host.is_some() && domain == Domain::Movie && cmd.name == "YMVEND")
+                    || (self.hosts.sound_host.is_some()
                         && domain == Domain::Sound
                         && matches!(cmd.name.as_str(), "SOUND" | "SOUNDEND"))
-                    || (self.save_host.is_some() && matches!(cmd.name.as_str(), "FILEACT" | "FILEINFO"));
+                    || (self.hosts.save_host.is_some() && matches!(cmd.name.as_str(), "FILEACT" | "FILEINFO"));
                 if !handled {
                     if domain == Domain::System {
                         self.report_aligned_stub(

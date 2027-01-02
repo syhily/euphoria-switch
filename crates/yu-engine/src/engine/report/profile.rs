@@ -1,10 +1,8 @@
-use yu_vm::Vm;
-
 use crate::engine::Engine;
 
 impl Engine {
     pub fn translation_counts(&self) -> Option<(usize, usize, usize)> {
-        self.vm.as_ref().and_then(Vm::translation_counts)
+        self.vm.as_ref().and_then(|vm| vm.script_text.translation_counts())
     }
 
     pub fn script_name(&self, script: u32) -> String {
@@ -18,7 +16,7 @@ impl Engine {
             return false;
         };
         let script_file = script_file.to_ascii_lowercase();
-        vm.task_positions().iter().any(|(_, script, _)| {
+        vm.exec_frames.task_positions().iter().any(|(_, script, _)| {
             vm.script_name(*script)
                 .replace('\\', "/")
                 .to_ascii_lowercase()
@@ -37,6 +35,6 @@ impl Engine {
     }
 
     pub fn task_positions(&self) -> Vec<(String, u32, u32)> {
-        self.vm.as_ref().map_or_default(|vm| vm.task_positions())
+        self.vm.as_ref().map_or_default(|vm| vm.exec_frames.task_positions())
     }
 }

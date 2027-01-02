@@ -21,7 +21,7 @@ impl Vm {
     pub(crate) fn eval_expr_ref(&self, st: &ExecState, script_id: u32, expr: ExprRef) -> Option<i64> {
         match expr {
             ExprRef::Direct(i) => {
-                let expr = self.compiled.get(script_id as usize)?.as_ref()?.direct[i as usize];
+                let expr = self.plans.compiled.get(script_id as usize)?.as_ref()?.direct[i as usize];
                 expr.eval(&self.store, st)
             }
             ExprRef::Const(v) => Some(i64::from(v)),
@@ -42,7 +42,7 @@ impl Vm {
         len: u16,
         stack: &mut [i64; EVAL_STACK_CAP],
     ) -> Option<usize> {
-        let table = self.compiled.get(script_id as usize)?.as_ref()?;
+        let table = self.plans.compiled.get(script_id as usize)?.as_ref()?;
         let start = start as usize;
         let ops = &table.exprs[start..start + usize::from(len)];
         let mut sp = 0usize;
@@ -82,19 +82,19 @@ impl Vm {
                     sp += 1;
                 }
                 ExprOp::LoadMouseX => {
-                    stack[sp] = self.input.cursor().0;
+                    stack[sp] = self.inputs.input.cursor().0;
                     sp += 1;
                 }
                 ExprOp::LoadMouseY => {
-                    stack[sp] = self.input.cursor().1;
+                    stack[sp] = self.inputs.input.cursor().1;
                     sp += 1;
                 }
                 ExprOp::LoadKeyCode(code) => {
-                    stack[sp] = self.input.counter_code(i64::from(code));
+                    stack[sp] = self.inputs.input.counter_code(i64::from(code));
                     sp += 1;
                 }
                 ExprOp::LoadCountCode(code) => {
-                    stack[sp] = self.input.count_code(code);
+                    stack[sp] = self.inputs.input.count_code(code);
                     sp += 1;
                 }
                 ExprOp::LoadPint => {
@@ -146,7 +146,7 @@ impl Vm {
                 }
                 ExprOp::LoadInp => {
                     let idx = stack[sp - 1];
-                    stack[sp - 1] = self.input.inp(idx).ok()?;
+                    stack[sp - 1] = self.inputs.input.inp(idx).ok()?;
                 }
                 ExprOp::LoadSys(id) => {
                     let v = crate::sysvar::read(self, st, VarRef::new(VarSpace::At, id), &[])

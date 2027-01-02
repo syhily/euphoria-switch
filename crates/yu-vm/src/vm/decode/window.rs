@@ -1,5 +1,3 @@
-use std::rc::Rc;
-
 use yu_diag::Diag;
 use yu_model::expr::Evaluator;
 use yu_model::expr::LValue;
@@ -7,39 +5,11 @@ use yu_model::expr::VarAccess;
 use yu_model::value::Value;
 
 use crate::vm::CmdWindow;
-use crate::vm::DECODE_CACHE_CAP;
 use crate::vm::ExecState;
 use crate::vm::Vm;
-use crate::vm::decode::DecodedWindow;
-use crate::vm::decode::window_hash;
 use crate::vm::vars::VmAccess;
 
 impl Vm {
-    pub(crate) fn decoded_window(&mut self, payload: &[u8]) -> Result<Rc<[yu_model::expr::RawInstr]>, Diag> {
-        let key = window_hash(payload);
-        if let Some(bucket) = self.decode_cache.get(&key)
-            && let Some(hit) = bucket.iter().find(|entry| entry.payload.as_ref() == payload)
-        {
-            return Ok(Rc::clone(&hit.instrs));
-        }
-        let decoded: Rc<[yu_model::expr::RawInstr]> = yu_model::expr::decode(payload)?.into();
-        if self.decode_cache_entries >= DECODE_CACHE_CAP {
-            let target_buckets = (DECODE_CACHE_CAP / 4).max(1);
-            let mut seen_buckets = 0usize;
-            self.decode_cache.retain(|_, _| {
-                seen_buckets += 1;
-                seen_buckets <= target_buckets
-            });
-            self.decode_cache_entries = self.decode_cache.values().map(Vec::len).sum();
-        }
-        self.decode_cache.entry(key).or_default().push(DecodedWindow {
-            payload: Box::from(payload),
-            instrs: Rc::clone(&decoded),
-        });
-        self.decode_cache_entries += 1;
-        Ok(decoded)
-    }
-
     pub(crate) fn eval_window(&mut self, st: &ExecState, w: &CmdWindow) -> Result<Value, Diag> {
         if let Some(value) = &w.const_value {
             return Ok(value.clone());
@@ -57,7 +27,7 @@ impl Vm {
         let instrs = match &w.instrs {
             Some(instrs) => instrs.as_ref(),
             None => {
-                decoded = self.decoded_window(&w.payload)?;
+                decoded = self.decode_cache.decoded_window(&w.payload)?;
                 decoded.as_ref()
             }
         };
@@ -65,10 +35,10 @@ impl Vm {
             let mut access = VmAccess { vm: self, st };
             return access.read(var, &[]);
         }
-        let mut stack = std::mem::take(&mut self.eval_scratch);
+        let mut stack = std::mem::take(&mut self.scratch.eval_scratch);
         let mut access = VmAccess { vm: self, st };
         let r = Evaluator::new(&mut access).eval_value_instrs(instrs, &mut stack);
-        self.eval_scratch = stack;
+        self.scratch.eval_scratch = stack;
         r
     }
 
@@ -92,7 +62,7 @@ impl Vm {
         let instrs = match &w.instrs {
             Some(instrs) => instrs.as_ref(),
             None => {
-                decoded = self.decoded_window(&w.payload)?;
+                decoded = self.decode_cache.decoded_window(&w.payload)?;
                 decoded.as_ref()
             }
         };
@@ -100,13 +70,13 @@ impl Vm {
             let mut access = VmAccess { vm: self, st };
             return access.read(var, &[])?.to_int_param();
         }
-        let mut stack = std::mem::take(&mut self.eval_scratch);
+        let mut stack = std::mem::take(&mut self.scratch.eval_scratch);
         let mut access = VmAccess { vm: self, st };
         let r = Evaluator::new(&mut access)
             .with_int_flavor()
             .eval_value_instrs(instrs, &mut stack)
             .and_then(|v| v.to_int_param());
-        self.eval_scratch = stack;
+        self.scratch.eval_scratch = stack;
         r
     }
 
@@ -130,7 +100,7 @@ impl Vm {
         let instrs = match &w.instrs {
             Some(instrs) => instrs.as_ref(),
             None => {
-                decoded = self.decoded_window(&w.payload)?;
+                decoded = self.decode_cache.decoded_window(&w.payload)?;
                 decoded.as_ref()
             }
         };
@@ -140,15 +110,16 @@ impl Vm {
                 indices: smallvec::SmallVec::new(),
             });
         }
-        let mut stack = std::mem::take(&mut self.eval_scratch);
+        let mut stack = std::mem::take(&mut self.scratch.eval_scratch);
         let mut access = VmAccess { vm: self, st };
         let r = Evaluator::new(&mut access).eval_lvalue_instrs_with(instrs, &mut stack);
-        self.eval_scratch = stack;
+        self.scratch.eval_scratch = stack;
         r
     }
 
     pub(crate) fn param_plan(&self, opcode: u8, slot: u8) -> (usize, yu_model::expr::ParamTy) {
-        self.param_plans
+        self.plans
+            .param_plans
             .get(usize::from(opcode))
             .and_then(|plan| plan.get(usize::from(slot)))
             .copied()

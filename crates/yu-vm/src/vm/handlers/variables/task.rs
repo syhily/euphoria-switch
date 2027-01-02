@@ -40,7 +40,7 @@ impl Vm {
         if target == task.id {
             return Ok(StepOutcome::Finish);
         }
-        self.push_effect(Effect::FinishTask(target));
+        self.outbox.push_effect(Effect::FinishTask(target));
         Ok(StepOutcome::Continue)
     }
     pub(crate) fn decode_scriptpos(&self, blob: &[u8]) -> Result<scriptpos::ScriptPos, VmError> {
@@ -91,7 +91,7 @@ impl Vm {
         query: &str,
         value: &Value,
     ) -> Result<(), VmError> {
-        if target.var.id < self.sys_count {
+        if target.var.id < self.env.sys_count {
             return self.write_target(st, target, value);
         }
         let Some((ty, _)) = self.var_shape(target.var) else {
@@ -105,7 +105,7 @@ impl Vm {
             self.write_target(st, target, value)?;
         } else {
             let key = format!("{query}:{ty:?}");
-            if self.taskinfo_type_reported.insert(key) {
+            if self.reports.taskinfo_type_reported.insert(key) {
                 self.report(diag::recoverable(
                     code::rt::VAR_TYPE,
                     Boundary::Script,

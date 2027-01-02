@@ -1,117 +1,69 @@
-use std::collections::BTreeMap;
-use std::rc::Rc;
-
-use rustc_hash::FxHashMap;
-use yu_diag::Diag;
-use yu_format::text::TunnelTable;
-use yu_format::translation::TranslationTable;
-use yu_model::input::InputBinding;
-use yu_model::input::InputState;
-use yu_model::value::Value;
 use yu_model::value::VariableStore;
 
-use crate::task::Effect;
 use crate::task::Scheduler;
-use crate::task::TaskView;
-use crate::vm::ExecState;
-use crate::vm::HostClock;
-use crate::vm::HostLocalTime;
-use crate::vm::HostPaths;
-use crate::vm::LabelTarget;
-use crate::vm::MoviePlayerState;
 use crate::vm::TableSet;
-use crate::vm::decode::DecodedWindow;
-use crate::vm::plan::CompiledScript;
+use crate::vm::clock::Clock;
+use crate::vm::cursor::Cursor;
+use crate::vm::decode_cache::DecodeCache;
+use crate::vm::dialogs::Dialogs;
+use crate::vm::env::Env;
+use crate::vm::exec_frames::ExecFrames;
+use crate::vm::hosts::Hosts;
+use crate::vm::inputs::Inputs;
+use crate::vm::media::Media;
+use crate::vm::outbox::Outbox;
+use crate::vm::plans::Plans;
+use crate::vm::reports::Reports;
+use crate::vm::scratch::Scratch;
+use crate::vm::screens::Screens;
+use crate::vm::script_text::ScriptText;
+use crate::vm::settings::Settings;
 
 pub(crate) type TextLayerProbe = Box<dyn FnMut(&[u8]) -> Option<(i64, i64)>>;
 pub struct Vm {
     pub(super) src: Box<dyn yu_vfs::DataSource>,
+
     pub(super) aux: Option<Box<dyn yu_vfs::DataSource>>,
+
     pub(super) tables: TableSet,
-    pub(crate) label_cache: rustc_hash::FxHashMap<(u32, u32), LabelTarget>,
+
     pub(super) scheduler: Scheduler,
+
     pub(super) store: VariableStore,
-    pub(super) exec: rustc_hash::FxHashMap<String, Box<ExecState>>,
-    pub(super) exec_slot: Option<(String, Box<ExecState>)>,
-    pub(super) exec_slot_seq: u64,
-    pub(super) input: InputState,
-    pub(super) binding: InputBinding,
-    pub(super) graphics_host: Option<Box<dyn yu_model::event::GraphicsHost>>,
-    pub(super) sound_host: Option<Box<dyn yu_model::event::SoundHost>>,
-    pub(super) save_host: Option<Box<dyn yu_model::event::SaveHost>>,
-    pub(super) registry_host: Option<Box<dyn yu_model::event::RegistryHost>>,
-    pub(super) diags: Vec<Diag>,
-    pub(super) pending_effects: Vec<Effect>,
-    pub(super) script_errors: Vec<String>,
-    pub(super) frame: u64,
-    pub(super) now_ms: u32,
-    pub(super) live_clock: Option<HostClock>,
-    pub(super) start_ms: u32,
-    pub(super) local_time: Option<HostLocalTime>,
-    pub(super) frame_ms: u32,
-    pub(super) fps: u32,
-    pub(super) skip: bool,
-    pub(super) fps_skip: bool,
-    pub(super) sys_count: u16,
-    pub(super) text_total: i64,
-    pub(super) screen: (u32, u32),
-    pub(super) argv: Vec<Vec<u8>>,
-    pub(super) paths: HostPaths,
-    pub(super) save_root: Option<std::path::PathBuf>,
-    pub(super) system_root: Option<std::path::PathBuf>,
+
     pub(super) math3d_position_scale: f64,
-    pub(super) window_init_pos: i64,
-    pub(super) save_path_type: i64,
-    pub(super) disk_free_bytes: Option<u64>,
+
     pub(super) rng: crate::rng::Mt19937,
-    pub(super) handler_of: Vec<crate::vm::handlers::HandlerKind>,
-    pub(super) sysvar_kinds: Vec<crate::sysvar::SysvarKind>,
-    pub(super) param_plans: Vec<Vec<(usize, yu_model::expr::ParamTy)>>,
-    pub(super) param_names: Vec<Rc<[String]>>,
-    pub(super) compiled: Vec<Option<CompiledScript>>,
-    pub(super) eval_scratch: Vec<yu_model::expr::Slot>,
-    pub(super) str_scratch: Vec<u8>,
-    pub(super) call_ret_scratch: Vec<(u8, Value)>,
-    pub(super) domain_args_scratch: Vec<yu_model::event::ArgValue>,
-    pub(super) domain_args_small: smallvec::SmallVec<[yu_model::event::ArgValue; 12]>,
-    pub(super) cgact_id_scratch: [Vec<u8>; 4],
-    pub(super) decode_cache: rustc_hash::FxHashMap<u64, Vec<DecodedWindow>>,
-    pub(super) decode_cache_entries: usize,
-    pub(super) texts: BTreeMap<String, Vec<u8>>,
-    pub(super) text: yu_model::text::TextState,
-    pub(super) text_layer_probe: Option<TextLayerProbe>,
-    pub(super) tunnel: Option<TunnelTable>,
-    pub(crate) translation: Option<TranslationTable>,
-    pub(super) menu_code: i64,
-    pub(crate) screen_state: crate::screen_state::ScreenState,
-    pub(crate) screen_label_map: std::collections::BTreeMap<(u32, u32), crate::screen_state::ScreenTransition>,
-    pub(crate) last_screen_site: Option<(u32, u32)>,
-    pub(crate) vertical_output_site: Option<(u32, u32)>,
-    pub(crate) vertical_text_active: Option<bool>,
-    pub(super) background_exec: bool,
-    pub(super) screensaver_allowed: bool,
-    pub(super) window_exec_max: i64,
-    pub(super) window_exec_min: i64,
-    pub(super) window_exec_close: i64,
-    pub(super) window_exec_caption: i64,
-    pub(super) fused_commands: Option<usize>,
-    #[cfg(yu_aot)]
-    pub(super) archive_compatible: std::cell::OnceCell<bool>,
-    pub(super) script_error_reported: bool,
-    pub(super) dialogs: Vec<crate::dialog::DialogRequest>,
-    pub(super) next_dialog_id: u64,
-    pub(super) clipboard: Vec<u8>,
-    pub(super) command_enable: Vec<u8>,
-    pub(super) unimplemented_reported: std::collections::BTreeSet<String>,
-    pub(super) aligned_stub_reported: std::collections::BTreeSet<String>,
-    pub(super) taskinfo_type_reported: std::collections::BTreeSet<String>,
-    pub(super) cur_script: u32,
-    pub(super) cur_pc: u32,
-    pub(crate) cur_task: String,
-    pub(super) cur_task_seq: u64,
-    pub(super) task_view: Vec<TaskView>,
-    pub(super) asset_size_cache: FxHashMap<Vec<u8>, Option<(u32, u32)>>,
-    pub(super) movie_meta_cache: FxHashMap<Vec<u8>, Option<yu_model::event::MovieInfo>>,
-    pub(super) movie: MoviePlayerState,
-    pub(super) movie_host: Option<Box<dyn yu_model::event::MovieHost>>,
+
+    pub hosts: Hosts,
+
+    pub clock: Clock,
+
+    pub scratch: Scratch,
+
+    pub plans: Plans,
+
+    pub script_text: ScriptText,
+
+    pub screens: Screens,
+
+    pub env: Env,
+
+    pub settings: Settings,
+
+    pub media: Media,
+
+    pub dialogs: Dialogs,
+
+    pub reports: Reports,
+
+    pub outbox: Outbox,
+
+    pub cursor: Cursor,
+
+    pub exec_frames: ExecFrames,
+
+    pub inputs: Inputs,
+
+    pub decode_cache: DecodeCache,
 }

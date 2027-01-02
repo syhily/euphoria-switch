@@ -43,7 +43,7 @@ impl Engine {
 
         let state = self.state.clone();
 
-        let playing = self.vm.as_ref().is_some_and(|vm| vm.movie_state().playing);
+        let playing = self.vm.as_ref().is_some_and(|vm| vm.media.movie_state().playing);
         let av_clock = self.movie_audible_clock_ms(now_ms, playing);
         self.last_movie_av_clock = av_clock;
         let Some(vm) = self.vm.as_mut() else {
@@ -52,7 +52,7 @@ impl Engine {
             }
             return;
         };
-        if !vm.movie_mode() {
+        if !vm.media.movie_mode() {
             if let Some(state) = &state {
                 state.borrow_mut().set_movie_overlay(None);
             }
@@ -61,7 +61,7 @@ impl Engine {
         let want_pixels = state.is_some();
         let mut media = None;
         let mut pixels = None;
-        if let Some(host) = vm.movie_host_mut() {
+        if let Some(host) = vm.hosts.movie_host_mut() {
             media = host.media_size();
             host.set_av_clock(av_clock);
 
@@ -81,7 +81,7 @@ impl Engine {
         if let Some((width, height, rgba)) = pixels {
             spare_frame = self.renderer.textures_mut().insert_rgba(MOVIE_KEY, width, height, rgba);
         }
-        let geometry = vm.movie_state().geometry;
+        let geometry = vm.media.movie_state().geometry;
         let (win_w, win_h) = (self.viewport.width as f64, self.viewport.height as f64);
         let (movie_w, movie_h) = media.map_or((win_w, win_h), |(w, h)| (w as f64, h as f64));
 
@@ -100,7 +100,7 @@ impl Engine {
             rect,
         }));
         if let Some(spare) = spare_frame
-            && let Some(host) = vm.movie_host_mut()
+            && let Some(host) = vm.hosts.movie_host_mut()
         {
             host.recycle_frame_buffer(spare);
         }

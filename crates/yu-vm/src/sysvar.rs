@@ -45,19 +45,19 @@ fn undoc(name: &str) -> yu_diag::Diag {
 
 fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, yu_diag::Diag> {
     if indices.is_empty()
-        && let Some(code) = vm.binding().key_code_of_id(id)
+        && let Some(code) = vm.inputs.binding().key_code_of_id(id)
     {
-        return Ok(Value::Int(vm.input().counter_code(i64::from(code))));
+        return Ok(Value::Int(vm.inputs.input().counter_code(i64::from(code))));
     }
 
     match name {
-        "_MOUSE_X" => return Ok(Value::Int(vm.input().cursor().0)),
-        "_MOUSE_Y" => return Ok(Value::Int(vm.input().cursor().1)),
+        "_MOUSE_X" => return Ok(Value::Int(vm.inputs.input().cursor().0)),
+        "_MOUSE_Y" => return Ok(Value::Int(vm.inputs.input().cursor().1)),
 
-        "_MOUSE_X0" => return Ok(Value::Int(vm.input().cursor().0)),
-        "_MOUSE_Y0" => return Ok(Value::Int(vm.input().cursor().1)),
+        "_MOUSE_X0" => return Ok(Value::Int(vm.inputs.input().cursor().0)),
+        "_MOUSE_Y0" => return Ok(Value::Int(vm.inputs.input().cursor().1)),
         "_MOUSE_X1" | "_MOUSE_X2" | "_MOUSE_X3" | "_MOUSE_Y1" | "_MOUSE_Y2" | "_MOUSE_Y3" => return Ok(Value::Int(0)),
-        "_KEY_ANY" => return Ok(Value::Int(vm.input().any_counter())),
+        "_KEY_ANY" => return Ok(Value::Int(vm.inputs.input().any_counter())),
         _ => {}
     }
     let button = name.trim_start_matches('_');
@@ -70,7 +70,7 @@ fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, y
                 format!("{name}: index shape mismatch (gamepad needs [n] or [n,m])"),
             )
         })?;
-        return Ok(Value::Int(vm.input().pad_counter(code, is_num)));
+        return Ok(Value::Int(vm.inputs.input().pad_counter(code, is_num)));
     }
     if !indices.is_empty() {
         return Err(diag::fatal(
@@ -79,12 +79,12 @@ fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, y
             format!("{name} is a scalar but got {} indices", indices.len()),
         ));
     }
-    vm.binding().key_id(button).ok_or_else(|| {
+    vm.inputs.binding().key_id(button).ok_or_else(|| {
         diag::fatal(
             code::rt::SYSVAR_UNIMPLEMENTED,
             Boundary::Script,
             format!("{name}: the project's ycd does not declare this button (input binding missing)"),
         )
     })?;
-    Ok(Value::Int(vm.input().counter(button)))
+    Ok(Value::Int(vm.inputs.input().counter(button)))
 }

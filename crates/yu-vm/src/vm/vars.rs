@@ -35,7 +35,7 @@ impl VarAccess for VmAccess<'_> {
             ));
         }
 
-        let value = if var.id < self.vm.sys_count {
+        let value = if var.id < self.vm.env.sys_count {
             crate::sysvar::read(self.vm, self.st, var, indices)?
         } else {
             self.vm.store.read(var, indices)?
@@ -64,7 +64,7 @@ impl VarAccess for VmAccess<'_> {
                 ),
             ));
         }
-        if var.id < self.vm.sys_count {
+        if var.id < self.vm.env.sys_count {
             return Ok(crate::sysvar::read(self.vm, self.st, var, &[])?.as_int());
         }
         Ok(self.vm.store.scalar_int(var))

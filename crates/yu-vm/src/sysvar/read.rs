@@ -107,17 +107,21 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                     ));
                 }
             };
-            match vm.local_time() {
+            match vm.clock.local_time() {
                 Some(base) => {
                     let elapsed = if row == 0 {
-                        vm.now_ms().wrapping_sub(vm.start_ms()) as i64
+                        vm.clock.now_ms().wrapping_sub(vm.clock.start_ms()) as i64
                     } else {
                         0
                     };
                     time_field_local(base, elapsed, col)
                 }
                 None => {
-                    let base = if row == 0 { vm.now_ms() } else { vm.start_ms() };
+                    let base = if row == 0 {
+                        vm.clock.now_ms()
+                    } else {
+                        vm.clock.start_ms()
+                    };
                     time_field(base, col)
                 }
             }
@@ -126,7 +130,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
         SysvarKind::OsTime => {
             let idx = indices.first().copied().unwrap_or(0);
             match idx {
-                1 => Ok(Value::Int(vm.now_ms().wrapping_sub(vm.start_ms()) as i64)),
+                1 => Ok(Value::Int(vm.clock.now_ms().wrapping_sub(vm.clock.start_ms()) as i64)),
                 0 => Err(diag::unimplemented(
                     code::rt::SYSVAR_UNIMPLEMENTED,
                     Boundary::Script,
@@ -146,8 +150,8 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
 
         SysvarKind::SystemVersion => Ok(Value::Int(vm.engine_version() as i64 * 1000)),
 
-        SysvarKind::ScreenSizeX => Ok(Value::Int(vm.screen().0 as i64)),
-        SysvarKind::ScreenSizeY => Ok(Value::Int(vm.screen().1 as i64)),
+        SysvarKind::ScreenSizeX => Ok(Value::Int(vm.screens.screen().0 as i64)),
+        SysvarKind::ScreenSizeY => Ok(Value::Int(vm.screens.screen().1 as i64)),
 
         SysvarKind::MediaReadonly => Ok(Value::Int(0)),
         SysvarKind::OsSound => Ok(Value::Int(1)),
@@ -156,17 +160,17 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
 
         SysvarKind::Dxmode => Ok(Value::Int(0)),
 
-        SysvarKind::Argc => Ok(Value::Int(vm.argv().len() as i64)),
+        SysvarKind::Argc => Ok(Value::Int(vm.env.argv().len() as i64)),
         SysvarKind::Argv => {
             let n = indices.first().copied().unwrap_or(0);
             if n < 0 {
                 return Ok(Value::Str(Vec::new()));
             }
-            Ok(Value::Str(vm.argv().get(n as usize).cloned().unwrap_or_default()))
+            Ok(Value::Str(vm.env.argv().get(n as usize).cloned().unwrap_or_default()))
         }
 
         SysvarKind::Path => {
-            let p = vm.host_paths();
+            let p = vm.env.host_paths();
             let v = match name {
                 "_SYSTEM_PATH" => &p.system_path,
                 "_SAVE_PATH" => &p.save_path,
@@ -192,19 +196,20 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
 
         SysvarKind::NumCount => {
             let count = vm
+                .inputs
                 .binding()
                 .count_code_of_id(var.id)
-                .map_or(0, |code| vm.input().count_code(code));
+                .map_or(0, |code| vm.inputs.input().count_code(code));
             Ok(Value::Int(count))
         }
 
         SysvarKind::Inp => {
             let idx = indices.first().copied().unwrap_or(0);
-            vm.input().inp(idx).map(Value::Int)
+            vm.inputs.input().inp(idx).map(Value::Int)
         }
 
-        SysvarKind::Keylast => Ok(Value::Int(vm.input().keylast())),
-        SysvarKind::Mouselast => Ok(Value::Int(vm.input().mouselast())),
+        SysvarKind::Keylast => Ok(Value::Int(vm.inputs.input().keylast())),
+        SysvarKind::Mouselast => Ok(Value::Int(vm.inputs.input().mouselast())),
 
         SysvarKind::Code => {
             let base = name.strip_prefix("_CODE_").unwrap_or("");
@@ -220,14 +225,14 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                 }
                 ("PAD_BUTTON", [n, m]) => Ok(Value::Int(yu_model::input::pad_button_code(*n, *m))),
                 (_, []) => {
-                    let default = vm.binding().code_of_id(var.id).ok_or_else(|| {
+                    let default = vm.inputs.binding().code_of_id(var.id).ok_or_else(|| {
                         diag::fatal(
                             code::rt::SYSVAR_UNIMPLEMENTED,
                             Boundary::Script,
                             format!("{name}: the project's ycd declares this code variable, but the engine button-code table has no such name"),
                         )
                     })?;
-                    Ok(Value::Int(vm.input().code_value(var.id, default)))
+                    Ok(Value::Int(vm.inputs.input().code_value(var.id, default)))
                 }
                 _ => Err(diag::fatal(
                     code::rt::SYSVAR_UNIMPLEMENTED,
@@ -237,19 +242,21 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             }
         }
 
-        SysvarKind::Text => Ok(Value::Str(vm.current_text())),
+        SysvarKind::Text => Ok(Value::Str(vm.script_text.current_text())),
 
-        SysvarKind::TextFlag => Ok(Value::Str(vm.text_flags())),
+        SysvarKind::TextFlag => Ok(Value::Str(vm.script_text.text_flags())),
 
-        SysvarKind::TextNum => Ok(Value::Int(vm.text_total())),
+        SysvarKind::TextNum => Ok(Value::Int(vm.script_text.text_total())),
 
-        SysvarKind::Menucode => Ok(Value::Int(vm.menu_code())),
+        SysvarKind::Menucode => Ok(Value::Int(vm.screens.menu_code())),
 
-        SysvarKind::WindowExec => Ok(Value::Int(vm.window_exec(name.rsplit('_').next().unwrap_or("")))),
+        SysvarKind::WindowExec => Ok(Value::Int(
+            vm.settings.window_exec(name.rsplit('_').next().unwrap_or("")),
+        )),
 
-        SysvarKind::WindowInitPos => Ok(Value::Int(vm.window_init_pos())),
+        SysvarKind::WindowInitPos => Ok(Value::Int(vm.env.window_init_pos())),
 
-        SysvarKind::SavePathType => Ok(Value::Int(vm.save_path_type())),
+        SysvarKind::SavePathType => Ok(Value::Int(vm.env.save_path_type())),
 
         SysvarKind::Ret => Ok(Value::Int(999)),
     }

@@ -31,7 +31,7 @@ impl Vm {
         buf: &mut Vec<u8>,
     ) -> bool {
         buf.clear();
-        let Some(table) = self.compiled.get(script_id as usize).and_then(Option::as_ref) else {
+        let Some(table) = self.plans.compiled.get(script_id as usize).and_then(Option::as_ref) else {
             return false;
         };
         let start = start as usize;
@@ -106,7 +106,7 @@ impl Vm {
 
     #[inline]
     pub(crate) fn eval_call_arg_value(&self, st: &mut ExecState, script_id: u32, arg: CallArg) -> Option<Value> {
-        let table = self.compiled.get(script_id as usize)?.as_ref()?;
+        let table = self.plans.compiled.get(script_id as usize)?.as_ref()?;
         Some(match arg.expr {
             CallArgExpr::Int(expr) => Value::Int(self.eval_expr_ref(st, script_id, expr)?),
             CallArgExpr::StrLit(span) => {

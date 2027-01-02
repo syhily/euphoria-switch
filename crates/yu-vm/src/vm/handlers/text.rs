@@ -22,11 +22,11 @@ impl Vm {
             let mut v = a.value.as_int().unwrap_or(0);
 
             if a.offset
-                && let Some(current) = self.text.font_param(name)
+                && let Some(current) = self.script_text.text.font_param(name)
             {
                 v = current.wrapping_add(v);
             }
-            self.text.apply_font_param(name, v);
+            self.script_text.text.apply_font_param(name, v);
         }
     }
 
@@ -49,14 +49,14 @@ impl Vm {
 
         if let Some(Value::Str(b)) = get("ID") {
             let id = b.clone();
-            match self.text_layer_probe.as_mut() {
+            match self.script_text.text_layer_probe.as_mut() {
                 Some(probe) => match probe(&id) {
                     Some((w, h)) => {
-                        if self.text.layer_id != id {
-                            self.text.reset_surface_epoch();
-                            self.text.layer_id = id;
+                        if self.script_text.text.layer_id != id {
+                            self.script_text.text.reset_surface_epoch();
+                            self.script_text.text.layer_id = id;
                         }
-                        self.text.set_window(Some((w, h)));
+                        self.script_text.text.set_window(Some((w, h)));
                     }
                     None => {
                         self.report(diag::recoverable(
@@ -72,34 +72,40 @@ impl Vm {
                         return Ok(StepOutcome::Yield);
                     }
                 },
-                None => self.text.layer_id = id,
+                None => self.script_text.text.layer_id = id,
             }
         }
 
         if let Some(v) = get("OUTPUTMODE") {
-            self.text.set_output_mode(v.as_int().unwrap_or(0));
+            self.script_text.text.set_output_mode(v.as_int().unwrap_or(0));
         }
 
         const CLICK_BUTTONS: [&str; 4] = ["CLICKBUTTON", "CLICKBUTTON2", "CLICKBUTTON3", "CLICKBUTTON4"];
         const SKIP_BUTTONS: [&str; 4] = ["SKIPBUTTON", "SKIPBUTTON2", "SKIPBUTTON3", "SKIPBUTTON4"];
         for (i, name) in CLICK_BUTTONS.iter().enumerate() {
             if let Some(v) = get(name) {
-                yu_model::text::TextState::set_button(&mut self.text.click_buttons[i], v.as_int().unwrap_or(0));
+                yu_model::text::TextState::set_button(
+                    &mut self.script_text.text.click_buttons[i],
+                    v.as_int().unwrap_or(0),
+                );
             }
         }
         for (i, name) in SKIP_BUTTONS.iter().enumerate() {
             if let Some(v) = get(name) {
-                yu_model::text::TextState::set_button(&mut self.text.skip_buttons[i], v.as_int().unwrap_or(0));
+                yu_model::text::TextState::set_button(
+                    &mut self.script_text.text.skip_buttons[i],
+                    v.as_int().unwrap_or(0),
+                );
             }
         }
 
         if let Some(v) = get("WAIT") {
-            self.text.wait_ms = v.as_int().unwrap_or(0);
+            self.script_text.text.wait_ms = v.as_int().unwrap_or(0);
         }
 
         if get("CLICK").and_then(|v| v.as_int()) == Some(1) {
-            self.text.push_flag_sized(tflag::CLICK);
-            if self.text.output_mode != 0 {
+            self.script_text.text.push_flag_sized(tflag::CLICK);
+            if self.script_text.text.output_mode != 0 {
                 return Ok(StepOutcome::Yield);
             }
         }
@@ -111,21 +117,21 @@ impl Vm {
             ("CLICKPAGE", tflag::CLICK_PAGE),
         ] {
             if get(name).and_then(|v| v.as_int()) == Some(1) {
-                self.text.push_flag_sized(flag);
+                self.script_text.text.push_flag_sized(flag);
             }
         }
 
         if get("CLEAR").and_then(|v| v.as_int()) == Some(1) {
-            self.text.clear();
+            self.script_text.text.clear();
         }
 
         for name in ["AUTORETURN", "AUTOPAGE", "AUTOCLICK"] {
             if let Some(v) = get(name) {
                 let n = v.as_int().unwrap_or(0);
                 match name {
-                    "AUTORETURN" => self.text.autoreturn = n,
-                    "AUTOPAGE" => self.text.autopage = n,
-                    _ => self.text.autoclick = n,
+                    "AUTORETURN" => self.script_text.text.autoreturn = n,
+                    "AUTOPAGE" => self.script_text.text.autopage = n,
+                    _ => self.script_text.text.autoclick = n,
                 }
             }
         }

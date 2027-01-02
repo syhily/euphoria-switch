@@ -57,13 +57,13 @@ impl Vm {
                 continue;
             }
             let v = match name {
-                "OUTPUTMODE" => i64::from(self.text.output_mode),
-                "CX" => self.text.cursor_x,
-                "CY" => self.text.cursor_y,
-                "CLICK" => i64::from(self.text.click),
-                "AUTORETURN" => self.text.autoreturn,
-                "AUTOPAGE" => self.text.autopage,
-                _ => self.text.autoclick,
+                "OUTPUTMODE" => i64::from(self.script_text.text.output_mode),
+                "CX" => self.script_text.text.cursor_x,
+                "CY" => self.script_text.text.cursor_y,
+                "CLICK" => i64::from(self.script_text.text.click),
+                "AUTORETURN" => self.script_text.text.autoreturn,
+                "AUTOPAGE" => self.script_text.text.autopage,
+                _ => self.script_text.text.autoclick,
             };
             self.write_target(st, &target, &Value::Int(v))?;
             return Ok(StepOutcome::Continue);
@@ -79,13 +79,13 @@ impl Vm {
 
             let bytes = into_str_bytes(self.eval_window(st, w)?)?;
 
-            if self.text.bytes.len() + bytes.len() >= 0x1ffe {
+            if self.script_text.text.bytes.len() + bytes.len() >= 0x1ffe {
                 self.report(diag::recoverable(
                     code::rt::TEXT_OUT_LIMIT,
                     Boundary::Script,
                     format!(
                         "after `_` write, _TEXT reached {} bytes >= 0x1FFE (official 0x18e70, returns -1 and yields)",
-                        self.text.bytes.len() + bytes.len()
+                        self.script_text.text.bytes.len() + bytes.len()
                     ),
                 ));
                 return Ok(StepOutcome::Yield);
@@ -103,9 +103,9 @@ impl Vm {
             }
             let folded = yu_model::text::TextState::fold_text_out_bytes(&bytes);
             self.append_text_for_script(&folded);
-            self.emit(VmEvent::Text {
-                frame: self.frame(),
-                id: self.text.layer_id.clone(),
+            self.hosts.emit(VmEvent::Text {
+                frame: self.clock.frame(),
+                id: self.script_text.text.layer_id.clone(),
                 bytes: folded,
             });
         }
@@ -117,30 +117,30 @@ impl Vm {
             return Err(diag::fatal(code::rt::CMD_WINDOWS, Boundary::Script, "WORD missing text window").into());
         };
 
-        let translated = self.translation.as_ref().and_then(|table| {
+        let translated = self.script_text.translation.as_ref().and_then(|table| {
             let raw = table.lookup_word(st.script_id, cmd.pc)?;
-            if self.text.bytes.is_empty() {
+            if self.script_text.text.bytes.is_empty() {
                 Some(apply_speaker_name_prefix(table.speaker_name_prefixes(), raw))
             } else {
                 Some(raw)
             }
         });
         let payload = translated.unwrap_or_else(|| w.payload.clone());
-        if self.text.bytes.len() + payload.len() > 0x1ffe {
+        if self.script_text.text.bytes.len() + payload.len() > 0x1ffe {
             self.report(diag::recoverable(
                 code::rt::TEXT_OUT_LIMIT,
                 Boundary::Script,
                 format!(
                     "after WORD write, _TEXT reached {} bytes > 0x1FFE (official 0x18e70, returns -1 and yields)",
-                    self.text.bytes.len() + payload.len()
+                    self.script_text.text.bytes.len() + payload.len()
                 ),
             ));
             return Ok(StepOutcome::Yield);
         }
         self.append_text_for_script(&payload);
-        self.emit(VmEvent::Text {
-            frame: self.frame(),
-            id: self.text.layer_id.clone(),
+        self.hosts.emit(VmEvent::Text {
+            frame: self.clock.frame(),
+            id: self.script_text.text.layer_id.clone(),
             bytes: payload,
         });
         Ok(StepOutcome::Continue)
@@ -159,20 +159,20 @@ impl Vm {
         st.text_line = i64::from(packed_line as i32);
         st.next_voice = i64::from(next_voice as i32);
 
-        if self.text.output_mode != 0 {
-            if self.text.autoclick != 0 {
-                self.text.push_flag_sized(tflag::CLICK);
+        if self.script_text.text.output_mode != 0 {
+            if self.script_text.text.autoclick != 0 {
+                self.script_text.text.push_flag_sized(tflag::CLICK);
             }
-            if self.text.autoreturn != 0 {
-                self.text.push_flag_sized(tflag::RETURN);
+            if self.script_text.text.autoreturn != 0 {
+                self.script_text.text.push_flag_sized(tflag::RETURN);
             }
-            if self.text.autopage != 0 {
-                self.text.push_flag(tflag::PAGE);
+            if self.script_text.text.autopage != 0 {
+                self.script_text.text.push_flag(tflag::PAGE);
             }
         } else {
-            self.text.clear_pending = true;
+            self.script_text.text.clear_pending = true;
         }
-        self.text.push_flag(tflag::END);
+        self.script_text.text.push_flag(tflag::END);
         Ok(StepOutcome::TextYield)
     }
 }

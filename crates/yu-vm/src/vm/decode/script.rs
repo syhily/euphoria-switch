@@ -12,18 +12,18 @@ use crate::vm::handlers;
 
 impl Vm {
     pub(crate) fn current_cmd(&self) -> Option<&Cmd> {
-        let table = self.compiled.get(self.cur_script as usize)?.as_ref()?;
-        table.cmds.get(self.cur_pc as usize)?.as_deref()
+        let table = self.plans.compiled.get(self.cursor.cur_script as usize)?.as_ref()?;
+        table.cmds.get(self.cursor.cur_pc as usize)?.as_deref()
     }
 
     pub(crate) fn locate(&self, d: Diag) -> Diag {
         if !matches!(d.where_, yu_diag::Loc::None) {
             return d;
         }
-        let file = self.script_name(self.cur_script);
-        let task = (!self.cur_task.is_empty()).then(|| self.cur_task.clone());
+        let file = self.script_name(self.cursor.cur_script);
+        let task = (!self.cursor.cur_task.is_empty()).then(|| self.cursor.cur_task.clone());
         let cmd = self.current_cmd().map(|cmd| cmd.name.clone());
-        d.at(yu_diag::Loc::script(file, task, self.cur_pc, cmd))
+        d.at(yu_diag::Loc::script(file, task, self.cursor.cur_pc, cmd))
     }
 
     pub(crate) fn ensure_script(&mut self, script_id: u32) -> Result<(), Diag> {
@@ -38,19 +38,20 @@ impl Vm {
     }
 
     pub(crate) fn ensure_compiled(&mut self, script_id: u32) {
-        if self.compiled.get(script_id as usize).is_some_and(Option::is_some) {
+        if self.plans.compiled.get(script_id as usize).is_some_and(Option::is_some) {
             return;
         }
         let compiled = self.compile_script(script_id);
         let index = script_id as usize;
-        if self.compiled.len() <= index {
-            self.compiled.resize_with(index + 1, || None);
+        if self.plans.compiled.len() <= index {
+            self.plans.compiled.resize_with(index + 1, || None);
         }
-        self.compiled[index] = Some(compiled);
+        self.plans.compiled[index] = Some(compiled);
     }
 
     pub(crate) fn fill_cmd(&mut self, script_id: u32, pc: u32, cmd: &mut Cmd) -> Result<(), Diag> {
         let literal_entries = self
+            .script_text
             .translation
             .as_ref()
             .map_or_default(|table| table.literals_for(script_id, pc));
@@ -70,11 +71,13 @@ impl Vm {
         };
 
         cmd.param_names = self
+            .plans
             .param_names
             .get(usize::from(group.opcode))
             .cloned()
             .unwrap_or_default();
         let plans = self
+            .plans
             .compiled
             .get(script_id as usize)
             .and_then(Option::as_ref)
@@ -181,6 +184,7 @@ impl Vm {
 
         cmd.varact_plan = (name == "VARACT").then(|| handlers::build_varact_plan(&cmd.param_names, &cmd.windows));
         cmd.call_translated = self
+            .script_text
             .translation
             .as_ref()
             .is_some_and(|table| table.has_call(script_id, pc));

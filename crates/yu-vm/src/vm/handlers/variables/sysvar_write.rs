@@ -17,7 +17,7 @@ impl Vm {
         lval: &yu_model::expr::LValue,
         cmd: &Cmd,
     ) -> Result<Option<StepOutcome>, VmError> {
-        let key_code = self.binding().key_code_of_id(lval.var.id);
+        let key_code = self.inputs.binding().key_code_of_id(lval.var.id);
         let name: String = self.sysvars().get(lval.var.id).map_or_default(|d| d.name.clone());
 
         if let Some(done) = self.assign_input_sysvar(st, lval, cmd, &name, key_code)? {
@@ -40,7 +40,7 @@ impl Vm {
         if let Some(code) = key_code {
             let rhs = self.eval_window(st, &cmd.windows[1])?;
             let v = rhs.as_int().unwrap_or(0);
-            self.input_state_mut().set_counter_code(i64::from(code), v);
+            self.inputs.input_state_mut().set_counter_code(i64::from(code), v);
             return Ok(Some(StepOutcome::Continue));
         }
 
@@ -48,7 +48,7 @@ impl Vm {
             let button_name = name.trim_start_matches('_');
             let rhs = self.eval_window(st, &cmd.windows[1])?;
             let v = rhs.to_int_lossy();
-            self.input_state_mut().set_counter(button_name, v);
+            self.inputs.input_state_mut().set_counter(button_name, v);
             return Ok(Some(StepOutcome::Continue));
         }
 
@@ -58,7 +58,7 @@ impl Vm {
 
             let code = lval.indices.first().copied().unwrap_or(0);
 
-            self.input_state_mut().set_counter_code(code, v);
+            self.inputs.input_state_mut().set_counter_code(code, v);
             return Ok(Some(StepOutcome::Continue));
         }
 
@@ -66,14 +66,14 @@ impl Vm {
             let rhs = self.eval_window(st, &cmd.windows[1])?;
             let v = rhs.as_int().unwrap_or(0);
 
-            self.input_state_mut().set_last(name == "_KEYLAST", v);
+            self.inputs.input_state_mut().set_last(name == "_KEYLAST", v);
             return Ok(Some(StepOutcome::Continue));
         }
 
         if name == "_MENUCODE" {
             let rhs = self.eval_window(st, &cmd.windows[1])?;
             let v = rhs.as_int().unwrap_or(0);
-            self.set_menu_code(v);
+            self.screens.set_menu_code(v);
             return Ok(Some(StepOutcome::Continue));
         }
         if name == "_WINDOW_EXEC_MAX"
@@ -84,7 +84,7 @@ impl Vm {
             let rhs = self.eval_window(st, &cmd.windows[1])?;
             let v = rhs.as_int().unwrap_or(0);
             let which = name.rsplit('_').next().unwrap_or("");
-            self.set_window_exec(which, v);
+            self.settings.set_window_exec(which, v);
             return Ok(Some(StepOutcome::Continue));
         }
         Ok(None)
@@ -115,7 +115,7 @@ impl Vm {
             let rhs = self.eval_window(st, &cmd.windows[1])?;
             let v = rhs.as_int().unwrap_or(0);
             let id = lval.var.id;
-            self.input_state_mut().set_code(id, v);
+            self.inputs.input_state_mut().set_code(id, v);
             return Ok(Some(StepOutcome::Continue));
         }
 
@@ -148,7 +148,7 @@ impl Vm {
             };
             let rhs = self.eval_window(st, &cmd.windows[1])?;
             let v = rhs.as_int().unwrap_or(0);
-            self.input_state_mut().set_pad_counter(code, v, is_num);
+            self.inputs.input_state_mut().set_pad_counter(code, v, is_num);
             return Ok(Some(StepOutcome::Continue));
         }
         Ok(None)

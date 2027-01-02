@@ -35,7 +35,7 @@ impl Vm {
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::LetStrLit { var, span } => {
-                let Some(table) = self.compiled.get(script_id as usize).and_then(Option::as_ref) else {
+                let Some(table) = self.plans.compiled.get(script_id as usize).and_then(Option::as_ref) else {
                     return Ok(None);
                 };
                 let bytes = table.str_bytes(span);
@@ -66,27 +66,27 @@ impl Vm {
                 if sp != d {
                     return Ok(None);
                 }
-                let mut scratch = std::mem::take(&mut self.str_scratch);
+                let mut scratch = std::mem::take(&mut self.scratch.str_scratch);
                 let ok = self.eval_str_parts_into(st, script_id, parts_start, parts_len, &mut scratch)
                     && self.store.write_array_str(var, &stack[..d], &scratch).is_ok();
-                self.str_scratch = scratch;
+                self.scratch.str_scratch = scratch;
                 if !ok {
                     return Ok(None);
                 }
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::LetStrParts { var, start, len } => {
-                let mut scratch = std::mem::take(&mut self.str_scratch);
+                let mut scratch = std::mem::take(&mut self.scratch.str_scratch);
                 let ok = self.eval_str_parts_into(st, script_id, start, len, &mut scratch)
                     && self.store.write_scalar_str(var, &scratch);
-                self.str_scratch = scratch;
+                self.scratch.str_scratch = scratch;
                 if !ok {
                     return Ok(None);
                 }
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::DeclareFloat { var, pool_idx } => {
-                let bits = self.compiled[script_id as usize]
+                let bits = self.plans.compiled[script_id as usize]
                     .as_ref()
                     .expect("script compiled")
                     .ints[pool_idx as usize] as u64;
@@ -94,7 +94,7 @@ impl Vm {
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::DeclareStrLit { var, span } => {
-                let Some(table) = self.compiled.get(script_id as usize).and_then(Option::as_ref) else {
+                let Some(table) = self.plans.compiled.get(script_id as usize).and_then(Option::as_ref) else {
                     return Ok(None);
                 };
                 let bytes = table.str_bytes(span);
@@ -108,12 +108,12 @@ impl Vm {
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::DeclareStrParts { var, start, len } => {
-                let mut scratch = std::mem::take(&mut self.str_scratch);
+                let mut scratch = std::mem::take(&mut self.scratch.str_scratch);
                 let ok = self.eval_str_parts_into(st, script_id, start, len, &mut scratch);
                 if ok {
                     self.store.reset_scalar_str(var, &scratch);
                 }
-                self.str_scratch = scratch;
+                self.scratch.str_scratch = scratch;
                 if !ok {
                     return Ok(None);
                 }

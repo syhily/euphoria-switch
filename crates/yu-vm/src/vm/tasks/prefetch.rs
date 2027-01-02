@@ -131,6 +131,7 @@ impl Vm {
                     }
                     if decl.name == "WORD"
                         && let Some(translated) = self
+                            .script_text
                             .translation
                             .as_ref()
                             .and_then(|table| table.lookup_word(script_id, pc as u32))

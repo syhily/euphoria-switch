@@ -90,9 +90,9 @@ fn counting_engine(skip: bool, tag: &str) -> (Engine, Arc<Counts>, PathBuf) {
     })
     .unwrap();
     engine.tick().unwrap();
-    engine.vm.as_mut().unwrap().set_fps(60, skip);
-    engine.vm.as_mut().unwrap().take_skip();
-    assert_eq!(engine.vm.as_ref().unwrap().fps_skip(), skip);
+    engine.vm.as_mut().unwrap().clock.set_fps(60, skip);
+    engine.vm.as_mut().unwrap().clock.take_skip();
+    assert_eq!(engine.vm.as_ref().unwrap().clock.fps_skip(), skip);
     assert_eq!(engine.script_fps_skip(), Some((60, skip)));
     (engine, counts, root)
 }
@@ -174,7 +174,7 @@ fn realtime_ticks_run_one_logic_step_each_and_feed_wall_time_to_the_script() {
         "unchanged frames still reuse the previous render"
     );
     assert_eq!(
-        engine.vm.as_ref().unwrap().now_ms(),
+        engine.vm.as_ref().unwrap().clock.now_ms(),
         1000,
         "the script sees the full 1000 ms of wall time, not a truncated step"
     );
@@ -207,7 +207,7 @@ fn realtime_stall_runs_one_logic_step_without_a_followup_burst() {
 
     engine.tick_realtime_at(t0 + Duration::from_secs(10)).unwrap();
     assert_eq!(engine.frame - frame0, 1, "a 10 s stall is one tick, never a burst");
-    assert_eq!(engine.vm.as_ref().unwrap().now_ms(), 10_000);
+    assert_eq!(engine.vm.as_ref().unwrap().clock.now_ms(), 10_000);
 
     let before_next = engine.frame;
     engine
@@ -227,7 +227,7 @@ fn fixed_tick_keeps_single_logic_step_with_persistent_fps_skip() {
     }
 
     assert_eq!(engine.frame - frame0, 5);
-    assert!(engine.vm.as_ref().unwrap().fps_skip());
+    assert!(engine.vm.as_ref().unwrap().clock.fps_skip());
     let _ = std::fs::remove_dir_all(root);
 }
 

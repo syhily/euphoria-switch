@@ -205,7 +205,7 @@ pub(super) fn move_rows(
         return None;
     }
     let assignments = 2 + count * (arrays.len() + 1);
-    *vm.fused_commands.as_mut().expect("uncapped execution") += rows * (assignments + count + 2);
+    *vm.plans.fused_commands.as_mut().expect("uncapped execution") += rows * (assignments + count + 2);
     Some(())
 }
 
@@ -215,7 +215,7 @@ pub(super) fn reset_rows(vm: &mut Vm, st: &ExecState, ids: [u16; 4], limit: i64,
     if st.loops.len() + 2 > NEST_LIMIT || !vm.store.clear_rows(ids, rows, cols) {
         return None;
     }
-    *vm.fused_commands.as_mut().expect("uncapped execution") += 5 * rows;
+    *vm.plans.fused_commands.as_mut().expect("uncapped execution") += 5 * rows;
     Some(())
 }
 

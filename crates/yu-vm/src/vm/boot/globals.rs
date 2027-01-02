@@ -26,22 +26,22 @@ impl Vm {
     }
 
     pub(crate) fn eval_init_expr(&mut self, raw: &[u8], script_id: u32) -> Result<Value, Diag> {
-        let instrs = self.decoded_window(raw)?;
+        let instrs = self.decode_cache.decoded_window(raw)?;
         if let Some(var) = yu_model::expr::single_value_var(&instrs) {
             let st = ExecState::new(script_id, 0);
             let mut access = VmAccess { vm: self, st: &st };
             return access.read(var, &[]);
         }
-        let mut stack = std::mem::take(&mut self.eval_scratch);
+        let mut stack = std::mem::take(&mut self.scratch.eval_scratch);
         let st = ExecState::new(script_id, 0);
         let mut access = VmAccess { vm: self, st: &st };
         let r = Evaluator::new(&mut access).eval_value_instrs(&instrs, &mut stack);
-        self.eval_scratch = stack;
+        self.scratch.eval_scratch = stack;
         r
     }
 
     pub fn apply_global_initial_values(&mut self) {
-        let sys_count = self.sys_count;
+        let sys_count = self.env.sys_count;
         let records: Vec<_> = self
             .tables
             .boot

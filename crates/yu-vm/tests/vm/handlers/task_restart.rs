@@ -147,7 +147,7 @@ fn logical_frames(restart: Option<i32>) -> u32 {
         assert!(report.errors.is_empty(), "{:?}", report.errors);
         frames += report.logical_frames;
     }
-    let diags = vm.take_diags();
+    let diags = vm.outbox.take_diags();
     assert!(diags.is_empty(), "TASK[RESTART] must not report diagnostics: {diags:?}");
     frames
 }

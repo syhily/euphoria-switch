@@ -4,7 +4,7 @@ mod window;
 
 use std::rc::Rc;
 
-pub(super) struct DecodedWindow {
+pub(crate) struct DecodedWindow {
     pub(super) payload: Box<[u8]>,
     pub(super) instrs: Rc<[yu_model::expr::RawInstr]>,
 }

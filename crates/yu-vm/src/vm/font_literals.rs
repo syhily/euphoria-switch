@@ -31,7 +31,7 @@ impl Vm {
         if replacement.trim().is_empty() || aliases.is_empty() {
             return Ok(0);
         }
-        let tunnel = self.tunnel.as_ref();
+        let tunnel = self.script_text.tunnel.as_ref();
         let Some(encoded) = encode_alias(replacement, tunnel) else {
             return Err(format!(
                 "default family {replacement:?} is not encodable in script codec {}",
@@ -52,7 +52,7 @@ impl Vm {
             .map(|(id, _)| id as u32)
             .collect();
         let script_ids: Vec<u32> = self.tables.script_paths.keys().copied().collect();
-        let mut table = self.translation.take().unwrap_or_default();
+        let mut table = self.script_text.translation.take().unwrap_or_default();
         let mut applied = 0usize;
         for id in script_ids {
             if self.tables.script(id).is_none() && self.tables.load_script(self.src.as_ref(), id).is_err() {
@@ -89,11 +89,11 @@ impl Vm {
                 continue;
             }
             #[cfg(yu_aot)]
-            self.archive_compatible.take();
-            if self.compiled.len() <= id as usize {
-                self.compiled.resize_with(id as usize + 1, || None);
+            self.plans.archive_compatible.take();
+            if self.plans.compiled.len() <= id as usize {
+                self.plans.compiled.resize_with(id as usize + 1, || None);
             }
-            self.compiled[id as usize] = None;
+            self.plans.compiled[id as usize] = None;
             for (pc, site) in patches {
                 for (window, segment, bytes) in site {
                     table.insert_literal(id, pc, window, segment, bytes);
@@ -108,15 +108,15 @@ impl Vm {
         }
         if applied == 0 {
             if table.is_empty() {
-                self.translation = None;
+                self.script_text.translation = None;
             } else {
-                self.translation = Some(table);
+                self.script_text.translation = Some(table);
             }
             return Ok(0);
         }
-        self.translation = Some(table);
-        self.decode_cache.clear();
-        self.decode_cache_entries = 0;
+        self.script_text.translation = Some(table);
+        self.decode_cache.decode_cache.clear();
+        self.decode_cache.decode_cache_entries = 0;
         Ok(applied)
     }
 }

@@ -57,7 +57,7 @@ impl Vm {
         if !text_present || set.is_none() {
             return Ok(StepOutcome::Continue);
         }
-        self.clipboard = set.unwrap_or_default();
+        self.dialogs.clipboard = set.unwrap_or_default();
         self.emit_domain(Domain::System, "CLIPACT", args);
         Ok(StepOutcome::Continue)
     }
@@ -103,7 +103,7 @@ impl Vm {
             ));
             return Ok(StepOutcome::Continue);
         };
-        let filtered: Vec<u8> = self.clipboard.iter().copied().filter(|b| *b >= 0x20).collect();
+        let filtered: Vec<u8> = self.dialogs.clipboard.iter().copied().filter(|b| *b >= 0x20).collect();
         self.write_target(st, &target, &Value::Str(filtered))?;
         Ok(StepOutcome::Continue)
     }

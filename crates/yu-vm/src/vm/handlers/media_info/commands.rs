@@ -25,12 +25,12 @@ impl Vm {
     pub(crate) fn op_movieend(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let args = self.eval_arg_windows(st, cmd);
         self.emit_domain(Domain::Movie, cmd.name.clone(), args);
-        if let Some(host) = self.movie_host.as_mut() {
+        if let Some(host) = self.hosts.movie_host.as_mut() {
             host.close();
         }
-        self.movie.file = None;
-        self.movie.playing = false;
-        self.movie.volume = 256;
+        self.media.movie.file = None;
+        self.media.movie.playing = false;
+        self.media.movie.volume = 256;
         Ok(StepOutcome::Continue)
     }
 
@@ -52,7 +52,7 @@ impl Vm {
             if let Some(key) = key {
                 match self.resolve_movie_meta(&key) {
                     Some(info) => {
-                        if let Some(host) = self.graphics_host.as_mut() {
+                        if let Some(host) = self.hosts.graphics_host.as_mut() {
                             host.note_movie(&key, info);
                         }
                     }
@@ -122,7 +122,7 @@ impl Vm {
             ));
             return Ok(StepOutcome::Continue);
         }
-        let Some(mut host) = self.sound_host.take() else {
+        let Some(mut host) = self.hosts.sound_host.take() else {
             self.report_unimplemented(
                 "SOUNDINFO",
                 "no SoundHost installed: sound queries cannot read layer state during script execution",
@@ -130,7 +130,7 @@ impl Vm {
             return Ok(StepOutcome::Continue);
         };
         let result = host.query("SOUNDINFO", &query_args);
-        self.sound_host = Some(host);
+        self.hosts.sound_host = Some(host);
         match result {
             Ok(v) => {
                 for t in &targets {

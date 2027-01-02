@@ -8,17 +8,13 @@ pub(crate) fn resolve_vertical_output_site(mut resolve: impl FnMut(&[u8]) -> Opt
 }
 
 impl Vm {
-    pub(crate) fn enters_vertical_output(&self, script_id: u32, pc: u32) -> bool {
-        self.vertical_output_site == Some((script_id, pc))
-    }
-
     pub(crate) fn sync_vertical_text(&mut self, st: &ExecState) {
         let active = st.in_vertical_text();
-        if self.vertical_text_active == Some(active) {
+        if self.script_text.vertical_text_active == Some(active) {
             return;
         }
-        self.vertical_text_active = Some(active);
-        if let Some(host) = self.graphics_host.as_mut() {
+        self.script_text.vertical_text_active = Some(active);
+        if let Some(host) = self.hosts.graphics_host.as_mut() {
             host.set_vertical_text(active);
         }
     }

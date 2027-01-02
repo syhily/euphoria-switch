@@ -39,7 +39,7 @@ pub(super) fn str_parts(
     len: u8,
     declare: bool,
 ) -> Option<()> {
-    let mut scratch = std::mem::take(&mut vm.str_scratch);
+    let mut scratch = std::mem::take(&mut vm.scratch.str_scratch);
     let mut ok = vm.eval_str_parts_into(st, id, start, len, &mut scratch);
     if ok {
         let var = VarRef::new(VarSpace::Dollar, var);
@@ -49,7 +49,7 @@ pub(super) fn str_parts(
             ok = vm.store.write_scalar_str(var, &scratch);
         }
     }
-    vm.str_scratch = scratch;
+    vm.scratch.str_scratch = scratch;
     ok.then_some(())
 }
 
@@ -63,14 +63,14 @@ pub(super) fn str_array(
     parts_start: u32,
     parts_len: u8,
 ) -> Option<()> {
-    let mut scratch = std::mem::take(&mut vm.str_scratch);
+    let mut scratch = std::mem::take(&mut vm.scratch.str_scratch);
     let built = vm.eval_str_parts_into(st, id, parts_start, parts_len, &mut scratch);
     let ok = built
         && vm
             .store
             .write_array_str(VarRef::new(VarSpace::Dollar, var), indices, &scratch)
             .is_ok();
-    vm.str_scratch = scratch;
+    vm.scratch.str_scratch = scratch;
     ok.then_some(())
 }
 
@@ -95,7 +95,7 @@ pub(super) fn varinfo(vm: &mut Vm, st: &ExecState, id: u32, _pc: u32, index: u32
 #[cfg(yu_aot)]
 #[inline(always)]
 fn hit(vm: &mut Vm) {
-    *vm.fused_commands.as_mut().expect("uncapped execution") += 1;
+    *vm.plans.fused_commands.as_mut().expect("uncapped execution") += 1;
 }
 
 #[cfg(yu_aot)]
@@ -157,14 +157,15 @@ pub(super) fn call(vm: &mut Vm, st: &mut ExecState, id: usize, pc: u32, index: u
     if st.frames.len() > GOSUB_MAX_CALLS {
         return None;
     }
-    let table = vm.compiled[id].as_ref()?;
+    let table = vm.plans.compiled[id].as_ref()?;
     let plan = table.calls[index];
     let target = plan.target;
     if vm.skip_charname_split_gosub(target.script_id, target.pc) {
         st.pc = pc + 1;
         return None;
     }
-    vm.compiled
+    vm.plans
+        .compiled
         .get(target.script_id as usize)?
         .as_ref()?
         .ops
@@ -193,7 +194,8 @@ pub(super) fn ret(vm: &mut Vm, st: &mut ExecState, id: usize, start: usize, len:
         return None;
     }
     let frame = st.frames.last()?;
-    vm.compiled
+    vm.plans
+        .compiled
         .get(frame.return_script as usize)?
         .as_ref()?
         .ops
@@ -209,10 +211,10 @@ pub(super) fn ret(vm: &mut Vm, st: &mut ExecState, id: usize, start: usize, len:
         st.recycle_frame(frame);
         return Some(());
     }
-    let mut values = std::mem::take(&mut vm.call_ret_scratch);
+    let mut values = std::mem::take(&mut vm.scratch.call_ret_scratch);
     values.clear();
     let mut ok = true;
-    for &arg in &vm.compiled[id].as_ref()?.call_args[start..start + usize::from(len)] {
+    for &arg in &vm.plans.compiled[id].as_ref()?.call_args[start..start + usize::from(len)] {
         if let Some(value) = vm.eval_call_arg_value(st, id as u32, arg) {
             values.push((arg.idx, value));
         } else {
@@ -226,7 +228,7 @@ pub(super) fn ret(vm: &mut Vm, st: &mut ExecState, id: usize, start: usize, len:
                 st.recycle_str_buf(buf);
             }
         }
-        vm.call_ret_scratch = values;
+        vm.scratch.call_ret_scratch = values;
         return None;
     }
     let frame = st.frames.pop()?;
@@ -243,7 +245,7 @@ pub(super) fn ret(vm: &mut Vm, st: &mut ExecState, id: usize, start: usize, len:
     } else {
         values.clear();
     }
-    vm.call_ret_scratch = values;
+    vm.scratch.call_ret_scratch = values;
     st.recycle_frame(frame);
     Some(())
 }
@@ -312,7 +314,7 @@ pub fn loop_fill_native(
     limit: i64,
     row: Option<i64>,
 ) -> Option<()> {
-    if vm.fused_commands.is_none() {
+    if vm.plans.fused_commands.is_none() {
         return enter_loop(st, pc, pc + 2, limit).ok().flatten().map(|_| ());
     }
     if st.loops.len() >= NEST_LIMIT {
@@ -336,7 +338,7 @@ pub fn loop_fill_native(
             return None;
         };
         if strings {
-            let text = vm.compiled[script_id as usize].as_ref()?.str_bytes(value_span);
+            let text = vm.plans.compiled[script_id as usize].as_ref()?.str_bytes(value_span);
             vm.store.fill_2d_row_str(var, row_idx, start, count, text)
         } else if value_slope == 0 {
             vm.store.fill_2d_row_int(var, row_idx, start, count, value_int)
@@ -345,7 +347,7 @@ pub fn loop_fill_native(
                 .fill_2d_row_int_affine(var, row_idx, start, count, value_slope, value_int)
         }
     } else if strings {
-        let text = vm.compiled[script_id as usize].as_ref()?.str_bytes(value_span);
+        let text = vm.plans.compiled[script_id as usize].as_ref()?.str_bytes(value_span);
         vm.store.fill_1d_str(var, start, count, text)
     } else if value_slope == 0 {
         vm.store.fill_1d_int(var, start, count, value_int)
@@ -391,7 +393,7 @@ pub fn transfer_row_native(
                 count as usize,
             )
         {
-            *vm.fused_commands.as_mut()? += count as usize * 2;
+            *vm.plans.fused_commands.as_mut()? += count as usize * 2;
             st.pc = pc + 3;
             return Some(());
         }

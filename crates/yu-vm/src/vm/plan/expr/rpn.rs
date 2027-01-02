@@ -70,7 +70,7 @@ impl Vm {
                 }
                 0x48 => {
                     let var = var_of_instr(ins)?;
-                    if var.id < self.sys_count {
+                    if var.id < self.env.sys_count {
                         if var.space != VarSpace::At {
                             return None;
                         }
@@ -115,7 +115,7 @@ impl Vm {
                     if rt_depth < dims {
                         return None;
                     }
-                    if var.id < self.sys_count {
+                    if var.id < self.env.sys_count {
                         if var.space == VarSpace::At {
                             let op = self.sys_array_op(var.id, dims as u8)?;
                             builder.exprs.push(op);

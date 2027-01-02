@@ -26,7 +26,7 @@ impl Engine {
     pub fn tick(&mut self) -> CliResult<RenderedFrame> {
         let now_ms = (self.frame as u32).saturating_mul(16);
         if let Some(vm) = self.vm.as_mut() {
-            vm.set_live_clock(None);
+            vm.clock.set_live_clock(None);
         }
         self.tick_inner(now_ms, 0, RenderSink::Offscreen)
     }
@@ -63,7 +63,7 @@ impl Engine {
         let pump = self.tick_logic_step(now_ms)?;
         self.drain_sound_diags();
 
-        let skip_frame = self.vm.as_mut().expect("vm checked above").take_skip();
+        let skip_frame = self.vm.as_mut().expect("vm checked above").clock.take_skip();
         let text_frame = self.collect_text_frame();
         self.run_tick_preloads();
 
@@ -148,7 +148,7 @@ impl Engine {
         let Some(vm) = self.vm.as_mut() else {
             return;
         };
-        let layer = vm.text_layer_id();
+        let layer = vm.script_text.text_layer_id();
         let size = self.state.as_ref().and_then(|state| {
             if layer.is_empty() {
                 None
@@ -156,7 +156,7 @@ impl Engine {
                 state.borrow().text_layer_surface(layer)
             }
         });
-        vm.set_text_window(size);
+        vm.script_text.set_text_window(size);
     }
 
     fn pump_vm(&mut self, now_ms: u32, tick_started: Instant) -> CliResult<PumpOutcome> {
@@ -190,13 +190,13 @@ impl Engine {
 
     fn collect_text_frame(&mut self) -> Option<yu_model::text::TextFrame> {
         let vm = self.vm.as_mut()?;
-        if vm.text_output_mode() != 1 {
+        if vm.script_text.text_output_mode() != 1 {
             return None;
         }
-        let same =
-            vm.text_layer_id() == self.text_layer_seq.as_slice() && vm.text_page_clear_seq() == self.text_page_seq;
+        let same = vm.script_text.text_layer_id() == self.text_layer_seq.as_slice()
+            && vm.script_text.text_page_clear_seq() == self.text_page_seq;
         let since = if same { self.text_applied } else { 0 };
-        let frame = vm.text_frame(since);
+        let frame = vm.script_text.text_frame(since);
         self.text_applied = frame.total_steps;
         self.text_page_seq = frame.page_clear_seq;
         self.text_layer_seq.clone_from(&frame.layer_id);
@@ -207,8 +207,8 @@ impl Engine {
         let Some(vm) = self.vm.as_mut() else {
             return;
         };
-        let warp = vm.take_cursor_warp();
-        let (cursor_x, cursor_y) = vm.input().cursor();
+        let warp = vm.inputs.take_cursor_warp();
+        let (cursor_x, cursor_y) = vm.inputs.input().cursor();
         if let Some((x, y)) = warp {
             self.cursor = (x.unwrap_or(cursor_x), y.unwrap_or(cursor_y));
             self.sync_input();

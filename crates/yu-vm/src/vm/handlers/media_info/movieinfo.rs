@@ -56,11 +56,11 @@ impl Vm {
         };
         let value = match flag {
             "PLAY" => Value::Int(i64::from(self.movie_playing())),
-            "X" => Value::Int(self.movie.geometry.x.round() as i64),
-            "Y" => Value::Int(self.movie.geometry.y.round() as i64),
-            "SX" => Value::Int(self.movie.geometry.sx.round() as i64),
-            "SY" => Value::Int(self.movie.geometry.sy.round() as i64),
-            _ => Value::Int(self.movie.volume),
+            "X" => Value::Int(self.media.movie.geometry.x.round() as i64),
+            "Y" => Value::Int(self.media.movie.geometry.y.round() as i64),
+            "SX" => Value::Int(self.media.movie.geometry.sx.round() as i64),
+            "SY" => Value::Int(self.media.movie.geometry.sy.round() as i64),
+            _ => Value::Int(self.media.movie.volume),
         };
         for t in &targets {
             self.write_target(st, t, &value)?;

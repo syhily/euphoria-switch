@@ -49,7 +49,7 @@ impl Vm {
     }
 
     pub fn call_task_at_label(&mut self, task_id: &str, name: &[u8]) -> Result<bool, VmError> {
-        self.flush_exec_slot();
+        self.exec_frames.flush_exec_slot();
         let Some(target) = self.find_label_target(name) else {
             return Err(diag::fatal(
                 code::rt::LABEL,
@@ -58,28 +58,28 @@ impl Vm {
             )
             .into());
         };
-        let Some(mut st) = self.exec.remove(task_id) else {
+        let Some(mut st) = self.exec_frames.exec.remove(task_id) else {
             return Ok(false);
         };
         if st.frames.len() >= GOSUB_MAX_CALLS.saturating_sub(4) {
-            self.exec.insert(task_id.to_string(), st);
+            self.exec_frames.exec.insert(task_id.to_string(), st);
             return Ok(false);
         }
         let base_a = st.base_a;
         let mut frame = st.alloc_frame(st.script_id, st.pc, st.base_a);
         frame.if_depth = st.if_stack.len();
         frame.loop_depth = st.loops.len();
-        frame.vertical_text = self.enters_vertical_output(target.script_id, target.pc);
+        frame.vertical_text = self.script_text.enters_vertical_output(target.script_id, target.pc);
         st.frames.push(frame);
         let result = self.jump_to(&mut st, target.script_id, target.pc, base_a);
         self.note_screen_site(st.script_id, st.pc);
-        self.exec.insert(task_id.to_string(), st);
+        self.exec_frames.exec.insert(task_id.to_string(), st);
         result?;
         Ok(true)
     }
 
     pub(crate) fn skip_charname_split_gosub(&self, script_id: u32, pc: u32) -> bool {
-        let Some(table) = self.translation.as_ref() else {
+        let Some(table) = self.script_text.translation.as_ref() else {
             return false;
         };
         if table.word_count() == 0 && table.scenario_count() == 0 && table.speaker_name_prefixes().is_empty() {
@@ -112,7 +112,7 @@ impl Vm {
             let value = self.eval_window(st, w)?;
 
             let value = if cmd.call_translated {
-                match self.translation.as_ref() {
+                match self.script_text.translation.as_ref() {
                     Some(table) => match (table.lookup_call_arg(st.script_id, cmd.pc, arg_ord), &value) {
                         (Some(bytes), Value::Str(_)) => Value::Str(bytes.to_vec()),
                         _ => value,
@@ -128,7 +128,7 @@ impl Vm {
 
         frame.if_depth = st.if_stack.len();
         frame.loop_depth = st.loops.len();
-        frame.vertical_text = self.enters_vertical_output(label.script_id, label.pc);
+        frame.vertical_text = self.script_text.enters_vertical_output(label.script_id, label.pc);
         st.frames.push(frame);
 
         let base_a = st.base_a;

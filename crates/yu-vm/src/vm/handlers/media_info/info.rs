@@ -40,7 +40,7 @@ impl Vm {
             ));
             return Ok(StepOutcome::Continue);
         }
-        let Some(mut host) = self.graphics_host.take() else {
+        let Some(mut host) = self.hosts.graphics_host.take() else {
             self.report_unimplemented(
                 name,
                 "no GraphicsHost installed: INFO queries cannot read graphics state during script execution",
@@ -87,14 +87,14 @@ impl Vm {
                 match resolved {
                     Some(v) => Some(v),
                     None => {
-                        self.graphics_host = Some(host);
+                        self.hosts.graphics_host = Some(host);
                         self.report(d);
                         return Ok(StepOutcome::Continue);
                     }
                 }
             }
         };
-        self.graphics_host = Some(host);
+        self.hosts.graphics_host = Some(host);
         if let Some(v) = value.take() {
             let last_idx = targets.len().saturating_sub(1);
             for (i, t) in targets.iter().enumerate() {

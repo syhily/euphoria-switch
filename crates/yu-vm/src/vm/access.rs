@@ -1,41 +1,20 @@
 mod runtime;
 mod text;
 
-use yu_model::input::InputBinding;
-use yu_model::input::InputState;
 use yu_model::value::Value;
 use yu_model::value::VariableStore;
 
 use crate::task::Scheduler;
-use crate::task::TaskView;
-use crate::vm::ExecState;
-use crate::vm::HostClock;
-use crate::vm::HostLocalTime;
-use crate::vm::HostPaths;
-use crate::vm::MoviePlayerState;
 use crate::vm::TableSet;
 use crate::vm::Vm;
-use crate::vm::take_skip_flag;
 
 impl Vm {
     pub fn tables(&self) -> &TableSet {
         &self.tables
     }
 
-    pub fn movie_mode(&self) -> bool {
-        self.movie.file.is_some()
-    }
-
-    pub fn movie_state(&self) -> &MoviePlayerState {
-        &self.movie
-    }
-
     pub(crate) fn scheduler(&self) -> &Scheduler {
         &self.scheduler
-    }
-
-    pub(crate) fn task_view(&self) -> &[TaskView] {
-        &self.task_view
     }
 
     pub fn store(&self) -> &VariableStore {
@@ -61,109 +40,9 @@ impl Vm {
         self.store.declare(var, ty, dims, init);
     }
 
-    pub fn input(&self) -> &InputState {
-        &self.input
-    }
-
-    pub(crate) fn binding(&self) -> &InputBinding {
-        &self.binding
-    }
-
-    pub fn fps(&self) -> u32 {
-        self.fps
-    }
-
-    pub fn skip(&self) -> bool {
-        self.skip
-    }
-
-    pub fn fps_skip(&self) -> bool {
-        self.fps_skip
-    }
-
-    pub fn take_skip(&mut self) -> bool {
-        take_skip_flag(&mut self.skip)
-    }
-
-    pub fn now_ms(&self) -> u32 {
-        self.live_clock.map_or(self.now_ms, |clock| clock.now_ms())
-    }
-
-    pub(crate) fn logical_now_ms(&self) -> u32 {
-        self.now_ms
-    }
-
-    pub fn set_live_clock(&mut self, clock: Option<HostClock>) {
-        self.live_clock = clock;
-    }
-
-    pub(crate) fn start_ms(&self) -> u32 {
-        self.start_ms
-    }
-
-    pub(crate) fn local_time(&self) -> Option<HostLocalTime> {
-        self.local_time
-    }
-
-    pub fn argv(&self) -> &[Vec<u8>] {
-        &self.argv
-    }
-
     #[must_use]
     pub fn live_tasks(&self) -> usize {
         self.scheduler.live_tasks()
-    }
-
-    pub fn screen(&self) -> (u32, u32) {
-        self.screen
-    }
-
-    pub fn set_screen(&mut self, width: u32, height: u32) {
-        self.screen = (width, height);
-    }
-
-    pub(crate) fn exec_of(&self, id: &str) -> Option<&ExecState> {
-        if let Some((slot_id, st)) = &self.exec_slot
-            && slot_id == id
-        {
-            return Some(st);
-        }
-        self.exec.get(id).map(|st| &**st)
-    }
-
-    pub(crate) fn flush_exec_slot(&mut self) {
-        if let Some((id, st)) = self.exec_slot.take() {
-            self.exec.insert(id, st);
-        }
-        self.exec_slot_seq = u64::MAX;
-    }
-
-    pub(crate) fn input_state_mut(&mut self) -> &mut InputState {
-        &mut self.input
-    }
-
-    pub fn take_cursor_warp(&mut self) -> Option<(Option<i64>, Option<i64>)> {
-        self.input.take_cursor_warp()
-    }
-
-    pub(crate) fn host_paths(&self) -> &HostPaths {
-        &self.paths
-    }
-
-    pub(crate) fn window_init_pos(&self) -> i64 {
-        self.window_init_pos
-    }
-
-    pub fn save_path_type(&self) -> i64 {
-        self.save_path_type
-    }
-
-    pub fn disk_free_bytes(&self) -> Option<u64> {
-        self.disk_free_bytes
-    }
-
-    pub fn text_total(&self) -> i64 {
-        self.text_total
     }
 
     pub fn engine_version(&self) -> u32 {
@@ -175,6 +54,6 @@ impl Vm {
     }
 
     pub(crate) fn sysvar_kind(&self, id: u16) -> Option<crate::sysvar::SysvarKind> {
-        self.sysvar_kinds.get(usize::from(id)).copied()
+        self.plans.sysvar_kinds.get(usize::from(id)).copied()
     }
 }

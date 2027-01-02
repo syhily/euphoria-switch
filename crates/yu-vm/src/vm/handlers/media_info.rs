@@ -35,7 +35,7 @@ impl Vm {
             return;
         };
         let (w, h) = self.resolve_asset_size(&key).unwrap_or((1, 1));
-        if let Some(host) = self.graphics_host.as_mut() {
+        if let Some(host) = self.hosts.graphics_host.as_mut() {
             host.note_asset_size(&key, w, h);
         }
     }

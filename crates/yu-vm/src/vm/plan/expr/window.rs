@@ -13,7 +13,7 @@ use crate::vm::plan::expr::ExprOp;
 
 impl Vm {
     pub(crate) fn plain_var(&self, var: VarRef) -> bool {
-        matches!(var.space, VarSpace::At | VarSpace::Dollar) && var.id >= self.sys_count
+        matches!(var.space, VarSpace::At | VarSpace::Dollar) && var.id >= self.env.sys_count
     }
 
     pub(crate) fn int_expr_of(&self, simple: SimpleExpr) -> Option<IntExpr> {
@@ -76,9 +76,9 @@ impl Vm {
             "_MOUSE_X" | "_MOUSE_X0" => ExprOp::LoadMouseX,
             "_MOUSE_Y" | "_MOUSE_Y0" => ExprOp::LoadMouseY,
             _ => {
-                if let Some(code) = self.binding.key_code_of_id(id) {
+                if let Some(code) = self.inputs.binding.key_code_of_id(id) {
                     ExprOp::LoadKeyCode(code)
-                } else if let Some(code) = self.binding.count_code_of_id(id) {
+                } else if let Some(code) = self.inputs.binding.count_code_of_id(id) {
                     ExprOp::LoadCountCode(code)
                 } else {
                     ExprOp::LoadSys(id)

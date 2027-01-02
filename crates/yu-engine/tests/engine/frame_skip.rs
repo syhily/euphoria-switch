@@ -23,7 +23,7 @@ fn skip_reuses_output_and_preserves_the_dirty_frame() {
     let before_frame = engine.last_frame.as_ref().unwrap().frame;
     let before_surface = engine.last_surface.clone().unwrap();
 
-    engine.vm.as_mut().unwrap().set_fps(60, true);
+    engine.vm.as_mut().unwrap().clock.set_fps(60, true);
     let args = [
         yu_model::event::ArgValue::new(0, yu_model::value::Value::Str(b"SKIP_TEST".to_vec())),
         yu_model::event::ArgValue::new(5, yu_model::value::Value::Int(1)),
@@ -47,7 +47,7 @@ fn skip_reuses_output_and_preserves_the_dirty_frame() {
     assert!(!skipped.report.rendered);
     assert_eq!(skipped.surface.rgba, before_surface.rgba);
     assert_eq!(engine.last_frame.as_ref().unwrap().frame, before_frame);
-    assert!(!engine.vm.as_ref().unwrap().skip());
+    assert!(!engine.vm.as_ref().unwrap().clock.skip());
     let skipped_contract = engine.state.as_ref().unwrap().borrow().frame();
     assert!(!skipped_contract.same_output(engine.last_frame.as_ref().unwrap()));
 

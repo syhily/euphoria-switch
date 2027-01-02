@@ -79,7 +79,9 @@ impl Engine {
     }
 
     pub fn script_errors(&self) -> Vec<String> {
-        self.vm.as_ref().map_or_default(|vm| vm.script_errors().to_vec())
+        self.vm
+            .as_ref()
+            .map_or_default(|vm| vm.reports.script_errors().to_vec())
     }
 
     pub fn request_window_close(&mut self) {
@@ -96,7 +98,7 @@ impl Engine {
 
     pub fn set_menu_code(&mut self, code: i64) {
         if let Some(vm) = self.vm.as_mut() {
-            vm.set_menu_code(code);
+            vm.screens.set_menu_code(code);
         }
     }
 
@@ -119,7 +121,7 @@ impl Engine {
     }
 
     pub fn background_exec_enabled(&self) -> bool {
-        self.vm.as_ref().is_some_and(|vm| vm.background_exec_enabled())
+        self.vm.as_ref().is_some_and(|vm| vm.settings.background_exec_enabled())
     }
 
     pub fn take_mouse_warp(&mut self) -> (Option<i64>, Option<i64>) {
@@ -147,7 +149,7 @@ impl Engine {
     }
 
     pub fn text_tunnel(&self) -> Option<yu_format::text::TunnelTable> {
-        self.vm.as_ref().and_then(|vm| vm.text_tunnel()).cloned()
+        self.vm.as_ref().and_then(|vm| vm.script_text.text_tunnel()).cloned()
     }
 
     pub fn main_window_state(&self) -> Option<yu_gfx::WindowState> {
@@ -168,7 +170,7 @@ impl Engine {
 
     pub fn pending_dialogs(&self) -> &[yu_vm::dialog::DialogRequest] {
         match self.vm.as_ref() {
-            Some(vm) => vm.pending_dialogs(),
+            Some(vm) => vm.dialogs.pending_dialogs(),
             None => &[],
         }
     }

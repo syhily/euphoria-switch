@@ -66,7 +66,7 @@ impl Engine {
         sink: RenderSink,
     ) -> CliResult<RenderedFrame> {
         if let Some(vm) = self.vm.as_mut() {
-            vm.set_live_clock(Some(HostClock::new(now, now_ms)));
+            vm.clock.set_live_clock(Some(HostClock::new(now, now_ms)));
         }
         let result = self.tick_inner(now_ms, delta_ms, sink);
         self.timeline.prune_before(self.frame);
@@ -74,7 +74,7 @@ impl Engine {
     }
 
     pub fn script_fps_skip(&self) -> Option<(u32, bool)> {
-        self.vm.as_ref().map(|vm| (vm.fps().max(1), vm.fps_skip()))
+        self.vm.as_ref().map(|vm| (vm.clock.fps().max(1), vm.clock.fps_skip()))
     }
 
     pub fn reset_realtime_clock(&mut self) {

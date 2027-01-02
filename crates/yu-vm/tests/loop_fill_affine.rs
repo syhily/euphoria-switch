@@ -188,7 +188,7 @@ fn run() -> Vm {
     for _ in 0..2 {
         vm.tick(&timeline);
     }
-    let diags = vm.take_diags();
+    let diags = vm.outbox.take_diags();
     assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
     assert_eq!(
         vm.store().generation() - before,

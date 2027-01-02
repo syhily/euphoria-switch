@@ -146,7 +146,7 @@ fn font_alias_literals_rewrite_values_and_keep_branch_targets() {
     for _ in 0..10 {
         vm.tick(&timeline);
     }
-    assert!(vm.take_diags().is_empty(), "unexpected diagnostics");
+    assert!(vm.outbox.take_diags().is_empty(), "unexpected diagnostics");
 
     let read = |id: u16| {
         vm.store()

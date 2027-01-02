@@ -46,27 +46,27 @@ pub fn emit_fragmented_statement(
             Reg::Index(v, a) => format!("vm.store.array_int_1d(at({v}),r{a})?"),
             Reg::Cell(v, a, b) => format!("vm.store.array_int_2d(at({v}),r{a},r{b})?"),
             Reg::StrArgEq(which, i, span, ne) => format!(
-                "i64::from((vm.str_sys_slice(st,{which},r{i})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
+                "i64::from((vm.str_sys_slice(st,{which},r{i})?==vm.plans.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
             ),
             Reg::StrArrEq(arr, i, var, ne) => format!(
                 "i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{arr}),r{i})?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?)^{ne})"
             ),
             Reg::StrArrLit(arr, i, span, ne) => format!(
-                "i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{arr}),r{i})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
+                "i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{arr}),r{i})?==vm.plans.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
             ),
-            Reg::Input(i) => format!("vm.input.inp(r{i}).ok()?"),
-            Reg::KeyCode(code) => format!("vm.input.counter_code({code}i64)"),
+            Reg::Input(i) => format!("vm.inputs.input.inp(r{i}).ok()?"),
+            Reg::KeyCode(code) => format!("vm.inputs.input.counter_code({code}i64)"),
             Reg::SysInt(sys) => {
                 format!("{{crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,{sys}),&[]).ok()?.as_int()?}}")
             }
             Reg::StrArr2Lit(arr, a, b, span, ne) => format!(
-                "i64::from((vm.store.array_str_2d(VarRef::new(VarSpace::Dollar,{arr}),r{a},r{b})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
+                "i64::from((vm.store.array_str_2d(VarRef::new(VarSpace::Dollar,{arr}),r{a},r{b})?==vm.plans.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
             ),
             Reg::StrArr2Var(arr, a, b, var, ne) => format!(
                 "i64::from((vm.store.array_str_2d(VarRef::new(VarSpace::Dollar,{arr}),r{a},r{b})?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?)^{ne})"
             ),
             Reg::StrVarLit(var, span, ne) => format!(
-                "i64::from((vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
+                "i64::from((vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?==vm.plans.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
             ),
             Reg::StrVarEqVar(lhs, rhs, ne) => format!(
                 "i64::from((vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{lhs}))?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{rhs}))?)^{ne})"
@@ -77,9 +77,9 @@ pub fn emit_fragmented_statement(
             Reg::StrSysVar(which, i, var, ne) => format!(
                 "i64::from((vm.str_sys_slice(st,{which},r{i})?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?)^{ne})"
             ),
-            Reg::CountCode(code) => format!("vm.input.count_code({code})"),
-            Reg::MouseX => "vm.input.cursor().0".into(),
-            Reg::MouseY => "vm.input.cursor().1".into(),
+            Reg::CountCode(code) => format!("vm.inputs.input.count_code({code})"),
+            Reg::MouseX => "vm.inputs.input.cursor().0".into(),
+            Reg::MouseY => "vm.inputs.input.cursor().1".into(),
             Reg::NdIndex(v, idx) => {
                 let args = idx
                     .iter()
@@ -96,7 +96,7 @@ pub fn emit_fragmented_statement(
                     .join(",");
                 format!("{{crate::sysvar::read(vm,st,at({sys}),&[{args}]).ok()?.as_int()?}}")
             }
-            Reg::ConstPool(idx) => format!("vm.compiled[{id}].as_ref()?.ints[{idx}]"),
+            Reg::ConstPool(idx) => format!("vm.plans.compiled[{id}].as_ref()?.ints[{idx}]"),
             Reg::ArgFlag(slot) => format!("i64::from(st.frames.last().map_or(0,|f|f.arg_flags[{slot}]))"),
             Reg::RetFlag(slot) => format!("i64::from(st.frames.last().map_or(0,|f|f.ret_flags[{slot}]))"),
             Reg::TaskInt(slot) => format!("st.task_ints[{slot}]"),
@@ -176,13 +176,13 @@ pub fn emit_fragmented_statement(
         Sink::DeclareFloat(var, pool_idx) => {
             writeln!(
                 out,
-                "vm.store.reset_scalar_float(at({var}),f64::from_bits(vm.compiled[{id}].as_ref()?.ints[{pool_idx}] as u64));"
+                "vm.store.reset_scalar_float(at({var}),f64::from_bits(vm.plans.compiled[{id}].as_ref()?.ints[{pool_idx}] as u64));"
             )
         }
         Sink::StrLit { var, span, declare } => {
             writeln!(
                 out,
-                "{{let b=vm.compiled[{id}].as_ref()?.str_bytes({span});let v=VarRef::new(VarSpace::Dollar,{var});if {declare} {{vm.store.reset_scalar_str(v,b);}}else if !vm.store.write_scalar_str(v,b) {{return None;}}}}"
+                "{{let b=vm.plans.compiled[{id}].as_ref()?.str_bytes({span});let v=VarRef::new(VarSpace::Dollar,{var});if {declare} {{vm.store.reset_scalar_str(v,b);}}else if !vm.store.write_scalar_str(v,b) {{return None;}}}}"
             )
         }
         Sink::StrVar { dst, src, declare } => {
@@ -299,12 +299,12 @@ pub(super) fn emit_fragmented_loop(
             if matches!(stmt.sink, Sink::Call(..) | Sink::Return(..)) {
                 let _ = writeln!(
                     out,
-                    "if entry_pc!=Some({here}) {{*vm.fused_commands.as_mut()? += 1;}}return Some(());",
+                    "if entry_pc!=Some({here}) {{*vm.plans.fused_commands.as_mut()? += 1;}}return Some(());",
                 );
             } else {
                 let _ = writeln!(
                     out,
-                    "if entry_pc!=Some({here}) {{*vm.fused_commands.as_mut()? += 1;}}entry_pc=None;",
+                    "if entry_pc!=Some({here}) {{*vm.plans.fused_commands.as_mut()? += 1;}}entry_pc=None;",
                 );
             }
             if matches!(stmt.sink, Sink::Loop(..)) {

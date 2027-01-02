@@ -181,7 +181,7 @@ fn build_vm(movie: &str) -> (Vm, Rc<RefCell<OpenLog>>) {
     };
     let mut vm = Vm::boot(Box::new(src), cfg).unwrap();
     let log = Rc::new(RefCell::new(OpenLog::default()));
-    vm.set_movie_host(Box::new(Recorder(Rc::clone(&log))));
+    vm.hosts.set_movie_host(Box::new(Recorder(Rc::clone(&log))));
     (vm, log)
 }
 
@@ -192,15 +192,15 @@ fn movie_file_hands_the_loose_bytes_to_the_backend_by_ownership() {
         vm.tick(&Default::default());
     }
 
-    assert_eq!(vm.movie_state().file, Some(b"pac/op.ypf".to_vec()));
-    assert!(vm.movie_state().playing);
+    assert_eq!(vm.media.movie_state().file, Some(b"pac/op.ypf".to_vec()));
+    assert!(vm.media.movie_state().playing);
     let log = log.borrow();
     assert_eq!(log.borrowed, 0, "the backend must receive the bytes by ownership");
     assert_eq!(log.owned, vec![(b"pac/op.ypf".to_vec(), MPEG_PACK_HEADER.len())]);
     assert!(
-        !vm.diags().iter().any(|d| d.code == code::rt::MOVIE_FILE),
+        !vm.outbox.diags().iter().any(|d| d.code == code::rt::MOVIE_FILE),
         "a readable MPEG-PS .ypf must not be reported missing: {:?}",
-        vm.diags()
+        vm.outbox.diags()
     );
 }
 
@@ -211,11 +211,11 @@ fn movie_file_reports_a_missing_file_and_stays_out_of_movie_mode() {
         vm.tick(&Default::default());
     }
 
-    assert_eq!(vm.movie_state().file, None);
+    assert_eq!(vm.media.movie_state().file, None);
     assert!(log.borrow().owned.is_empty());
     assert!(
-        vm.diags().iter().any(|d| d.code == code::rt::MOVIE_FILE),
+        vm.outbox.diags().iter().any(|d| d.code == code::rt::MOVIE_FILE),
         "a missing movie must be reported: {:?}",
-        vm.diags()
+        vm.outbox.diags()
     );
 }

@@ -99,7 +99,7 @@ impl Vm {
             return Ok(StepOutcome::Continue);
         }
 
-        let snap = match self.save_host.as_mut() {
+        let snap = match self.hosts.save_host.as_mut() {
             Some(host) => match host.load_var(&Self::ensure_sd_ext(&file), dno as u32) {
                 Ok(snap) => snap,
                 Err(d) => {

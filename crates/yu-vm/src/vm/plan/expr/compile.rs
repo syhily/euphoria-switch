@@ -50,7 +50,7 @@ impl Vm {
                         builder.rollback(mark);
                         return None;
                     };
-                    if var.id >= self.sys_count && var.space == VarSpace::Dollar {
+                    if var.id >= self.env.sys_count && var.space == VarSpace::Dollar {
                         stack.push(StrTerm::Parts(smallvec![StrPart::Var(var)]));
                     } else if var.space == VarSpace::At {
                         stack.push(StrTerm::IntSpan(i, i + 1));
@@ -86,7 +86,7 @@ impl Vm {
                         return None;
                     }
                     if var.space == VarSpace::Dollar {
-                        if dims == 2 && var.id >= self.sys_count {
+                        if dims == 2 && var.id >= self.env.sys_count {
                             let (Some(&StrTerm::IntSpan(s0, e0)), Some(&StrTerm::IntSpan(s1, e1))) =
                                 (stack.get(at + 1), stack.get(at + 2))
                             else {
@@ -113,7 +113,7 @@ impl Vm {
                             builder.rollback(mark);
                             return None;
                         };
-                        let part = if var.id < self.sys_count {
+                        let part = if var.id < self.env.sys_count {
                             match self.str_sys_kind(var.id) {
                                 Some(0) => StrPart::Pstr(idx_expr),
                                 Some(1) => StrPart::Rstr(idx_expr),

@@ -35,9 +35,9 @@ impl Vm {
     }
 
     pub(crate) fn movie_playing(&mut self) -> bool {
-        match self.movie_host.as_mut() {
+        match self.hosts.movie_host.as_mut() {
             Some(host) => host.is_playing(),
-            None => self.movie.playing,
+            None => self.media.movie.playing,
         }
     }
 
@@ -51,8 +51,8 @@ impl Vm {
             sx: self.movie_float_arg(params, &args, "SX").unwrap_or(0.0),
             sy: self.movie_float_arg(params, &args, "SY").unwrap_or(0.0),
         };
-        self.movie.geometry = geometry;
-        if let Some(host) = self.movie_host.as_mut() {
+        self.media.movie.geometry = geometry;
+        if let Some(host) = self.hosts.movie_host.as_mut() {
             host.set_geometry(geometry);
         }
 
@@ -77,11 +77,11 @@ impl Vm {
                         ));
                     }
                     _ => {
-                        self.movie.file = Some(file.clone());
-                        self.movie.playing = false;
-                        if self.movie_host.is_some() {
+                        self.media.movie.file = Some(file.clone());
+                        self.media.movie.playing = false;
+                        if self.hosts.movie_host.is_some() {
                             let bytes = self.open_asset(file);
-                            let result = match (self.movie_host.as_mut(), bytes) {
+                            let result = match (self.hosts.movie_host.as_mut(), bytes) {
                                 (Some(host), Some(bytes)) => host.open_owned(file, bytes),
                                 _ => Err(diag::recoverable(
                                     code::rt::MOVIE_FILE,
@@ -100,16 +100,16 @@ impl Vm {
         }
 
         if let Some(volume) = self.movie_int_arg(params, &args, "VOLUME") {
-            self.movie.volume = volume;
-            if let Some(host) = self.movie_host.as_mut() {
+            self.media.movie.volume = volume;
+            if let Some(host) = self.hosts.movie_host.as_mut() {
                 host.set_volume(volume);
             }
         }
 
         if let Some(play) = self.movie_int_arg(params, &args, "PLAY") {
             let playing = play != 0;
-            self.movie.playing = playing;
-            if let Some(host) = self.movie_host.as_mut()
+            self.media.movie.playing = playing;
+            if let Some(host) = self.hosts.movie_host.as_mut()
                 && let Err(d) = host.set_playing(playing)
             {
                 let d = self.locate(d);

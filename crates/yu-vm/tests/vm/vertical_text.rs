@@ -135,7 +135,7 @@ fn vertical_output_label_switches_the_host_flag_only_inside_the_routine() {
     for _ in 0..8 {
         vm.tick(&timeline);
     }
-    assert!(vm.take_diags().is_empty(), "unexpected diagnostics");
+    assert!(vm.outbox.take_diags().is_empty(), "unexpected diagnostics");
 
     let host = host.borrow();
     assert_eq!(host.vertical, vec![true, false]);

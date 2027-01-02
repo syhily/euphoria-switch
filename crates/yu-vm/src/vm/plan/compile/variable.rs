@@ -72,7 +72,7 @@ impl Vm {
                     }
                     if let Some(src) = yu_model::expr::single_value_var(&instrs)
                         && src.space == VarSpace::Dollar
-                        && src.id >= self.sys_count
+                        && src.id >= self.env.sys_count
                     {
                         return Some(Plan::DeclareStrVar { dst: var, src });
                     }
@@ -118,7 +118,7 @@ impl Vm {
                 }
                 if let Some(src) = yu_model::expr::single_value_var(&rhs_instrs)
                     && src.space == VarSpace::Dollar
-                    && src.id >= self.sys_count
+                    && src.id >= self.env.sys_count
                 {
                     return Some(Plan::LetStrVar { dst: var, src });
                 }
@@ -134,7 +134,7 @@ impl Vm {
             return None;
         }
         let var = var_of_instr(first)?;
-        if (var.space != VarSpace::At && var.space != VarSpace::Dollar) || var.id < self.sys_count {
+        if (var.space != VarSpace::At && var.space != VarSpace::Dollar) || var.id < self.env.sys_count {
             return None;
         }
         if var.space == VarSpace::Dollar && compound_op != 0 {
@@ -240,7 +240,7 @@ impl Vm {
                 1 => {
                     let instrs = self.decode_window_strict(script.window_payload(w))?;
                     let var = yu_model::expr::single_var(&instrs)?;
-                    if var.space != VarSpace::At || var.id < self.sys_count {
+                    if var.space != VarSpace::At || var.id < self.env.sys_count {
                         return None;
                     }
                     target = Some(var);

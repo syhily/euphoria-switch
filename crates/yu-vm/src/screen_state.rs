@@ -135,11 +135,11 @@ pub fn build_screen_label_map(
 
 impl crate::vm::Vm {
     pub fn screen_state(&self) -> &ScreenState {
-        &self.screen_state
+        &self.screens.screen_state
     }
 
     pub(crate) fn note_screen_frame(&mut self, frame: u64) {
-        self.screen_state.expire_stale(frame);
+        self.screens.screen_state.expire_stale(frame);
     }
 
     pub fn note_screen_site(&mut self, script_id: u32, pc: u32) {
@@ -148,12 +148,12 @@ impl crate::vm::Vm {
 
     pub(crate) fn note_screen_site_at(&mut self, script_id: u32, pc: u32, frame: u64) {
         let site = (script_id, pc);
-        if self.last_screen_site == Some(site) {
+        if self.screens.last_screen_site == Some(site) {
             return;
         }
-        self.last_screen_site = Some(site);
-        if let Some(&event) = self.screen_label_map.get(&site) {
-            self.screen_state.apply(event, frame);
+        self.screens.last_screen_site = Some(site);
+        if let Some(&event) = self.screens.screen_label_map.get(&site) {
+            self.screens.screen_state.apply(event, frame);
         }
     }
 }

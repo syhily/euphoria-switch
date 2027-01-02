@@ -35,7 +35,7 @@ impl Vm {
                 if let Some(bytes) = self.decode_str_literal(&instrs) {
                     CallArgExpr::StrLit(builder.add_str(&bytes)?)
                 } else if let Some(var) = yu_model::expr::single_value_var(&instrs) {
-                    if var.space == VarSpace::Dollar && var.id >= self.sys_count {
+                    if var.space == VarSpace::Dollar && var.id >= self.env.sys_count {
                         CallArgExpr::StrVar(var)
                     } else {
                         return None;
@@ -157,11 +157,15 @@ impl Vm {
         base_a: u8,
     ) -> Result<(), VmError> {
         let index = to_script as usize;
-        let count = match self.compiled.get(index).and_then(Option::as_ref) {
+        let count = match self.plans.compiled.get(index).and_then(Option::as_ref) {
             Some(table) => table.ops.len(),
             None => {
                 self.ensure_script(to_script)?;
-                self.compiled[index].as_ref().expect("script compiled above").ops.len()
+                self.plans.compiled[index]
+                    .as_ref()
+                    .expect("script compiled above")
+                    .ops
+                    .len()
             }
         };
         if to_pc as usize >= count {

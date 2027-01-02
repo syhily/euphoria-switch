@@ -111,8 +111,8 @@ fn scalar_and_text_sysvars_read_back_their_own_values_by_id() {
         ..BootConfig::default()
     };
     let mut vm = Vm::boot(Box::new(source), cfg).expect("boot vm");
-    vm.set_screen(1280, 720);
-    vm.set_menu_code(4242);
+    vm.screens.set_screen(1280, 720);
+    vm.screens.set_menu_code(4242);
 
     let st = ExecState::new(0, 0);
     let read_named = |space: VarSpace, name: &str| {
@@ -121,9 +121,18 @@ fn scalar_and_text_sysvars_read_back_their_own_values_by_id() {
             .unwrap_or_else(|e| panic!("read {name} (id {id}): {e}"))
     };
 
-    assert_eq!(read_named(VarSpace::Dollar, "_TEXT_FLAG"), Value::Str(vm.text_flags()));
-    assert_eq!(read_named(VarSpace::Dollar, "_TEXT"), Value::Str(vm.current_text()));
-    assert_eq!(read_named(VarSpace::At, "_TEXT_NUM"), Value::Int(vm.text_total()));
+    assert_eq!(
+        read_named(VarSpace::Dollar, "_TEXT_FLAG"),
+        Value::Str(vm.script_text.text_flags())
+    );
+    assert_eq!(
+        read_named(VarSpace::Dollar, "_TEXT"),
+        Value::Str(vm.script_text.current_text())
+    );
+    assert_eq!(
+        read_named(VarSpace::At, "_TEXT_NUM"),
+        Value::Int(vm.script_text.text_total())
+    );
     assert_eq!(read_named(VarSpace::At, "_MENUCODE"), Value::Int(4242));
     assert_eq!(
         read_named(VarSpace::At, "_SYSTEM_VERSION"),
@@ -135,7 +144,7 @@ fn scalar_and_text_sysvars_read_back_their_own_values_by_id() {
     assert_eq!(read_named(VarSpace::At, "_DXMODE"), Value::Int(0));
     assert_eq!(
         read_named(VarSpace::At, "_SAVE_PATH_TYPE"),
-        Value::Int(vm.save_path_type())
+        Value::Int(vm.env.save_path_type())
     );
     assert_eq!(read_named(VarSpace::At, "_DEBUGMODE"), Value::Int(0));
     assert_eq!(read_named(VarSpace::At, "_MEDIA_READONLY"), Value::Int(0));

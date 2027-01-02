@@ -84,7 +84,7 @@ impl Vm {
                 let Some(id) = layer_id_bytes.as_deref() else {
                     return Ok(StepOutcome::Continue);
                 };
-                let captured = match self.graphics_host.as_mut() {
+                let captured = match self.hosts.graphics_host.as_mut() {
                     Some(host) => match host.capture_layer(id) {
                         Ok(img) => img,
                         Err(d) => {
@@ -96,7 +96,7 @@ impl Vm {
                 };
                 match captured {
                     Some(image) => {
-                        let failure = match self.save_host.as_mut() {
+                        let failure = match self.hosts.save_host.as_mut() {
                             Some(host) => host.reserve_image(dno, &image).err(),
                             None => None,
                         };
@@ -114,7 +114,7 @@ impl Vm {
                 let snap = self.var_snapshot_at(var, &lv.indices, &v);
                 match snap {
                     Some(snap) => {
-                        let failure = match self.save_host.as_mut() {
+                        let failure = match self.hosts.save_host.as_mut() {
                             Some(host) => host.reserve(dno, var, &snap).err(),
                             None => None,
                         };
@@ -152,7 +152,7 @@ impl Vm {
                 return Ok(StepOutcome::Continue);
             }
             let name = Self::ensure_sd_ext(&raw_name);
-            let failure = match self.save_host.as_mut() {
+            let failure = match self.hosts.save_host.as_mut() {
                 Some(host) => host.flush(&name).err(),
                 None => None,
             };

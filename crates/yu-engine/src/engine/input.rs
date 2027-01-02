@@ -61,23 +61,23 @@ impl Engine {
     }
 
     pub fn input_settings(&self) -> Option<&yu_model::input::InputSettings> {
-        self.vm.as_ref().map(|vm| vm.input_settings())
+        self.vm.as_ref().map(|vm| vm.inputs.input_settings())
     }
 
     pub fn input_counter(&self, code: i64) -> Option<i64> {
-        self.vm.as_ref().map(|vm| vm.input().counter_code(code))
+        self.vm.as_ref().map(|vm| vm.inputs.input().counter_code(code))
     }
 
     pub fn input_counter_after_next_tick(&self, button: &str) -> Option<i64> {
         let vm = self.vm.as_ref()?;
         let code = input_button_code(button)?;
-        let settings = vm.input_settings();
+        let settings = vm.inputs.input_settings();
         let allowed = match yu_model::input::source_of_code(code) {
             yu_model::input::InputSource::Keyboard => settings.keyboard,
             yu_model::input::InputSource::Mouse => settings.mouse,
             yu_model::input::InputSource::Pad => settings.pad,
         };
-        let value = vm.input().counter_code(i64::from(code));
+        let value = vm.inputs.input().counter_code(i64::from(code));
         if !allowed {
             return Some(value);
         }
@@ -92,7 +92,7 @@ impl Engine {
     }
 
     pub fn input_count(&self, button: &str) -> Option<i64> {
-        self.vm.as_ref().map(|vm| vm.input().count(button))
+        self.vm.as_ref().map(|vm| vm.inputs.input().count(button))
     }
 
     pub(super) fn sync_input(&mut self) {

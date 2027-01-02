@@ -113,7 +113,7 @@ impl Vm {
                 return Ok(StepOutcome::Continue);
             };
             if exist {
-                let present = self.disk_dir_exists(&folder);
+                let present = self.env.disk_dir_exists(&folder);
                 self.write_target(st, &target, &Value::Int(i64::from(present)))?;
                 return Ok(StepOutcome::Continue);
             }
