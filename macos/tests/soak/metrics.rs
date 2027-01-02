@@ -143,6 +143,10 @@ pub(crate) struct Sample {
 
     pub(crate) cpu_movie_bytes: usize,
 
+    pub(crate) cpu_sound_bytes: usize,
+
+    pub(crate) gfx_cpu_pixel_budget: usize,
+
     pub(crate) gfx_installed_bytes: usize,
 
     pub(crate) gfx_pinned_bytes: usize,
@@ -265,6 +269,8 @@ impl Sample {
         self.cpu_glyph_sheets = cpu.glyph_sheet_blocks;
         self.cpu_fonts = cpu.host_fonts;
         self.cpu_movie_bytes = engine.movie_bytes();
+        self.cpu_sound_bytes = engine.sound_bytes();
+        self.gfx_cpu_pixel_budget = engine.gfx_state().map_or(0, |state| state.surfaces.cpu_pixel_budget());
         self.texture_store_budget = renderer.map_or(0, |r| r.textures.budget_bytes());
         if let Some(state) = engine.gfx_state() {
             let stats = state.surfaces.surface_stats();
@@ -388,6 +394,8 @@ impl Sample {
             ("cpu_glyph_sheets", self.cpu_glyph_sheets.to_string()),
             ("cpu_fonts", self.cpu_fonts.to_string()),
             ("cpu_movie_bytes", self.cpu_movie_bytes.to_string()),
+            ("cpu_sound_bytes", self.cpu_sound_bytes.to_string()),
+            ("gfx_cpu_pixel_budget", self.gfx_cpu_pixel_budget.to_string()),
             ("gfx_installed_bytes", self.gfx_installed_bytes.to_string()),
             ("gfx_pinned_bytes", self.gfx_pinned_bytes.to_string()),
             ("gfx_resident_layers", self.gfx_resident_layers.to_string()),

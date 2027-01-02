@@ -93,6 +93,10 @@ impl Domain {
 pub trait SoundHost {
     fn apply_event(&mut self, ev: &VmEvent);
 
+    fn resident_bytes(&self) -> usize {
+        0
+    }
+
     fn advance(&mut self, _now_ms: u32) {}
 
     fn query(&mut self, command: &str, args: &[ArgValue]) -> Result<Value, Diag>;

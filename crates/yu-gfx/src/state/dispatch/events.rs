@@ -66,6 +66,7 @@ impl GfxState {
                 self.diag.last_diag_key = None;
                 self.diag.diags_rev = self.diag.diags_rev.wrapping_add(1);
 
+                crate::surface::composite::set_pixel_clock(*frame);
                 self.surfaces.surfaces.borrow_mut().begin_tick();
                 self.retry_deferred_ops();
             }

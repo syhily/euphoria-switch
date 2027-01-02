@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::cell::OnceCell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -34,6 +35,15 @@ pub type GpuRegionRead = Rc<dyn Fn(PixelRegion) -> Result<Rc<Texture>, Diag>>;
 
 thread_local! {
     static READBACK_FAILURE: RefCell<Option<Diag>> = const { RefCell::new(None) };
+    static PIXEL_CLOCK: Cell<u64> = const { Cell::new(0) };
+}
+
+pub(crate) fn set_pixel_clock(tick: u64) {
+    PIXEL_CLOCK.with(|clock| clock.set(tick));
+}
+
+pub(crate) fn pixel_clock() -> u64 {
+    PIXEL_CLOCK.with(Cell::get)
 }
 
 pub(crate) fn note_readback_failure(diag: Diag) {
@@ -56,6 +66,7 @@ impl PendingCache {
                 kind: DeferredKind::Composite(RefCell::new(Some(Box::new(op)))),
                 result: OnceCell::new(),
                 fallback: OnceCell::new(),
+                read_at: Cell::new(0),
             });
             self.0.replace(Rc::downgrade(&deferred));
             deferred
@@ -68,6 +79,7 @@ pub struct Deferred {
     kind: DeferredKind,
     result: OnceCell<Rc<Texture>>,
     fallback: OnceCell<Rc<Texture>>,
+    read_at: Cell<u64>,
 }
 
 enum DeferredKind {
@@ -85,26 +97,93 @@ enum DeferredKind {
 }
 
 impl Deferred {
-    pub(crate) fn cpu_pixels_bytes(&self) -> usize {
-        let memo = self.result.get().map_or(0, |pixels| pixels.rgba.len());
-        match &self.kind {
-            DeferredKind::Lazy { region_result, .. } => {
-                memo + region_result
-                    .borrow()
-                    .iter()
-                    .map(|(_, pixels)| pixels.rgba.len())
-                    .sum::<usize>()
-            }
-            _ => memo,
-        }
-    }
-
     pub(crate) fn depth(&self) -> u8 {
         if self.result.get().is_some() { 0 } else { self.depth }
     }
 
     pub(crate) fn is_materialized(&self) -> bool {
         self.result.get().is_some()
+    }
+
+    pub(crate) fn visit_cpu_leaves(&self, visit: &mut impl FnMut(usize, usize)) {
+        if let Some(memo) = self.result.get() {
+            visit(std::ptr::from_ref(memo) as usize, memo.rgba.len());
+        }
+        match &self.kind {
+            DeferredKind::Patched { base, .. } => base.visit_cpu_leaves(visit),
+            DeferredKind::Composite(op) => {
+                if let Some(op) = op.borrow().as_ref() {
+                    for input in &op.inputs {
+                        input.surface.visit_cpu_leaves(visit);
+                    }
+                }
+            }
+            DeferredKind::Lazy { region_result, .. } => {
+                for (_, pixels) in region_result.borrow().iter() {
+                    visit(std::ptr::from_ref(pixels) as usize, pixels.rgba.len());
+                }
+            }
+        }
+    }
+
+    pub(crate) fn evicted(&self, reload: &crate::state::AssetLoader) -> Option<Rc<Self>> {
+        if self.result.get().is_some() && self.read_at.get() == pixel_clock() {
+            return None;
+        }
+        match &self.kind {
+            DeferredKind::Patched { base, paints } => match base.evicted(reload) {
+                Some(base) => Some(Self::with_paints(&base, paints)),
+                None if self.result.get().is_some() => Some(Self::with_paints(base, paints)),
+                None => None,
+            },
+            DeferredKind::Composite(op) => {
+                let op = op.borrow();
+                let op = op.as_ref()?;
+                let mut inputs = smallvec::SmallVec::new();
+                let mut changed = false;
+                for input in &op.inputs {
+                    match input.surface.evicted(reload) {
+                        Some(surface) => {
+                            changed = true;
+                            inputs.push(crate::surface::composite::Input {
+                                surface,
+                                ..input.clone()
+                            });
+                        }
+                        None => inputs.push(input.clone()),
+                    }
+                }
+                if !changed && self.result.get().is_none() {
+                    return None;
+                }
+                let kind =
+                    DeferredKind::Composite(RefCell::new(Some(Box::new(crate::surface::composite::Composite {
+                        inputs,
+                        ..(**op).clone()
+                    }))));
+                Some(Rc::new(Self {
+                    depth: self.depth,
+                    kind,
+                    result: OnceCell::new(),
+                    fallback: OnceCell::new(),
+                    read_at: Cell::new(0),
+                }))
+            }
+            DeferredKind::Lazy {
+                size,
+                read,
+                region,
+                region_result,
+                ..
+            } => {
+                if self.result.get().is_none() && region_result.borrow().is_empty() {
+                    return None;
+                }
+                let read = read.borrow().clone()?;
+                let region = region.borrow().clone();
+                Some(Self::lazy(*size, read, region))
+            }
+        }
     }
 
     pub(crate) fn gpu_resident_bytes(&self) -> usize {
@@ -144,6 +223,7 @@ impl Deferred {
             },
             result: OnceCell::new(),
             fallback: OnceCell::new(),
+            read_at: Cell::new(0),
         })
     }
 
@@ -187,6 +267,7 @@ impl Deferred {
             kind: DeferredKind::Patched { base, paints: merged },
             result: OnceCell::new(),
             fallback: OnceCell::new(),
+            read_at: Cell::new(0),
         })
     }
 
@@ -205,6 +286,7 @@ impl Deferred {
     }
 
     fn materialize(&self) -> Result<Rc<Texture>, Diag> {
+        self.read_at.set(pixel_clock());
         match &self.kind {
             DeferredKind::Composite(op) => {
                 let op = op.borrow_mut().take().expect("acyclic composite");

@@ -88,6 +88,15 @@ impl SoundState {
             probe_opus: false,
         }
     }
+    pub fn resident_bytes(&self) -> usize {
+        self.pcm_cache_bytes
+            + self
+                .resolve_cache
+                .values()
+                .map(|entry| entry.as_ref().map_or(0, Vec::len))
+                .sum::<usize>()
+    }
+
     pub fn set_probe_opus(&mut self, on: bool) {
         self.probe_opus = on;
         if !on {

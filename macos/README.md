@@ -128,13 +128,15 @@ scenario was actually entered (its samples show the expected `ScreenKind` base a
 beyond the budgeted caches (Metal bytes and the renderer total minus the targets, surface pools, texture
 caches, sink, text layers and uploads, each of which is judged by its own ceiling or the census gap) and the
 growth of live malloc bytes (`mstats`) beyond the
-attributed CPU caches (asset cache, prefetch queue, text bases, glyph sheets, fonts) at most 1 MiB/min after
+attributed CPU caches (asset cache, prefetch queue, text bases, glyph sheets, fonts, movie decoder, sound
+PCM, frozen layer pixels) at most 1 MiB/min after
 warm-up (fitted on 8 s window minima so overlay churn does not count; in a cyclic scenario the first quarter of
 every cycle is skipped, and physical footprint is reported beside the live bytes because it also counts the
 freed-but-dirty pages the allocator keeps),
 per-iteration settled checkpoints of the cyclic scenarios and the return-to-title cycle within 110% of the first
 checkpoint (Metal and the renderer total beyond those caches), second-half dialogue latency growth at most 20%, zero validation, readback and script errors, no
-bind group pinning a retired texture, sink resident textures within the surface budget, live HAL textures
+bind group pinning a retired texture, sink resident textures within the surface budget, frozen CPU pixels
+within the pixel budget, live HAL textures
 beyond the census (`registry + idle_pool`) growing by no more than the swapchain allowance, stable
 file-descriptor and thread counts. The exit code is non-zero when any criterion fails.
 

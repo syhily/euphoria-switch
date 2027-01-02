@@ -37,6 +37,10 @@ impl SoundHost {
 }
 
 impl SoundHostTrait for SoundHost {
+    fn resident_bytes(&self) -> usize {
+        SoundState::try_lock(&self.state).map_or(0, |state| state.resident_bytes())
+    }
+
     fn apply_event(&mut self, ev: &VmEvent) {
         match ev {
             VmEvent::FrameStart { frame } => {

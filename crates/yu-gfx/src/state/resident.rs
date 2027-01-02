@@ -153,6 +153,7 @@ impl GfxState {
             })
         });
         self.enforce_snapshot_gpu_budget();
+        self.enforce_cpu_pixel_budget();
     }
 }
 

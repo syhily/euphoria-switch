@@ -118,6 +118,7 @@ pub(crate) fn read_csv(path: &Path) -> Result<Vec<Sample>, String> {
                 "sink_text_materialized" => row.sink_text_materialized = text.parse().unwrap_or(0),
                 "pinned_groups" => row.pinned_groups = text.parse().unwrap_or(0),
                 "cpu_pixels_bytes" => row.cpu_pixels_bytes = text.parse().unwrap_or(0),
+                "gfx_cpu_pixel_budget" => row.gfx_cpu_pixel_budget = text.parse().unwrap_or(0),
                 "report_layers" => row.report_layers = text.parse().unwrap_or(0),
                 "report_visible" => row.report_visible = text.parse().unwrap_or(0),
                 "report_text_draws" => row.report_text_draws = text.parse().unwrap_or(0),

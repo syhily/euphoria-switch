@@ -88,6 +88,7 @@ impl GfxState {
                 surfaces: std::cell::RefCell::new(Default::default()),
                 frozen_pixels: BTreeMap::new(),
                 gpu_snapshot_budget: crate::state::snapshots::DEFAULT_SNAPSHOT_BUDGET_BYTES,
+                cpu_pixel_budget: crate::state::snapshots::DEFAULT_CPU_PIXEL_BUDGET_BYTES,
                 copy_seq: 0,
                 surface_edit_on_gpu: std::cell::Cell::new(false),
                 deferred_ops: Vec::new(),

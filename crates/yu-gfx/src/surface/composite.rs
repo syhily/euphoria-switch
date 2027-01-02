@@ -17,6 +17,8 @@ pub use deferred::GpuRegionRead;
 pub use deferred::PendingCache;
 pub use deferred::PixelRegion;
 pub(crate) use deferred::note_readback_failure;
+pub(crate) use deferred::pixel_clock;
+pub(crate) use deferred::set_pixel_clock;
 pub(crate) use deferred::take_readback_failure;
 pub use plan::GpuCanvasFill;
 pub use plan::GpuCompositeLayer;
@@ -43,14 +45,14 @@ pub struct CompositeLayerInput<'a> {
     pub transition: Option<TransitionInput>,
 }
 
-#[derive(PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Composite {
     pub(crate) size: SizeU32,
     pub(crate) clear: [u8; 4],
     pub(crate) inputs: smallvec::SmallVec<[Input; 4]>,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct TransitionInput {
     pub(crate) mask: FrozenSurface,
     pub(crate) t: i16,
@@ -58,7 +60,7 @@ pub struct TransitionInput {
     pub(crate) layer_a: i16,
 }
 
-#[derive(PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Input {
     pub(crate) surface: FrozenSurface,
     mode: BlendMode,
@@ -179,6 +181,8 @@ impl Composite {
             key: Rc::default(),
             source_file: None,
             storage,
+            decoded: false,
+            read_at: std::cell::Cell::new(0),
             canvas: size,
             origin: (0, 0),
             covered: size,

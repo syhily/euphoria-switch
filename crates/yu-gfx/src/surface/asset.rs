@@ -17,6 +17,9 @@ pub struct FrozenAsset {
     pub key: Rc<[u8]>,
     pub(super) source_file: Option<Rc<[u8]>>,
     pub(super) storage: PixelStorage,
+    pub(super) decoded: bool,
+
+    pub(super) read_at: std::cell::Cell<u64>,
     pub(super) canvas: SizeU32,
     pub(super) origin: (u32, u32),
     pub(super) covered: SizeU32,
@@ -50,14 +53,20 @@ impl FrozenAsset {
 
     pub fn pixels(&self) -> &Rc<Texture> {
         match &self.storage {
-            PixelStorage::Ready(pixels) => pixels,
+            PixelStorage::Ready(pixels) => {
+                self.read_at.set(crate::surface::composite::pixel_clock());
+                pixels
+            }
             PixelStorage::Composite(op) => op.pixels(),
         }
     }
 
     pub fn read_pixels(&self) -> Result<Rc<Texture>, Diag> {
         match &self.storage {
-            PixelStorage::Ready(pixels) => Ok(Rc::clone(pixels)),
+            PixelStorage::Ready(pixels) => {
+                self.read_at.set(crate::surface::composite::pixel_clock());
+                Ok(Rc::clone(pixels))
+            }
             PixelStorage::Composite(op) => op.read_pixels(),
         }
     }
@@ -166,7 +175,9 @@ impl ResidentAssets {
     pub(crate) fn freeze(&self, key: &[u8]) -> Option<FrozenAsset> {
         let entries = self.pixels.borrow();
         let (key, weak) = entries.get_key_value(key)?;
-        FrozenAsset::from_pixels(Rc::clone(key), weak.upgrade()?)
+        let mut asset = FrozenAsset::from_pixels(Rc::clone(key), weak.upgrade()?)?;
+        asset.decoded = true;
+        Some(asset)
     }
 }
 
@@ -180,6 +191,8 @@ impl FrozenAsset {
             key,
             source_file,
             storage: PixelStorage::Ready(pixels),
+            decoded: false,
+            read_at: std::cell::Cell::new(0),
             canvas: size,
             origin: (0, 0),
             covered: size,
@@ -204,6 +217,8 @@ impl FrozenAsset {
             covered: size,
             display: size,
             storage: PixelStorage::Ready(pixels),
+            decoded: false,
+            read_at: std::cell::Cell::new(0),
         })
     }
 }

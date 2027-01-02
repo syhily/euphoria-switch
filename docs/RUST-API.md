@@ -199,8 +199,15 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   command returns. `GfxState::surface_stats()` is cumulative for `commands`, `versions_created`, `cow_bytes`
   (bytes of shared storage replaced by a publish) and `flushes` (sink flushes that reported a submit), and a
   snapshot for `resident_layers`, `installed_bytes` and `pinned_bytes` (logical canvas bytes) and
-  `cpu_pixels_bytes` (the CPU pixel memory actually held: ready storages plus memoized GPU readbacks and
-  pixel blocks of the layer versions and the `frozen_pixels` entries). `gpu_snapshot_bytes` and
+  `cpu_pixels_bytes`/`cpu_pixel_storages` (the CPU pixel memory actually held by the layer versions and the
+  `frozen_pixels` entries: every decoded leaf under a `Ready`, `Composite` or `Patched` storage, every
+  memoized readback and pixel block and every version memo, deduplicated by storage identity;
+  `GfxState::cpu_pixel_ledger()` returns the same pair and `frozen_pixels` counts the entries).
+  `GfxState::set_cpu_pixel_budget(bytes)` bounds it (128 MiB on hosts, 32 MiB on Horizon): at every FrameEnd
+  the coldest holders that were not read during the tick are rewritten so their decoded assets become a lazy
+  reload through the asset loader and their memos drop, at most eight per tick; the next read decodes the
+  asset again, so a copy that the EA alpha sampling reads every tick keeps its pixels and never thrashes.
+  `gpu_snapshot_bytes` and
   `gpu_snapshot_versions` are the GPU ledger of frozen snapshots: every slot version and `frozen_pixels`
   entry whose readback closure still owns a sink texture counts its canvas bytes once (`GfxState::
   gpu_snapshot_ledger()` returns the same pair). `GfxState::set_gpu_snapshot_budget(bytes)` bounds it (64 MiB

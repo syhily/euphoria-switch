@@ -288,7 +288,9 @@ fn live_beyond_caches(row: &Sample) -> f64 {
         .saturating_sub(row.cpu_text_bases)
         .saturating_sub(row.cpu_glyph_sheets)
         .saturating_sub(row.cpu_fonts)
-        .saturating_sub(row.cpu_movie_bytes)) as f64
+        .saturating_sub(row.cpu_movie_bytes)
+        .saturating_sub(row.cpu_sound_bytes)
+        .saturating_sub(row.cpu_pixels_bytes)) as f64
 }
 
 fn mib(bytes: u64) -> f64 {
@@ -614,6 +616,13 @@ pub(crate) fn verdicts(
         "sink resident bytes within the surface budget",
         |row| row.sink_resident as u64,
         sink_budget,
+    ));
+    let pixel_budget = rows.first().map_or(0, |row| row.gfx_cpu_pixel_budget) as u64;
+    verdicts.push(ceiling_verdict(
+        rows,
+        "frozen cpu pixels within the pixel budget",
+        |row| row.cpu_pixels_bytes as u64,
+        pixel_budget,
     ));
     verdicts.push(growth_verdict(
         rows,

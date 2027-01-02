@@ -1,6 +1,7 @@
 mod budget;
 mod commands;
 mod gpu_sink;
+mod pixels;
 mod readback;
 mod versions;
 

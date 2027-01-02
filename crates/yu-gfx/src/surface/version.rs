@@ -29,7 +29,9 @@ pub fn gpu_surface_with_region(
     FrozenSurface::Asset(FrozenAsset {
         key: Rc::default(),
         source_file: None,
+        read_at: std::cell::Cell::new(0),
         storage: PixelStorage::Composite(Deferred::lazy(canvas, read, region)),
+        decoded: false,
         canvas,
         origin: (0, 0),
         covered: canvas,
@@ -137,6 +139,31 @@ impl SurfaceVersion {
             crate::surface::composite::note_readback_failure(diag);
             Rc::new(Texture::transparent(self.content.canvas()))
         })
+    }
+
+    pub(crate) fn visit_cpu_leaves(&self, visit: &mut impl FnMut(usize, usize)) {
+        self.content.visit_cpu_leaves(visit);
+        if let Some(memo) = self.pixels.borrow().as_ref() {
+            visit(Rc::as_ptr(memo) as usize, memo.rgba.len());
+        }
+    }
+
+    pub(crate) fn evicted(&self, reload: &crate::state::AssetLoader) -> Option<Rc<Self>> {
+        let content = self.content.evicted(reload);
+        if content.is_none() && self.pixels.borrow().is_none() {
+            return None;
+        }
+        let content = content.map_or_else(|| Rc::clone(&self.content), Rc::new);
+        Some(Rc::new(Self {
+            id: self.id,
+            key: self.key.clone(),
+            seq: self.seq,
+            kind: self.kind,
+            sources: self.sources.clone(),
+            snapshot: self.snapshot,
+            content,
+            pixels: RefCell::new(None),
+        }))
     }
 
     pub(crate) fn pixel_bytes(&self) -> usize {

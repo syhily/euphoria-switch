@@ -211,6 +211,13 @@ visible layers in the same tick right before the capture and rely on those chang
   `GfxState::set_gpu_snapshot_budget` (64 MiB on hosts, 16 MiB on Horizon): at every `FrameEnd` the coldest
   GPU-backed snapshots are read back to CPU pixels, at most eight per tick, so hot snapshots stay on the GPU and
   cold ones on the CPU.
+- The CPU side has the same ledger and bound: `SurfaceStats::cpu_pixels_bytes`/`cpu_pixel_storages` walk every
+  decoded leaf under the layer versions and the `frozen_pixels` entries (a command-time `COPY` freezes the
+  decoded asset itself, 5 MiB per 1280×1024 CG), and `GfxState::set_cpu_pixel_budget` (128 MiB on hosts,
+  32 MiB on Horizon) turns the coldest leaves that were not read during the tick into a lazy reload through
+  the asset loader. Only leaves the loader can reproduce are evicted: `FrozenAsset::decoded` is set by
+  `ResidentAssets::freeze` alone and cleared by every pixel edit, so painted, scaled and composited results
+  stay resident.
 
 ### GPU budgets
 

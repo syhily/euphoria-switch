@@ -150,6 +150,10 @@ pub struct SurfaceStats {
 
     pub cpu_pixels_bytes: usize,
 
+    pub cpu_pixel_storages: usize,
+
+    pub frozen_pixels: usize,
+
     pub kind_calls: [u64; SurfaceCommandKind::COUNT],
 
     pub kind_gpu: [u64; SurfaceCommandKind::COUNT],
@@ -274,6 +278,7 @@ impl SurfaceStore {
             flushes: self.session.flushes(),
             ..self.counters.snapshot()
         };
+        let mut storages = std::collections::BTreeMap::new();
         for slot in self.slots.values() {
             let Some(version) = &slot.current else {
                 continue;
@@ -282,11 +287,15 @@ impl SurfaceStore {
                 continue;
             }
             stats.resident_layers += 1;
-            stats.cpu_pixels_bytes += version.content.cpu_pixels_bytes();
+            version.visit_cpu_leaves(&mut |leaf, bytes| {
+                storages.insert(leaf, bytes);
+            });
             if version.snapshot.is_some() {
                 stats.pinned_bytes += version.pixel_bytes();
             }
         }
+        stats.cpu_pixels_bytes = storages.values().sum();
+        stats.cpu_pixel_storages = storages.len();
         stats.installed_bytes = self.installed_total;
         stats
     }

@@ -222,6 +222,47 @@ impl SurfaceStore {
         }
     }
 
+    pub fn evict_pixels(&mut self, reload: &crate::state::AssetLoader, budget: usize) -> usize {
+        let loader = reload;
+        let mut order: Vec<(LayerId, u64)> = self
+            .slots
+            .iter()
+            .filter(|(_, slot)| slot.current.is_some())
+            .map(|(layer, slot)| (layer.clone(), slot.stamp))
+            .collect();
+        order.sort_by_key(|(_, stamp)| *stamp);
+        let mut evicted = 0usize;
+        for (layer, _) in order {
+            if self.cpu_pixels_bytes() <= budget || evicted >= crate::state::PIXEL_EVICTIONS_PER_TICK {
+                break;
+            }
+            let Some(slot) = self.slots.get_mut(&layer) else {
+                continue;
+            };
+            let Some(version) = &slot.current else {
+                continue;
+            };
+            if let Some(next) = version.evicted(loader) {
+                slot.current = Some(next);
+                evicted += 1;
+            }
+        }
+        evicted
+    }
+
+    pub fn cpu_pixels_bytes(&self) -> usize {
+        let mut leaves = std::collections::BTreeMap::new();
+        for slot in self.slots.values() {
+            let Some(version) = &slot.current else {
+                continue;
+            };
+            version.visit_cpu_leaves(&mut |leaf, bytes| {
+                leaves.insert(leaf, bytes);
+            });
+        }
+        leaves.values().sum()
+    }
+
     pub fn reset(&mut self, layer: &LayerId) {
         let slot = self.slots.entry(layer.clone()).or_insert_with(SurfaceSlot::empty);
         slot.epoch = slot.epoch.wrapping_add(1);

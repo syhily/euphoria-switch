@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use crate::CopyId;
+use crate::FrozenSurface;
 use crate::LayerId;
 use crate::op::CopyKind;
 use crate::state::FrozenVersion;
@@ -26,6 +27,8 @@ pub struct SurfaceRegistry {
 
     pub(super) gpu_snapshot_budget: usize,
 
+    pub(super) cpu_pixel_budget: usize,
+
     pub(super) surface_edit_on_gpu: std::cell::Cell<bool>,
 
     pub(super) surfaces: std::cell::RefCell<crate::surface::SurfaceStore>,
@@ -36,11 +39,10 @@ pub struct SurfaceRegistry {
 impl SurfaceRegistry {
     pub fn surface_stats(&self) -> SurfaceStats {
         let mut stats = self.surfaces.borrow().stats();
-        stats.cpu_pixels_bytes += self
-            .frozen_pixels
-            .values()
-            .map(|version| version.surface.cpu_pixels_bytes())
-            .sum::<usize>();
+        let (bytes, storages) = self.cpu_pixel_ledger();
+        stats.cpu_pixels_bytes = bytes;
+        stats.cpu_pixel_storages = storages;
+        stats.frozen_pixels = self.frozen_pixels.len();
         (stats.gpu_snapshot_bytes, stats.gpu_snapshot_versions) = self.gpu_snapshot_ledger();
         stats
     }
@@ -77,6 +79,52 @@ impl SurfaceRegistry {
     }
     pub fn set_gpu_snapshot_budget(&mut self, bytes: usize) {
         self.gpu_snapshot_budget = bytes;
+    }
+
+    pub fn set_cpu_pixel_budget(&mut self, bytes: usize) {
+        self.cpu_pixel_budget = bytes;
+    }
+
+    pub fn cpu_pixel_budget(&self) -> usize {
+        self.cpu_pixel_budget
+    }
+
+    pub fn install_version(
+        &mut self,
+        layer: &LayerId,
+        seq: u64,
+        source: crate::surface::version::SurfaceSource,
+        content: Rc<FrozenSurface>,
+    ) -> Rc<crate::surface::version::SurfaceVersion> {
+        self.surfaces.borrow_mut().install(layer, seq, source, content)
+    }
+
+    pub(crate) fn frozen_pixels_bytes(&self) -> usize {
+        let mut leaves = BTreeMap::new();
+        for version in self.frozen_pixels.values() {
+            version.surface.visit_cpu_leaves(&mut |leaf, bytes| {
+                leaves.insert(leaf, bytes);
+            });
+        }
+        leaves.values().sum()
+    }
+
+    pub fn cpu_pixel_ledger(&self) -> (usize, usize) {
+        let mut leaves = BTreeMap::new();
+        for entry in self.surfaces.borrow().entries() {
+            let Some(version) = &entry.version else {
+                continue;
+            };
+            version.visit_cpu_leaves(&mut |leaf, bytes| {
+                leaves.insert(leaf, bytes);
+            });
+        }
+        for version in self.frozen_pixels.values() {
+            version.surface.visit_cpu_leaves(&mut |leaf, bytes| {
+                leaves.insert(leaf, bytes);
+            });
+        }
+        (leaves.values().sum(), leaves.len())
     }
     pub fn gpu_snapshot_budget(&self) -> usize {
         self.gpu_snapshot_budget
