@@ -1,0 +1,17 @@
+[package]
+name = "yu-codec"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MPEG-1 program stream demuxer with MPEG-1 video, MP2 and MP3 audio decoders"
+
+[lib]
+name = "yu_codec"
+path = "src/lib.rs"
+
+[dependencies]
+
+[dev-dependencies]
+
+[lints]
+workspace = true

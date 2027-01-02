@@ -1,15 +1,19 @@
 #![allow(clippy::unwrap_used)]
 
 use std::cell::RefCell;
+use std::io::Read;
 use std::rc::Rc;
 
+use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_format::script::yscm::KEY_TABLE_BYTES;
 use yu_format::script::yscm::MESSAGE_COUNT;
 use yu_format::script::ystb::Segments;
+use yu_format::source::ReadSeek;
 use yu_model::code;
 use yu_model::event::MovieGeometry;
 use yu_model::event::MovieHost;
+use yu_vfs::key::LookupKey;
 use yu_vm::BootConfig;
 use yu_vm::Vm;
 
@@ -27,6 +31,8 @@ type CoreSpec = (&'static str, &'static [(&'static str, u8, u8)]);
 struct OpenLog {
     owned: Vec<(Vec<u8>, usize)>,
 
+    streamed: Vec<(Vec<u8>, u64, [u8; 5])>,
+
     borrowed: usize,
 }
 
@@ -40,6 +46,15 @@ impl MovieHost for Recorder {
 
     fn open_owned(&mut self, file: &[u8], bytes: Vec<u8>) -> Result<(), Diag> {
         self.0.borrow_mut().owned.push((file.to_vec(), bytes.len()));
+        Ok(())
+    }
+
+    fn open_reader(&mut self, file: &[u8], mut reader: Box<dyn ReadSeek>, len: u64) -> Result<(), Diag> {
+        let mut head = [0u8; 5];
+        reader
+            .read_exact(&mut head)
+            .map_err(|e| Diag::recoverable("movie.decode", Boundary::Script).with_detail(e.to_string()))?;
+        self.0.borrow_mut().streamed.push((file.to_vec(), len, head));
         Ok(())
     }
 
@@ -126,7 +141,67 @@ fn placeholder(i: usize) -> &'static str {
     Box::leak(format!("CMD{i}").into_boxed_str())
 }
 
+fn boot_config() -> BootConfig {
+    BootConfig {
+        script_key: yu_format::key::SCRIPT_KEY,
+        ..BootConfig::default()
+    }
+}
+
+fn attach_recorder(vm: &mut Vm) -> Rc<RefCell<OpenLog>> {
+    let log = Rc::new(RefCell::new(OpenLog::default()));
+    vm.hosts.set_movie_host(Box::new(Recorder(Rc::clone(&log))));
+    log
+}
+
+fn populate(insert: &mut dyn FnMut(&[u8], Vec<u8>), movie: &str) {
+    insert(b"ysbin/ysc.ybn", movie_table());
+    insert(b"ysbin/ysl.ybn", system_labels());
+    insert(
+        b"ysbin/yst00000.ybn",
+        yu_test_support::encrypt_segments(&movie_segments(movie), 474, &yu_format::key::SCRIPT_KEY),
+    );
+    insert(b"pac/op.ypf", MPEG_PACK_HEADER.to_vec());
+}
+
+fn materialize(src: &dyn yu_vfs::DataSource, dir: &LookupKey, out: &mut dyn FnMut(&[u8], Vec<u8>)) {
+    for entry in src.list(dir).unwrap() {
+        let raw = if dir.is_root() {
+            entry.name.clone()
+        } else {
+            [dir.as_bytes(), b"/", &entry.name[..]].concat()
+        };
+        match entry.kind {
+            yu_vfs::EntryKind::Dir => materialize(src, &LookupKey::new(&raw).unwrap(), out),
+            yu_vfs::EntryKind::File => out(&raw, src.open(&LookupKey::new(&raw).unwrap()).unwrap()),
+        }
+    }
+}
+
 fn build_vm(movie: &str) -> (Vm, Rc<RefCell<OpenLog>>) {
+    let mut src = yu_test_support::synthetic::engine_vm_source();
+    populate(&mut |raw, bytes| src.insert(raw, bytes).unwrap(), movie);
+    let mut vm = Vm::boot(Box::new(src), boot_config()).unwrap();
+    let log = attach_recorder(&mut vm);
+    (vm, log)
+}
+
+fn system_labels() -> Vec<u8> {
+    let mut ysl = Vec::new();
+    ysl.extend_from_slice(b"YSLB");
+    ysl.extend_from_slice(&474u32.to_le_bytes());
+    ysl.extend_from_slice(&1u32.to_le_bytes());
+    ysl.resize(ysl.len() + yu_format::script::yslb::HASH_BLOCK_BYTES, 0);
+    ysl.push(u8::try_from(b"SYSTEM_START".len()).unwrap());
+    ysl.extend_from_slice(b"SYSTEM_START");
+    ysl.extend_from_slice(&0u32.to_le_bytes());
+    ysl.extend_from_slice(&0u32.to_le_bytes());
+    ysl.extend_from_slice(&0u16.to_le_bytes());
+    ysl.extend_from_slice(&[0, 0]);
+    ysl
+}
+
+fn movie_segments(movie: &str) -> Segments {
     let mut segs = Segments {
         version: 474,
         count: 0,
@@ -153,36 +228,7 @@ fn build_vm(movie: &str) -> (Vm, Rc<RefCell<OpenLog>>) {
     emit(WAIT, &[(0, 1, int32(1))]);
     emit(MOVIE, &[(0, 3, literal(movie)), (1, 1, int32(1))]);
     emit(WAIT, &[(0, 1, int32(1))]);
-
-    let mut ysl = Vec::new();
-    ysl.extend_from_slice(b"YSLB");
-    ysl.extend_from_slice(&474u32.to_le_bytes());
-    ysl.extend_from_slice(&1u32.to_le_bytes());
-    ysl.resize(ysl.len() + yu_format::script::yslb::HASH_BLOCK_BYTES, 0);
-    ysl.push(u8::try_from(b"SYSTEM_START".len()).unwrap());
-    ysl.extend_from_slice(b"SYSTEM_START");
-    ysl.extend_from_slice(&0u32.to_le_bytes());
-    ysl.extend_from_slice(&0u32.to_le_bytes());
-    ysl.extend_from_slice(&0u16.to_le_bytes());
-    ysl.extend_from_slice(&[0, 0]);
-
-    let mut src = yu_test_support::synthetic::engine_vm_source();
-    src.insert(b"ysbin/ysc.ybn", movie_table()).unwrap();
-    src.insert(b"ysbin/ysl.ybn", ysl).unwrap();
-    src.insert(
-        b"ysbin/yst00000.ybn",
-        yu_test_support::encrypt_segments(&segs, 474, &yu_format::key::SCRIPT_KEY),
-    )
-    .unwrap();
-    src.insert(b"pac/op.ypf", MPEG_PACK_HEADER.to_vec()).unwrap();
-    let cfg = BootConfig {
-        script_key: yu_format::key::SCRIPT_KEY,
-        ..BootConfig::default()
-    };
-    let mut vm = Vm::boot(Box::new(src), cfg).unwrap();
-    let log = Rc::new(RefCell::new(OpenLog::default()));
-    vm.hosts.set_movie_host(Box::new(Recorder(Rc::clone(&log))));
-    (vm, log)
+    segs
 }
 
 #[test]
@@ -218,4 +264,53 @@ fn movie_file_reports_a_missing_file_and_stays_out_of_movie_mode() {
         "a missing movie must be reported: {:?}",
         vm.outbox.diags()
     );
+}
+
+#[test]
+fn movie_file_streams_a_loose_file_from_a_directory_source() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/test-tmp")
+        .join(format!("yu-vm-movie-reader-{}", std::process::id()));
+    let mem = yu_test_support::synthetic::engine_vm_source();
+    materialize(&mem, &LookupKey::root(), &mut |raw, bytes| {
+        let path = root.join(String::from_utf8_lossy(raw).as_ref());
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    });
+    populate(
+        &mut |raw, bytes| {
+            let path = root.join(String::from_utf8_lossy(raw).as_ref());
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, bytes).unwrap();
+        },
+        "pac/op.ypf",
+    );
+    let mut vm = Vm::boot(Box::new(yu_vfs::DirSource::open(&root).unwrap()), boot_config()).unwrap();
+    let log = attach_recorder(&mut vm);
+    for _ in 0..3 {
+        vm.tick(&Default::default());
+    }
+
+    let log = log.borrow();
+    assert_eq!(
+        log.owned,
+        Vec::<(Vec<u8>, usize)>::new(),
+        "a directory source never hands the whole file"
+    );
+    assert_eq!(log.borrowed, 0);
+    assert_eq!(
+        log.streamed,
+        vec![(
+            b"pac/op.ypf".to_vec(),
+            MPEG_PACK_HEADER.len() as u64,
+            MPEG_PACK_HEADER[..5].try_into().unwrap()
+        )]
+    );
+    assert!(
+        !vm.outbox.diags().iter().any(|d| d.code == code::rt::MOVIE_FILE),
+        "{:?}",
+        vm.outbox.diags()
+    );
+
+    std::fs::remove_dir_all(&root).ok();
 }

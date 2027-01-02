@@ -23,6 +23,7 @@ pub use ypf::YpfSource;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::code;
+use yu_format::source::ReadSeek;
 
 pub trait DataSource: Send + Sync {
     fn open(&self, path: &LookupKey) -> Result<Vec<u8>, Diag>;
@@ -41,6 +42,10 @@ pub trait DataSource: Send + Sync {
     }
 
     fn file_len(&self, _path: &LookupKey) -> Option<u64> {
+        None
+    }
+
+    fn open_reader(&self, _path: &LookupKey) -> Option<Box<dyn ReadSeek>> {
         None
     }
 
@@ -66,6 +71,10 @@ impl<T: DataSource + ?Sized> DataSource for std::sync::Arc<T> {
 
     fn file_len(&self, path: &LookupKey) -> Option<u64> {
         (**self).file_len(path)
+    }
+
+    fn open_reader(&self, path: &LookupKey) -> Option<Box<dyn ReadSeek>> {
+        (**self).open_reader(path)
     }
 
     fn exists(&self, path: &LookupKey) -> bool {

@@ -1,4 +1,5 @@
 use yu_diag::Boundary;
+use yu_format::source::ReadSeek;
 use yu_model::code;
 use yu_model::diag;
 use yu_model::event::ArgValue;
@@ -79,6 +80,19 @@ impl Vm {
             Ok(bytes) => Some(bytes),
             Err(_) => self.aux.as_ref().and_then(|aux| aux.open(&lookup).ok()),
         }
+    }
+
+    pub(crate) fn open_asset_reader(&self, path: &[u8]) -> Option<(Box<dyn ReadSeek>, u64)> {
+        let lookup = yu_vfs::LookupKey::new(path).ok()?;
+        let reader = self
+            .src
+            .open_reader(&lookup)
+            .or_else(|| self.aux.as_ref().and_then(|aux| aux.open_reader(&lookup)))?;
+        let len = self
+            .src
+            .file_len(&lookup)
+            .or_else(|| self.aux.as_ref().and_then(|aux| aux.file_len(&lookup)))?;
+        Some((reader, len))
     }
 
     pub(crate) fn open_asset_prefix(&self, path: &[u8], max: usize) -> Option<Vec<u8>> {

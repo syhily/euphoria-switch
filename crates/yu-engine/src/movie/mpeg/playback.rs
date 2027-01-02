@@ -1,65 +1,25 @@
-use southstar_codecs::plmpeg::Plm;
+use yu_codec::mpeg::Decoder;
 use yu_diag::Boundary;
 use yu_diag::Diag;
-use yu_format::movie::mpeg::MPEG_AUDIO_LAYER_III;
-use yu_format::movie::mpeg::audio_elementary_stream;
-use yu_format::movie::mpeg::audio_stream_layer;
+use yu_format::source::ReadSeek;
 use yu_model::event::MovieAudioInfo;
 use yu_model::event::MovieFrame;
 use yu_model::event::MovieGeometry;
 use yu_model::event::MovieHost;
 
-use crate::movie::plm::PlmMovieHost;
-use crate::movie::plm::mp3::Mp3Track;
+use crate::movie::mpeg::MpegMovieHost;
 
-impl MovieHost for PlmMovieHost {
+impl MovieHost for MpegMovieHost {
     fn open(&mut self, file: &[u8], bytes: &[u8]) -> Result<(), Diag> {
         self.open_owned(file, bytes.to_vec())
     }
 
-    fn open_owned(&mut self, _file: &[u8], bytes: Vec<u8>) -> Result<(), Diag> {
-        let mp3 = audio_stream_layer(&bytes)
-            .filter(|&layer| layer == MPEG_AUDIO_LAYER_III)
-            .and_then(|_| audio_elementary_stream(&bytes))
-            .map(Mp3Track::new);
-        self.source_bytes = bytes.len();
-        let mut plm = Plm::new(bytes);
-        let (w, h) = (plm.width(), plm.height());
-        if w <= 0 || h <= 0 {
-            self.source_bytes = 0;
-            return Err(Diag::recoverable("movie.decode", Boundary::Data).with_detail(
-                "movie container/bitstream has no decodable MPEG-1 video stream (pl_mpeg supports only MPEG-1 \
-                 program streams)"
-                    .to_string(),
-            ));
-        }
-        let rate = plm.framerate();
-        self.frame_interval = if rate > 0.0 { 1.0 / rate } else { 1.0 / 30.0 };
+    fn open_owned(&mut self, file: &[u8], bytes: Vec<u8>) -> Result<(), Diag> {
+        self.start(file, Decoder::with_bytes(bytes))
+    }
 
-        let audio_streams = plm.num_audio_streams();
-        let audio_rate = if audio_streams > 0 {
-            plm.samplerate().max(0) as u32
-        } else {
-            0
-        };
-        if mp3.is_some() {
-            plm.set_audio_enabled(false);
-        }
-        self.mp3 = mp3;
-        self.has_audio = audio_rate > 0 || self.mp3.is_some();
-        self.audio_rate = audio_rate;
-        self.audio_time = 0.0;
-        self.audio_out.clear();
-        self.audio_packets = 0;
-        self.media = Some((w as u32, h as u32));
-        self.size = (0, 0);
-        self.rgba.clear();
-        self.frame_time = None;
-        self.ended = false;
-        self.playing = false;
-        self.start_ms = None;
-        self.plm = Some(plm);
-        Ok(())
+    fn open_reader(&mut self, file: &[u8], reader: Box<dyn ReadSeek>, len: u64) -> Result<(), Diag> {
+        self.start(file, Decoder::with_reader(reader, len))
     }
 
     fn set_playing(&mut self, playing: bool) -> Result<(), Diag> {
@@ -97,7 +57,7 @@ impl MovieHost for PlmMovieHost {
             if !self.ended {
                 self.advance_to(target, 4);
             }
-            if self.plm.is_some() || self.mp3.is_some() {
+            if self.decoder.is_some() {
                 self.pump_audio(target);
             }
         }
@@ -132,13 +92,11 @@ impl MovieHost for PlmMovieHost {
     }
 
     fn resident_bytes(&self) -> usize {
-        PlmMovieHost::resident_bytes(self)
+        MpegMovieHost::resident_bytes(self)
     }
 
     fn close(&mut self) {
-        self.plm = None;
-        self.mp3 = None;
-        self.source_bytes = 0;
+        self.decoder = None;
         self.media = None;
         self.rgba.clear();
         self.size = (0, 0);
@@ -151,6 +109,37 @@ impl MovieHost for PlmMovieHost {
         self.audio_time = 0.0;
         self.audio_out.clear();
         self.audio_packets = 0;
-        self.mp3 = None;
+    }
+}
+
+impl MpegMovieHost {
+    fn start(&mut self, _file: &[u8], mut decoder: Decoder) -> Result<(), Diag> {
+        let (width, height) = (decoder.width(), decoder.height());
+        if width <= 0 || height <= 0 {
+            let detail = if decoder.source_failed() {
+                "movie source read failed before the first sequence header".to_string()
+            } else {
+                "movie container/bitstream has no decodable MPEG-1 video stream (the built-in decoder supports only \
+                 MPEG-1 program streams)"
+                    .to_string()
+            };
+            return Err(Diag::recoverable("movie.decode", Boundary::Data).with_detail(detail));
+        }
+        let rate = decoder.framerate();
+        self.frame_interval = if rate > 0.0 { 1.0 / rate } else { 1.0 / 30.0 };
+        self.has_audio = decoder.has_audio();
+        self.audio_rate = decoder.sample_rate();
+        self.audio_time = 0.0;
+        self.audio_out.clear();
+        self.audio_packets = 0;
+        self.media = Some((width as u32, height as u32));
+        self.size = (0, 0);
+        self.rgba.clear();
+        self.frame_time = None;
+        self.ended = false;
+        self.playing = false;
+        self.start_ms = None;
+        self.decoder = Some(decoder);
+        Ok(())
     }
 }

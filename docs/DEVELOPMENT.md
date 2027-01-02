@@ -42,11 +42,15 @@ Sample-, AOT-, and backend-gated tests:
   stage on SPIR-V, MSL, HLSL and GLSL, checks that each entry only binds declared resources with compatible
   types, and pins the deko3d key of each stage.
 
-- `yu-engine` (`tests/movie/plm.rs`) and `yu-format` (`tests/movie/ymv.rs`) read `YURIS_SAMPLE_SDK0495` /
+- `yu-engine` (`tests/movie/mpeg.rs`) and `yu-format` (`tests/movie/ymv.rs`) read `YURIS_SAMPLE_SDK0495` /
   `YURIS_SAMPLE_MOVIE_MP2` and skip unless set or `YURIS_REQUIRE_SAMPLES=1`; `YURIS_TEST_TMP` overrides the
-  temp root; `yu-test-support::game_root` honors `YU_SMOKE_GAME`. The MP3-in-MPEG-PS path runs on the checked-in
-  `crates/yu-engine/tests/movie/fixtures/mp3_track.bin` (`yu-engine` playback and `yu-format` `tests/movie/mpeg.rs`
-  packet walking), and the real `pac/*.ypf` movies are exercised when `game/pac/true_end.ypf` is present.
+  temp root; `yu-test-support::game_root` honors `YU_SMOKE_GAME`. MPEG-PS playback runs on the checked-in
+  `crates/yu-codec/tests/fixtures/` clips (`mp2_track.bin`: MPEG-1 video with B-frames plus MP2, generated
+  with ffmpeg `testsrc`/`sine`; `mp3_track.bin`: Layer III audio). `yu-codec` `tests/golden.rs` pins every
+  video frame bit-exactly and the Layer III PCM, checks the Layer II PCM against ffmpeg's sample count and
+  RMS, and replays every clip through readers that hand out 1/7/64/4096/64K-byte chunks; `yu-engine`
+  replays the same clips in memory and through a reader, and the real `pac/*.ypf` movies are exercised when
+  `game/pac/true_end.ypf` is present.
 - `tools/run-tests.sh soak` (macOS only) builds `macos-soak` and drives the real game on the native Metal host
   through dialogue, skip, config, save/load, backlog, cg mode, movie, return-to-title, mixed and lifecycle
   scenarios (engine restart, suspend/resume, window resize; `macos/tests/soak/`), sampling RSS/footprint,
@@ -154,12 +158,12 @@ Normal and target dependencies between workspace `yu-*` crates are acyclic (dev-
 
 | Layer | Crate and direct `yu-*` normal dependencies |
 | --- | --- |
-| 0 | `yu-diag` (`Diag` records; none), `yu-nx` (bindgen-generated libnx bindings, linked on Horizon; none), `yu-shader` (WGSL assets, pipeline plan, bind group layouts, GLSL/MSL/HLSL/SPIR-V generation, offline shader tools `shader-plan` and `shader-pack`; none) |
+| 0 | `yu-diag` (`Diag` records; none), `yu-nx` (bindgen-generated libnx bindings, linked on Horizon; none), `yu-codec` (MPEG-1 program stream demux, MPEG-1 video, MPEG audio Layers I/II/III; none), `yu-shader` (WGSL assets, pipeline plan, bind group layouts, GLSL/MSL/HLSL/SPIR-V generation, offline shader tools `shader-plan` and `shader-pack`; none) |
 | 1 | `yu-font` (`yu-diag`), `yu-format` (`yu-diag`) |
 | 2 | `yu-model` (`yu-diag`, `yu-format`), `yu-vfs` (`yu-diag`, `yu-format`) |
 | 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`, plus `yu-nx` on Horizon; `save` commit in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-format`, `yu-model`), `yu-translate` (`yu-diag`, `yu-font`, `yu-format`, `yu-model`, `yu-vfs`; bins `yu-translate`, `yu-yusub`, `yu-glyph-sheet`) |
 | 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bin `yu-aot`) |
-| 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu` (also via feature `wgpu-backend`), `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`), `yu-test-support` (`yu-diag`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `test-support`, `yu-vfs`; dev-dependency-only test fixtures and reference compositor, owns `aot-fixture` bin) |
+| 5 | `yu-engine` (`yu-codec`, `yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu` (also via feature `wgpu-backend`), `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`), `yu-test-support` (`yu-diag`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `test-support`, `yu-vfs`; dev-dependency-only test fixtures and reference compositor, owns `aot-fixture` bin) |
 | 6 | `yu-host` (`yu-engine`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu` via feature `wgpu-backend`, `yu-vfs`; platform-neutral helpers) |
 | 7 | `yu-devtools` (`yu-engine`, `yu-format`, `yu-gfx`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`; `yu-unpack` in `yu_devtools::unpack`) |
 

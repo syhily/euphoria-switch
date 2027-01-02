@@ -2008,24 +2008,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "southstar-build"
-version = "1.0.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1ec4d857898d4f03806ddfa91c9087ed6d1881e3c87c7233620994561f79d8f8"
-dependencies = [
- "cc",
-]
-
-[[package]]
-name = "southstar-codecs"
-version = "1.0.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6803f42961a036af8a973e46101cdb16b5e258108944818c48f5d5a1b989c707"
-dependencies = [
- "southstar-build",
-]
-
-[[package]]
 name = "spirv"
 version = "0.4.0+sdk-1.4.341.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3023,6 +3005,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
+name = "yu-codec"
+version = "2.2.0"
+
+[[package]]
 name = "yu-diag"
 version = "2.2.0"
 
@@ -3032,8 +3018,8 @@ version = "2.2.0"
 dependencies = [
  "log",
  "sha2",
- "southstar-codecs",
  "time",
+ "yu-codec",
  "yu-diag",
  "yu-font",
  "yu-format",

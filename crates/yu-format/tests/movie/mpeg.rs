@@ -1,6 +1,5 @@
 use yu_format::movie::mpeg::MPEG_AUDIO_LAYER_III;
 use yu_format::movie::mpeg::MovieCodec;
-use yu_format::movie::mpeg::audio_elementary_stream;
 use yu_format::movie::mpeg::audio_stream_layer;
 use yu_format::movie::mpeg::is_audio_stream;
 use yu_format::movie::mpeg::pes_packets;
@@ -39,7 +38,7 @@ fn plain_header() -> Vec<u8> {
 }
 
 fn fixture() -> &'static [u8] {
-    include_bytes!("../../../yu-engine/tests/movie/fixtures/mp3_track.bin")
+    include_bytes!("../../../yu-codec/tests/fixtures/mp3_track.bin")
 }
 
 #[test]
@@ -120,24 +119,7 @@ fn audio_stream_layer_reads_the_first_audio_frame_header() {
 }
 
 #[test]
-fn audio_elementary_stream_concatenates_only_the_first_audio_stream() {
-    let mut stream = PACK.to_vec();
-    stream.extend(pes(0xc0, &stuffing_and_std_header(), b"FIRST-"));
-    stream.extend(pes(0xc1, &plain_header(), b"OTHER"));
-    stream.extend(pes(0xe0, &pts_header(), b"VIDEO"));
-    stream.extend(pes(0xc0, &pts_header(), b"SECOND"));
-    stream.extend_from_slice(&PROGRAM_END);
-
-    assert_eq!(audio_elementary_stream(&stream), Some(b"FIRST-SECOND".to_vec()));
-
-    let mut video_only = PACK.to_vec();
-    video_only.extend(pes(0xe0, &plain_header(), b"VIDEO"));
-    assert_eq!(audio_elementary_stream(&video_only), None);
-    assert_eq!(audio_elementary_stream(&[]), None);
-}
-
-#[test]
-fn mp3_fixture_reports_layer_iii_and_yields_an_elementary_stream() {
+fn mp3_fixture_reports_layer_iii() {
     let bytes = fixture();
     assert_eq!(probe_codec(&bytes[..5]), MovieCodec::Mpeg1);
     assert_eq!(audio_stream_layer(bytes), Some(MPEG_AUDIO_LAYER_III));
@@ -151,8 +133,4 @@ fn mp3_fixture_reports_layer_iii_and_yields_an_elementary_stream() {
         packets.iter().any(|(id, _)| *id == 0xc0),
         "fixture carries an audio stream"
     );
-
-    let stream = audio_elementary_stream(bytes).expect("audio elementary stream");
-    assert!(stream.len() > 1024, "audio payload too small: {}", stream.len());
-    assert_eq!(stream[..2], [0xff, 0xfb], "MP3 frame sync + MPEG-1 Layer III header");
 }

@@ -111,25 +111,6 @@ pub fn audio_stream_layer(bytes: &[u8]) -> Option<u8> {
     })
 }
 
-#[must_use]
-pub fn audio_elementary_stream(bytes: &[u8]) -> Option<Vec<u8>> {
-    let mut chosen = None;
-    let mut out = Vec::new();
-    for (id, payload) in pes_packets(bytes) {
-        if !is_audio_stream(id) {
-            continue;
-        }
-        match chosen {
-            None => chosen = Some(id),
-            Some(current) if current == id => {}
-            Some(_) => continue,
-        }
-        out.extend_from_slice(payload);
-    }
-    chosen?;
-    (!out.is_empty()).then_some(out)
-}
-
 fn pack_header_len(marker: u8) -> usize {
     if marker & 0xc0 == MPEG2_PACK_MARKER { 10 } else { 8 }
 }

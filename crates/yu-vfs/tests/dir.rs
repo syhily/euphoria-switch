@@ -1,6 +1,9 @@
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
+use std::io::Read;
+use std::io::Seek;
+use std::io::SeekFrom;
 use std::path::PathBuf;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
@@ -18,6 +21,29 @@ fn temp_root(tag: &str) -> PathBuf {
     let dir = base.join(format!("yu-vfs-{tag}-{}-{unique}", std::process::id()));
     fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("create_dir_all({}) failed: {e}", dir.display()));
     dir
+}
+
+#[test]
+fn open_reader_streams_a_loose_file() {
+    let root = temp_root("reader");
+    let payload: Vec<u8> = (0..100_000u32).map(|i| (i % 251) as u8).collect();
+    fs::create_dir_all(root.join("pac")).unwrap();
+    fs::write(root.join("pac/op.ypf"), &payload).unwrap();
+
+    let src = DirSource::open(&root).unwrap();
+    let key = LookupKey::new(b"pac/op.ypf").unwrap();
+    let mut reader = src.open_reader(&key).expect("loose files stream");
+    let mut head = [0u8; 16];
+    reader.read_exact(&mut head).unwrap();
+    assert_eq!(&head, &payload[..16]);
+    reader.seek(SeekFrom::Start(payload.len() as u64 - 4)).unwrap();
+    let mut tail = [0u8; 4];
+    reader.read_exact(&mut tail).unwrap();
+    assert_eq!(&tail, &payload[payload.len() - 4..]);
+    assert_eq!(src.file_len(&key), Some(payload.len() as u64));
+    assert!(src.open_reader(&LookupKey::new(b"pac/missing.ypf").unwrap()).is_none());
+
+    fs::remove_dir_all(&root).ok();
 }
 
 #[test]

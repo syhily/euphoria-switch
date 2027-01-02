@@ -9,5 +9,6 @@ pub mod key;
 pub mod movie;
 pub mod save;
 pub mod script;
+pub mod source;
 pub mod text;
 pub mod translation;

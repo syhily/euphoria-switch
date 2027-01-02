@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::code;
+use yu_format::source::ReadSeek;
 
 use crate::DataSource;
 use crate::DirTree;
@@ -213,6 +214,12 @@ impl DataSource for DirSource {
 
     fn file_len(&self, path: &LookupKey) -> Option<u64> {
         fs::metadata(self.files.get(path)?).ok().map(|metadata| metadata.len())
+    }
+
+    fn open_reader(&self, path: &LookupKey) -> Option<Box<dyn ReadSeek>> {
+        let real = self.files.get(path)?;
+        let file = fs::File::open(real).ok()?;
+        Some(Box::new(file))
     }
 
     fn exists(&self, path: &LookupKey) -> bool {

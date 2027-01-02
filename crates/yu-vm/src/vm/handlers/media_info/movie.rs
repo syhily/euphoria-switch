@@ -79,15 +79,23 @@ impl Vm {
                     _ => {
                         self.media.movie.file = Some(file.clone());
                         self.media.movie.playing = false;
-                        if self.hosts.movie_host.is_some() {
-                            let bytes = self.open_asset(file);
-                            let result = match (self.hosts.movie_host.as_mut(), bytes) {
-                                (Some(host), Some(bytes)) => host.open_owned(file, bytes),
-                                _ => Err(diag::recoverable(
+                        let streamed = self.open_asset_reader(file);
+                        let resident = if streamed.is_some() {
+                            None
+                        } else {
+                            self.open_asset(file)
+                        };
+                        if let Some(host) = self.hosts.movie_host.as_mut() {
+                            let result = if let Some((reader, len)) = streamed {
+                                host.open_reader(file, reader, len)
+                            } else if let Some(bytes) = resident {
+                                host.open_owned(file, bytes)
+                            } else {
+                                Err(diag::recoverable(
                                     code::rt::MOVIE_FILE,
                                     Boundary::Script,
                                     format!("MOVIE movie read failed: {}", String::from_utf8_lossy(file)),
-                                )),
+                                ))
                             };
                             if let Err(d) = result {
                                 let d = self.locate(d);

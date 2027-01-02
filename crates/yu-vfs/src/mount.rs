@@ -1,4 +1,5 @@
 use yu_diag::Diag;
+use yu_format::source::ReadSeek;
 
 use crate::DataSource;
 use crate::Entry;
@@ -90,6 +91,10 @@ impl DataSource for Mount {
             }
         }
         None
+    }
+
+    fn open_reader(&self, path: &LookupKey) -> Option<Box<dyn ReadSeek>> {
+        self.sources.iter().rev().find_map(|source| source.open_reader(path))
     }
 
     fn exists(&self, path: &LookupKey) -> bool {

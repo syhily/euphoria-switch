@@ -268,19 +268,18 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
 - Fixed boot/runtime policy (`EngineOptions::yusub: Option<Vec<u8>>` via `Yusub::from_bytes` is the only
   translation input; `tunnel: None` = plain CP932): script key is fixed `yu_format::key::SCRIPT_KEY` =
   `[0x78, 0x1b, 0x73, 0x30]`; `math3d_position_scale` fixed `1.28`; icons embedded; video only
-  `plm::PlmMovieHost` via `crate::movie::build_movie_host()` (MPEG-1 video; MP2 audio through pl_mpeg; MPEG-1
-  Layer III audio through `southstar_codecs::minimp3` after `yu_format::movie::mpeg` extracts the audio
-  elementary stream; `MovieHost::open_owned` hands the movie bytes to the backend by ownership — the decoder
-  takes the whole container, 45–186 MiB for the `pac/*.ypf` movies, so the host drops the decoder, the
-  container bytes and the extracted audio stream as soon as the video and audio streams have drained and
-  keeps only the last frame presentable; `resident_bytes()` reports what is still held and the macOS soak
-  subtracts it from the live malloc slope. The intended end state is a fixed streaming ring: inside
-  `southstar-codecs` the demuxer waits for partial packets and both elementary-stream decoders already run on
-  128 KiB rings, `yu-vfs` serves `open_range` from every source and `minimp3` decodes packet by packet, so the
-  host could feed 256 KiB chunks through a `MovieSource` and hand MP3 PES payloads to the audio decoder as they
-  arrive — but every published crate version (1.0.5–1.0.13) exposes only `Plm::new(Vec<u8>)` with the demux and
-  buffer modules private, so the whole container stays resident until an upstream `Plm::ring()`/`write`/
-  `signal_end` lands or the plmpeg module is vendored); bundled assets
+  `mpeg::MpegMovieHost` via `crate::movie::build_movie_host()` on `yu-codec`
+  (an in-tree MPEG-1 program stream player: ISO/IEC 11172-1 demux over a 512 KiB sliding window, ISO/IEC
+  11172-2 video and ISO/IEC 11172-3 audio Layers I/II/III;
+  `Decoder::with_reader` pulls 128 KiB chunks from any `Read + Seek`, so a movie never loads as a whole).
+  `MovieHost::open_reader` is the primary entry: `yu-vm` obtains a `yu_format::source::ReadSeek` plus the
+  length from `DataSource::open_reader`/`file_len` (`DirSource` and `Mount` stream loose files; `MemSource`
+  and compressed YPF entries return no reader and fall back to `open_owned`), and the host keeps only the
+  window, the video ring, the decoder reference frames and the last RGBA frame resident (about 9 MiB for a
+  1024×768 movie instead of 45–186 MiB). `resident_bytes()` reports what is still held and the macOS soak
+  subtracts it from the live malloc slope; the host drops the decoder once the video and audio streams have
+  drained and keeps the last frame presentable. `audio_stream_layer` on `yu_format::movie::mpeg` still
+  classifies the first audio frame for callers that need the layer without decoding; bundled assets
   via `Project::overlay()` `SharedMem` (mount order: pack, loose, resources, `overlay`; loose directory sources
   hide only files carrying the `YPF\0` magic, so non-YPF `.ypf` files such as the `pac/*.ypf` MPEG-PS movies
   stay readable as loose files); VM events emitted directly via `emit`
@@ -510,7 +509,8 @@ version 1):
   `SurfaceSinkStats::held_textures`/`held_bytes` count the textures the sink's readback closures still own,
   `checked_out`/`checked_out_held` the pool's outstanding textures and `pooled_bytes` the idle surface pool,
   which the macOS soak subtracts, together with every other budgeted GPU cache, from the Metal and renderer
-  totals before judging growth, since those caches are bounded by their own budget verdicts. `GpuMemory` breaks the sink total into
+  totals before judging growth, since those caches are bounded by their own budget verdicts. `GpuMemory` breaks the
+  sink total into
   `sink_textures`, `sink_targets`, `sink_exact`, `sink_inputs` and `sink_produced`. `texture_holders(id)` lists
   every registry that still holds a texture (`surfaces.*`, `targets`, `textures.*`, `text_uploads`, `text_gpu.*`,
   `pipelines.*`, `exact_compose.bind_groups`, `sink.*`), and `texture_registry()` does so for every live id,

@@ -1,10 +1,15 @@
-use southstar_codecs::plmpeg::Frame as PlmFrame;
+use yu_codec::mpeg::Decoder;
+use yu_codec::mpeg::Frame;
 use yu_model::event::MovieFrame;
 
-use crate::movie::plm::PlmMovieHost;
+use crate::movie::mpeg::MpegMovieHost;
 
-impl PlmMovieHost {
-    pub(super) fn convert_frame(&mut self, frame: &PlmFrame<'_>) {
+const AUDIO_PACKET_BUDGET: u32 = 32;
+
+const AUDIO_LEAD_SECONDS: f64 = 0.20;
+
+impl MpegMovieHost {
+    fn convert_frame(&mut self, frame: &Frame<'_>) {
         let (w, h) = (frame.width, frame.height);
         if w == 0 || h == 0 {
             return;
@@ -57,11 +62,11 @@ impl PlmMovieHost {
     }
 
     pub(super) fn advance_to(&mut self, target: f64, budget: u32) {
-        let Some(mut plm) = self.plm.take() else {
+        let Some(mut decoder) = self.decoder.take() else {
             return;
         };
 
-        let rate = plm.framerate();
+        let rate = decoder.framerate();
         if rate > 0.0 {
             self.frame_interval = 1.0 / rate;
         }
@@ -72,7 +77,7 @@ impl PlmMovieHost {
             {
                 break;
             }
-            match plm.decode_video() {
+            match decoder.decode_video() {
                 Some(frame) => {
                     let time = frame.time;
                     self.convert_frame(&frame);
@@ -85,54 +90,51 @@ impl PlmMovieHost {
                 }
             }
         }
-        if self.ended && (self.mp3.is_some() || !self.has_audio) {
-            self.source_bytes = 0;
+        if self.ended && !self.has_audio {
             return;
         }
-        self.plm = Some(plm);
+        self.decoder = Some(decoder);
     }
 
     pub(super) fn pump_audio(&mut self, target: f64) {
         if !self.has_audio {
             return;
         }
-        let lead = 0.20;
-        if let Some(mp3) = self.mp3.as_mut() {
-            let packets = mp3.pump(target + lead, &mut self.audio_out, &mut self.audio_time);
-            self.audio_rate = mp3.rate();
-            self.audio_packets += u64::from(packets);
-            if self.ended && mp3.finished() {
-                self.mp3 = None;
-            }
-            return;
-        }
         if self.audio_rate == 0 {
-            return;
+            self.audio_rate = self.decoder.as_mut().map_or(0, Decoder::sample_rate);
+            if self.audio_rate == 0 {
+                return;
+            }
         }
-        let Some(mut plm) = self.plm.take() else {
+        let Some(mut decoder) = self.decoder.take() else {
             return;
         };
-        let rate = f64::from(self.audio_rate);
         let mut packets = 0u32;
         let mut drained = false;
-        while packets < 32 && self.audio_time <= target + lead {
-            let Some(samples) = plm.decode_audio() else {
+        while packets < AUDIO_PACKET_BUDGET && self.audio_time <= target + AUDIO_LEAD_SECONDS {
+            let Some(frame) = decoder.decode_audio() else {
                 drained = true;
                 break;
             };
-            let frames = samples.interleaved.len() / 2;
-            self.audio_out.reserve(samples.interleaved.len());
-            for &sample in &samples.interleaved {
-                self.audio_out.push((sample * 32767.0) as i16);
-            }
-            self.audio_time = samples.time + frames as f64 / rate;
+            self.audio_rate = frame.sample_rate;
+            self.audio_out.reserve(frame.interleaved.len());
+            push_interleaved(frame.interleaved, frame.channels as usize, &mut self.audio_out);
+            self.audio_time = frame.time + frame.samples as f64 / f64::from(frame.sample_rate);
             packets += 1;
         }
         self.audio_packets += u64::from(packets);
         if drained && self.ended {
-            self.source_bytes = 0;
             return;
         }
-        self.plm = Some(plm);
+        self.decoder = Some(decoder);
+    }
+}
+
+fn push_interleaved(samples: &[f32], channels: usize, out: &mut Vec<i16>) {
+    for frame in samples.chunks_exact(channels.max(1)) {
+        let left = frame[0];
+        let right = frame.get(1).copied().unwrap_or(left);
+        out.push((left * 32767.0) as i16);
+        out.push((right * 32767.0) as i16);
     }
 }

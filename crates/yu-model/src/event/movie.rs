@@ -1,4 +1,6 @@
+use yu_diag::Boundary;
 use yu_diag::Diag;
+use yu_format::source::ReadSeek;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MovieInfo {
@@ -45,6 +47,14 @@ pub trait MovieHost {
 
     fn open_owned(&mut self, file: &[u8], bytes: Vec<u8>) -> Result<(), Diag> {
         self.open(file, &bytes)
+    }
+
+    fn open_reader(&mut self, file: &[u8], mut reader: Box<dyn ReadSeek>, _len: u64) -> Result<(), Diag> {
+        let mut bytes = Vec::new();
+        reader
+            .read_to_end(&mut bytes)
+            .map_err(|error| Diag::recoverable("movie.decode", Boundary::Data).with_detail(error.to_string()))?;
+        self.open_owned(file, bytes)
     }
 
     fn set_playing(&mut self, playing: bool) -> Result<(), Diag>;

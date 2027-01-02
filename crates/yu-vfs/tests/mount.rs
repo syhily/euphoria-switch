@@ -1,8 +1,11 @@
 #![allow(clippy::unwrap_used)]
 
+use std::io::Read;
+
 use yu_diag::Diag;
 use yu_vfs::DataSource;
 use yu_vfs::Entry;
+use yu_vfs::dir::DirSource;
 use yu_vfs::key::LookupKey;
 use yu_vfs::mem::MemSource;
 use yu_vfs::missing;
@@ -96,4 +99,30 @@ fn upper_directory_shadows_lower_file() {
     let entries = mount.list(&a).unwrap();
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].name, b"b.txt");
+}
+
+#[test]
+fn open_reader_prefers_the_latest_source_that_streams() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/test-tmp")
+        .join(format!("yu-vfs-mount-reader-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("pac")).unwrap();
+    std::fs::write(root.join("pac/op.ypf"), b"\x00\x00\x01\xba\x21movie").unwrap();
+    let mut mount = Mount::new();
+    mount.push(mem(&[(b"pac/op.ypf", b"memory")]));
+    assert!(
+        mount.open_reader(&LookupKey::root()).is_none(),
+        "memory sources do not stream"
+    );
+    mount.push(Box::new(DirSource::open(&root).unwrap()));
+
+    let mut reader = mount
+        .open_reader(&LookupKey::new(b"pac/op.ypf").unwrap())
+        .expect("dir layer streams");
+    let mut head = [0u8; 5];
+    reader.read_exact(&mut head).unwrap();
+    assert_eq!(&head, &[0x00, 0x00, 0x01, 0xba, 0x21]);
+    assert!(mount.open_reader(&LookupKey::new(b"missing.ypf").unwrap()).is_none());
+
+    std::fs::remove_dir_all(&root).ok();
 }
