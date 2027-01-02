@@ -247,6 +247,60 @@ fn slope_since(rows: &[Sample], cut: f64, value: impl Fn(&Sample) -> f64) -> Opt
     fit_slope(&window_minima(&points))
 }
 
+fn scenario_groups(rows: &[Sample], cut: f64) -> Vec<(&str, Vec<&Sample>)> {
+    let mut groups: Vec<(&str, Vec<&Sample>)> = Vec::new();
+    for row in rows.iter().filter(|row| row.elapsed_s >= cut) {
+        match groups.last_mut() {
+            Some((name, group)) if *name == row.scenario.as_str() => group.push(row),
+            _ => groups.push((row.scenario.as_str(), vec![row])),
+        }
+    }
+    groups
+}
+
+fn grouped_slopes(rows: &[Sample], cut: f64, value: impl Fn(&Sample) -> f64 + Copy) -> Vec<(String, Option<f64>)> {
+    scenario_groups(rows, cut)
+        .into_iter()
+        .map(|(name, group)| (name.to_string(), slope_after(&group, Duration::from_secs(0), value)))
+        .collect()
+}
+
+fn grouped_verdict(
+    criterion: &str,
+    slopes: &[(String, Option<f64>)],
+    limit: f64,
+    note: impl Fn() -> String,
+) -> Verdict {
+    let worst = slopes
+        .iter()
+        .filter_map(|(_, slope)| *slope)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let listing = slopes
+        .iter()
+        .map(|(name, slope)| {
+            format!(
+                "{name} {}",
+                slope.map_or_else(|| "n/a".to_string(), |slope| format!("{slope:+.2}"))
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    Verdict {
+        criterion: criterion.to_string(),
+        status: if slopes.iter().all(|(_, slope)| slope.is_none()) {
+            Status::Inconclusive
+        } else if worst <= limit {
+            Status::Pass
+        } else {
+            Status::Fail
+        },
+        detail: format!(
+            "per-scenario slopes (MiB/min) after the steady cut: {listing}; worst {worst:+.2} (limit {limit:.1}); {}",
+            note()
+        ),
+    }
+}
+
 fn steady_verdict(
     criterion: &str,
     metal: Option<f64>,
@@ -551,23 +605,18 @@ pub(crate) fn verdicts(
         whole_metal.zip(whole_gpu).map(|(metal, gpu)| metal - gpu),
         thresholds.gpu_mib_per_min,
     ));
-    verdicts.push(Verdict {
-        criterion: "process live memory steady state (whole run after warm-up)".to_string(),
-        status: match slope_since(rows, cut, live_beyond_caches) {
-            Some(slope) if slope <= thresholds.footprint_mib_per_min => Status::Pass,
-            Some(_) => Status::Fail,
-            None => Status::Inconclusive,
+    verdicts.push(grouped_verdict(
+        "process live memory steady state (per scenario after the steady cut)",
+        &grouped_slopes(rows, cut, live_beyond_caches),
+        thresholds.footprint_mib_per_min,
+        || {
+            format!(
+                "live malloc bytes beyond the decoded pixel caches and snapshots, glyph sheets, fonts, movie and sound caches, whole run from {cut:.0}s on; raw footprint {} MiB/min",
+                slope_since(rows, cut, |row| row.footprint_bytes as f64)
+                    .map_or_else(|| "n/a".to_string(), |slope| format!("{slope:+.2}"))
+            )
         },
-        detail: format!(
-            "live malloc bytes beyond the decoded pixel caches and snapshots, glyph sheets, fonts, movie and sound caches {} MiB/min from {:.0}s on (limit {:.1}); raw footprint {} MiB/min",
-            slope_since(rows, cut, live_beyond_caches)
-            .map_or_else(|| "n/a".to_string(), |slope| format!("{slope:+.2}")),
-            cut,
-            thresholds.footprint_mib_per_min,
-            slope_since(rows, cut, |row| row.footprint_bytes as f64)
-                .map_or_else(|| "n/a".to_string(), |slope| format!("{slope:+.2}")),
-        ),
-    });
+    ));
     verdicts.push(match table.iter().find(|row| row.name == "dialogue") {
         Some(row) if row.frame_p95_first_ms > 0.0 && row.line_p95_first_ms > 0.0 => {
             let frame_ok = row.frame_p95_second_ms <= row.frame_p95_first_ms * thresholds.latency_ratio;
@@ -995,7 +1044,7 @@ fn humantime(duration: Duration) -> String {
 #[test]
 fn footprint_slope_excludes_the_asset_cache() {
     const MIB: u64 = 1024 * 1024;
-    let samples: Vec<Sample> = (0..40)
+    let samples: Vec<Sample> = (0..120)
         .map(|index| Sample {
             elapsed_s: f64::from(index) * 5.0,
             scenario: "dialogue".into(),
@@ -1019,8 +1068,48 @@ fn footprint_slope_excludes_the_asset_cache() {
 }
 
 #[test]
+fn grouped_slopes_do_not_count_a_floor_change_between_scenarios() {
+    let mut rows: Vec<Sample> = Vec::new();
+    for (scenario, floor) in [("dialogue", 200.0), ("title", 250.0)] {
+        for index in 0..120 {
+            rows.push(Sample {
+                elapsed_s: rows.last().map_or(0.0, |row| row.elapsed_s) + 5.0,
+                scenario: scenario.into(),
+                malloc_live_bytes: ((floor + (index % 3) as f64) * MIB) as usize,
+                ..Default::default()
+            });
+        }
+    }
+    let live = |row: &Sample| row.malloc_live_bytes as f64;
+    let whole = slope_since(&rows, 0.0, live).expect("whole-run slope");
+    assert!(whole > 1.0, "one fit across both floors climbs: {whole}");
+    let slopes = grouped_slopes(&rows, 0.0, live);
+    assert_eq!(slopes.len(), 2, "one fit per scenario");
+    for (name, slope) in &slopes {
+        let slope = slope.expect("enough windows per scenario");
+        assert!(slope.abs() < 1e-6, "{name} is flat on its own: {slope}");
+    }
+    rows.truncate(120);
+    for index in 0..120 {
+        rows.push(Sample {
+            elapsed_s: rows.last().map_or(0.0, |row| row.elapsed_s) + 5.0,
+            scenario: "title".into(),
+            malloc_live_bytes: ((250.0 + index as f64) * MIB) as usize,
+            ..Default::default()
+        });
+    }
+    let slopes = grouped_slopes(&rows, 0.0, live);
+    assert!(slopes[0].1.unwrap().abs() < 1e-6, "the flat scenario stays flat");
+    assert!(
+        slopes[1].1.unwrap() > 5.0,
+        "a scenario growing 1 MiB per 5 s is judged: {}",
+        slopes[1].1.unwrap()
+    );
+}
+
+#[test]
 fn steady_slope_ignores_the_fill_after_each_cycle_and_misaligned_minima() {
-    let mut rows: Vec<Sample> = (0..120)
+    let mut rows: Vec<Sample> = (0..360)
         .map(|index| {
             let mut row = Sample {
                 elapsed_s: f64::from(index),
