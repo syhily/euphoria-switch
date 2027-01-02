@@ -63,6 +63,17 @@ pub(crate) enum Either<L, R> {
     Right(R),
 }
 
+fn fill_key(fill: &yu_gfx::FrozenFill) -> FillKey {
+    (
+        fill.canvas.width,
+        fill.canvas.height,
+        fill.covered.width,
+        fill.covered.height,
+        fill.rgba,
+        fill.padding,
+    )
+}
+
 impl UploadKey {
     pub(crate) fn new(asset: &FrozenAsset) -> Self {
         let (origin, covered) = asset.region();
@@ -245,23 +256,49 @@ impl SinkShared {
         pixels: Option<&Texture>,
     ) -> Result<Rc<TexRef>, Diag> {
         match surface {
-            FrozenSurface::Fill(_) => {
-                let texture = surface.to_texture();
-                let id = self.gpu.upload(
-                    &self.ctx,
-                    texture.width,
-                    texture.height,
-                    &texture.rgba,
-                    "surface sink fill input",
-                )?;
-                self.stats.upload_bytes = self.stats.upload_bytes.saturating_add(texture.rgba.len() as u64);
-                self.gpu
-                    .shared(id)
-                    .ok_or_else(|| Diag::fatal("gpu.surface_sink.upload", Boundary::Platform))
-            }
+            FrozenSurface::Fill(_) => self.fill_pixels_texture(surface),
 
             FrozenSurface::Asset(_) => self.input_texture(surface, pixels),
         }
+    }
+
+    fn fill_pixels_texture(&mut self, source: &FrozenSurface) -> Result<Rc<TexRef>, Diag> {
+        let FrozenSurface::Fill(fill) = source else {
+            return Err(Diag::recoverable("gpu.surface_sink.source", Boundary::Platform)
+                .with_detail("only pixel-backed surfaces execute on the gpu"));
+        };
+        let key = fill_key(fill);
+        let used = self.next_input_use();
+        if let Some(input) = self.fill_inputs.get_mut(&key) {
+            input.used = used;
+            return self
+                .gpu
+                .shared(input.id)
+                .ok_or_else(|| Diag::fatal("gpu.surface_sink.fill", Boundary::Platform));
+        }
+        let texture = source.to_texture();
+        let id = self.gpu.upload(
+            &self.ctx,
+            texture.width,
+            texture.height,
+            &texture.rgba,
+            "surface sink fill input",
+        )?;
+        self.stats.upload_bytes = self.stats.upload_bytes.saturating_add(texture.rgba.len() as u64);
+        let shared = self
+            .gpu
+            .shared(id)
+            .ok_or_else(|| Diag::fatal("gpu.surface_sink.upload", Boundary::Platform))?;
+        self.input_bytes = self.input_bytes.saturating_add(texture.rgba.len());
+        self.fill_inputs.insert(
+            key,
+            FillInput {
+                id,
+                bytes: texture.rgba.len(),
+                used,
+            },
+        );
+        Ok(shared)
     }
 
     pub(crate) fn fill_texture(&mut self, source: &FrozenSurface) -> Result<Rc<TexRef>, Diag> {
@@ -273,14 +310,7 @@ impl SinkShared {
             return Err(Diag::recoverable("gpu.surface_sink.source", Boundary::Platform)
                 .with_detail("a cropped fill keeps the cpu kernel"));
         }
-        let key: FillKey = (
-            fill.canvas.width,
-            fill.canvas.height,
-            fill.covered.width,
-            fill.covered.height,
-            fill.rgba,
-            fill.padding,
-        );
+        let key = fill_key(fill);
         let used = self.next_input_use();
         if let Some(input) = self.fill_inputs.get_mut(&key) {
             input.used = used;
