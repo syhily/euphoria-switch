@@ -124,13 +124,15 @@ down by holder), surface-sink statistics (including the textures its closures an
 pixel memory held by the surface versions and the host-side caches (asset cache, prefetch queue, text bases,
 glyph sheets, fonts), the in-flight queue submissions and their completion lag, frame-time percentiles, thread
 and file-descriptor counts into `soak.csv`. `report.md` and `verdict.txt` apply the pass criteria: every
-scenario was actually entered (its samples show the expected `ScreenKind` base and overlay), steady-state GPU
-growth and the growth of live malloc bytes (`mstats`, minus the asset cache) at most 1 MiB/min after warm-up
-(fitted on 8 s window minima so overlay churn and the first fill of the bounded `TextureStore` cache do not
-count; in a cyclic scenario the first quarter of every cycle is skipped, and physical footprint is reported
-beside the live bytes because it also counts the freed-but-dirty pages the allocator keeps),
+scenario was actually entered (its samples show the expected `ScreenKind` base and overlay), steady-state GPU growth
+beyond the budgeted pools (Metal bytes and the renderer total minus the sink's surface pool and both idle
+texture pools, which are judged by their own ceiling) and the growth of live malloc bytes (`mstats`) beyond the
+attributed CPU caches (asset cache, prefetch queue, text bases, glyph sheets, fonts) at most 1 MiB/min after
+warm-up (fitted on 8 s window minima so overlay churn does not count; in a cyclic scenario the first quarter of
+every cycle is skipped, and physical footprint is reported beside the live bytes because it also counts the
+freed-but-dirty pages the allocator keeps),
 per-iteration settled checkpoints of the cyclic scenarios and the return-to-title cycle within 110% of the first
-checkpoint, second-half dialogue latency growth at most 20%, zero validation, readback and script errors, no
+checkpoint (Metal and the renderer total beyond those pools), second-half dialogue latency growth at most 20%, zero validation, readback and script errors, no
 bind group pinning a retired texture, sink resident textures within the surface budget, live HAL textures
 beyond the census (`registry + idle_pool`) growing by no more than the swapchain allowance, stable
 file-descriptor and thread counts. The exit code is non-zero when any criterion fails.

@@ -74,6 +74,8 @@ pub(crate) struct RecyclePoint {
 
     pub(crate) gpu_total: usize,
 
+    pub(crate) gpu_pooled_bytes: usize,
+
     pub(crate) rss_bytes: u64,
 }
 
@@ -522,6 +524,7 @@ impl Soak {
             metal_bytes: sample.metal_bytes,
             footprint_bytes: sample.footprint_bytes,
             gpu_total: sample.gpu_total,
+            gpu_pooled_bytes: sample.gpu_pooled_bytes,
             rss_bytes: sample.rss_bytes,
         }
     }

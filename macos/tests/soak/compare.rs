@@ -94,6 +94,7 @@ pub(crate) fn read_csv(path: &Path) -> Result<Vec<Sample>, String> {
                 "registry_bytes" => row.registry_bytes = text.parse().unwrap_or(0),
                 "idle_pool" => row.idle_pool = text.parse().unwrap_or(0),
                 "idle_pool_bytes" => row.idle_pool_bytes = text.parse().unwrap_or(0),
+                "gpu_pooled_bytes" => row.gpu_pooled_bytes = text.parse().unwrap_or(0),
                 "gfx_gpu_snapshot_bytes" => row.gfx_gpu_snapshot_bytes = text.parse().unwrap_or(0),
                 "gfx_gpu_snapshot_versions" => row.gfx_gpu_snapshot_versions = text.parse().unwrap_or(0),
                 "sink_executed" => row.sink_executed = text.parse().unwrap_or(0),

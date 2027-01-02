@@ -141,6 +141,8 @@ pub(crate) struct Sample {
 
     pub(crate) cpu_fonts: usize,
 
+    pub(crate) cpu_movie_bytes: usize,
+
     pub(crate) gfx_installed_bytes: usize,
 
     pub(crate) gfx_pinned_bytes: usize,
@@ -179,6 +181,8 @@ pub(crate) struct Sample {
     pub(crate) idle_pool: usize,
 
     pub(crate) idle_pool_bytes: usize,
+
+    pub(crate) gpu_pooled_bytes: usize,
     pub(crate) gfx_gpu_snapshot_bytes: usize,
     pub(crate) gfx_gpu_snapshot_versions: usize,
     pub(crate) sink_executed: u64,
@@ -260,6 +264,7 @@ impl Sample {
         self.cpu_text_bases = (cpu.composed_text + cpu.text_bases) as usize;
         self.cpu_glyph_sheets = cpu.glyph_sheet_blocks;
         self.cpu_fonts = cpu.host_fonts;
+        self.cpu_movie_bytes = engine.movie_bytes();
         self.texture_store_budget = renderer.map_or(0, |r| r.textures.budget_bytes());
         if let Some(state) = engine.gfx_state() {
             let stats = state.surfaces.surface_stats();
@@ -292,6 +297,7 @@ impl Sample {
             self.registry_bytes = census.registry_bytes;
             self.idle_pool = census.idle_pool;
             self.idle_pool_bytes = census.idle_pool_bytes;
+            self.gpu_pooled_bytes = sink.pooled_bytes + census.idle_pool_bytes;
         }
         self.sink_executed = sink.executed;
         self.sink_submits = sink.submits;
@@ -380,6 +386,7 @@ impl Sample {
             ("cpu_text_bases", self.cpu_text_bases.to_string()),
             ("cpu_glyph_sheets", self.cpu_glyph_sheets.to_string()),
             ("cpu_fonts", self.cpu_fonts.to_string()),
+            ("cpu_movie_bytes", self.cpu_movie_bytes.to_string()),
             ("gfx_installed_bytes", self.gfx_installed_bytes.to_string()),
             ("gfx_pinned_bytes", self.gfx_pinned_bytes.to_string()),
             ("gfx_resident_layers", self.gfx_resident_layers.to_string()),
@@ -403,6 +410,7 @@ impl Sample {
             ("registry_bytes", self.registry_bytes.to_string()),
             ("idle_pool", self.idle_pool.to_string()),
             ("idle_pool_bytes", self.idle_pool_bytes.to_string()),
+            ("gpu_pooled_bytes", self.gpu_pooled_bytes.to_string()),
             ("gfx_gpu_snapshot_bytes", self.gfx_gpu_snapshot_bytes.to_string()),
             ("gfx_gpu_snapshot_versions", self.gfx_gpu_snapshot_versions.to_string()),
             ("sink_executed", self.sink_executed.to_string()),

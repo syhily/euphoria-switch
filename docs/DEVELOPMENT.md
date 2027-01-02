@@ -54,7 +54,8 @@ Sample-, AOT-, and backend-gated tests:
   frame-time percentiles, threads and file descriptors into `soak.csv`; `report.md` and `verdict.txt` fail when a
   scenario was never entered, on steady-state growth after warm-up, missing recycling after return-to-title,
   second-half latency growth, any validation, readback or script error, a bind group pinning a retired texture,
-  sink resident textures over the surface budget or live HAL textures beyond the `texture_census()` registries.
+  sink resident textures over the surface budget or live HAL textures beyond the `texture_census()` registries;
+  the GPU and live-malloc slopes are judged beyond the budgeted pools and the attributed CPU caches.
   `--baseline <dir>` compares a run with a previous output directory per scenario (`compare.md`).
   `SOAK_TIER=smoke|soak|overnight` selects the tier (~10 min, ~2 h, ~8 h);
   see [macos/README.md](../macos/README.md).

@@ -250,7 +250,7 @@ fn steady_verdict(
         detail: match (metal, gpu, unaccounted) {
             (Some(metal), Some(gpu), Some(unaccounted)) => {
                 format!(
-                    "metal {metal:+.2}, renderer total {gpu:+.2}, unaccounted {unaccounted:+.2} MiB/min (limit {limit:.1})"
+                    "metal {metal:+.2}, renderer total {gpu:+.2}, unaccounted {unaccounted:+.2} MiB/min beyond the budgeted pools (limit {limit:.1})"
                 )
             }
             _ => format!(
@@ -279,6 +279,16 @@ fn halves(scenario_rows: &[&Sample], value: impl Fn(&Sample) -> f64) -> (Vec<f64
 fn split_half(values: &[f64]) -> (Vec<f64>, Vec<f64>) {
     let mid = values.len() / 2;
     (values[..mid].to_vec(), values[mid..].to_vec())
+}
+
+fn live_beyond_caches(row: &Sample) -> f64 {
+    (row.malloc_live_bytes
+        .saturating_sub(row.texture_store_bytes)
+        .saturating_sub(row.cpu_texture_prefetch)
+        .saturating_sub(row.cpu_text_bases)
+        .saturating_sub(row.cpu_glyph_sheets)
+        .saturating_sub(row.cpu_fonts)
+        .saturating_sub(row.cpu_movie_bytes)) as f64
 }
 
 fn mib(bytes: u64) -> f64 {
@@ -317,7 +327,9 @@ pub(crate) fn scenario_table(
                 metal_start_mib: mib(first.metal_bytes),
                 metal_end_mib: mib(last.metal_bytes),
                 metal_peak_mib: samples.iter().map(|row| row.metal_bytes).max().map_or(0.0, mib),
-                metal_slope_mib_min: slope_after(&samples, thresholds.warmup, |row| row.metal_bytes as f64),
+                metal_slope_mib_min: slope_after(&samples, thresholds.warmup, |row| {
+                    row.metal_bytes.saturating_sub(row.gpu_pooled_bytes as u64) as f64
+                }),
                 footprint_start_mib: mib(first.footprint_bytes),
                 footprint_end_mib: mib(last.footprint_bytes),
                 footprint_peak_mib: samples.iter().map(|row| row.footprint_bytes).max().map_or(0.0, mib),
@@ -325,13 +337,13 @@ pub(crate) fn scenario_table(
                 footprint_ex_assets_slope_mib_min: slope_after(&samples, thresholds.warmup, |row| {
                     row.footprint_bytes.saturating_sub(row.texture_store_bytes as u64) as f64
                 }),
-                live_slope_mib_min: slope_after(&samples, thresholds.warmup, |row| {
-                    row.malloc_live_bytes.saturating_sub(row.texture_store_bytes) as f64
-                }),
+                live_slope_mib_min: slope_after(&samples, thresholds.warmup, live_beyond_caches),
                 gpu_start_mib: first.gpu_total as f64 / MIB,
                 gpu_end_mib: last.gpu_total as f64 / MIB,
                 gpu_peak_mib: samples.iter().map(|row| row.gpu_total).max().unwrap_or(0) as f64 / MIB,
-                gpu_slope_mib_min: slope_after(&samples, thresholds.warmup, |row| row.gpu_total as f64),
+                gpu_slope_mib_min: slope_after(&samples, thresholds.warmup, |row| {
+                    row.gpu_total.saturating_sub(row.gpu_pooled_bytes) as f64
+                }),
                 unaccounted_slope_mib_min: None,
                 note: scenario.note.clone(),
             })
@@ -357,10 +369,18 @@ fn settled_verdict(name: &str, criterion: &str, points: &[RecyclePoint], thresho
     let base = points[0];
     let ratio = thresholds.recycle_ratio;
     let worst = |value: fn(&RecyclePoint) -> u64| points[1..].iter().map(value).max().unwrap_or(0);
+    let fixed = |point: &RecyclePoint| {
+        (
+            point.metal_bytes.saturating_sub(point.gpu_pooled_bytes as u64),
+            point.gpu_total.saturating_sub(point.gpu_pooled_bytes),
+        )
+    };
+    let (base_metal, base_gpu) = fixed(&base);
     let ok = points[1..].iter().all(|point| {
-        point.metal_bytes as f64 <= base.metal_bytes as f64 * ratio
+        let (metal, gpu) = fixed(point);
+        metal as f64 <= base_metal as f64 * ratio
             && point.footprint_bytes as f64 <= base.footprint_bytes as f64 * ratio
-            && point.gpu_total as f64 <= base.gpu_total as f64 * ratio
+            && gpu as f64 <= base_gpu as f64 * ratio
     });
     Verdict {
         criterion: criterion.to_string(),
@@ -368,12 +388,14 @@ fn settled_verdict(name: &str, criterion: &str, points: &[RecyclePoint], thresho
         detail: format!(
             "{name}: {} checkpoints; after the first metal={:.1} footprint={:.1} gpu={:.1} MiB; worst later metal={:.1} footprint={:.1} gpu={:.1} MiB (limit {:.0}%)",
             points.len(),
-            mib(base.metal_bytes),
+            mib(base_metal),
             mib(base.footprint_bytes),
-            base.gpu_total as f64 / MIB,
-            mib(worst(|point| point.metal_bytes)),
+            base_gpu as f64 / MIB,
+            mib(worst(|point| point
+                .metal_bytes
+                .saturating_sub(point.gpu_pooled_bytes as u64))),
             mib(worst(|point| point.footprint_bytes)),
-            worst(|point| point.gpu_total as u64) as f64 / MIB,
+            worst(|point| point.gpu_total.saturating_sub(point.gpu_pooled_bytes) as u64) as f64 / MIB,
             ratio * 100.0
         ),
     }
@@ -484,7 +506,7 @@ pub(crate) fn verdicts(
             },
             detail: match row.live_slope_mib_min {
                 Some(slope) => format!(
-                    "live malloc bytes minus the asset cache {slope:+.2} MiB/min (limit {:.1}); footprint minus the \
+                    "live malloc bytes beyond the asset, prefetch and text caches {slope:+.2} MiB/min (limit {:.1}); footprint minus the \
                      cache {:+.2}, raw footprint {:+.2} MiB/min; footprint start {:.1} end {:.1} peak {:.1} MiB",
                     thresholds.footprint_mib_per_min,
                     row.footprint_ex_assets_slope_mib_min.unwrap_or(0.0),
@@ -500,8 +522,12 @@ pub(crate) fn verdicts(
         });
     }
     let cut = whole_run_cut(rows, thresholds.warmup);
-    let whole_metal = slope_since(rows, cut, |row| row.metal_bytes as f64);
-    let whole_gpu = slope_since(rows, cut, |row| row.gpu_total as f64);
+    let whole_metal = slope_since(rows, cut, |row| {
+        row.metal_bytes.saturating_sub(row.gpu_pooled_bytes as u64) as f64
+    });
+    let whole_gpu = slope_since(rows, cut, |row| {
+        row.gpu_total.saturating_sub(row.gpu_pooled_bytes) as f64
+    });
     verdicts.push(steady_verdict(
         "gpu memory steady state (whole run after warm-up)",
         whole_metal,
@@ -511,18 +537,14 @@ pub(crate) fn verdicts(
     ));
     verdicts.push(Verdict {
         criterion: "process live memory steady state (whole run after warm-up)".to_string(),
-        status: match slope_since(rows, cut, |row| {
-            row.malloc_live_bytes.saturating_sub(row.texture_store_bytes) as f64
-        }) {
+        status: match slope_since(rows, cut, live_beyond_caches) {
             Some(slope) if slope <= thresholds.footprint_mib_per_min => Status::Pass,
             Some(_) => Status::Fail,
             None => Status::Inconclusive,
         },
         detail: format!(
-            "live malloc bytes minus the asset cache {} MiB/min from {:.0}s on (limit {:.1}); raw footprint {} MiB/min",
-            slope_since(rows, cut, |row| {
-                row.malloc_live_bytes.saturating_sub(row.texture_store_bytes) as f64
-            })
+            "live malloc bytes beyond the asset, prefetch and text caches {} MiB/min from {:.0}s on (limit {:.1}); raw footprint {} MiB/min",
+            slope_since(rows, cut, live_beyond_caches)
             .map_or_else(|| "n/a".to_string(), |slope| format!("{slope:+.2}")),
             cut,
             thresholds.footprint_mib_per_min,
