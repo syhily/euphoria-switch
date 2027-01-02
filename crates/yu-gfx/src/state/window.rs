@@ -57,72 +57,64 @@ impl GfxState {
             self.push_diag("WINDOW", error::unimplemented(error::code::WINDOW_UNSUPPORTED, detail));
         }
         let mut pending: Option<Diag> = None;
-        let alpha = match a {
-            Some(v) => match i16::try_from(v) {
-                Ok(v) => Some(v),
-                Err(_) => {
-                    pending = Some(error::recoverable(
-                        error::code::ARG_TYPE,
-                        format!("WINDOW[A={v}] exceeds the s16 storage range"),
-                    ));
-                    None
-                }
-            },
-            None => None,
+        let patch = WindowPatch {
+            alpha: checked_window_arg("A", a, "the s16 storage range", &mut pending),
+            sx: checked_window_arg("SX", sx, "u32", &mut pending),
+            sy: checked_window_arg("SY", sy, "u32", &mut pending),
+            wsx: checked_window_arg("WSX", wsx, "u32", &mut pending),
+            wsy: checked_window_arg("WSY", wsy, "u32", &mut pending),
+            cgid,
+            caption,
+            fullscreen,
+            fullscreen_button,
+            e,
+            x,
+            y,
+            z,
+            max_mode,
+            min_mode,
+            minimized,
+            close_mode,
+            maximized,
+            active,
+            menu_id,
+            resize_flag,
+            flash,
+            flash_time,
         };
-        let sx_u32 = match sx {
-            Some(w) => match u32::try_from(w) {
-                Ok(w) => Some(w),
-                Err(_) => {
-                    pending = Some(error::recoverable(
-                        error::code::ARG_TYPE,
-                        format!("WINDOW[SX={w}] exceeds u32"),
-                    ));
-                    None
-                }
-            },
-            None => None,
-        };
-        let sy_u32 = match sy {
-            Some(h) => match u32::try_from(h) {
-                Ok(h) => Some(h),
-                Err(_) => {
-                    pending = Some(error::recoverable(
-                        error::code::ARG_TYPE,
-                        format!("WINDOW[SY={h}] exceeds u32"),
-                    ));
-                    None
-                }
-            },
-            None => None,
-        };
-        let wsx_u32 = match wsx {
-            Some(w) => match u32::try_from(w) {
-                Ok(w) => Some(w),
-                Err(_) => {
-                    pending = Some(error::recoverable(
-                        error::code::ARG_TYPE,
-                        format!("WINDOW[WSX={w}] exceeds u32"),
-                    ));
-                    None
-                }
-            },
-            None => None,
-        };
-        let wsy_u32 = match wsy {
-            Some(h) => match u32::try_from(h) {
-                Ok(h) => Some(h),
-                Err(_) => {
-                    pending = Some(error::recoverable(
-                        error::code::ARG_TYPE,
-                        format!("WINDOW[WSY={h}] exceeds u32"),
-                    ));
-                    None
-                }
-            },
-            None => None,
-        };
-        let is_new = !self.windows_state.windows.contains_key(&(no as u8));
+        self.apply_window_patch(no as u8, patch);
+        if let Some(d) = pending {
+            self.push_diag("WINDOW", d);
+        }
+    }
+
+    fn apply_window_patch(&mut self, no: u8, patch: WindowPatch) {
+        let WindowPatch {
+            alpha,
+            sx,
+            sy,
+            wsx,
+            wsy,
+            cgid,
+            caption,
+            fullscreen,
+            fullscreen_button,
+            e,
+            x,
+            y,
+            z,
+            max_mode,
+            min_mode,
+            minimized,
+            close_mode,
+            maximized,
+            active,
+            menu_id,
+            resize_flag,
+            flash,
+            flash_time,
+        } = patch;
+        let is_new = !self.windows_state.windows.contains_key(&no);
         let default_w = if is_new && no != 0 {
             128
         } else {
@@ -136,21 +128,21 @@ impl GfxState {
         let entry = self
             .windows_state
             .windows
-            .entry(no as u8)
-            .or_insert_with(|| WindowState::new(no as u8, None));
+            .entry(no)
+            .or_insert_with(|| WindowState::new(no, None));
         if is_new && no != 0 {
             entry.size = Some(SizeU32 {
-                width: sx_u32.unwrap_or(128),
-                height: sy_u32.unwrap_or(128),
+                width: sx.unwrap_or(128),
+                height: sy.unwrap_or(128),
             });
-        } else if sx_u32.is_some() || sy_u32.is_some() {
+        } else if sx.is_some() || sy.is_some() {
             let cur = entry.size.unwrap_or(SizeU32 {
                 width: default_w,
                 height: default_h,
             });
             entry.size = Some(SizeU32 {
-                width: sx_u32.unwrap_or(cur.width),
-                height: sy_u32.unwrap_or(cur.height),
+                width: sx.unwrap_or(cur.width),
+                height: sy.unwrap_or(cur.height),
             });
         }
         if let Some(b) = cgid {
@@ -190,33 +182,6 @@ impl GfxState {
         if let Some(v) = min_mode {
             entry.min_mode = v;
         }
-        if wsx_u32.is_some() || wsy_u32.is_some() {
-            let logical = entry.size.unwrap_or(SizeU32 {
-                width: default_w,
-                height: default_h,
-            });
-            let (cw, ch) = match (wsx_u32, wsy_u32) {
-                (Some(w), Some(h)) => (w, h),
-                (Some(w), None) => {
-                    let h = if logical.width > 0 {
-                        (u64::from(logical.height) * u64::from(w) / u64::from(logical.width)) as u32
-                    } else {
-                        logical.height
-                    };
-                    (w, h)
-                }
-                (None, Some(h)) => {
-                    let w = if logical.height > 0 {
-                        (u64::from(logical.width) * u64::from(h) / u64::from(logical.height)) as u32
-                    } else {
-                        logical.width
-                    };
-                    (w, h)
-                }
-                (None, None) => unreachable!(),
-            };
-            entry.outer_size = Some(SizeU32 { width: cw, height: ch });
-        }
         if let Some(v) = minimized {
             entry.minimize = v;
             entry.minimized = v != 0;
@@ -225,9 +190,20 @@ impl GfxState {
         if let Some(v) = close_mode {
             entry.close_mode = v;
         }
-        if sx_u32.is_some() || sy_u32.is_some() || wsx_u32.is_some() || wsy_u32.is_some() {
-            let cw = sx_u32.or(wsx_u32);
-            let ch = sy_u32.or(wsy_u32);
+        if let Some(b) = menu_id {
+            entry.menu_id = b;
+        }
+        if let Some(v) = resize_flag {
+            entry.resize_enabled = v;
+        }
+        let logical = entry.size.unwrap_or(SizeU32 {
+            width: default_w,
+            height: default_h,
+        });
+        entry.outer_size = outer_size(logical, wsx, wsy).or(entry.outer_size);
+        if sx.is_some() || sy.is_some() || wsx.is_some() || wsy.is_some() {
+            let cw = sx.or(wsx);
+            let ch = sy.or(wsy);
             entry.client_resize_req = Some(match entry.client_resize_req {
                 Some((pw, ph)) => (cw.or(pw), ch.or(ph)),
                 None => (cw, ch),
@@ -237,31 +213,16 @@ impl GfxState {
             entry.maximize_req = Some(v != 0);
         }
         if x.is_some() || y.is_some() {
-            let cx = x.unwrap_or(entry.x);
-            let cy = y.unwrap_or(entry.y);
-            entry.pos_req = Some((cx, cy));
+            entry.pos_req = Some((x.unwrap_or(entry.x), y.unwrap_or(entry.y)));
         }
         if flash.is_some() || flash_time.is_some() {
             entry.flash_req = Some((flash.unwrap_or(0), flash_time.unwrap_or(500)));
         }
-        if let Some(v) = active
-            && v == 1
-            && no == 0
-        {
+        if active == Some(1) && no == 0 {
             entry.focus_req = true;
         }
-        if let Some(b) = menu_id {
-            entry.menu_id = b;
-        }
-        if let Some(v) = resize_flag {
-            entry.resize_enabled = v;
-        }
-
         self.windows_state.windows_rev = self.windows_state.windows_rev.wrapping_add(1);
         self.windows_state.script_windows_rev = self.windows_state.script_windows_rev.wrapping_add(1);
-        if let Some(d) = pending {
-            self.push_diag("WINDOW", d);
-        }
     }
 
     pub(crate) fn apply_windowend(&mut self, args: &[ArgValue]) {
@@ -373,4 +334,67 @@ impl GfxState {
             .keys()
             .any(|k| k.len() > prefix.len() && k.starts_with(&prefix) && !k[prefix.len()..].contains(&b'/'))
     }
+}
+
+struct WindowPatch {
+    alpha: Option<i16>,
+    sx: Option<u32>,
+    sy: Option<u32>,
+    wsx: Option<u32>,
+    wsy: Option<u32>,
+    cgid: Option<Vec<u8>>,
+    caption: Option<Vec<u8>>,
+    fullscreen: Option<i64>,
+    fullscreen_button: Option<i64>,
+    e: Option<i64>,
+    x: Option<i64>,
+    y: Option<i64>,
+    z: Option<i64>,
+    max_mode: Option<i64>,
+    min_mode: Option<i64>,
+    minimized: Option<i64>,
+    close_mode: Option<i64>,
+    maximized: Option<i64>,
+    active: Option<i64>,
+    menu_id: Option<Vec<u8>>,
+    resize_flag: Option<i64>,
+    flash: Option<i64>,
+    flash_time: Option<i64>,
+}
+
+fn checked_window_arg<T: TryFrom<i64>>(
+    name: &str,
+    value: Option<i64>,
+    range: &str,
+    pending: &mut Option<Diag>,
+) -> Option<T> {
+    let v = value?;
+    match T::try_from(v) {
+        Ok(v) => Some(v),
+        Err(_) => {
+            *pending = Some(error::recoverable(
+                error::code::ARG_TYPE,
+                format!("WINDOW[{name}={v}] exceeds {range}"),
+            ));
+            None
+        }
+    }
+}
+
+fn outer_size(logical: SizeU32, wsx: Option<u32>, wsy: Option<u32>) -> Option<SizeU32> {
+    let (w, h) = match (wsx, wsy) {
+        (Some(w), Some(h)) => (w, h),
+        (Some(w), None) if logical.width > 0 => (
+            w,
+            (u64::from(logical.height) * u64::from(w) / u64::from(logical.width)) as u32,
+        ),
+        (Some(w), None) => (w, logical.height),
+        (None, Some(h)) if logical.height > 0 => (
+            (u64::from(logical.width) * u64::from(h) / u64::from(logical.height)) as u32,
+            h,
+        ),
+        (None, Some(h)) => (logical.width, h),
+        (None, None) => return None,
+    };
+    Some(SizeU32 { width: w, height: h })
 }
