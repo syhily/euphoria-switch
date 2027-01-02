@@ -51,7 +51,7 @@ impl GfxState {
             .map(crate::FrozenSurface::Fill),
             TextureRef::Asset(key) => match self.resident_asset(key) {
                 Some(asset) => Some(crate::FrozenSurface::Asset(asset)),
-                None if self.resident_assets.is_missing(key) => {
+                None if self.assets.resident_assets.is_missing(key) => {
                     crate::FrozenFill::new(SizeU32 { width: 1, height: 1 }, [128, 128, 128, 0])
                         .map(crate::FrozenSurface::Fill)
                 }
@@ -59,6 +59,7 @@ impl GfxState {
             },
             TextureRef::Snapshot(id) => self.frozen_surface(*id).cloned(),
             TextureRef::Movie { asset, frame } => self
+                .assets
                 .movie_loader
                 .as_ref()
                 .and_then(|load| load(asset, *frame))
@@ -71,18 +72,19 @@ impl GfxState {
     }
 
     pub fn layer_surface_size(&self, id: &LayerId) -> Option<SizeU32> {
-        let layer = &self.nodes.get(id)?.layer;
+        let layer = &self.tree.nodes.get(id)?.layer;
         if layer.is_group() {
             return Some(self.set_canvas_size(id, layer));
         }
         match &layer.texture {
-            TextureRef::Asset(key) => self.asset_sizes.get(key.as_ref()).copied(),
+            TextureRef::Asset(key) => self.assets.asset_sizes.get(key.as_ref()).copied(),
             TextureRef::Snapshot(copy_id) => self.snapshot_display_size(*copy_id),
-            TextureRef::Movie { asset, .. } => self.movie_metas.get(asset.as_ref()).map(|meta| SizeU32 {
+            TextureRef::Movie { asset, .. } => self.assets.movie_metas.get(asset.as_ref()).map(|meta| SizeU32 {
                 width: meta.width,
                 height: meta.height,
             }),
             TextureRef::Offscreen(group) => self
+                .tree
                 .nodes
                 .get(group)
                 .map(|node| self.set_canvas_size(group, &node.layer)),

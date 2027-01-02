@@ -12,7 +12,7 @@ impl GfxState {
         let mut out = rustc_hash::FxHashSet::default();
         let mut stack: Vec<(&'a LayerId, bool)> = roots.map(|id| (id, true)).collect();
         while let Some((id, is_root)) = stack.pop() {
-            let Some(node) = self.nodes.get(id) else {
+            let Some(node) = self.tree.nodes.get(id) else {
                 continue;
             };
             let keep = if node.layer.is_group() {
@@ -23,7 +23,7 @@ impl GfxState {
             if !node.children.is_empty() {
                 let children = self.child_order(node);
                 for child in children.iter() {
-                    if let Some((key, _)) = self.nodes.get_key_value(child) {
+                    if let Some((key, _)) = self.tree.nodes.get_key_value(child) {
                         stack.push((key, false));
                     }
                 }

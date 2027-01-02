@@ -119,12 +119,12 @@ fn p3_cg_vectors_match_0474_handler() {
     ] {
         let mut st = state();
         cg(&mut st, b"missing", &extra);
-        assert!(!st.nodes.contains_key(&layer_path("missing")));
+        assert!(!st.tree.nodes.contains_key(&layer_path("missing")));
     }
 
     let mut st = state();
     cg(&mut st, b"A", &[("FILE", EngineValue::Str(b"img".to_vec()))]);
-    assert!(!st.nodes.contains_key(&layer_path("A")));
+    assert!(!st.tree.nodes.contains_key(&layer_path("A")));
     assert!(has_diag(&st, error::code::IMAGE_Z_MISSING));
 
     let mut st = state();
@@ -196,7 +196,7 @@ fn p3_cg_vectors_match_0474_handler() {
             ("E", EngineValue::Int(1)),
         ],
     );
-    assert!(!st.nodes.contains_key(&layer_path("B")));
+    assert!(!st.tree.nodes.contains_key(&layer_path("B")));
     assert!(has_diag(&st, error::code::IMAGE_RID_UNSUPPORTED));
 
     let a_slot = table()
@@ -209,31 +209,35 @@ fn p3_cg_vectors_match_0474_handler() {
         let mut st = state();
         let a = layer_path("A");
         st.create_image(&a, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 4, height: 4 }));
-        let layer = Rc::make_mut(&mut st.nodes.get_mut(&a).unwrap().layer);
+        let layer = Rc::make_mut(&mut st.tree.nodes.get_mut(&a).unwrap().layer);
         layer.alpha = 200;
         let mut arg = ArgValue::new(a_slot, Value::Int(if op == 2 { -30 } else { 30 }));
         arg.offset = matches!(op, 1 | 2);
         arg.compound = op;
         st.apply_cg_parts(b"A", None, &[arg], 1, None, None);
-        assert_eq!(i64::from(st.nodes[&a].layer.pending_alpha), pending, "operator {op}");
-        assert_eq!(st.nodes[&a].layer.alpha, 200);
+        assert_eq!(
+            i64::from(st.tree.nodes[&a].layer.pending_alpha),
+            pending,
+            "operator {op}"
+        );
+        assert_eq!(st.tree.nodes[&a].layer.alpha, 200);
     }
     let mut st = state();
     let a = layer_path("A");
     st.create_image(&a, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 4, height: 4 }));
-    Rc::make_mut(&mut st.nodes.get_mut(&a).unwrap().layer).alpha = 200;
+    Rc::make_mut(&mut st.tree.nodes.get_mut(&a).unwrap().layer).alpha = 200;
     let mut arg = ArgValue::new(a_slot, Value::Int(0));
     arg.compound = 4;
     st.apply_cg_parts(b"A", None, &[arg], 1, None, None);
-    assert_eq!(st.nodes[&a].layer.pending_alpha, 200);
+    assert_eq!(st.tree.nodes[&a].layer.pending_alpha, 200);
 
     let mut st = state();
     let a = layer_path("A");
     st.create_image(&a, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 4, height: 4 }));
-    Rc::make_mut(&mut st.nodes.get_mut(&a).unwrap().layer).alpha = 200;
+    Rc::make_mut(&mut st.tree.nodes.get_mut(&a).unwrap().layer).alpha = 200;
     let arg = ArgValue::new(a_slot, Value::Float(30.7));
     st.apply_cg_parts(b"A", None, &[arg], 1, None, None);
-    assert_eq!(st.nodes[&a].layer.pending_alpha, 30);
+    assert_eq!(st.tree.nodes[&a].layer.pending_alpha, 30);
 
     let mut st = state();
     cg(
@@ -248,6 +252,7 @@ fn p3_cg_vectors_match_0474_handler() {
         ],
     );
     let t = st
+        .tree
         .nodes
         .get(&layer_path("A"))
         .unwrap()

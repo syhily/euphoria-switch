@@ -175,11 +175,11 @@ impl GfxState {
     pub(crate) fn apply_cgact_prebound(&mut self, call: &CgActCall<'_>) {
         self.invalidate_frame();
         self.frame = call.frame;
-        self.cur_call = call.script.zip(call.pc);
-        self.cur_call_cmd.clear();
-        self.cur_call_cmd.push_str("CGACT");
+        self.script.cur_call = call.script.zip(call.pc);
+        self.script.cur_call_cmd.clear();
+        self.script.cur_call_cmd.push_str("CGACT");
         self.collect_cgact_fields(call);
-        self.cur_call = None;
+        self.script.cur_call = None;
     }
 
     fn collect_cgact_fields(&mut self, call: &CgActCall<'_>) {
@@ -188,7 +188,7 @@ impl GfxState {
             ..CgActFields::default()
         };
         for a in call.params {
-            let Some(Some(slot)) = self.cgact_slot_plan.get(usize::from(a.slot)) else {
+            let Some(Some(slot)) = self.script.cgact_slot_plan.get(usize::from(a.slot)) else {
                 self.arg_slot_missing("CGACT", a.slot);
                 continue;
             };
@@ -257,7 +257,12 @@ impl GfxState {
                     );
                     return;
                 }
-                paths[index] = Some(self.path_interner.normalize(bytes, None, bytes.ends_with(b"/")).path);
+                paths[index] = Some(
+                    self.tree
+                        .path_interner
+                        .normalize(bytes, None, bytes.ends_with(b"/"))
+                        .path,
+                );
             }
         }
         let Some(source) = paths[0].clone() else {

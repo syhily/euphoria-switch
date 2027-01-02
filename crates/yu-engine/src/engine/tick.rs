@@ -137,7 +137,7 @@ impl Engine {
                 self.renderer.extend_warm_uploads(&scan.keys);
             }
             if !scan.texts.is_empty()
-                && let Some(style) = self.state.as_ref().map(|state| state.borrow().style.clone())
+                && let Some(style) = self.state.as_ref().map(|state| state.borrow().text.style.clone())
             {
                 self.renderer.prefetch_text(&scan.texts, &style);
             }

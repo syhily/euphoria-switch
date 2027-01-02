@@ -45,7 +45,7 @@ fn lint_and_lint2_queries_match_numbered_and_scalar_writes() {
             table.clone(),
             GfxConfig::new(Viewport::new(100, 100)).with_button_number_info(true),
         );
-        state.cg_names = vec![Some(std::rc::Rc::from("LINT")), Some(std::rc::Rc::from("LINT2"))];
+        state.script.cg_names = vec![Some(std::rc::Rc::from("LINT")), Some(std::rc::Rc::from("LINT2"))];
         apply_cg_named_test(
             &mut state,
             b"BTN_A1",
@@ -117,12 +117,12 @@ fn numbered_cg_matches_individual_writes_including_aliases_and_missing_layers() 
     let mut batch = state();
     let mut scalar = state();
     for s in [&mut batch, &mut scalar] {
-        s.cg_names = vec![Some(std::rc::Rc::from("LINT2"))];
+        s.script.cg_names = vec![Some(std::rc::Rc::from("LINT2"))];
         add(s, "BTN_A1", 256, 0);
         add(s, "BTN_B1", 256, 1);
     }
     let a = LayerId::new(b":/W0/BTN_A1");
-    let held = Rc::clone(&batch.nodes[&a].layer);
+    let held = Rc::clone(&batch.tree.nodes[&a].layer);
     let names = [
         b"A".to_vec(),
         b"B".to_vec(),
@@ -156,35 +156,38 @@ fn numbered_cg_matches_individual_writes_including_aliases_and_missing_layers() 
     );
     let shared = host.state();
     let actual = shared.borrow();
-    assert_eq!(actual.nodes.len(), scalar.nodes.len());
-    for (id, expected) in &scalar.nodes {
-        assert_eq!(actual.nodes[id].layer, expected.layer);
+    assert_eq!(actual.tree.nodes.len(), scalar.tree.nodes.len());
+    for (id, expected) in &scalar.tree.nodes {
+        assert_eq!(actual.tree.nodes[id].layer, expected.layer);
     }
-    assert_eq!(actual.nodes[&a].layer.extra.get("LINT2"), Some(&EngineValue::Int(4)));
+    assert_eq!(
+        actual.tree.nodes[&a].layer.extra.get("LINT2"),
+        Some(&EngineValue::Int(4))
+    );
     assert!(!held.extra.contains_key("LINT2"));
 }
 
 #[test]
 fn button_number_rewrites_preserve_held_layers_and_skip_identical_values() {
     let mut state = state();
-    state.cg_names = vec![Some(std::rc::Rc::from("LINT2")), Some(std::rc::Rc::from("LINT"))];
+    state.script.cg_names = vec![Some(std::rc::Rc::from("LINT2")), Some(std::rc::Rc::from("LINT"))];
     let id = add(&mut state, "BUTTON", 256, 0);
     for (slot, name) in [(0, "LINT2"), (1, "LINT")] {
         let set = |value| ArgValue::new(slot, Value::Int(value));
         state.apply_cg_parts(b"BUTTON", None, &[set(17)], 1, None, None);
-        let snapshot = Rc::clone(&state.nodes[&id].layer);
+        let snapshot = Rc::clone(&state.tree.nodes[&id].layer);
         state.apply_cg_parts(b"BUTTON", None, &[set(17)], 2, None, None);
-        assert!(Rc::ptr_eq(&snapshot, &state.nodes[&id].layer));
+        assert!(Rc::ptr_eq(&snapshot, &state.tree.nodes[&id].layer));
         state.apply_cg_parts(b"BUTTON", None, &[set(18)], 3, None, None);
         assert_eq!(snapshot.extra.get(name), Some(&EngineValue::Int(17)));
-        assert_eq!(state.nodes[&id].layer.extra.get(name), Some(&EngineValue::Int(18)));
+        assert_eq!(state.tree.nodes[&id].layer.extra.get(name), Some(&EngineValue::Int(18)));
     }
 }
 
 #[test]
 fn cg_fast_path_skips_layer_clone_on_noop_and_applies_mutations() {
     let mut state = state();
-    state.cg_names = vec![
+    state.script.cg_names = vec![
         Some(std::rc::Rc::from("ID")),
         Some(std::rc::Rc::from("A")),
         Some(std::rc::Rc::from("Z")),
@@ -193,9 +196,9 @@ fn cg_fast_path_skips_layer_clone_on_noop_and_applies_mutations() {
     let a = add(&mut state, "A", 0, 0);
     let b = add(&mut state, "B", 256, 1);
     state.apply_cg_parts(b"A", None, &[ArgValue::new(1, Value::Int(0))], 1, None, None);
-    let held = Rc::clone(&state.nodes.get(&a).expect("A").layer);
+    let held = Rc::clone(&state.tree.nodes.get(&a).expect("A").layer);
     state.apply_cg_parts(b"A", None, &[ArgValue::new(1, Value::Int(0))], 1, None, None);
-    assert!(Rc::ptr_eq(&held, &state.nodes.get(&a).expect("A").layer));
+    assert!(Rc::ptr_eq(&held, &state.tree.nodes.get(&a).expect("A").layer));
 
     state.apply_cg_parts(
         b"A",
@@ -209,13 +212,13 @@ fn cg_fast_path_skips_layer_clone_on_noop_and_applies_mutations() {
         None,
         None,
     );
-    let updated = &state.nodes.get(&a).expect("A").layer;
+    let updated = &state.tree.nodes.get(&a).expect("A").layer;
     assert_eq!(updated.alpha, 0);
     assert_eq!(updated.pending_alpha, 256);
     assert_eq!(updated.z, 10);
     assert_eq!(updated.transform.x, 12.0);
     assert_eq!(screen_layer_ids(&state.frame()), vec![b.display()]);
     state.on_event(&VmEvent::FrameEnd { frame: 2 });
-    assert_eq!(state.nodes.get(&a).expect("A").layer.alpha, 256);
+    assert_eq!(state.tree.nodes.get(&a).expect("A").layer.alpha, 256);
     assert_eq!(screen_layer_ids(&state.frame()), vec![b.display(), a.display()]);
 }

@@ -83,7 +83,7 @@ fn ea_lifecycle_matches_0474_vectors() {
         for _ in 0..2 {
             cg(&mut state, b"A", &[("E", intv(0))]);
         }
-        let layer = &state.nodes[&a].layer;
+        let layer = &state.tree.nodes[&a].layer;
         assert_eq!(
             i64::from(layer.visible),
             int(get(&evidence, "same_tick_repeated_e.live_e"))
@@ -109,7 +109,7 @@ fn ea_lifecycle_matches_0474_vectors() {
             ],
         );
         let base = "normal_cgact_no_flush";
-        let layer = &state.nodes[&a].layer;
+        let layer = &state.tree.nodes[&a].layer;
         assert_eq!(
             i64::from(layer.pending_visible),
             int(get(&evidence, &format!("{base}.pending_e")))
@@ -208,7 +208,7 @@ fn ea_lifecycle_matches_0474_vectors() {
                 } else {
                     path::normalize(format!("A/{name}").as_bytes(), None, false).path
                 };
-                let layer = &state.nodes[&layer_path].layer;
+                let layer = &state.tree.nodes[&layer_path].layer;
                 let base = format!("{key}.live.{i}");
                 assert_eq!(
                     i64::from(layer.visible),
@@ -238,7 +238,7 @@ fn ea_lifecycle_matches_0474_vectors() {
         let a = add(&mut state, "A", 256, 0);
         cg(&mut state, b"A", &[("E", intv(0)), ("A", intv(128))]);
         cg(&mut state, b"A", &[("FILE", EngineValue::Str(b"x".to_vec()))]);
-        let layer = &state.nodes[&a].layer;
+        let layer = &state.tree.nodes[&a].layer;
         assert_eq!(
             i64::from(layer.pending_visible),
             int(get(&evidence, "file_rebind_keeps_pending.pending_e"))

@@ -20,7 +20,7 @@ impl GfxState {
         let set_str = &input.set_str;
         let (sx, sy, x, y, x2, y2) = (input.sx, input.sy, input.x, input.y, input.x2, input.y2);
         let target = target.clone();
-        if !self.nodes.contains_key(source) && !self.nodes.contains_key(source) {
+        if !self.tree.nodes.contains_key(source) && !self.tree.nodes.contains_key(source) {
             self.push_diag(
                 "CGACT",
                 error::recoverable(
@@ -33,7 +33,7 @@ impl GfxState {
         let explicit_target = target.is_some();
         let target = target.or_else(|| Some(source.clone()));
         if let Some(t) = &target {
-            if !self.nodes.contains_key(t) {
+            if !self.tree.nodes.contains_key(t) {
                 let size = matches!(
                     action,
                     ImageAction::RectPaint2 | ImageAction::Reverse | ImageAction::Horizontal | ImageAction::Vertical
@@ -44,7 +44,7 @@ impl GfxState {
                     return None;
                 }
             }
-            if self.nodes.get(t).is_some_and(|n| n.layer.is_group()) {
+            if self.tree.nodes.get(t).is_some_and(|n| n.layer.is_group()) {
                 self.push_diag(
                     "CGACT",
                     error::unimplemented(
@@ -60,7 +60,7 @@ impl GfxState {
             && [sx, sy, x, y, x2, y2].iter().all(Option::is_none)
             && set2.is_none()
             && set_str.is_none()
-            && !self.glyph_chains.contains_key(source)
+            && !self.text.glyph_chains.contains_key(source)
             && self.layer(source).is_some_and(|layer| match &layer.texture {
                 TextureRef::Asset(_) => true,
                 TextureRef::Snapshot(id) => self.frozen_surface(*id).is_some_and(|surface| match surface {
@@ -100,13 +100,13 @@ impl GfxState {
             && [sx, sy, x, y, x2, y2].iter().all(Option::is_none)
             && set2.is_none()
             && set_str.is_none()
-            && !self.glyph_chains.contains_key(source)
+            && !self.text.glyph_chains.contains_key(source)
             && let Some(degrees) = set.as_ref().and_then(EngineValue::as_int)
             && let Some(target_key) = target.as_ref()
         {
             let reuse = target_key != source;
             if self.update_surface(target_key, None, SurfaceEdit::Rotation(source, degrees, reuse)) {
-                if let Some(node) = self.nodes.get_mut(target_key) {
+                if let Some(node) = self.tree.nodes.get_mut(target_key) {
                     Rc::make_mut(&mut node.layer).alpha_aware = degrees % 180 != 0;
                 }
                 self.next_texture_seq();

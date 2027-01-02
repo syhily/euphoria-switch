@@ -52,7 +52,7 @@ impl GfxState {
         }
         let has_z = existing.is_some() && params.iter().any(|(name, _, _)| &**name == "Z");
         let (diags, prev_z, new_z, alpha_changed) = {
-            let node = self.nodes.get_mut(path).expect("group just ensured");
+            let node = self.tree.nodes.get_mut(path).expect("group just ensured");
             let prev = (node.layer.alpha > 0, node.layer.z);
             let diags = apply_layer_params(Rc::make_mut(&mut node.layer), params, compound, true, None);
             (diags, prev.1, node.layer.z, (node.layer.alpha > 0) != prev.0)

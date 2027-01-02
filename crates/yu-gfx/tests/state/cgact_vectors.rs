@@ -81,7 +81,7 @@ fn cgact_command_vectors_match_0474_handler() {
         let a = add(&mut state, "A", 256, 0);
         let b = add(&mut state, "B", 256, 1);
         for id in [&a, &b] {
-            let l = Rc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+            let l = Rc::make_mut(&mut state.tree.nodes.get_mut(id).expect("layer").layer);
             l.fill = Some(fill);
             l.kind = LayerKind::Image {
                 size: Some(SizeU32 { width: 2, height: 2 }),
@@ -140,7 +140,7 @@ fn cgact_command_vectors_match_0474_handler() {
         .collect();
     assert_eq!(snapshots.last().unwrap(), &raw.to_vec(), "the coordinates stay raw");
     assert_eq!(int(get(&evidence, "raw_reversed_region_with_operation.flag7e")), 0);
-    assert!(!state.nodes[&a].layer.alpha_aware, "the flag stays clear");
+    assert!(!state.tree.nodes[&a].layer.alpha_aware, "the flag stays clear");
     let _ = b;
 
     let (mut state, a, _) = fresh();
@@ -158,11 +158,14 @@ fn cgact_command_vectors_match_0474_handler() {
     );
     assert_eq!(lookups("size_is_terminal.lookups"), vec!["A"]);
     assert_eq!(
-        state.nodes[&a].layer.image_size(),
+        state.tree.nodes[&a].layer.image_size(),
         Some(SizeU32 { width: 4, height: 4 }),
         "SIZE SX=4 SY=4"
     );
-    assert!(!state.nodes[&a].layer.alpha_aware, "RECTPAINT3 never ran, so no flag");
+    assert!(
+        !state.tree.nodes[&a].layer.alpha_aware,
+        "RECTPAINT3 never ran, so no flag"
+    );
 
     let (mut state, a, _) = fresh();
     act(
@@ -175,10 +178,13 @@ fn cgact_command_vectors_match_0474_handler() {
         ],
     );
     assert_eq!(
-        state.nodes[&a].layer.image_size(),
+        state.tree.nodes[&a].layer.image_size(),
         Some(SizeU32 { width: 2, height: 2 })
     );
-    assert!(!state.nodes[&a].layer.alpha_aware, "RECTPAINT3 never ran, so no flag");
+    assert!(
+        !state.tree.nodes[&a].layer.alpha_aware,
+        "RECTPAINT3 never ran, so no flag"
+    );
 
     let (mut state, a, _) = fresh();
     act(
@@ -194,7 +200,7 @@ fn cgact_command_vectors_match_0474_handler() {
         ],
     );
     assert_eq!(int(get(&evidence, "rectpaint3_reversed_region.flag7e")), 1);
-    assert!(state.nodes[&a].layer.alpha_aware, "the flag follows the command");
+    assert!(state.tree.nodes[&a].layer.alpha_aware, "the flag follows the command");
     assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
 
     for case in ["size_flag_copy_set", "size_flag_copy_clear"] {
@@ -203,8 +209,8 @@ fn cgact_command_vectors_match_0474_handler() {
         assert_eq!(target_flag, source_flag, "{case}");
         assert_eq!(ints(get(&evidence, &format!("{case}.size"))), vec![4, 4], "{case}");
         let (mut state, a, b) = fresh();
-        Rc::make_mut(&mut state.nodes.get_mut(&a).expect("source").layer).alpha_aware = source_flag;
-        Rc::make_mut(&mut state.nodes.get_mut(&b).expect("target").layer).alpha_aware = !source_flag;
+        Rc::make_mut(&mut state.tree.nodes.get_mut(&a).expect("source").layer).alpha_aware = source_flag;
+        Rc::make_mut(&mut state.tree.nodes.get_mut(&b).expect("target").layer).alpha_aware = !source_flag;
         act(
             &mut state,
             &[
@@ -216,11 +222,11 @@ fn cgact_command_vectors_match_0474_handler() {
             ],
         );
         assert_eq!(
-            state.nodes[&b].layer.alpha_aware, target_flag,
+            state.tree.nodes[&b].layer.alpha_aware, target_flag,
             "{case}: SIZE copies the source transparency flag to the target"
         );
         assert_eq!(
-            state.nodes[&b].layer.image_size(),
+            state.tree.nodes[&b].layer.image_size(),
             Some(SizeU32 { width: 4, height: 4 }),
             "{case}"
         );

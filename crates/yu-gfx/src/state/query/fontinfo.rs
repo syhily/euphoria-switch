@@ -12,7 +12,7 @@ use crate::state::query::single_flag;
 
 impl GfxState {
     pub(crate) fn query_fontinfo(&self, args: &[ArgValue]) -> Result<Value, Diag> {
-        let resolved = self.params.resolve("FONTINFO", args);
+        let resolved = self.script.params.resolve("FONTINFO", args);
         let mut flags: BTreeMap<&str, i64> = BTreeMap::new();
         let mut no: Option<i64> = None;
         for r in resolved {
@@ -42,30 +42,32 @@ impl GfxState {
             ));
         };
         Ok(match flag {
-            "COLOR" => Value::Int(i64::from(self.style.color)),
+            "COLOR" => Value::Int(i64::from(self.text.style.color)),
 
-            "COLOR2" => Value::Int(self.style.color2.map_or(-1, i64::from)),
-            "SX" => Value::Int(self.style.size_x),
-            "SY" => Value::Int(self.style.size_y),
+            "COLOR2" => Value::Int(self.text.style.color2.map_or(-1, i64::from)),
+            "SX" => Value::Int(self.text.style.size_x),
+            "SY" => Value::Int(self.text.style.size_y),
 
-            "BOLD" => Value::Int(i64::from(self.style.bold)),
-            "ANTIALIASING" => Value::Int(i64::from(self.style.antialias)),
-            "DRAWMODE" => Value::Int(self.style.draw_mode),
+            "BOLD" => Value::Int(i64::from(self.text.style.bold)),
+            "ANTIALIASING" => Value::Int(i64::from(self.text.style.antialias)),
+            "DRAWMODE" => Value::Int(self.text.style.draw_mode),
 
-            "GRADATION" => Value::Int(self.style.gradation),
-            "ROTATION" => Value::Int(self.style.rotation),
+            "GRADATION" => Value::Int(self.text.style.gradation),
+            "ROTATION" => Value::Int(self.text.style.rotation),
             "NAME" => {
                 if let Some(n) = no {
                     let idx = if n >= 1 { (n - 1) as usize } else { usize::MAX };
 
-                    return Ok(Value::Str(self.font_families.get(idx).cloned().unwrap_or_default()));
+                    return Ok(Value::Str(
+                        self.text.font_families.get(idx).cloned().unwrap_or_default(),
+                    ));
                 }
-                match &self.style.name {
-                    Some(n) if !n.is_empty() && !self.font_engine_families.iter().any(|f| f == n) => {
+                match &self.text.style.name {
+                    Some(n) if !n.is_empty() && !self.text.font_engine_families.iter().any(|f| f == n) => {
                         Value::Str(n.clone())
                     }
 
-                    other => match &self.font_default_name {
+                    other => match &self.text.font_default_name {
                         Some(name) => Value::Str(name.clone()),
                         None => match other {
                             Some(n) => Value::Str(n.clone()),
@@ -80,7 +82,7 @@ impl GfxState {
                 }
             }
 
-            "NUM" => Value::Int(self.font_families.len() as i64),
+            "NUM" => Value::Int(self.text.font_families.len() as i64),
             "LANG" => {
                 let _ = no;
                 Value::Int(0)

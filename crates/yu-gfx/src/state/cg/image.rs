@@ -33,10 +33,10 @@ impl GfxState {
         let (empty_file, dir_shaped_file) = (empty_file, dir_shaped_file);
         if let Some(TextureRef::Asset(key)) = &file
             && !key.is_empty()
-            && !self.preloaded.contains(key.as_ref())
+            && !self.assets.preloaded.contains(key.as_ref())
         {
-            self.preloaded.insert(key.to_vec());
-            self.preload_pending.insert(key.to_vec());
+            self.assets.preloaded.insert(key.to_vec());
+            self.assets.preload_pending.insert(key.to_vec());
         }
 
         if existing.is_none() {
@@ -71,6 +71,7 @@ impl GfxState {
                 if empty_file {
                     let layer = Rc::make_mut(
                         &mut self
+                            .tree
                             .nodes
                             .get_mut(path)
                             .expect("empty file just created the layer")
@@ -86,14 +87,14 @@ impl GfxState {
         } else if let Some(texture) = file {
             let replacement_size = match &texture {
                 _ if empty_file => Some(SizeU32 { width: 1, height: 1 }),
-                TextureRef::Asset(key) => self.asset_sizes.get(key.as_ref()).copied(),
+                TextureRef::Asset(key) => self.assets.asset_sizes.get(key.as_ref()).copied(),
                 _ => None,
             };
             let resets_size = empty_file || matches!(&texture, TextureRef::Asset(_));
-            if self.nodes.contains_key(path) {
+            if self.tree.nodes.contains_key(path) {
                 self.forget_pixels(path);
             }
-            if let Some(node) = self.nodes.get_mut(path) {
+            if let Some(node) = self.tree.nodes.get_mut(path) {
                 let layer = Rc::make_mut(&mut node.layer);
                 layer.texture = texture;
 
@@ -112,13 +113,14 @@ impl GfxState {
                 layer.reset_status();
             }
 
-            self.glyph_chains.remove(path);
+            self.text.glyph_chains.remove(path);
 
             self.clear_layer_texts(path);
         }
 
         let copy_rect = if params.iter().any(|(name, _, _)| &**name == "SX" || &**name == "SY") {
-            self.nodes
+            self.tree
+                .nodes
                 .get(path)
                 .and_then(|n| n.layer.display_rect.map(|id| self.snapshot_display_size(id)))
         } else {
@@ -126,7 +128,7 @@ impl GfxState {
         };
         let has_z = existing.is_some() && params.iter().any(|(name, _, _)| &**name == "Z");
         let (diags, prev_z, new_z, alpha_changed) = {
-            let node = self.nodes.get_mut(path).expect("layer just ensured");
+            let node = self.tree.nodes.get_mut(path).expect("layer just ensured");
             let prev = (node.layer.alpha > 0, node.layer.z);
             let diags = apply_layer_params(Rc::make_mut(&mut node.layer), params, compound, false, copy_rect);
             (diags, prev.1, node.layer.z, (node.layer.alpha > 0) != prev.0)
@@ -139,7 +141,7 @@ impl GfxState {
             self.push_diag("CG", d);
         }
 
-        if dir_shaped_file && let Some(node) = self.nodes.get_mut(path) {
+        if dir_shaped_file && let Some(node) = self.tree.nodes.get_mut(path) {
             let layer = Rc::make_mut(&mut node.layer);
             if layer.fill.is_none() {
                 layer.fill = Some([0, 0, 0, 0]);

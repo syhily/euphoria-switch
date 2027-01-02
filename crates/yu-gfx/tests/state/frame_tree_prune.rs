@@ -12,7 +12,7 @@ use crate::support::state;
 
 fn sized_group(state: &mut GfxState, id: &LayerId) {
     state.create_group(id);
-    let layer = Rc::make_mut(&mut state.nodes.get_mut(id).expect("group").layer);
+    let layer = Rc::make_mut(&mut state.tree.nodes.get_mut(id).expect("group").layer);
     layer.kind = LayerKind::Group {
         size: Some(SizeU32 { width: 8, height: 8 }),
     };

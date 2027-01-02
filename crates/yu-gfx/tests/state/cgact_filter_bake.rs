@@ -160,7 +160,7 @@ fn publish_layer(
             height: tex.height,
         }),
     );
-    let node = state.nodes.get_mut(&id).unwrap();
+    let node = state.tree.nodes.get_mut(&id).unwrap();
     let layer = Rc::make_mut(&mut node.layer);
     layer.z = 10;
     layer.alpha_aware = flag7e;
@@ -246,7 +246,7 @@ fn survey_params(kw: &str) -> (u8, Option<i64>) {
 }
 
 fn layer_tex(state: &GfxState, id: &LayerId) -> Texture {
-    match &state.nodes[id].layer.texture {
+    match &state.tree.nodes[id].layer.texture {
         TextureRef::Snapshot(cid) => state.frozen_surface(*cid).unwrap().to_texture(),
         TextureRef::Asset(_) => {
             if id.display().ends_with("/B") {
@@ -346,17 +346,20 @@ fn cgact_survey_gfx_state_bake_matches_engine_pixels_and_flags() {
         let tw = tinfo.get("w").unwrap().as_u64().unwrap() as u32;
         let th = tinfo.get("h").unwrap().as_u64().unwrap() as u32;
         assert_eq!(
-            state.nodes[&tgt_id].layer.image_size().map(|s| i64::from(s.width)),
+            state.tree.nodes[&tgt_id].layer.image_size().map(|s| i64::from(s.width)),
             Some(i64::from(tw)),
             "{key} surface width"
         );
         assert_eq!(
-            state.nodes[&tgt_id].layer.image_size().map(|s| i64::from(s.height)),
+            state.tree.nodes[&tgt_id]
+                .layer
+                .image_size()
+                .map(|s| i64::from(s.height)),
             Some(i64::from(th)),
             "{key} surface height"
         );
         assert_eq!(
-            state.nodes[&tgt_id].layer.alpha_aware,
+            state.tree.nodes[&tgt_id].layer.alpha_aware,
             val.get("flag7e")
                 .unwrap()
                 .get(if id2 { "B" } else { "A" })
@@ -369,7 +372,7 @@ fn cgact_survey_gfx_state_bake_matches_engine_pixels_and_flags() {
         let baked_now = if kw.starts_with("BLUR") || kw == "RESIZE" || kw.starts_with("MERGE") {
             false
         } else {
-            let tgt_tex_ref = &state.nodes[&tgt_id].layer.texture;
+            let tgt_tex_ref = &state.tree.nodes[&tgt_id].layer.texture;
             matches!(tgt_tex_ref, TextureRef::Snapshot(_))
         };
 
@@ -381,7 +384,10 @@ fn cgact_survey_gfx_state_bake_matches_engine_pixels_and_flags() {
             bake_bytes += assert_bgra_matches(key, &tgt_tex, &exp_px, &mask, true);
         } else if !kw.starts_with("BLUR") {
             assert_eq!(
-                state.nodes[&tgt_id].layer.image_size().map(|s| (s.width, s.height)),
+                state.tree.nodes[&tgt_id]
+                    .layer
+                    .image_size()
+                    .map(|s| (s.width, s.height)),
                 Some((tw, th)),
                 "{key} logical dims"
             );
@@ -492,20 +498,20 @@ fn cgact_frontend_set_ranges_and_flags_match_recorded_probes() {
 
     let (s, a_id, _) = run_case(54, Some(0x112233ff), Some((1, 1, 2, 2)), false, false, false);
     assert!(
-        s.nodes[&a_id].layer.alpha_aware,
+        s.tree.nodes[&a_id].layer.alpha_aware,
         "RECTPAINT3 partial region with b3=255 sets flag7e=1"
     );
 
     let (s, a_id, _) = run_case(53, Some(255), None, false, true, false);
     assert!(
-        !s.nodes[&a_id].layer.alpha_aware,
+        !s.tree.nodes[&a_id].layer.alpha_aware,
         "RECTPAINT2 whole region with alpha=255 clears flag7e"
     );
 
     let (s, a_id, b_id) = run_case(28, Some(0x806040), Some((1, 1, 2, 2)), true, true, false);
-    assert!(s.nodes[&a_id].layer.alpha_aware, "MEIDO ID2 leaves source flag7e");
+    assert!(s.tree.nodes[&a_id].layer.alpha_aware, "MEIDO ID2 leaves source flag7e");
     assert!(
-        s.nodes[&b_id.unwrap()].layer.alpha_aware,
+        s.tree.nodes[&b_id.unwrap()].layer.alpha_aware,
         "MEIDO ID2 propagates source flag7e to target"
     );
 }

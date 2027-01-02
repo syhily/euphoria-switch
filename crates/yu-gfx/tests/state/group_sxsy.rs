@@ -67,7 +67,7 @@ fn group_sxsy_commits_pending_ea_before_compose() {
     );
     let child = path::normalize(b"G/C", None, false).path;
     {
-        let l = Rc::make_mut(&mut state.nodes.get_mut(&child).expect("child").layer);
+        let l = Rc::make_mut(&mut state.tree.nodes.get_mut(&child).expect("child").layer);
         l.fill = Some([100, 100, 100, 255]);
         l.kind = LayerKind::Image {
             size: Some(SizeU32 { width: 2, height: 2 }),
@@ -77,14 +77,14 @@ fn group_sxsy_commits_pending_ea_before_compose() {
     }
     cg(&mut state, b"G/", &[("SX", 3)]);
     assert_eq!(
-        i64::from(state.nodes[&child].layer.alpha),
+        i64::from(state.tree.nodes[&child].layer.alpha),
         int(get(
             &evidence,
             "group_sxsy_early_commit_and_compose.child_live_alpha_after_cg"
         )),
         "the child's pending alpha is live right after the command"
     );
-    assert!(!state.nodes[&child].layer.pending_alpha_dirty);
+    assert!(!state.tree.nodes[&child].layer.pending_alpha_dirty);
     let events = get(
         &evidence,
         "group_sxsy_early_commit_and_compose.events_during_cg_group_sx",

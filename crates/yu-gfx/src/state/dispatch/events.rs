@@ -24,9 +24,9 @@ impl GfxState {
         self.invalidate_frame();
         self.frame = frame;
 
-        self.cur_call = script.zip(pc);
-        self.cur_call_cmd.clear();
-        self.cur_call_cmd.push_str(name);
+        self.script.cur_call = script.zip(pc);
+        self.script.cur_call_cmd.clear();
+        self.script.cur_call_cmd.push_str(name);
         match domain {
             Domain::Graphics => self.dispatch(name, args),
             Domain::Window => self.dispatch_window(name, args),
@@ -35,12 +35,12 @@ impl GfxState {
             Domain::System => self.apply_system_host_command(name, args),
             _ => {}
         }
-        self.cur_call = None;
+        self.script.cur_call = None;
     }
 
     pub fn flush_pending_ea(&mut self) {
         let mut changed = Vec::new();
-        for node in self.nodes.values_mut() {
+        for node in self.tree.nodes.values_mut() {
             if !node.layer.has_pending_ea() {
                 continue;
             }
@@ -60,13 +60,13 @@ impl GfxState {
         match ev {
             VmEvent::FrameStart { frame } => {
                 self.frame = *frame;
-                self.frame_start_seq = self.texture_seq;
+                self.tree.frame_start_seq = self.tree.texture_seq;
 
-                self.diags.clear();
-                self.last_diag_key = None;
-                self.diags_rev = self.diags_rev.wrapping_add(1);
+                self.diag.diags.clear();
+                self.diag.last_diag_key = None;
+                self.diag.diags_rev = self.diag.diags_rev.wrapping_add(1);
 
-                self.surfaces.borrow_mut().begin_tick();
+                self.surfaces.surfaces.borrow_mut().begin_tick();
                 self.retry_deferred_ops();
             }
             VmEvent::FrameEnd { frame } => {
@@ -75,16 +75,16 @@ impl GfxState {
                 self.flush_pending_removals();
                 self.retire_frozen_pixels();
                 self.retire_surface_versions();
-                self.surfaces.borrow_mut().end_tick();
+                self.surfaces.surfaces.borrow_mut().end_tick();
             }
             VmEvent::Text { frame, id, bytes } => {
                 self.frame = *frame;
-                self.current_text = text_layer_path(id);
-                let pending = self.text_pending.get_or_insert_with(TextPending::default);
+                self.text.current_text = text_layer_path(id);
+                let pending = self.text.text_pending.get_or_insert_with(TextPending::default);
                 pending.bytes.extend_from_slice(bytes);
 
                 pending.flags = None;
-                pending.style = self.style.clone();
+                pending.style = self.text.style.clone();
                 pending.frame = *frame;
             }
             VmEvent::DomainCall {
@@ -97,9 +97,9 @@ impl GfxState {
             } => {
                 self.frame = *frame;
 
-                self.cur_call = script.zip(*pc);
-                self.cur_call_cmd.clear();
-                self.cur_call_cmd.push_str(name);
+                self.script.cur_call = script.zip(*pc);
+                self.script.cur_call_cmd.clear();
+                self.script.cur_call_cmd.push_str(name);
                 match domain {
                     Domain::Graphics => self.dispatch(name, args),
                     Domain::Window => self.dispatch_window(name, args),
@@ -110,7 +110,7 @@ impl GfxState {
                     _ => {}
                 }
                 self.drain_readback_failure(name);
-                self.cur_call = None;
+                self.script.cur_call = None;
             }
         }
         self.drain_readback_failure("");
@@ -120,7 +120,7 @@ impl GfxState {
         let Some(diag) = crate::surface::composite::take_readback_failure() else {
             return false;
         };
-        let label = match (command, self.cur_call_cmd.as_str()) {
+        let label = match (command, self.script.cur_call_cmd.as_str()) {
             ("", "") => std::borrow::Cow::Borrowed("CGACT"),
             ("", current) => std::borrow::Cow::Owned(current.to_string()),
             (command, _) => std::borrow::Cow::Borrowed(command),
@@ -130,31 +130,32 @@ impl GfxState {
     }
 
     pub(crate) fn diag_at(&self) -> Option<error::DiagAt> {
-        let (script, pc) = self.cur_call?;
+        let (script, pc) = self.script.cur_call?;
         Some(error::DiagAt {
             script: format!("s{script}"),
             pc,
-            cmd: Some(self.cur_call_cmd.clone()),
+            cmd: Some(self.script.cur_call_cmd.clone()),
         })
     }
 
     pub fn push_diag(&mut self, command: &str, d: Diag) {
-        self.diags_rev = self.diags_rev.wrapping_add(1);
+        self.diag.diags_rev = self.diag.diags_rev.wrapping_add(1);
 
         let same_as_last = self
+            .diag
             .last_diag_key
             .as_ref()
             .is_some_and(|k| k.0 == d.code.as_ref() && k.1 == command && k.2 == d.detail);
         if same_as_last {
-            let cur = self.cur_call;
+            let cur = self.script.cur_call;
             let label = cur.map(|(script, _)| self.script_label(script));
-            if let Some(key) = self.last_diag_key.as_ref()
-                && let Some(existing) = self.diags.get_mut(&**key)
+            if let Some(key) = self.diag.last_diag_key.as_ref()
+                && let Some(existing) = self.diag.diags.get_mut(&**key)
             {
                 existing.count = existing.count.saturating_add(1);
 
                 if let (Some(label), Some((_, pc))) = (label, cur) {
-                    note_at(existing, &label, pc, &self.cur_call_cmd);
+                    note_at(existing, &label, pc, &self.script.cur_call_cmd);
                 }
                 return;
             }
@@ -162,7 +163,7 @@ impl GfxState {
         let at = self.diag_at();
         let key: std::rc::Rc<(String, String, String)> =
             std::rc::Rc::new((d.code.to_string(), command.to_string(), d.detail.clone()));
-        match self.diags.get_mut(&*key) {
+        match self.diag.diags.get_mut(&*key) {
             Some(existing) => {
                 existing.count = existing.count.saturating_add(1);
                 if let Some(at) = at {
@@ -174,9 +175,9 @@ impl GfxState {
                 if let Some(at) = at {
                     frame_diag.push_at(&at);
                 }
-                self.diags.insert(std::rc::Rc::clone(&key), frame_diag);
+                self.diag.diags.insert(std::rc::Rc::clone(&key), frame_diag);
             }
         }
-        self.last_diag_key = Some(key);
+        self.diag.last_diag_key = Some(key);
     }
 }

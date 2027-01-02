@@ -193,7 +193,7 @@ fn wgpu_cgact_filters_match_soft_on_full_frame() {
                     Some(SizeU32 { width: w, height: h }),
                 );
                 {
-                    let node = state.nodes.get_mut(&a).unwrap();
+                    let node = state.tree.nodes.get_mut(&a).unwrap();
                     let l = std::rc::Rc::make_mut(&mut node.layer);
                     l.z = 1;
                     l.alpha_aware = flag7e;
@@ -205,7 +205,7 @@ fn wgpu_cgact_filters_match_soft_on_full_frame() {
                         TextureRef::Asset(key.clone()),
                         Some(SizeU32 { width: w, height: h }),
                     );
-                    let node = state.nodes.get_mut(&b).unwrap();
+                    let node = state.tree.nodes.get_mut(&b).unwrap();
                     let l = std::rc::Rc::make_mut(&mut node.layer);
                     l.z = 5;
                     l.alpha_aware = !flag7e;
@@ -278,7 +278,7 @@ fn wgpu_wide_rows_and_pixel_alpha_carry_match_soft() {
                 TextureRef::Asset(Arc::from(key)),
                 Some(SizeU32 { width: w, height: h }),
             );
-            let l = std::rc::Rc::make_mut(&mut state.nodes.get_mut(&id).unwrap().layer);
+            let l = std::rc::Rc::make_mut(&mut state.tree.nodes.get_mut(&id).unwrap().layer);
             l.z = z;
             l.alpha = 256;
             l.alpha_aware = true;
@@ -298,7 +298,7 @@ fn wgpu_wide_rows_and_pixel_alpha_carry_match_soft() {
         let mut st_w = build();
         for st in [&mut st_s, &mut st_w] {
             let a = yu_gfx::layer::LayerId::new(b":/W0/A");
-            let l = std::rc::Rc::make_mut(&mut st.nodes.get_mut(&a).unwrap().layer);
+            let l = std::rc::Rc::make_mut(&mut st.tree.nodes.get_mut(&a).unwrap().layer);
             l.blend = mode;
             l.alpha = 256;
             l.alpha_aware = true;
@@ -423,7 +423,7 @@ fn wgpu_size_scale_chain_matches_soft() {
             y2: Some(y2),
             region_from_fixed: case.fixed,
         });
-        if let Some(node) = st.nodes.get_mut(&dst) {
+        if let Some(node) = st.tree.nodes.get_mut(&dst) {
             let l = std::rc::Rc::make_mut(&mut node.layer);
             l.z = 1;
             l.alpha = 96;

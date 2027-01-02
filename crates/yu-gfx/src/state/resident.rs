@@ -25,8 +25,9 @@ use crate::surface::session::SurfaceOutcome;
 
 impl GfxState {
     pub fn surface_stats(&self) -> SurfaceStats {
-        let mut stats = self.surfaces.borrow().stats();
+        let mut stats = self.surfaces.surfaces.borrow().stats();
         stats.cpu_pixels_bytes += self
+            .surfaces
             .frozen_pixels
             .values()
             .map(|version| version.surface.cpu_pixels_bytes())
@@ -36,7 +37,7 @@ impl GfxState {
     }
 
     pub(crate) fn note_kernel(&mut self, kind: SurfaceCommandKind, started: std::time::Instant) {
-        self.surfaces.borrow_mut().note_kernel(kind, started.elapsed());
+        self.surfaces.surfaces.borrow_mut().note_kernel(kind, started.elapsed());
     }
 
     pub(crate) fn record_copy_source(&mut self, source: &LayerId, missing: bool, group: bool) {
@@ -49,6 +50,7 @@ impl GfxState {
                 CopySource::Group
             }
         } else if self
+            .tree
             .nodes
             .get(source)
             .is_some_and(|node| matches!(node.layer.texture, TextureRef::Snapshot(_)))
@@ -57,33 +59,33 @@ impl GfxState {
         } else {
             CopySource::Layer
         };
-        self.surfaces.borrow_mut().note_copy_source(kind);
+        self.surfaces.surfaces.borrow_mut().note_copy_source(kind);
     }
 
     pub fn surface_authority(&self, layer: &LayerId) -> SurfaceAuthority {
-        self.surfaces.borrow().authority(layer)
+        self.surfaces.surfaces.borrow().authority(layer)
     }
 
     pub fn surface_table(&self) -> Vec<SurfaceEntry> {
-        let mut entries: Vec<SurfaceEntry> = self.surfaces.borrow().entries().collect();
+        let mut entries: Vec<SurfaceEntry> = self.surfaces.surfaces.borrow().entries().collect();
         entries.sort_by(|a, b| a.layer.cmp(&b.layer));
         entries
     }
 
     pub fn surface_version(&self, layer: &LayerId) -> Option<Rc<SurfaceVersion>> {
-        self.surfaces.borrow().current(layer)
+        self.surfaces.surfaces.borrow().current(layer)
     }
 
     pub fn surface_commands(&self) -> Vec<SurfaceCommand> {
-        self.surfaces.borrow().commands().to_vec()
+        self.surfaces.surfaces.borrow().commands().to_vec()
     }
 
     pub fn set_surface_sink(&mut self, sink: Box<dyn SurfaceSink>) {
-        self.surfaces.borrow_mut().set_sink(sink);
+        self.surfaces.surfaces.borrow_mut().set_sink(sink);
     }
 
     pub(crate) fn resident_version(&self, layer: &LayerId) -> Option<Rc<SurfaceVersion>> {
-        self.surfaces.borrow().current(layer)
+        self.surfaces.surfaces.borrow().current(layer)
     }
 
     pub(crate) fn resident_surface(&self, layer: &LayerId) -> Option<FrozenSurface> {
@@ -91,18 +93,19 @@ impl GfxState {
     }
 
     pub(crate) fn install_resident(&self, layer: &LayerId, surface: Rc<FrozenSurface>) -> Rc<SurfaceVersion> {
-        let seq = self.texture_seq;
+        let seq = self.tree.texture_seq;
         let source = self
+            .tree
             .nodes
             .get(layer)
             .map_or(SurfaceSource::Texture(TextureRef::None), |node| {
                 SurfaceSource::Texture(node.layer.texture.clone())
             });
-        self.surfaces.borrow_mut().install(layer, seq, source, surface)
+        self.surfaces.surfaces.borrow_mut().install(layer, seq, source, surface)
     }
 
     pub(crate) fn surface_command(&self, target: &LayerId, op: SurfaceOp, source: Option<&LayerId>) -> SurfaceCommand {
-        let store = self.surfaces.borrow();
+        let store = self.surfaces.surfaces.borrow();
         let mut sources = SmallVec::new();
         if matches!(op, SurfaceOp::Copy { .. }) {
             if let Some(source) = source {
@@ -117,7 +120,7 @@ impl GfxState {
             }
         }
         SurfaceCommand {
-            seq: self.texture_seq,
+            seq: self.tree.texture_seq,
             target: SurfaceKey {
                 layer: target.clone(),
                 epoch: store.epoch(target),
@@ -129,12 +132,14 @@ impl GfxState {
     }
 
     pub(crate) fn surface_sink_supports(&self, op: &SurfaceOp) -> bool {
-        self.surfaces.borrow().supports(op)
+        self.surfaces.surfaces.borrow().supports(op)
     }
 
     pub(crate) fn execute_surface(&mut self, command: &SurfaceCommand, inputs: &[SurfaceInput]) -> SurfaceOutcome {
-        let outcome = self.surfaces.borrow_mut().execute(command, inputs);
-        self.surface_edit_on_gpu.set(matches!(outcome, SurfaceOutcome::Gpu(_)));
+        let outcome = self.surfaces.surfaces.borrow_mut().execute(command, inputs);
+        self.surfaces
+            .surface_edit_on_gpu
+            .set(matches!(outcome, SurfaceOutcome::Gpu(_)));
         outcome
     }
 
@@ -144,7 +149,10 @@ impl GfxState {
         snapshot: CopyId,
         surface: Rc<FrozenSurface>,
     ) -> Rc<SurfaceVersion> {
-        self.surfaces.borrow_mut().publish(command, Some(snapshot), surface)
+        self.surfaces
+            .surfaces
+            .borrow_mut()
+            .publish(command, Some(snapshot), surface)
     }
 
     pub(crate) fn publish_layer_command(
@@ -157,7 +165,7 @@ impl GfxState {
     ) -> bool {
         let copy_id = CopyId(self.next_copy());
         self.publish_surface(command, copy_id, Rc::new(surface.clone()));
-        self.frozen_pixels.insert(
+        self.surfaces.frozen_pixels.insert(
             copy_id,
             crate::state::FrozenVersion {
                 owner: target.clone(),
@@ -165,7 +173,7 @@ impl GfxState {
                 tinted_glyph: false,
             },
         );
-        let Some(node) = self.nodes.get_mut(target) else {
+        let Some(node) = self.tree.nodes.get_mut(target) else {
             return false;
         };
         let layer = Rc::make_mut(&mut node.layer);
@@ -186,7 +194,8 @@ impl GfxState {
         self.resident_version(layer).map_or_else(
             || {
                 SurfaceSource::Texture(
-                    self.nodes
+                    self.tree
+                        .nodes
                         .get(layer)
                         .map_or(TextureRef::None, |node| node.layer.texture.clone()),
                 )
@@ -196,8 +205,8 @@ impl GfxState {
     }
 
     pub(crate) fn retire_surface_versions(&mut self) {
-        let nodes = &self.nodes;
-        self.surfaces.borrow_mut().retire_stale(|layer, version| {
+        let nodes = &self.tree.nodes;
+        self.surfaces.surfaces.borrow_mut().retire_stale(|layer, version| {
             version.snapshot.is_some_and(|id| {
                 nodes
                     .get(layer)

@@ -70,9 +70,9 @@ fn snapshot_scene(count: u64, drops: &Rc<Cell<usize>>, reads: &Rc<Cell<usize>>) 
         scene.cg(&name, "", 0);
         let layer = layer_id(&name);
         let copy = CopyId(id);
-        let node = scene.state.nodes.get_mut(&layer).expect("snapshot layer");
+        let node = scene.state.tree.nodes.get_mut(&layer).expect("snapshot layer");
         Rc::make_mut(&mut node.layer).display_rect = Some(copy);
-        scene.state.frozen_pixels.insert(
+        scene.state.surfaces.frozen_pixels.insert(
             copy,
             FrozenVersion {
                 owner: layer.clone(),
@@ -111,13 +111,13 @@ fn gpu_snapshot_budget_materializes_cold_snapshots_eight_per_tick() {
         (20, 20),
         "every snapshot read back once and dropped its closure"
     );
-    let pixels = scene.state.frozen_pixels[&CopyId(7)]
+    let pixels = scene.state.surfaces.frozen_pixels[&CopyId(7)]
         .surface
         .read_pixels()
         .expect("materialized");
     assert_eq!(pixels.rgba, GPU_PIXELS.repeat(4));
     assert_eq!(
-        scene.state.frozen_pixels.len(),
+        scene.state.surfaces.frozen_pixels.len(),
         20,
         "snapshots stay referenced; only their gpu copy leaves"
     );

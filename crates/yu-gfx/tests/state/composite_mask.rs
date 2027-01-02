@@ -86,7 +86,7 @@ fn composite_masked_transition_matches_compositor_evidence() {
                 yu_gfx::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_bytes()), std::rc::Rc::clone(&texture))
                     .unwrap(),
             );
-            state.frozen_pixels.insert(
+            state.surfaces.frozen_pixels.insert(
                 frozen,
                 FrozenVersion {
                     owner: id.clone(),
@@ -99,20 +99,20 @@ fn composite_masked_transition_matches_compositor_evidence() {
         let background = path::normalize(b"G/D", None, false).path;
         image(&mut state, &background, [60, 40, 20, 255].repeat(4), "D");
         {
-            let layer = Rc::make_mut(&mut state.nodes.get_mut(&background).unwrap().layer);
+            let layer = Rc::make_mut(&mut state.tree.nodes.get_mut(&background).unwrap().layer);
             layer.z = 10;
         }
         let mask = path::normalize(b"G/M", None, false).path;
         image(&mut state, &mask, mask_rgba, "M");
         {
-            let layer = Rc::make_mut(&mut state.nodes.get_mut(&mask).unwrap().layer);
+            let layer = Rc::make_mut(&mut state.tree.nodes.get_mut(&mask).unwrap().layer);
             layer.z = 1;
             layer.visible = false;
         }
         let source = path::normalize(b"G/S", None, false).path;
         image(&mut state, &source, [180, 200, 220, sa].repeat(4), "S");
         {
-            let layer = Rc::make_mut(&mut state.nodes.get_mut(&source).unwrap().layer);
+            let layer = Rc::make_mut(&mut state.tree.nodes.get_mut(&source).unwrap().layer);
             layer.z = 20;
             layer.alpha = la;
             layer.alpha_aware = flag7e;
@@ -192,7 +192,7 @@ fn deferred_repaint_patches_preserve_pixels_and_share_base_across_edits() {
     let group = path::normalize(b"G/", None, false).path;
     state.create_group(&group);
     {
-        let node = state.nodes.get_mut(&group).unwrap();
+        let node = state.tree.nodes.get_mut(&group).unwrap();
         Rc::make_mut(&mut node.layer).status = yu_gfx::LayerStatus::Executable;
         Rc::make_mut(&mut node.layer).kind = yu_gfx::layer::LayerKind::Group {
             size: Some(SizeU32 { width: 4, height: 3 }),
@@ -209,7 +209,7 @@ fn deferred_repaint_patches_preserve_pixels_and_share_base_across_edits() {
         let frozen = CopyId(st.next_copy());
         let surface =
             yu_gfx::FrozenSurface::Asset(yu_gfx::FrozenAsset::from_pixels(Rc::from(tag.as_bytes()), texture).unwrap());
-        st.frozen_pixels.insert(
+        st.surfaces.frozen_pixels.insert(
             frozen,
             FrozenVersion {
                 owner: id.clone(),
@@ -234,7 +234,7 @@ fn deferred_repaint_patches_preserve_pixels_and_share_base_across_edits() {
         SizeU32 { width: 4, height: 3 },
     );
     for (id, z) in [(&s1, 10), (&s2, 20)] {
-        let node = state.nodes.get_mut(id).unwrap();
+        let node = state.tree.nodes.get_mut(id).unwrap();
         Rc::make_mut(&mut node.layer).status = yu_gfx::LayerStatus::Executable;
         Rc::make_mut(&mut node.layer).z = z;
     }

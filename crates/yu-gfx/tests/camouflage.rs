@@ -20,7 +20,7 @@ fn state() -> GfxState {
     };
     let params = ParamTable::new(YscmTable::from_format(table).unwrap());
     let mut state = GfxState::new(params, GfxConfig::new(Viewport::new(1024, 768)));
-    state.cg_names = vec![Some("ID".into()), Some("Z".into()), Some("FILE".into())];
+    state.script.cg_names = vec![Some("ID".into()), Some("Z".into()), Some("FILE".into())];
     state
 }
 

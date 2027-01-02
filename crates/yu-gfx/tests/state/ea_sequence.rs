@@ -115,7 +115,7 @@ fn ea_sequence_matches_0474_vectors() {
             int(get(&evidence, &format!("{base}.before_flush.live_a")))
         );
         {
-            let layer = &state.nodes[&a].layer;
+            let layer = &state.tree.nodes[&a].layer;
             assert_eq!(
                 i64::from(layer.pending_visible),
                 int(get(&evidence, &format!("{base}.pending.pending_e")))
@@ -150,7 +150,7 @@ fn ea_sequence_matches_0474_vectors() {
             cg(&mut state, b"A", &[("A", intv(30), true)]);
         }
         let base = "relative_alpha_uses_live";
-        let layer = &state.nodes[&a].layer;
+        let layer = &state.tree.nodes[&a].layer;
         assert_eq!(
             i64::from(layer.pending_alpha),
             int(get(&evidence, &format!("{base}.after_two_writes.pending_a")))
@@ -187,15 +187,15 @@ fn ea_sequence_matches_0474_vectors() {
             arg.offset = matches!(op, 1 | 2);
             arg.compound = op;
             state.apply_cg_parts(b"A", None, &[arg], 1, None, None);
-            assert_eq!(i64::from(state.nodes[&a].layer.pending_alpha), expected);
-            assert_eq!(state.nodes[&a].layer.alpha, 200, "operator {op}");
+            assert_eq!(i64::from(state.tree.nodes[&a].layer.pending_alpha), expected);
+            assert_eq!(state.tree.nodes[&a].layer.alpha, 200, "operator {op}");
         }
         let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
         let a = add(&mut state, "A", 200, 0);
         let mut arg = ArgValue::new(slot("CG", "A"), Value::Int(0));
         arg.compound = 4;
         state.apply_cg_parts(b"A", None, &[arg], 1, None, None);
-        assert_eq!(i64::from(state.nodes[&a].layer.pending_alpha), 200);
+        assert_eq!(i64::from(state.tree.nodes[&a].layer.pending_alpha), 200);
 
         let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
         add(&mut state, "A", 200, 0);
@@ -210,7 +210,7 @@ fn ea_sequence_matches_0474_vectors() {
             ],
         );
         let base = "copy_keeps_target_pending_e";
-        let layer = &state.nodes[&b].layer;
+        let layer = &state.tree.nodes[&b].layer;
         assert_eq!(
             i64::from(layer.pending_visible),
             int(get(&evidence, &format!("{base}.B.pending_e")))
@@ -250,10 +250,10 @@ fn ea_sequence_matches_0474_vectors() {
                 params.push((if kw == 2 { "A" } else { "Z" }, intv(0), false));
             }
             let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
-            let before = state.nodes.len();
+            let before = state.tree.nodes.len();
             cg(&mut state, b"X", &params);
-            assert_eq!(state.nodes.len(), before, "{base}: A and Z do not create a node");
-            assert!(state.preload_pending.is_empty(), "{base}: nothing is loaded");
+            assert_eq!(state.tree.nodes.len(), before, "{base}: A and Z do not create a node");
+            assert!(state.assets.preload_pending.is_empty(), "{base}: nothing is loaded");
         }
         assert_eq!(int(get(&evidence, "cgend_id_release_path.return")), 0);
         assert_eq!(int(get(&evidence, "cgend_id_release_path.refcount_after")), 0);

@@ -26,7 +26,7 @@ impl GfxState {
             action,
             ImageAction::RectPaint | ImageAction::RectPaint2 | ImageAction::RectPaint3
         ) {
-            let ok_node = self.nodes.get(source).is_some_and(|node| {
+            let ok_node = self.tree.nodes.get(source).is_some_and(|node| {
                 matches!(
                     node.layer.texture,
                     TextureRef::Asset(_)
@@ -44,6 +44,7 @@ impl GfxState {
             let full_in_place = !has_region && target.as_ref() == Some(source);
             if full_in_place {
                 match self
+                    .tree
                     .nodes
                     .get(source)
                     .map(|n| (&n.layer.texture, n.layer.texture_status))
@@ -67,7 +68,7 @@ impl GfxState {
                     _ => OpStatus::Unimplemented("gfx.imageop.copy_source.unsupported"),
                 }
             } else {
-                match self.nodes.get(source) {
+                match self.tree.nodes.get(source) {
                     Some(n)
                         if matches!(
                             n.layer.texture,
@@ -84,7 +85,7 @@ impl GfxState {
             }
         } else if action.is_scale() {
             match (sx, sy) {
-                (Some(w), Some(h)) if w > 0.0 && h > 0.0 => match self.nodes.get(source) {
+                (Some(w), Some(h)) if w > 0.0 && h > 0.0 => match self.tree.nodes.get(source) {
                     Some(n)
                         if matches!(
                             n.layer.texture,
@@ -109,8 +110,8 @@ impl GfxState {
             {
                 return Some(OpStatus::Unimplemented("gfx.imageop.merge.id2.required"));
             }
-            let upper = self.nodes.get(source);
-            match (upper, target.as_ref().and_then(|t| self.nodes.get(t))) {
+            let upper = self.tree.nodes.get(source);
+            match (upper, target.as_ref().and_then(|t| self.tree.nodes.get(t))) {
                 (Some(upper), Some(lower))
                     if lower.layer.texture_status == LayerStatus::Executable
                         && upper.layer.texture_status == LayerStatus::Executable
@@ -139,7 +140,7 @@ impl GfxState {
             } else if matches!(action, ImageAction::Other(n) if *n == "mosaic") && has_region {
                 OpStatus::Unimplemented("gfx.imageop.mosaic.region.rejected")
             } else {
-                match self.nodes.get(source) {
+                match self.tree.nodes.get(source) {
                     Some(n)
                         if matches!(
                             n.layer.texture,

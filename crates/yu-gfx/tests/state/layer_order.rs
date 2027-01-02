@@ -97,14 +97,17 @@ fn hidden_setting_layers_reuse_order_and_remain_addressable() {
     let mut state = state();
     let shown = add(&mut state, "SHOWN", 256, 1);
     let hidden = add(&mut state, "HIDDEN", 0, 0);
-    let parent = state.nodes[&hidden].parent.clone().unwrap();
+    let parent = state.tree.nodes[&hidden].parent.clone().unwrap();
     let _ = state.frame();
-    let order = state.child_order(&state.nodes[&parent]);
-    let children = state.child_order(&state.nodes[&parent]);
+    let order = state.child_order(&state.tree.nodes[&parent]);
+    let children = state.child_order(&state.tree.nodes[&parent]);
     assert_eq!(children.as_ref(), std::slice::from_ref(&shown));
-    assert!(std::rc::Rc::ptr_eq(&order, &state.child_order(&state.nodes[&parent])));
+    assert!(std::rc::Rc::ptr_eq(
+        &order,
+        &state.child_order(&state.tree.nodes[&parent])
+    ));
     state.set_layer_asset(&hidden, b"test".to_vec(), SizeU32 { width: 8, height: 8 });
-    assert!(state.child_order(&state.nodes[&parent]).contains(&hidden));
+    assert!(state.child_order(&state.tree.nodes[&parent]).contains(&hidden));
     assert!(state.frame().layers.iter().any(|l| l.id == hidden));
 }
 
@@ -119,7 +122,7 @@ fn z_change_reorders_cached_children() {
         vec![a.display(), b.display(), c.display()]
     );
 
-    Rc::make_mut(&mut state.nodes.get_mut(&b).expect("layer").layer).z = 10;
+    Rc::make_mut(&mut state.tree.nodes.get_mut(&b).expect("layer").layer).z = 10;
     state.invalidate_order(&b);
     assert_eq!(
         screen_layer_ids(&state.frame()),

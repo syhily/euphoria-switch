@@ -21,23 +21,23 @@ use crate::state::GfxState;
 impl GfxState {
     pub fn set_movie_meta(&mut self, key: &[u8], info: MovieInfo) {
         self.invalidate_frame();
-        self.movie_metas.insert(key.to_vec(), info);
+        self.assets.movie_metas.insert(key.to_vec(), info);
     }
 
     pub fn set_movie_overlay(&mut self, overlay: Option<MovieOverlay>) {
-        if self.movie_overlay == overlay {
+        if self.assets.movie_overlay == overlay {
             return;
         }
 
-        self.movie_overlay = overlay;
+        self.assets.movie_overlay = overlay;
         self.invalidate_frame();
     }
 
     pub fn set_subtitle_overlay(&mut self, overlay: Option<SubtitleOverlay>) {
-        if self.subtitle_overlay == overlay {
+        if self.assets.subtitle_overlay == overlay {
             return;
         }
-        self.subtitle_overlay = overlay;
+        self.assets.subtitle_overlay = overlay;
         self.invalidate_frame();
     }
 
@@ -92,7 +92,7 @@ impl GfxState {
         let mut pass = Pass::new(PassTarget::Screen);
         pass.ops.push(Op::Layer(layer));
 
-        if let Some(sub) = &self.subtitle_overlay {
+        if let Some(sub) = &self.assets.subtitle_overlay {
             let sub_layer = Self::subtitle_layer_arc(sub);
             f.layers.push(Rc::clone(&sub_layer));
             pass.ops.push(Op::Layer(sub_layer));

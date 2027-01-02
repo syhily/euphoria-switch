@@ -118,13 +118,13 @@ fn cgact_implicit_layers_match_the_engine() {
             let new = LayerId::new(b":/W0/NEW");
             let created = get(&evidence, &format!("{case}.created")) == "true";
             assert_eq!(
-                state.nodes.contains_key(&new),
+                state.tree.nodes.contains_key(&new),
                 created,
                 "{case}: created {}",
-                state.nodes.contains_key(&new)
+                state.tree.nodes.contains_key(&new)
             );
             if created {
-                let layer = &state.nodes[&new].layer;
+                let layer = &state.tree.nodes[&new].layer;
                 assert_eq!(layer.z, 1, "{case}: z");
                 assert_eq!(
                     get(&evidence, &format!("{case}.layer.z")).parse::<i64>().unwrap(),
@@ -195,18 +195,19 @@ fn space_in_id_is_the_classifier_error() {
     for id in [b"W0/CG 1".as_slice(), b"W0/ ", b"a b/c"] {
         apply_cg_named_test(&mut state, id, None, &params(b""));
         let path = path::normalize(id, None, false).path;
-        assert!(!state.nodes.contains_key(&path), "{id:?}");
+        assert!(!state.tree.nodes.contains_key(&path), "{id:?}");
     }
     let errors: Vec<_> = state
+        .diag
         .diags
         .values()
         .filter(|d| d.code == error::code::LAYER_INVALID_ID)
         .collect();
-    assert_eq!(errors.len(), 3, "{:?}", state.diags.keys());
+    assert_eq!(errors.len(), 3, "{:?}", state.diag.diags.keys());
     assert!(errors.iter().all(|d| d.count == 1));
     for id in [b"W0/\x81 ".as_slice(), b"CG 1"] {
         apply_cg_named_test(&mut state, id, None, &params(b""));
         let path = path::normalize(id, None, false).path;
-        assert!(state.nodes.contains_key(&path), "{id:?}");
+        assert!(state.tree.nodes.contains_key(&path), "{id:?}");
     }
 }

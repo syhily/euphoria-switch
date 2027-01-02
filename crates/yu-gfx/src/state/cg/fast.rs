@@ -16,14 +16,14 @@ impl GfxState {
         }
         let mut path_buf = smallvec::SmallVec::<[u8; 64]>::new();
         let is_dir = path::normalize_into(id, idno, id.ends_with(b"/"), &mut path_buf);
-        let Some(node) = self.nodes.get_mut(path_buf.as_slice()) else {
+        let Some(node) = self.tree.nodes.get_mut(path_buf.as_slice()) else {
             return FastCg::Miss;
         };
         if !node.accepts_fast_cg(is_dir) {
             return FastCg::Miss;
         }
         if let [arg] = args
-            && let Some(name) = self.cg_names.get(usize::from(arg.slot)).and_then(Option::as_ref)
+            && let Some(name) = self.script.cg_names.get(usize::from(arg.slot)).and_then(Option::as_ref)
             && matches!(&**name, "LINT" | "LINT2")
             && let Value::Int(value) = arg.value
         {
@@ -44,7 +44,7 @@ impl GfxState {
         let mut has_z = false;
 
         for a in args {
-            let Some(name) = self.cg_names.get(usize::from(a.slot)).and_then(Option::as_deref) else {
+            let Some(name) = self.script.cg_names.get(usize::from(a.slot)).and_then(Option::as_deref) else {
                 return FastCg::Miss;
             };
             match name {
@@ -102,7 +102,7 @@ impl GfxState {
             return FastCg::NoOp;
         }
         let next_seq = needs_z_reinsert.then(|| self.next_seq());
-        let node = self.nodes.get_mut(&layer_id).expect("node verified present above");
+        let node = self.tree.nodes.get_mut(&layer_id).expect("node verified present above");
         let layer = Rc::make_mut(&mut node.layer);
         (layer.pending_visible, layer.pending_visible_dirty) = pending_visible;
         (layer.pending_alpha, layer.pending_alpha_dirty) = pending_alpha;

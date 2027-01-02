@@ -26,7 +26,7 @@ pub(crate) fn state() -> GfxState {
 pub(crate) fn add(state: &mut GfxState, name: &str, alpha: i16, z: i64) -> LayerId {
     let id = LayerId::new(format!(":/W0/{name}").into_bytes());
     state.create_image(&id, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 8, height: 8 }));
-    let layer = Rc::make_mut(&mut state.nodes.get_mut(&id).expect("layer").layer);
+    let layer = Rc::make_mut(&mut state.tree.nodes.get_mut(&id).expect("layer").layer);
     layer.alpha = alpha;
     layer.z = z;
     state.invalidate_order(&id);
@@ -58,12 +58,13 @@ pub(crate) fn apply_cg_named_test(
     let mut args = Vec::with_capacity(params.len());
     for (name, value, offset) in params {
         let slot = state
+            .script
             .cg_names
             .iter()
             .position(|n| n.as_deref().is_some_and(|s| s == name.as_ref()))
             .unwrap_or_else(|| {
-                state.cg_names.push(Some(name.clone()));
-                state.cg_names.len() - 1
+                state.script.cg_names.push(Some(name.clone()));
+                state.script.cg_names.len() - 1
             });
         let val = match value {
             yu_gfx::layer::EngineValue::Int(i) => yu_model::value::Value::Int(*i),

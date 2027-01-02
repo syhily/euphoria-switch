@@ -46,7 +46,7 @@ fn setup_group_copy(state: &mut GfxState, size: SizeU32, group_name: &str, dest_
     let group = path::normalize(group_name.as_bytes(), None, false).path;
     state.create_group(&group);
     {
-        let node = state.nodes.get_mut(&group).unwrap();
+        let node = state.tree.nodes.get_mut(&group).unwrap();
         let layer = Rc::make_mut(&mut node.layer);
         layer.status = LayerStatus::Executable;
         layer.texture_status = LayerStatus::Executable;
@@ -78,7 +78,7 @@ fn setup_group_copy(state: &mut GfxState, size: SizeU32, group_name: &str, dest_
                 .collect(),
         });
         let frozen = CopyId(state.next_copy());
-        state.frozen_pixels.insert(
+        state.surfaces.frozen_pixels.insert(
             frozen,
             FrozenVersion {
                 owner: child.clone(),
@@ -90,7 +90,7 @@ fn setup_group_copy(state: &mut GfxState, size: SizeU32, group_name: &str, dest_
         );
         state.create_image(&child, TextureRef::Snapshot(frozen), Some(size));
         {
-            let node = state.nodes.get_mut(&child).unwrap();
+            let node = state.tree.nodes.get_mut(&child).unwrap();
             let layer = Rc::make_mut(&mut node.layer);
             layer.status = LayerStatus::Executable;
             layer.texture_status = LayerStatus::Executable;
@@ -127,7 +127,7 @@ fn apply_mid(state: &mut GfxState, size: SizeU32, tag: &str, blue_alpha: u8, des
     let mask_id = path::normalize(tag.as_bytes(), None, false).path;
     state.create_image(&mask_id, TextureRef::SolidBlack1x1, Some(size));
     {
-        let node = state.nodes.get_mut(&mask_id).unwrap();
+        let node = state.tree.nodes.get_mut(&mask_id).unwrap();
         let l = Rc::make_mut(&mut node.layer);
         l.fill = Some([0, 0, blue_alpha, 255]);
         l.texture_status = LayerStatus::Executable;
@@ -219,12 +219,13 @@ pub(crate) fn apply_cg_named_test(
     let mut args = Vec::with_capacity(params.len());
     for (name, value, offset) in params {
         let slot = state
+            .script
             .cg_names
             .iter()
             .position(|n| n.as_deref().is_some_and(|s| s == name.as_ref()))
             .unwrap_or_else(|| {
-                state.cg_names.push(Some(name.clone()));
-                state.cg_names.len() - 1
+                state.script.cg_names.push(Some(name.clone()));
+                state.script.cg_names.len() - 1
             });
         let val = match value {
             yu_gfx::layer::EngineValue::Int(i) => yu_model::value::Value::Int(*i),
@@ -402,7 +403,7 @@ fn gpu_composites_deferred_snapshot_with_paint_patches_without_cpu_bake() {
             let outer_surface = outer.finish(&PendingCache::default()).unwrap();
             assert!(outer_surface.pending_depth() > 0);
             let outer_id = CopyId(state.next_copy());
-            state.frozen_pixels.insert(
+            state.surfaces.frozen_pixels.insert(
                 outer_id,
                 FrozenVersion {
                     owner: LayerId::new(b":/W0/OUTER_NESTED"),
@@ -474,7 +475,7 @@ fn gpu_composites_empty_file_canvas_and_fills_match_cpu_without_retaining_assets
                 surface: {
                     let fid = LayerId::new(b":/W0/SOLID_FILL2");
                     state.create_image(&fid, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 20, height: 16 }));
-                    Rc::make_mut(&mut state.nodes.get_mut(&fid).unwrap().layer).fill = Some([240, 30, 80, 255]);
+                    Rc::make_mut(&mut state.tree.nodes.get_mut(&fid).unwrap().layer).fill = Some([240, 30, 80, 255]);
                     state.layer_surface(&fid).unwrap()
                 },
                 extent: SizeU32 { width: 20, height: 16 },
@@ -499,7 +500,7 @@ fn gpu_composites_empty_file_canvas_and_fills_match_cpu_without_retaining_assets
             "case {case_idx} stays deferred before render"
         );
         let outer_id = CopyId(state.next_copy());
-        state.frozen_pixels.insert(
+        state.surfaces.frozen_pixels.insert(
             outer_id,
             FrozenVersion {
                 owner: LayerId::new(format!(":/W0/CANVAS_OUT_{case_idx}").into_bytes()),

@@ -408,7 +408,7 @@ fn hidden_layer_commands_still_publish_versions() {
     let mut scene = Scene::new();
     scene.merged_scene();
     let b = layer_id("B");
-    Rc::make_mut(&mut scene.state.nodes.get_mut(&b).unwrap().layer).visible = false;
+    Rc::make_mut(&mut scene.state.tree.nodes.get_mut(&b).unwrap().layer).visible = false;
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
     scene.paint("B", PAINT_SET);
     assert_eq!(scene.version_pixels("B").as_deref(), Some(PAINT_RGBA.as_slice()));
@@ -735,7 +735,7 @@ fn surface_stats_break_versions_down_by_kind_and_copy_source() {
     );
     assert_eq!(copy(CopySource::Missing), 1);
 
-    Rc::make_mut(&mut scene.state.nodes.get_mut(&layer_id("A")).expect("layer").layer)
+    Rc::make_mut(&mut scene.state.tree.nodes.get_mut(&layer_id("A")).expect("layer").layer)
         .transform
         .x = 0.5;
     scene.copy2(":/W0", "H");
@@ -759,7 +759,7 @@ fn surface_stats_break_versions_down_by_kind_and_copy_source() {
     scene.state.retry_pending_ops();
     assert_eq!(scene.state.pending_op_count(), 1, "and again after the retry");
 
-    Rc::make_mut(&mut scene.state.nodes.get_mut(&layer_id("A")).expect("layer").layer)
+    Rc::make_mut(&mut scene.state.tree.nodes.get_mut(&layer_id("A")).expect("layer").layer)
         .transform
         .x = 0.0;
     scene.state.retry_pending_ops();

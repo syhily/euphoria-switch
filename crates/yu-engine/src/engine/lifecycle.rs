@@ -151,7 +151,9 @@ impl Engine {
     }
 
     pub fn main_window_state(&self) -> Option<yu_gfx::WindowState> {
-        self.state.as_ref().and_then(|s| s.borrow().windows.get(&0).cloned())
+        self.state
+            .as_ref()
+            .and_then(|s| s.borrow().windows_state.windows.get(&0).cloned())
     }
 
     pub fn tray_state(&self) -> Option<yu_gfx::TrayState> {

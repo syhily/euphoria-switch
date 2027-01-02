@@ -12,15 +12,15 @@ use crate::state::GfxState;
 impl GfxState {
     pub fn set_asset_size(&mut self, key: &[u8], size: SizeU32) {
         self.invalidate_frame();
-        self.asset_sizes.insert(key.to_vec(), size);
+        self.assets.asset_sizes.insert(key.to_vec(), size);
     }
 
     pub fn set_layer_asset(&mut self, id: &LayerId, key: Vec<u8>, size: SizeU32) -> bool {
         self.invalidate_frame();
-        self.asset_sizes.insert(key.clone(), size);
+        self.assets.asset_sizes.insert(key.clone(), size);
 
         let mut created = false;
-        if !self.nodes.contains_key(id) {
+        if !self.tree.nodes.contains_key(id) {
             if !self.parent_group_exists(id) {
                 self.push_diag(
                     "LOAD",
@@ -50,7 +50,7 @@ impl GfxState {
             ),
         );
         self.forget_pixels(id);
-        let Some(node) = self.nodes.get_mut(id) else {
+        let Some(node) = self.tree.nodes.get_mut(id) else {
             return false;
         };
         let layer = Rc::make_mut(&mut node.layer);
@@ -87,7 +87,7 @@ impl GfxState {
             return false;
         }
         self.invalidate_frame();
-        if !self.nodes.contains_key(id) {
+        if !self.tree.nodes.contains_key(id) {
             if !self.parent_group_exists(id) {
                 self.push_diag(
                     "LOAD",
@@ -117,7 +117,7 @@ impl GfxState {
         let copy_id = crate::layer::CopyId(self.next_copy());
         let command = self.surface_command(id, crate::surface::command::SurfaceOp::Load, None);
         self.publish_surface(command, copy_id, Rc::new(surface.clone()));
-        self.frozen_pixels.insert(
+        self.surfaces.frozen_pixels.insert(
             copy_id,
             FrozenVersion {
                 owner: id.clone(),
@@ -125,9 +125,9 @@ impl GfxState {
                 tinted_glyph: false,
             },
         );
-        self.glyph_chains.remove(id);
+        self.text.glyph_chains.remove(id);
         self.clear_layer_texts(id);
-        let Some(node) = self.nodes.get_mut(id) else {
+        let Some(node) = self.tree.nodes.get_mut(id) else {
             return false;
         };
         let layer = Rc::make_mut(&mut node.layer);
@@ -160,51 +160,51 @@ impl GfxState {
     }
 
     pub fn asset_size(&self, key: &[u8]) -> Option<SizeU32> {
-        self.asset_sizes.get(key).copied()
+        self.assets.asset_sizes.get(key).copied()
     }
 
     pub fn set_glyph_loader(&mut self, load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static) {
-        self.glyph_loader = Some(Box::new(load));
+        self.text.glyph_loader = Some(Box::new(load));
     }
 
     pub fn set_asset_loader(&mut self, load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static) {
-        self.asset_loader = Some(Box::new(load));
+        self.assets.asset_loader = Some(Box::new(load));
     }
 
     pub fn set_movie_loader(
         &mut self,
         load: impl Fn(&[u8], u32) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static,
     ) {
-        self.movie_loader = Some(Box::new(load));
+        self.assets.movie_loader = Some(Box::new(load));
     }
 
     pub(crate) fn resident_asset(&self, key: &[u8]) -> Option<crate::FrozenAsset> {
-        if let Some(asset) = self.resident_assets.freeze(key) {
+        if let Some(asset) = self.assets.resident_assets.freeze(key) {
             return Some(asset);
         }
-        if self.resident_assets.is_missing(key) {
+        if self.assets.resident_assets.is_missing(key) {
             return None;
         }
-        let loader = self.asset_loader.as_ref()?;
+        let loader = self.assets.asset_loader.as_ref()?;
         let pixels = match loader(key) {
             Some(pixels) => pixels,
             None => {
-                self.resident_assets.mark_missing(key);
+                self.assets.resident_assets.mark_missing(key);
                 return None;
             }
         };
-        self.resident_assets.publish(std::rc::Rc::from(key), &pixels);
-        self.resident_assets.freeze(key)
+        self.assets.resident_assets.publish(std::rc::Rc::from(key), &pixels);
+        self.assets.resident_assets.freeze(key)
     }
 
     pub fn resident_assets(&self) -> crate::ResidentAssets {
-        self.resident_assets.clone()
+        self.assets.resident_assets.clone()
     }
 }
 
 impl GfxState {
     pub fn frozen_surface(&self, id: CopyId) -> Option<&crate::FrozenSurface> {
-        self.frozen_pixels.get(&id).map(|version| &version.surface)
+        self.surfaces.frozen_pixels.get(&id).map(|version| &version.surface)
     }
 
     pub(crate) fn snapshot_display_size(&self, id: CopyId) -> Option<crate::SizeU32> {
@@ -212,8 +212,8 @@ impl GfxState {
     }
 
     pub(crate) fn retire_frozen_pixels(&mut self) {
-        self.frozen_pixels.retain(|id, version| {
-            self.nodes.get(&version.owner).is_some_and(|node| {
+        self.surfaces.frozen_pixels.retain(|id, version| {
+            self.tree.nodes.get(&version.owner).is_some_and(|node| {
                 node.layer.texture == crate::TextureRef::Snapshot(*id) || node.layer.display_rect == Some(*id)
             })
         });

@@ -30,13 +30,13 @@ impl GfxState {
             FastCg::Miss => {}
         }
         self.invalidate_frame();
-        self.cur_call = script.zip(pc);
-        self.cur_call_cmd.clear();
-        self.cur_call_cmd.push_str("CG");
+        self.script.cur_call = script.zip(pc);
+        self.script.cur_call_cmd.clear();
+        self.script.cur_call_cmd.push_str("CG");
         let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> = smallvec::SmallVec::new();
         let mut compound: smallvec::SmallVec<[(std::rc::Rc<str>, u8); 8]> = smallvec::SmallVec::new();
         for a in args {
-            let Some(name) = self.cg_names.get(usize::from(a.slot)).cloned().flatten() else {
+            let Some(name) = self.script.cg_names.get(usize::from(a.slot)).cloned().flatten() else {
                 self.arg_slot_missing("CG", a.slot);
                 continue;
             };
@@ -46,7 +46,7 @@ impl GfxState {
             params.push((name, EngineValue::from_value(&a.value), a.offset));
         }
         self.apply_cg_resolved_with_compound(id, idno, &params, &compound);
-        self.cur_call = None;
+        self.script.cur_call = None;
     }
 
     pub(crate) fn apply_cg(&mut self, args: &[ArgValue]) {
@@ -55,7 +55,7 @@ impl GfxState {
         let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> = smallvec::SmallVec::new();
         let mut compound: smallvec::SmallVec<[(std::rc::Rc<str>, u8); 8]> = smallvec::SmallVec::new();
         for a in args {
-            let Some(name) = self.cg_names.get(usize::from(a.slot)).cloned().flatten() else {
+            let Some(name) = self.script.cg_names.get(usize::from(a.slot)).cloned().flatten() else {
                 self.arg_slot_missing("CG", a.slot);
                 continue;
             };
@@ -116,7 +116,7 @@ impl GfxState {
             self.push_diag("CG", d);
         }
 
-        let (existing, parsed_path) = match self.nodes.get(path_buf.as_slice()) {
+        let (existing, parsed_path) = match self.tree.nodes.get(path_buf.as_slice()) {
             Some(node) => (Some(node.layer.is_group()), node.layer.id.clone()),
             None => (None, LayerId::from_slice(&path_buf)),
         };
@@ -167,6 +167,7 @@ impl GfxState {
 
     pub fn apply_numbered_cg(&mut self, batch: yu_model::event::NumberedCg<'_>) {
         let property = self
+            .script
             .cg_names
             .get(usize::from(batch.slot))
             .and_then(Option::as_ref)
@@ -194,7 +195,11 @@ impl GfxState {
             if let Some(property) = &property
                 && simple_prefix
                 && !name.contains(&b'/')
-                && let Some(node) = self.nodes.get_mut(path.as_slice()).filter(|n| n.accepts_fast_cg(false))
+                && let Some(node) = self
+                    .tree
+                    .nodes
+                    .get_mut(path.as_slice())
+                    .filter(|n| n.accepts_fast_cg(false))
             {
                 changed |= matches!(node.set_number(property, value), FastCg::Changed);
                 continue;

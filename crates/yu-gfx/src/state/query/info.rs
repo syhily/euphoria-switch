@@ -71,7 +71,7 @@ impl GfxState {
                 self.snapshot_display_size(id)
             } else {
                 let cached_asset_size = match &texture {
-                    TextureRef::Asset(key) => self.asset_sizes.get(key.as_ref()).copied(),
+                    TextureRef::Asset(key) => self.assets.asset_sizes.get(key.as_ref()).copied(),
                     _ => None,
                 };
                 layer.image_size().or(cached_asset_size).or(texture_size)
@@ -89,7 +89,7 @@ impl GfxState {
         if display.width == 0 || display.height == 0 {
             return Ok(Value::Int(-1));
         }
-        let (mut mx, mut my) = self.pointer;
+        let (mut mx, mut my) = self.pointer_state.pointer;
         if let Some(v) = set {
             mx = v;
         }
@@ -107,9 +107,9 @@ impl GfxState {
             }
             let mut ax = layer.transform.x.floor() as i64;
             let mut ay = layer.transform.y.floor() as i64;
-            let mut cur = self.nodes.get(&layer.id).and_then(|n| n.parent.as_ref());
+            let mut cur = self.tree.nodes.get(&layer.id).and_then(|n| n.parent.as_ref());
             while let Some(pid) = cur {
-                let Some(parent) = self.nodes.get(pid) else {
+                let Some(parent) = self.tree.nodes.get(pid) else {
                     break;
                 };
                 if parent.parent.is_none() {
@@ -176,11 +176,12 @@ impl GfxState {
             TextureRef::Snapshot(id) => self.frozen_surface(*id),
             TextureRef::Asset(key) => {
                 *fill = self
+                    .assets
                     .resident_assets
                     .freeze(key)
                     .map(crate::FrozenSurface::Asset)
                     .or_else(|| {
-                        if !self.resident_assets.is_missing(key) {
+                        if !self.assets.resident_assets.is_missing(key) {
                             return None;
                         }
                         crate::FrozenFill::new(SizeU32 { width: 1, height: 1 }, [128, 128, 128, 0])
@@ -216,7 +217,7 @@ impl GfxState {
         match &layer.texture {
             TextureRef::SolidBlack1x1 => Ok(1),
             TextureRef::None => Ok(0),
-            TextureRef::Asset(key) => match self.asset_sizes.get(key.as_ref()) {
+            TextureRef::Asset(key) => match self.assets.asset_sizes.get(key.as_ref()) {
                 Some(size) if size.width == 0 && size.height == 0 => Ok(1),
                 Some(size) => Ok(i64::from(if width { size.width } else { size.height })),
                 None => Err(error::unimplemented(
@@ -233,7 +234,7 @@ impl GfxState {
                 None => Ok(0),
             },
 
-            TextureRef::Movie { asset, .. } => match self.movie_metas.get(asset.as_ref()) {
+            TextureRef::Movie { asset, .. } => match self.assets.movie_metas.get(asset.as_ref()) {
                 Some(info) => Ok(i64::from(if width { info.width } else { info.height })),
                 None => Err(error::unimplemented(
                     error::code::INFO_ASSET_SIZE,
@@ -244,7 +245,7 @@ impl GfxState {
                 )),
             },
             TextureRef::Offscreen(id) => {
-                let Some(n) = self.nodes.get(id) else {
+                let Some(n) = self.tree.nodes.get(id) else {
                     return Err(error::unimplemented(
                         error::code::INFO_MISSING,
                         format!("offscreen group `{}` does not exist", id.display()),

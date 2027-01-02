@@ -290,7 +290,7 @@ fn freeze_frame_freezes_the_presentation_frame_by_reference() {
         "the live layer keeps its asset"
     );
 
-    Rc::make_mut(&mut scene.state.nodes.get_mut(&layer_id("A")).expect("layer").layer)
+    Rc::make_mut(&mut scene.state.tree.nodes.get_mut(&layer_id("A")).expect("layer").layer)
         .transform
         .x = 1.5;
     assert!(
@@ -300,7 +300,7 @@ fn freeze_frame_freezes_the_presentation_frame_by_reference() {
 
     let g = layer_id("G");
     scene.state.create_group(&g);
-    Rc::make_mut(&mut scene.state.nodes.get_mut(&g).expect("group").layer).kind = yu_gfx::LayerKind::Group {
+    Rc::make_mut(&mut scene.state.tree.nodes.get_mut(&g).expect("group").layer).kind = yu_gfx::LayerKind::Group {
         size: Some(SizeU32 { width: 0, height: 0 }),
     };
     scene.state.invalidate_order(&g);

@@ -1,131 +1,58 @@
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use rustc_hash::FxHashMap;
 use yu_model::value::Value;
 
 use crate::error;
 use crate::frame::Clear;
 use crate::frame::TextureFilter;
 use crate::frame::Viewport;
-use crate::frame::WindowState;
-use crate::layer::CopyId;
 use crate::layer::ImageFormat;
 use crate::layer::Layer;
 use crate::layer::LayerId;
 use crate::layer::LayerKind;
-use crate::layer::MovieInfo;
-use crate::layer::MovieOverlay;
-use crate::layer::SizeU32;
-use crate::layer::SubtitleOverlay;
-use crate::state::AssetLoader;
-use crate::state::FrozenVersion;
-use crate::state::GlyphLoader;
-use crate::state::LayerTexts;
-use crate::state::MovieLoader;
-use crate::state::Node;
-use crate::state::TextRasterizer;
-use crate::state::cg::ImageResult;
-use crate::state::node::MenuEntry;
+use crate::state::assets_state::Assets;
+use crate::state::catch_up_state::CatchUpState;
+use crate::state::chrome::Chrome;
+use crate::state::diagnostics::Diagnostics;
+use crate::state::layer_tree::LayerTree;
+use crate::state::pointer_state::PointerState;
 use crate::state::query::viewport_to_size;
-use crate::state::text::GlyphChain;
-use crate::state::text::TextPending;
-use crate::state::text::TextSurface;
-use crate::table::ParamTable;
-use crate::text::TextLayoutFrame;
-use crate::text::TextStyle;
+use crate::state::script_meta::ScriptMeta;
+use crate::state::surface_registry::SurfaceRegistry;
+use crate::state::text_runtime::TextRuntime;
+use crate::state::windows_state::WindowsState;
 
 pub struct GfxState {
-    pub(super) text_rasterizer: std::cell::RefCell<Option<TextRasterizer>>,
-    pub(super) glyph_loader: Option<GlyphLoader>,
-    pub(super) asset_loader: Option<AssetLoader>,
-    pub(super) movie_loader: Option<MovieLoader>,
-    pub params: ParamTable,
     pub config: GfxConfig,
-    pub nodes: FxHashMap<LayerId, Node>,
-    pub(super) roots: rustc_hash::FxHashSet<LayerId>,
-    pub(super) frame_order: std::cell::RefCell<Option<Vec<LayerId>>>,
-    pub(super) tree_scratch: std::cell::RefCell<crate::state::frame::tree::FrameTreeScratch>,
-    pub(super) seq: u64,
-    pub(super) copy_seq: u64,
-    pub(super) texture_seq: u64,
-    pub frame_start_seq: u64,
-    pub(super) frame: u64,
-    pub style: TextStyle,
-    pub(super) style_slots: [TextStyle; 8],
-    pub(super) style_slot: usize,
-    pub(super) vertical_text: bool,
-    pub(super) text_pending: Option<TextPending>,
-    pub(super) current_text: LayerId,
-    pub(super) text_surface: TextSurface,
-    pub(super) text_layout_cache: std::cell::RefCell<Option<(u64, TextLayoutFrame)>>,
-    pub(super) text_revision_seq: u64,
-    pub text_draws: BTreeMap<LayerId, LayerTexts>,
-    pub(super) text_draws_rev: u64,
-    pub(super) text_draws_cache: std::cell::RefCell<Option<(u64, std::sync::Arc<[crate::text::TextDraw]>)>>,
-    pub(super) glyph_chains: BTreeMap<LayerId, GlyphChain>,
-    pub resident_assets: crate::ResidentAssets,
-    pub frozen_pixels: BTreeMap<CopyId, FrozenVersion>,
-    pub(super) gpu_snapshot_budget: usize,
-    pub(super) chain_diag_budget: u8,
-    pub diags: BTreeMap<std::rc::Rc<(String, String, String)>, error::FrameDiag>,
-    pub(super) last_diag_key: Option<std::rc::Rc<(String, String, String)>>,
-    pub(super) script_labels: rustc_hash::FxHashMap<u32, std::rc::Rc<str>>,
-    pub(super) cur_call: Option<(u32, u32)>,
-    pub(super) cur_call_cmd: String,
-    pub cg_names: Vec<Option<std::rc::Rc<str>>>,
-    pub(super) cgact_names: Vec<Option<std::rc::Rc<str>>>,
-    pub(super) cgact_slot_plan: Vec<Option<crate::state::cgact::CgActSlot>>,
-    pub cgend_names: Vec<Option<std::rc::Rc<str>>>,
-    pub(super) path_interner: crate::path::PathInterner,
-    pub(super) menu_names: Vec<Option<std::rc::Rc<str>>>,
-    pub(super) menu: BTreeMap<Vec<u8>, MenuEntry>,
-    pub(super) menu_popup_requests: Vec<(Option<Vec<u8>>, i64)>,
-    pub(super) tray: crate::frame::TrayState,
-    pub windows: BTreeMap<u8, WindowState>,
-    pub(super) asset_sizes: FxHashMap<Vec<u8>, SizeU32>,
-    pub(super) movie_metas: FxHashMap<Vec<u8>, MovieInfo>,
-    pub(super) ymv_info: Option<MovieInfo>,
-    pub(super) movie_overlay: Option<MovieOverlay>,
-    pub(super) subtitle_overlay: Option<SubtitleOverlay>,
-    pub(super) font_families: Vec<Vec<u8>>,
-    pub(super) font_default_name: Option<Vec<u8>>,
-    pub(super) font_engine_families: Vec<Vec<u8>>,
 
-    pub(super) screen_contract_epoch: std::cell::Cell<u64>,
-    pub(super) windows_rev: u64,
-    pub(super) script_windows_rev: u64,
-    pub(super) window_active: bool,
-    pub(super) background_exec: bool,
-    pub(super) mouse_cursor_kind: i64,
-    pub(super) mouse_cursor_asset: Vec<u8>,
-    pub(super) mouse_cursor_hotspot: (u32, u32),
-    pub(super) custom_cursor_bitmap: Option<(u32, u32, Vec<u8>, u32, u32)>,
-    pub(super) custom_cursor_dirty: bool,
-    pub(super) mouse_warp_req: (Option<i64>, Option<i64>),
-    pub(super) windows_cache: std::cell::RefCell<Option<(u64, Vec<WindowState>)>>,
-    pub(super) diags_rev: u64,
-    pub(super) diags_cache: std::cell::RefCell<Option<(u64, Vec<error::FrameDiag>)>>,
-    pub(super) image_results: BTreeMap<LayerId, ImageResult>,
-    pub(super) catch_up_cache: std::cell::RefCell<crate::state::catch_up::CatchUpCache>,
-    pub(super) surface_edit_on_gpu: std::cell::Cell<bool>,
-    pub(super) surfaces: std::cell::RefCell<crate::surface::SurfaceStore>,
-    pub(super) deferred_ops: Vec<crate::state::deferred::DeferredOp>,
-    pub(super) recently_removed: rustc_hash::FxHashSet<LayerId>,
-    pub(super) catch_up_counters: crate::state::catch_up::CatchUpCounters,
-    pub(super) catch_up_reported: std::cell::RefCell<crate::state::catch_up::CatchUpReported>,
-    pub(super) catch_up_diags: std::cell::RefCell<std::collections::VecDeque<yu_diag::Diag>>,
-    pub(super) pointer: (i64, i64),
-    pub preload_pending: BTreeSet<Vec<u8>>,
-    pub(super) preloaded: BTreeSet<Vec<u8>>,
+    pub(super) frame: u64,
+
+    pub windows_state: WindowsState,
+
+    pub(super) pointer_state: PointerState,
+
+    pub(super) chrome: Chrome,
+
+    pub text: TextRuntime,
+
+    pub script: ScriptMeta,
+
+    pub assets: Assets,
+
+    pub tree: LayerTree,
+
+    pub surfaces: SurfaceRegistry,
+
+    pub diag: Diagnostics,
+
+    pub(super) catch_up: CatchUpState,
 }
 
 impl GfxState {
     pub fn set_viewport(&mut self, viewport: Viewport) {
         self.invalidate_frame();
         self.config.viewport = viewport;
-        if let Some(w0) = self.nodes.get_mut(&Self::w0()) {
+        if let Some(w0) = self.tree.nodes.get_mut(&Self::w0()) {
             Rc::make_mut(&mut w0.layer).kind = LayerKind::Group {
                 size: Some(viewport_to_size(viewport)),
             };
@@ -136,30 +63,31 @@ impl GfxState {
         self.config.filter = filter;
     }
     pub(crate) fn pointer(&self) -> (i64, i64) {
-        self.pointer
+        self.pointer_state.pointer
     }
     pub fn set_pointer(&mut self, x: i64, y: i64) {
-        self.pointer = (x, y);
+        self.pointer_state.pointer = (x, y);
     }
     pub fn layer(&self, id: &LayerId) -> Option<&Layer> {
-        self.nodes.get(id).map(|n| n.layer.as_ref())
+        self.tree.nodes.get(id).map(|n| n.layer.as_ref())
     }
     pub fn set_resident_assets(&mut self, assets: crate::ResidentAssets) {
-        self.resident_assets = assets;
+        self.assets.resident_assets = assets;
     }
     pub fn diagnostics(&self) -> Vec<error::FrameDiag> {
-        self.diags.values().cloned().collect()
+        self.diag.diags.values().cloned().collect()
     }
     pub(super) fn invalidate_frame(&self) {
-        self.screen_contract_epoch
-            .set(self.screen_contract_epoch.get().wrapping_add(1));
+        self.windows_state
+            .screen_contract_epoch
+            .set(self.windows_state.screen_contract_epoch.get().wrapping_add(1));
     }
     pub(super) fn script_label(&mut self, script: u32) -> std::rc::Rc<str> {
-        if let Some(hit) = self.script_labels.get(&script) {
+        if let Some(hit) = self.script.script_labels.get(&script) {
             return std::rc::Rc::clone(hit);
         }
         let label: std::rc::Rc<str> = std::rc::Rc::from(format!("s{script}").as_str());
-        self.script_labels.insert(script, std::rc::Rc::clone(&label));
+        self.script.script_labels.insert(script, std::rc::Rc::clone(&label));
         label
     }
     pub(super) fn arg_slot_missing(&mut self, command: &str, slot: u8) {

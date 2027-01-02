@@ -8,20 +8,21 @@ use crate::text::TextDraw;
 
 impl GfxState {
     pub(crate) fn bump_text_draws(&mut self) {
-        self.text_draws_rev = self.text_draws_rev.wrapping_add(1);
+        self.text.text_draws_rev = self.text.text_draws_rev.wrapping_add(1);
     }
 
     pub(crate) fn paint_command_text(&mut self, target: &LayerId, draw: &TextDraw) -> bool {
-        if self.text_surface.layer.as_ref() == Some(target) && !self.text_surface.glyphs.is_empty() {
+        if self.text.text_surface.layer.as_ref() == Some(target) && !self.text.text_surface.glyphs.is_empty() {
             return false;
         }
         if self.surface_sink_supports(&crate::surface::command::SurfaceOp::Text(draw.clone())) {
             let noop: crate::state::TextPaint = Box::new(|_, _, _| {});
-            if self.draw_text_pixels(target, Some(draw), &noop) && self.surface_edit_on_gpu.get() {
+            if self.draw_text_pixels(target, Some(draw), &noop) && self.surfaces.surface_edit_on_gpu.get() {
                 return true;
             }
         }
         let Some(paint) = self
+            .text
             .text_rasterizer
             .borrow_mut()
             .as_mut()
@@ -49,22 +50,22 @@ impl GfxState {
         if !self.update_surface(target, None, edit) {
             return false;
         }
-        self.glyph_chains.remove(target);
+        self.text.glyph_chains.remove(target);
         self.next_texture_seq();
         true
     }
 
     pub fn push_text_draw(&mut self, target: &LayerId, draw: TextDraw) {
         let (dropped, changed) = {
-            let texts = self.text_draws.entry(target.clone()).or_default();
+            let texts = self.text.text_draws.entry(target.clone()).or_default();
             let before = texts.dropped;
             let changed = texts.push(draw);
             (texts.dropped - before, changed)
         };
         if changed {
-            self.text_revision_seq = self.text_revision_seq.wrapping_add(1);
-            let seq = self.text_revision_seq;
-            if let Some(texts) = self.text_draws.get_mut(target) {
+            self.text.text_revision_seq = self.text.text_revision_seq.wrapping_add(1);
+            let seq = self.text.text_revision_seq;
+            if let Some(texts) = self.text.text_draws.get_mut(target) {
                 texts.revision = seq;
             }
             self.bump_text_draws();

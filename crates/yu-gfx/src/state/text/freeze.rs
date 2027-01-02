@@ -22,10 +22,10 @@ impl GfxState {
         let TextureRef::Asset(key) = &layer.texture else {
             return Ok(self.layer_surface(source));
         };
-        if let Some(asset) = self.resident_assets.freeze(key) {
+        if let Some(asset) = self.assets.resident_assets.freeze(key) {
             return Ok(Some(crate::FrozenSurface::Asset(asset)));
         }
-        let Some(load) = self.glyph_loader.as_ref() else {
+        let Some(load) = self.text.glyph_loader.as_ref() else {
             return Ok(None);
         };
         if region == CopyRegion::Full && self.asset_size(key).is_some_and(|s| s.width > 512 || s.height > 512) {

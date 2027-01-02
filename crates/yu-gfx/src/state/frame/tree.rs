@@ -29,6 +29,7 @@ pub(in crate::state) struct FrameTree<'a, 's> {
 impl<'a, 's> FrameTree<'a, 's> {
     pub(in crate::state) fn build(state: &'a GfxState, scratch: &'s mut FrameTreeScratch) -> Self {
         let mut sortable: Vec<(i64, u64, &'a LayerId, &'a Node)> = state
+            .tree
             .nodes
             .iter()
             .map(|(id, n)| (n.layer.z, n.layer.seq, id, n))
@@ -165,6 +166,7 @@ impl<'a, 's> FrameTree<'a, 's> {
         emitted.resize(self.entries.len(), false);
         let main = self
             .state
+            .windows_state
             .windows
             .get(&0)
             .and_then(|w| w.layer_set.as_ref())

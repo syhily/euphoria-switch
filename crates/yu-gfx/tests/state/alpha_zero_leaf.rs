@@ -15,7 +15,7 @@ use crate::support::state;
 #[test]
 fn missing_cg_property_writes_do_not_create_layers() {
     let mut state = state();
-    let before = state.nodes.len();
+    let before = state.tree.nodes.len();
     for (index, name) in ["E", "A", "X", "Y", "Z", "MODE"].into_iter().enumerate() {
         let raw = format!("MISSING{index}");
         apply_cg_named_test(
@@ -25,9 +25,9 @@ fn missing_cg_property_writes_do_not_create_layers() {
             &[(std::rc::Rc::from(name), EngineValue::Int(0), false)],
         );
         let path = path::normalize(raw.as_bytes(), None, false).path;
-        assert!(!state.nodes.contains_key(&path), "{name} created {raw}");
+        assert!(!state.tree.nodes.contains_key(&path), "{name} created {raw}");
     }
-    assert_eq!(state.nodes.len(), before);
+    assert_eq!(state.tree.nodes.len(), before);
 }
 
 #[test]
@@ -54,34 +54,34 @@ fn empty_file_still_creates_a_layer() {
 fn root_layer_tracks_removal_recreation_and_alpha() {
     let mut state = state();
     let root = LayerId::new(b":/OVERLAY");
-    let initial_roots = state.nodes.values().filter(|n| n.parent.is_none()).count();
+    let initial_roots = state.tree.nodes.values().filter(|n| n.parent.is_none()).count();
     assert!(state.layer(&root).is_none());
 
     state.create_group(&root);
     assert_eq!(
-        state.nodes.values().filter(|n| n.parent.is_none()).count(),
+        state.tree.nodes.values().filter(|n| n.parent.is_none()).count(),
         initial_roots + 1
     );
     assert!(roots_contains(&state, &root));
 
     state.remove_subtree(&root);
     assert_eq!(
-        state.nodes.values().filter(|n| n.parent.is_none()).count(),
+        state.tree.nodes.values().filter(|n| n.parent.is_none()).count(),
         initial_roots
     );
     assert!(state.layer(&root).is_none());
 
     state.create_image(&root, TextureRef::SolidBlack1x1, None);
-    Rc::make_mut(&mut state.nodes.get_mut(&root).unwrap().layer).alpha = 0;
-    assert_eq!(state.nodes.get(&root).unwrap().layer.alpha, 0);
+    Rc::make_mut(&mut state.tree.nodes.get_mut(&root).unwrap().layer).alpha = 0;
+    assert_eq!(state.tree.nodes.get(&root).unwrap().layer.alpha, 0);
 
-    Rc::make_mut(&mut state.nodes.get_mut(&root).unwrap().layer).alpha = 256;
-    assert_eq!(state.nodes.get(&root).unwrap().layer.alpha, 256);
+    Rc::make_mut(&mut state.tree.nodes.get_mut(&root).unwrap().layer).alpha = 256;
+    assert_eq!(state.tree.nodes.get(&root).unwrap().layer.alpha, 256);
     assert!(roots_contains(&state, &root));
 }
 
 fn roots_contains(state: &GfxState, id: &LayerId) -> bool {
-    state.nodes.get(id).is_some_and(|node| node.parent.is_none())
+    state.tree.nodes.get(id).is_some_and(|node| node.parent.is_none())
 }
 
 #[test]
@@ -93,7 +93,12 @@ fn frame_lists_referenced_layers_in_draw_order() {
     let frame = state.frame();
     let drawn = screen_layer_ids(&frame);
     assert_eq!(drawn, [bottom.display(), top.display()]);
-    assert!(frame.layers.iter().all(|l| Rc::ptr_eq(l, &state.nodes[&l.id].layer)));
+    assert!(
+        frame
+            .layers
+            .iter()
+            .all(|l| Rc::ptr_eq(l, &state.tree.nodes[&l.id].layer))
+    );
 }
 
 #[test]
@@ -118,7 +123,7 @@ fn alpha_zero_leaf_is_not_drawn_until_revealed() {
     );
     assert!(frame.layers.iter().any(|l| l.id == shown));
 
-    Rc::make_mut(&mut state.nodes.get_mut(&hidden).expect("layer").layer).alpha = 256;
+    Rc::make_mut(&mut state.tree.nodes.get_mut(&hidden).expect("layer").layer).alpha = 256;
     state.invalidate_order(&hidden);
     let frame = state.frame();
     let ops = screen_layer_ids(&frame);

@@ -30,17 +30,17 @@ impl GfxState {
         }
         match &layer.texture {
             TextureRef::Asset(key) => {
-                if !self.resident_assets.has_alpha_channel(key) && !self.resident_assets.is_missing(key) {
+                if !self.assets.resident_assets.has_alpha_channel(key) && !self.assets.resident_assets.is_missing(key) {
                     self.resident_asset(key);
                 }
-                self.resident_assets.has_alpha_channel(key)
+                self.assets.resident_assets.has_alpha_channel(key)
             }
             _ => false,
         }
     }
 
     pub(crate) fn set_scaled_size(&mut self, id: &LayerId, size: SizeU32) {
-        if let Some(node) = self.nodes.get_mut(id) {
+        if let Some(node) = self.tree.nodes.get_mut(id) {
             let layer = Rc::make_mut(&mut node.layer);
             layer.kind = LayerKind::Image { size: Some(size) };
             layer.display_rect = None;

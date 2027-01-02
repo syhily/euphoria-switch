@@ -111,7 +111,7 @@ fn publish_layer(state: &mut GfxState, name: &str) -> LayerId {
         TextureRef::Asset(std::sync::Arc::from(&key[..])),
         Some(SizeU32 { width: 1, height: 1 }),
     );
-    let node = state.nodes.get_mut(&id).unwrap();
+    let node = state.tree.nodes.get_mut(&id).unwrap();
     Rc::make_mut(&mut node.layer).z = 10;
     id
 }

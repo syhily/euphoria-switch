@@ -23,8 +23,8 @@ use crate::transition::MaskTransform;
 
 impl GfxState {
     pub(crate) fn text_pending(&self, id: &LayerId) -> bool {
-        self.text_draws.get(id).is_some_and(|t| !t.draws.is_empty())
-            || self.text_surface.layer.as_ref() == Some(id) && !self.text_surface.glyphs.is_empty()
+        self.text.text_draws.get(id).is_some_and(|t| !t.draws.is_empty())
+            || self.text.text_surface.layer.as_ref() == Some(id) && !self.text.text_surface.glyphs.is_empty()
     }
 
     pub(crate) fn surface_has_pending_draws(&self, id: &LayerId) -> bool {

@@ -18,7 +18,7 @@ impl GfxState {
         let mut keyed: Vec<(i64, u64, LayerId)> = children
             .iter()
             .filter_map(|id| {
-                let node = self.nodes.get(id)?;
+                let node = self.tree.nodes.get(id)?;
                 if node.hidden_leaf() {
                     return None;
                 }
@@ -31,17 +31,18 @@ impl GfxState {
     }
 
     pub(crate) fn has_later_same_z_sibling(&self, id: &LayerId, z: i64) -> bool {
-        let Some(node) = self.nodes.get(id) else {
+        let Some(node) = self.tree.nodes.get(id) else {
             return false;
         };
         let seq = node.layer.seq;
-        let siblings = match node.parent.as_ref().and_then(|p| self.nodes.get(p)) {
+        let siblings = match node.parent.as_ref().and_then(|p| self.tree.nodes.get(p)) {
             Some(parent) => &parent.children,
-            None => &self.roots,
+            None => &self.tree.roots,
         };
         siblings.iter().any(|sib_id| {
             sib_id != id
                 && self
+                    .tree
                     .nodes
                     .get(sib_id)
                     .is_some_and(|sib| sib.layer.z == z && sib.layer.seq > seq)
@@ -53,7 +54,7 @@ impl GfxState {
             return false;
         }
         let seq = self.next_seq();
-        if let Some(node) = self.nodes.get_mut(id) {
+        if let Some(node) = self.tree.nodes.get_mut(id) {
             Rc::make_mut(&mut node.layer).seq = seq;
             return true;
         }
@@ -61,11 +62,11 @@ impl GfxState {
     }
 
     pub fn invalidate_order(&self, id: &LayerId) {
-        self.frame_order.borrow_mut().take();
-        let Some(parent) = self.nodes.get(id).and_then(|n| n.parent.as_ref()) else {
+        self.tree.frame_order.borrow_mut().take();
+        let Some(parent) = self.tree.nodes.get(id).and_then(|n| n.parent.as_ref()) else {
             return;
         };
-        if let Some(p) = self.nodes.get(parent) {
+        if let Some(p) = self.tree.nodes.get(parent) {
             *p.order.borrow_mut() = None;
         }
     }

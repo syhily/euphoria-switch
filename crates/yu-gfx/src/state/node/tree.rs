@@ -20,6 +20,7 @@ impl GfxState {
 
     pub(crate) fn is_main_group(&self, id: &LayerId) -> bool {
         let main = self
+            .windows_state
             .windows
             .get(&0)
             .and_then(|w| w.layer_set.as_ref())
@@ -28,7 +29,12 @@ impl GfxState {
     }
 
     pub(crate) fn is_window_root(&self, id: &LayerId) -> bool {
-        self.is_main_group(id) || self.windows.values().any(|w| w.layer_set.as_ref() == Some(id))
+        self.is_main_group(id)
+            || self
+                .windows_state
+                .windows
+                .values()
+                .any(|w| w.layer_set.as_ref() == Some(id))
     }
 
     pub(crate) fn set_canvas_size(&self, id: &LayerId, layer: &Layer) -> SizeU32 {
@@ -42,7 +48,7 @@ impl GfxState {
     }
 
     pub(crate) fn resolved_owned(&self, command: &str, args: &[ArgValue]) -> Vec<OwnedArg> {
-        let names = self.params.names_for(command).unwrap_or(&[]);
+        let names = self.script.params.names_for(command).unwrap_or(&[]);
 
         let mut out = Vec::with_capacity(args.len());
         for a in args {
@@ -56,30 +62,30 @@ impl GfxState {
     }
 
     pub fn take_preloads(&mut self) -> Vec<Vec<u8>> {
-        std::mem::take(&mut self.preload_pending).into_iter().collect()
+        std::mem::take(&mut self.assets.preload_pending).into_iter().collect()
     }
 
     pub(crate) fn next_seq(&mut self) -> u64 {
-        let s = self.seq;
-        self.seq += 1;
+        let s = self.tree.seq;
+        self.tree.seq += 1;
         s
     }
 
     pub fn next_copy(&mut self) -> u64 {
-        let c = self.copy_seq;
-        self.copy_seq += 1;
+        let c = self.surfaces.copy_seq;
+        self.surfaces.copy_seq += 1;
         c
     }
 
     pub(crate) fn next_texture_seq(&mut self) -> u64 {
-        let s = self.texture_seq;
-        self.texture_seq += 1;
+        let s = self.tree.texture_seq;
+        self.tree.texture_seq += 1;
         s
     }
 
     pub(crate) fn ensure_w0(&mut self) {
         let w0 = Self::w0();
-        if self.nodes.contains_key(&w0) {
+        if self.tree.nodes.contains_key(&w0) {
             return;
         }
         let layer = Layer {
@@ -90,9 +96,9 @@ impl GfxState {
             },
             ..Default::default()
         };
-        *self.frame_order.get_mut() = None;
-        self.roots.insert(w0.clone());
-        self.nodes.insert(
+        *self.tree.frame_order.get_mut() = None;
+        self.tree.roots.insert(w0.clone());
+        self.tree.nodes.insert(
             w0,
             Node {
                 layer: Rc::new(layer),
@@ -111,11 +117,11 @@ impl GfxState {
         if path::is_root(&parent) {
             return true;
         }
-        self.nodes.get(&parent).is_some_and(|node| node.layer.is_group())
+        self.tree.nodes.get(&parent).is_some_and(|node| node.layer.is_group())
     }
 
     pub fn create_group(&mut self, path: &LayerId) {
-        if self.nodes.contains_key(path) {
+        if self.tree.nodes.contains_key(path) {
             return;
         }
         let layer = Layer {
@@ -129,9 +135,9 @@ impl GfxState {
 
     pub(crate) fn insert_node(&mut self, path: &LayerId, layer: Layer) {
         let parent = path::parent(path).filter(|p| !path::is_root(p));
-        *self.frame_order.get_mut() = None;
-        self.surfaces.borrow_mut().drop_slot(path);
-        self.nodes.insert(
+        *self.tree.frame_order.get_mut() = None;
+        self.surfaces.surfaces.borrow_mut().drop_slot(path);
+        self.tree.nodes.insert(
             path.clone(),
             Node {
                 layer: Rc::new(layer),
@@ -142,7 +148,7 @@ impl GfxState {
             },
         );
         if let Some(parent) = parent {
-            if let Some(p) = self.nodes.get_mut(&parent) {
+            if let Some(p) = self.tree.nodes.get_mut(&parent) {
                 p.children.insert(path.clone());
 
                 *p.order.borrow_mut() = None;
@@ -150,18 +156,18 @@ impl GfxState {
 
             self.invalidate_order(&parent);
         } else {
-            self.roots.insert(path.clone());
+            self.tree.roots.insert(path.clone());
         }
     }
 
     pub fn remove_subtree(&mut self, path: &LayerId) -> BTreeSet<LayerId> {
-        *self.frame_order.get_mut() = None;
+        *self.tree.frame_order.get_mut() = None;
         let mut removed = BTreeSet::new();
         let mut stack = vec![path.clone()];
         while let Some(p) = stack.pop() {
-            if let Some(node) = self.nodes.remove(&p) {
+            if let Some(node) = self.tree.nodes.remove(&p) {
                 if node.parent.is_none() {
-                    self.roots.remove(&p);
+                    self.tree.roots.remove(&p);
                 }
                 removed.insert(p.clone());
 
@@ -169,7 +175,7 @@ impl GfxState {
             }
         }
         if let Some(parent) = path::parent(path).filter(|p| !path::is_root(p)) {
-            if let Some(p) = self.nodes.get_mut(&parent) {
+            if let Some(p) = self.tree.nodes.get_mut(&parent) {
                 p.children.remove(path);
                 *p.order.borrow_mut() = None;
             }
@@ -181,11 +187,11 @@ impl GfxState {
     }
 
     pub(crate) fn flush_pending_removals(&mut self) {
-        if self.recently_removed.is_empty() {
+        if self.tree.recently_removed.is_empty() {
             return;
         }
-        let removed = std::mem::take(&mut self.recently_removed);
-        self.glyph_chains.retain(|id, _| !removed.contains(id));
+        let removed = std::mem::take(&mut self.tree.recently_removed);
+        self.text.glyph_chains.retain(|id, _| !removed.contains(id));
         for id in &removed {
             self.forget_pixels(id);
         }

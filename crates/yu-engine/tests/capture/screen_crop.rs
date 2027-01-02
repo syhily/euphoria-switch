@@ -185,7 +185,7 @@ pub(super) fn save_screen_copy_clamps_and_copies_compact_regions() {
                 expected.to_vec()
             } else {
                 let thumb = yu_gfx::path::normalize(b"THUMB", None, false).path;
-                Rc::make_mut(&mut gfx.nodes.get_mut(&thumb).unwrap().layer).visible = false;
+                Rc::make_mut(&mut gfx.tree.nodes.get_mut(&thumb).unwrap().layer).visible = false;
                 let rendered = SoftRenderer::new(patch_store(screen))
                     .render_frame(&gfx.frame())
                     .surface;

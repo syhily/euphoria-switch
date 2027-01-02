@@ -642,7 +642,7 @@ fn transition_scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<
     cg(&mut state, "MASK", "mask.png", 3, 0, 0);
     cg(&mut state, "OUT", "", 4, 5, 3);
     let out = normalize(b"OUT", None, false).path;
-    Rc::make_mut(&mut state.nodes.get_mut(&out).expect("OUT").layer).fill = Some([10, 20, 30, 200]);
+    Rc::make_mut(&mut state.tree.nodes.get_mut(&out).expect("OUT").layer).fill = Some([10, 20, 30, 200]);
     (Rc::new(std::cell::RefCell::new(state)), assets, vec![from, to, mask])
 }
 
@@ -754,19 +754,19 @@ fn fractional_scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<
     {
         let mut state = state.borrow_mut();
         state.create_group(&g);
-        Rc::make_mut(&mut state.nodes.get_mut(&g).expect("G").layer).kind = yu_gfx::LayerKind::Group {
+        Rc::make_mut(&mut state.tree.nodes.get_mut(&g).expect("G").layer).kind = yu_gfx::LayerKind::Group {
             size: Some(yu_gfx::SizeU32 { width: 4, height: 4 }),
         };
         state.invalidate_order(&g);
         state.create_image(&u, yu_gfx::TextureRef::Asset(std::sync::Arc::from(&b"u.png"[..])), None);
-        let layer = Rc::make_mut(&mut state.nodes.get_mut(&u).expect("G/U").layer);
+        let layer = Rc::make_mut(&mut state.tree.nodes.get_mut(&u).expect("G/U").layer);
         layer.z = 2;
         layer.transform.x = 2.0;
         layer.transform.y = 1.0;
         layer.transform.affine.bx = 20000.0;
         layer.transform.affine.by = 20000.0;
         state.invalidate_order(&u);
-        let layer = Rc::make_mut(&mut state.nodes.get_mut(&t).expect("T").layer);
+        let layer = Rc::make_mut(&mut state.tree.nodes.get_mut(&t).expect("T").layer);
         layer.transform.x = 1.5;
         layer.transform.y = 0.25;
         state.invalidate_order(&t);

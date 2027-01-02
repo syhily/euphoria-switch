@@ -122,7 +122,7 @@ impl GfxState {
             },
             None => None,
         };
-        let is_new = !self.windows.contains_key(&(no as u8));
+        let is_new = !self.windows_state.windows.contains_key(&(no as u8));
         let default_w = if is_new && no != 0 {
             128
         } else {
@@ -134,6 +134,7 @@ impl GfxState {
             self.config.viewport.height
         };
         let entry = self
+            .windows_state
             .windows
             .entry(no as u8)
             .or_insert_with(|| WindowState::new(no as u8, None));
@@ -256,8 +257,8 @@ impl GfxState {
             entry.resize_enabled = v;
         }
 
-        self.windows_rev = self.windows_rev.wrapping_add(1);
-        self.script_windows_rev = self.script_windows_rev.wrapping_add(1);
+        self.windows_state.windows_rev = self.windows_state.windows_rev.wrapping_add(1);
+        self.windows_state.script_windows_rev = self.windows_state.script_windows_rev.wrapping_add(1);
         if let Some(d) = pending {
             self.push_diag("WINDOW", d);
         }
@@ -296,20 +297,20 @@ impl GfxState {
             );
             return;
         }
-        self.windows.remove(&(no as u8));
-        self.windows_rev = self.windows_rev.wrapping_add(1);
-        self.script_windows_rev = self.script_windows_rev.wrapping_add(1);
+        self.windows_state.windows.remove(&(no as u8));
+        self.windows_state.windows_rev = self.windows_state.windows_rev.wrapping_add(1);
+        self.windows_state.script_windows_rev = self.windows_state.script_windows_rev.wrapping_add(1);
     }
 
     pub fn set_window_host_state(&mut self, no: u8, host: crate::frame::WindowHostState) {
         if let Some(active) = host.active
-            && self.window_active != active
+            && self.windows_state.window_active != active
         {
-            self.window_active = active;
-            self.windows_rev = self.windows_rev.wrapping_add(1);
-            self.script_windows_rev = self.script_windows_rev.wrapping_add(1);
+            self.windows_state.window_active = active;
+            self.windows_state.windows_rev = self.windows_state.windows_rev.wrapping_add(1);
+            self.windows_state.script_windows_rev = self.windows_state.script_windows_rev.wrapping_add(1);
         }
-        if let Some(entry) = self.windows.get_mut(&no) {
+        if let Some(entry) = self.windows_state.windows.get_mut(&no) {
             let mut changed = false;
             if let Some(m) = host.minimized
                 && entry.minimized != m
@@ -350,14 +351,15 @@ impl GfxState {
                 changed = true;
             }
             if changed {
-                self.windows_rev = self.windows_rev.wrapping_add(1);
-                self.script_windows_rev = self.script_windows_rev.wrapping_add(1);
+                self.windows_state.windows_rev = self.windows_state.windows_rev.wrapping_add(1);
+                self.windows_state.script_windows_rev = self.windows_state.script_windows_rev.wrapping_add(1);
             }
         }
     }
 
     pub fn take_window_host_requests(&mut self, no: u8) -> Vec<crate::frame::WindowState> {
-        self.windows
+        self.windows_state
+            .windows
             .values_mut()
             .filter(|w| no == 255 || w.number == no)
             .filter_map(|entry| {
@@ -383,51 +385,51 @@ impl GfxState {
     }
 
     pub fn windows_rev(&self) -> u64 {
-        self.windows_rev
+        self.windows_state.windows_rev
     }
 
     pub fn script_windows_rev(&self) -> u64 {
-        self.script_windows_rev
+        self.windows_state.script_windows_rev
     }
 
     pub fn windows(&self) -> &std::collections::BTreeMap<u8, WindowState> {
-        &self.windows
+        &self.windows_state.windows
     }
 
     pub fn window_active(&self) -> bool {
-        self.window_active
+        self.windows_state.window_active
     }
 
     pub fn background_exec(&self) -> bool {
-        self.background_exec
+        self.windows_state.background_exec
     }
 
     pub fn mouse_cursor_info(&self) -> (i64, &[u8], (u32, u32)) {
         (
-            self.mouse_cursor_kind,
-            &self.mouse_cursor_asset,
-            self.mouse_cursor_hotspot,
+            self.pointer_state.mouse_cursor_kind,
+            &self.pointer_state.mouse_cursor_asset,
+            self.pointer_state.mouse_cursor_hotspot,
         )
     }
 
     pub fn take_mouse_warp(&mut self) -> (Option<i64>, Option<i64>) {
-        std::mem::take(&mut self.mouse_warp_req)
+        std::mem::take(&mut self.pointer_state.mouse_warp_req)
     }
 
     pub fn custom_cursor_snapshot(&self) -> Option<(u32, u32, Vec<u8>, u32, u32)> {
-        self.custom_cursor_bitmap.clone()
+        self.pointer_state.custom_cursor_bitmap.clone()
     }
 
     pub fn custom_cursor_dirty(&self) -> bool {
-        self.custom_cursor_dirty
+        self.pointer_state.custom_cursor_dirty
     }
 
     pub fn clear_custom_cursor_dirty(&mut self) {
-        self.custom_cursor_dirty = false;
+        self.pointer_state.custom_cursor_dirty = false;
     }
 
     pub fn tray_state(&self) -> &crate::frame::TrayState {
-        &self.tray
+        &self.chrome.tray
     }
 
     pub fn menu_items_for(&self, root_id: &[u8]) -> Vec<crate::frame::MenuItemInfo> {
@@ -439,6 +441,7 @@ impl GfxState {
             p
         };
         let mut items: Vec<crate::frame::MenuItemInfo> = self
+            .chrome
             .menu
             .iter()
             .filter(|(id, _)| {
@@ -466,13 +469,14 @@ impl GfxState {
     }
 
     pub fn take_menu_popup_requests(&mut self) -> Vec<(Option<Vec<u8>>, i64)> {
-        std::mem::take(&mut self.menu_popup_requests)
+        std::mem::take(&mut self.chrome.menu_popup_requests)
     }
 
     pub(crate) fn has_child_menu(&self, id: &[u8]) -> bool {
         let mut prefix = id.to_vec();
         prefix.push(b'/');
-        self.menu
+        self.chrome
+            .menu
             .keys()
             .any(|k| k.len() > prefix.len() && k.starts_with(&prefix) && !k[prefix.len()..].contains(&b'/'))
     }

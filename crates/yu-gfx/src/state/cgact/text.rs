@@ -14,7 +14,7 @@ impl GfxState {
         y: Option<f64>,
         bno: Option<i64>,
     ) {
-        if !self.nodes.contains_key(target) {
+        if !self.tree.nodes.contains_key(target) {
             self.push_diag(
                 "CGACT",
                 error::recoverable(
@@ -24,7 +24,7 @@ impl GfxState {
             );
             return;
         }
-        if self.nodes.get(target).is_some_and(|n| n.layer.is_group()) {
+        if self.tree.nodes.get(target).is_some_and(|n| n.layer.is_group()) {
             self.push_diag(
                 "CGACT",
                 error::unimplemented(
@@ -50,10 +50,10 @@ impl GfxState {
 
         let set = set.as_ref().and_then(EngineValue::as_int).unwrap_or(0);
 
-        let mut style = self.style.clone();
+        let mut style = self.text.style.clone();
         let mut x = x.map_or(0, |v| v.round() as i64);
         let mut y = y.map_or(0, |v| v.round() as i64);
-        if self.vertical_text {
+        if self.text.vertical_text {
             style.vertical = true;
             if let Some(nudge) = vertical_nudge(&bytes) {
                 x += style.size_x * nudge.dx / 100;

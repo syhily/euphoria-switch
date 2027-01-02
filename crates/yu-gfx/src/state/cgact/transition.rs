@@ -56,7 +56,7 @@ impl GfxState {
             return false;
         };
         if from != dst
-            && let Some(texts) = self.text_draws.get(from)
+            && let Some(texts) = self.text.text_draws.get(from)
             && !texts.draws.is_empty()
         {
             let draws: Vec<_> = texts.draws.iter().cloned().collect();
@@ -68,7 +68,7 @@ impl GfxState {
         let Some(mut to_surface) = self.layer_surface_without_text(to) else {
             return false;
         };
-        if let Some(texts) = self.text_draws.get(to)
+        if let Some(texts) = self.text.text_draws.get(to)
             && !texts.draws.is_empty()
         {
             let draws: Vec<_> = texts.draws.iter().cloned().collect();
@@ -256,7 +256,7 @@ impl GfxState {
             return;
         }
         for id in &sources {
-            if !self.nodes.contains_key(*id) {
+            if !self.tree.nodes.contains_key(*id) {
                 self.push_diag(
                     "CGACT",
                     error::recoverable(
@@ -267,10 +267,10 @@ impl GfxState {
                 return;
             }
         }
-        if !self.nodes.contains_key(&dst) && !self.create_cgact_target(&dst, TextureRef::None, None) {
+        if !self.tree.nodes.contains_key(&dst) && !self.create_cgact_target(&dst, TextureRef::None, None) {
             return;
         }
-        if self.nodes.get(&dst).is_some_and(|n| n.layer.is_group()) {
+        if self.tree.nodes.get(&dst).is_some_and(|n| n.layer.is_group()) {
             self.push_diag(
                 "CGACT",
                 error::unimplemented(
@@ -282,7 +282,7 @@ impl GfxState {
         }
 
         for id in &sources {
-            let ok = self.nodes.get(*id).is_some_and(|n| {
+            let ok = self.tree.nodes.get(*id).is_some_and(|n| {
                 !n.layer.is_group()
                     && matches!(
                         n.layer.texture,
@@ -293,13 +293,13 @@ impl GfxState {
                     )
                     && n.layer.texture_status == LayerStatus::Executable
                     && match &n.layer.texture {
-                        TextureRef::Snapshot(sid) => self.frozen_pixels.contains_key(sid),
+                        TextureRef::Snapshot(sid) => self.surfaces.frozen_pixels.contains_key(sid),
                         _ => true,
                     }
             });
             if !ok {
                 let why = "gfx.imageop.copy_source.unsupported";
-                if let Some(node) = self.nodes.get_mut(*id) {
+                if let Some(node) = self.tree.nodes.get_mut(*id) {
                     Rc::make_mut(&mut node.layer).set_texture_status(LayerStatus::Unimplemented(why));
                 }
                 self.push_diag(

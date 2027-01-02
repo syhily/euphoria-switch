@@ -264,7 +264,7 @@ fn text_paint_is_a_surface_command_carrying_the_vertical_style() {
         "the glyph painted into the layer version at command time"
     );
     assert!(
-        scene.state.text_draws.is_empty(),
+        scene.state.text.text_draws.is_empty(),
         "nothing is left for a frame-time text stage"
     );
 }

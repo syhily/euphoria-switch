@@ -17,7 +17,7 @@ impl GfxState {
         args: &[ArgValue],
         sampler: Option<&mut dyn TextureSampler>,
     ) -> Result<Value, Diag> {
-        let resolved = self.params.resolve("CGINFO", args);
+        let resolved = self.script.params.resolve("CGINFO", args);
 
         let mut id: Option<&[u8]> = None;
 
@@ -94,9 +94,9 @@ impl GfxState {
         let mut path_buf = smallvec::SmallVec::<[u8; 64]>::new();
         path::normalize_into(id, None, id.ends_with(b"/"), &mut path_buf);
         if flag == "EXIST" {
-            return Ok(Value::Int(i64::from(self.nodes.contains_key(path_buf.as_slice()))));
+            return Ok(Value::Int(i64::from(self.tree.nodes.contains_key(path_buf.as_slice()))));
         }
-        let Some(node) = self.nodes.get(path_buf.as_slice()) else {
+        let Some(node) = self.tree.nodes.get(path_buf.as_slice()) else {
             return Ok(Value::Int(0));
         };
         let layer = std::rc::Rc::clone(&node.layer);

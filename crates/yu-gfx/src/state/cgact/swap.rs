@@ -8,13 +8,13 @@ use crate::state::GfxState;
 
 impl GfxState {
     pub(crate) fn cgact_swap(&mut self, source: &LayerId, dest: &LayerId, image_only: bool) {
-        if self.nodes.contains_key(source)
-            && !self.nodes.contains_key(dest)
+        if self.tree.nodes.contains_key(source)
+            && !self.tree.nodes.contains_key(dest)
             && !self.create_cgact_target(dest, TextureRef::None, None)
         {
             return;
         }
-        if !self.nodes.contains_key(source) || !self.nodes.contains_key(dest) {
+        if !self.tree.nodes.contains_key(source) || !self.tree.nodes.contains_key(dest) {
             self.push_diag(
                 "CGACT",
                 error::recoverable(
@@ -28,7 +28,7 @@ impl GfxState {
             );
             return;
         }
-        if self.nodes[source].layer.is_group() || self.nodes[dest].layer.is_group() {
+        if self.tree.nodes[source].layer.is_group() || self.tree.nodes[dest].layer.is_group() {
             self.push_diag(
                 "CGACT",
                 error::unimplemented(
@@ -39,12 +39,12 @@ impl GfxState {
             return;
         }
 
-        let src = Rc::clone(&self.nodes[source].layer);
-        let dst = Rc::clone(&self.nodes[dest].layer);
+        let src = Rc::clone(&self.tree.nodes[source].layer);
+        let dst = Rc::clone(&self.tree.nodes[dest].layer);
         let src_alpha_aware = self.layer_pixel_alpha(&src);
         let dst_alpha_aware = self.layer_pixel_alpha(&dst);
         {
-            let Some(s) = self.nodes.get_mut(source) else {
+            let Some(s) = self.tree.nodes.get_mut(source) else {
                 self.push_diag(
                     "CGACT",
                     error::recoverable(
@@ -65,7 +65,7 @@ impl GfxState {
             layer.refresh_status();
         }
         {
-            let Some(d) = self.nodes.get_mut(dest) else {
+            let Some(d) = self.tree.nodes.get_mut(dest) else {
                 self.push_diag(
                     "CGACT",
                     error::recoverable(
@@ -93,7 +93,7 @@ impl GfxState {
                 a.blend = b.blend;
                 a.transition.clone_from(&b.transition);
             };
-            let Some(s) = self.nodes.get_mut(source) else {
+            let Some(s) = self.tree.nodes.get_mut(source) else {
                 self.push_diag(
                     "CGACT",
                     error::recoverable(
@@ -107,7 +107,7 @@ impl GfxState {
                 return;
             };
             swap_attrs(Rc::make_mut(&mut s.layer), &dst);
-            let Some(d) = self.nodes.get_mut(dest) else {
+            let Some(d) = self.tree.nodes.get_mut(dest) else {
                 self.push_diag(
                     "CGACT",
                     error::recoverable(
@@ -128,29 +128,29 @@ impl GfxState {
 
         for (texture, owner) in [(&src.texture, dest), (&dst.texture, source)] {
             if let TextureRef::Snapshot(id) = texture
-                && let Some(version) = self.frozen_pixels.get_mut(id)
+                && let Some(version) = self.surfaces.frozen_pixels.get_mut(id)
             {
                 version.owner = owner.clone();
             }
         }
-        let src_texts = self.text_draws.remove(source);
-        let dst_texts = self.text_draws.remove(dest);
+        let src_texts = self.text.text_draws.remove(source);
+        let dst_texts = self.text.text_draws.remove(dest);
         let texts_changed = src_texts.is_some() || dst_texts.is_some();
         if let Some(mut t) = src_texts {
             for d in &mut t.draws {
                 d.target = dest.clone();
             }
-            self.text_revision_seq = self.text_revision_seq.wrapping_add(1);
-            t.revision = self.text_revision_seq;
-            self.text_draws.insert(dest.clone(), t);
+            self.text.text_revision_seq = self.text.text_revision_seq.wrapping_add(1);
+            t.revision = self.text.text_revision_seq;
+            self.text.text_draws.insert(dest.clone(), t);
         }
         if let Some(mut t) = dst_texts {
             for d in &mut t.draws {
                 d.target = source.clone();
             }
-            self.text_revision_seq = self.text_revision_seq.wrapping_add(1);
-            t.revision = self.text_revision_seq;
-            self.text_draws.insert(source.clone(), t);
+            self.text.text_revision_seq = self.text.text_revision_seq.wrapping_add(1);
+            t.revision = self.text.text_revision_seq;
+            self.text.text_draws.insert(source.clone(), t);
         }
         if texts_changed {
             self.bump_text_draws();
@@ -200,10 +200,10 @@ impl GfxState {
     // The engine swaps layer identities: pixels and their processing history stay with
     // the layer object, so every name-keyed record of that history moves with the name.
     fn swap_layer_bindings(&mut self, a: &LayerId, b: &LayerId) {
-        swap_entries(&mut self.glyph_chains, a, b);
-        swap_entries(&mut self.image_results, a, b);
-        self.surfaces.borrow_mut().swap(a, b);
-        for op in &mut self.deferred_ops {
+        swap_entries(&mut self.text.glyph_chains, a, b);
+        swap_entries(&mut self.catch_up.image_results, a, b);
+        self.surfaces.surfaces.borrow_mut().swap(a, b);
+        for op in &mut self.surfaces.deferred_ops {
             match op {
                 crate::state::deferred::DeferredOp::Image(image) => {
                     if image.source == *a {

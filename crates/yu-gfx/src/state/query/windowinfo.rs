@@ -9,7 +9,7 @@ use crate::state::query::int_arg;
 
 impl GfxState {
     pub(crate) fn query_windowinfo(&self, args: &[ArgValue]) -> Result<Value, Diag> {
-        let resolved = self.params.resolve("WINDOWINFO", args);
+        let resolved = self.script.params.resolve("WINDOWINFO", args);
         let mut flags: smallvec::SmallVec<[(&str, i64); 2]> = smallvec::SmallVec::new();
         let mut no: Option<i64> = None;
         for r in resolved {
@@ -60,7 +60,7 @@ impl GfxState {
                 format!("WINDOWINFO[NO={no}] outside the manual's 0..3"),
             ));
         }
-        let window = self.windows.get(&(no as u8));
+        let window = self.windows_state.windows.get(&(no as u8));
         if flag == "EXIST" {
             return Ok(Value::Int(i64::from(window.is_some())));
         }
@@ -109,7 +109,7 @@ impl GfxState {
 
             "CAPTION" => Value::Str(window.caption.clone()),
 
-            "ACTIVE" => Value::Int(i64::from(self.window_active)),
+            "ACTIVE" => Value::Int(i64::from(self.windows_state.window_active)),
             other => {
                 return Err(error::unimplemented(
                     error::code::INFO_UNSUPPORTED,
@@ -122,7 +122,7 @@ impl GfxState {
 
 impl GfxState {
     pub(crate) fn query_menuinfo(&self, args: &[ArgValue]) -> Result<Value, Diag> {
-        let resolved = self.params.resolve("MENUINFO", args);
+        let resolved = self.script.params.resolve("MENUINFO", args);
         let mut id: Option<Vec<u8>> = None;
         let mut flag: Option<&str> = None;
         for r in resolved {
@@ -142,7 +142,7 @@ impl GfxState {
             }
         }
         let key = id.unwrap_or_default();
-        let entry = self.menu.get(&key);
+        let entry = self.chrome.menu.get(&key);
         if flag == Some("EXIST") {
             return Ok(Value::Int(i64::from(entry.is_some())));
         }

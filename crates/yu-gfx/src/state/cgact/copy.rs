@@ -58,15 +58,15 @@ impl GfxState {
             CopyRequest::Kind(kind) => *kind,
             CopyRequest::Retry(deferred) => deferred.kind,
         };
-        if let Some(node) = self.nodes.get(source) {
+        if let Some(node) = self.tree.nodes.get(source) {
             let flag = self.layer_pixel_alpha(&node.layer);
             if flag {
-                let layer = Rc::make_mut(&mut self.nodes.get_mut(source).expect("source node").layer);
+                let layer = Rc::make_mut(&mut self.tree.nodes.get_mut(source).expect("source node").layer);
                 layer.alpha_aware = true;
             }
         }
-        let source_missing = !self.nodes.contains_key(source);
-        let source_is_group = self.nodes.get(source).is_some_and(|n| n.layer.is_group());
+        let source_missing = !self.tree.nodes.contains_key(source);
+        let source_is_group = self.tree.nodes.get(source).is_some_and(|n| n.layer.is_group());
         if matches!(request, CopyRequest::Kind(_)) {
             self.record_copy_source(source, source_missing, source_is_group);
         }
@@ -113,10 +113,10 @@ impl GfxState {
         } else {
             CopyRegion::Full
         };
-        if !self.nodes.contains_key(dest) && !self.create_cgact_target(dest, TextureRef::None, None) {
+        if !self.tree.nodes.contains_key(dest) && !self.create_cgact_target(dest, TextureRef::None, None) {
             return true;
         }
-        if self.nodes.get(dest).is_some_and(|n| n.layer.is_group()) {
+        if self.tree.nodes.get(dest).is_some_and(|n| n.layer.is_group()) {
             self.push_diag(
                 "CGACT",
                 error::unimplemented(
@@ -177,7 +177,7 @@ impl GfxState {
             }
         } else {
             let sheet = if region.is_glyph_cell()
-                && !self.nodes.get(dest).is_some_and(|n| n.layer.is_group())
+                && !self.tree.nodes.get(dest).is_some_and(|n| n.layer.is_group())
                 && !self.surface_has_pending_draws(source)
             {
                 self.freeze_glyph_input(source, region).ok().flatten()
@@ -218,7 +218,7 @@ impl GfxState {
             upper
         };
         let blank_size = if source_missing && blank_if_source_missing {
-            self.nodes.get(dest).and_then(|node| {
+            self.tree.nodes.get(dest).and_then(|node| {
                 let width = u32::try_from(self.query_layer_size(&node.layer, true).ok()?).ok()?;
                 let height = u32::try_from(self.query_layer_size(&node.layer, false).ok()?).ok()?;
                 (width > 0 && height > 0).then_some(SizeU32 { width, height })
@@ -270,7 +270,7 @@ impl GfxState {
             crate::pass::PassTarget::Screen => crate::state::query::viewport_to_size(self.config.viewport),
 
             crate::pass::PassTarget::Offscreen(id) => {
-                self.nodes.get(id).map_or(SizeU32 { width: 0, height: 0 }, |node| {
+                self.tree.nodes.get(id).map_or(SizeU32 { width: 0, height: 0 }, |node| {
                     self.set_canvas_size(id, &node.layer)
                 })
             }
@@ -351,8 +351,8 @@ impl GfxState {
         if self.drain_readback_failure("CGACT") {
             return false;
         }
-        self.glyph_chains.remove(dest);
-        self.frozen_pixels.insert(
+        self.text.glyph_chains.remove(dest);
+        self.surfaces.frozen_pixels.insert(
             copy_id,
             FrozenVersion {
                 owner: dest.clone(),
@@ -364,7 +364,7 @@ impl GfxState {
         self.bind_copy(kind, source, dest, copy_id);
         if dest != source
             && self.text_pending(source)
-            && let Some(texts) = self.text_draws.get(source)
+            && let Some(texts) = self.text.text_draws.get(source)
         {
             let draws: Vec<_> = texts.draws.iter().cloned().collect();
             for draw in draws {
@@ -383,7 +383,7 @@ impl GfxState {
         offsets: CopyOffsetPair,
         request: &CopyRequest<'_>,
     ) -> bool {
-        self.surfaces.borrow_mut().note_freeze_refusal(refusal);
+        self.surfaces.surfaces.borrow_mut().note_freeze_refusal(refusal);
         if refusal.permanent() {
             self.push_diag(
                 "CGACT",
@@ -418,8 +418,8 @@ impl GfxState {
 
     fn copy_deferred_attributes(&mut self, kind: CopyKind, source: &LayerId, dest: &LayerId) {
         if kind == CopyKind::Copy && source != dest {
-            let attrs = self.nodes.get(source).map(|node| Rc::clone(&node.layer));
-            if let (Some(attrs), Some(node)) = (attrs, self.nodes.get_mut(dest)) {
+            let attrs = self.tree.nodes.get(source).map(|node| Rc::clone(&node.layer));
+            if let (Some(attrs), Some(node)) = (attrs, self.tree.nodes.get_mut(dest)) {
                 copy_attributes(&attrs, Rc::make_mut(&mut node.layer));
             }
         }
@@ -431,8 +431,12 @@ impl GfxState {
             self.clear_layer_texts(dest);
         }
 
-        let copied_flag = self.nodes.get(source).is_some_and(|n| self.layer_pixel_alpha(&n.layer));
-        if let Some(node) = self.nodes.get_mut(dest) {
+        let copied_flag = self
+            .tree
+            .nodes
+            .get(source)
+            .is_some_and(|n| self.layer_pixel_alpha(&n.layer));
+        if let Some(node) = self.tree.nodes.get_mut(dest) {
             let layer = Rc::make_mut(&mut node.layer);
             layer.texture = TextureRef::Snapshot(copy_id);
             if copied_flag {

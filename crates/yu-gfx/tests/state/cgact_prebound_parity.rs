@@ -117,22 +117,30 @@ fn compare_cases(cases: Vec<Vec<ArgValue>>) {
         host.apply_cgact_prebound(&call);
         let prebound = prebound_state.borrow();
         assert_eq!(
-            direct.diags.len(),
-            prebound.diags.len(),
+            direct.diag.diags.len(),
+            prebound.diag.diags.len(),
             "diag count mismatch for {case:?}: direct={:?} prebound={:?}",
-            direct.diags.values().map(|d| (&d.code, &d.detail)).collect::<Vec<_>>(),
+            direct
+                .diag
+                .diags
+                .values()
+                .map(|d| (&d.code, &d.detail))
+                .collect::<Vec<_>>(),
             prebound
+                .diag
                 .diags
                 .values()
                 .map(|d| (&d.code, &d.detail))
                 .collect::<Vec<_>>()
         );
         let d1: Vec<_> = direct
+            .diag
             .diags
             .values()
             .map(|d| (d.code.as_str(), d.detail.as_str(), d.severity, d.count))
             .collect();
         let d2: Vec<_> = prebound
+            .diag
             .diags
             .values()
             .map(|d| (d.code.as_str(), d.detail.as_str(), d.severity, d.count))

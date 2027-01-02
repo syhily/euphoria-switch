@@ -113,17 +113,17 @@ fn screen_copy_reads_the_command_time_composition_after_the_flush() {
     };
     let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
     let d = add(&mut state, "D", 256, -1);
-    Rc::make_mut(&mut state.nodes.get_mut(&d).unwrap().layer).visible = false;
+    Rc::make_mut(&mut state.tree.nodes.get_mut(&d).unwrap().layer).visible = false;
     let bg = add(&mut state, "BG", 256, 0);
     let fg = add(&mut state, "FG", 128, 1);
-    Rc::make_mut(&mut state.nodes.get_mut(&fg).unwrap().layer).fill = Some([255, 0, 0, 255]);
+    Rc::make_mut(&mut state.tree.nodes.get_mut(&fg).unwrap().layer).fill = Some([255, 0, 0, 255]);
     apply_cg_named_test(
         &mut state,
         b"FG",
         None,
         &[(std::rc::Rc::from("E"), EngineValue::Int(0), false)],
     );
-    assert_eq!(i64::from(state.nodes[&fg].layer.pending_visible), 0);
+    assert_eq!(i64::from(state.tree.nodes[&fg].layer.pending_visible), 0);
     cgact(
         &mut state,
         &[
@@ -132,7 +132,7 @@ fn screen_copy_reads_the_command_time_composition_after_the_flush() {
             ("COPY2", Value::Int(1)),
         ],
     );
-    let layer = &state.nodes[&fg].layer;
+    let layer = &state.tree.nodes[&fg].layer;
     assert_eq!(
         i64::from(layer.visible),
         0,

@@ -73,7 +73,7 @@ fn float_typed_integer_keywords_truncate_toward_zero() {
             &[(std::rc::Rc::from(kw), EngineValue::Float(value), false)],
         );
         for (name, state, id) in [("fast", &fast, &id), ("general", &slow, &slow_id)] {
-            let layer = &state.nodes[id].layer;
+            let layer = &state.tree.nodes[id].layer;
             let low_dword = |v: f64| (v as i64) as i32 as i64;
             assert_eq!(
                 low_dword(layer.transform.x),

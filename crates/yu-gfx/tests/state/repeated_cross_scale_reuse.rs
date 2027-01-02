@@ -92,7 +92,7 @@ fn repeated_cross_scale_reuse_follows_the_input_texture_not_a_buffer_address() {
         });
         clean(state);
     };
-    let version = |state: &GfxState| match &state.nodes[&b].layer.texture {
+    let version = |state: &GfxState| match &state.tree.nodes[&b].layer.texture {
         TextureRef::Snapshot(id) => *id,
         other => panic!("B shows {other:?}"),
     };
@@ -114,7 +114,7 @@ fn repeated_cross_scale_reuse_follows_the_input_texture_not_a_buffer_address() {
         },
     );
     clean(&state);
-    assert!(matches!(state.nodes[&c].layer.texture, TextureRef::Snapshot(_)));
+    assert!(matches!(state.tree.nodes[&c].layer.texture, TextureRef::Snapshot(_)));
     size2(&mut state, &c);
     let second = version(&state);
     assert_ne!(second, first);
@@ -171,7 +171,7 @@ fn identical_scales_of_one_input_share_pixels_across_targets() {
             state.diagnostics()
         );
     };
-    let version = |state: &GfxState, layer: &LayerId| match &state.nodes[layer].layer.texture {
+    let version = |state: &GfxState, layer: &LayerId| match &state.tree.nodes[layer].layer.texture {
         TextureRef::Snapshot(id) => *id,
         other => panic!("{:?} shows {other:?}", layer.display()),
     };

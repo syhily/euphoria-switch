@@ -4,19 +4,19 @@ use crate::state::GfxState;
 
 impl GfxState {
     pub fn clear_text_pending(&mut self) {
-        if self.text_pending.is_none() {
+        if self.text.text_pending.is_none() {
             return;
         }
         self.invalidate_frame();
-        self.text_pending = None;
+        self.text.text_pending = None;
     }
 
     pub fn clear_layer_texts(&mut self, id: &LayerId) {
-        if self.text_surface.layer.as_ref() == Some(id) {
-            self.text_surface.glyphs.clear();
-            self.text_surface.rev = self.text_surface.rev.wrapping_add(1);
+        if self.text.text_surface.layer.as_ref() == Some(id) {
+            self.text.text_surface.glyphs.clear();
+            self.text.text_surface.rev = self.text.text_surface.rev.wrapping_add(1);
         }
-        let Some((draws, images)) = self.text_draws.get(id).map(|texts| {
+        let Some((draws, images)) = self.text.text_draws.get(id).map(|texts| {
             (
                 texts.draws.len(),
                 texts.draws.iter().filter(|draw| draw.image.is_some()).count(),
@@ -41,9 +41,9 @@ impl GfxState {
                 ),
             );
         }
-        self.text_revision_seq = self.text_revision_seq.wrapping_add(1);
-        let seq = self.text_revision_seq;
-        if let Some(texts) = self.text_draws.get_mut(id) {
+        self.text.text_revision_seq = self.text.text_revision_seq.wrapping_add(1);
+        let seq = self.text.text_revision_seq;
+        if let Some(texts) = self.text.text_draws.get_mut(id) {
             texts.draws.clear();
             texts.seen.clear();
             texts.dropped = 0;

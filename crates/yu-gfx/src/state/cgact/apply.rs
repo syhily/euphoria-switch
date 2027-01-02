@@ -24,7 +24,7 @@ impl GfxState {
         let mut ids: [Option<&[u8]>; 4] = [None, None, None, None];
         let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> = smallvec::SmallVec::new();
         for a in args {
-            let Some(name) = self.cgact_names.get(usize::from(a.slot)).cloned().flatten() else {
+            let Some(name) = self.script.cgact_names.get(usize::from(a.slot)).cloned().flatten() else {
                 self.arg_slot_missing("CGACT", a.slot);
                 continue;
             };
@@ -61,7 +61,12 @@ impl GfxState {
                     );
                     return;
                 }
-                paths[index] = Some(self.path_interner.normalize(bytes, None, bytes.ends_with(b"/")).path);
+                paths[index] = Some(
+                    self.tree
+                        .path_interner
+                        .normalize(bytes, None, bytes.ends_with(b"/"))
+                        .path,
+                );
             }
         }
         let Some(source) = paths[0].clone() else {

@@ -16,7 +16,7 @@ use crate::state::query::int_arg;
 
 impl GfxState {
     pub(crate) fn query_ymvinfo(&self, args: &[ArgValue]) -> Result<Value, Diag> {
-        let resolved = self.params.resolve("YMVINFO", args);
+        let resolved = self.script.params.resolve("YMVINFO", args);
         let mut flags: rustc_hash::FxHashMap<&str, i64> = rustc_hash::FxHashMap::default();
         for r in resolved {
             match r.name {
@@ -45,7 +45,7 @@ impl GfxState {
             return Ok(Value::Int(0));
         };
 
-        let value = self.ymv_info.map_or(0i64, |info| match flag {
+        let value = self.assets.ymv_info.map_or(0i64, |info| match flag {
             "NUM" => i64::from(info.frames),
             "SX" => i64::from(info.width),
             "SY" => i64::from(info.height),
@@ -100,7 +100,7 @@ impl GfxState {
     }
 
     pub(crate) fn reset_movie_surface(&mut self, path: &LayerId) {
-        self.surfaces.borrow_mut().reset(path);
+        self.surfaces.surfaces.borrow_mut().reset(path);
         self.clear_layer_texts(path);
         self.invalidate_frame();
     }
@@ -118,7 +118,7 @@ impl GfxState {
             .movie_value("YMV", &rest, "FRAME", false)
             .as_ref()
             .and_then(int_arg);
-        if !self.nodes.contains_key(&path) {
+        if !self.tree.nodes.contains_key(&path) {
             self.push_diag(
                 "YMV",
                 error::recoverable(
@@ -130,7 +130,7 @@ impl GfxState {
         }
 
         if let Some(asset) = file {
-            let Some(info) = self.movie_metas.get(&asset).copied() else {
+            let Some(info) = self.assets.movie_metas.get(&asset).copied() else {
                 self.push_diag(
                     "YMV",
                     error::recoverable(
@@ -146,14 +146,14 @@ impl GfxState {
 
             let frame_idx = clamp_frame(frame.unwrap_or(0), info.frames);
 
-            let node = self.nodes.get_mut(&path).expect("layer checked above");
+            let node = self.tree.nodes.get_mut(&path).expect("layer checked above");
             let layer = Rc::make_mut(&mut node.layer);
             layer.movie = Some(MovieState {
                 asset: asset.clone(),
                 info,
                 frame: frame_idx,
             });
-            self.ymv_info = Some(info);
+            self.assets.ymv_info = Some(info);
             layer.texture = TextureRef::Movie {
                 asset: std::sync::Arc::from(asset),
                 frame: frame_idx,
@@ -170,7 +170,7 @@ impl GfxState {
         let Some(frame) = frame else {
             return;
         };
-        let Some(node) = self.nodes.get_mut(&path) else {
+        let Some(node) = self.tree.nodes.get_mut(&path) else {
             return;
         };
 
@@ -198,15 +198,16 @@ impl GfxState {
     }
 
     pub(crate) fn apply_ymvend(&mut self, _args: &[ArgValue]) {
-        self.ymv_info = None;
+        self.assets.ymv_info = None;
         let paths: Vec<LayerId> = self
+            .tree
             .nodes
             .iter()
             .filter(|(_, node)| node.layer.movie.is_some())
             .map(|(path, _)| path.clone())
             .collect();
         for path in paths {
-            if let Some(node) = self.nodes.get_mut(&path) {
+            if let Some(node) = self.tree.nodes.get_mut(&path) {
                 let layer = Rc::make_mut(&mut node.layer);
                 layer.movie = None;
                 layer.texture = TextureRef::None;

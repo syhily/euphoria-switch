@@ -21,7 +21,7 @@ fn state() -> GfxState {
 #[test]
 fn absent_cgend_diagnostic_dedupes_across_different_layer_names() {
     let mut state = state();
-    state.cgend_names = vec![Some(std::rc::Rc::from("ID"))];
+    state.script.cgend_names = vec![Some(std::rc::Rc::from("ID"))];
     for id in [b"MISSING_A".as_slice(), b"MISSING_B".as_slice()] {
         state.apply_cgend(&[ArgValue::new(0, Value::Str(id.to_vec()))]);
     }

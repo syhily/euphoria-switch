@@ -5,15 +5,16 @@ use crate::state::frame::FrameParts;
 impl GfxState {
     pub(super) fn collect_readers<'a>(&'a self, parts: &mut FrameParts<'a>) {
         let mut window_roots: Vec<&'a LayerId> = Vec::new();
-        if self.windows.get(&0).is_none_or(|w| w.visible) {
+        if self.windows_state.windows.get(&0).is_none_or(|w| w.visible) {
             let main = self
+                .windows_state
                 .windows
                 .get(&0)
                 .and_then(|w| w.layer_set.as_ref())
                 .unwrap_or(&self.config.main_layer_set);
             window_roots.push(main);
         }
-        for (no, window) in &self.windows {
+        for (no, window) in &self.windows_state.windows {
             if *no == 0 || !window.visible {
                 continue;
             }
@@ -23,16 +24,16 @@ impl GfxState {
         }
 
         let mut readers = self.collect_composited(window_roots.into_iter(), &mut parts.probe);
-        readers.extend(self.text_draws.keys());
+        readers.extend(self.text.text_draws.keys());
         if let Some(target) = parts.text_layout.as_ref().and_then(|l| l.target.as_ref())
-            && let Some((key, _)) = self.nodes.get_key_value(target)
+            && let Some((key, _)) = self.tree.nodes.get_key_value(target)
         {
             readers.insert(key);
         }
 
         let mut queue: Vec<&'a LayerId> = readers.iter().copied().collect();
         while let Some(id) = queue.pop() {
-            let Some(node) = self.nodes.get(id) else {
+            let Some(node) = self.tree.nodes.get(id) else {
                 continue;
             };
             for other in [

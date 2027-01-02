@@ -28,9 +28,13 @@ impl GfxState {
             || input
                 .target
                 .as_ref()
-                .is_some_and(|dest| !self.nodes.contains_key(dest) || self.has_deferred_ops(dest));
+                .is_some_and(|dest| !self.tree.nodes.contains_key(dest) || self.has_deferred_ops(dest));
         if waits {
-            if let Some(dest) = input.target.as_ref().filter(|dest| !self.nodes.contains_key(*dest)) {
+            if let Some(dest) = input
+                .target
+                .as_ref()
+                .filter(|dest| !self.tree.nodes.contains_key(*dest))
+            {
                 self.push_diag(
                     "CGACT",
                     error::recoverable(
@@ -57,9 +61,9 @@ impl GfxState {
         let (x, y, x2, y2) = (input.x, input.y, input.x2, input.y2);
         let whole_size = target
             .as_ref()
-            .and_then(|t| self.nodes.get(t))
+            .and_then(|t| self.tree.nodes.get(t))
             .and_then(|n| n.layer.image_size())
-            .or_else(|| self.nodes.get(source).and_then(|n| n.layer.image_size()));
+            .or_else(|| self.tree.nodes.get(source).and_then(|n| n.layer.image_size()));
         let region_whole = region_covers_whole(whole_size, x, y, x2, y2);
         let explicit_target = target.is_some();
         let target = target.or_else(|| Some(source.clone()));
@@ -75,16 +79,17 @@ impl GfxState {
         self.next_texture_seq();
 
         let alpha_aware = self
+            .tree
             .nodes
             .get(source)
             .is_some_and(|node| self.layer_pixel_alpha(&node.layer));
 
-        let source_layer_alpha = self.nodes.get(source).map_or(256, |n| n.layer.alpha);
+        let source_layer_alpha = self.tree.nodes.get(source).map_or(256, |n| n.layer.alpha);
 
         let target_layer_alpha = target
             .as_ref()
             .or(Some(source))
-            .and_then(|id| self.nodes.get(id))
+            .and_then(|id| self.tree.nodes.get(id))
             .map_or(256, |n| n.layer.alpha);
 
         let scaled_size = sx
@@ -100,6 +105,7 @@ impl GfxState {
             None
         };
         let source_flag7e = self
+            .tree
             .nodes
             .get(source)
             .is_some_and(|node| self.layer_pixel_alpha(&node.layer));
@@ -121,7 +127,7 @@ impl GfxState {
                     dst_alpha: target_layer_alpha.clamp(0, 256) as u32,
                 };
                 if self.update_surface(dest, Some(true), SurfaceEdit::Merge(source, &upper, blend)) {
-                    self.glyph_chains.remove(dest);
+                    self.text.glyph_chains.remove(dest);
                     return;
                 }
             }
@@ -194,10 +200,10 @@ impl GfxState {
                     if let Some(size) = self.layer_surface(dest).map(|surface| surface.canvas()) {
                         self.set_scaled_size(dest, size);
                     }
-                    if let Some(node) = self.nodes.get_mut(dest) {
+                    if let Some(node) = self.tree.nodes.get_mut(dest) {
                         Rc::make_mut(&mut node.layer).alpha_aware = true;
                     }
-                    self.glyph_chains.remove(dest);
+                    self.text.glyph_chains.remove(dest);
                     self.next_texture_seq();
                     return;
                 }
@@ -234,7 +240,7 @@ impl GfxState {
                     _ => None,
                 };
                 if self.update_surface(&dst, dst_flag, SurfaceEdit::Filter(source, region, fop)) {
-                    self.glyph_chains.remove(&dst);
+                    self.text.glyph_chains.remove(&dst);
                     self.next_texture_seq();
                     return;
                 }
@@ -277,7 +283,7 @@ impl GfxState {
                     Some((rx, ry, rx2, ry2))
                 };
                 if self.update_surface(source, None, SurfaceEdit::Filter(source, region, fop)) {
-                    self.glyph_chains.remove(source);
+                    self.text.glyph_chains.remove(source);
                     self.next_texture_seq();
                     return;
                 }

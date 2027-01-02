@@ -20,7 +20,7 @@ use crate::state::text::TextSurface;
 
 impl GfxState {
     pub(crate) fn publish_empty_file_canvas(&mut self, path: &LayerId) {
-        let Some(size) = self.nodes.get(path).and_then(|node| node.layer.image_size()) else {
+        let Some(size) = self.tree.nodes.get(path).and_then(|node| node.layer.image_size()) else {
             return;
         };
         let Some(fill) = crate::FrozenFill::empty_file_canvas(size) else {
@@ -30,7 +30,7 @@ impl GfxState {
         let surface = crate::FrozenSurface::Fill(fill);
         let command = self.surface_command(path, crate::surface::command::SurfaceOp::PageClear, None);
         self.publish_surface(command, id, Rc::new(surface.clone()));
-        self.frozen_pixels.insert(
+        self.surfaces.frozen_pixels.insert(
             id,
             FrozenVersion {
                 owner: path.clone(),
@@ -38,7 +38,7 @@ impl GfxState {
                 tinted_glyph: false,
             },
         );
-        let layer = Rc::make_mut(&mut self.nodes.get_mut(path).expect("empty file layer exists").layer);
+        let layer = Rc::make_mut(&mut self.tree.nodes.get_mut(path).expect("empty file layer exists").layer);
         layer.texture = TextureRef::Snapshot(id);
         layer.fill = None;
 
@@ -48,7 +48,7 @@ impl GfxState {
     pub fn apply_cgend(&mut self, args: &[ArgValue]) {
         let mut id: Option<&[u8]> = None;
         for a in args {
-            let Some(name) = self.cgend_names.get(usize::from(a.slot)).cloned().flatten() else {
+            let Some(name) = self.script.cgend_names.get(usize::from(a.slot)).cloned().flatten() else {
                 self.arg_slot_missing("CGEND", a.slot);
                 continue;
             };
@@ -88,7 +88,7 @@ impl GfxState {
             );
             return;
         }
-        let Some(existing_id) = self.nodes.get(path_buf.as_slice()).map(|n| n.layer.id.clone()) else {
+        let Some(existing_id) = self.tree.nodes.get(path_buf.as_slice()).map(|n| n.layer.id.clone()) else {
             self.push_diag(
                 "CGEND",
                 error::verbose(
@@ -99,8 +99,8 @@ impl GfxState {
             return;
         };
         let removed = self.remove_subtree(&existing_id);
-        self.recently_removed.extend(removed.iter().cloned());
-        self.deferred_ops.retain(|op| match op {
+        self.tree.recently_removed.extend(removed.iter().cloned());
+        self.surfaces.deferred_ops.retain(|op| match op {
             crate::state::deferred::DeferredOp::Image(image) => {
                 !removed.contains(&image.source) && image.target.as_ref().is_none_or(|t| !removed.contains(t))
             }
@@ -109,24 +109,25 @@ impl GfxState {
             }
         });
 
-        if self.text_draws.keys().any(|id| removed.contains(id)) {
-            self.text_draws.retain(|id, _| !removed.contains(id));
+        if self.text.text_draws.keys().any(|id| removed.contains(id)) {
+            self.text.text_draws.retain(|id, _| !removed.contains(id));
             self.bump_text_draws();
         }
         if self
+            .text
             .text_surface
             .layer
             .as_ref()
             .is_some_and(|layer| removed.contains(layer))
         {
-            let rev = self.text_surface.rev.wrapping_add(1);
-            self.text_surface = TextSurface {
+            let rev = self.text.text_surface.rev.wrapping_add(1);
+            self.text.text_surface = TextSurface {
                 rev,
                 ..TextSurface::default()
             };
-            self.text_pending = None;
+            self.text.text_pending = None;
         }
-        if existing_id.as_bytes() == b":/W0" && !self.nodes.contains_key(b":/W0".as_slice()) {
+        if existing_id.as_bytes() == b":/W0" && !self.tree.nodes.contains_key(b":/W0".as_slice()) {
             self.ensure_w0();
         }
     }
@@ -146,18 +147,18 @@ impl GfxState {
             return false;
         }
         self.create_image(path, texture, size);
-        if let Some(node) = self.nodes.get_mut(path) {
+        if let Some(node) = self.tree.nodes.get_mut(path) {
             std::rc::Rc::make_mut(&mut node.layer).z = 1;
         }
         true
     }
 
     pub fn create_image(&mut self, path: &LayerId, texture: TextureRef, size: Option<SizeU32>) {
-        if self.nodes.contains_key(path) {
+        if self.tree.nodes.contains_key(path) {
             return;
         }
 
-        self.glyph_chains.remove(path);
+        self.text.glyph_chains.remove(path);
 
         let layer = Layer {
             id: path.clone(),

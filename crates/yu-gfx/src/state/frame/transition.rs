@@ -6,7 +6,7 @@ use crate::transition::MaskTransform;
 
 impl GfxState {
     pub(crate) fn transition_pair<'a>(&'a self, tid: &'a LayerId, cache: &mut ProbeCache<'a>) -> Option<TextureRef> {
-        self.nodes.get(tid).and_then(|n| {
+        self.tree.nodes.get(tid).and_then(|n| {
             if n.layer.is_group() {
                 if self.group_has_visible_content(tid, cache) {
                     Some(TextureRef::Offscreen(tid.clone()))
@@ -33,7 +33,7 @@ impl GfxState {
     }
 
     pub(crate) fn transition_mask_base_uncached(&self, tid: &LayerId) -> Option<TextureRef> {
-        let node = self.nodes.get(tid)?;
+        let node = self.tree.nodes.get(tid)?;
         if !matches!(node.layer.texture, TextureRef::None | TextureRef::SolidBlack1x1) {
             return Some(node.layer.texture.clone());
         }

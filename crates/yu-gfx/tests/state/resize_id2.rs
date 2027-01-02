@@ -108,7 +108,7 @@ fn resize_into_id2_matches_the_engine() {
                 Some(yu_gfx::layer::SizeU32 { width: w, height: h }),
             );
             {
-                let node = state.nodes.get_mut(&src).unwrap();
+                let node = state.tree.nodes.get_mut(&src).unwrap();
                 let layer = Rc::make_mut(&mut node.layer);
                 layer.z = 9;
             }
@@ -127,7 +127,7 @@ fn resize_into_id2_matches_the_engine() {
                 );
             }
             assert_eq!(
-                state.nodes.contains_key(&new),
+                state.tree.nodes.contains_key(&new),
                 get(&evidence, &format!("{case}.existed_before")) == "true",
                 "{case}: existed before"
             );
@@ -150,7 +150,7 @@ fn resize_into_id2_matches_the_engine() {
                 state.diagnostics()
             );
             assert_eq!(
-                state.nodes.contains_key(&new),
+                state.tree.nodes.contains_key(&new),
                 get(&evidence, &format!("{case}.created")) == "true",
                 "{case}: created"
             );
@@ -159,7 +159,7 @@ fn resize_into_id2_matches_the_engine() {
             } else {
                 &src
             };
-            let layer = &state.nodes[target].layer;
+            let layer = &state.tree.nodes[target].layer;
             assert_eq!(
                 layer.z,
                 get(&evidence, &format!("{case}.layer.z")).parse::<i64>().unwrap(),

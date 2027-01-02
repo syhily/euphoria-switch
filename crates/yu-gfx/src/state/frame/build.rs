@@ -11,7 +11,7 @@ use crate::state::frame::ProbeCache;
 
 impl GfxState {
     pub fn frame(&self) -> CompositorFrame {
-        if let Some(overlay) = &self.movie_overlay {
+        if let Some(overlay) = &self.assets.movie_overlay {
             return self.movie_only_frame(overlay);
         }
         let mut f = CompositorFrame::new(self.frame, self.config.viewport);
@@ -20,7 +20,7 @@ impl GfxState {
         let mut parts = FrameParts {
             text_layout: self.text_layout_now(),
             text_draws: self.text_draws_now(),
-            subtitle_layer: self.subtitle_overlay.as_ref().map(Self::subtitle_layer_arc),
+            subtitle_layer: self.assets.subtitle_overlay.as_ref().map(Self::subtitle_layer_arc),
             ..FrameParts::default()
         };
         self.collect_readers(&mut parts);
@@ -35,7 +35,8 @@ impl GfxState {
         self.project_diagnostics(&mut f);
 
         f.frozen_pixels.extend(
-            self.frozen_pixels
+            self.surfaces
+                .frozen_pixels
                 .iter()
                 .map(|(&id, version)| (id, version.surface.clone())),
         );
@@ -52,12 +53,12 @@ impl GfxState {
     }
 
     fn build_screen_passes<'a>(&'a self, parts: &mut FrameParts<'a>, passes: &mut Vec<Pass>) {
-        let mut scratch = std::mem::take(&mut *self.tree_scratch.borrow_mut());
+        let mut scratch = std::mem::take(&mut *self.tree.tree_scratch.borrow_mut());
         {
             let tree = crate::state::frame::tree::FrameTree::build(self, &mut scratch);
             self.emit_screen_passes_with_tree(&tree, passes, &mut parts.probe, parts.subtitle_layer.clone());
         }
-        *self.tree_scratch.borrow_mut() = scratch;
+        *self.tree.tree_scratch.borrow_mut() = scratch;
     }
 
     fn emit_screen_passes_with_tree<'a>(
@@ -71,8 +72,9 @@ impl GfxState {
         tree.build_group_passes(passes, &mut emitted_groups, probe);
 
         let mut screen_ops = Vec::new();
-        if self.windows.get(&0).is_none_or(|w| w.visible) {
+        if self.windows_state.windows.get(&0).is_none_or(|w| w.visible) {
             let main = self
+                .windows_state
                 .windows
                 .get(&0)
                 .and_then(|w| w.layer_set.as_ref())

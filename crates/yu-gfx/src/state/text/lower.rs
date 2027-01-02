@@ -28,7 +28,7 @@ impl GfxState {
         let GlyphChainOffsets { sx, sy, x, y } = params;
         if action.is_scale() {
             if let (false, Some((w, h))) = (explicit_target, sx.zip(sy))
-                && let Some(chain) = self.glyph_chains.get_mut(source)
+                && let Some(chain) = self.text.glyph_chains.get_mut(source)
                 && w > 0.0
                 && h > 0.0
                 && w <= 4096.0
@@ -47,20 +47,21 @@ impl GfxState {
             if !(w > 0.0 && h > 0.0 && w <= 4096.0 && h <= 4096.0) {
                 return false;
             }
-            let Some(src) = self.nodes.get(source) else {
+            let Some(src) = self.tree.nodes.get(source) else {
                 return false;
             };
             let TextureRef::Asset(asset) = &src.layer.texture else {
                 return false;
             };
             let empty = self
+                .tree
                 .nodes
                 .get(t)
                 .is_some_and(|n| matches!(n.layer.texture, TextureRef::SolidBlack1x1 | TextureRef::None));
             if !empty {
                 return false;
             }
-            self.glyph_chains.insert(
+            self.text.glyph_chains.insert(
                 t.clone(),
                 GlyphChain {
                     asset: asset.to_vec(),
@@ -76,7 +77,7 @@ impl GfxState {
         }
         if action.is_meido() {
             let t = target.unwrap_or(source);
-            if let Some(chain) = self.glyph_chains.get_mut(t) {
+            if let Some(chain) = self.text.glyph_chains.get_mut(t) {
                 chain.tint = set.and_then(EngineValue::as_int).map(|v| (v as u32) & 0x00ff_ffff);
             }
             return false;
@@ -84,12 +85,12 @@ impl GfxState {
         if matches!(action, ImageAction::Merge | ImageAction::Merge2) {
             let Some(t) = target else { return false };
 
-            if t == source || !self.nodes.contains_key(t) {
+            if t == source || !self.tree.nodes.contains_key(t) {
                 return false;
             }
 
             if let Some(TextureRef::Snapshot(id)) = self.layer(source).map(|l| &l.texture)
-                && self.frozen_pixels.get(id).is_some_and(|v| v.tinted_glyph)
+                && self.surfaces.frozen_pixels.get(id).is_some_and(|v| v.tinted_glyph)
             {
                 if self.layer(source).is_none_or(|l| l.alpha < 256) || self.layer(t).is_none_or(|l| l.alpha < 256) {
                     return false;
@@ -104,19 +105,19 @@ impl GfxState {
                 );
                 return self.draw_pixels(t, &glyph.at(x, y));
             }
-            if !self.glyph_chains.contains_key(source)
+            if !self.text.glyph_chains.contains_key(source)
                 && matches!(
-                    self.nodes.get(source).map(|n| &n.layer.texture),
+                    self.tree.nodes.get(source).map(|n| &n.layer.texture),
                     Some(TextureRef::Snapshot(id)) if self.frozen_surface(*id).is_none()
                 )
             {
                 match self.derive_chain_from_copy(source) {
                     Ok(chain) => {
-                        self.glyph_chains.insert(source.clone(), chain);
+                        self.text.glyph_chains.insert(source.clone(), chain);
                     }
                     Err(reason) => {
-                        if self.chain_diag_budget > 0 {
-                            self.chain_diag_budget -= 1;
+                        if self.text.chain_diag_budget > 0 {
+                            self.text.chain_diag_budget -= 1;
                             self.push_diag(
                                 "CGACT",
                                 error::recoverable(
@@ -128,12 +129,12 @@ impl GfxState {
                     }
                 }
             }
-            let Some(chain) = self.glyph_chains.get(source).cloned() else {
+            let Some(chain) = self.text.glyph_chains.get(source).cloned() else {
                 return false;
             };
 
-            let src_alpha = self.nodes.get(source).map_or(256, |n| n.layer.alpha);
-            let dst_alpha = self.nodes.get(t).map_or(256, |n| n.layer.alpha);
+            let src_alpha = self.tree.nodes.get(source).map_or(256, |n| n.layer.alpha);
+            let dst_alpha = self.tree.nodes.get(t).map_or(256, |n| n.layer.alpha);
             if src_alpha < 256 || dst_alpha < 256 {
                 return false;
             }
@@ -142,7 +143,7 @@ impl GfxState {
                 bytes: Vec::new(),
                 x: x.map_or(0, |v| v.round() as i64),
                 y: y.map_or(0, |v| v.round() as i64),
-                style: self.style.clone(),
+                style: self.text.style.clone(),
                 set: 0,
                 bno: None,
                 image: Some(crate::text::TextImage {
@@ -154,7 +155,7 @@ impl GfxState {
                 }),
             };
             let painted = draw.image.as_ref().is_some_and(|image| {
-                let Some(asset) = self.resident_assets.freeze(&image.asset) else {
+                let Some(asset) = self.assets.resident_assets.freeze(&image.asset) else {
                     return false;
                 };
                 let Some(glyph) = crate::surface::glyph::ImageGlyph::new(image, asset.pixels()) else {
@@ -167,16 +168,16 @@ impl GfxState {
                 self.push_text_draw(t, draw);
             }
 
-            if let Some(chain) = self.glyph_chains.get_mut(source) {
+            if let Some(chain) = self.text.glyph_chains.get_mut(source) {
                 chain.merged = true;
             }
             return true;
         }
 
         if let Some(t) = target {
-            self.glyph_chains.remove(t);
+            self.text.glyph_chains.remove(t);
         } else {
-            self.glyph_chains.remove(source);
+            self.text.glyph_chains.remove(source);
         }
         false
     }

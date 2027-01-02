@@ -21,7 +21,7 @@ impl GfxState {
     }
 
     pub(crate) fn group_has_visible_content_uncached(&self, id: &LayerId) -> bool {
-        let Some(node) = self.nodes.get(id) else {
+        let Some(node) = self.tree.nodes.get(id) else {
             return false;
         };
         let mut stack: Vec<&LayerId> = node.children.iter().collect();
@@ -30,7 +30,7 @@ impl GfxState {
             if !seen.insert(c) {
                 continue;
             }
-            let Some(n) = self.nodes.get(c) else {
+            let Some(n) = self.tree.nodes.get(c) else {
                 continue;
             };
             if n.layer.is_group() {

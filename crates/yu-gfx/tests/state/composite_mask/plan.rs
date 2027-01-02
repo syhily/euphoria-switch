@@ -89,7 +89,7 @@ fn unmaterialized_composite_plan_exposes_layers_without_cpu_bake() {
     let group = path::normalize(b"PG/", None, false).path;
     state.create_group(&group);
     {
-        let node = state.nodes.get_mut(&group).unwrap();
+        let node = state.tree.nodes.get_mut(&group).unwrap();
         let layer = Rc::make_mut(&mut node.layer);
         layer.status = yu_gfx::LayerStatus::Executable;
         layer.texture_status = yu_gfx::LayerStatus::Executable;
@@ -105,7 +105,7 @@ fn unmaterialized_composite_plan_exposes_layers_without_cpu_bake() {
         });
         child_texs.push(child_tex.clone());
         let child_frozen = CopyId(state.next_copy());
-        state.frozen_pixels.insert(
+        state.surfaces.frozen_pixels.insert(
             child_frozen,
             FrozenVersion {
                 owner: child.clone(),
@@ -116,7 +116,7 @@ fn unmaterialized_composite_plan_exposes_layers_without_cpu_bake() {
             },
         );
         state.create_image(&child, TextureRef::Snapshot(child_frozen), Some(size));
-        let node = state.nodes.get_mut(&child).unwrap();
+        let node = state.tree.nodes.get_mut(&child).unwrap();
         let child_layer = Rc::make_mut(&mut node.layer);
         child_layer.status = yu_gfx::LayerStatus::Executable;
         child_layer.texture_status = yu_gfx::LayerStatus::Executable;
@@ -171,7 +171,7 @@ fn unmaterialized_composite_plan_exposes_layers_without_cpu_bake() {
         let mask_id = path::normalize(tag.as_bytes(), None, false).path;
         state.create_image(&mask_id, TextureRef::SolidBlack1x1, Some(size));
         {
-            let node = state.nodes.get_mut(&mask_id).unwrap();
+            let node = state.tree.nodes.get_mut(&mask_id).unwrap();
             let l = Rc::make_mut(&mut node.layer);
             l.fill = Some([0, 0, blue_alpha, 255]);
             l.texture_status = yu_gfx::LayerStatus::Executable;
@@ -367,7 +367,7 @@ fn empty_file_canvas_layers_expose_gpu_plan_without_cpu_materialization() {
             surface: {
                 let fid = LayerId::new(b":/W0/SOLID_FILL");
                 state.create_image(&fid, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 32, height: 24 }));
-                Rc::make_mut(&mut state.nodes.get_mut(&fid).unwrap().layer).fill = Some([200, 50, 30, 255]);
+                Rc::make_mut(&mut state.tree.nodes.get_mut(&fid).unwrap().layer).fill = Some([200, 50, 30, 255]);
                 state.layer_surface(&fid).unwrap()
             },
             extent: SizeU32 { width: 32, height: 24 },

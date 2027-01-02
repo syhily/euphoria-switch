@@ -19,39 +19,40 @@ impl GfxState {
         }
         for pass in &f.passes {
             if let PassTarget::Offscreen(id) = &pass.target
-                && let Some((key, _)) = self.nodes.get_key_value(id)
+                && let Some((key, _)) = self.tree.nodes.get_key_value(id)
             {
                 active_ids.insert(key);
             }
             for op in &pass.ops {
                 Self::for_each_op_layer(op, |id| {
-                    if let Some((key, _)) = self.nodes.get_key_value(id) {
+                    if let Some((key, _)) = self.tree.nodes.get_key_value(id) {
                         active_ids.insert(key);
                     }
                 });
             }
         }
         for draw in parts.text_draws.iter() {
-            if let Some((key, _)) = self.nodes.get_key_value(&draw.target) {
+            if let Some((key, _)) = self.tree.nodes.get_key_value(&draw.target) {
                 active_ids.insert(key);
             }
         }
         if let Some(target) = parts.text_layout.as_ref().and_then(|l| l.target.as_ref())
-            && let Some((key, _)) = self.nodes.get_key_value(target)
+            && let Some((key, _)) = self.tree.nodes.get_key_value(target)
         {
             active_ids.insert(key);
         }
-        if let Some((key, _)) = self.nodes.get_key_value(&self.current_text) {
+        if let Some((key, _)) = self.tree.nodes.get_key_value(&self.text.current_text) {
             active_ids.insert(key);
         }
 
         let mut pending: Vec<&'a LayerId> = active_ids.iter().copied().collect();
         while let Some(id) = pending.pop() {
             let Some((key, _)) = self
+                .tree
                 .nodes
                 .get(id)
                 .and_then(|n| n.parent.as_ref())
-                .and_then(|p| self.nodes.get_key_value(p))
+                .and_then(|p| self.tree.nodes.get_key_value(p))
             else {
                 continue;
             };
@@ -64,10 +65,13 @@ impl GfxState {
 
     pub(super) fn project_layers<'a>(&'a self, parts: &mut FrameParts<'a>, f: &mut CompositorFrame) {
         {
-            let mut cache = self.windows_cache.borrow_mut();
-            if cache.as_ref().is_none_or(|(rev, _)| *rev != self.windows_rev) {
-                let view: Vec<WindowState> = self.windows.values().cloned().collect();
-                *cache = Some((self.windows_rev, view));
+            let mut cache = self.windows_state.windows_cache.borrow_mut();
+            if cache
+                .as_ref()
+                .is_none_or(|(rev, _)| *rev != self.windows_state.windows_rev)
+            {
+                let view: Vec<WindowState> = self.windows_state.windows.values().cloned().collect();
+                *cache = Some((self.windows_state.windows_rev, view));
             }
             f.windows.clone_from(
                 &cache
@@ -77,9 +81,10 @@ impl GfxState {
             );
         }
 
-        let mut order = self.frame_order.borrow_mut();
+        let mut order = self.tree.frame_order.borrow_mut();
         let ordered = order.get_or_insert_with(|| {
             let mut keys: Vec<_> = self
+                .tree
                 .nodes
                 .values()
                 .filter(|node| !node.hidden_leaf())
@@ -89,10 +94,10 @@ impl GfxState {
             keys.into_iter().map(|(_, _, id)| id).collect()
         });
         let project = |node: &Node| Rc::clone(&node.layer);
-        f.layers = ordered.iter().map(|id| project(&self.nodes[id])).collect();
+        f.layers = ordered.iter().map(|id| project(&self.tree.nodes[id])).collect();
         let mut extra = rustc_hash::FxHashSet::default();
         for id in parts.active_ids.iter().copied() {
-            if let Some(node) = self.nodes.get(id)
+            if let Some(node) = self.tree.nodes.get(id)
                 && node.hidden_leaf()
                 && extra.insert(id)
             {
@@ -118,12 +123,13 @@ impl GfxState {
 
     pub(super) fn project_text(&self, parts: &FrameParts<'_>, f: &mut CompositorFrame) {
         f.text = self
+            .text
             .text_pending
             .as_ref()
             .filter(|b| !b.bytes.is_empty())
             .map_or_default(|b| {
                 vec![TextRun {
-                    id: self.current_text.clone(),
+                    id: self.text.current_text.clone(),
                     bytes: b.bytes.clone(),
                     flags: b.flags.clone(),
                     style: b.style.clone(),
@@ -140,14 +146,14 @@ impl GfxState {
 
     pub(super) fn project_diagnostics(&self, f: &mut CompositorFrame) {
         {
-            let mut cache = self.diags_cache.borrow_mut();
-            if cache.as_ref().is_none_or(|(rev, _)| *rev != self.diags_rev) {
+            let mut cache = self.diag.diags_cache.borrow_mut();
+            if cache.as_ref().is_none_or(|(rev, _)| *rev != self.diag.diags_rev) {
                 let view: Vec<error::FrameDiag> = {
-                    let mut view: Vec<error::FrameDiag> = self.diags.values().cloned().collect();
+                    let mut view: Vec<error::FrameDiag> = self.diag.diags.values().cloned().collect();
                     view.sort_by(|a, b| (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail)));
                     view
                 };
-                *cache = Some((self.diags_rev, view));
+                *cache = Some((self.diag.diags_rev, view));
             }
             f.diagnostics.clone_from(
                 &cache
@@ -158,7 +164,7 @@ impl GfxState {
         }
 
         let mut extra_diags = false;
-        for (id, texts) in &self.text_draws {
+        for (id, texts) in &self.text.text_draws {
             let images = texts.draws.iter().filter(|draw| draw.image.is_some()).count();
             if images > 0 {
                 extra_diags = true;

@@ -130,7 +130,7 @@ fn unsized_set_is_never_composed() {
         let mut st = state();
         apply_cg_named_test(&mut st, b"G/", None, &params(&extra));
         assert!(
-            !st.nodes.contains_key(&path::normalize(b"G/", None, true).path),
+            !st.tree.nodes.contains_key(&path::normalize(b"G/", None, true).path),
             "{extra:?}: no group without Z, SX and SY"
         );
     }
@@ -142,8 +142,8 @@ fn unsized_set_is_never_composed() {
         &params(&[("Z", iv(1)), ("SX", iv(0)), ("SY", iv(0))]),
     );
     let g = path::normalize(b"G/", None, true).path;
-    assert!(st.nodes.contains_key(&g), "Z, SX and SY create the set");
-    assert_eq!(st.query_layer_size(&st.nodes[&g].layer, true).unwrap(), 0);
+    assert!(st.tree.nodes.contains_key(&g), "Z, SX and SY create the set");
+    assert_eq!(st.query_layer_size(&st.tree.nodes[&g].layer, true).unwrap(), 0);
     apply_cg_named_test(
         &mut st,
         b"G/A",
@@ -156,7 +156,7 @@ fn unsized_set_is_never_composed() {
         ],
     );
     let a = path::normalize(b"G/A", None, false).path;
-    assert!(st.nodes.contains_key(&a), "a child of an unsized set exists");
+    assert!(st.tree.nodes.contains_key(&a), "a child of an unsized set exists");
     let frame = st.frame();
     assert!(
         !screen_layer_ids(&frame).contains(&a.display()),
@@ -172,12 +172,12 @@ fn unsized_set_is_never_composed() {
         extra.extend(file);
         let mut st = state();
         apply_cg_named_test(&mut st, b"G/", None, &params(&extra));
-        assert!(!st.nodes.contains_key(&g), "{label}: rejected on a group");
+        assert!(!st.tree.nodes.contains_key(&g), "{label}: rejected on a group");
         assert!(st.diagnostics().iter().any(|d| d.code == error::code::LAYER_KIND));
     }
     let mut st = state();
     apply_cg_named_test(&mut st, b"G/A", None, &empty());
-    assert!(!st.nodes.contains_key(&a), "missing parent set rejects CG");
+    assert!(!st.tree.nodes.contains_key(&a), "missing parent set rejects CG");
     assert!(
         st.diagnostics()
             .iter()
@@ -191,7 +191,7 @@ fn unsized_set_is_never_composed() {
         &params(&[("FILE", EngineValue::Str(Vec::new())), ("Z", iv(1))]),
     );
     apply_cg_named_test(&mut st, b"G/A", None, &empty());
-    assert!(!st.nodes.contains_key(&a), "image parent rejects child CG");
+    assert!(!st.tree.nodes.contains_key(&a), "image parent rejects child CG");
     let mut st = state();
     st.create_image(
         &path::normalize(b"A", None, false).path,
@@ -212,7 +212,7 @@ fn unsized_set_is_never_composed() {
         },
     );
     assert!(
-        !st.nodes.contains_key(&dest),
+        !st.tree.nodes.contains_key(&dest),
         "CGACT does not create an implicit parent set"
     );
     assert!(
@@ -242,7 +242,7 @@ fn unsized_set_is_never_composed() {
     };
     let (state, g, a) = scene(false);
     assert_eq!(
-        state.query_layer_size(&state.nodes[&g].layer, true).unwrap(),
+        state.query_layer_size(&state.tree.nodes[&g].layer, true).unwrap(),
         0,
         "CGINFO[SX] of an unsized set is 0"
     );
@@ -271,7 +271,7 @@ fn unsized_set_is_never_composed() {
         "an unsized set gets no offscreen pass"
     );
     let (state, g, a) = scene(true);
-    assert_eq!(state.query_layer_size(&state.nodes[&g].layer, false).unwrap(), 2);
+    assert_eq!(state.query_layer_size(&state.tree.nodes[&g].layer, false).unwrap(), 2);
     let frame = state.frame();
     let offscreen = frame
         .passes

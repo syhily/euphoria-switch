@@ -52,10 +52,10 @@ impl GfxState {
         source: &LayerId,
         region: CopyRegion,
     ) -> Result<crate::FrozenSurface, FreezeRefusal> {
-        let group = self.nodes.get(source).ok_or(FreezeRefusal::NodeMissing)?;
+        let group = self.tree.nodes.get(source).ok_or(FreezeRefusal::NodeMissing)?;
         let screen = self.is_main_group(source);
         let size = if screen {
-            if self.windows.get(&0).is_some_and(|w| !w.visible) {
+            if self.windows_state.windows.get(&0).is_some_and(|w| !w.visible) {
                 return Err(FreezeRefusal::HiddenWindow);
             }
             viewport_to_size(self.config.viewport)
@@ -70,12 +70,12 @@ impl GfxState {
             width: (x1 - x0 + 1) as u32,
             height: (y1 - y0 + 1) as u32,
         };
-        if screen && let Some(overlay) = &self.movie_overlay {
+        if screen && let Some(overlay) = &self.assets.movie_overlay {
             let mut composite = Composite::new(output, [0, 0, 0, 255]);
             composite
                 .push(self.overlay_input(&Self::movie_layer_arc(overlay), (x0, y0))?)
                 .ok_or(FreezeRefusal::CompositeRejected)?;
-            if let Some(sub) = &self.subtitle_overlay {
+            if let Some(sub) = &self.assets.subtitle_overlay {
                 composite
                     .push(self.overlay_input(&Self::subtitle_layer_arc(sub), (x0, y0))?)
                     .ok_or(FreezeRefusal::CompositeRejected)?;
@@ -137,7 +137,7 @@ impl GfxState {
                 continue;
             };
             current.next += 1;
-            let node = self.nodes.get(id).ok_or(FreezeRefusal::NodeMissing)?;
+            let node = self.tree.nodes.get(id).ok_or(FreezeRefusal::NodeMissing)?;
             let layer = &node.layer;
             if !node.children.is_empty() && !layer.is_group() {
                 return Err(FreezeRefusal::NestedNonGroup);
@@ -230,7 +230,7 @@ impl GfxState {
                 .ok_or(FreezeRefusal::CompositeRejected)?;
             current.visible = true;
         }
-        if screen && let Some(sub) = &self.subtitle_overlay {
+        if screen && let Some(sub) = &self.assets.subtitle_overlay {
             current
                 .composite
                 .push(self.overlay_input(&Self::subtitle_layer_arc(sub), (x0, y0))?)
@@ -246,16 +246,16 @@ impl GfxState {
         &mut self,
         source: &LayerId,
     ) -> Result<(Rc<crate::CompositorFrame>, crate::pass::PassTarget), FreezeRefusal> {
-        if !self.nodes.contains_key(source) {
+        if !self.tree.nodes.contains_key(source) {
             return Err(FreezeRefusal::NodeMissing);
         }
         let screen = self.is_main_group(source);
         if screen {
-            if self.windows.get(&0).is_some_and(|w| !w.visible) {
+            if self.windows_state.windows.get(&0).is_some_and(|w| !w.visible) {
                 return Err(FreezeRefusal::HiddenWindow);
             }
         } else {
-            let layer = &self.nodes[source].layer;
+            let layer = &self.tree.nodes[source].layer;
             let size = self.set_canvas_size(source, layer);
             if size.width == 0 || size.height == 0 {
                 return Err(FreezeRefusal::GroupCanvasEmpty);
@@ -345,7 +345,7 @@ impl GfxState {
         match texture {
             TextureRef::Asset(key) => {
                 let texture = self.freeze_rewrite_snapshot(texture, owner, frozen)?;
-                Ok((texture, self.resident_assets.has_alpha_channel(&key[..])))
+                Ok((texture, self.assets.resident_assets.has_alpha_channel(&key[..])))
             }
 
             TextureRef::Movie { .. } | TextureRef::Snapshot(_) => self
@@ -365,6 +365,7 @@ impl GfxState {
         match texture {
             TextureRef::Asset(_) | TextureRef::Movie { .. } | TextureRef::Snapshot(_) => {
                 let pending_group = self
+                    .tree
                     .nodes
                     .get(owner)
                     .is_some_and(|node| node.layer.is_group() && self.surface_has_pending_draws(owner));
@@ -394,7 +395,7 @@ impl GfxState {
         };
         let surface = match self.resident_asset(&key[..]) {
             Some(asset) => crate::FrozenSurface::Asset(asset),
-            None if self.resident_assets.is_missing(&key[..]) => {
+            None if self.assets.resident_assets.is_missing(&key[..]) => {
                 crate::FrozenFill::new(SizeU32 { width: 1, height: 1 }, [128, 128, 128, 0])
                     .map(crate::FrozenSurface::Fill)
                     .ok_or(FreezeRefusal::CompositeRejected)?

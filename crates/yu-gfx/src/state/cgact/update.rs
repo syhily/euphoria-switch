@@ -36,7 +36,7 @@ impl GfxState {
             let Some(leaf) = self.layer_surface(target) else {
                 return false;
             };
-            self.catch_up_counters.bump_attempt();
+            self.catch_up.catch_up_counters.bump_attempt();
             self.install_resident(target, Rc::new(leaf));
         }
         if layer.texture_status != LayerStatus::Executable {
@@ -80,7 +80,7 @@ impl GfxState {
         let tinted_glyph = match edit {
             SurfaceEdit::Meido(_) => true,
             SurfaceEdit::Scale(input, ..) if input == target => previous
-                .and_then(|id| self.frozen_pixels.get(&id))
+                .and_then(|id| self.surfaces.frozen_pixels.get(&id))
                 .is_some_and(|version| version.tinted_glyph),
             _ => false,
         };
@@ -91,32 +91,33 @@ impl GfxState {
                 let source = match &edit {
                     SurfaceEdit::Scale(input, ..)
                     | SurfaceEdit::ScaleHundredths(input, ..)
-                    | SurfaceEdit::Size4(input, ..) => self.nodes.get(*input).map(|n| n.layer.texture.clone()),
+                    | SurfaceEdit::Size4(input, ..) => self.tree.nodes.get(*input).map(|n| n.layer.texture.clone()),
                     _ => None,
                 };
                 (key, source)
             })
             .and_then(|(key, source)| source.map(|source| (key, source)));
         if let Some((key, ref source)) = identity {
-            let current = self.image_results.get(target);
+            let current = self.catch_up.image_results.get(target);
             if current.is_some_and(|last| {
                 last.edit == key
                     && last.source == *source
-                    && matches!(self.nodes.get(target).map(|n| &n.layer.texture), Some(TextureRef::Snapshot(id)) if *id == last.result)
+                    && matches!(self.tree.nodes.get(target).map(|n| &n.layer.texture), Some(TextureRef::Snapshot(id)) if *id == last.result)
             }) {
                 if let Some(value) = flag
-                    && let Some(node) = self.nodes.get_mut(target) {
+                    && let Some(node) = self.tree.nodes.get_mut(target) {
                         Rc::make_mut(&mut node.layer).alpha_aware = value;
                     }
                 return true;
             }
         }
         let shared = identity.as_ref().and_then(|(key, source)| {
-            self.image_results
+            self.catch_up
+                .image_results
                 .values()
                 .find(|result| result.edit == *key && result.source == *source)
                 .map(|result| result.result)
-                .filter(|id| Some(*id) != previous && self.frozen_pixels.contains_key(id))
+                .filter(|id| Some(*id) != previous && self.surfaces.frozen_pixels.contains_key(id))
         });
         let rotation_source = match &edit {
             SurfaceEdit::Rotation(input, ..) => self.layer_surface(input),
@@ -163,7 +164,7 @@ impl GfxState {
             && fill.canvas == fill.covered
             && fill.source_file.is_none()
         {
-            let layer = Rc::make_mut(&mut self.nodes.get_mut(target).expect("surface target").layer);
+            let layer = Rc::make_mut(&mut self.tree.nodes.get_mut(target).expect("surface target").layer);
             layer.fill = Some(fill.rgba);
             if let Some(value) = flag {
                 layer.alpha_aware = value;
@@ -175,7 +176,7 @@ impl GfxState {
         }
         let id = CopyId(self.next_copy());
         self.publish_surface(command, id, Rc::new(next.clone()));
-        self.frozen_pixels.insert(
+        self.surfaces.frozen_pixels.insert(
             id,
             FrozenVersion {
                 owner: target.clone(),
@@ -183,17 +184,17 @@ impl GfxState {
                 tinted_glyph,
             },
         );
-        let asset_alpha = match &self.nodes.get(target).expect("surface target").layer.texture {
+        let asset_alpha = match &self.tree.nodes.get(target).expect("surface target").layer.texture {
             TextureRef::Asset(key) => {
                 let key = key.clone();
-                if !self.resident_assets.has_alpha_channel(&key) {
+                if !self.assets.resident_assets.has_alpha_channel(&key) {
                     self.resident_asset(&key);
                 }
-                self.resident_assets.has_alpha_channel(&key)
+                self.assets.resident_assets.has_alpha_channel(&key)
             }
             _ => false,
         };
-        let layer = Rc::make_mut(&mut self.nodes.get_mut(target).expect("surface target").layer);
+        let layer = Rc::make_mut(&mut self.tree.nodes.get_mut(target).expect("surface target").layer);
         layer.alpha_aware |= asset_alpha;
         layer.texture = TextureRef::Snapshot(id);
         layer.fill = None;
@@ -204,7 +205,7 @@ impl GfxState {
             layer.alpha_aware = value;
         }
         if let Some((edit, source)) = identity {
-            self.image_results.insert(
+            self.catch_up.image_results.insert(
                 target.clone(),
                 ImageResult {
                     edit,
@@ -306,21 +307,21 @@ impl GfxState {
             },
             SurfaceEdit::Scale(_, size, linear, region) => {
                 let mut result = match shared {
-                    Some(id) => self.frozen_pixels[&id].surface.clone(),
+                    Some(id) => self.surfaces.frozen_pixels[&id].surface.clone(),
                     None => surface.scaled(*size, *linear, *region, self.config.scale_profile),
                 };
                 if let Some(file) = cross_file {
-                    self.glyph_chains.remove(target);
+                    self.text.glyph_chains.remove(target);
                     result.set_source_file(file);
                 }
                 result
             }
             SurfaceEdit::ScaleHundredths(_, size, region) => match shared {
-                Some(id) => self.frozen_pixels[&id].surface.clone(),
+                Some(id) => self.surfaces.frozen_pixels[&id].surface.clone(),
                 None => surface.scaled_hundredths(*size, *region, self.config.scale_profile),
             },
             SurfaceEdit::Size4(_, size, region, supersample) => match shared {
-                Some(id) => self.frozen_pixels[&id].surface.clone(),
+                Some(id) => self.surfaces.frozen_pixels[&id].surface.clone(),
                 None if *supersample => surface.size4_supersample(*size, *region)?,
                 None => surface.size4(*size, *region, self.config.scale_profile)?,
             },

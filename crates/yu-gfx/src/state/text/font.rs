@@ -12,20 +12,20 @@ use crate::state::query::int_arg;
 impl GfxState {
     pub fn set_font_families(&mut self, families: Vec<Vec<u8>>) {
         self.invalidate_frame();
-        self.font_families = families;
+        self.text.font_families = families;
     }
 
     pub fn set_vertical_text(&mut self, active: bool) {
-        self.vertical_text = active;
+        self.text.vertical_text = active;
     }
 
     pub fn set_font_selection_meta(&mut self, default_name: Option<Vec<u8>>, engine_families: Vec<Vec<u8>>) {
-        self.font_default_name = default_name;
-        self.font_engine_families = engine_families;
+        self.text.font_default_name = default_name;
+        self.text.font_engine_families = engine_families;
     }
 
     pub fn set_text_rasterizer(&mut self, rasterize: impl FnMut(TextPaintRequest<'_>) -> Option<TextPaint> + 'static) {
-        *self.text_rasterizer.borrow_mut() = Some(Box::new(rasterize));
+        *self.text.text_rasterizer.borrow_mut() = Some(Box::new(rasterize));
     }
 
     pub(crate) fn apply_font(&mut self, args: &[ArgValue]) {
@@ -38,56 +38,56 @@ impl GfxState {
             match name {
                 "NAME" => match &r.value {
                     Value::Str(b) if b.is_empty() => {
-                        self.style.name = None;
-                        self.style.font_no = None;
+                        self.text.style.name = None;
+                        self.text.style.font_no = None;
                     }
-                    Value::Str(b) => self.style.name = Some(b.clone()),
+                    Value::Str(b) => self.text.style.name = Some(b.clone()),
                     _ => self.arg_type("FONT", name, "string", &r.value),
                 },
                 "COLOR" => match int_arg(&r.value) {
-                    Some(n) => self.style.color = clamp_color(n),
+                    Some(n) => self.text.style.color = clamp_color(n),
                     None => self.arg_type("FONT", name, "integer", &r.value),
                 },
                 "COLOR2" => match int_arg(&r.value) {
-                    Some(n) if n < 0 => self.style.color2 = None,
-                    Some(n) => self.style.color2 = Some(clamp_color(n)),
+                    Some(n) if n < 0 => self.text.style.color2 = None,
+                    Some(n) => self.text.style.color2 = Some(clamp_color(n)),
                     None => self.arg_type("FONT", name, "integer", &r.value),
                 },
                 "SX" => match int_arg(&r.value) {
-                    Some(n) => self.style.size_x = n,
+                    Some(n) => self.text.style.size_x = n,
                     None => self.arg_type("FONT", name, "integer", &r.value),
                 },
                 "SY" => match int_arg(&r.value) {
-                    Some(n) => self.style.size_y = n,
+                    Some(n) => self.text.style.size_y = n,
                     None => self.arg_type("FONT", name, "integer", &r.value),
                 },
 
                 "SIZE" => match int_arg(&r.value) {
                     Some(n) => {
-                        self.style.size_x = n;
-                        self.style.size_y = n;
+                        self.text.style.size_x = n;
+                        self.text.style.size_y = n;
                     }
                     None => self.arg_type("FONT", name, "integer", &r.value),
                 },
-                "BOLD" => self.style.bold = flag_value(&r.value),
-                "ANTIALIASING" => self.style.antialias = flag_value(&r.value),
+                "BOLD" => self.text.style.bold = flag_value(&r.value),
+                "ANTIALIASING" => self.text.style.antialias = flag_value(&r.value),
                 "DRAWMODE" => match int_arg(&r.value) {
-                    Some(n) => self.style.draw_mode = n,
+                    Some(n) => self.text.style.draw_mode = n,
                     None => self.arg_type("FONT", name, "integer", &r.value),
                 },
 
                 "GRADATION" => match int_arg(&r.value) {
-                    Some(n) => self.style.gradation = n,
+                    Some(n) => self.text.style.gradation = n,
                     None => self.arg_type("FONT", name, "integer", &r.value),
                 },
                 "ROTATION" => match int_arg(&r.value) {
-                    Some(n) => self.style.rotation = n,
+                    Some(n) => self.text.style.rotation = n,
                     None => self.arg_type("FONT", name, "integer", &r.value),
                 },
 
                 "NO" => match int_arg(&r.value) {
                     Some(n) => {
-                        self.style.font_no = Some(n);
+                        self.text.style.font_no = Some(n);
                     }
                     None => self.arg_type("FONT", name, "integer", &r.value),
                 },
@@ -107,20 +107,20 @@ impl GfxState {
             }
         }
 
-        self.style.clamp();
+        self.text.style.clamp();
 
-        self.text_layout_cache.borrow_mut().take();
+        self.text.text_layout_cache.borrow_mut().take();
     }
 
     pub(crate) fn select_style_slot(&mut self, slot: i64) {
-        let n = slot.clamp(0, (self.style_slots.len() - 1) as i64) as usize;
-        if n == self.style_slot {
+        let n = slot.clamp(0, (self.text.style_slots.len() - 1) as i64) as usize;
+        if n == self.text.style_slot {
             return;
         }
 
-        self.style_slots[self.style_slot] = self.style.clone();
-        self.style = self.style_slots[n].clone();
-        self.style_slot = n;
-        self.text_layout_cache.borrow_mut().take();
+        self.text.style_slots[self.text.style_slot] = self.text.style.clone();
+        self.text.style = self.text.style_slots[n].clone();
+        self.text.style_slot = n;
+        self.text.text_layout_cache.borrow_mut().take();
     }
 }

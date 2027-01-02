@@ -5,7 +5,7 @@ use crate::state::text::GlyphChain;
 
 impl GfxState {
     pub(crate) fn derive_chain_from_copy(&self, dest: &LayerId) -> Result<GlyphChain, &'static str> {
-        let node = self.nodes.get(dest).ok_or("dest missing")?;
+        let node = self.tree.nodes.get(dest).ok_or("dest missing")?;
         if node.layer.is_group() {
             return Err("dest is group");
         }

@@ -20,7 +20,7 @@ impl GfxState {
             return;
         }
         let mask_path = path::normalize(mask_raw, None, false).path;
-        let Some(target_node) = self.nodes.get(target) else {
+        let Some(target_node) = self.tree.nodes.get(target) else {
             return;
         };
         let target_is_group = target_node.layer.is_group();
@@ -35,12 +35,20 @@ impl GfxState {
             );
             return;
         }
-        let mask_texture = self.nodes.get(&mask_path).map(|n| n.layer.texture.clone()).filter(|t| {
-            matches!(
-                t,
-                TextureRef::Asset(_) | TextureRef::Snapshot(_) | TextureRef::SolidBlack1x1 | TextureRef::Movie { .. }
-            )
-        });
+        let mask_texture = self
+            .tree
+            .nodes
+            .get(&mask_path)
+            .map(|n| n.layer.texture.clone())
+            .filter(|t| {
+                matches!(
+                    t,
+                    TextureRef::Asset(_)
+                        | TextureRef::Snapshot(_)
+                        | TextureRef::SolidBlack1x1
+                        | TextureRef::Movie { .. }
+                )
+            });
         self.next_texture_seq();
         let mask_size = self.layer(&mask_path).and_then(Layer::image_size);
         let mask = self.layer_surface(&mask_path);
@@ -53,7 +61,7 @@ impl GfxState {
                 .as_ref()
                 .is_some_and(|m| self.update_surface(target, Some(true), SurfaceEdit::Mask(&mask_path, m)))
         {
-            let node = self.nodes.get_mut(target).expect("mask target");
+            let node = self.tree.nodes.get_mut(target).expect("mask target");
             Rc::make_mut(&mut node.layer).mask = None;
             if mismatch {
                 self.push_diag(
@@ -64,7 +72,7 @@ impl GfxState {
                     ),
                 );
             } else {
-                self.glyph_chains.remove(target);
+                self.text.glyph_chains.remove(target);
             }
             return;
         }

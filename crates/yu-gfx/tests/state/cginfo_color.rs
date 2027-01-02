@@ -58,13 +58,13 @@ fn cginfo_color_reads_packed_pixels_and_rejects_outside() {
     );
     let mut state = GfxState::new(table, GfxConfig::new(Viewport::new(16, 16)));
     let id = add(&mut state, "L", 256, 0);
-    let l = Rc::make_mut(&mut state.nodes.get_mut(&id).expect("layer").layer);
+    let l = Rc::make_mut(&mut state.tree.nodes.get_mut(&id).expect("layer").layer);
     l.kind = LayerKind::Image {
         size: Some(SizeU32 { width: 2, height: 2 }),
     };
     l.transform.x = 0.0;
     l.transform.y = 0.0;
-    let params = state.params.clone();
+    let params = state.script.params.clone();
     let slot = |n: &str| {
         params
             .params("CGINFO")

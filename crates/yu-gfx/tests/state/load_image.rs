@@ -22,13 +22,13 @@ fn load_image_layer_matches_0474_vectors() {
     let a = add(&mut state, "A", 256, 0);
     let b = add(&mut state, "B", 256, 1);
     {
-        let la = Rc::make_mut(&mut state.nodes.get_mut(&a).expect("A").layer);
+        let la = Rc::make_mut(&mut state.tree.nodes.get_mut(&a).expect("A").layer);
         la.set_pending_alpha(128, false);
         la.set_pending_visible(false);
-        let lb = Rc::make_mut(&mut state.nodes.get_mut(&b).expect("B").layer);
+        let lb = Rc::make_mut(&mut state.tree.nodes.get_mut(&b).expect("B").layer);
         lb.fill = Some([5, 6, 7, 8]);
     }
-    let before_b = (*state.nodes[&b].layer).clone();
+    let before_b = (*state.tree.nodes[&b].layer).clone();
     assert!(state.set_layer_asset(
         &a,
         b"load:x.sd:0:A".to_vec(),
@@ -37,7 +37,7 @@ fn load_image_layer_matches_0474_vectors() {
             height: u32::from(size[1]),
         },
     ));
-    let la = &state.nodes[&a].layer;
+    let la = &state.tree.nodes[&a].layer;
     assert_eq!(
         la.image_size(),
         Some(SizeU32 {
@@ -58,7 +58,7 @@ fn load_image_layer_matches_0474_vectors() {
     );
     assert_eq!(get(&evidence, "image_load.saved_header_e_a_ignored"), "true");
     assert_eq!(get(&evidence, "image_load.other_layer_unchanged"), "true");
-    assert_eq!(before_b, *state.nodes[&b].layer, "layer B untouched");
+    assert_eq!(before_b, *state.tree.nodes[&b].layer, "layer B untouched");
     let base = "image_load.unchanged_runtime_state";
     for (key, value) in [
         ("pc", 256),

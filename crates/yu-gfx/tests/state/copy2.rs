@@ -50,7 +50,7 @@ fn copy2_freezes_the_copy_independently_of_the_source() {
     let a = add(&mut state, "A", 256, 0);
     let b = add(&mut state, "B", 256, 1);
     for (id, fill) in [(&a, copied), (&b, [1, 2, 3, 4])] {
-        let l = Rc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+        let l = Rc::make_mut(&mut state.tree.nodes.get_mut(id).expect("layer").layer);
         l.fill = Some(fill);
         l.kind = LayerKind::Image {
             size: Some(SizeU32 { width: 4, height: 4 }),
@@ -71,17 +71,17 @@ fn copy2_freezes_the_copy_independently_of_the_source() {
             pc: None,
         }),
     );
-    let TextureRef::Snapshot(id) = state.nodes[&b].layer.texture else {
+    let TextureRef::Snapshot(id) = state.tree.nodes[&b].layer.texture else {
         panic!(
             "COPY2 must leave ID2 on a frozen snapshot: {:?}",
-            state.nodes[&b].layer.texture
+            state.tree.nodes[&b].layer.texture
         );
     };
     let frozen = state.frozen_surface(id).expect("frozen copy").to_texture().rgba;
     assert_eq!(frozen.chunks_exact(4).count(), 16);
     assert!(frozen.chunks_exact(4).all(|p| p == copied));
     let rebind = |state: &mut GfxState, texture: TextureRef, fill: Option<[u8; 4]>| {
-        let l = Rc::make_mut(&mut state.nodes.get_mut(&a).expect("A").layer);
+        let l = Rc::make_mut(&mut state.tree.nodes.get_mut(&a).expect("A").layer);
         l.texture = texture;
         l.fill = fill;
     };
@@ -141,7 +141,7 @@ fn copy2_region_boundaries_match_0474_vectors() {
         let a = add(&mut state, "A", 256, 0);
         let b = add(&mut state, "B", 256, 1);
         for (id, fill) in [(&a, corner), (&b, [9; 4])] {
-            let l = Rc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+            let l = Rc::make_mut(&mut state.tree.nodes.get_mut(id).expect("layer").layer);
             l.fill = Some(fill);
             l.kind = LayerKind::Image {
                 size: Some(SizeU32 { width: 4, height: 4 }),
@@ -181,7 +181,7 @@ fn copy2_region_boundaries_match_0474_vectors() {
         } else {
             LayerId::new(b":/W0/B")
         };
-        let TextureRef::Snapshot(id) = state.nodes[&target].layer.texture else {
+        let TextureRef::Snapshot(id) = state.tree.nodes[&target].layer.texture else {
             panic!("{key}: COPY2 leaves a frozen snapshot");
         };
         let tex = state.frozen_surface(id).expect("frozen copy").to_texture();
@@ -197,7 +197,7 @@ fn copy2_region_boundaries_match_0474_vectors() {
     let a = add(&mut state, "A", 256, 0);
     let b = add(&mut state, "B", 256, 1);
     for (id, fill) in [(&a, source_one), (&b, [1, 2, 3, 4])] {
-        let l = Rc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+        let l = Rc::make_mut(&mut state.tree.nodes.get_mut(id).expect("layer").layer);
         l.fill = Some(fill);
         l.kind = LayerKind::Image {
             size: Some(SizeU32 { width: 1, height: 1 }),
@@ -218,7 +218,7 @@ fn copy2_region_boundaries_match_0474_vectors() {
             pc: None,
         }),
     );
-    let TextureRef::Snapshot(id) = state.nodes[&b].layer.texture else {
+    let TextureRef::Snapshot(id) = state.tree.nodes[&b].layer.texture else {
         panic!("copy2_1x1 onto B: COPY2 leaves a frozen snapshot");
     };
     let tex = state.frozen_surface(id).expect("copy").to_texture();
@@ -235,7 +235,7 @@ fn copy2_region_boundaries_match_0474_vectors() {
         "the engine keeps the wrapped size; the port clamps to the corner pixel"
     );
     let state = copy(&[(3, 3, 0, 0)], false);
-    let TextureRef::Snapshot(id) = state.nodes[&LayerId::new(b":/W0/B")].layer.texture else {
+    let TextureRef::Snapshot(id) = state.tree.nodes[&LayerId::new(b":/W0/B")].layer.texture else {
         panic!("reversed region: COPY2 leaves a frozen snapshot");
     };
     let tex = state.frozen_surface(id).expect("frozen copy").to_texture();
@@ -281,7 +281,7 @@ fn copy2_screen_source_freezes_the_presented_overlays() {
     state.set_resident_assets(assets.clone());
     let a = add(&mut state, "A", 256, 0);
     let tree = [10, 20, 30, 255];
-    Rc::make_mut(&mut state.nodes.get_mut(&a).expect("layer").layer).fill = Some(tree);
+    Rc::make_mut(&mut state.tree.nodes.get_mut(&a).expect("layer").layer).fill = Some(tree);
     let movie = [200, 0, 0, 255];
     let subtitle = [0, 0, 255, 128];
     let mut keepalive = Vec::new();
@@ -311,7 +311,7 @@ fn copy2_screen_source_freezes_the_presented_overlays() {
         });
     };
     let frozen = |state: &GfxState| -> yu_gfx::surface::Texture {
-        let TextureRef::Snapshot(id) = state.nodes[&LayerId::new(b":/W0/S")].layer.texture else {
+        let TextureRef::Snapshot(id) = state.tree.nodes[&LayerId::new(b":/W0/S")].layer.texture else {
             panic!(
                 "COPY2 from the screen leaves a frozen snapshot: {:?}",
                 state.diagnostics()
@@ -405,7 +405,7 @@ fn copy2_screen_source_freezes_the_tree_as_it_stands_at_the_command() {
     state.set_resident_assets(assets.clone());
     let a = add(&mut state, "A", 256, 0);
     let shown_last_frame = [10, 20, 30, 255];
-    Rc::make_mut(&mut state.nodes.get_mut(&a).expect("layer").layer).fill = Some(shown_last_frame);
+    Rc::make_mut(&mut state.tree.nodes.get_mut(&a).expect("layer").layer).fill = Some(shown_last_frame);
     let after = [200, 0, 0, 255];
     let later = [0, 200, 0, 255];
     let mut keepalive = Vec::new();
@@ -453,7 +453,7 @@ fn copy2_screen_source_freezes_the_tree_as_it_stands_at_the_command() {
         );
     };
     let frozen = |state: &GfxState| -> yu_gfx::surface::Texture {
-        let TextureRef::Snapshot(id) = state.nodes[&LayerId::new(b":/W0/S")].layer.texture else {
+        let TextureRef::Snapshot(id) = state.tree.nodes[&LayerId::new(b":/W0/S")].layer.texture else {
             panic!(
                 "COPY2 from the screen leaves a frozen snapshot: {:?}",
                 state.diagnostics()

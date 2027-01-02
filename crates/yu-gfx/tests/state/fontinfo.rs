@@ -56,12 +56,13 @@ fn fontinfo_and_windowinfo_match_0474_vectors() {
     );
     let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(1024, 768)));
     let slot = |cmd: &str, n: &str| table.params(cmd).unwrap().iter().position(|p| p.name == n).unwrap() as u8;
-    state.style.size_x = 24;
-    state.style.size_y = 26;
-    state.style.color = 0xab_cdef;
-    state.style.color2 = Some(0x12_3456);
-    state.style.antialias = true;
+    state.text.style.size_x = 24;
+    state.text.style.size_y = 26;
+    state.text.style.color = 0xab_cdef;
+    state.text.style.color2 = Some(0x12_3456);
+    state.text.style.antialias = true;
     state
+        .windows_state
         .windows
         .entry(0)
         .or_insert_with(|| WindowState::new(0, None))
@@ -167,7 +168,7 @@ fn fontinfo_name_maps_engine_defaults_to_host_default_but_keeps_explicit_familie
         Value::Str(cp("OPPO Sans 4.0")),
     );
 
-    state.style.name = Some(cp("ＭＳ ゴシック"));
+    state.text.style.name = Some(cp("ＭＳ ゴシック"));
     assert_eq!(
         state
             .query_info_with("FONTINFO", &[ArgValue::new(1, Value::Int(1))], None)
@@ -175,7 +176,7 @@ fn fontinfo_name_maps_engine_defaults_to_host_default_but_keeps_explicit_familie
         Value::Str(cp("ＭＳ ゴシック")),
     );
 
-    state.style.name = Some(cp("MiSans VF"));
+    state.text.style.name = Some(cp("MiSans VF"));
     assert_eq!(
         state
             .query_info_with("FONTINFO", &[ArgValue::new(1, Value::Int(1))], None)
@@ -184,7 +185,7 @@ fn fontinfo_name_maps_engine_defaults_to_host_default_but_keeps_explicit_familie
         "an explicit embedded font name must not be masked by font_default_name"
     );
 
-    state.style.name = Some(cp("ＭＳ ゴシック"));
+    state.text.style.name = Some(cp("ＭＳ ゴシック"));
     state.set_font_selection_meta(Some(cp("OPPO Sans 4.0")), vec![cp("ＭＳ ゴシック")]);
     assert_eq!(
         state

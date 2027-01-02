@@ -88,7 +88,7 @@ pub(crate) fn setup_dispatch_state() -> (GfxState, LayerId, LayerId) {
         yu_gfx::FrozenAsset::from_pixels(key, std::rc::Rc::clone(&pixels)).expect("gradient asset"),
     );
     let initial = CopyId(st.next_copy());
-    st.frozen_pixels.insert(
+    st.surfaces.frozen_pixels.insert(
         initial,
         FrozenVersion {
             owner: a.clone(),
@@ -98,7 +98,7 @@ pub(crate) fn setup_dispatch_state() -> (GfxState, LayerId, LayerId) {
     );
     st.create_image(&a, TextureRef::Snapshot(initial), Some(SizeU32 { width: 4, height: 4 }));
     st.create_image(&b, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 4, height: 4 }));
-    Rc::make_mut(&mut st.nodes.get_mut(&b).unwrap().layer).fill = Some([50, 100, 200, 255]);
+    Rc::make_mut(&mut st.tree.nodes.get_mut(&b).unwrap().layer).fill = Some([50, 100, 200, 255]);
     (st, a, b)
 }
 

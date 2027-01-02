@@ -13,7 +13,7 @@ impl GfxState {
                 let mut id: Option<Vec<u8>> = None;
                 let mut entry = MenuEntry::default();
                 for a in args {
-                    let Some(pname) = self.menu_names.get(usize::from(a.slot)).cloned().flatten() else {
+                    let Some(pname) = self.script.menu_names.get(usize::from(a.slot)).cloned().flatten() else {
                         self.arg_slot_missing("MENU", a.slot);
                         continue;
                     };
@@ -45,7 +45,7 @@ impl GfxState {
                     return;
                 };
 
-                let slot = self.menu.entry(id).or_default();
+                let slot = self.chrome.menu.entry(id).or_default();
                 if entry.name.is_some() {
                     slot.name = entry.name;
                 }
@@ -67,18 +67,18 @@ impl GfxState {
             }
             "MENUEND" => {
                 for a in args {
-                    let Some(pname) = self.menu_names.get(usize::from(a.slot)).cloned().flatten() else {
+                    let Some(pname) = self.script.menu_names.get(usize::from(a.slot)).cloned().flatten() else {
                         continue;
                     };
                     if &*pname == "ID"
                         && let Value::Str(bytes) = &a.value
                     {
-                        self.menu.remove(bytes);
+                        self.chrome.menu.remove(bytes);
                     }
                 }
             }
             "MENUACT" => {
-                let names = self.params.names_for("MENUACT").map_or(&[][..], |s| s);
+                let names = self.script.params.names_for("MENUACT").map_or(&[][..], |s| s);
                 let mut id: Option<Vec<u8>> = None;
                 let mut context = 0i64;
                 for a in args {
@@ -95,29 +95,29 @@ impl GfxState {
                         _ => {}
                     }
                 }
-                self.menu_popup_requests.push((id, context));
+                self.chrome.menu_popup_requests.push((id, context));
             }
             "TRAY" => {
-                let names = self.params.names_for("TRAY").map_or(&[][..], |s| s);
+                let names = self.script.params.names_for("TRAY").map_or(&[][..], |s| s);
                 for a in args {
                     let Some(Some(pname)) = names.get(usize::from(a.slot)) else {
                         continue;
                     };
                     match &**pname {
-                        "E" => self.tray.enabled = int_arg(&a.value).unwrap_or(0) != 0,
+                        "E" => self.chrome.tray.enabled = int_arg(&a.value).unwrap_or(0) != 0,
                         "NAME" => {
                             if let Value::Str(b) = &a.value {
-                                self.tray.name.clone_from(b);
+                                self.chrome.tray.name.clone_from(b);
                             }
                         }
                         "ID" => {
                             if let Value::Str(b) = &a.value {
-                                self.tray.icon_id.clone_from(b);
+                                self.chrome.tray.icon_id.clone_from(b);
                             }
                         }
                         "MENUID" => {
                             if let Value::Str(b) = &a.value {
-                                self.tray.menu_id.clone_from(b);
+                                self.chrome.tray.menu_id.clone_from(b);
                             }
                         }
                         _ => {}
@@ -143,7 +143,7 @@ impl GfxState {
 
             "CGINFO" | "FONTINFO" => {}
             other => {
-                if !self.params.known(other) {
+                if !self.script.params.known(other) {
                     self.push_diag(
                         other,
                         error::unimplemented(
@@ -174,7 +174,7 @@ impl GfxState {
 
             "WINDOWINFO" => {}
             other => {
-                if !self.params.known(other) {
+                if !self.script.params.known(other) {
                     self.push_diag(
                         other,
                         error::unimplemented(
@@ -200,7 +200,7 @@ impl GfxState {
 
             "MOVIE" | "MOVIEEND" | "MOVIEINFO" => {}
             other => {
-                if !self.params.known(other) {
+                if !self.script.params.known(other) {
                     self.push_diag(
                         other,
                         error::unimplemented(
@@ -225,6 +225,7 @@ impl GfxState {
             "TRAY" => self.dispatch_menu("TRAY", args),
             "SYSTEM" => {
                 let names: Vec<Option<String>> = self
+                    .script
                     .params
                     .names_for("SYSTEM")
                     .map_or(&[][..], |s| s)
@@ -247,18 +248,18 @@ impl GfxState {
                                     vp.height = *v as u32;
                                 }
                                 self.set_viewport(vp);
-                                if let Some(w0) = self.windows.get_mut(&0) {
+                                if let Some(w0) = self.windows_state.windows.get_mut(&0) {
                                     w0.size = Some(crate::layer::SizeU32 {
                                         width: vp.width,
                                         height: vp.height,
                                     });
                                 }
-                                self.windows_rev = self.windows_rev.wrapping_add(1);
+                                self.windows_state.windows_rev = self.windows_state.windows_rev.wrapping_add(1);
                             }
                         }
                         "BACKGROUNDEXEC" => {
                             if let Value::Int(v) = &a.value {
-                                self.background_exec = *v != 0;
+                                self.windows_state.background_exec = *v != 0;
                             }
                         }
                         _ => {}
@@ -267,6 +268,7 @@ impl GfxState {
             }
             "MOUSE" => {
                 let names: Vec<Option<String>> = self
+                    .script
                     .params
                     .names_for("MOUSE")
                     .map_or(&[][..], |s| s)
@@ -282,48 +284,50 @@ impl GfxState {
                     match pname {
                         "CURSOR" => {
                             if let Value::Int(v) = &a.value {
-                                self.mouse_cursor_kind = *v;
-                                self.mouse_cursor_asset.clear();
-                                self.custom_cursor_bitmap = None;
-                                self.custom_cursor_dirty = true;
+                                self.pointer_state.mouse_cursor_kind = *v;
+                                self.pointer_state.mouse_cursor_asset.clear();
+                                self.pointer_state.custom_cursor_bitmap = None;
+                                self.pointer_state.custom_cursor_dirty = true;
                             }
                         }
                         "ID" => {
                             if let Value::Str(b) = &a.value {
-                                self.mouse_cursor_asset.clone_from(b);
+                                self.pointer_state.mouse_cursor_asset.clone_from(b);
                             }
                         }
                         "HX" => hx = int_arg(&a.value),
                         "HY" => hy = int_arg(&a.value),
                         "X" => {
                             if let Value::Int(v) = &a.value {
-                                self.mouse_warp_req.0 = Some(*v);
+                                self.pointer_state.mouse_warp_req.0 = Some(*v);
                             }
                         }
                         "Y" => {
                             if let Value::Int(v) = &a.value {
-                                self.mouse_warp_req.1 = Some(*v);
+                                self.pointer_state.mouse_warp_req.1 = Some(*v);
                             }
                         }
                         _ => {}
                     }
                 }
                 if hx.is_some() || hy.is_some() {
-                    self.mouse_cursor_hotspot = (hx.unwrap_or(0).max(0) as u32, hy.unwrap_or(0).max(0) as u32);
+                    self.pointer_state.mouse_cursor_hotspot =
+                        (hx.unwrap_or(0).max(0) as u32, hy.unwrap_or(0).max(0) as u32);
                 }
-                if self.mouse_cursor_asset.is_empty() {
-                    self.custom_cursor_bitmap = None;
-                    self.custom_cursor_dirty = true;
+                if self.pointer_state.mouse_cursor_asset.is_empty() {
+                    self.pointer_state.custom_cursor_bitmap = None;
+                    self.pointer_state.custom_cursor_dirty = true;
                 } else {
-                    let key = crate::path::normalize(&self.mouse_cursor_asset, None, false).path;
+                    let key = crate::path::normalize(&self.pointer_state.mouse_cursor_asset, None, false).path;
                     let tex = self
+                        .tree
                         .nodes
                         .get(&key)
                         .and_then(|node| match &node.layer.texture {
-                            crate::layer::TextureRef::Asset(k) => self.resident_assets.shared(k),
-                            _ => self.resident_assets.shared(key.as_bytes()),
+                            crate::layer::TextureRef::Asset(k) => self.assets.resident_assets.shared(k),
+                            _ => self.assets.resident_assets.shared(key.as_bytes()),
                         })
-                        .or_else(|| self.resident_assets.shared(key.as_bytes()));
+                        .or_else(|| self.assets.resident_assets.shared(key.as_bytes()));
                     let mut rgb = None;
                     if let Some(tex) = tex {
                         let (tw, th) = (tex.width.max(1), tex.height.max(1));
@@ -342,12 +346,12 @@ impl GfxState {
                                 }
                             }
                         }
-                        let hx = self.mouse_cursor_hotspot.0.min(w.saturating_sub(1));
-                        let hy = self.mouse_cursor_hotspot.1.min(h.saturating_sub(1));
+                        let hx = self.pointer_state.mouse_cursor_hotspot.0.min(w.saturating_sub(1));
+                        let hy = self.pointer_state.mouse_cursor_hotspot.1.min(h.saturating_sub(1));
                         rgb = Some((w, h, rgba, hx, hy));
                     }
-                    self.custom_cursor_bitmap = rgb;
-                    self.custom_cursor_dirty = true;
+                    self.pointer_state.custom_cursor_bitmap = rgb;
+                    self.pointer_state.custom_cursor_dirty = true;
                 }
             }
             _ => {}

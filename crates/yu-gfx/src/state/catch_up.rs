@@ -96,11 +96,11 @@ pub(crate) struct CatchUpReported {
 
 impl GfxState {
     pub fn catch_up_stats(&self) -> CatchUpStats {
-        self.catch_up_counters.snapshot()
+        self.catch_up.catch_up_counters.snapshot()
     }
 
     pub fn reset_catch_up_stats(&self) {
-        self.catch_up_counters.reset();
+        self.catch_up.catch_up_counters.reset();
     }
 
     pub fn layer_needs_catch_up(&self, id: &LayerId) -> bool {
@@ -112,7 +112,7 @@ impl GfxState {
         if !self.layer_needs_catch_up(id) && self.resident_version(id).is_none() {
             return None;
         }
-        self.catch_up_counters.bump_attempt();
+        self.catch_up.catch_up_counters.bump_attempt();
         let pixels = self.catch_up_pixels(id);
         self.drain_readback_failure("");
         match pixels {
@@ -125,7 +125,7 @@ impl GfxState {
     }
 
     pub(crate) fn materialize_leaf(&self, id: &LayerId) -> Option<FrozenSurface> {
-        self.catch_up_counters.bump_attempt();
+        self.catch_up.catch_up_counters.bump_attempt();
         let pixels = self.catch_up_pixels(id).ok()?;
         Some(FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
             Rc::default(),
@@ -140,8 +140,8 @@ impl GfxState {
         }
         let version = match self.resident_version(id) {
             Some(hit) => {
-                self.catch_up_counters.bump_image_hit();
-                self.surfaces.borrow_mut().touch(id);
+                self.catch_up.catch_up_counters.bump_image_hit();
+                self.surfaces.surfaces.borrow_mut().touch(id);
                 hit
             }
             None => {
@@ -150,40 +150,45 @@ impl GfxState {
             }
         };
         let pixels = version.read_pixels().map_err(|_| FallbackReason::Readback)?;
-        let text_rev = self.text_draws.get(id).map_or(0, |texts| texts.revision);
-        let auto_rev = match self.text_surface.layer.as_ref() {
-            Some(target) if target == id => self.text_surface.rev,
+        let text_rev = self.text.text_draws.get(id).map_or(0, |texts| texts.revision);
+        let auto_rev = match self.text.text_surface.layer.as_ref() {
+            Some(target) if target == id => self.text.text_surface.rev,
             _ => 0,
         };
         if text_rev == 0 && auto_rev == 0 {
             return Ok(pixels);
         }
         let stamp = version.id.as_u64();
-        let text_hit = self.catch_up_cache.borrow_mut().text(id, stamp, text_rev, auto_rev);
+        let text_hit = self
+            .catch_up
+            .catch_up_cache
+            .borrow_mut()
+            .text(id, stamp, text_rev, auto_rev);
         if let Some(hit) = text_hit {
-            self.catch_up_counters.bump_text_hit();
+            self.catch_up.catch_up_counters.bump_text_hit();
             return Ok(hit);
         }
         let painted = self.paint_layer_text((*version.content).clone(), id)?;
         let texture = Rc::new(painted.to_texture());
-        self.catch_up_cache
+        self.catch_up
+            .catch_up_cache
             .borrow_mut()
             .insert_text(id, stamp, text_rev, auto_rev, Rc::clone(&texture));
         Ok(texture)
     }
 
     fn paint_layer_text(&self, surface: FrozenSurface, id: &LayerId) -> Result<FrozenSurface, FallbackReason> {
-        let mut rasterizer = self.text_rasterizer.borrow_mut();
+        let mut rasterizer = self.text.text_rasterizer.borrow_mut();
         let Some(rasterize) = rasterizer.as_mut() else {
             return Err(FallbackReason::TextUnavailable);
         };
         let mut surface = surface;
-        if let Some(texts) = self.text_draws.get(id) {
+        if let Some(texts) = self.text.text_draws.get(id) {
             for draw in &texts.draws {
                 surface = Self::paint_draw(rasterize, surface, draw)?;
             }
         }
-        if self.text_surface.layer.as_ref() == Some(id) && !self.text_surface.glyphs.is_empty() {
+        if self.text.text_surface.layer.as_ref() == Some(id) && !self.text.text_surface.glyphs.is_empty() {
             let Some(layout) = self.text_layout_now() else {
                 return Err(FallbackReason::TextUnavailable);
             };
@@ -214,7 +219,7 @@ impl GfxState {
         if texts.is_empty() {
             return Ok(surface);
         }
-        let mut rasterizer = self.text_rasterizer.borrow_mut();
+        let mut rasterizer = self.text.text_rasterizer.borrow_mut();
         let Some(rasterize) = rasterizer.as_mut() else {
             return Err(FallbackReason::TextUnavailable);
         };
@@ -226,22 +231,22 @@ impl GfxState {
     }
 
     pub(crate) fn forget_pixels(&mut self, id: &LayerId) {
-        self.deferred_ops.retain(|op| match op {
+        self.surfaces.deferred_ops.retain(|op| match op {
             crate::state::deferred::DeferredOp::Image(image) => image.target.as_ref().is_none_or(|target| target != id),
             crate::state::deferred::DeferredOp::Copy(copy) => &copy.dest != id,
         });
-        self.catch_up_cache.borrow_mut().forget_layer(id);
-        self.surfaces.borrow_mut().reset(id);
-        let mut reported = self.catch_up_reported.borrow_mut();
+        self.catch_up.catch_up_cache.borrow_mut().forget_layer(id);
+        self.surfaces.surfaces.borrow_mut().reset(id);
+        let mut reported = self.catch_up.catch_up_reported.borrow_mut();
         if reported.reasons.remove(id).is_some() {
             reported.order.retain(|other| other != id);
         }
     }
 
     fn note_catch_up_fallback(&self, id: &LayerId, reason: FallbackReason) {
-        self.catch_up_counters.bump_fallback(reason);
+        self.catch_up.catch_up_counters.bump_fallback(reason);
         {
-            let mut reported = self.catch_up_reported.borrow_mut();
+            let mut reported = self.catch_up.catch_up_reported.borrow_mut();
             if reported
                 .reasons
                 .get(id)
@@ -260,7 +265,7 @@ impl GfxState {
             }
             reported.reasons.entry(id.clone()).or_default().push(reason);
         }
-        self.catch_up_diags.borrow_mut().push_back(
+        self.catch_up.catch_up_diags.borrow_mut().push_back(
             error::recoverable(
                 error::code::CATCH_UP_FALLBACK,
                 format!(
@@ -274,14 +279,14 @@ impl GfxState {
     }
 
     pub(crate) fn flush_catch_up_diags(&mut self) {
-        if self.catch_up_diags.borrow().is_empty() {
+        if self.catch_up.catch_up_diags.borrow().is_empty() {
             return;
         }
-        let diags: Vec<Diag> = self.catch_up_diags.borrow_mut().drain(..).collect();
-        let command = if self.cur_call_cmd.is_empty() {
+        let diags: Vec<Diag> = self.catch_up.catch_up_diags.borrow_mut().drain(..).collect();
+        let command = if self.script.cur_call_cmd.is_empty() {
             "CGINFO".to_string()
         } else {
-            self.cur_call_cmd.clone()
+            self.script.cur_call_cmd.clone()
         };
         for diag in diags {
             self.push_diag(&command, diag);

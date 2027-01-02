@@ -207,6 +207,7 @@ fn cginfo_onmouse_accumulates_group_offset_checks_window_bounds_and_packs_rrggbb
     fn layer_of(state: &mut GfxState) -> &mut Layer {
         Rc::make_mut(
             &mut state
+                .tree
                 .nodes
                 .get_mut(&path::normalize(b"G/L", None, false).path)
                 .expect("layer")

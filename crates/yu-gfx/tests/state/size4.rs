@@ -89,7 +89,7 @@ fn size4_value_selects_box_filter_or_supersampler() {
             .collect::<Vec<_>>()
     };
     let source = state.layer_surface(&a).unwrap();
-    let shown = |state: &GfxState| match &state.nodes[&b].layer.texture {
+    let shown = |state: &GfxState| match &state.tree.nodes[&b].layer.texture {
         TextureRef::Snapshot(id) => state.frozen_surface(*id).unwrap().to_texture().rgba,
         other => panic!("B shows {other:?}"),
     };
@@ -127,6 +127,7 @@ fn diagnostic_cache_and_extra_image_diagnostics_remain_sorted() {
     state.push_diag("ATEST", error::verbose("aa.test", "first"));
     let id = LayerId::new(b"TEXT");
     state
+        .text
         .text_draws
         .entry(id.clone())
         .or_default()

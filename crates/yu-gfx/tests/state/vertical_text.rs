@@ -55,8 +55,8 @@ fn build() -> GfxState {
         TextureRef::SolidBlack1x1,
         Some(SizeU32 { width: 32, height: 32 }),
     );
-    state.style.size_x = 24;
-    state.style.size_y = 24;
+    state.text.style.size_x = 24;
+    state.text.style.size_y = 24;
     state
 }
 
@@ -86,7 +86,11 @@ fn case(text: &[u8]) -> Vec<ArgValue> {
 }
 
 fn last_draw(state: &GfxState) -> (Vec<u8>, i64, i64, i64, bool) {
-    let texts = state.text_draws.get(&yu_gfx::LayerId::new(LAYER)).expect("text queued");
+    let texts = state
+        .text
+        .text_draws
+        .get(&yu_gfx::LayerId::new(LAYER))
+        .expect("text queued");
     let last = texts.draws.back().expect("draw queued");
     (
         last.bytes.clone(),
@@ -119,7 +123,7 @@ fn vertical_text_requests_the_font_vertical_forms_for_every_glyph() {
     }
     let mut turned = build();
     turned.set_vertical_text(true);
-    turned.style.rotation = 1;
+    turned.text.style.rotation = 1;
     assert_eq!(draw(&mut turned, DASH), (DASH.to_vec(), 10, 20, 1, true));
 }
 
