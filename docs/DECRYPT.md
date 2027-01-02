@@ -273,9 +273,9 @@ The two VFS archives are standard YU-RIS YPF version 292 (unencrypted payloads),
 
 `tools/decrypt/extract_ypf.py ARCHIVE [OUTPUT] [--check]` unpacks and verifies both metadata layouts. The
 runtime `yu-vfs` parser (`crates/yu-vfs/src/ypf.rs`, `ypf/profile.rs`, `ypf/parse.rs`) is narrower: only
-`Meta18` (`ENTRY_META_LEN = 18`), `u32` offset, zlib only, CRC-32 name hash with XOR `0xff` key, and always
-verifies Adler-32 payload hash (`verify_payload_hash` rejects mismatches with `YPF_CHECKSUM`). Version 292
-archives match `Meta18` and pass these checks.
+the 18-byte entry metadata (`ENTRY_META_LEN = 18`) of its fixed `YPF_PROFILE`, `u32` offset, zlib only, CRC-32
+name hash with XOR `0xff` key, and always verifies Adler-32 payload hash (`verify_payload_hash` rejects
+mismatches with `YPF_CHECKSUM`). Version 292 archives match that profile and pass these checks.
 
 ## 8. Scripts: YSTB (engine 0.474, V5 layout)
 

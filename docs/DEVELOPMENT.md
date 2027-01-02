@@ -101,15 +101,16 @@ change, `python3 tools/euphoria_rust_style_check.py --check` on staged `.rs` fil
 Root `[workspace.lints]` is mirrored into `macos/Cargo.toml`, `windows/Cargo.toml`, `linux/Cargo.toml`, and
 `switch/Cargo.toml` (`[lints] workspace = true`); those packages keep separate workspaces/lockfiles because
 CI runners cannot link all target SDKs in one build, but clippy always runs from the root so it uses
-the root `clippy.toml`. CI jobs: `host`, `aot`, `bindings-check` (ALSA bindings, [FFI bindings](#ffi-bindings)),
+the root `clippy.toml`. CI jobs: `host`, `aot`, `gpu-lavapipe` (`YU_REQUIRE_GPU=1` `yu-render` wgpu tests on
+the Lavapipe software driver), `bindings-check` (ALSA bindings, [FFI bindings](#ffi-bindings)),
 `macos-check` (`clippy-macos-cross` on Linux), `linux-check` (host clippy and headless tests on Ubuntu plus
 `clippy-linux-cross` for x86_64, aarch64, and loongarch64), `linux-cross-build` (matrix
 `x64`/`arm64`/`loongarch64` running `build-linux.sh` and uploading game-free `tar.gz` artifacts),
 `windows-check` (clippy with `target.x86_64-pc-windows-msvc.freetype.rustc-link-lib=["freetype"]` plus
 `cargo test --features bundled-freetype-test` with `CFLAGS` pointing at libz-sys zlib headers),
-`switch-cross-check` (deko3d/libnx bindings regenerated in the devkitPro image, devkitPro Horizon clippy with
-synthetic `YU_AOT_RS`, test ELF `--no-run` link, release link, `elf2nso` NSO0 check, plus host Switch
-clippy/tests on Linux).
+`supply-chain` (`cargo audit` on `Cargo.lock`), `switch-cross-check` (deko3d/libnx bindings regenerated in the
+devkitPro image, devkitPro Horizon clippy with synthetic `YU_AOT_RS`, test ELF `--no-run` link, release link,
+`elf2nso` NSO0 check, plus host Switch clippy/tests on Linux).
 
 ## Code and test layout
 
@@ -158,7 +159,7 @@ Normal and target dependencies between workspace `yu-*` crates are acyclic (dev-
 | 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`, plus `yu-nx` on Horizon; `save` commit in `src/horizon.rs`), `yu-sound` (`yu-diag`, `yu-format`, `yu-model`), `yu-translate` (`yu-diag`, `yu-font`, `yu-format`, `yu-model`, `yu-vfs`; bins `yu-translate`, `yu-yusub`, `yu-glyph-sheet`) |
 | 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-vfs`; bin `yu-aot`) |
 | 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu` (also via feature `wgpu-backend`), `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`), `yu-test-support` (`yu-diag`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `test-support`, `yu-vfs`; dev-dependency-only test fixtures and reference compositor, owns `aot-fixture` bin) |
-| 6 | `yu-host` (`yu-engine`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu` via feature `wgpu-backend`, `yu-sound`, `yu-vfs`; platform-neutral helpers) |
+| 6 | `yu-host` (`yu-engine`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu` via feature `wgpu-backend`, `yu-vfs`; platform-neutral helpers) |
 | 7 | `yu-devtools` (`yu-engine`, `yu-format`, `yu-gfx`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`; `yu-unpack` in `yu_devtools::unpack`) |
 
 The Linux package `euphoria-linux` lives in its own single-member workspace in `linux/` (like `macos/` and
@@ -172,9 +173,10 @@ non-zero exit code from a spawned picker is treated as user cancel and never ope
 
 The Switch package `euphoria-switch` is its own single-member workspace in `switch/` (own `Cargo.lock`;
 `[patch.crates-io]` points `libc` to `syhily/rust-libc` branch `switch`). It depends on `yu-engine` and
-`yu-host` with `wgpu-backend`, `yu-format`, `yu-gfx`, `yu-render` with `backend-wgpu`, `yu-save`, `yu-sound`,
-and `yu-vm`, plus `yu-shader`, `yu-vfs` and wgpu 31 with `switch/src/deko3d.rs` as its HAL. The package has no
-Cargo features. Pure logic (`display_flow`, `pointer`, `dialogs`, `app_flow`, `gamepad`,
+`yu-host` with `wgpu-backend`, `yu-format`, `yu-font`, `yu-gfx`, `yu-model`, `yu-render` with `backend-wgpu`,
+`yu-save`, `yu-sound`, `yu-vm`, `yu-vfs` and `yu-nx`, plus `yu-shader` and wgpu 31 (`wgpu`, `wgpu-hal`,
+`wgpu-types`) with `switch/src/deko3d.rs` as its HAL. The package has no Cargo features. Pure logic
+(`display_flow`, `pointer`, `dialogs`, `app_flow`, `gamepad`,
 `dk_present::{dksh,geometry,vectors}`, `scene::verify_compositor` and
 `horizon::{focus,pad,touch,swkbd,swkbd_abi}` types) compiles on hosts; libnx FFI (`horizon` `platform`
 modules, `InputDevices::new`, `dk_present::window`) is gated on `cfg(target_os = "horizon")`.

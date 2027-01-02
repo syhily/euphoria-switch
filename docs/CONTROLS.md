@@ -92,7 +92,7 @@ Other code paths:
   `4 → KEY_TAB`, `5|6 → KEY_ESC`, `7..=10 → KEY_UP/DOWN/LEFT/RIGHT`, `11 → MOUSE_U`, `12 → MOUSE_D`,
   `15 → KEY_CTRL`; otherwise empty. `multi_input` calls `engine.set_input(name, pressed)` on press and
   release (`InputState.held` plus counter timeline: `1` on press frame, `+1` per held frame, `-1` on release
-  and decreasing — `InputCounter::step` in `crates/yu-model/src/input.rs`).
+  and decreasing — `Counter::step` in `crates/yu-model/src/input.rs`).
 - `pulse_button_name(code)` (single-frame `engine.pulse_input`): `21` (`CODE_AUTO`) → `KEY_A`, `22`
   (`CODE_BACKLOG`) → `KEY_BS`, `25` (`CODE_ENTER`) → `KEY_ENTER`. Suppressed while `active_screen` is open
   (and never emitted on release). `CODE_PREV_SELECT` (`23`) also pulses `KEY_P` on press when no screen is open.

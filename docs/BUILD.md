@@ -246,8 +246,8 @@ The budget sum on Horizon (the caps `gpu_memory_cap()` adds up) is the `GpuBudge
 on Switch), sink input uploads 32 MiB, text layers 32 MiB, glyph atlas 32 MiB, idle texture pools 8 MiB each
 (renderer and sink), plus four `MAX_SURFACE_BYTES` allowances (32 MiB each) and two 16 MiB vertex buffers. To
 reduce nvmap handle and GPU mapping counts, the HAL packs images up to 128 KiB with at most 4 KiB alignment
-into 256 KiB blocks and images up to
-2 MiB (the dialogue text layers) into 2 MiB blocks; `memblock probe` prints the sharing ratio each batch
+into 256 KiB blocks and images up to 1 MiB (the dialogue text layers) into 2 MiB blocks, giving larger images
+or coarser alignment a dedicated block; `memblock probe` prints the sharing ratio each batch
 achieves on the console. The last retired image frees its block. `gpu_total` counts renderer resources,
 excluding HAL padding and driver allocations. On the Metal
 reference 24 live 720p versions hold about 176 MiB (one 3.5 MiB present target and one 3.5 MiB sink texture

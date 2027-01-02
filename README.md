@@ -41,7 +41,7 @@ and Horizon system saves.</p>
    SWITCH_KEYSET="$PWD/prod.keys" EUPHORIA_BUNDLE_GAME=1 ./tools/build/build-switch.sh
    ```
 
-3. Grab `dist/switch/Euphoria.HD-2.1.0-Switch.nsp` (version comes from `[workspace.package] version` in `Cargo.toml`)
+3. Grab `dist/switch/Euphoria.HD-2.2.0-Switch.nsp` (version comes from `[workspace.package] version` in `Cargo.toml`)
    and install it on your Switch with a homebrew installer, then launch it from the HOME Menu.
 
 `EUPHORIA_BUNDLE_GAME=1` embeds the game data in the NSP (`Euphoria.HD-<version>-Switch.nsp`). Set it to `0` for a
@@ -55,7 +55,7 @@ for published builds and [docs/BUILD.md](docs/BUILD.md) for the full build and p
 
 | Input | Action |
 | --- | --- |
-| Left stick | Move the on-screen pointer (hold to accelerate). |
+| Left stick | Move the on-screen pointer (speed follows deflection, no hold ramp). |
 | Right stick up/down | Scroll. |
 | A / Touch | Confirm / left-click at the pointer position. |
 | B | Cancel, close dialogs, or go back. |
@@ -79,9 +79,11 @@ engine change is driven by the needs of this Switch port.
 | Document | Contents |
 | --- | --- |
 | [docs/CONTROLS.md](docs/CONTROLS.md) | Controller, touch, and pointer manual. |
-| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Optional SD-card tuning files, paths, and the error log. |
+| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Runtime paths, system saves, fonts, and the error log. |
 | [docs/BUILD.md](docs/BUILD.md) | Build and packaging: Docker flow, release output. |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Host development checks, tests, formatting, and the performance suite. |
+| [docs/GPU.md](docs/GPU.md) | GPU design record: the command-time surface model, the shader pipeline plan, and the deko3d HAL. |
+| [docs/DECRYPT.md](docs/DECRYPT.md) | Encryption layers of the Chinese localization patch and the offline decryptors. |
 | [docs/translate](docs/translate/) | Localization editing rules, glossary, and review guidance. |
 | [docs/PATCHES-libc.md](docs/PATCHES-libc.md) | The minimal libc patch for aarch64 Horizon. |
 

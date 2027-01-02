@@ -47,9 +47,9 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   be passed to VMs, sound loaders, and `TextureStore`s without rebuilding the mount list.
 - `YpfSource` returns `Err(Diag)` (`vfs.ypf.*`, e.g. `YPF_CHECKSUM`, `YPF_BAD_ENTRY`) and never panics on
   malformed headers, unsupported versions/dialects, bad compression codes, hash mismatches, or truncation.
-  Runtime `YPF_PROFILE` (`crates/yu-vfs/src/ypf/profile.rs`) is fixed to version-474 `Meta18`
-  (`ENTRY_META_LEN = 18`): CRC-32 name hash (XOR `0xff` key), unconditional Adler-32 payload hash check
-  (`verify_payload_hash`), `u32` data offset, zlib only.
+  Runtime `YPF_PROFILE` (`crates/yu-vfs/src/ypf/profile.rs`) is the one fixed `YpfProfile`
+  (`ENTRY_META_LEN = 18`, 18-byte entry metadata with a `u32` data offset): CRC-32 name hash (XOR `0xff`
+  `name_key`), Adler-32 data hash, zlib only, unconditional payload hash check (`verify_payload_hash`).
 
 ### `yu-format`
 
@@ -631,9 +631,10 @@ version 1):
   `scene::memblock_probe` (the `memblock probe` self-check step, deko3d contexts only) creates 456×256
   textures in batches of 32 up to 256 (or the count in `sdmc:/switch/euphoria/gpu-probe`), reports how
   many image blocks each batch needed (the sharing ratio on the console), and requires every block back after
-  the drop. The HAL shares images up to 128 KiB in 256 KiB blocks and images up to 2 MiB (the dialogue text
-  layers) in 2 MiB blocks — four 456 KiB layers per block on the mock — so the text layer block count no
-  longer scales with the number of live text versions. `scene::ScenePresenter`
+  the drop. The HAL shares images up to 128 KiB (alignment at most 4 KiB) in 256 KiB blocks and images up to
+  1 MiB (the dialogue text layers) in 2 MiB blocks — four 456 KiB layers per block on the mock — while larger
+  images or coarser alignment get a dedicated block, so the text layer block count no longer scales with the
+  number of live text versions. `scene::ScenePresenter`
   presents `WgpuRenderer::screen_target()` through `WindowPresenter::present_with_overlay` (premultiplied RGBA overlay)
   or, from the main loop, `present_in(.., viewport, ..)` → `WindowPresenter::present_with_overlay_in(ctx, screen,
   true, overlay, ViewportRect)`, which draws the screen quad into the pinch-zoomed rect instead of
