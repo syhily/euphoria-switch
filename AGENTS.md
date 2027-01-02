@@ -44,14 +44,6 @@ Required checks before finishing (must exit 0; preserve `cargo test`'s exit code
 - Horizon-only code (`#[cfg(target_os = "horizon")]` in `switch/src/horizon/`, `switch/src/dk_present/window.rs`,
   `crates/yu-save/src/horizon.rs`) is not compiled by host checks. Cross-check
   in devkitPro when available, or state plainly in the report that it was only reviewed statically.
-- Decoded pixels: `Rc<Texture>` and `Weak<Texture>` appear only in `crates/yu-gfx/src/surface/pixels.rs`;
-  every other module holds decoded pixels through `yu_gfx::Pixels` (`share()` copies, `get()` reads,
-  `weak()`/`WeakPixels::upgrade()` for weak handles, `#[track_caller]` on helpers that share for a caller) so
-  `pixel_registry()` can attribute every holder; `tools/euphoria_rust_style_check.py` rejects the raw handle.
-- GPU textures: `Rc<TexRef>`, `Weak<TexRef>` and their `GpuTexture` aliases appear only in
-  `crates/yu-render/src/wgpu/surfaces/pixels.rs`; every other module holds a texture through `GpuPixels`
-  (`share()` copies, `Deref` reads, `weak()`/`take_exclusive()`), so `gpu_pixel_registry()` attributes every
-  holder and `texture_census()` splits live textures into the registry, bare owners and idle pools.
 - FFI declarations are rust-bindgen output committed as `bindings.rs` (`switch/src/deko3d/ffi/`,
   `crates/yu-nx/`, `macos/src/`, `linux/src/`). Never edit or hand-write them: change the allowlists in
   `tools/bindings/src/` and regenerate (`deko3d`/`libnx` run inside the devkitPro image from `tools/build`,
@@ -95,6 +87,11 @@ policy"). Every package uses `edition = "2024"`, `style_edition = "2024"`, and e
   explicit `unsafe {}` inside `unsafe fn` (`unsafe_op_in_unsafe_fn = "deny"`); never name an identifier
   `gen`; access `static mut` via `core::ptr::addr_of!`/`addr_of_mut!`; prefer let-chains over nested `if let`
   without `else`; write `if !cond { body }` instead of an empty `if` branch.
+- **Pixel and texture handles**: decoded pixels (`yu_gfx::Pixels`) and GPU textures (`GpuPixels`) are copied only
+  through `share()`; the call site is the ledger. The raw `Rc`/`Weak` handles are named only in
+  `crates/yu-gfx/src/surface/pixels.rs` and `crates/yu-render/src/wgpu/surfaces/pixels.rs`, neither type has
+  `Clone`, and `tools/euphoria_rust_style_check.py` rejects both; in debug builds the registries assert that
+  every strong handle is registered.
 - **Declarations**: separate struct fields, enum variants, and adjacent `const` items by a single newline
   (blank lines only between genuinely distinct groups; convention, not script-enforced).
 

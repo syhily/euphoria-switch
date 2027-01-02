@@ -808,6 +808,11 @@ RAW_PIXEL_RC = re.compile(
 PIXELS_HOME = "crates/yu-gfx/src/surface/pixels.rs"
 RAW_GPU_HANDLE = re.compile(r"\b(?:Rc|Weak)<(?:TexRef|GpuTexture)>(?![\w])")
 GPU_PIXELS_HOME = "crates/yu-render/src/wgpu/surfaces/pixels.rs"
+HANDLE_HOMES = (PIXELS_HOME, GPU_PIXELS_HOME)
+CLONE_ON_HANDLE = re.compile(
+    r"#\[derive\([^\]]*\bClone\b[^\]]*\)\]\s*\n(?:pub\(crate\) )?pub struct (?:Pixels|GpuPixels)\b"
+    r"|\bimpl(?:<[^>]*>)? Clone for (?:Pixels|GpuPixels)\b"
+)
 
 
 def raw_handle_rule(src: str, rel: str, home: str, pattern: re.Pattern, handle: str) -> list[str]:
@@ -832,6 +837,16 @@ def check_raw_pixel_rc(src: str, rel: str) -> list[str]:
 
 def check_raw_gpu_handle(src: str, rel: str) -> list[str]:
     return raw_handle_rule(src, rel, GPU_PIXELS_HOME, RAW_GPU_HANDLE, "GpuPixels")
+
+
+def check_handle_clone(src: str, rel: str) -> list[str]:
+    if rel not in HANDLE_HOMES:
+        return []
+    return [
+        f"{src.count(chr(10), 0, m.start()) + 1}: `{m.group(0).splitlines()[0]}` gives a pixel handle a `Clone`; "
+        "`share()` is the only copy because the call site is the ledger"
+        for m in CLONE_ON_HANDLE.finditer(src)
+    ]
 
 
 def in_style_scope(rel: str) -> bool:
@@ -917,6 +932,7 @@ def main() -> int:
                 + check_reexport_imports(parsed, rel, reexports)
                 + check_raw_pixel_rc(src, rel)
                 + check_raw_gpu_handle(src, rel)
+                + check_handle_clone(src, rel)
             )
             if in_style_scope(rel):
                 _, changed = reorder_top_level(src)
