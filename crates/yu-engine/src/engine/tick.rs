@@ -11,7 +11,6 @@ use crate::engine::Engine;
 use crate::engine::FrameReport;
 use crate::engine::RenderSink;
 use crate::engine::RenderedFrame;
-use crate::engine::SOUND_DIAG_CAP;
 use crate::engine::expire_input_pulses;
 use crate::engine::write_input_timeline;
 
@@ -41,11 +40,11 @@ impl Engine {
 
         let pump = self.pump_vm(now_ms, tick_started)?;
         self.prefetch_active_scripts(false);
-        self.main_finished |= pump.main_finished;
+        self.lifecycle.main_finished |= pump.main_finished;
         if let Some(exit) = &pump.program_exit {
-            self.main_finished = true;
-            self.restart_requested = exit.restart;
-            self.exited = true;
+            self.lifecycle.main_finished = true;
+            self.lifecycle.restart_requested = exit.restart;
+            self.lifecycle.exited = true;
         }
 
         self.frame = self.frame.saturating_add(1);
@@ -61,7 +60,7 @@ impl Engine {
     ) -> CliResult<RenderedFrame> {
         let tick_started = Instant::now();
         let pump = self.tick_logic_step(now_ms)?;
-        self.drain_sound_diags();
+        self.audio.drain_sound_diags();
 
         let skip_frame = self.vm.as_mut().expect("vm checked above").clock.take_skip();
         let text_frame = self.collect_text_frame();
@@ -95,13 +94,13 @@ impl Engine {
             catch_up: self.catch_up_frame_delta(),
         };
         self.accumulate_frame_diags(&frame);
-        self.viewport = frame.viewport;
+        self.render.viewport = frame.viewport;
         if rendered_now {
-            self.last_frame = Some(frame);
+            self.render.last_frame = Some(frame);
         }
-        self.last_surface = Some(Arc::clone(&surface));
-        self.last_report = out.clone();
-        self.last_render = Some(Arc::clone(&report));
+        self.render.last_surface = Some(Arc::clone(&surface));
+        self.report.last_report = out.clone();
+        self.render.last_render = Some(Arc::clone(&report));
         Ok(RenderedFrame { surface, report: out })
     }
 
@@ -110,36 +109,39 @@ impl Engine {
             Some(state) => state.borrow().catch_up.catch_up_stats(),
             None => Default::default(),
         };
-        let delta = current.since(&self.last_catch_up);
-        self.last_catch_up = current;
+        let delta = current.since(&self.report.last_catch_up);
+        self.report.last_catch_up = current;
         delta
     }
 
     fn prefetch_active_scripts(&mut self, periodic: bool) {
-        if !self.renderer.prefetch_enabled() || !periodic {
+        if !self.render.renderer.prefetch_enabled() || !periodic {
             return;
         }
         let mut declarations = None;
         if let Some(vm) = self.vm.as_mut() {
-            vm.active_script_ids(&mut self.prefetch_scripts_scratch);
-            if self.prefetch_scripts_scratch != self.prefetch_scripts
-                || self.last_prefetch_scan_frame == 0
-                || self.frame.saturating_sub(self.last_prefetch_scan_frame) >= 4
+            vm.active_script_ids(&mut self.prefetch.prefetch_scripts_scratch);
+            if self.prefetch.prefetch_scripts_scratch != self.prefetch.prefetch_scripts
+                || self.prefetch.last_prefetch_scan_frame == 0
+                || self.frame.saturating_sub(self.prefetch.last_prefetch_scan_frame) >= 4
             {
-                std::mem::swap(&mut self.prefetch_scripts, &mut self.prefetch_scripts_scratch);
-                self.last_prefetch_scan_frame = self.frame;
+                std::mem::swap(
+                    &mut self.prefetch.prefetch_scripts,
+                    &mut self.prefetch.prefetch_scripts_scratch,
+                );
+                self.prefetch.last_prefetch_scan_frame = self.frame;
                 declarations = Some(vm.prefetch_scan(self.opts.tuning.prefetch_window));
             }
         }
         if let Some(scan) = declarations {
             if !scan.keys.is_empty() {
-                self.renderer.prefetch_assets(&scan.keys);
-                self.renderer.extend_warm_uploads(&scan.keys);
+                self.render.renderer.prefetch_assets(&scan.keys);
+                self.render.renderer.extend_warm_uploads(&scan.keys);
             }
             if !scan.texts.is_empty()
                 && let Some(style) = self.state.as_ref().map(|state| state.borrow().text.style.clone())
             {
-                self.renderer.prefetch_text(&scan.texts, &style);
+                self.render.renderer.prefetch_text(&scan.texts, &style);
             }
         }
     }
@@ -164,7 +166,7 @@ impl Engine {
             .vm
             .as_mut()
             .ok_or_else(|| Failure::runtime("engine not started"))?
-            .tick_at(now_ms, &self.timeline);
+            .tick_at(now_ms, &self.input.timeline);
         let t_vm = tick_started.elapsed();
         let pump_ms = t_vm.as_secs_f64() * 1000.0;
         Ok(PumpOutcome {
@@ -175,31 +177,18 @@ impl Engine {
         })
     }
 
-    fn drain_sound_diags(&mut self) {
-        if let Some(sound) = &self.sound
-            && let Some(mut guard) = yu_sound::SoundState::try_lock(sound)
-        {
-            let mut fresh = guard.take_diags();
-            self.sound_diags.append(&mut fresh);
-            if self.sound_diags.len() > SOUND_DIAG_CAP {
-                let drop = self.sound_diags.len() / 2;
-                self.sound_diags.drain(..drop);
-            }
-        }
-    }
-
     fn collect_text_frame(&mut self) -> Option<yu_model::text::TextFrame> {
         let vm = self.vm.as_mut()?;
         if vm.script_text.text_output_mode() != 1 {
             return None;
         }
-        let same = vm.script_text.text_layer_id() == self.text_layer_seq.as_slice()
-            && vm.script_text.text_page_clear_seq() == self.text_page_seq;
-        let since = if same { self.text_applied } else { 0 };
+        let same = vm.script_text.text_layer_id() == self.text.text_layer_seq.as_slice()
+            && vm.script_text.text_page_clear_seq() == self.text.text_page_seq;
+        let since = if same { self.text.text_applied } else { 0 };
         let frame = vm.script_text.text_frame(since);
-        self.text_applied = frame.total_steps;
-        self.text_page_seq = frame.page_clear_seq;
-        self.text_layer_seq.clone_from(&frame.layer_id);
+        self.text.text_applied = frame.total_steps;
+        self.text.text_page_seq = frame.page_clear_seq;
+        self.text.text_layer_seq.clone_from(&frame.layer_id);
         Some(frame)
     }
 
@@ -210,31 +199,31 @@ impl Engine {
         let warp = vm.inputs.take_cursor_warp();
         let (cursor_x, cursor_y) = vm.inputs.input().cursor();
         if let Some((x, y)) = warp {
-            self.cursor = (x.unwrap_or(cursor_x), y.unwrap_or(cursor_y));
+            self.input.cursor = (x.unwrap_or(cursor_x), y.unwrap_or(cursor_y));
             self.sync_input();
         }
-        self.released_for_next.clear();
-        self.repressed_for_next.clear();
+        self.input.released_for_next.clear();
+        self.input.repressed_for_next.clear();
         expire_input_pulses(
-            &mut self.pulses,
-            &mut self.timeline,
+            &mut self.input.pulses,
+            &mut self.input.timeline,
             self.frame,
-            &self.held,
-            self.cursor,
+            &self.input.held,
+            self.input.cursor,
         );
-        if !self.deferred_release.is_empty() {
-            let releases = std::mem::take(&mut self.deferred_release);
+        if !self.input.deferred_release.is_empty() {
+            let releases = std::mem::take(&mut self.input.deferred_release);
             for name in releases {
-                self.held.remove(&name);
-                self.pressed_for.remove(&name);
+                self.input.held.remove(&name);
+                self.input.pressed_for.remove(&name);
             }
         }
         write_input_timeline(
-            &mut self.timeline,
+            &mut self.input.timeline,
             self.frame.saturating_add(1),
-            &self.held,
+            &self.input.held,
             &std::collections::BTreeSet::new(),
-            self.cursor,
+            self.input.cursor,
         );
     }
 
@@ -246,10 +235,10 @@ impl Engine {
         if preloads.is_empty() {
             return;
         }
-        if self.renderer.prefetch_enabled() {
-            self.renderer.prefetch_assets(&preloads);
+        if self.render.renderer.prefetch_enabled() {
+            self.render.renderer.prefetch_assets(&preloads);
         } else {
-            self.renderer.preload_assets(&preloads);
+            self.render.renderer.preload_assets(&preloads);
         }
     }
 }

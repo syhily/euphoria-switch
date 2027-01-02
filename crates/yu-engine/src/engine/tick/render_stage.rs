@@ -40,7 +40,7 @@ impl Engine {
                 }
             }
             let (pending, _, style, _) = gfx.text_state();
-            self.renderer.prefetch_text_page(pending, style);
+            self.render.renderer.prefetch_text_page(pending, style);
         }
         let build_started = Instant::now();
         let state = self
@@ -49,14 +49,15 @@ impl Engine {
             .ok_or_else(|| Failure::runtime("engine not started"))?;
         state.borrow_mut().retry_pending_ops();
         let frame = state.borrow().frame();
-        self.last_frame_build_ms = build_started.elapsed().as_secs_f64() * 1000.0;
+        self.render.last_frame_build_ms = build_started.elapsed().as_secs_f64() * 1000.0;
         let tick_ms = tick_started.elapsed().as_secs_f64() * 1000.0;
         let drawable = frame_has_drawable_output(&frame);
         let unchanged = self
+            .render
             .last_frame
             .as_ref()
             .is_some_and(|previous| frame.same_output(previous));
-        let will_render = if self.last_render_out.is_none() {
+        let will_render = if self.render.last_render_out.is_none() {
             true
         } else {
             !skip_frame && !suppress_render && self.opts.render && !unchanged
@@ -69,7 +70,7 @@ impl Engine {
                 let mut seen: std::collections::BTreeSet<&[u8]> = std::collections::BTreeSet::new();
                 for layer in &frame.layers {
                     if let TextureRef::Asset(key) = &layer.texture
-                        && !self.renderer.asset_cached(key)
+                        && !self.render.renderer.asset_cached(key)
                         && seen.insert(&key[..])
                     {
                         missing_assets.push(key.to_vec());
@@ -77,26 +78,29 @@ impl Engine {
                 }
                 for draw in frame.text_draws.iter() {
                     let Some(image) = &draw.image else { continue };
-                    if !self.renderer.asset_cached(&image.asset) && seen.insert(image.asset.as_slice()) {
+                    if !self.render.renderer.asset_cached(&image.asset) && seen.insert(image.asset.as_slice()) {
                         missing_assets.push(image.asset.clone());
                     }
                 }
             }
             if !missing_assets.is_empty() {
-                self.renderer.preload_assets(&missing_assets);
+                self.render.renderer.preload_assets(&missing_assets);
             }
         }
         let render_started = Instant::now();
         let (surface, report, rendered_now) = if will_render {
-            match self.renderer.render(&frame) {
+            match self.render.renderer.render(&frame) {
                 Ok(out) => {
                     let report = Arc::new(out.report);
-                    self.last_render_out = Some((Arc::clone(&out.surface), Arc::clone(&report)));
+                    self.render.last_render_out = Some((Arc::clone(&out.surface), Arc::clone(&report)));
                     (out.surface, report, true)
                 }
-                Err(diag) if diag.severity == yu_diag::Severity::Recoverable && self.last_render_out.is_some() => {
+                Err(diag)
+                    if diag.severity == yu_diag::Severity::Recoverable && self.render.last_render_out.is_some() =>
+                {
                     log::warn!(target: "yu-render", "recoverable render error; keeping previous frame: {diag}");
-                    self.last_render_out
+                    self.render
+                        .last_render_out
                         .as_ref()
                         .map(|(surface, report)| (Arc::clone(surface), Arc::clone(report), false))
                         .ok_or_else(|| Failure::runtime("cached render output missing"))?
@@ -104,8 +108,9 @@ impl Engine {
                 Err(diag) => return Err(Failure::runtime(format!("render failed: {diag}"))),
             }
         } else {
-            self.renderer.settle_surface_sink();
-            self.last_render_out
+            self.render.renderer.settle_surface_sink();
+            self.render
+                .last_render_out
                 .as_ref()
                 .map(|(surface, report)| (Arc::clone(surface), Arc::clone(report), false))
                 .ok_or_else(|| Failure::runtime("no cached render output"))?

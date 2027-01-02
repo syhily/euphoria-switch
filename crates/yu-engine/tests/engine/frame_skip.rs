@@ -20,8 +20,8 @@ fn skip_reuses_output_and_preserves_the_dirty_frame() {
     })
     .unwrap();
     engine.tick().unwrap();
-    let before_frame = engine.last_frame.as_ref().unwrap().frame;
-    let before_surface = engine.last_surface.clone().unwrap();
+    let before_frame = engine.render.last_frame.as_ref().unwrap().frame;
+    let before_surface = engine.render.last_surface.clone().unwrap();
 
     engine.vm.as_mut().unwrap().clock.set_fps(60, true);
     let args = [
@@ -46,10 +46,10 @@ fn skip_reuses_output_and_preserves_the_dirty_frame() {
     let skipped = engine.tick().unwrap();
     assert!(!skipped.report.rendered);
     assert_eq!(skipped.surface.rgba, before_surface.rgba);
-    assert_eq!(engine.last_frame.as_ref().unwrap().frame, before_frame);
+    assert_eq!(engine.render.last_frame.as_ref().unwrap().frame, before_frame);
     assert!(!engine.vm.as_ref().unwrap().clock.skip());
     let skipped_contract = engine.state.as_ref().unwrap().borrow().frame();
-    assert!(!skipped_contract.same_output(engine.last_frame.as_ref().unwrap()));
+    assert!(!skipped_contract.same_output(engine.render.last_frame.as_ref().unwrap()));
 
     let next = engine.tick().unwrap();
     assert!(next.report.rendered, "the skipped frame stays dirty");

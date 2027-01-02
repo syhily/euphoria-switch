@@ -69,7 +69,7 @@ impl Engine {
             vm.clock.set_live_clock(Some(HostClock::new(now, now_ms)));
         }
         let result = self.tick_inner(now_ms, delta_ms, sink);
-        self.timeline.prune_before(self.frame);
+        self.input.timeline.prune_before(self.frame);
         result
     }
 

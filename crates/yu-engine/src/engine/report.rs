@@ -8,7 +8,7 @@ use crate::engine::options::FrameDiagTotal;
 
 impl Engine {
     pub fn take_frame_diag_totals(&mut self) -> Vec<(yu_gfx::FrameDiag, u64)> {
-        let totals = std::mem::take(&mut self.frame_diag_totals);
+        let totals = std::mem::take(&mut self.report.frame_diag_totals);
         totals
             .into_iter()
             .map(|((code, command, detail), acc)| {
@@ -31,6 +31,7 @@ impl Engine {
     pub(crate) fn accumulate_frame_diags(&mut self, frame: &CompositorFrame) {
         for d in &frame.diagnostics {
             let acc = self
+                .report
                 .frame_diag_totals
                 .entry((d.code.clone(), d.command.clone(), d.detail.clone()))
                 .or_insert(FrameDiagTotal {
@@ -56,14 +57,14 @@ impl Engine {
 
 impl Engine {
     pub fn last_frame(&self) -> Option<&CompositorFrame> {
-        self.last_frame.as_ref()
+        self.render.last_frame.as_ref()
     }
 
     pub fn render_report(&self) -> Option<&RenderReport> {
-        self.last_render.as_deref()
+        self.render.last_render.as_deref()
     }
 
     pub fn frame_build_ms(&self) -> f64 {
-        self.last_frame_build_ms
+        self.render.last_frame_build_ms
     }
 }

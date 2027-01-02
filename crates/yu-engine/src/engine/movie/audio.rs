@@ -4,15 +4,15 @@ use crate::engine::options::Probe;
 
 impl Engine {
     pub(crate) fn sync_movie_audio(&mut self) {
-        let mut buf = std::mem::take(&mut self.movie_audio_buf);
+        let mut buf = std::mem::take(&mut self.movie_audio.movie_audio_buf);
         buf.clear();
 
-        let audio_free = self.sound.as_ref().map_or(usize::MAX, |sound| {
+        let audio_free = self.audio.sound.as_ref().map_or(usize::MAX, |sound| {
             yu_sound::SoundState::lock(sound).movie_audio_free_frames()
         });
         let probe = {
             let Some(vm) = self.vm.as_mut() else {
-                self.movie_audio_buf = buf;
+                self.movie_audio.movie_audio_buf = buf;
                 return;
             };
             if !vm.media.movie_mode() {
@@ -48,30 +48,30 @@ impl Engine {
         match probe {
             None => {
                 self.finish_movie_audio("movie ended");
-                self.movie_clock = None;
+                self.movie_audio.movie_clock = None;
             }
             Some(probe) => {
-                let changed = match (self.movie_audio_file.as_deref(), probe.file.as_deref()) {
+                let changed = match (self.movie_audio.movie_audio_file.as_deref(), probe.file.as_deref()) {
                     (Some(old), Some(new)) => old != new,
                     (None, None) => false,
                     _ => true,
                 };
                 if changed {
-                    if self.movie_audio_file.is_some() {
+                    if self.movie_audio.movie_audio_file.is_some() {
                         self.finish_movie_audio("movie change");
                     }
-                    self.movie_audio_file.clone_from(&probe.file);
-                    self.movie_audio_samples = 0;
-                    self.movie_audio_track = false;
-                    self.movie_audio_born = false;
-                    self.movie_audio_rate_pending = false;
-                    self.movie_audio_silent_ticks = 0;
-                    self.movie_audio_silent_warned = false;
-                    self.movie_clock = None;
-                    if let Some(sound) = &self.sound {
+                    self.movie_audio.movie_audio_file.clone_from(&probe.file);
+                    self.movie_audio.movie_audio_samples = 0;
+                    self.movie_audio.movie_audio_track = false;
+                    self.movie_audio.movie_audio_born = false;
+                    self.movie_audio.movie_audio_rate_pending = false;
+                    self.movie_audio.movie_audio_silent_ticks = 0;
+                    self.movie_audio.movie_audio_silent_warned = false;
+                    self.movie_audio.movie_clock = None;
+                    if let Some(sound) = &self.audio.sound {
                         let mut state = yu_sound::SoundState::lock(sound);
                         state.movie_audio_clear();
-                        self.movie_audio_stats_base = state.movie_audio_stats();
+                        self.movie_audio.movie_audio_stats_base = state.movie_audio_stats();
                     }
 
                     log::warn!(
@@ -85,21 +85,21 @@ impl Engine {
                 }
 
                 if probe.info.is_some() && probe.samples > 0 {
-                    self.movie_audio_samples += probe.samples as u64;
+                    self.movie_audio.movie_audio_samples += probe.samples as u64;
                 }
-                if let Some(sound) = &self.sound {
+                if let Some(sound) = &self.audio.sound {
                     let mut state = yu_sound::SoundState::lock(sound);
 
                     if let Some(info) = probe.info {
-                        self.movie_audio_track = true;
+                        self.movie_audio.movie_audio_track = true;
                         state.movie_audio_set_playing(probe.playing);
                         state.movie_audio_set_volume(probe.volume);
                         if probe.samples > 0 {
                             state.movie_audio_push_with_pts(info, &buf, probe.written);
-                            if !self.movie_audio_born {
+                            if !self.movie_audio.movie_audio_born {
                                 let (src, out) = state.movie_audio_rates();
                                 if out > 0 {
-                                    self.movie_audio_born = true;
+                                    self.movie_audio.movie_audio_born = true;
                                     let resample = if src == out { "passthrough" } else { "resampled" };
                                     log::warn!(
                                         target: "yu-kernel",
@@ -109,8 +109,8 @@ impl Engine {
                                         out,
                                         probe.samples,
                                     );
-                                } else if !self.movie_audio_rate_pending {
-                                    self.movie_audio_rate_pending = true;
+                                } else if !self.movie_audio.movie_audio_rate_pending {
+                                    self.movie_audio.movie_audio_rate_pending = true;
                                     log::warn!(
                                         target: "yu-kernel",
                                         "[movie] audio ready {}Hz {}ch (device rate pending the first mix callback)",
@@ -125,10 +125,11 @@ impl Engine {
                     }
                 }
 
-                if probe.playing && self.movie_audio_samples == 0 {
-                    self.movie_audio_silent_ticks = self.movie_audio_silent_ticks.saturating_add(1);
-                    if self.movie_audio_silent_ticks >= 120 && !self.movie_audio_silent_warned {
-                        self.movie_audio_silent_warned = true;
+                if probe.playing && self.movie_audio.movie_audio_samples == 0 {
+                    self.movie_audio.movie_audio_silent_ticks =
+                        self.movie_audio.movie_audio_silent_ticks.saturating_add(1);
+                    if self.movie_audio.movie_audio_silent_ticks >= 120 && !self.movie_audio.movie_audio_silent_warned {
+                        self.movie_audio.movie_audio_silent_warned = true;
                         log::warn!(
                             target: "yu-kernel",
                             "[movie] the movie is playing but delivered no audio samples (backend={}, track={}, {} ticks passed):\
@@ -140,29 +141,30 @@ impl Engine {
                             } else {
                                 "unavailable"
                             },
-                            self.movie_audio_silent_ticks,
+                            self.movie_audio.movie_audio_silent_ticks,
                         );
                     }
                 }
             }
         }
-        self.movie_audio_buf = buf;
+        self.movie_audio.movie_audio_buf = buf;
     }
 
     pub(crate) fn finish_movie_audio(&mut self, reason: &str) {
-        if self.movie_audio_file.take().is_none() {
+        if self.movie_audio.movie_audio_file.take().is_none() {
             return;
         }
 
         let (src_rate, out_rate) = self
+            .audio
             .sound
             .as_ref()
             .map_or((0, 0), |sound| yu_sound::SoundState::lock(sound).movie_audio_rates());
-        let ended = if let Some(sound) = &self.sound {
+        let ended = if let Some(sound) = &self.audio.sound {
             let mut guard = yu_sound::SoundState::lock(sound);
             let state = &mut *guard;
             let stats = state.movie_audio_stats();
-            let base = self.movie_audio_stats_base;
+            let base = self.movie_audio.movie_audio_stats_base;
             state.movie_audio_clear();
             Some(MovieAudioDelta {
                 pushed: stats.pushed_frames.saturating_sub(base.pushed_frames),
@@ -174,7 +176,7 @@ impl Engine {
             None
         };
 
-        let frames = self.movie_audio_samples / 2;
+        let frames = self.movie_audio.movie_audio_samples / 2;
 
         match (ended, frames > 0) {
             (Some(delta), true) => log::warn!(
@@ -205,11 +207,11 @@ impl Engine {
                 out_rate,
             ),
         }
-        self.movie_audio_samples = 0;
-        self.movie_audio_track = false;
-        self.movie_audio_born = false;
-        self.movie_audio_rate_pending = false;
-        self.movie_audio_silent_ticks = 0;
-        self.movie_audio_silent_warned = false;
+        self.movie_audio.movie_audio_samples = 0;
+        self.movie_audio.movie_audio_track = false;
+        self.movie_audio.movie_audio_born = false;
+        self.movie_audio.movie_audio_rate_pending = false;
+        self.movie_audio.movie_audio_silent_ticks = 0;
+        self.movie_audio.movie_audio_silent_warned = false;
     }
 }

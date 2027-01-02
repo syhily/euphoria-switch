@@ -127,7 +127,7 @@ impl Rig {
     }
 
     fn nonblack_ratio(&self) -> f64 {
-        let surface = self.engine.last_surface.as_deref().expect("rendered surface");
+        let surface = self.engine.render.last_surface.as_deref().expect("rendered surface");
         let total = (surface.width * surface.height) as usize;
         let nonblack = surface
             .rgba
@@ -167,7 +167,7 @@ impl Rig {
         let expected =
             yu_render::core::texture::decode_asset(expected_png, yu_render::core::RenderTuning::default()).unwrap();
         assert_eq!((expected.width, expected.height), (1024, 768));
-        let surface = self.engine.last_surface.as_deref().unwrap();
+        let surface = self.engine.render.last_surface.as_deref().unwrap();
         assert_eq!((surface.width, surface.height), (1024, 768));
         let mut matching = 0usize;
         let mut checked = 0usize;

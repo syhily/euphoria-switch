@@ -8,8 +8,8 @@ use crate::engine::Engine;
 
 impl Engine {
     pub fn prewarm_sound(&mut self, files: Vec<Vec<u8>>) -> Result<(), String> {
-        self.finish_sound_prewarm();
-        let Some(sound) = self.sound.as_ref().map(Arc::clone) else {
+        self.audio.finish_sound_prewarm();
+        let Some(sound) = self.audio.sound.as_ref().map(Arc::clone) else {
             return Ok(());
         };
         if files.is_empty() {
@@ -33,24 +33,16 @@ impl Engine {
                 }
             })
             .map_err(|error| format!("failed to start sound prewarm: {error}"))?;
-        self.sound_prewarm = Some(handle);
-        self.finish_sound_prewarm();
+        self.audio.sound_prewarm = Some(handle);
+        self.audio.finish_sound_prewarm();
         Ok(())
     }
 
-    pub(super) fn finish_sound_prewarm(&mut self) {
-        if let Some(handle) = self.sound_prewarm.take()
-            && handle.join().is_err()
-        {
-            log::warn!(target: "yu-engine", "sound prewarm thread panicked");
-        }
-    }
-
     pub fn attach_audio(&mut self, mut audio: Box<dyn AudioOut>) {
-        if let Some(sound) = &self.sound {
+        if let Some(sound) = &self.audio.sound {
             audio.attach(Arc::clone(sound));
         }
-        self.audio = Some(audio);
+        self.audio.audio = Some(audio);
     }
 }
 

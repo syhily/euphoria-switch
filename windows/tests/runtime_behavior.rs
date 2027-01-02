@@ -100,7 +100,8 @@ fn windows_story_shortcuts_and_alt_enter_match_original() {
     let help_open = e
         .gfx_state()
         .unwrap()
-        .tree.layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG"))
+        .tree
+        .layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG"))
         .is_some()
         || e.task_positions()
             .iter()
@@ -111,7 +112,8 @@ fn windows_story_shortcuts_and_alt_enter_match_original() {
     let help_open2 = e
         .gfx_state()
         .unwrap()
-        .tree.layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG"))
+        .tree
+        .layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG"))
         .is_some()
         || e.task_positions()
             .iter()
@@ -123,7 +125,8 @@ fn windows_story_shortcuts_and_alt_enter_match_original() {
     let help_open3 = e
         .gfx_state()
         .unwrap()
-        .tree.layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG"))
+        .tree
+        .layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG"))
         .is_some()
         || e.task_positions()
             .iter()
@@ -134,7 +137,8 @@ fn windows_story_shortcuts_and_alt_enter_match_original() {
     let help_open4 = e
         .gfx_state()
         .unwrap()
-        .tree.layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG"))
+        .tree
+        .layer(&yu_gfx::LayerId::new(b":/W0/HELP.BG"))
         .is_some();
     assert!(!help_open4, "BS closes help screen");
 
@@ -242,7 +246,8 @@ fn windows_camouflage_escmode_and_window_close_dialog() {
     assert!(
         e.gfx_state()
             .unwrap()
-            .tree.layer(&yu_gfx::LayerId::new(b":/W0/CAMOUFLAGE"))
+            .tree
+            .layer(&yu_gfx::LayerId::new(b":/W0/CAMOUFLAGE"))
             .is_some()
     );
     assert!(e.tray_state().is_none_or(|t| !t.enabled));
@@ -251,7 +256,8 @@ fn windows_camouflage_escmode_and_window_close_dialog() {
     assert!(
         e.gfx_state()
             .unwrap()
-            .tree.layer(&yu_gfx::LayerId::new(b":/W0/CAMOUFLAGE"))
+            .tree
+            .layer(&yu_gfx::LayerId::new(b":/W0/CAMOUFLAGE"))
             .is_none()
     );
     let cap_after = yu_format::codec::decode(&e.last_frame().unwrap().windows[0].caption, b"t").unwrap();

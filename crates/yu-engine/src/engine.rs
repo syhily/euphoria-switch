@@ -1,23 +1,28 @@
 mod access;
+pub(crate) mod audio;
 mod boot;
 pub(crate) mod clock;
 mod font;
 mod input;
+pub(crate) mod input_track;
 mod lifecycle;
+pub(crate) mod lifecycle_state;
 mod movie;
+pub(crate) mod movie_audio;
 mod options;
+pub(crate) mod render_track;
 mod report;
+pub(crate) mod report_track;
 mod screen;
+pub(crate) mod script_prefetch;
 mod sound;
 mod startup;
+pub(crate) mod subtitle_track;
+pub(crate) mod text_state;
 mod tick;
-
 use std::cell::RefCell;
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::Mutex;
 
 pub use clock::RealtimeClock;
 pub use font::DEFAULT_HOST_FONT_FAMILY;
@@ -27,96 +32,75 @@ pub use input::write_input_timeline;
 pub use options::AudioOut;
 pub use options::EngineOptions;
 pub use options::FontChoice;
-use options::FrameDiagTotal;
 pub use options::FrameReport;
 pub use options::Lifecycle;
 pub use options::RenderSink;
 pub use options::RenderedFrame;
 pub use options::connect_command_text;
 pub use options::text_paint;
-use yu_gfx::CompositorFrame;
 use yu_gfx::GfxState;
-use yu_gfx::Viewport;
-use yu_model::input::InputTimeline;
 use yu_render::core::Surface;
-use yu_render::driver::FrameRenderer;
 use yu_save::SaveHost;
-use yu_sound::SoundState;
 use yu_vm::Vm;
 
+use crate::engine::audio::Audio;
+use crate::engine::input_track::InputTrack;
+use crate::engine::lifecycle_state::LifecycleState;
+use crate::engine::movie_audio::MovieAudio;
+use crate::engine::render_track::RenderTrack;
+use crate::engine::report_track::ReportTrack;
+use crate::engine::script_prefetch::ScriptPrefetch;
+use crate::engine::subtitle_track::SubtitleTrack;
+use crate::engine::text_state::EngineText;
 use crate::project::Project;
 
 pub struct Engine {
     pub(crate) project: Project,
+
     pub(crate) opts: EngineOptions,
+
     pub(crate) identity: crate::identity::Identity,
+
     pub vm: Option<Vm>,
+
     pub state: Option<Rc<RefCell<GfxState>>>,
-    pub(crate) text_composer: Rc<RefCell<yu_render::core::TextComposer>>,
-    pub(crate) text_applied: usize,
-    pub(crate) text_page_seq: u64,
-    pub(crate) text_layer_seq: Vec<u8>,
-    pub(crate) sound: Option<Arc<Mutex<SoundState>>>,
-    pub(crate) sound_prewarm: Option<std::thread::JoinHandle<()>>,
+
     pub(crate) save_host: Option<SaveHost>,
-    pub(crate) sound_diags: Vec<yu_diag::Diag>,
-    pub(crate) frame_diag_totals: BTreeMap<(String, String, String), FrameDiagTotal>,
-    pub(crate) audio: Option<Box<dyn AudioOut>>,
-    pub(crate) movie_audio_buf: Vec<i16>,
-    pub(crate) movie_audio_file: Option<Vec<u8>>,
-    pub(crate) movie_audio_samples: u64,
-    pub(crate) movie_audio_track: bool,
-    pub(crate) movie_audio_born: bool,
-    pub(crate) movie_audio_rate_pending: bool,
-    pub(crate) movie_audio_silent_ticks: u32,
-    pub(crate) movie_audio_stats_base: yu_sound::movie::MovieAudioStats,
-    pub(crate) movie_audio_silent_warned: bool,
-    pub(crate) movie_clock: Option<(f64, u64, f64)>,
+
     pub(crate) clock: RealtimeClock,
-    pub(crate) renderer: Box<dyn FrameRenderer>,
-    pub(crate) last_render_out: RenderOutputCache,
-    pub(crate) prefetch_scripts: Vec<u32>,
-    pub(crate) prefetch_scripts_scratch: Vec<u32>,
-    pub(crate) last_prefetch_scan_frame: u64,
-    pub(crate) viewport: Viewport,
+
     pub frame: u64,
-    pub(crate) timeline: InputTimeline,
-    pub(crate) held: BTreeSet<String>,
-    pub(crate) pressed_for: std::collections::BTreeMap<String, u64>,
-    pub(crate) deferred_release: BTreeSet<String>,
-    pub(crate) pulses: BTreeSet<String>,
-    pub(crate) released_for_next: BTreeSet<String>,
-    pub(crate) repressed_for_next: BTreeSet<String>,
-    pub(crate) cursor: (i64, i64),
-    pub last_frame: Option<CompositorFrame>,
-    pub last_surface: Option<Arc<Surface>>,
-    pub(crate) last_report: FrameReport,
-    pub(crate) last_catch_up: yu_gfx::state::CatchUpStats,
-    pub(crate) last_render: Option<Arc<yu_render::core::RenderReport>>,
-    pub(crate) last_frame_build_ms: f64,
-    pub(crate) main_finished: bool,
-    pub(crate) restart_requested: bool,
-    pub(crate) exited: bool,
-    pub(crate) suspended: bool,
+
     pub(crate) capture_bridge: Option<crate::capture::SharedCapture>,
-    pub(crate) subtitles: Option<crate::subtitles::SubtitleStore>,
-    pub(crate) subtitles_checked: bool,
-    pub(crate) subtitle_raster: Option<crate::subtitles::SubtitleRasterizer>,
-    pub(crate) subtitle_raster_failed: bool,
-    pub(crate) subtitle_current: Option<(Vec<u8>, usize)>,
-    pub(crate) last_movie_av_clock: Option<u64>,
+
+    pub(super) text: EngineText,
+
+    pub(crate) audio: Audio,
+
+    pub(crate) movie_audio: MovieAudio,
+
+    pub(super) input: InputTrack,
+
+    pub render: RenderTrack,
+
+    pub(super) report: ReportTrack,
+
+    pub(super) prefetch: ScriptPrefetch,
+
+    pub(super) subtitles: SubtitleTrack,
+
+    pub(super) lifecycle: LifecycleState,
 }
 
 impl Drop for Engine {
     fn drop(&mut self) {
-        self.finish_sound_prewarm();
+        self.audio.finish_sound_prewarm();
         self.finish_movie_audio("process exit");
 
         log::logger().flush();
     }
 }
 
-type RenderOutputCache = Option<(Arc<Surface>, Arc<yu_render::core::RenderReport>)>;
+pub(crate) type RenderOutputCache = Option<(Arc<Surface>, Arc<yu_render::core::RenderReport>)>;
 
-const SOUND_DIAG_CAP: usize = 8192;
 const SUBTITLE_KEY: &[u8] = b":subtitle/current";

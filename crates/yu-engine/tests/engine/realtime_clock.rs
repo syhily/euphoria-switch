@@ -235,7 +235,7 @@ fn fixed_tick_keeps_single_logic_step_with_persistent_fps_skip() {
 fn skip_render_tick_advances_logic_keeps_surface_and_preloads_new_assets() {
     let (mut engine, counts, root) = counting_engine(true, "skip-render");
     let frame0 = engine.frame;
-    let surface0 = engine.last_surface.clone().unwrap();
+    let surface0 = engine.render.last_surface.clone().unwrap();
     let renders0 = counts.renders.load(Ordering::SeqCst);
     let preloads0 = counts.preloads.load(Ordering::SeqCst);
 
@@ -256,13 +256,13 @@ fn skip_render_tick_advances_logic_keeps_surface_and_preloads_new_assets() {
         counts.preloads.load(Ordering::SeqCst) > preloads0,
         "a dirty skip tick still preloads the assets the next present needs"
     );
-    let surface1 = engine.last_surface.clone().unwrap();
+    let surface1 = engine.render.last_surface.clone().unwrap();
     assert_eq!(
         surface1.rgba, surface0.rgba,
         "the skip tick reuses the previous surface"
     );
     assert_eq!(
-        engine.last_frame.as_ref().unwrap().frame,
+        engine.render.last_frame.as_ref().unwrap().frame,
         engine.frame - 1,
         "the skipped frame is not recorded as presented, so it stays dirty"
     );
@@ -270,7 +270,7 @@ fn skip_render_tick_advances_logic_keeps_surface_and_preloads_new_assets() {
     let out = engine.tick_realtime_at(t0 + Duration::from_millis(32)).unwrap();
     assert!(out.report.rendered, "the next realtime tick renders the dirty frame");
     assert_eq!(counts.renders.load(Ordering::SeqCst), renders0 + 1);
-    assert_eq!(engine.last_frame.as_ref().unwrap().frame, engine.frame);
+    assert_eq!(engine.render.last_frame.as_ref().unwrap().frame, engine.frame);
     let _ = std::fs::remove_dir_all(root);
 }
 

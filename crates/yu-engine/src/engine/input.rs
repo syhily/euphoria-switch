@@ -11,52 +11,53 @@ impl Engine {
             eprintln!("[DEBUG-inp] frame={} set_input({button}, {pressed})", self.frame);
         }
         if pressed {
-            self.deferred_release.remove(button);
-            if self.released_for_next.remove(button) {
-                self.repressed_for_next.insert(button.to_string());
+            self.input.deferred_release.remove(button);
+            if self.input.released_for_next.remove(button) {
+                self.input.repressed_for_next.insert(button.to_string());
             }
-            if self.held.insert(button.to_string()) {
-                self.pressed_for
+            if self.input.held.insert(button.to_string()) {
+                self.input
+                    .pressed_for
                     .insert(button.to_string(), self.frame.saturating_add(1));
             }
         } else {
-            self.released_for_next.insert(button.to_string());
-            self.repressed_for_next.remove(button);
-            if let Some(at) = self.pressed_for.get(button).copied() {
+            self.input.released_for_next.insert(button.to_string());
+            self.input.repressed_for_next.remove(button);
+            if let Some(at) = self.input.pressed_for.get(button).copied() {
                 if at >= self.frame.saturating_add(1) {
-                    self.deferred_release.insert(button.to_string());
+                    self.input.deferred_release.insert(button.to_string());
                     return;
                 }
-                self.held.remove(button);
-                self.pressed_for.remove(button);
+                self.input.held.remove(button);
+                self.input.pressed_for.remove(button);
             } else {
-                self.held.remove(button);
+                self.input.held.remove(button);
             }
         }
         self.sync_input();
     }
 
     pub fn set_cursor(&mut self, x: i64, y: i64) {
-        self.cursor = (x, y);
+        self.input.cursor = (x, y);
         self.sync_input();
     }
 
     pub fn cursor(&self) -> (i64, i64) {
-        self.cursor
+        self.input.cursor
     }
 
     pub fn pulse_input(&mut self, button: &str) {
-        self.pulses.insert(button.to_string());
+        self.input.pulses.insert(button.to_string());
         self.sync_input();
     }
 
     pub(crate) fn release_all_inputs(&mut self) {
-        self.held.clear();
-        self.pressed_for.clear();
-        self.deferred_release.clear();
-        self.pulses.clear();
-        self.released_for_next.clear();
-        self.repressed_for_next.clear();
+        self.input.held.clear();
+        self.input.pressed_for.clear();
+        self.input.deferred_release.clear();
+        self.input.pulses.clear();
+        self.input.released_for_next.clear();
+        self.input.repressed_for_next.clear();
         self.sync_input();
     }
 
@@ -81,7 +82,7 @@ impl Engine {
         if !allowed {
             return Some(value);
         }
-        let now_frame = self.timeline.effective(self.frame.wrapping_add(1));
+        let now_frame = self.input.timeline.effective(self.frame.wrapping_add(1));
         let mut next = yu_model::input::Counter {
             value,
             down: value >= 1,
@@ -97,12 +98,12 @@ impl Engine {
 
     pub(super) fn sync_input(&mut self) {
         write_input_timeline_inner(
-            &mut self.timeline,
+            &mut self.input.timeline,
             self.frame.saturating_add(1),
-            &self.held,
-            &self.pulses,
-            &self.repressed_for_next,
-            self.cursor,
+            &self.input.held,
+            &self.input.pulses,
+            &self.input.repressed_for_next,
+            self.input.cursor,
         );
     }
 }

@@ -12,7 +12,7 @@ impl Engine {
         self.state
             .as_ref()
             .and_then(|state| state.try_borrow().ok())
-            .map_or(self.viewport, |state| state.config.viewport)
+            .map_or(self.render.viewport, |state| state.config.viewport)
     }
 
     pub fn identity(&self) -> &crate::identity::Identity {
@@ -21,12 +21,12 @@ impl Engine {
 
     #[cfg(feature = "wgpu-backend")]
     pub fn wgpu_renderer(&self) -> Option<&WgpuRenderer> {
-        self.renderer.as_wgpu()
+        self.render.renderer.as_wgpu()
     }
 
     #[cfg(feature = "wgpu-backend")]
     pub fn wgpu_renderer_mut(&mut self) -> Option<&mut WgpuRenderer> {
-        self.renderer.as_wgpu_mut()
+        self.render.renderer.as_wgpu_mut()
     }
 
     pub fn project(&self) -> &Project {
@@ -34,11 +34,11 @@ impl Engine {
     }
 
     pub fn last_report(&self) -> &FrameReport {
-        &self.last_report
+        &self.report.last_report
     }
 
     pub fn catch_up_stats(&self) -> yu_gfx::state::CatchUpStats {
-        self.last_catch_up
+        self.report.last_catch_up
     }
 
     pub fn gfx_state(&self) -> Option<std::cell::Ref<'_, yu_gfx::GfxState>> {

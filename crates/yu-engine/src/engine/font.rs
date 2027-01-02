@@ -6,8 +6,8 @@ use crate::engine::FontChoice;
 
 impl Engine {
     pub fn set_default_font(&mut self, family: Option<String>) {
-        self.text_composer.borrow_mut().set_default_font(family.clone());
-        self.renderer.set_default_font(family);
+        self.text.text_composer.borrow_mut().set_default_font(family.clone());
+        self.render.renderer.set_default_font(family);
     }
 }
 

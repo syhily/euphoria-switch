@@ -38,11 +38,11 @@ impl Engine {
 
     #[must_use]
     pub fn lifecycle(&self) -> Lifecycle {
-        if self.exited {
+        if self.lifecycle.exited {
             Lifecycle::Exited {
-                restart: self.restart_requested,
+                restart: self.lifecycle.restart_requested,
             }
-        } else if self.main_finished && self.live_tasks() == 0 {
+        } else if self.lifecycle.main_finished && self.live_tasks() == 0 {
             Lifecycle::Finished
         } else {
             Lifecycle::Running
@@ -51,27 +51,27 @@ impl Engine {
 
     #[must_use]
     pub fn is_suspended(&self) -> bool {
-        self.suspended
+        self.lifecycle.suspended
     }
 
     pub fn set_host_suspended(&mut self, suspended: bool) {
-        if self.suspended == suspended {
+        if self.lifecycle.suspended == suspended {
             return;
         }
-        self.suspended = suspended;
+        self.lifecycle.suspended = suspended;
         self.release_all_inputs();
         if suspended {
-            self.pulses.clear();
-            if let Some(audio) = self.audio.as_mut() {
+            self.input.pulses.clear();
+            if let Some(audio) = self.audio.audio.as_mut() {
                 audio.set_suspended(true);
             }
         } else {
             self.clock.reset(Instant::now());
-            if let Some(audio) = self.audio.as_mut() {
+            if let Some(audio) = self.audio.audio.as_mut() {
                 audio.set_suspended(false);
             }
-            if let Some(sound) = self.sound.clone()
-                && let Some(audio) = self.audio.as_mut()
+            if let Some(sound) = self.audio.sound.clone()
+                && let Some(audio) = self.audio.audio.as_mut()
             {
                 audio.attach(sound);
             }
@@ -189,30 +189,30 @@ impl Engine {
     pub fn restart(&mut self) -> CliResult<()> {
         self.vm = None;
         self.state = None;
-        self.timeline = InputTimeline::new();
-        self.held.clear();
-        self.pressed_for.clear();
-        self.deferred_release.clear();
-        self.pulses.clear();
-        self.released_for_next.clear();
-        self.repressed_for_next.clear();
-        self.cursor = (0, 0);
+        self.input.timeline = InputTimeline::new();
+        self.input.held.clear();
+        self.input.pressed_for.clear();
+        self.input.deferred_release.clear();
+        self.input.pulses.clear();
+        self.input.released_for_next.clear();
+        self.input.repressed_for_next.clear();
+        self.input.cursor = (0, 0);
         self.frame = 0;
-        self.main_finished = false;
-        self.restart_requested = false;
-        self.exited = false;
-        self.suspended = false;
-        self.last_frame = None;
-        self.last_surface = None;
-        self.last_report = FrameReport::empty(0);
-        self.last_catch_up = Default::default();
-        self.last_render = None;
-        self.last_frame_build_ms = 0.0;
-        self.prefetch_scripts.clear();
-        self.prefetch_scripts_scratch.clear();
-        self.sound_diags.clear();
-        self.frame_diag_totals.clear();
-        if let Some(audio) = &mut self.audio {
+        self.lifecycle.main_finished = false;
+        self.lifecycle.restart_requested = false;
+        self.lifecycle.exited = false;
+        self.lifecycle.suspended = false;
+        self.render.last_frame = None;
+        self.render.last_surface = None;
+        self.report.last_report = FrameReport::empty(0);
+        self.report.last_catch_up = Default::default();
+        self.render.last_render = None;
+        self.render.last_frame_build_ms = 0.0;
+        self.prefetch.prefetch_scripts.clear();
+        self.prefetch.prefetch_scripts_scratch.clear();
+        self.audio.sound_diags.clear();
+        self.report.frame_diag_totals.clear();
+        if let Some(audio) = &mut self.audio.audio {
             audio.detach();
         }
 
@@ -228,33 +228,34 @@ impl Engine {
             ..
         } = boot(&self.project, &restart_opts)?;
         crate::engine::font::apply_default_font_script_aliases(&mut vm, &restart_opts);
-        self.text_composer.borrow_mut().set_tunnel(tunnel.clone());
-        self.renderer.set_text_tunnel(tunnel);
+        self.text.text_composer.borrow_mut().set_tunnel(tunnel.clone());
+        self.render.renderer.set_text_tunnel(tunnel);
         self.vm = Some(vm);
-        connect_command_text(&mut state.borrow_mut(), self.text_composer.clone());
-        self.renderer
+        connect_command_text(&mut state.borrow_mut(), self.text.text_composer.clone());
+        self.render
+            .renderer
             .textures_mut()
             .set_resident_assets(state.borrow().assets.resident_assets());
-        self.renderer.reset();
-        if self.renderer.install_surface_sink(&state) {
+        self.render.renderer.reset();
+        if self.render.renderer.install_surface_sink(&state) {
             log::info!(target: "yu-render", "[surface-sink] gpu command sink reinstalled after restart");
         }
         self.state = Some(state);
-        self.sound = sound;
-        self.movie_audio_file = None;
-        self.movie_audio_buf.clear();
-        self.movie_audio_samples = 0;
-        self.movie_audio_track = false;
-        self.movie_audio_born = false;
-        self.movie_audio_silent_ticks = 0;
-        self.movie_audio_stats_base = yu_sound::movie::MovieAudioStats::default();
-        self.movie_audio_silent_warned = false;
+        self.audio.sound = sound;
+        self.movie_audio.movie_audio_file = None;
+        self.movie_audio.movie_audio_buf.clear();
+        self.movie_audio.movie_audio_samples = 0;
+        self.movie_audio.movie_audio_track = false;
+        self.movie_audio.movie_audio_born = false;
+        self.movie_audio.movie_audio_silent_ticks = 0;
+        self.movie_audio.movie_audio_stats_base = yu_sound::movie::MovieAudioStats::default();
+        self.movie_audio.movie_audio_silent_warned = false;
         self.save_host = save_host;
         self.capture_bridge = capture_bridge;
-        if let (Some(audio), Some(sound)) = (&mut self.audio, &self.sound) {
+        if let (Some(audio), Some(sound)) = (&mut self.audio.audio, &self.audio.sound) {
             audio.attach(Arc::clone(sound));
         }
-        self.viewport = viewport;
+        self.render.viewport = viewport;
 
         self.clock = RealtimeClock::new(Instant::now());
         Ok(())

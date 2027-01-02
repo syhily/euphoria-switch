@@ -34,7 +34,7 @@ fn viewport_tracks_live_compositor_viewport_changes() {
     assert_eq!(engine.viewport(), wide);
     engine.tick().unwrap();
     assert_eq!(engine.viewport(), wide);
-    assert_eq!(engine.last_frame.as_ref().unwrap().viewport, wide);
+    assert_eq!(engine.render.last_frame.as_ref().unwrap().viewport, wide);
 
     let borrowed = engine.gfx_state().unwrap();
     assert_eq!(engine.viewport(), wide);

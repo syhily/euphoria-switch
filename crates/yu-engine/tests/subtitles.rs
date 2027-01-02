@@ -392,6 +392,7 @@ fn playing_bgm_op_outside_movie_never_spawns_subtitle_layer() {
         );
         assert!(
             engine
+                .render
                 .last_frame
                 .as_ref()
                 .unwrap()
@@ -425,6 +426,7 @@ fn playing_bgm_op_outside_movie_never_spawns_subtitle_layer() {
     for _ in 0..10 {
         engine.tick().unwrap();
         if engine
+            .render
             .last_frame
             .as_ref()
             .unwrap()

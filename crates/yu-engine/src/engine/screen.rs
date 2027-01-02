@@ -16,7 +16,7 @@ impl Engine {
         };
         let read = read.as_ref();
         let surface = read
-            .or(self.last_surface.as_deref())
+            .or(self.render.last_surface.as_deref())
             .ok_or_else(|| Failure::runtime("no frame to write"))?;
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)
@@ -35,7 +35,7 @@ impl Engine {
             .map_err(|e| Failure::runtime(format!("failed to create {}: {e}", out_dir.display())))?;
         let mut failures: Vec<String> = Vec::new();
         let count = {
-            let Some(renderer) = self.renderer.as_wgpu_mut() else {
+            let Some(renderer) = self.render.renderer.as_wgpu_mut() else {
                 return Err(Failure::runtime("layer export supports the wgpu backend only"));
             };
             renderer

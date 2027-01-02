@@ -6,25 +6,29 @@ use crate::engine::Engine;
 impl Engine {
     pub(crate) fn movie_audible_clock_ms(&mut self, now_ms: u64, playing: bool) -> Option<u64> {
         if !playing {
-            if let Some((pts, _, raw)) = self.movie_clock {
-                self.movie_clock = Some((pts, now_ms, raw));
+            if let Some((pts, _, raw)) = self.movie_audio.movie_clock {
+                self.movie_audio.movie_clock = Some((pts, now_ms, raw));
                 return Some(pts.max(0.0) as u64);
             }
             return None;
         }
-        let audio_track = self.movie_audio_track;
+        let audio_track = self.movie_audio.movie_audio_track;
         let (raw_pts_ms, device_ms) = {
-            let sound = self.sound.as_ref()?;
+            let sound = self.audio.sound.as_ref()?;
             let state = sound.lock().ok()?;
             let pts = state.movie_audio_audible_pts().map(|pts| pts * 1000.0);
-            let device_ms = self.audio.as_ref().map_or(0, |audio| u64::from(audio.latency_ms()));
+            let device_ms = self
+                .audio
+                .audio
+                .as_ref()
+                .map_or(0, |audio| u64::from(audio.latency_ms()));
             (pts, device_ms)
         };
 
         let raw_pts_ms = raw_pts_ms.or(if audio_track { Some(0.0) } else { None })?;
         let measured = (raw_pts_ms - device_ms as f64).max(0.0);
-        let Some((pts, at, _raw)) = self.movie_clock else {
-            self.movie_clock = Some((measured, now_ms, raw_pts_ms));
+        let Some((pts, at, _raw)) = self.movie_audio.movie_clock else {
+            self.movie_audio.movie_clock = Some((measured, now_ms, raw_pts_ms));
             return Some(measured as u64);
         };
         let predicted = pts + now_ms.saturating_sub(at) as f64;
@@ -34,7 +38,7 @@ impl Engine {
         } else {
             predicted + error * 0.05
         };
-        self.movie_clock = Some((next, now_ms, raw_pts_ms));
+        self.movie_audio.movie_clock = Some((next, now_ms, raw_pts_ms));
         Some(next.max(0.0) as u64)
     }
 
@@ -45,7 +49,7 @@ impl Engine {
 
         let playing = self.vm.as_ref().is_some_and(|vm| vm.media.movie_state().playing);
         let av_clock = self.movie_audible_clock_ms(now_ms, playing);
-        self.last_movie_av_clock = av_clock;
+        self.movie_audio.last_movie_av_clock = av_clock;
         let Some(vm) = self.vm.as_mut() else {
             if let Some(state) = &state {
                 state.borrow_mut().set_movie_overlay(None);
@@ -79,10 +83,14 @@ impl Engine {
 
         let mut spare_frame = None;
         if let Some((width, height, rgba)) = pixels {
-            spare_frame = self.renderer.textures_mut().insert_rgba(MOVIE_KEY, width, height, rgba);
+            spare_frame = self
+                .render
+                .renderer
+                .textures_mut()
+                .insert_rgba(MOVIE_KEY, width, height, rgba);
         }
         let geometry = vm.media.movie_state().geometry;
-        let (win_w, win_h) = (self.viewport.width as f64, self.viewport.height as f64);
+        let (win_w, win_h) = (self.render.viewport.width as f64, self.render.viewport.height as f64);
         let (movie_w, movie_h) = media.map_or((win_w, win_h), |(w, h)| (w as f64, h as f64));
 
         let sx = if geometry.sx > 0.0 { geometry.sx } else { movie_w };
