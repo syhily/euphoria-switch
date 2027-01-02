@@ -102,6 +102,7 @@ impl Engine {
         self.render.last_surface = Some(Arc::clone(&surface));
         self.report.last_report = out.clone();
         self.render.last_render = Some(Arc::clone(&report));
+        self.input.timeline.prune_before(self.frame);
         Ok(RenderedFrame { surface, report: out })
     }
 

@@ -10,6 +10,7 @@ use crate::stats;
 const MIB: f64 = 1_048_576.0;
 const MIN_SLOPE_WINDOWS: usize = 4;
 const MIN_SLOPE_SPAN_S: f64 = 30.0;
+const STEADY_FRACTION: f64 = 2.0 / 3.0;
 const SLOPE_WINDOW: usize = 8;
 
 // Sink pool entries, glyph atlas pages, target sets and the swapchain textures are not
@@ -181,8 +182,14 @@ fn fit_slope(minima: &[(f64, f64)]) -> Option<f64> {
     stats::linear_slope(minima).map(stats::bytes_per_second_to_mib_per_minute)
 }
 
+fn steady_cut(scenario_rows: &[&Sample], warmup: Duration) -> f64 {
+    let first = scenario_rows.first().map_or(0.0, |row| row.elapsed_s);
+    let last = scenario_rows.last().map_or(0.0, |row| row.elapsed_s);
+    warmup_cut(scenario_rows, warmup).max(first + (last - first) * STEADY_FRACTION)
+}
+
 fn slope_after(scenario_rows: &[&Sample], warmup: Duration, value: impl Fn(&Sample) -> f64) -> Option<f64> {
-    let cut = warmup_cut(scenario_rows, warmup);
+    let cut = steady_cut(scenario_rows, warmup);
     let points: Vec<(f64, f64)> = steady_samples(scenario_rows)
         .iter()
         .filter(|row| row.elapsed_s >= cut)
@@ -219,7 +226,9 @@ fn whole_run_cut(rows: &[Sample], warmup: Duration) -> f64 {
         .iter()
         .rfind(|row| row.scenario == "warmup")
         .map_or(first, |row| row.elapsed_s);
-    (warmup_end + warmup.as_secs_f64()).min(first + (last - first) * 0.4)
+    (warmup_end + warmup.as_secs_f64())
+        .min(first + (last - first) * 0.4)
+        .max(first + (last - first) * STEADY_FRACTION)
 }
 
 fn slope_since(rows: &[Sample], cut: f64, value: impl Fn(&Sample) -> f64) -> Option<f64> {

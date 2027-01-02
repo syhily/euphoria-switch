@@ -232,6 +232,28 @@ fn fixed_tick_keeps_single_logic_step_with_persistent_fps_skip() {
 }
 
 #[test]
+fn every_tick_path_retains_only_the_input_frame_of_the_next_tick() {
+    let (mut engine, _, root) = counting_engine(true, "input-timeline");
+    for _ in 0..50 {
+        engine.tick().unwrap();
+    }
+    assert_eq!(
+        engine.input_frames_retained(),
+        2,
+        "Engine::tick keeps only the current and next input frames"
+    );
+    for _ in 0..50 {
+        engine.tick_realtime_skip_render().unwrap();
+    }
+    assert_eq!(
+        engine.input_frames_retained(),
+        2,
+        "the realtime path prunes it as before"
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn skip_render_tick_advances_logic_keeps_surface_and_preloads_new_assets() {
     let (mut engine, counts, root) = counting_engine(true, "skip-render");
     let frame0 = engine.frame;

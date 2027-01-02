@@ -68,9 +68,7 @@ impl Engine {
         if let Some(vm) = self.vm.as_mut() {
             vm.clock.set_live_clock(Some(HostClock::new(now, now_ms)));
         }
-        let result = self.tick_inner(now_ms, delta_ms, sink);
-        self.input.timeline.prune_before(self.frame);
-        result
+        self.tick_inner(now_ms, delta_ms, sink)
     }
 
     pub fn script_fps_skip(&self) -> Option<(u32, bool)> {

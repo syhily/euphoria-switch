@@ -49,6 +49,10 @@ impl Engine {
         self.vm.as_ref().map_or(0, |vm| vm.hosts.sound_bytes())
     }
 
+    pub fn input_frames_retained(&self) -> usize {
+        self.input.timeline.len()
+    }
+
     pub fn auxiliary_texture_bytes(&self) -> (usize, usize) {
         let store = self.auxiliary_store.borrow();
         (store.resident_bytes(), store.budget_bytes())
