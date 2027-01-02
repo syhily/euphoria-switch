@@ -15,6 +15,14 @@ pub struct CacheCounts {
     pub snapshots: usize,
 
     pub hal_textures: usize,
+
+    pub hal_views: usize,
+
+    pub hal_buffers: usize,
+
+    pub hal_bind_groups: usize,
+
+    pub hal_encoders: usize,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -35,6 +43,23 @@ pub struct CpuMemory {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TextureCensus {
+    pub registry: usize,
+
+    pub registry_bytes: usize,
+
+    pub idle_pool: usize,
+
+    pub idle_pool_bytes: usize,
+
+    pub hal_textures: usize,
+
+    pub hal_views: usize,
+
+    pub hal_bind_groups: usize,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GpuMemory {
     pub targets: usize,
 
@@ -43,6 +68,16 @@ pub struct GpuMemory {
     pub textures: usize,
 
     pub sink: usize,
+
+    pub sink_textures: usize,
+
+    pub sink_targets: usize,
+
+    pub sink_exact: usize,
+
+    pub sink_inputs: usize,
+
+    pub sink_produced: usize,
 
     pub readback: usize,
 
@@ -68,6 +103,16 @@ impl WgpuRenderer {
         let targets = self.gpu.targets.allocated_bytes();
         let surfaces = self.gpu.surfaces.resident_bytes();
         let textures = self.gpu.gpu_textures.live_bytes();
+        let (sink_textures, sink_targets, sink_exact, sink_inputs, sink_produced) =
+            sink.as_ref().map_or((0, 0, 0, 0, 0), |memory| {
+                (
+                    memory.textures,
+                    memory.targets,
+                    memory.exact,
+                    memory.inputs,
+                    memory.produced,
+                )
+            });
         let sink = sink.map_or(0, |memory| {
             memory.surfaces
                 + memory.textures
@@ -100,6 +145,11 @@ impl WgpuRenderer {
             surfaces,
             textures,
             sink,
+            sink_textures,
+            sink_targets,
+            sink_exact,
+            sink_inputs,
+            sink_produced,
             readback,
             text,
             vertices,
@@ -146,6 +196,49 @@ impl WgpuRenderer {
         live.into_iter().map(|id| (id, self.texture_holders(id))).collect()
     }
 
+    #[must_use]
+    pub fn queue_flights(&self) -> crate::wgpu::device::QueueFlights {
+        self.gpu.ctx.queue_flights()
+    }
+
+    #[must_use]
+    pub fn texture_census(&self) -> TextureCensus {
+        let counts = self.cache_counts();
+        let mut census = TextureCensus {
+            hal_textures: counts.hal_textures,
+            hal_views: counts.hal_views,
+            hal_bind_groups: counts.hal_bind_groups,
+            ..TextureCensus::default()
+        };
+        let mut seen = std::collections::BTreeSet::new();
+        let mut visit = |id: u64, bytes: usize| {
+            if seen.insert(id) {
+                census.registry += 1;
+                census.registry_bytes = census.registry_bytes.saturating_add(bytes);
+            }
+        };
+        self.gpu.surfaces.visit_textures(&mut visit);
+        self.gpu.targets.visit_textures(&mut visit);
+        self.gpu.gpu_textures.visit_textures(&mut visit);
+        self.text_uploads.visit_textures(&mut visit);
+        self.source_text_uploads.visit_textures(&mut visit);
+        self.text_gpu.borrow().visit_textures(&mut visit);
+        if let Some(composer) = &self.exact_composer {
+            composer.visit_textures(&mut visit);
+        }
+        if let Some(shared) = &self.surface_sink {
+            let sink = shared.borrow();
+            sink.visit_textures(&mut visit);
+            let idle = sink.idle_pool();
+            census.idle_pool += idle.0;
+            census.idle_pool_bytes += idle.1;
+        }
+        let idle = self.gpu.gpu_textures.idle_pool();
+        census.idle_pool += idle.0;
+        census.idle_pool_bytes += idle.1;
+        census
+    }
+
     pub fn texture_holders(&self, id: u64) -> Vec<&'static str> {
         let mut holders = self.gpu.surfaces.holds_texture(id);
         if self.gpu.targets.holds_texture(id) {
@@ -178,6 +271,12 @@ impl WgpuRenderer {
 
     #[must_use]
     pub fn cache_counts(&self) -> CacheCounts {
+        let hal = self.gpu.ctx.device.get_internal_counters().hal;
+        macro_rules! count {
+            ($counter:expr) => {
+                $counter.read().max(0) as usize
+            };
+        }
         CacheCounts {
             pipelines: self.gpu.pipelines.pipelines(),
             bind_groups: self.gpu.pipelines.bind_group_count(),
@@ -185,7 +284,11 @@ impl WgpuRenderer {
             bind_groups_created: self.gpu.pipelines.total_bind_groups_created,
             gpu_textures: self.gpu.gpu_textures.cached_textures(),
             snapshots: self.gpu.targets.snapshot_count(),
-            hal_textures: self.gpu.ctx.device.get_internal_counters().hal.textures.read().max(0) as usize,
+            hal_textures: count!(hal.textures),
+            hal_views: count!(hal.texture_views),
+            hal_buffers: count!(hal.buffers),
+            hal_bind_groups: count!(hal.bind_groups),
+            hal_encoders: count!(hal.command_encoders),
         }
     }
 }

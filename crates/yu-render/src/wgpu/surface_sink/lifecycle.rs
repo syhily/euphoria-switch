@@ -21,7 +21,7 @@ impl SinkShared {
         let Some(buffer) = self.take_encoder() else {
             return false;
         };
-        self.ctx.queue.submit(Some(buffer));
+        self.ctx.submit(Some(buffer));
         self.after_external_submit();
         true
     }
@@ -56,7 +56,7 @@ impl SinkShared {
     }
 
     pub(crate) fn submit_buffer(&mut self, buffer: wgpu::CommandBuffer) {
-        self.ctx.queue.submit(Some(buffer));
+        self.ctx.submit(Some(buffer));
         self.after_external_submit();
     }
 
@@ -192,6 +192,10 @@ impl SinkShared {
         self.readback = ReadbackCache::new();
         self.vertices = None;
         self.vertex_idle = 0;
+    }
+
+    pub(crate) fn set_idle_budget(&mut self, bytes: usize) {
+        self.gpu.set_idle_budget(bytes);
     }
 
     pub(crate) fn set_text_composer(&mut self, text: Rc<RefCell<crate::core::TextComposer>>) {

@@ -85,6 +85,29 @@ impl TextureCache {
 
     pub(crate) fn set_idle_budget(&mut self, bytes: usize) {
         self.idle_budget = bytes;
+        while self.idle_texture_bytes > bytes {
+            let largest = self
+                .idle_textures
+                .iter()
+                .filter(|(_, list)| !list.is_empty())
+                .max_by_key(|((width, height), _)| width * height)
+                .map(|(key, _)| *key);
+            let Some(key) = largest else {
+                break;
+            };
+            let Some(list) = self.idle_textures.get_mut(&key) else {
+                break;
+            };
+            let Some(_) = list.pop() else {
+                break;
+            };
+            self.idle_texture_bytes = self
+                .idle_texture_bytes
+                .saturating_sub(key.0 as usize * key.1 as usize * 4);
+            if list.is_empty() {
+                self.idle_textures.remove(&key);
+            }
+        }
     }
 
     pub(crate) fn cached_textures(&self) -> usize {
@@ -317,12 +340,24 @@ impl TextureCache {
     }
 
     pub(crate) fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
-        out.extend(self.textures.keys().copied());
+        self.visit_textures(&mut |id, _| {
+            out.insert(id);
+        });
+    }
+
+    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+        for texture in self.textures.values() {
+            visit(texture.id, texture.bytes());
+        }
         for entry in self.frozen_assets.values() {
             if let Some(tex) = entry.texture.upgrade() {
-                out.insert(tex.id);
+                visit(tex.id, tex.bytes());
             }
         }
+    }
+
+    pub(crate) fn idle_pool(&self) -> (usize, usize) {
+        (self.idle_textures.values().map(Vec::len).sum(), self.idle_texture_bytes)
     }
 
     pub fn remove(&mut self, id: u64, pipelines: &mut PipelineCache) {

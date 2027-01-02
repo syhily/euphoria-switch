@@ -74,6 +74,14 @@ pub struct SurfaceSinkStats {
 
     pub peak_live_textures: usize,
 
+    pub held_textures: usize,
+
+    pub held_bytes: usize,
+
+    pub checked_out: usize,
+
+    pub checked_out_held: usize,
+
     pub cpu_fallbacks: u64,
 
     pub cpu_fallbacks_by: [u64; 5],

@@ -130,7 +130,13 @@ impl TextGpuRenderer {
     }
 
     pub(crate) fn live_texture_ids(&self, out: &mut std::collections::BTreeSet<u64>) {
-        self.atlas.live_texture_ids(out);
+        self.visit_textures(&mut |id, _| {
+            out.insert(id);
+        });
+    }
+
+    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+        self.atlas.visit_textures(visit);
     }
 
     pub(crate) fn build(

@@ -1,8 +1,10 @@
 mod context;
+mod flights;
 
 pub use context::GpuContext;
 pub use context::ProgramModules;
 pub use context::suppress_precompiled_panic_hook_active;
+pub use flights::QueueFlights;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 

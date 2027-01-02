@@ -220,7 +220,7 @@ impl ReadbackCache {
             padded_row,
         )?;
         self.layout = Some((width, height, padded_row));
-        self.submission = ctx.queue.submit(Some(encoder.finish()));
+        self.submission = ctx.submit(Some(encoder.finish()));
         self.collect_blocking(ctx)?.ok_or_else(|| {
             Diag::fatal(READBACK, Boundary::Platform).with_detail("region readback missing the buffer layout")
         })

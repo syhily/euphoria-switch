@@ -596,11 +596,7 @@ pub(crate) fn verdicts(
     verdicts.push(growth_verdict(
         rows,
         "live hal textures beyond the renderer ledger",
-        |row| {
-            row.hal_textures
-                .saturating_sub(row.gpu_texture_count + row.snapshots + row.gfx_gpu_snapshot_versions)
-                as u64
-        },
+        |row| row.hal_textures.saturating_sub(row.registry_textures + row.idle_pool) as u64,
         HAL_TEXTURE_LEDGER_SLACK,
     ));
     verdicts.push(counter_verdict(rows, "present failures", |row| row.present_errors));
@@ -794,6 +790,12 @@ pub(crate) fn write_report(
                 first.hal_textures,
                 last.hal_textures,
                 peak(|row| row.hal_textures as u64) as usize,
+            ),
+            (
+                "registry textures",
+                first.registry_textures,
+                last.registry_textures,
+                peak(|row| row.registry_textures as u64) as usize,
             ),
             (
                 "gpu snapshot bytes",

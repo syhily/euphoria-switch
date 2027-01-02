@@ -97,6 +97,8 @@ pub struct SurfaceStats {
     pub surface_passes: u64,
     pub blits: u64,
     pub live_surfaces: usize,
+    pub checked_out: usize,
+    pub checked_out_held: usize,
     pub live_bytes: usize,
     pub pooled: usize,
     pub pooled_bytes: usize,

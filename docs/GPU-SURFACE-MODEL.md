@@ -730,18 +730,42 @@ pixels cannot be rebuilt from the command log, so the ledger `SurfaceStats::gpu_
 `gpu_snapshot_versions` (slot versions ∪ `frozen_pixels`, deduplicated by storage identity) is bounded by
 `GfxState::set_gpu_snapshot_budget`: at every FrameEnd the coldest gpu-backed snapshots are read back to CPU
 pixels and their closures released (`FrozenSurface::release_gpu`), eight per tick at most, so the steady state
-keeps only hot snapshots on the GPU and cold ones on the CPU like any other asset. Reading a snapshot's pixels
-alone keeps its GPU copy so the presenter still adopts text versions. The surface pool derives its cap from
-the same runtime budget: `LayerSurfaces::acquire` checks the resident total (live, pending and pooled) and
-trims the pool to fit, and `recycle` only pools a texture the budget still holds. The macOS soak samples the
-live HAL texture count beside the ledgers and fails when textures beyond them grow during a run.
+keeps only hot snapshots on the GPU and cold ones on the CPU like any other asset. The ledger walks every
+GPU leaf under a version — a `Patched` deferred counts its base, a `Composite` counts each input — so a
+version never reports zero GPU bytes while holding textures through an inner storage. Reading a snapshot's
+pixels alone keeps its GPU copy so the presenter still adopts text versions. The surface pool derives its cap
+from the same runtime budget: `LayerSurfaces::acquire` checks the resident total (live, pending and pooled) and
+trims the pool to fit, and `recycle` only pools a texture the budget still holds.
+**Texture census.** The macOS soak judges `MTLDevice.currentAllocatedSize` and the live HAL counts against the
+renderer, and both sides have to be real for that to mean anything. The workspace enables wgpu's `counters`
+feature so `Device::get_internal_counters` reports live textures, views, buffers, bind groups and encoders
+instead of compiled zeros (the deko3d HAL counts them in its own allocator), and
+`WgpuRenderer::texture_census` sums the registries (`surfaces`, `targets`, texture caches, text uploads, glyph
+atlas, the sink and both exact composers' scratch) into `registry`/`registry_bytes` beside the idle pools.
+`hal_textures − registry − idle_pool` is the number of textures alive in wgpu that no registry explains; the
+soak fails when it grows past the swapchain allowance. Two holders were found exactly this way after every
+renderer ledger had gone flat on the settings page. First, `SinkShared::any_input_texture` uploaded a `Fill`
+transition input without registering it in `fill_inputs` or `uploads`, so the sink's texture cache grew by
+one texture per transition until a gfx rebuild; it now goes through the same `fill_inputs` bookkeeping as
+`fill_texture` and is released at `flush` with the other cold inputs. Second, the `ExactComposer` bind-group
+key stored the scratch id in its `dst_id` slot and the real destination in `scratch_id`, while
+`forget_textures` and `audit_groups` only looked at `dst_id`/`src_id`/`mask_id`: a cached group kept its
+destination texture and every superseded scratch alive with no audit able to see it. The key now names
+`dst`/`scratch`/`src`/`mask`, `forget_textures` matches every slot (both scratch id spellings), replacing the
+scratch forgets the groups that referenced the old one, and the audit treats a scratch id other than the
+current one as stale. `tests/wgpu/exact_compose_cache.rs` composes into group targets of growing sizes and
+fails on the old key. Every queue submission also goes through `GpuContext::submit`, which records
+`on_submitted_work_done` flights, caps in-flight submissions at six (waiting for the oldest when the GPU
+falls behind) and exposes `queue_flights()`; on Metal the dialogue and settings work never exceeded three in
+flight or 4 ms of lag, so the cap is a backstop against a driver backlog pinning encoder trackers.
 **Handle types (decision).** `SurfaceVersion` keeps no explicit GPU handle type: a GPU-backed version holds
 its texture through the readback closure inside `Deferred::Lazy`, the cache identity stays the storage address
 plus its `WeakStorageHandle`, and the audit (`WgpuRenderer::pinned_groups`) — not a generation counter or a
 `ResourceRegistry` — guards against stale holders. This is deliberate: every holder the audit enumerates is
 released by the retirement drain, the address cannot be reused while a weak handle exists, and the corpus shows
-no workload that needs a resource table. Revisit when a holder appears that the audit cannot enumerate (the
-`texture_holders` list would stop explaining a live texture) or when a second GPU device is introduced.
+no workload that needs a resource table. The census is what makes the audit falsifiable: a holder it cannot
+enumerate shows up as `hal_textures` growing over a flat registry, which is how the composer key defect was
+found. Revisit when such a gap appears again or when a second GPU device is introduced.
 
 - **Phase 6 (replay removal)**: landed. `image_log`, `copy_log`, `Op::Image`/`Op::Copy`,
   `PassTarget::Texture`, `ScreenSnapshot`/`screen_snapshots`, the `readers` closure, `baked_images`,

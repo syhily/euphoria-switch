@@ -34,7 +34,7 @@ rustc-hash = "2"
 sha2 = "0.10"
 smallvec = "1"
 time = "0.3"
-wgpu = { version = "31", default-features = false, features = ["std", "wgsl"] }
+wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "counters"] }
 wgpu-types = "31"
 
 [patch.crates-io]

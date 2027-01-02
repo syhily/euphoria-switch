@@ -48,7 +48,7 @@ impl ReadbackCache {
             },
             padded_row,
         )?;
-        let submission = ctx.queue.submit(std::iter::once(encoder.finish()));
+        let submission = ctx.submit(std::iter::once(encoder.finish()));
         {
             let slice = buffer.slice(..);
             let (sender, receiver) = mpsc::channel();

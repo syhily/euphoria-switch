@@ -448,8 +448,9 @@ version 1):
   handover and the upload/fill inputs), `gpu_budgets()` returns the eight caps as a
   `GpuBudgets` (targets, renderer surfaces, sink surfaces, texture store, sink inputs, text layers, glyph
   atlas, idle texture pool; `set_gpu_budgets(&GpuBudgets)` applies all of them at once, evicting sink uploads
-  and text caches down to the new caps and releasing the readback and vertex buffers so they rebuild at the
-  sizes the new budgets allow), `composer` and `uniform_buffers` count the exact composer's scratch, prefix and
+  and text caches down to the new caps, trimming both idle texture pools (the renderer's and the sink's) to the
+  new idle budget and releasing the readback and vertex buffers so they rebuild at the sizes the new budgets
+  allow), `composer` and `uniform_buffers` count the exact composer's scratch, prefix and
   uniform storage and the cached bind groups' uniform buffers, and `gpu_memory_cap()` is the budget sum plus
   the fixed per-surface and vertex allowances; the swapchain images are the only GPU holder outside
   `gpu_memory()` (on the Switch HAL they are an image MemBlock and therefore inside `memory_stats()`);
@@ -490,12 +491,20 @@ version 1):
   bytes); the prefetch queue charges every decode still running on a worker a reservation (a running average of
   finished decode sizes, 1 MiB at first) against `prefetch_mb`, so dispatch, insert and eviction all compare
   pooled plus reserved against the budget and a budget that cannot hold one reservation dispatches nothing.
-  `cache_counts()` also reports `hal_textures`, the live texture count from the device's internal counters, which
-  the macOS soak judges against the renderer ledgers. `texture_holders(id)` lists every registry that still
-  holds a texture (`surfaces.*`, `targets`,
-  `textures.*`, `text_uploads`, `text_gpu.*`, `pipelines.*`, `exact_compose.bind_groups`, `sink.*`), and
-  `texture_registry()` does so for every live id, which is the "why is this still alive" diagnostic behind the
-  audit.
+  `cache_counts()` also reports the live HAL counts from the device's internal counters (`hal_textures`,
+  `hal_views`, `hal_buffers`, `hal_bind_groups`, `hal_encoders`; real because the workspace enables wgpu's
+  `counters` feature, and on the Switch HAL counted in deko3d's own allocator). `texture_census()` sums the
+  registries into `registry`/`registry_bytes` and the idle pools into `idle_pool`/`idle_pool_bytes`, so
+  `hal_textures − registry − idle_pool` is the number of live textures no registry explains;
+  `SurfaceSinkStats::held_textures`/`held_bytes` count the textures the sink's readback closures still own and
+  `checked_out`/`checked_out_held` the pool's outstanding textures. `GpuMemory` breaks the sink total into
+  `sink_textures`, `sink_targets`, `sink_exact`, `sink_inputs` and `sink_produced`. `texture_holders(id)` lists
+  every registry that still holds a texture (`surfaces.*`, `targets`, `textures.*`, `text_uploads`, `text_gpu.*`,
+  `pipelines.*`, `exact_compose.bind_groups`, `sink.*`), and `texture_registry()` does so for every live id,
+  which is the "why is this still alive" diagnostic behind the audit. `queue_flights()` reports the
+  submissions still in flight, the peak, the longest completion lag and the throttling waits:
+  every queue submission goes through `GpuContext::submit`, which waits for the oldest flight once six are
+  pending.
   The sink vertex buffer shrinks back to 64 KiB after 16 submits without a write.
   `ReadbackCache` buffers only grow (256 KiB granularity) so alternating read sizes do not rebuild them, and
   the sink keeps `produced` textures only for the tick that made them. Every blocking read (`read_now`, the

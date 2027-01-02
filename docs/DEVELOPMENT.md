@@ -53,8 +53,8 @@ Sample-, AOT-, and backend-gated tests:
   `MTLDevice.currentAllocatedSize`, renderer GPU and cache counts, surface-sink statistics, CPU pixel memory,
   frame-time percentiles, threads and file descriptors into `soak.csv`; `report.md` and `verdict.txt` fail when a
   scenario was never entered, on steady-state growth after warm-up, missing recycling after return-to-title,
-  second-half latency growth, any validation, readback or script error, a bind group pinning a retired texture or
-  sink resident textures over the surface budget. `--baseline <dir>` compares a run with a previous output
+  second-half latency growth, any validation, readback or script error, a bind group pinning a retired texture,
+  sink resident textures over the surface budget or live HAL textures beyond the `texture_census()` registries. `--baseline <dir>` compares a run with a previous output
   directory per scenario (`compare.md`). `SOAK_TIER=smoke|soak|overnight` selects the tier (~10 min, ~2 h, ~8 h);
   see [macos/README.md](../macos/README.md).
 - AOT tests in `yu-vm` (and some `yu-model`) compile only when `YU_AOT_RS` points to a `yu-aot` `.rs` output

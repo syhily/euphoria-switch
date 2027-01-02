@@ -108,6 +108,16 @@ pub(crate) struct Sample {
     pub(crate) gpu_surfaces: usize,
     pub(crate) gpu_textures: usize,
     pub(crate) gpu_sink: usize,
+
+    pub(crate) gpu_sink_textures: usize,
+
+    pub(crate) gpu_sink_targets: usize,
+
+    pub(crate) gpu_sink_exact: usize,
+
+    pub(crate) gpu_sink_inputs: usize,
+
+    pub(crate) gpu_sink_produced: usize,
     pub(crate) gpu_readback: usize,
     pub(crate) gpu_text: usize,
     pub(crate) gpu_vertices: usize,
@@ -123,6 +133,14 @@ pub(crate) struct Sample {
 
     pub(crate) malloc_live_bytes: usize,
 
+    pub(crate) cpu_texture_prefetch: usize,
+
+    pub(crate) cpu_text_bases: usize,
+
+    pub(crate) cpu_glyph_sheets: usize,
+
+    pub(crate) cpu_fonts: usize,
+
     pub(crate) gfx_installed_bytes: usize,
 
     pub(crate) gfx_pinned_bytes: usize,
@@ -135,6 +153,32 @@ pub(crate) struct Sample {
     pub(crate) gpu_texture_count: usize,
     pub(crate) snapshots: usize,
     pub(crate) hal_textures: usize,
+
+    pub(crate) hal_views: usize,
+
+    pub(crate) hal_buffers: usize,
+
+    pub(crate) hal_bind_groups: usize,
+
+    pub(crate) hal_encoders: usize,
+
+    pub(crate) queue_pending: usize,
+
+    pub(crate) queue_peak_pending: usize,
+
+    pub(crate) queue_max_lag_us: u64,
+
+    pub(crate) queue_waits: u64,
+
+    pub(crate) queue_wait_us: u64,
+
+    pub(crate) registry_textures: usize,
+
+    pub(crate) registry_bytes: usize,
+
+    pub(crate) idle_pool: usize,
+
+    pub(crate) idle_pool_bytes: usize,
     pub(crate) gfx_gpu_snapshot_bytes: usize,
     pub(crate) gfx_gpu_snapshot_versions: usize,
     pub(crate) sink_executed: u64,
@@ -149,6 +193,12 @@ pub(crate) struct Sample {
     pub(crate) sink_readback_p95_us: u64,
     pub(crate) sink_readback_p99_us: u64,
     pub(crate) sink_peak_live_textures: usize,
+    pub(crate) sink_held_textures: usize,
+    pub(crate) sink_held_bytes: usize,
+
+    pub(crate) sink_checked_out: usize,
+
+    pub(crate) sink_checked_out_held: usize,
     pub(crate) sink_budget: usize,
     pub(crate) sink_text_deferred: u64,
     pub(crate) sink_text_materialized: u64,
@@ -194,12 +244,22 @@ impl Sample {
         self.gpu_surfaces = memory.surfaces;
         self.gpu_textures = memory.textures;
         self.gpu_sink = memory.sink;
+        self.gpu_sink_textures = memory.sink_textures;
+        self.gpu_sink_targets = memory.sink_targets;
+        self.gpu_sink_exact = memory.sink_exact;
+        self.gpu_sink_inputs = memory.sink_inputs;
+        self.gpu_sink_produced = memory.sink_produced;
         self.gpu_readback = memory.readback;
         self.gpu_text = memory.text;
         self.gpu_vertices = memory.vertices;
         self.gpu_cap = renderer.map_or(0, |r| r.gpu_memory_cap());
         self.gpu_unaccounted = self.metal_bytes.saturating_sub(self.gpu_total as u64) as usize;
         self.texture_store_bytes = renderer.map_or(0, |r| r.textures.resident_bytes());
+        let cpu = renderer.map_or_else(Default::default, |r| r.cpu_memory());
+        self.cpu_texture_prefetch = cpu.texture_prefetch;
+        self.cpu_text_bases = (cpu.composed_text + cpu.text_bases) as usize;
+        self.cpu_glyph_sheets = cpu.glyph_sheet_blocks;
+        self.cpu_fonts = cpu.host_fonts;
         self.texture_store_budget = renderer.map_or(0, |r| r.textures.budget_bytes());
         if let Some(state) = engine.gfx_state() {
             let stats = state.surfaces.surface_stats();
@@ -216,6 +276,23 @@ impl Sample {
         self.gpu_texture_count = counts.gpu_textures;
         self.snapshots = counts.snapshots;
         self.hal_textures = counts.hal_textures;
+        self.hal_views = counts.hal_views;
+        self.hal_buffers = counts.hal_buffers;
+        self.hal_bind_groups = counts.hal_bind_groups;
+        self.hal_encoders = counts.hal_encoders;
+        if let Some(renderer) = renderer {
+            let flights = renderer.queue_flights();
+            self.queue_pending = flights.pending;
+            self.queue_peak_pending = flights.peak_pending;
+            self.queue_max_lag_us = flights.max_lag_us;
+            self.queue_waits = flights.waits;
+            self.queue_wait_us = flights.wait_us;
+            let census = renderer.texture_census();
+            self.registry_textures = census.registry;
+            self.registry_bytes = census.registry_bytes;
+            self.idle_pool = census.idle_pool;
+            self.idle_pool_bytes = census.idle_pool_bytes;
+        }
         self.sink_executed = sink.executed;
         self.sink_submits = sink.submits;
         self.sink_readpoint_submits = sink.readpoint_submits;
@@ -228,6 +305,10 @@ impl Sample {
         self.sink_readback_p95_us = sink.readback_p95_us;
         self.sink_readback_p99_us = sink.readback_p99_us;
         self.sink_peak_live_textures = sink.peak_live_textures;
+        self.sink_held_textures = sink.held_textures;
+        self.sink_held_bytes = sink.held_bytes;
+        self.sink_checked_out = sink.checked_out;
+        self.sink_checked_out_held = sink.checked_out_held;
         self.sink_budget = renderer.map_or(0, |r| r.gpu_budgets().sink_surfaces);
         self.sink_text_deferred = sink.text_deferred;
         self.sink_text_materialized = sink.text_materialized;
@@ -281,6 +362,11 @@ impl Sample {
             ("gpu_surfaces", self.gpu_surfaces.to_string()),
             ("gpu_textures", self.gpu_textures.to_string()),
             ("gpu_sink", self.gpu_sink.to_string()),
+            ("gpu_sink_textures", self.gpu_sink_textures.to_string()),
+            ("gpu_sink_targets", self.gpu_sink_targets.to_string()),
+            ("gpu_sink_exact", self.gpu_sink_exact.to_string()),
+            ("gpu_sink_inputs", self.gpu_sink_inputs.to_string()),
+            ("gpu_sink_produced", self.gpu_sink_produced.to_string()),
             ("gpu_readback", self.gpu_readback.to_string()),
             ("gpu_text", self.gpu_text.to_string()),
             ("gpu_vertices", self.gpu_vertices.to_string()),
@@ -290,6 +376,10 @@ impl Sample {
             ("texture_store_budget", self.texture_store_budget.to_string()),
             ("swapchain_bytes", self.swapchain_bytes.to_string()),
             ("malloc_live_bytes", self.malloc_live_bytes.to_string()),
+            ("cpu_texture_prefetch", self.cpu_texture_prefetch.to_string()),
+            ("cpu_text_bases", self.cpu_text_bases.to_string()),
+            ("cpu_glyph_sheets", self.cpu_glyph_sheets.to_string()),
+            ("cpu_fonts", self.cpu_fonts.to_string()),
             ("gfx_installed_bytes", self.gfx_installed_bytes.to_string()),
             ("gfx_pinned_bytes", self.gfx_pinned_bytes.to_string()),
             ("gfx_resident_layers", self.gfx_resident_layers.to_string()),
@@ -300,6 +390,19 @@ impl Sample {
             ("gpu_texture_count", self.gpu_texture_count.to_string()),
             ("snapshots", self.snapshots.to_string()),
             ("hal_textures", self.hal_textures.to_string()),
+            ("hal_views", self.hal_views.to_string()),
+            ("hal_buffers", self.hal_buffers.to_string()),
+            ("hal_bind_groups", self.hal_bind_groups.to_string()),
+            ("hal_encoders", self.hal_encoders.to_string()),
+            ("queue_pending", self.queue_pending.to_string()),
+            ("queue_peak_pending", self.queue_peak_pending.to_string()),
+            ("queue_max_lag_us", self.queue_max_lag_us.to_string()),
+            ("queue_waits", self.queue_waits.to_string()),
+            ("queue_wait_us", self.queue_wait_us.to_string()),
+            ("registry_textures", self.registry_textures.to_string()),
+            ("registry_bytes", self.registry_bytes.to_string()),
+            ("idle_pool", self.idle_pool.to_string()),
+            ("idle_pool_bytes", self.idle_pool_bytes.to_string()),
             ("gfx_gpu_snapshot_bytes", self.gfx_gpu_snapshot_bytes.to_string()),
             ("gfx_gpu_snapshot_versions", self.gfx_gpu_snapshot_versions.to_string()),
             ("sink_executed", self.sink_executed.to_string()),
@@ -308,6 +411,10 @@ impl Sample {
             ("sink_readbacks", self.sink_readbacks.to_string()),
             ("sink_readback_failures", self.sink_readback_failures.to_string()),
             ("sink_peak_live_textures", self.sink_peak_live_textures.to_string()),
+            ("sink_held_textures", self.sink_held_textures.to_string()),
+            ("sink_held_bytes", self.sink_held_bytes.to_string()),
+            ("sink_checked_out", self.sink_checked_out.to_string()),
+            ("sink_checked_out_held", self.sink_checked_out_held.to_string()),
             ("sink_budget", self.sink_budget.to_string()),
             ("sink_text_deferred", self.sink_text_deferred.to_string()),
             ("sink_text_materialized", self.sink_text_materialized.to_string()),

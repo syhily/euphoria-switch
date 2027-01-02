@@ -14,6 +14,7 @@ use crate::wgpu::device::PIPELINE;
 use crate::wgpu::device::TARGET;
 use crate::wgpu::device::backend_name;
 use crate::wgpu::device::backends_name;
+use crate::wgpu::device::flights::Flights;
 use crate::wgpu::device::record_device_error;
 use crate::wgpu::device::select_adapter_by_name;
 
@@ -30,6 +31,7 @@ pub struct GpuContext {
     pub dxil_dir: Option<std::path::PathBuf>,
     pub spv_dir: Option<std::path::PathBuf>,
     pub error_file: Option<std::path::PathBuf>,
+    pub(crate) flights: std::sync::Arc<Flights>,
 }
 
 impl GpuContext {
@@ -134,6 +136,7 @@ impl GpuContext {
             dxil_dir: None,
             spv_dir: std::env::var_os("YU_SPV_DIR").map(std::path::PathBuf::from),
             error_file: options.error_file.clone(),
+            flights: std::sync::Arc::default(),
         })
     }
 

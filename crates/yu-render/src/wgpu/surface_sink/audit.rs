@@ -21,10 +21,23 @@ impl SinkShared {
     }
 
     pub(crate) fn live_texture_ids(&self, out: &mut std::collections::BTreeSet<u64>) {
-        self.surfaces.live_texture_ids(out);
-        self.gpu.live_texture_ids(out);
-        self.text_gpu.borrow().live_texture_ids(out);
-        self.targets.live_texture_ids(out);
+        self.visit_textures(&mut |id, _| {
+            out.insert(id);
+        });
+    }
+
+    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+        self.surfaces.visit_textures(visit);
+        self.gpu.visit_textures(visit);
+        self.targets.visit_textures(visit);
+        self.text_gpu.borrow().visit_textures(visit);
+        if let Some(exact) = &self.exact {
+            exact.visit_textures(visit);
+        }
+    }
+
+    pub(crate) fn idle_pool(&self) -> (usize, usize) {
+        self.gpu.idle_pool()
     }
 
     pub(crate) fn holds_texture(&self, id: u64) -> Vec<&'static str> {
@@ -109,6 +122,10 @@ impl SinkShared {
         stats.cpu_fallbacks_by = shared.stats.cpu_fallbacks_by;
         stats.budget_refusals = shared.stats.budget_refusals;
         stats.resample_map_bytes = shared.resample_map_bytes;
+        (stats.held_textures, stats.held_bytes) = crate::wgpu::surface_sink::readback::closure_held_textures();
+        let surfaces = shared.surfaces.stats();
+        stats.checked_out = surfaces.checked_out;
+        stats.checked_out_held = surfaces.checked_out_held;
         stats
     }
 

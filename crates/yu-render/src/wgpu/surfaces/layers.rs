@@ -68,6 +68,8 @@ impl LayerSurfaces {
             pending_bytes: self.pending_bytes,
             retirement_submitted: self.submitted,
             retirement_completed: self.completed.load(Ordering::Acquire),
+            checked_out: self.checked_out.len(),
+            checked_out_held: self.checked_out.iter().filter(|tex| Rc::strong_count(tex) > 1).count(),
             ..self.stats
         }
     }

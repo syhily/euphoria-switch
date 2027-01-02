@@ -70,7 +70,7 @@ impl WgpuRenderer {
         self.adopt_surface_textures(frame);
         let mut sink = self.sink_handover();
         if !streaming && let Some(buffer) = sink.as_mut().and_then(surface_sink::SinkHandover::take) {
-            self.gpu.ctx.queue.submit(Some(buffer));
+            self.gpu.ctx.submit(Some(buffer));
             Self::complete_sink(&sink);
         }
         let mut prepared = Vec::new();
@@ -162,7 +162,7 @@ impl WgpuRenderer {
 
         let t_read0 = started.elapsed();
         let (screen_surface, screen_readback_bytes) = if !needs_cpu_screen {
-            self.gpu.ctx.queue.submit(Some(encoder.finish()));
+            self.gpu.ctx.submit(Some(encoder.finish()));
             let reused = match &self.backbuffer {
                 Some(prev) => Arc::clone(prev),
                 None => Arc::new(Surface::new(screen_width, screen_height, [0, 0, 0, 255])),

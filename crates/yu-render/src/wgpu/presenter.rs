@@ -350,7 +350,7 @@ impl WindowPresenter {
                 pass.draw(0..3, 0..1);
             }
         }
-        ctx.queue.submit([encoder.finish()]);
+        ctx.submit([encoder.finish()]);
         ctx.queue.present(frame);
         Ok(true)
     }

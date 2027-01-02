@@ -310,7 +310,15 @@ impl GlyphAtlas {
     }
 
     pub(super) fn live_texture_ids(&self, out: &mut std::collections::BTreeSet<u64>) {
-        out.extend(self.pages.iter().map(|page| page.id));
+        self.visit_textures(&mut |id, _| {
+            out.insert(id);
+        });
+    }
+
+    pub(super) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+        for page in &self.pages {
+            visit(page.id, page.bytes);
+        }
     }
 
     fn allocate(

@@ -168,6 +168,7 @@ impl hal::Device for Device {
         let size = align_up(unsafe { dkImageLayoutGetSize(&layout) }, alignment);
         let size = u32::try_from(size).map_err(|_| hal::DeviceError::OutOfMemory)?;
         let memory = ImagePool::allocate(&self.shared, size, alignment).ok_or(hal::DeviceError::OutOfMemory)?;
+        crate::deko3d::memory::note_texture(true);
         let mut image = Box::new(DkImage::default());
         // SAFETY: The reserved range covers the layout and its offset satisfies dkImageLayoutGetAlignment.
         unsafe { dkImageInitialize(&mut *image, &layout, memory.block, memory.offset) };
@@ -187,6 +188,7 @@ impl hal::Device for Device {
         })
     }
     unsafe fn destroy_texture(&self, texture: Texture) {
+        crate::deko3d::memory::note_texture(false);
         if let Some(memory) = texture.mem_block {
             ImagePool::release(&self.shared, memory);
         }
@@ -235,6 +237,7 @@ impl hal::Device for Device {
         } else {
             None
         };
+        crate::deko3d::memory::note_texture_view(true);
         Ok(TextureView {
             view,
             descriptor,
@@ -243,6 +246,7 @@ impl hal::Device for Device {
         })
     }
     unsafe fn destroy_texture_view(&self, view: TextureView) {
+        crate::deko3d::memory::note_texture_view(false);
         let mut pool = self.shared.descriptors.lock();
         for id in [view.descriptor, view.storage_descriptor].into_iter().flatten() {
             pool.free_images.release(id);
@@ -420,7 +424,11 @@ impl hal::Device for Device {
     }
 
     fn get_internal_counters(&self) -> wgt::HalCounters {
-        Default::default()
+        let stats = crate::deko3d::memory::memory_stats();
+        let counters = wgt::HalCounters::default();
+        counters.textures.set(stats.textures as isize);
+        counters.texture_views.set(stats.texture_views as isize);
+        counters
     }
 
     fn check_if_oom(&self) -> DeviceResult<()> {

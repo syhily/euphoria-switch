@@ -68,6 +68,7 @@ impl WgpuRenderer {
             let mut sink = shared.borrow_mut();
             sink.set_surface_budget(Some(budgets.sink_surfaces));
             sink.set_input_budget(budgets.sink_inputs);
+            sink.set_idle_budget(budgets.idle_textures);
         }
         self.readback = ReadbackCache::new();
         self.snapshot_readback = ReadbackCache::new();

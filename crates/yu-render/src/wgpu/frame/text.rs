@@ -76,7 +76,15 @@ impl TextUploads {
     }
 
     pub(crate) fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
-        out.extend(self.layers.values().map(|(_, tex)| tex.id));
+        self.visit_textures(&mut |id, _| {
+            out.insert(id);
+        });
+    }
+
+    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+        for (_, tex) in self.layers.values() {
+            visit(tex.id, tex.bytes());
+        }
     }
 
     pub(crate) fn holds_texture(&self, id: u64) -> bool {

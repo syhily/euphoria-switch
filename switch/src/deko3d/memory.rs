@@ -39,6 +39,10 @@ pub struct MemoryStats {
     pub gpu_mappings: usize,
 
     pub peak_gpu_mappings: usize,
+
+    pub textures: usize,
+
+    pub texture_views: usize,
 }
 
 impl MemoryStats {
@@ -188,6 +192,10 @@ struct Counters {
     gpu_mappings: AtomicUsize,
 
     peak_gpu_mappings: AtomicUsize,
+
+    textures: AtomicUsize,
+
+    texture_views: AtomicUsize,
 }
 
 impl Counters {
@@ -208,6 +216,8 @@ impl Counters {
             peak_bytes: AtomicUsize::new(0),
             gpu_mappings: AtomicUsize::new(0),
             peak_gpu_mappings: AtomicUsize::new(0),
+            textures: AtomicUsize::new(0),
+            texture_views: AtomicUsize::new(0),
         }
     }
 
@@ -239,6 +249,24 @@ pub fn memory_stats() -> MemoryStats {
         peak_bytes: COUNTERS.peak_bytes.load(Ordering::Relaxed),
         gpu_mappings: COUNTERS.gpu_mappings.load(Ordering::Relaxed),
         peak_gpu_mappings: COUNTERS.peak_gpu_mappings.load(Ordering::Relaxed),
+        textures: COUNTERS.textures.load(Ordering::Relaxed),
+        texture_views: COUNTERS.texture_views.load(Ordering::Relaxed),
+    }
+}
+
+pub(crate) fn note_texture(created: bool) {
+    if created {
+        COUNTERS.textures.fetch_add(1, Ordering::Relaxed);
+    } else {
+        COUNTERS.textures.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+pub(crate) fn note_texture_view(created: bool) {
+    if created {
+        COUNTERS.texture_views.fetch_add(1, Ordering::Relaxed);
+    } else {
+        COUNTERS.texture_views.fetch_sub(1, Ordering::Relaxed);
     }
 }
 
