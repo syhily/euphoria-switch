@@ -270,7 +270,11 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   `[0x78, 0x1b, 0x73, 0x30]`; `math3d_position_scale` fixed `1.28`; icons embedded; video only
   `plm::PlmMovieHost` via `crate::movie::build_movie_host()` (MPEG-1 video; MP2 audio through pl_mpeg; MPEG-1
   Layer III audio through `southstar_codecs::minimp3` after `yu_format::movie::mpeg` extracts the audio
-  elementary stream; `MovieHost::open_owned` hands the movie bytes to the backend by ownership); bundled assets
+  elementary stream; `MovieHost::open_owned` hands the movie bytes to the backend by ownership — the decoder
+  takes the whole container, 45–186 MiB for the `pac/*.ypf` movies, so the host drops the decoder, the
+  container bytes and the extracted audio stream as soon as the video and audio streams have drained and
+  keeps only the last frame presentable; `resident_bytes()` reports what is still held and the macOS soak
+  subtracts it from the live malloc slope); bundled assets
   via `Project::overlay()` `SharedMem` (mount order: pack, loose, resources, `overlay`; loose directory sources
   hide only files carrying the `YPF\0` magic, so non-YPF `.ypf` files such as the `pac/*.ypf` MPEG-PS movies
   stay readable as loose files); VM events emitted directly via `emit`
@@ -497,8 +501,10 @@ version 1):
   `counters` feature, and on the Switch HAL counted in deko3d's own allocator). `texture_census()` sums the
   registries into `registry`/`registry_bytes` and the idle pools into `idle_pool`/`idle_pool_bytes`, so
   `hal_textures − registry − idle_pool` is the number of live textures no registry explains;
-  `SurfaceSinkStats::held_textures`/`held_bytes` count the textures the sink's readback closures still own and
-  `checked_out`/`checked_out_held` the pool's outstanding textures. `GpuMemory` breaks the sink total into
+  `SurfaceSinkStats::held_textures`/`held_bytes` count the textures the sink's readback closures still own,
+  `checked_out`/`checked_out_held` the pool's outstanding textures and `pooled_bytes` the idle surface pool,
+  which the macOS soak subtracts (with both idle texture pools) from the Metal and renderer totals before
+  judging growth, since those pools are bounded by their own budget verdicts. `GpuMemory` breaks the sink total into
   `sink_textures`, `sink_targets`, `sink_exact`, `sink_inputs` and `sink_produced`. `texture_holders(id)` lists
   every registry that still holds a texture (`surfaces.*`, `targets`, `textures.*`, `text_uploads`, `text_gpu.*`,
   `pipelines.*`, `exact_compose.bind_groups`, `sink.*`), and `texture_registry()` does so for every live id,

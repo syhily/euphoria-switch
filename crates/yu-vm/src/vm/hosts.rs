@@ -51,6 +51,9 @@ impl Hosts {
     pub fn movie_host_mut(&mut self) -> Option<&mut (dyn yu_model::event::MovieHost + 'static)> {
         self.movie_host.as_deref_mut()
     }
+    pub fn movie_bytes(&self) -> usize {
+        self.movie_host.as_ref().map_or(0, |host| host.resident_bytes())
+    }
     pub fn set_sound_host(&mut self, host: Box<dyn yu_model::event::SoundHost>) {
         self.sound_host = Some(host);
     }

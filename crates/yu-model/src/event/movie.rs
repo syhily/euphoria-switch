@@ -91,4 +91,8 @@ pub trait MovieHost {
     }
 
     fn close(&mut self);
+
+    fn resident_bytes(&self) -> usize {
+        0
+    }
 }

@@ -22,9 +22,11 @@ impl MovieHost for PlmMovieHost {
             .filter(|&layer| layer == MPEG_AUDIO_LAYER_III)
             .and_then(|_| audio_elementary_stream(&bytes))
             .map(Mp3Track::new);
+        self.source_bytes = bytes.len();
         let mut plm = Plm::new(bytes);
         let (w, h) = (plm.width(), plm.height());
         if w <= 0 || h <= 0 {
+            self.source_bytes = 0;
             return Err(Diag::recoverable("movie.decode", Boundary::Data).with_detail(
                 "movie container/bitstream has no decodable MPEG-1 video stream (pl_mpeg supports only MPEG-1 \
                  program streams)"
@@ -89,11 +91,15 @@ impl MovieHost for PlmMovieHost {
     }
 
     fn frame(&mut self, now_ms: u64) -> Option<MovieFrame<'_>> {
-        if self.playing && !self.ended {
+        if self.playing {
             let start = *self.start_ms.get_or_insert(now_ms);
             let target = now_ms.saturating_sub(start) as f64 / 1000.0;
-            self.advance_to(target, 4);
-            self.pump_audio(target);
+            if !self.ended {
+                self.advance_to(target, 4);
+            }
+            if self.plm.is_some() || self.mp3.is_some() {
+                self.pump_audio(target);
+            }
         }
         self.current()
     }
@@ -125,8 +131,14 @@ impl MovieHost for PlmMovieHost {
         "builtin"
     }
 
+    fn resident_bytes(&self) -> usize {
+        PlmMovieHost::resident_bytes(self)
+    }
+
     fn close(&mut self) {
         self.plm = None;
+        self.mp3 = None;
+        self.source_bytes = 0;
         self.media = None;
         self.rgba.clear();
         self.size = (0, 0);

@@ -85,6 +85,10 @@ impl PlmMovieHost {
                 }
             }
         }
+        if self.ended && (self.mp3.is_some() || !self.has_audio) {
+            self.source_bytes = 0;
+            return;
+        }
         self.plm = Some(plm);
     }
 
@@ -97,6 +101,9 @@ impl PlmMovieHost {
             let packets = mp3.pump(target + lead, &mut self.audio_out, &mut self.audio_time);
             self.audio_rate = mp3.rate();
             self.audio_packets += u64::from(packets);
+            if self.ended && mp3.finished() {
+                self.mp3 = None;
+            }
             return;
         }
         if self.audio_rate == 0 {
@@ -107,8 +114,10 @@ impl PlmMovieHost {
         };
         let rate = f64::from(self.audio_rate);
         let mut packets = 0u32;
+        let mut drained = false;
         while packets < 32 && self.audio_time <= target + lead {
             let Some(samples) = plm.decode_audio() else {
+                drained = true;
                 break;
             };
             let frames = samples.interleaved.len() / 2;
@@ -120,6 +129,10 @@ impl PlmMovieHost {
             packets += 1;
         }
         self.audio_packets += u64::from(packets);
+        if drained && self.ended {
+            self.source_bytes = 0;
+            return;
+        }
         self.plm = Some(plm);
     }
 }

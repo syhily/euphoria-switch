@@ -140,6 +140,38 @@ fn decodes_mp3_audio_track() {
 }
 
 #[test]
+fn releases_the_decoder_and_its_bytes_once_the_streams_end() {
+    let mut host = PlmMovieHost::new();
+    host.open(b"mp3_track.bin", MP3_FIXTURE).expect("open");
+    host.set_playing(true).expect("play");
+    let opened = host.resident_bytes();
+    assert!(
+        opened > MP3_FIXTURE.len(),
+        "the whole source is resident while decoding"
+    );
+    let mut last = None;
+    for tick in 0..1200 {
+        if let Some(frame) = host.frame(tick * 16) {
+            last = Some((frame.width, frame.height));
+        }
+        let mut pcm = Vec::new();
+        let _ = host.take_audio(&mut pcm);
+    }
+    assert!(host.ended, "twenty seconds drain a 1.5s fixture");
+    assert!(
+        !host.holds_source(),
+        "the decoder and the container bytes are released at the end"
+    );
+    assert!(
+        host.resident_bytes() <= 160 * 120 * 4 + 64 * 1024,
+        "only the last frame and the pcm ring stay resident, got {}",
+        host.resident_bytes()
+    );
+    assert_eq!(host.media_size(), Some((160, 120)));
+    assert_eq!(last, Some((160, 120)), "the last frame stays presentable");
+}
+
+#[test]
 fn real_game_movies_open_with_audio() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")

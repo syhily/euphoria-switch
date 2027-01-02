@@ -32,6 +32,14 @@ impl Mp3Track {
         self.rate
     }
 
+    pub(super) fn finished(&self) -> bool {
+        self.cursor >= self.stream.len()
+    }
+
+    pub(super) fn resident_bytes(&self) -> usize {
+        self.stream.len()
+    }
+
     pub(super) fn pump(&mut self, until: f64, out: &mut Vec<i16>, time: &mut f64) -> u32 {
         let mut packets = 0u32;
         while *time <= until && self.cursor < self.stream.len() && packets < PUMP_PACKET_LIMIT {

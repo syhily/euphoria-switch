@@ -5,6 +5,8 @@ mod playback;
 use southstar_codecs::plmpeg::Plm;
 use yu_model::event::MovieGeometry;
 
+use crate::movie::plm::mp3::Mp3Track;
+
 pub struct PlmMovieHost {
     pub(super) plm: Option<Plm>,
     pub(super) media: Option<(u32, u32)>,
@@ -23,6 +25,7 @@ pub struct PlmMovieHost {
     pub(super) audio_out: Vec<i16>,
     pub(super) audio_packets: u64,
     mp3: Option<mp3::Mp3Track>,
+    source_bytes: usize,
 }
 
 impl Default for PlmMovieHost {
@@ -52,7 +55,18 @@ impl PlmMovieHost {
             audio_out: Vec::new(),
             audio_packets: 0,
             mp3: None,
+            source_bytes: 0,
         }
+    }
+
+    #[must_use]
+    pub fn resident_bytes(&self) -> usize {
+        self.source_bytes + self.mp3.as_ref().map_or(0, Mp3Track::resident_bytes) + self.rgba.len()
+    }
+
+    #[must_use]
+    pub fn holds_source(&self) -> bool {
+        self.plm.is_some()
     }
 
     #[must_use]
