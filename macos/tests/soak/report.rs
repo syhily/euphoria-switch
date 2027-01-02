@@ -283,14 +283,11 @@ fn split_half(values: &[f64]) -> (Vec<f64>, Vec<f64>) {
 
 fn live_beyond_caches(row: &Sample) -> f64 {
     (row.malloc_live_bytes
-        .saturating_sub(row.texture_store_bytes)
-        .saturating_sub(row.cpu_texture_prefetch)
-        .saturating_sub(row.cpu_text_bases)
+        .saturating_sub(row.pixel_bytes)
         .saturating_sub(row.cpu_glyph_sheets)
         .saturating_sub(row.cpu_fonts)
         .saturating_sub(row.cpu_movie_bytes)
-        .saturating_sub(row.cpu_sound_bytes)
-        .saturating_sub(row.cpu_pixels_bytes)) as f64
+        .saturating_sub(row.cpu_sound_bytes)) as f64
 }
 
 fn mib(bytes: u64) -> f64 {
@@ -545,7 +542,7 @@ pub(crate) fn verdicts(
             None => Status::Inconclusive,
         },
         detail: format!(
-            "live malloc bytes beyond the asset, prefetch and text caches {} MiB/min from {:.0}s on (limit {:.1}); raw footprint {} MiB/min",
+            "live malloc bytes beyond every decoded pixel, glyph sheet, font, movie and sound cache {} MiB/min from {:.0}s on (limit {:.1}); raw footprint {} MiB/min",
             slope_since(rows, cut, live_beyond_caches)
             .map_or_else(|| "n/a".to_string(), |slope| format!("{slope:+.2}")),
             cut,
@@ -768,6 +765,18 @@ pub(crate) fn write_report(
                 start as u64,
                 end as u64,
                 0,
+            ));
+        }
+        rows.push(resource_row(
+            "decoded pixels, every holder (MiB)",
+            first.pixel_bytes as u64,
+            last.pixel_bytes as u64,
+            peak(|row| row.pixel_bytes as u64),
+        ));
+        if !last.pixel_holders.is_empty() {
+            rows.push(format!(
+                "| decoded pixel holders at the end | {} |\n",
+                last.pixel_holders.replace(';', " · ")
             ));
         }
         rows.push(resource_row(

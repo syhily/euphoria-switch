@@ -199,10 +199,9 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   command returns. `GfxState::surface_stats()` is cumulative for `commands`, `versions_created`, `cow_bytes`
   (bytes of shared storage replaced by a publish) and `flushes` (sink flushes that reported a submit), and a
   snapshot for `resident_layers`, `installed_bytes` and `pinned_bytes` (logical canvas bytes) and
-  `cpu_pixels_bytes`/`cpu_pixel_storages` (the CPU pixel memory actually held by the layer versions and the
-  `frozen_pixels` entries: every decoded leaf under a `Ready`, `Composite` or `Patched` storage, every
-  memoized readback and pixel block and every version memo, deduplicated by storage identity;
-  `GfxState::cpu_pixel_ledger()` returns the same pair and `frozen_pixels` counts the entries).
+  `cpu_pixels_bytes`/`cpu_pixel_storages` (the decoded pixel bytes and texture count the pixel registry
+  attributes to `yu-gfx` holders: the layer versions, the `frozen_pixels` entries, their memos and readback
+  blocks; `GfxState::cpu_pixel_ledger()` returns the same pair and `frozen_pixels` counts the entries).
   `GfxState::set_cpu_pixel_budget(bytes)` bounds it (128 MiB on hosts, 32 MiB on Horizon): at every FrameEnd
   the coldest holders that were not read during the tick are rewritten so their decoded assets become a lazy
   reload through the asset loader and their memos drop, at most eight per tick; the next read decodes the
@@ -508,6 +507,13 @@ version 1):
   bytes); the prefetch queue charges every decode still running on a worker a reservation (a running average of
   finished decode sizes, 1 MiB at first) against `prefetch_mb`, so dispatch, insert and eviction all compare
   pooled plus reserved against the budget and a budget that cannot hold one reservation dispatches nothing.
+  Decoded pixels are held through `yu_gfx::Pixels` everywhere: the struct is the only place that may name
+  `Rc<Texture>`/`Weak<Texture>` (the style checker enforces it), it has no `Clone`, `share()` is the only
+  copy and records the caller's `Location` in a thread-local registry, `get()` reads, `make_mut()` copies on
+  write, `take_exclusive()` reclaims a sole owner's `Texture`, and `weak()`/`WeakPixels::upgrade()` keep
+  weak handles from counting as holders. Every helper that shares on a caller's behalf is `#[track_caller]`
+  (`read_pixels`, `resolve_shared`, the `Clone` impls of `FrozenSurface`, `FrozenAsset` and
+  `ComposedLayer`), so `pixel_registry()` names the real holding line.
   `cache_counts()` also reports the live HAL counts from the device's internal counters (`hal_textures`,
   `hal_views`, `hal_buffers`, `hal_bind_groups`, `hal_encoders`; real because the workspace enables wgpu's
   `counters` feature, and on the Switch HAL counted in deko3d's own allocator). `texture_census()` sums the

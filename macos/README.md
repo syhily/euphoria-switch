@@ -120,16 +120,17 @@ backlog. The lifecycle scenario cycles through an engine restart, host suspend a
 taking a settled checkpoint after each cycle. Once per second it samples RSS and physical footprint
 (`mach_task_self` VM info), `MTLDevice.currentAllocatedSize`, the live HAL resource counts and the
 `texture_census()` registries behind them, the renderer's `gpu_memory()`/`cache_counts()` (the sink part broken
-down by holder), surface-sink statistics (including the textures its closures and pool still hold), the CPU
-pixel memory held by the surface versions and the host-side caches (asset cache, prefetch queue, text bases,
-glyph sheets, fonts), the in-flight queue submissions and their completion lag, frame-time percentiles, thread
+down by holder), surface-sink statistics (including the textures its closures and pool still hold), every decoded
+`Texture` through the `yu_gfx::Pixels` registry (live textures, bytes and the ten largest holder call sites) and
+the host-side caches (asset cache, prefetch queue, text bases, glyph sheets, fonts), the in-flight queue
+submissions and their completion lag, frame-time percentiles, thread
 and file-descriptor counts into `soak.csv`. `report.md` and `verdict.txt` apply the pass criteria: every
 scenario was actually entered (its samples show the expected `ScreenKind` base and overlay), steady-state GPU growth
 beyond the budgeted caches (Metal bytes and the renderer total minus the targets, surface pools, texture
 caches, sink, text layers and uploads, each of which is judged by its own ceiling or the census gap) and the
 growth of live malloc bytes (`mstats`) beyond the
-attributed CPU caches (asset cache, prefetch queue, text bases, glyph sheets, fonts, movie decoder, sound
-PCM, frozen layer pixels) at most 1 MiB/min after
+attributed CPU memory (every decoded pixel from the `Pixels` registry, asset cache, prefetch queue, text bases,
+glyph sheets, fonts, movie decoder, sound PCM) at most 1 MiB/min after
 warm-up (fitted on 8 s window minima so overlay churn does not count; in a cyclic scenario the first quarter of
 every cycle is skipped, and physical footprint is reported beside the live bytes because it also counts the
 freed-but-dirty pages the allocator keeps),

@@ -79,6 +79,12 @@ impl WindowStats {
     }
 }
 
+fn site_label(file: &str) -> String {
+    let file = file.strip_prefix("crates/").unwrap_or(file);
+    let (crate_name, path) = file.split_once('/').unwrap_or(("", file));
+    format!("{crate_name}/{path}")
+}
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Sample {
     pub(crate) elapsed_s: f64,
@@ -146,6 +152,12 @@ pub(crate) struct Sample {
     pub(crate) cpu_sound_bytes: usize,
 
     pub(crate) gfx_cpu_pixel_budget: usize,
+
+    pub(crate) pixel_textures: usize,
+
+    pub(crate) pixel_bytes: usize,
+
+    pub(crate) pixel_holders: String,
 
     pub(crate) gfx_installed_bytes: usize,
 
@@ -271,6 +283,16 @@ impl Sample {
         self.cpu_movie_bytes = engine.movie_bytes();
         self.cpu_sound_bytes = engine.sound_bytes();
         self.gfx_cpu_pixel_budget = engine.gfx_state().map_or(0, |state| state.surfaces.cpu_pixel_budget());
+        let registry = yu_gfx::pixel_registry();
+        self.pixel_textures = registry.textures;
+        self.pixel_bytes = registry.bytes;
+        self.pixel_holders = registry
+            .holders
+            .iter()
+            .take(10)
+            .map(|holder| format!("{}:{}={}", site_label(holder.file), holder.line, holder.bytes))
+            .collect::<Vec<_>>()
+            .join(";");
         self.texture_store_budget = renderer.map_or(0, |r| r.textures.budget_bytes());
         if let Some(state) = engine.gfx_state() {
             let stats = state.surfaces.surface_stats();
@@ -396,6 +418,9 @@ impl Sample {
             ("cpu_movie_bytes", self.cpu_movie_bytes.to_string()),
             ("cpu_sound_bytes", self.cpu_sound_bytes.to_string()),
             ("gfx_cpu_pixel_budget", self.gfx_cpu_pixel_budget.to_string()),
+            ("pixel_textures", self.pixel_textures.to_string()),
+            ("pixel_bytes", self.pixel_bytes.to_string()),
+            ("pixel_holders", self.pixel_holders.clone()),
             ("gfx_installed_bytes", self.gfx_installed_bytes.to_string()),
             ("gfx_pinned_bytes", self.gfx_pinned_bytes.to_string()),
             ("gfx_resident_layers", self.gfx_resident_layers.to_string()),

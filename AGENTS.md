@@ -44,6 +44,10 @@ Required checks before finishing (must exit 0; preserve `cargo test`'s exit code
 - Horizon-only code (`#[cfg(target_os = "horizon")]` in `switch/src/horizon/`, `switch/src/dk_present/window.rs`,
   `crates/yu-save/src/horizon.rs`) is not compiled by host checks. Cross-check
   in devkitPro when available, or state plainly in the report that it was only reviewed statically.
+- Decoded pixels: `Rc<Texture>` and `Weak<Texture>` appear only in `crates/yu-gfx/src/surface/pixels.rs`;
+  every other module holds decoded pixels through `yu_gfx::Pixels` (`share()` copies, `get()` reads,
+  `weak()`/`WeakPixels::upgrade()` for weak handles, `#[track_caller]` on helpers that share for a caller) so
+  `pixel_registry()` can attribute every holder; `tools/euphoria_rust_style_check.py` rejects the raw handle.
 - FFI declarations are rust-bindgen output committed as `bindings.rs` (`switch/src/deko3d/ffi/`,
   `crates/yu-nx/`, `macos/src/`, `linux/src/`). Never edit or hand-write them: change the allowlists in
   `tools/bindings/src/` and regenerate (`deko3d`/`libnx` run inside the devkitPro image from `tools/build`,

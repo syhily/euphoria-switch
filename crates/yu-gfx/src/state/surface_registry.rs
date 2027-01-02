@@ -17,6 +17,7 @@ use crate::surface::SurfaceSink;
 use crate::surface::SurfaceStats;
 use crate::surface::SurfaceVersion;
 use crate::surface::command::SurfaceOp;
+use crate::surface::pixels::REGISTRY;
 use crate::surface::session::SurfaceInput;
 use crate::surface::session::SurfaceOutcome;
 
@@ -110,22 +111,11 @@ impl SurfaceRegistry {
     }
 
     pub fn cpu_pixel_ledger(&self) -> (usize, usize) {
-        let mut leaves = BTreeMap::new();
-        for entry in self.surfaces.borrow().entries() {
-            let Some(version) = &entry.version else {
-                continue;
-            };
-            version.visit_cpu_leaves(&mut |leaf, bytes| {
-                leaves.insert(leaf, bytes);
-            });
-        }
-        for version in self.frozen_pixels.values() {
-            version.surface.visit_cpu_leaves(&mut |leaf, bytes| {
-                leaves.insert(leaf, bytes);
-            });
-        }
-        (leaves.values().sum(), leaves.len())
+        let keys: Vec<usize> = crate::pixel_textures_in("/yu-gfx/src/").collect();
+        let bytes = REGISTRY.with(|registry| registry.borrow().bytes(&keys));
+        (bytes, keys.len())
     }
+
     pub fn gpu_snapshot_budget(&self) -> usize {
         self.gpu_snapshot_budget
     }
