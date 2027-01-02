@@ -17,6 +17,8 @@ pub use pixels::gpu_pixel_holders_of;
 pub use pixels::gpu_pixel_live_ids;
 pub use pixels::gpu_pixel_registry;
 pub use pixels::gpu_pixel_registry_by_id;
+#[cfg(feature = "test-support")]
+pub use pixels::leak_strong_handle;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 

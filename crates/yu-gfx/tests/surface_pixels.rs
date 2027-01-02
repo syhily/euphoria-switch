@@ -139,3 +139,18 @@ fn pixel_bytes_in_counts_a_texture_once_however_many_holders_it_has() {
     drop(pixels);
     assert_eq!(pixel_bytes_in("/yu-gfx/tests/"), 0);
 }
+
+#[test]
+fn a_strong_handle_outside_the_registry_fails_the_debug_check() {
+    let owner = Pixels::new(rgba(7));
+    let leaked = yu_gfx::pixels::leak_strong_handle(&owner);
+    assert_eq!(leaked.strong_count(), 2);
+    let caught = std::panic::catch_unwind(yu_gfx::pixel_registry);
+    let message = caught.expect_err("the registry must see the unregistered handle");
+    let message = message.downcast_ref::<String>().cloned().unwrap_or_default();
+    assert!(message.contains("2 strong handles but 1 registered"), "{message}");
+    drop(leaked);
+    assert_eq!(yu_gfx::pixel_registry().textures, 1);
+    drop(owner);
+    assert_eq!(yu_gfx::pixel_registry().textures, 0);
+}

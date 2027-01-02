@@ -15,7 +15,7 @@ workspace = true
 [dependencies]
 yu-diag = { path = "../yu-diag" }
 yu-format = { path = "../yu-format" }
-yu-gfx = { path = "../yu-gfx" }
+yu-gfx = { path = "../yu-gfx", features = ["test-support"] }
 yu-render = { path = "../yu-render", default-features = false, features = ["test-support"] }
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "webp"] }
 log.workspace = true

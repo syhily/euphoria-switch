@@ -3,6 +3,7 @@ use yu_render::wgpu::surfaces::GpuPixels;
 use yu_render::wgpu::surfaces::TexRef;
 use yu_render::wgpu::surfaces::gpu_pixel_holders_by_id;
 use yu_render::wgpu::surfaces::gpu_pixel_registry;
+use yu_render::wgpu::surfaces::leak_strong_handle;
 
 fn texref(ctx: &GpuContext, id: u64, width: u32, height: u32) -> TexRef {
     let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
@@ -122,4 +123,18 @@ fn the_renderer_registry_names_call_sites_after_a_frame_and_empties_on_reset() {
     renderer.reset();
     let census = renderer.texture_census();
     assert_eq!(census.registry, 0, "{census:?}");
+}
+
+#[test]
+fn a_strong_gpu_handle_outside_the_registry_fails_the_debug_check() {
+    let Some(ctx) = crate::support::test_gpu_context() else {
+        return;
+    };
+    let owner = GpuPixels::new(texref(&ctx, 9004, 4, 4));
+    let leaked = leak_strong_handle(&owner);
+    assert_eq!(leaked.strong_count(), 2);
+    let caught = std::panic::catch_unwind(gpu_pixel_registry);
+    assert!(caught.is_err(), "the registry must see the unregistered handle");
+    drop(leaked);
+    assert_eq!(gpu_pixel_holders_by_id(9004).len(), 1);
 }

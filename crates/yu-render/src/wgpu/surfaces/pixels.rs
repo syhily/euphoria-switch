@@ -5,7 +5,10 @@ use std::ops::Deref;
 use std::rc::Rc;
 use std::rc::Weak;
 
+use yu_gfx::HandleLedger;
+use yu_gfx::HoldKind;
 use yu_gfx::Holder;
+use yu_gfx::KindCount;
 use yu_gfx::PixelHolder;
 use yu_gfx::Site;
 use yu_gfx::SiteCount;
@@ -26,6 +29,8 @@ pub struct GpuPixelRegistry {
     pub bytes: usize,
 
     pub holders: Vec<GpuPixelHolder>,
+
+    pub by_kind: [KindCount; 5],
 }
 
 impl From<SiteCounts> for GpuPixelRegistry {
@@ -34,23 +39,40 @@ impl From<SiteCounts> for GpuPixelRegistry {
             textures: counts.textures,
             bytes: counts.bytes,
             holders: counts.sites.into_iter().map(GpuPixelHolder::from).collect(),
+            by_kind: counts.by_kind,
         }
     }
 }
 
+impl GpuPixelRegistry {
+    pub fn kind_bytes(&self, kind: HoldKind) -> usize {
+        self.by_kind
+            .iter()
+            .find(|count| count.kind == kind)
+            .map_or(0, |count| count.bytes)
+    }
+}
+
 struct Registry {
-    live: BTreeMap<usize, Tracked>,
+    ledger: HandleLedger<TexRef>,
 }
 
 thread_local! {
-    static REGISTRY: RefCell<Registry> = const { RefCell::new(Registry { live: BTreeMap::new() }) };
+    static REGISTRY: RefCell<Registry> = const {
+        RefCell::new(Registry {
+            ledger: HandleLedger {
+                live: BTreeMap::new(),
+                handles: 0,
+            },
+        })
+    };
 }
 
 struct Guard(Holder);
 
 impl Drop for Guard {
     fn drop(&mut self) {
-        REGISTRY.with(|registry| self.0.release(&mut registry.borrow_mut().live));
+        REGISTRY.with(|registry| registry.borrow_mut().ledger.release(&self.0));
     }
 }
 
@@ -67,8 +89,12 @@ pub struct WeakGpuPixels {
 
 fn register(inner: Rc<TexRef>, site: Site) -> GpuPixels {
     let key = Rc::as_ptr(&inner) as usize;
-    let holder =
-        REGISTRY.with(|registry| Holder::track(&mut registry.borrow_mut().live, key, inner.bytes(), inner.id, site));
+    let holder = REGISTRY.with(|registry| {
+        let ledger = &mut registry.borrow_mut().ledger;
+        let holder = Holder::track(&mut ledger.live, key, inner.bytes(), inner.id, site, &inner);
+        ledger.track(&holder);
+        holder
+    });
     GpuPixels {
         holder: Guard(holder),
         inner,
@@ -78,12 +104,22 @@ fn register(inner: Rc<TexRef>, site: Site) -> GpuPixels {
 impl GpuPixels {
     #[track_caller]
     pub fn new(tex: TexRef) -> Self {
-        register(Rc::new(tex), site())
+        Self::new_as(tex, HoldKind::Transient)
+    }
+
+    #[track_caller]
+    pub fn new_as(tex: TexRef, kind: HoldKind) -> Self {
+        register(Rc::new(tex), site(kind))
     }
 
     #[track_caller]
     pub fn share(&self) -> Self {
-        register(Rc::clone(&self.inner), site())
+        self.share_as(HoldKind::Transient)
+    }
+
+    #[track_caller]
+    pub fn share_as(&self, kind: HoldKind) -> Self {
+        register(Rc::clone(&self.inner), site(kind))
     }
 
     pub fn get(&self) -> &TexRef {
@@ -135,6 +171,14 @@ impl std::fmt::Debug for GpuPixels {
     }
 }
 
+#[cfg(feature = "test-support")]
+pub fn leak_strong_handle(pixels: &GpuPixels) -> GpuPixels {
+    GpuPixels {
+        holder: Guard(Holder::detached(pixels.holder.0.site)),
+        inner: Rc::clone(&pixels.inner),
+    }
+}
+
 impl WeakGpuPixels {
     pub fn strong_count(&self) -> usize {
         self.inner.strong_count()
@@ -142,19 +186,16 @@ impl WeakGpuPixels {
 
     #[track_caller]
     pub fn upgrade(&self) -> Option<GpuPixels> {
-        Some(register(self.inner.upgrade()?, site()))
+        self.upgrade_as(HoldKind::Transient)
+    }
+
+    #[track_caller]
+    pub fn upgrade_as(&self, kind: HoldKind) -> Option<GpuPixels> {
+        Some(register(self.inner.upgrade()?, site(kind)))
     }
 }
 
-pub fn gpu_pixel_registry() -> GpuPixelRegistry {
-    REGISTRY.with(|registry| summarize(&registry.borrow().live)).into()
-}
-
-pub fn gpu_pixel_holders_of(pixels: &GpuPixels) -> Vec<GpuPixelHolder> {
-    gpu_pixel_holders_by_id(pixels.inner.id)
-}
-
-fn holders_of(entry: &Tracked) -> impl Iterator<Item = GpuPixelHolder> + '_ {
+fn holders_of(entry: &Tracked<TexRef>) -> impl Iterator<Item = GpuPixelHolder> + '_ {
     entry
         .holders()
         .iter()
@@ -166,10 +207,21 @@ fn holders_of(entry: &Tracked) -> impl Iterator<Item = GpuPixelHolder> + '_ {
         .map(GpuPixelHolder::from)
 }
 
+pub fn gpu_pixel_registry() -> GpuPixelRegistry {
+    REGISTRY
+        .with(|registry| {
+            let registry = registry.borrow();
+            #[cfg(debug_assertions)]
+            registry.ledger.verify("gpu texture");
+            summarize(&registry.ledger.live)
+        })
+        .into()
+}
+
 pub fn gpu_pixel_registry_by_id() -> BTreeMap<u64, Vec<GpuPixelHolder>> {
     REGISTRY.with(|registry| {
         let mut by_id: BTreeMap<u64, Vec<GpuPixelHolder>> = BTreeMap::new();
-        for entry in registry.borrow().live.values() {
+        for entry in registry.borrow().ledger.live.values() {
             by_id.entry(entry.tag).or_default().extend(holders_of(entry));
         }
         by_id
@@ -180,10 +232,15 @@ pub fn gpu_pixel_live_ids() -> BTreeSet<u64> {
     gpu_pixel_registry_by_id().into_keys().collect()
 }
 
+pub fn gpu_pixel_holders_of(pixels: &GpuPixels) -> Vec<GpuPixelHolder> {
+    gpu_pixel_holders_by_id(pixels.inner.id)
+}
+
 pub fn gpu_pixel_holders_by_id(id: u64) -> Vec<GpuPixelHolder> {
     REGISTRY.with(|registry| {
         registry
             .borrow()
+            .ledger
             .live
             .values()
             .filter(|entry| entry.tag == id)
@@ -193,12 +250,12 @@ pub fn gpu_pixel_holders_by_id(id: u64) -> Vec<GpuPixelHolder> {
 }
 
 pub fn gpu_pixel_bytes_in(path: &str) -> usize {
-    REGISTRY.with(|registry| held_in(&registry.borrow().live, path).map(|(_, bytes)| bytes).sum())
+    REGISTRY.with(|registry| held_in(&registry.borrow().ledger, path).map(|(_, bytes)| bytes).sum())
 }
 
 pub fn gpu_pixel_held_in(path: &str) -> (usize, usize) {
     REGISTRY.with(|registry| {
-        held_in(&registry.borrow().live, path)
+        held_in(&registry.borrow().ledger, path)
             .fold((0usize, 0usize), |(count, bytes), (_, held)| (count + 1, bytes + held))
     })
 }
