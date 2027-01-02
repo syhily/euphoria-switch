@@ -155,7 +155,7 @@ resolve by family name (`FONT NAME`/`NO`, the in-game font selector lists all th
 or character that was not baked, a kana in `OPPO Sans 4.0` text) rasterizes through the proxy, i.e. with the MiSans
 TTF, exactly like the sheet's own cross-family borrow (`lookup_any_family`) does for baked kana. With a sheet
 attached the renderer drops the redundancy that exists to hide FreeType latency: no per-shape coverage cache, no
-`GlyphStore`, no prefetch workers, and `RenderTuning::glyph_cache_mp` (2 MiB pixels on Switch, 8 elsewhere) caps
+`GlyphStore`, no prefetch workers, and `RenderTuning::glyph_cache_mp` (8 M pixels, the default on every host) caps
 the composed-image cache because recomposing from the sheet is cheap. System fonts are never loaded: `FontSource`
 only knows the embedded TTF plus sheet families.
 
@@ -214,7 +214,7 @@ then remove the file.
   `PASS wgpu scene vectors` and the per-vector `max channel delta` lines.
 - `surface-check`: the command-time surface model through `WgpuSurfaceSink`
   (`switch/src/scene/surface.rs`, the same code runs on desktop through `switch/tests/surface_check.rs`). The
-  log carries the route C measurements from [GPU-SURFACE-MODEL.md](GPU-SURFACE-MODEL.md) §10:
+  log carries the route C measurements from [GPU.md](GPU.md#switch-experiments):
   `parity` runs `RECTPAINT3+TRIM`, `MERGE+REVERSE`, `SIZE`, `RESIZE`, a region `COPY2`, `TRANSITION` and
   `COPY2 :/W0/` on a GPU state and a CPU twin and requires `max channel delta 0` for every op plus an equal
   `CGINFO[ONMOUSE]` value through the sink read point; `text parity` paints `CGACT[TEXT]` with the host font
@@ -230,7 +230,7 @@ then remove the file.
   atlas/layers, vertex buffers) against the budget sum (`gpu_memory_cap()`) with 24 live 720p versions and
   fails when the total exceeds it or when any bind group still references a retired texture
   (`GpuMemory::unaccounted_groups`, see the resource lifecycle note in
-  [GPU-SURFACE-MODEL.md](GPU-SURFACE-MODEL.md)), prints the live deko3d MemBlocks by kind
+  [GPU.md](GPU.md#resource-lifecycle)), prints the live deko3d MemBlocks by kind
   (`deko3d::memory_stats()`), then reports live target/surface bytes before and after `CGEND`, then
   forces a 4 MiB target budget to prove the sink falls back to the CPU kernel with
   intact pixels. Put a byte count in `sdmc:/switch/euphoria/gpu-budget` to pin the total target budget for the
@@ -241,11 +241,12 @@ then remove the file.
   console has already survived because deko3d aborts on a failed `dkMemBlockCreate`. `PASS surface model`
   ends a clean run; `FAIL` names the failing step.
 
-The budget sum on Horizon (the caps `gpu_memory_cap()` adds up) is: targets 192 MiB, surfaces 192 MiB for the
-renderer's pool and 192 MiB for the sink's pool, asset textures up to the texture store budget (64 MiB on
-Switch), sink input uploads 32 MiB, text layers 32 MiB, glyph atlas 64 MiB, idle texture pools 8 MiB each,
-readback buffers up to 32 MiB each (four), vertex buffers 16 MiB each. To reduce nvmap handle and GPU mapping
-counts, the HAL packs images up to 128 KiB with at most 4 KiB alignment into 256 KiB blocks and images up to
+The budget sum on Horizon (the caps `gpu_memory_cap()` adds up) is the `GpuBudgets::HORIZON` table: targets
+64 MiB, renderer surfaces 64 MiB, sink surfaces 96 MiB, asset textures up to the texture store budget (64 MiB
+on Switch), sink input uploads 32 MiB, text layers 32 MiB, glyph atlas 32 MiB, idle texture pools 8 MiB each
+(renderer and sink), plus four `MAX_SURFACE_BYTES` allowances (32 MiB each) and two 16 MiB vertex buffers. To
+reduce nvmap handle and GPU mapping counts, the HAL packs images up to 128 KiB with at most 4 KiB alignment
+into 256 KiB blocks and images up to
 2 MiB (the dialogue text layers) into 2 MiB blocks; `memblock probe` prints the sharing ratio each batch
 achieves on the console. The last retired image frees its block. `gpu_total` counts renderer resources,
 excluding HAL padding and driver allocations. On the Metal
@@ -268,7 +269,7 @@ cargo run --locked -p yu-shader --features codegen --bin shader-plan -- --verify
 ```
 
 Every packaging script finishes its shader step with `shader-plan --verify`, which checks the generated pack against
-the pipeline plan ([PIPELINE-RENDER.md](PIPELINE-RENDER.md)): `--target dksh|metallib|dxil|spv` (or `all`) selects the
+the pipeline plan ([GPU.md](GPU.md#shader-pipeline-plan)): `--target dksh|metallib|dxil|spv` (or `all`) selects the
 pack format and `--expect-binaries` also requires every compiled module, not only its `.entries` row. `--print` lists
 every planned stage with its deko3d key and desktop stem, and `--check` validates every stage on SPIR-V, MSL, HLSL and
 GLSL without a GPU (the same checks as `cargo test -p yu-render --test pipeline_plan`). A stage that the runtime can

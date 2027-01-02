@@ -91,7 +91,7 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   `yu-gfx/tests/catch_up_bench.rs` is an `#[ignore]`d calibration benchmark.
 - Surface store (`yu_gfx::{SurfaceStore, SurfaceVersion, SurfaceVersionId, SurfaceKey, SurfaceSource,
   SurfaceCommand, SurfaceCommandKind, SurfaceAuthority, SurfaceStats, SurfaceSink}`; route C of
-  [GPU-SURFACE-MODEL.md](GPU-SURFACE-MODEL.md), phases 0–1): every normal layer owns one `SurfaceStore` slot
+  [GPU.md](GPU.md#surface-model)): every normal layer owns one `SurfaceStore` slot
   holding its current immutable `SurfaceVersion` (`Rc`; `pixels()` memoizes `to_texture()`). `FrozenSurface`
   storages are shared between versions and cloned on write, so a `COPY` result or a `SAVE` in flight keeps its
   pixels after the source is edited. `PixelStorage::storage_identity()` is the storage address and is only a
@@ -185,10 +185,11 @@ file decoding, or I/O. `#[allow(clippy::unwrap_used)]` appears only on integrati
   keep the old version), catch-up text over a failed read falls back with reason `readback` and caches
   nothing, `CGINFO` answers the diag, `GfxCapture::capture` (`SAVE`) answers `Err` so the saved slot keeps
   its image, and a present-time read fails the frame so the previous one stays.
-  `WgpuRenderer::set_gpu_budget(bytes)` pins the total GPU
-  budget for both the `TargetSet` (screen/offscreen/snapshot targets) and the sink's `LayerSurfaces`
-  (`0` restores the platform default: 192 MiB on Horizon, 2 GiB elsewhere); an allocation over budget
-  makes the sink refuse the op, the CPU kernel runs instead and a recoverable diag is logged.
+  `WgpuRenderer::set_gpu_budget(bytes)` pins the total GPU budget for the `TargetSet`
+  (screen/offscreen/snapshot targets) and for every `LayerSurfaces` without an explicit budget (`0` restores
+  the platform default: 2 GiB elsewhere; on Horizon `with_horizon_budgets` applies `GpuBudgets::HORIZON`,
+  whose explicit per-pool caps take precedence, 64 MiB targets and 96 MiB surfaces); an allocation over
+  budget makes the sink refuse the op, the CPU kernel runs instead and a recoverable diag is logged.
   `WgpuRenderer::target_bytes()` reports `(allocated, cap)` for the budget watermark.
   GPU-backed versions feed every CPU reader
   (`layer_surface`, CGINFO, later CPU edits) through that readback and present reuses the
@@ -552,7 +553,7 @@ version 1):
   (`set_block_budget`, `block_cache_bytes`, `block_decompressions`), `contains` answers presence without
   decompressing, and `peek` returns a `SheetSummary { families, groups, glyphs, byte_len, index_bytes, blocks,
   styles }`. With a sheet attached `TextComposer` spawns no glyph prefetch workers and uses no `GlyphStore`,
-  `FontRenderer` skips its per-shape cache, and `RenderTuning::glyph_cache_mp` (2 on Switch, 8 elsewhere) caps
+  `FontRenderer` skips its per-shape cache, and `RenderTuning::glyph_cache_mp` (8 on every host) caps
   the composed-image cache. `FontRenderer::render_glyph_mask(ch, style)` returns `(coverage, color)` when a
   style is a plain tint (equal `color`/`color2`, no outline/shadow/rotation, not `WholeRun` gradation), which
   `GlyphPlacement::mask` carries for the GPU text pass.

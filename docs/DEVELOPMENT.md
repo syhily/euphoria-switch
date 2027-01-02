@@ -37,7 +37,7 @@ Sample-, AOT-, and backend-gated tests:
 - `YU_REQUIRE_GPU=1 bash tools/run-tests.sh gpu` requires an adapter for CPU/GPU differential tests.
   `YU_TEST_METALLIB_DIR` points the macOS carry regression at the offline `shader-pack msl` output.
   Switch embeds the `shader-pack dksh` pack enumerated by the shader pipeline plan
-  ([PIPELINE-RENDER.md](PIPELINE-RENDER.md)); see [GPU rendering](BUILD.md#gpu-rendering-and-presentation).
+  ([GPU.md](GPU.md#shader-pipeline-plan)); see [GPU rendering](BUILD.md#gpu-rendering-and-presentation).
   `cargo test -p yu-render --test pipeline_plan` runs on every host without a GPU: it validates every planned
   stage on SPIR-V, MSL, HLSL and GLSL, checks that each entry only binds declared resources with compatible
   types, and pins the deko3d key of each stage.
@@ -54,8 +54,9 @@ Sample-, AOT-, and backend-gated tests:
   frame-time percentiles, threads and file descriptors into `soak.csv`; `report.md` and `verdict.txt` fail when a
   scenario was never entered, on steady-state growth after warm-up, missing recycling after return-to-title,
   second-half latency growth, any validation, readback or script error, a bind group pinning a retired texture,
-  sink resident textures over the surface budget or live HAL textures beyond the `texture_census()` registries. `--baseline <dir>` compares a run with a previous output
-  directory per scenario (`compare.md`). `SOAK_TIER=smoke|soak|overnight` selects the tier (~10 min, ~2 h, ~8 h);
+  sink resident textures over the surface budget or live HAL textures beyond the `texture_census()` registries.
+  `--baseline <dir>` compares a run with a previous output directory per scenario (`compare.md`).
+  `SOAK_TIER=smoke|soak|overnight` selects the tier (~10 min, ~2 h, ~8 h);
   see [macos/README.md](../macos/README.md).
 - AOT tests in `yu-vm` (and some `yu-model`) compile only when `YU_AOT_RS` points to a `yu-aot` `.rs` output
   with a sibling `.yuir`, enabling `cfg(yu_aot)` in `crates/yu-vm/build.rs` and `crates/yu-model/build.rs`:
