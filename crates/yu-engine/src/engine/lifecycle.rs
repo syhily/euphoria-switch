@@ -224,6 +224,7 @@ impl Engine {
             save_host,
             viewport,
             capture_bridge,
+            auxiliary_store,
             tunnel,
             ..
         } = boot(&self.project, &restart_opts)?;
@@ -252,6 +253,7 @@ impl Engine {
         self.movie_audio.movie_audio_silent_warned = false;
         self.save_host = save_host;
         self.capture_bridge = capture_bridge;
+        self.auxiliary_store = auxiliary_store;
         if let (Some(audio), Some(sound)) = (&mut self.audio.audio, &self.audio.sound) {
             audio.attach(Arc::clone(sound));
         }

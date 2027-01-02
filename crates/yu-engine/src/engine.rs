@@ -73,6 +73,8 @@ pub struct Engine {
 
     pub(crate) capture_bridge: Option<crate::capture::SharedCapture>,
 
+    pub(crate) auxiliary_store: Rc<RefCell<yu_render::core::TextureStore>>,
+
     pub(super) text: EngineText,
 
     pub(crate) audio: Audio,

@@ -190,6 +190,10 @@ impl TextureStore {
                         used: self.prefetch_clock,
                         alpha_channel,
                     };
+                    self.resident_assets
+                        .publish(std::rc::Rc::from(result.key.as_slice()), &entry.tex);
+                    self.resident_assets
+                        .set_alpha_channel(std::rc::Rc::from(result.key.as_slice()), alpha_channel);
                     if let Some(old) = self.prefetch_pool.insert(result.key, entry) {
                         self.prefetch_bytes = self.prefetch_bytes.saturating_sub(old.tex.bytes());
                     }
@@ -219,6 +223,7 @@ impl TextureStore {
             }
             if let Some(entry) = self.prefetch_pool.remove(&key) {
                 self.prefetch_bytes = self.prefetch_bytes.saturating_sub(entry.tex.bytes());
+                self.resident_assets.release_pixels(&key, &entry.tex);
                 self.prefetch_dropped += 1;
             }
         }

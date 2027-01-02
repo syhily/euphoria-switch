@@ -469,6 +469,33 @@ pub fn engine_vm_source() -> yu_vfs::MemSource {
     src
 }
 
+pub fn bmp32_bgra(width: u32, height: u32, pixel: impl Fn(u32, u32) -> [u8; 4]) -> Vec<u8> {
+    let row_bytes = width as usize * 4;
+    let data_bytes = row_bytes
+        .checked_mul(height as usize)
+        .expect("bmp pixel count fits usize");
+    let mut out = Vec::with_capacity(54 + data_bytes);
+    out.extend_from_slice(b"BM");
+    out.extend_from_slice(&((54 + data_bytes) as u32).to_le_bytes());
+    out.extend_from_slice(&[0; 4]);
+    out.extend_from_slice(&54u32.to_le_bytes());
+    out.extend_from_slice(&40u32.to_le_bytes());
+    out.extend_from_slice(&(width as i32).to_le_bytes());
+    out.extend_from_slice(&(-(height as i32)).to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&32u16.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&(data_bytes as u32).to_le_bytes());
+    out.extend_from_slice(&[0; 16]);
+    for y in 0..height {
+        for x in 0..width {
+            let [r, g, b, a] = pixel(x, y);
+            out.extend_from_slice(&[b, g, r, a]);
+        }
+    }
+    out
+}
+
 fn write(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
     std::fs::write(dir.join(name), bytes).map_err(|e| format!("{name}: {e}"))
 }

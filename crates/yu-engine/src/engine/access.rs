@@ -49,6 +49,11 @@ impl Engine {
         self.vm.as_ref().map_or(0, |vm| vm.hosts.sound_bytes())
     }
 
+    pub fn auxiliary_texture_bytes(&self) -> (usize, usize) {
+        let store = self.auxiliary_store.borrow();
+        (store.resident_bytes(), store.budget_bytes())
+    }
+
     pub fn gfx_state(&self) -> Option<std::cell::Ref<'_, yu_gfx::GfxState>> {
         self.state.as_ref().map(|state| state.borrow())
     }

@@ -35,6 +35,7 @@ impl Engine {
             return Err(Failure::runtime("engine not started"));
         }
         let tick_started = Instant::now();
+        self.auxiliary_store.borrow_mut().begin_frame();
         self.prefetch_active_scripts(true);
         self.sync_vm_text_window();
 

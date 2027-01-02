@@ -27,6 +27,7 @@ pub(super) struct BootBundle {
     pub(super) viewport: Viewport,
     pub(super) probe_order: Vec<yu_gfx::ImageFormat>,
     pub(super) capture_bridge: Option<crate::capture::SharedCapture>,
+    pub(super) auxiliary_store: Rc<RefCell<TextureStore>>,
     pub(super) identity: crate::identity::Identity,
     pub(super) tunnel: Option<yu_format::text::TunnelTable>,
 }

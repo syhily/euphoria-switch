@@ -62,6 +62,7 @@ impl Engine {
             save_host,
             probe_order,
             capture_bridge,
+            auxiliary_store,
             identity,
             tunnel,
         } = boot_bundle;
@@ -177,6 +178,7 @@ impl Engine {
             clock: RealtimeClock::new(Instant::now()),
             frame: 0,
             capture_bridge,
+            auxiliary_store,
         })
     }
 }
