@@ -109,8 +109,8 @@ fn string_array_literal_input_key_and_system_conditions_lower_natively() {
         let mut generated = String::new();
         emit(&mut generated, 0, 0, &[literal, input, key, system], &BTreeSet::new());
         assert!(generated.contains("array_str_1d(VarRef::new(VarSpace::Dollar,1193),r"));
-        assert!(generated.contains("vm.input.inp(r"));
-        assert!(generated.contains("vm.input.counter_code(18i64)"));
+        assert!(generated.contains("vm.inputs.input.inp(r"));
+        assert!(generated.contains("vm.inputs.input.counter_code(18i64)"));
         assert!(generated.contains("crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,91),&[]).ok()?.as_int()?"));
         let mut values = BlockValues::default();
         values.live.insert(Reg::StrArrLit(1193, 0, 4, true), 7);
