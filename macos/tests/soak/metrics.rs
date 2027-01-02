@@ -182,7 +182,7 @@ pub(crate) struct Sample {
 
     pub(crate) idle_pool_bytes: usize,
 
-    pub(crate) gpu_pooled_bytes: usize,
+    pub(crate) gpu_cached_bytes: usize,
     pub(crate) gfx_gpu_snapshot_bytes: usize,
     pub(crate) gfx_gpu_snapshot_versions: usize,
     pub(crate) sink_executed: u64,
@@ -297,7 +297,8 @@ impl Sample {
             self.registry_bytes = census.registry_bytes;
             self.idle_pool = census.idle_pool;
             self.idle_pool_bytes = census.idle_pool_bytes;
-            self.gpu_pooled_bytes = sink.pooled_bytes + census.idle_pool_bytes;
+            self.gpu_cached_bytes =
+                memory.targets + memory.surfaces + memory.textures + memory.sink + memory.text + memory.text_uploads;
         }
         self.sink_executed = sink.executed;
         self.sink_submits = sink.submits;
@@ -410,7 +411,7 @@ impl Sample {
             ("registry_bytes", self.registry_bytes.to_string()),
             ("idle_pool", self.idle_pool.to_string()),
             ("idle_pool_bytes", self.idle_pool_bytes.to_string()),
-            ("gpu_pooled_bytes", self.gpu_pooled_bytes.to_string()),
+            ("gpu_cached_bytes", self.gpu_cached_bytes.to_string()),
             ("gfx_gpu_snapshot_bytes", self.gfx_gpu_snapshot_bytes.to_string()),
             ("gfx_gpu_snapshot_versions", self.gfx_gpu_snapshot_versions.to_string()),
             ("sink_executed", self.sink_executed.to_string()),

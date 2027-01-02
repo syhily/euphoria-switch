@@ -328,7 +328,7 @@ pub(crate) fn scenario_table(
                 metal_end_mib: mib(last.metal_bytes),
                 metal_peak_mib: samples.iter().map(|row| row.metal_bytes).max().map_or(0.0, mib),
                 metal_slope_mib_min: slope_after(&samples, thresholds.warmup, |row| {
-                    row.metal_bytes.saturating_sub(row.gpu_pooled_bytes as u64) as f64
+                    row.metal_bytes.saturating_sub(row.gpu_cached_bytes as u64) as f64
                 }),
                 footprint_start_mib: mib(first.footprint_bytes),
                 footprint_end_mib: mib(last.footprint_bytes),
@@ -342,7 +342,7 @@ pub(crate) fn scenario_table(
                 gpu_end_mib: last.gpu_total as f64 / MIB,
                 gpu_peak_mib: samples.iter().map(|row| row.gpu_total).max().unwrap_or(0) as f64 / MIB,
                 gpu_slope_mib_min: slope_after(&samples, thresholds.warmup, |row| {
-                    row.gpu_total.saturating_sub(row.gpu_pooled_bytes) as f64
+                    row.gpu_total.saturating_sub(row.gpu_cached_bytes) as f64
                 }),
                 unaccounted_slope_mib_min: None,
                 note: scenario.note.clone(),
@@ -371,8 +371,8 @@ fn settled_verdict(name: &str, criterion: &str, points: &[RecyclePoint], thresho
     let worst = |value: fn(&RecyclePoint) -> u64| points[1..].iter().map(value).max().unwrap_or(0);
     let fixed = |point: &RecyclePoint| {
         (
-            point.metal_bytes.saturating_sub(point.gpu_pooled_bytes as u64),
-            point.gpu_total.saturating_sub(point.gpu_pooled_bytes),
+            point.metal_bytes.saturating_sub(point.gpu_cached_bytes as u64),
+            point.gpu_total.saturating_sub(point.gpu_cached_bytes),
         )
     };
     let (base_metal, base_gpu) = fixed(&base);
@@ -393,9 +393,9 @@ fn settled_verdict(name: &str, criterion: &str, points: &[RecyclePoint], thresho
             base_gpu as f64 / MIB,
             mib(worst(|point| point
                 .metal_bytes
-                .saturating_sub(point.gpu_pooled_bytes as u64))),
+                .saturating_sub(point.gpu_cached_bytes as u64))),
             mib(worst(|point| point.footprint_bytes)),
-            worst(|point| point.gpu_total.saturating_sub(point.gpu_pooled_bytes) as u64) as f64 / MIB,
+            worst(|point| point.gpu_total.saturating_sub(point.gpu_cached_bytes) as u64) as f64 / MIB,
             ratio * 100.0
         ),
     }
@@ -523,10 +523,10 @@ pub(crate) fn verdicts(
     }
     let cut = whole_run_cut(rows, thresholds.warmup);
     let whole_metal = slope_since(rows, cut, |row| {
-        row.metal_bytes.saturating_sub(row.gpu_pooled_bytes as u64) as f64
+        row.metal_bytes.saturating_sub(row.gpu_cached_bytes as u64) as f64
     });
     let whole_gpu = slope_since(rows, cut, |row| {
-        row.gpu_total.saturating_sub(row.gpu_pooled_bytes) as f64
+        row.gpu_total.saturating_sub(row.gpu_cached_bytes) as f64
     });
     verdicts.push(steady_verdict(
         "gpu memory steady state (whole run after warm-up)",
