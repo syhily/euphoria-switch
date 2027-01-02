@@ -55,7 +55,7 @@ fn sized_scene(upper: (u32, u32)) -> (Rc<RefCell<GfxState>>, Vec<Rc<Texture>>) {
     });
     assets.publish(Rc::from(&b"parity-t.png"[..]), &lower);
     assets.publish(Rc::from(&b"parity-u.png"[..]), &top);
-    state.set_resident_assets(assets);
+    state.assets.set_resident_assets(assets);
     for (id, file, z) in [("PT", "parity-t.png", 1), ("PU", "parity-u.png", 2)] {
         state.on_event(&call(
             1,
@@ -133,11 +133,11 @@ fn parity(renderer: &mut WgpuRenderer, label: &str, observed: &str, probe: Probe
     let (gpu, _gpu_keep) = sized_scene((4, 2));
     assert!(FrameRenderer::install_surface_sink(renderer, &gpu), "{label}");
     let event = call(1, "CGACT", args(pairs));
-    let before = gpu.borrow().surface_stats();
+    let before = gpu.borrow().surfaces.surface_stats();
     let sink_before = renderer.surface_sink_stats().unwrap();
     cpu.borrow_mut().on_event(&event);
     gpu.borrow_mut().on_event(&event);
-    let after = gpu.borrow().surface_stats();
+    let after = gpu.borrow().surfaces.surface_stats();
     let sink_after = renderer.surface_sink_stats().unwrap();
     assert_eq!(
         after.kind_calls[kind.index()] - before.kind_calls[kind.index()],

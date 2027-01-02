@@ -21,7 +21,7 @@ impl GfxState {
         script: Option<u32>,
         pc: Option<u32>,
     ) {
-        self.invalidate_frame();
+        self.windows_state.invalidate_frame();
         self.frame = frame;
 
         self.script.cur_call = script.zip(pc);
@@ -50,13 +50,13 @@ impl GfxState {
             }
         }
         for id in changed {
-            self.invalidate_order(&id);
+            self.tree.invalidate_order(&id);
         }
     }
 
     pub fn on_event(&mut self, ev: &VmEvent) {
         self.flush_catch_up_diags();
-        self.invalidate_frame();
+        self.windows_state.invalidate_frame();
         match ev {
             VmEvent::FrameStart { frame } => {
                 self.frame = *frame;
@@ -129,15 +129,6 @@ impl GfxState {
         true
     }
 
-    pub(crate) fn diag_at(&self) -> Option<error::DiagAt> {
-        let (script, pc) = self.script.cur_call?;
-        Some(error::DiagAt {
-            script: format!("s{script}"),
-            pc,
-            cmd: Some(self.script.cur_call_cmd.clone()),
-        })
-    }
-
     pub fn push_diag(&mut self, command: &str, d: Diag) {
         self.diag.diags_rev = self.diag.diags_rev.wrapping_add(1);
 
@@ -148,7 +139,7 @@ impl GfxState {
             .is_some_and(|k| k.0 == d.code.as_ref() && k.1 == command && k.2 == d.detail);
         if same_as_last {
             let cur = self.script.cur_call;
-            let label = cur.map(|(script, _)| self.script_label(script));
+            let label = cur.map(|(script, _)| self.script.script_label(script));
             if let Some(key) = self.diag.last_diag_key.as_ref()
                 && let Some(existing) = self.diag.diags.get_mut(&**key)
             {
@@ -160,7 +151,7 @@ impl GfxState {
                 return;
             }
         }
-        let at = self.diag_at();
+        let at = self.script.diag_at();
         let key: std::rc::Rc<(String, String, String)> =
             std::rc::Rc::new((d.code.to_string(), command.to_string(), d.detail.clone()));
         match self.diag.diags.get_mut(&*key) {

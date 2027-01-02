@@ -16,7 +16,7 @@ impl GfxState {
         source: &LayerId,
         region: CopyRegion,
     ) -> Result<Option<crate::FrozenSurface>, ()> {
-        let Some(layer) = self.layer(source) else {
+        let Some(layer) = self.tree.layer(source) else {
             return Ok(None);
         };
         let TextureRef::Asset(key) = &layer.texture else {
@@ -28,7 +28,12 @@ impl GfxState {
         let Some(load) = self.text.glyph_loader.as_ref() else {
             return Ok(None);
         };
-        if region == CopyRegion::Full && self.asset_size(key).is_some_and(|s| s.width > 512 || s.height > 512) {
+        if region == CopyRegion::Full
+            && self
+                .assets
+                .asset_size(key)
+                .is_some_and(|s| s.width > 512 || s.height > 512)
+        {
             return Ok(None);
         }
         let pixels = load(key).ok_or(())?;

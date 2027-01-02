@@ -10,36 +10,13 @@ use crate::TextureRef;
 use crate::op::CopyRegion;
 use crate::state::GfxState;
 use crate::state::cg::SurfaceEdit;
-use crate::surface::SurfaceAuthority;
 use crate::surface::SurfaceCommand;
-use crate::surface::SurfaceCommandKind;
-use crate::surface::SurfaceEntry;
 use crate::surface::SurfaceKey;
-use crate::surface::SurfaceSink;
 use crate::surface::SurfaceSource;
-use crate::surface::SurfaceStats;
 use crate::surface::SurfaceVersion;
 use crate::surface::command::SurfaceOp;
-use crate::surface::session::SurfaceInput;
-use crate::surface::session::SurfaceOutcome;
 
 impl GfxState {
-    pub fn surface_stats(&self) -> SurfaceStats {
-        let mut stats = self.surfaces.surfaces.borrow().stats();
-        stats.cpu_pixels_bytes += self
-            .surfaces
-            .frozen_pixels
-            .values()
-            .map(|version| version.surface.cpu_pixels_bytes())
-            .sum::<usize>();
-        (stats.gpu_snapshot_bytes, stats.gpu_snapshot_versions) = self.gpu_snapshot_ledger();
-        stats
-    }
-
-    pub(crate) fn note_kernel(&mut self, kind: SurfaceCommandKind, started: std::time::Instant) {
-        self.surfaces.surfaces.borrow_mut().note_kernel(kind, started.elapsed());
-    }
-
     pub(crate) fn record_copy_source(&mut self, source: &LayerId, missing: bool, group: bool) {
         let kind = if missing {
             CopySource::Missing
@@ -62,34 +39,8 @@ impl GfxState {
         self.surfaces.surfaces.borrow_mut().note_copy_source(kind);
     }
 
-    pub fn surface_authority(&self, layer: &LayerId) -> SurfaceAuthority {
-        self.surfaces.surfaces.borrow().authority(layer)
-    }
-
-    pub fn surface_table(&self) -> Vec<SurfaceEntry> {
-        let mut entries: Vec<SurfaceEntry> = self.surfaces.surfaces.borrow().entries().collect();
-        entries.sort_by(|a, b| a.layer.cmp(&b.layer));
-        entries
-    }
-
-    pub fn surface_version(&self, layer: &LayerId) -> Option<Rc<SurfaceVersion>> {
-        self.surfaces.surfaces.borrow().current(layer)
-    }
-
-    pub fn surface_commands(&self) -> Vec<SurfaceCommand> {
-        self.surfaces.surfaces.borrow().commands().to_vec()
-    }
-
-    pub fn set_surface_sink(&mut self, sink: Box<dyn SurfaceSink>) {
-        self.surfaces.surfaces.borrow_mut().set_sink(sink);
-    }
-
-    pub(crate) fn resident_version(&self, layer: &LayerId) -> Option<Rc<SurfaceVersion>> {
-        self.surfaces.surfaces.borrow().current(layer)
-    }
-
     pub(crate) fn resident_surface(&self, layer: &LayerId) -> Option<FrozenSurface> {
-        Some((*self.resident_version(layer)?.content).clone())
+        Some((*self.surfaces.resident_version(layer)?.content).clone())
     }
 
     pub(crate) fn install_resident(&self, layer: &LayerId, surface: Rc<FrozenSurface>) -> Rc<SurfaceVersion> {
@@ -131,18 +82,6 @@ impl GfxState {
         }
     }
 
-    pub(crate) fn surface_sink_supports(&self, op: &SurfaceOp) -> bool {
-        self.surfaces.surfaces.borrow().supports(op)
-    }
-
-    pub(crate) fn execute_surface(&mut self, command: &SurfaceCommand, inputs: &[SurfaceInput]) -> SurfaceOutcome {
-        let outcome = self.surfaces.surfaces.borrow_mut().execute(command, inputs);
-        self.surfaces
-            .surface_edit_on_gpu
-            .set(matches!(outcome, SurfaceOutcome::Gpu(_)));
-        outcome
-    }
-
     pub(crate) fn publish_surface(
         &mut self,
         command: SurfaceCommand,
@@ -163,7 +102,7 @@ impl GfxState {
         alpha_aware: bool,
         clear_texts: bool,
     ) -> bool {
-        let copy_id = CopyId(self.next_copy());
+        let copy_id = CopyId(self.surfaces.next_copy());
         self.publish_surface(command, copy_id, Rc::new(surface.clone()));
         self.surfaces.frozen_pixels.insert(
             copy_id,
@@ -183,7 +122,7 @@ impl GfxState {
         }
         layer.fill = None;
         layer.alpha_aware = alpha_aware;
-        self.invalidate_order(target);
+        self.tree.invalidate_order(target);
         if clear_texts {
             self.clear_layer_texts(target);
         }
@@ -191,7 +130,7 @@ impl GfxState {
     }
 
     pub(crate) fn surface_source(&self, layer: &LayerId) -> SurfaceSource {
-        self.resident_version(layer).map_or_else(
+        self.surfaces.resident_version(layer).map_or_else(
             || {
                 SurfaceSource::Texture(
                     self.tree

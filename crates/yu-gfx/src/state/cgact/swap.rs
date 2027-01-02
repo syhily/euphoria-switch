@@ -122,8 +122,8 @@ impl GfxState {
             };
             swap_attrs(Rc::make_mut(&mut d.layer), &src);
 
-            self.invalidate_order(source);
-            self.invalidate_order(dest);
+            self.tree.invalidate_order(source);
+            self.tree.invalidate_order(dest);
         }
 
         for (texture, owner) in [(&src.texture, dest), (&dst.texture, source)] {
@@ -153,7 +153,7 @@ impl GfxState {
             self.text.text_draws.insert(source.clone(), t);
         }
         if texts_changed {
-            self.bump_text_draws();
+            self.text.bump_text_draws();
         }
         self.swap_layer_bindings(source, dest);
     }

@@ -263,7 +263,10 @@ fn p3_dispatcher_vectors_match_0474_dispatcher() {
                     "{case}: {kw} has no command-time kernel and keeps the pixels"
                 );
                 assert!(
-                    st.diagnostics().iter().any(|diag| diag.severity == "Unimplemented"),
+                    st.diag
+                        .diagnostics()
+                        .iter()
+                        .any(|diag| diag.severity == "Unimplemented"),
                     "{case}: {kw} reports Unimplemented"
                 );
             } else {

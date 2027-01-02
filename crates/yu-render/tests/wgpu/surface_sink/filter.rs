@@ -38,8 +38,8 @@ fn gpu_sink_merge_matches_the_cpu_kernel() {
             "{action} {offset:?} matches the cpu kernel"
         );
         assert_eq!(
-            gpu_state.borrow().layer(&u).map(|l| l.alpha_aware),
-            cpu_state.borrow().layer(&u).map(|l| l.alpha_aware)
+            gpu_state.borrow().tree.layer(&u).map(|l| l.alpha_aware),
+            cpu_state.borrow().tree.layer(&u).map(|l| l.alpha_aware)
         );
         drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
     }
@@ -139,8 +139,8 @@ fn gpu_sink_resize_matches_the_cpu_kernel() {
             cpu_state.borrow().layer_surface_size(&t)
         );
         assert_eq!(
-            gpu_state.borrow().layer(&t).map(|l| l.alpha_aware),
-            cpu_state.borrow().layer(&t).map(|l| l.alpha_aware)
+            gpu_state.borrow().tree.layer(&t).map(|l| l.alpha_aware),
+            cpu_state.borrow().tree.layer(&t).map(|l| l.alpha_aware)
         );
         drop((cpu_keep, gpu_keep, cpu_state, gpu_state));
     }

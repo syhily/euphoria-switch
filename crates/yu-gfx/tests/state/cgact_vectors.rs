@@ -113,9 +113,9 @@ fn cgact_command_vectors_match_0474_handler() {
     );
     assert_eq!(lookups("clamp_without_operation.lookups"), vec!["A"]);
     assert!(
-        state.diagnostics().iter().all(|d| d.severity != "Unimplemented"),
+        state.diag.diagnostics().iter().all(|d| d.severity != "Unimplemented"),
         "a no-op, not an unsupported command: {:?}",
-        state.diagnostics()
+        state.diag.diagnostics()
     );
 
     let (mut state, a, b) = fresh();
@@ -201,7 +201,7 @@ fn cgact_command_vectors_match_0474_handler() {
     );
     assert_eq!(int(get(&evidence, "rectpaint3_reversed_region.flag7e")), 1);
     assert!(state.tree.nodes[&a].layer.alpha_aware, "the flag follows the command");
-    assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
+    assert!(state.diag.diagnostics().is_empty(), "{:?}", state.diag.diagnostics());
 
     for case in ["size_flag_copy_set", "size_flag_copy_clear"] {
         let source_flag = int(get(&evidence, &format!("{case}.source_flag7e"))) != 0;

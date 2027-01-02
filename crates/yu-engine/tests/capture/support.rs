@@ -134,6 +134,7 @@ pub(crate) fn gpu_adapter_available() -> bool {
 pub(crate) fn attach_store(gfx: &mut GfxState, store: TextureStore) -> Rc<RefCell<TextureStore>> {
     let store = Rc::new(RefCell::new(store));
     let loader = Rc::clone(&store);
-    gfx.set_asset_loader(move |key| loader.borrow_mut().load_shared(key));
+    gfx.assets
+        .set_asset_loader(move |key| loader.borrow_mut().load_shared(key));
     store
 }

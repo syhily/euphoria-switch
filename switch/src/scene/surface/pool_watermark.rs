@@ -38,7 +38,7 @@ pub(super) fn pool_watermark(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Re
     }
     let (bytes, cap) = scene.renderer.target_bytes();
     let surfaces = scene.renderer.surface_stats();
-    let store = scene.state.borrow().surface_stats();
+    let store = scene.state.borrow().surfaces.surface_stats();
     let memory = scene.renderer.gpu_memory();
     let memory_cap = scene.renderer.gpu_memory_cap();
     checkpoint(&format!(
@@ -115,7 +115,7 @@ pub(super) fn pool_watermark(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Re
     }
     let (bytes, cap) = scene.renderer.target_bytes();
     let surfaces = scene.renderer.surface_stats();
-    let store = scene.state.borrow().surface_stats();
+    let store = scene.state.borrow().surfaces.surface_stats();
     checkpoint(&format!(
         "after CGEND: targets={bytes}/{cap} live_surfaces={} live_bytes={} pooled={} pending={} pinned_bytes={} installed_bytes={} retired_after_fence={}",
         surfaces.live_surfaces,

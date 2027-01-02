@@ -18,7 +18,7 @@ pub struct SharedCapture(pub Rc<std::cell::RefCell<GfxCapture>>);
 impl SharedCapture {
     pub fn connect_glyph_loader(&self, state: &mut GfxState) {
         let capture = self.clone();
-        state.set_glyph_loader(move |key| {
+        state.text.set_glyph_loader(move |key| {
             let capture = capture.0.try_borrow_mut().ok()?;
             let mut store = capture.textures_mut();
             if !store.cached(key) {
@@ -27,7 +27,7 @@ impl SharedCapture {
             store.resolve_shared(key).ok()
         });
         let capture = self.clone();
-        state.set_movie_loader(move |asset, frame| {
+        state.assets.set_movie_loader(move |asset, frame| {
             let capture = capture.0.try_borrow_mut().ok()?;
             capture.textures_mut().resolve_movie_shared(asset, frame).ok()
         });
@@ -55,6 +55,7 @@ fn intended_size(state: &GfxState, layer: &Layer) -> Option<(u32, u32)> {
         return None;
     };
     state
+        .surfaces
         .frozen_surface(*copy_id)
         .map(yu_gfx::FrozenSurface::size)
         .and_then(usable)

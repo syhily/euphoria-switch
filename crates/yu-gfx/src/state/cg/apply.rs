@@ -24,12 +24,12 @@ impl GfxState {
         match self.try_apply_cg_fast(id, idno, args) {
             FastCg::NoOp => return,
             FastCg::Changed => {
-                self.invalidate_frame();
+                self.windows_state.invalidate_frame();
                 return;
             }
             FastCg::Miss => {}
         }
-        self.invalidate_frame();
+        self.windows_state.invalidate_frame();
         self.script.cur_call = script.zip(pc);
         self.script.cur_call_cmd.clear();
         self.script.cur_call_cmd.push_str("CG");
@@ -124,7 +124,7 @@ impl GfxState {
             path: parsed_path,
             is_dir,
         };
-        if !self.parent_group_exists(&parsed.path) {
+        if !self.tree.parent_group_exists(&parsed.path) {
             self.push_diag(
                 "CG",
                 error::recoverable(
@@ -205,7 +205,7 @@ impl GfxState {
                 continue;
             }
             if changed {
-                self.invalidate_frame();
+                self.windows_state.invalidate_frame();
                 changed = false;
             }
             let arg = ArgValue::new(batch.slot, Value::Int(value));
@@ -219,7 +219,7 @@ impl GfxState {
             );
         }
         if changed {
-            self.invalidate_frame();
+            self.windows_state.invalidate_frame();
         }
     }
 }

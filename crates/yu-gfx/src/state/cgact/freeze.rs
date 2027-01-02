@@ -28,7 +28,7 @@ impl GfxState {
         let (Some(_), Some(tid)) = (t.fade_value(), t.tid.as_ref()) else {
             return Ok(None);
         };
-        if !layer.transform.affine.is_default() || self.has_deferred_ops(tid) {
+        if !layer.transform.affine.is_default() || self.surfaces.has_deferred_ops(tid) {
             return Err(());
         }
         let mask = self.layer_surface(tid).ok_or(())?;
@@ -195,7 +195,7 @@ impl GfxState {
             }
             let surface = match self.layer_surface(id) {
                 Some(surface) => surface,
-                None if self.text_pending(id) => {
+                None if self.text.text_pending(id) => {
                     self.materialize_leaf(id).ok_or(FreezeRefusal::ChildTextUnpaintable)?
                 }
                 None if matches!(layer.texture, TextureRef::SolidBlack1x1) => crate::FrozenFill::new(
@@ -374,9 +374,14 @@ impl GfxState {
                 }
                 let surface = self
                     .layer_surface(owner)
-                    .or_else(|| self.text_pending(owner).then(|| self.materialize_leaf(owner)).flatten())
+                    .or_else(|| {
+                        self.text
+                            .text_pending(owner)
+                            .then(|| self.materialize_leaf(owner))
+                            .flatten()
+                    })
                     .ok_or(FreezeRefusal::ChildNoPixels)?;
-                let id = crate::CopyId(self.next_copy());
+                let id = crate::CopyId(self.surfaces.next_copy());
                 frozen.insert(id, surface);
                 Ok(TextureRef::Snapshot(id))
             }

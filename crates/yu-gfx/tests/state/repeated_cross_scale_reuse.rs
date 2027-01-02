@@ -51,7 +51,7 @@ fn repeated_cross_scale_reuse_follows_the_input_texture_not_a_buffer_address() {
             Some(SizeU32 { width: 4, height: 2 }),
         );
     }
-    state.set_resident_assets(assets);
+    state.assets.set_resident_assets(assets);
     state.cgact_copy(
         CopyKind::Copy2,
         &a,
@@ -66,11 +66,12 @@ fn repeated_cross_scale_reuse_follows_the_input_texture_not_a_buffer_address() {
     let clean = |state: &GfxState| {
         assert!(
             state
+                .diag
                 .diagnostics()
                 .iter()
                 .all(|diag| matches!(diag.severity, "Info" | "Verbose")),
             "{:?}",
-            state.diagnostics()
+            state.diag.diagnostics()
         );
     };
     let size2 = |state: &mut GfxState, input: &LayerId| {
@@ -96,7 +97,8 @@ fn repeated_cross_scale_reuse_follows_the_input_texture_not_a_buffer_address() {
         TextureRef::Snapshot(id) => *id,
         other => panic!("B shows {other:?}"),
     };
-    let pixels = |state: &GfxState, id: CopyId| state.frozen_surface(id).unwrap().pixel(0, 0).unwrap().to_vec();
+    let pixels =
+        |state: &GfxState, id: CopyId| state.surfaces.frozen_surface(id).unwrap().pixel(0, 0).unwrap().to_vec();
     size2(&mut state, &c);
     let first = version(&state);
     size2(&mut state, &c);
@@ -143,7 +145,7 @@ fn identical_scales_of_one_input_share_pixels_across_targets() {
         TextureRef::Asset(std::sync::Arc::from(&key[..])),
         Some(SizeU32 { width: 4, height: 2 }),
     );
-    state.set_resident_assets(assets);
+    state.assets.set_resident_assets(assets);
     let _ = pixels;
     let size2 = |state: &mut GfxState, target: &LayerId, width: f64, height: f64| {
         state.cgact_image(yu_gfx::op::ImageOpInput {
@@ -164,11 +166,12 @@ fn identical_scales_of_one_input_share_pixels_across_targets() {
         });
         assert!(
             state
+                .diag
                 .diagnostics()
                 .iter()
                 .all(|diag| matches!(diag.severity, "Info" | "Verbose")),
             "{:?}",
-            state.diagnostics()
+            state.diag.diagnostics()
         );
     };
     let version = |state: &GfxState, layer: &LayerId| match &state.tree.nodes[layer].layer.texture {
@@ -180,7 +183,7 @@ fn identical_scales_of_one_input_share_pixels_across_targets() {
     size2(&mut state, &d, 1.0, 1.0);
     let (sb, sc, sd) = (version(&state, &b), version(&state, &c), version(&state, &d));
     assert_ne!(sb, sc);
-    let rgba = |state: &GfxState, id: CopyId| state.frozen_surface(id).unwrap().to_texture().rgba;
+    let rgba = |state: &GfxState, id: CopyId| state.surfaces.frozen_surface(id).unwrap().to_texture().rgba;
     let fresh = state
         .layer_surface(&a)
         .unwrap()

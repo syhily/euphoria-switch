@@ -19,14 +19,14 @@ fn pixel_queries_read_a_block_of_gpu_versions() {
     add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
     let (gpu, _, _keep) = scene();
     renderer.install_surface_sink(&gpu).unwrap();
-    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    gpu.borrow_mut().text.set_text_rasterizer(|_| None);
     let t = normalize(b"T", None, false).path;
     let u = normalize(b"U", None, false).path;
     let source_pixel =
         |x: usize, y: usize| -> [u8; 4] { pattern()[((y / 32 * 4 + x / 64) * 4)..][..4].try_into().unwrap() };
     gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
     scale(&gpu, "SIZE", 256, 128, None);
-    let scaled = gpu.borrow().surface_version(&t).unwrap();
+    let scaled = gpu.borrow().surfaces.surface_version(&t).unwrap();
     assert_eq!(scaled.content.read_pixel(20, 20), Some(Ok(source_pixel(20, 20))));
     let stats = renderer.surface_sink_stats().unwrap();
     assert_eq!((stats.readbacks, stats.readback_bytes), (1, 32 * 32 * 4), "{stats:?}");
@@ -74,7 +74,7 @@ fn pixel_queries_read_a_block_of_gpu_versions() {
             arg("CGACT", "SY", Value::Int(64)),
         ],
     ));
-    let small = gpu.borrow().surface_version(&u).unwrap();
+    let small = gpu.borrow().surfaces.surface_version(&u).unwrap();
     assert_eq!(
         small.content.read_pixel(5, 5),
         None,
@@ -89,7 +89,7 @@ fn pixel_queries_read_a_block_of_gpu_versions() {
     );
 
     gfx_text(&gpu, 4);
-    let text = gpu.borrow().surface_version(&t).unwrap();
+    let text = gpu.borrow().surfaces.surface_version(&t).unwrap();
     let block = text
         .content
         .read_pixel(6, 6)
@@ -112,7 +112,7 @@ fn cginfo_over_a_released_sink_answers_minus_one_with_a_diag() {
     gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
     scale(&gpu, "SIZE", 128, 128, None);
     gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
-    gpu.borrow_mut().set_surface_sink(Box::new(NoSink));
+    gpu.borrow_mut().surfaces.set_surface_sink(Box::new(NoSink));
     drop(renderer);
     let args = vec![
         arg("CGINFO", "ID", Value::Str(b"T".to_vec())),

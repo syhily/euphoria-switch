@@ -60,7 +60,7 @@ fn main() {
     let Some(gfx) = engine.gfx_state() else {
         return;
     };
-    let stats = gfx.surface_stats();
+    let stats = gfx.surfaces.surface_stats();
     let kinds = yu_gfx::SurfaceCommandKind::ALL
         .iter()
         .filter_map(|kind| {

@@ -54,7 +54,7 @@ pub fn restore_from_tray(engine: &mut Engine) {
 pub fn window_title_for(engine: &Engine, default_title: &str) -> String {
     let camouflage = engine
         .gfx_state()
-        .is_some_and(|g| g.layer(&LayerId::new(b":/W0/CAMOUFLAGE")).is_some());
+        .is_some_and(|g| g.tree.layer(&LayerId::new(b":/W0/CAMOUFLAGE")).is_some());
     if !camouflage {
         return default_title.to_string();
     }
@@ -86,7 +86,7 @@ pub fn tray_icon_surface(engine: &Engine, icon_id: &[u8]) -> Option<Surface> {
 fn tray_icon_candidates(engine: &Engine, icon_id: &[u8]) -> Vec<String> {
     let mut candidates = Vec::new();
     if let Some(gfx) = engine.gfx_state()
-        && let Some(layer) = gfx.layer(&LayerId::new(icon_id))
+        && let Some(layer) = gfx.tree.layer(&LayerId::new(icon_id))
         && let TextureRef::Asset(key) = &layer.texture
         && let Ok(name) = yu_format::codec::decode(key, b"tray-key")
     {

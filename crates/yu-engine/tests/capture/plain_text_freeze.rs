@@ -22,7 +22,7 @@ use crate::screen_copy_table;
 pub(super) fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>) {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
-    gfx.set_text_rasterizer(|request| {
+    gfx.text.set_text_rasterizer(|request| {
         let yu_gfx::state::TextPaintRequest::Draw(draw) = request else {
             return None;
         };
@@ -143,7 +143,10 @@ pub(super) fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>
         gfx.on_event(&ev);
     }
     assert_eq!(capture.capture(&mut gfx, b"saved").unwrap().unwrap().rgba, expected);
-    let saved = gfx.layer(&yu_gfx::path::normalize(b"saved", None, false).path).unwrap();
+    let saved = gfx
+        .tree
+        .layer(&yu_gfx::path::normalize(b"saved", None, false).path)
+        .unwrap();
     let TextureRef::Snapshot(id) = saved.texture else {
         panic!("missing frozen text")
     };

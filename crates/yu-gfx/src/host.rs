@@ -99,7 +99,7 @@ impl GraphicsHost for GfxHost {
     }
 
     fn set_vertical_text(&mut self, active: bool) {
-        self.state.borrow_mut().set_vertical_text(active);
+        self.state.borrow_mut().text.set_vertical_text(active);
     }
 
     fn note_movie(&mut self, key: &[u8], info: yu_model::event::MovieInfo) {
@@ -107,11 +107,11 @@ impl GraphicsHost for GfxHost {
     }
 
     fn set_pointer(&mut self, x: i64, y: i64) {
-        self.state.borrow_mut().set_pointer(x, y);
+        self.state.borrow_mut().pointer_state.set_pointer(x, y);
     }
 
     fn pointer(&self) -> Option<(i64, i64)> {
-        Some(self.state.borrow().pointer())
+        Some(self.state.borrow().pointer_state.pointer())
     }
 
     fn capture_layer(&mut self, id: &[u8]) -> Result<Option<CapturedImage>, Diag> {

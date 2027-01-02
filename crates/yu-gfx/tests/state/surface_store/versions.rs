@@ -50,7 +50,7 @@ fn transitions_produce_the_target_version_at_command_time() {
     let blended = yu_gfx::surface::transition::blend_transition_images(&t, &u, 128, Some((4, 4)));
     assert_eq!(scene.version_pixels("W").as_deref(), Some(blended.rgba.as_slice()));
     assert_eq!(
-        scene.state.surface_version(&w).map(|version| version.kind),
+        scene.state.surfaces.surface_version(&w).map(|version| version.kind),
         Some(SurfaceCommandKind::Transition)
     );
 
@@ -95,6 +95,7 @@ fn transitions_produce_the_target_version_at_command_time() {
     assert_eq!(
         scene
             .state
+            .surfaces
             .surface_commands()
             .iter()
             .map(|command| command.op.kind())
@@ -132,11 +133,12 @@ fn transitions_produce_the_target_version_at_command_time() {
     assert!(
         scene
             .state
+            .diag
             .diagnostics()
             .iter()
             .any(|diag| diag.detail.contains("could not be produced at command time")),
         "a source with pending text and no rasterizer reports at command time: {:?}",
-        scene.state.diagnostics()
+        scene.state.diag.diagnostics()
     );
 }
 
@@ -147,7 +149,7 @@ fn movie_frames_resolve_at_command_time_and_reset_with_the_frame() {
     scene.publish_sized(b"t.png", &[0; 4].repeat(16), 4, 4);
     let loader_calls = Rc::new(std::cell::Cell::new(0));
     let counter = Rc::clone(&loader_calls);
-    scene.state.set_movie_loader(move |asset, frame| {
+    scene.state.assets.set_movie_loader(move |asset, frame| {
         assert_eq!(asset, b"film.ymv");
         counter.set(counter.get() + 1);
         Some(Rc::new(Texture {
@@ -184,7 +186,7 @@ fn movie_frames_resolve_at_command_time_and_reset_with_the_frame() {
     ymv(&mut scene, 0);
     let m = layer_id("M");
     assert!(matches!(
-        scene.state.layer(&m).map(|l| l.texture.clone()),
+        scene.state.tree.layer(&m).map(|l| l.texture.clone()),
         Some(TextureRef::Movie { .. })
     ));
     assert_eq!(
@@ -194,7 +196,11 @@ fn movie_frames_resolve_at_command_time_and_reset_with_the_frame() {
 
     scene.copy2("M", "C");
     assert_eq!(
-        scene.state.surface_version(&layer_id("C")).and_then(|v| v.pixel(3, 2)),
+        scene
+            .state
+            .surfaces
+            .surface_version(&layer_id("C"))
+            .and_then(|v| v.pixel(3, 2)),
         Some([255, 0, 0, 255]),
         "the copy freezes the decoded frame"
     );
@@ -212,6 +218,7 @@ fn movie_frames_resolve_at_command_time_and_reset_with_the_frame() {
     );
     let painted = scene
         .state
+        .surfaces
         .surface_version(&m)
         .expect("movie frame materialized into a version");
     assert_eq!(painted.canvas(), SizeU32 { width: 4, height: 4 });
@@ -224,7 +231,7 @@ fn movie_frames_resolve_at_command_time_and_reset_with_the_frame() {
     let before = loader_calls.get();
     ymv(&mut scene, 1);
     assert_eq!(
-        scene.state.surface_version(&m),
+        scene.state.surfaces.surface_version(&m),
         None,
         "a frame change starts a new epoch"
     );
@@ -284,7 +291,7 @@ fn freeze_frame_freezes_the_presentation_frame_by_reference() {
     assert!(layer.alpha_aware, "the asset's alpha channel survives the rewrite");
     assert!(
         matches!(
-            scene.state.layer(&layer_id("A")).expect("live layer").texture,
+            scene.state.tree.layer(&layer_id("A")).expect("live layer").texture,
             TextureRef::Asset(_)
         ),
         "the live layer keeps its asset"
@@ -303,7 +310,7 @@ fn freeze_frame_freezes_the_presentation_frame_by_reference() {
     Rc::make_mut(&mut scene.state.tree.nodes.get_mut(&g).expect("group").layer).kind = yu_gfx::LayerKind::Group {
         size: Some(SizeU32 { width: 0, height: 0 }),
     };
-    scene.state.invalidate_order(&g);
+    scene.state.tree.invalidate_order(&g);
     match scene.state.freeze_frame(&g) {
         Err(yu_gfx::FreezeRefusal::GroupCanvasEmpty) => {}
 

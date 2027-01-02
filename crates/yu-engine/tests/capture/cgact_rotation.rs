@@ -78,7 +78,7 @@ pub(super) fn cgact_rotation_state(input: &Texture, angle: i64, assets: &yu_gfx:
     config.clear = yu_gfx::Clear::explicit([0; 4]);
     let name = rotation_input_name(input.width, input.height);
     let mut gfx = GfxState::new(table.clone(), config);
-    gfx.set_resident_assets(assets.clone());
+    gfx.assets.set_resident_assets(assets.clone());
     gfx.set_asset_size(
         &name,
         SizeU32 {
@@ -110,7 +110,10 @@ pub(super) fn cgact_rotation_state(input: &Texture, angle: i64, assets: &yu_gfx:
     ] {
         gfx.on_event(&ev);
     }
-    let layer = gfx.layer(&yu_gfx::path::normalize(b"OUT", None, false).path).unwrap();
+    let layer = gfx
+        .tree
+        .layer(&yu_gfx::path::normalize(b"OUT", None, false).path)
+        .unwrap();
     assert_eq!(layer.alpha_aware, angle % 180 != 0);
     let TextureRef::Snapshot(id) = layer.texture else {
         panic!("rotation must publish a frozen snapshot");

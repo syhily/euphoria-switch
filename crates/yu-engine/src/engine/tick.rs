@@ -107,7 +107,7 @@ impl Engine {
 
     fn catch_up_frame_delta(&mut self) -> yu_gfx::state::CatchUpStats {
         let current = match self.state.as_ref() {
-            Some(state) => state.borrow().catch_up_stats(),
+            Some(state) => state.borrow().catch_up.catch_up_stats(),
             None => Default::default(),
         };
         let delta = current.since(&self.last_catch_up);
@@ -242,7 +242,7 @@ impl Engine {
         let preloads = self
             .state
             .as_ref()
-            .map_or_default(|state| state.borrow_mut().take_preloads());
+            .map_or_default(|state| state.borrow_mut().assets.take_preloads());
         if preloads.is_empty() {
             return;
         }

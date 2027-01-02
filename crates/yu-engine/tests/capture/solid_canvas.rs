@@ -68,7 +68,7 @@ pub(super) fn painted_canvas() -> (GfxState, [CopyId; 3]) {
         gfx.on_event(&ev);
     }
     let ids = [b"all".as_slice(), b"part", b"last"].map(|key| {
-        let layer = gfx.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
+        let layer = gfx.tree.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
         let TextureRef::Snapshot(id) = layer.texture else {
             panic!("missing snapshot")
         };
@@ -178,7 +178,7 @@ pub(super) fn same_frame_copies(recreate: bool) -> (GfxState, [CopyId; 2]) {
     }
     gfx.on_event(&(VmEvent::FrameEnd { frame: 1 }));
     let ids = [b"red".as_slice(), b"blue"].map(|id| {
-        let layer = gfx.layer(&yu_gfx::path::normalize(id, None, false).path).unwrap();
+        let layer = gfx.tree.layer(&yu_gfx::path::normalize(id, None, false).path).unwrap();
         let TextureRef::Snapshot(id) = layer.texture else {
             panic!("expected COPY snapshot")
         };

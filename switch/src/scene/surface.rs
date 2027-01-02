@@ -314,7 +314,7 @@ impl Scene {
         }
         let pixels = Rc::new(yu_gfx::surface::Texture { width, height, rgba });
         let mut state = self.state.borrow_mut();
-        state.resident_assets().publish(Rc::from(key), &pixels);
+        state.assets.resident_assets().publish(Rc::from(key), &pixels);
         state.set_asset_size(key, SizeU32 { width, height });
         drop(state);
         self.renderer
@@ -346,7 +346,7 @@ impl Scene {
     fn sample(&mut self) -> Sample {
         let phases = self.renderer.render_phases();
         let sink = self.renderer.surface_sink_stats().unwrap_or_default();
-        let store = self.state.borrow().surface_stats();
+        let store = self.state.borrow().surfaces.surface_stats();
         Sample {
             apply_us: phases.surface.command_apply_us,
             versions: store.versions_created,

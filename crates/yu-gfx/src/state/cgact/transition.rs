@@ -47,7 +47,7 @@ impl GfxState {
             is_t2,
         } = params;
         let (blend, blend2, is_t2) = (*blend, *blend2, *is_t2);
-        if self.text_pending(dst) {
+        if self.text.text_pending(dst) {
             return false;
         }
         let anchored = is_t2 || x.is_some() || y.is_some();
@@ -60,7 +60,7 @@ impl GfxState {
             && !texts.draws.is_empty()
         {
             let draws: Vec<_> = texts.draws.iter().cloned().collect();
-            from_surface = match self.paint_frozen_texts(from_surface, &draws) {
+            from_surface = match self.text.paint_frozen_texts(from_surface, &draws) {
                 Ok(painted) => painted,
                 Err(_) => return false,
             };
@@ -72,7 +72,7 @@ impl GfxState {
             && !texts.draws.is_empty()
         {
             let draws: Vec<_> = texts.draws.iter().cloned().collect();
-            to_surface = match self.paint_frozen_texts(to_surface, &draws) {
+            to_surface = match self.text.paint_frozen_texts(to_surface, &draws) {
                 Ok(painted) => painted,
                 Err(_) => return false,
             };
@@ -107,7 +107,7 @@ impl GfxState {
             inputs.push(SurfaceInput::Surface(Rc::clone(mask_surface)));
         }
         let started = std::time::Instant::now();
-        let (surface, alpha_aware) = match self.execute_surface(&command, &inputs) {
+        let (surface, alpha_aware) = match self.surfaces.execute_surface(&command, &inputs) {
             SurfaceOutcome::Gpu(gpu) => ((*gpu.surface).clone(), gpu.alpha_aware.unwrap_or(true)),
             SurfaceOutcome::Cpu => {
                 let surface = self.transition_kernel(TransitionKernel {
@@ -121,7 +121,8 @@ impl GfxState {
                     blend,
                     blend2,
                 });
-                self.note_kernel(crate::surface::SurfaceCommandKind::Transition, started);
+                self.surfaces
+                    .note_kernel(crate::surface::SurfaceCommandKind::Transition, started);
                 (surface, true)
             }
         };
@@ -245,7 +246,7 @@ impl GfxState {
             }
             sources
         };
-        if sources.iter().any(|id| self.has_deferred_ops(id)) {
+        if sources.iter().any(|id| self.surfaces.has_deferred_ops(id)) {
             self.push_diag(
                 "CGACT",
                 error::recoverable(

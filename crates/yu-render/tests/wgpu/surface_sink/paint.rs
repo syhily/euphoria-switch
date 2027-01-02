@@ -33,8 +33,14 @@ fn gpu_sink_paint_matches_the_cpu_kernel_and_present_adopts_the_texture() {
     );
     paint(&cpu_state);
     paint(&gpu_state);
-    let cpu_version = cpu_state.borrow().surface_version(&normalize(b"T", None, false).path);
-    let gpu_version = gpu_state.borrow().surface_version(&normalize(b"T", None, false).path);
+    let cpu_version = cpu_state
+        .borrow()
+        .surfaces
+        .surface_version(&normalize(b"T", None, false).path);
+    let gpu_version = gpu_state
+        .borrow()
+        .surfaces
+        .surface_version(&normalize(b"T", None, false).path);
     assert_eq!(cpu_version.map(|v| v.kind), Some(CommandKind::Filter));
     assert_eq!(gpu_version.map(|v| v.kind), Some(CommandKind::Filter));
     assert_eq!(renderer.surface_sink_stats().map(|s| s.readbacks), Some(0));
@@ -175,11 +181,11 @@ fn gpu_sink_alpha_paint_matches_the_cpu_kernel_and_its_alpha_flag() {
     }
     assert_eq!(gpu_pixels, expected);
     assert_eq!(
-        gpu_state.borrow().layer(&t).map(|l| l.alpha_aware),
-        cpu_state.borrow().layer(&t).map(|l| l.alpha_aware),
+        gpu_state.borrow().tree.layer(&t).map(|l| l.alpha_aware),
+        cpu_state.borrow().tree.layer(&t).map(|l| l.alpha_aware),
         "the alpha-aware flag follows the cpu kernel rule"
     );
-    assert_eq!(cpu_state.borrow().layer(&t).map(|l| l.alpha_aware), Some(true));
+    assert_eq!(cpu_state.borrow().tree.layer(&t).map(|l| l.alpha_aware), Some(true));
     assert_eq!(
         renderer.surface_sink_stats().map(|s| (s.executed, s.readbacks)),
         Some((2, 1)),
@@ -205,7 +211,7 @@ fn gpu_sink_whole_surface_repaint_matches_the_cpu_kernel() {
         let gpu_pixels = gpu_state.borrow().layer_surface(&t).unwrap().to_texture();
         let cpu_pixels = cpu_state.borrow().layer_surface(&t).unwrap().to_texture();
         assert_eq!(gpu_pixels.rgba, cpu_pixels.rgba, "whole-surface RECTPAINT3 SET={set:x}");
-        let stats = gpu_state.borrow().surface_stats();
+        let stats = gpu_state.borrow().surfaces.surface_stats();
         assert_eq!(
             stats.kind_gpu[yu_gfx::SurfaceCommandKind::Paint.index()],
             1,
@@ -260,7 +266,7 @@ fn painting_a_fill_layer_runs_on_the_gpu() {
     for state in [&cpu_state, &gpu_state] {
         paint_fill(state);
     }
-    let held = gpu_state.borrow().surface_version(&fill).unwrap();
+    let held = gpu_state.borrow().surfaces.surface_version(&fill).unwrap();
     let gpu_pixels = held.read_pixels().unwrap();
     let cpu_pixels = cpu_state.borrow().layer_surface(&fill).unwrap().to_texture();
     assert_eq!(

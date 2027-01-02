@@ -486,7 +486,7 @@ impl Soak {
 
     fn text_ops_hash(&self) -> Option<u64> {
         let state = self.engine.gfx_state()?;
-        let commands = state.surface_commands();
+        let commands = state.surfaces.surface_commands();
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         let mut any = false;
         for command in &commands {
@@ -868,7 +868,7 @@ impl Soak {
                     return None;
                 }
                 let size = layer.image_size().or_else(|| match &layer.texture {
-                    yu_gfx::TextureRef::Asset(key) => gfx.asset_size(key),
+                    yu_gfx::TextureRef::Asset(key) => gfx.assets.asset_size(key),
                     _ => None,
                 })?;
                 let (sx, sy) = layer.affine_scale();

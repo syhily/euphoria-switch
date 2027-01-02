@@ -29,7 +29,7 @@ pub(super) fn cgact_transition_composite_state(set: i64, anchored: bool, source:
     let mut gfx = GfxState::new(table.clone(), config);
     crate::attach_store(&mut gfx, crate::cgact_transition::cgact_transition_store());
     if matches!(source, TransitionSource::Text) {
-        gfx.set_text_rasterizer(|request| {
+        gfx.text.set_text_rasterizer(|request| {
             let yu_gfx::state::TextPaintRequest::Draw(draw) = request else {
                 return None;
             };

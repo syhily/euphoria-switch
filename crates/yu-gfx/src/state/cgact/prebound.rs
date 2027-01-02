@@ -173,7 +173,7 @@ fn put_first_i64(seen: &mut u16, bit: u16, slot: &mut Option<i64>, val: Option<i
 
 impl GfxState {
     pub(crate) fn apply_cgact_prebound(&mut self, call: &CgActCall<'_>) {
-        self.invalidate_frame();
+        self.windows_state.invalidate_frame();
         self.frame = call.frame;
         self.script.cur_call = call.script.zip(call.pc);
         self.script.cur_call_cmd.clear();

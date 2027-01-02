@@ -91,9 +91,9 @@ fn float_typed_integer_keywords_truncate_toward_zero() {
                 "{label} ({name} path) pending alpha"
             );
             assert!(
-                state.diagnostics().is_empty(),
+                state.diag.diagnostics().is_empty(),
                 "{label} ({name}): {:?}",
-                state.diagnostics()
+                state.diag.diagnostics()
             );
         }
     }

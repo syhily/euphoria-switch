@@ -24,7 +24,7 @@ impl GfxState {
         if !changed && !pending_changed && frame.steps.is_empty() && self.text.current_text == id {
             return;
         }
-        self.invalidate_frame();
+        self.windows_state.invalidate_frame();
         if changed {
             let rev = self.text.text_surface.rev.wrapping_add(1);
             self.text.text_surface = TextSurface {

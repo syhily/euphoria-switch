@@ -302,61 +302,6 @@ impl GfxState {
         self.windows_state.script_windows_rev = self.windows_state.script_windows_rev.wrapping_add(1);
     }
 
-    pub fn set_window_host_state(&mut self, no: u8, host: crate::frame::WindowHostState) {
-        if let Some(active) = host.active
-            && self.windows_state.window_active != active
-        {
-            self.windows_state.window_active = active;
-            self.windows_state.windows_rev = self.windows_state.windows_rev.wrapping_add(1);
-            self.windows_state.script_windows_rev = self.windows_state.script_windows_rev.wrapping_add(1);
-        }
-        if let Some(entry) = self.windows_state.windows.get_mut(&no) {
-            let mut changed = false;
-            if let Some(m) = host.minimized
-                && entry.minimized != m
-            {
-                entry.minimized = m;
-                entry.minimize = i64::from(m);
-                changed = true;
-            }
-            if let Some(m) = host.maximized
-                && entry.maximized != m
-            {
-                entry.maximized = m;
-                changed = true;
-            }
-            if let Some(f) = host.fullscreen
-                && entry.fullscreen != f
-            {
-                entry.fullscreen = f;
-                changed = true;
-            }
-            if let Some(c) = host.caption
-                && entry.caption != c
-            {
-                entry.caption = c;
-                changed = true;
-            }
-            if let Some(sz) = host.client_size
-                && entry.outer_size != Some(sz)
-            {
-                entry.outer_size = Some(sz);
-                changed = true;
-            }
-            if let Some((x, y)) = host.pos
-                && (entry.x != x || entry.y != y)
-            {
-                entry.x = x;
-                entry.y = y;
-                changed = true;
-            }
-            if changed {
-                self.windows_state.windows_rev = self.windows_state.windows_rev.wrapping_add(1);
-                self.windows_state.script_windows_rev = self.windows_state.script_windows_rev.wrapping_add(1);
-            }
-        }
-    }
-
     pub fn take_window_host_requests(&mut self, no: u8) -> Vec<crate::frame::WindowState> {
         self.windows_state
             .windows
@@ -382,54 +327,6 @@ impl GfxState {
                 Some(snap)
             })
             .collect()
-    }
-
-    pub fn windows_rev(&self) -> u64 {
-        self.windows_state.windows_rev
-    }
-
-    pub fn script_windows_rev(&self) -> u64 {
-        self.windows_state.script_windows_rev
-    }
-
-    pub fn windows(&self) -> &std::collections::BTreeMap<u8, WindowState> {
-        &self.windows_state.windows
-    }
-
-    pub fn window_active(&self) -> bool {
-        self.windows_state.window_active
-    }
-
-    pub fn background_exec(&self) -> bool {
-        self.windows_state.background_exec
-    }
-
-    pub fn mouse_cursor_info(&self) -> (i64, &[u8], (u32, u32)) {
-        (
-            self.pointer_state.mouse_cursor_kind,
-            &self.pointer_state.mouse_cursor_asset,
-            self.pointer_state.mouse_cursor_hotspot,
-        )
-    }
-
-    pub fn take_mouse_warp(&mut self) -> (Option<i64>, Option<i64>) {
-        std::mem::take(&mut self.pointer_state.mouse_warp_req)
-    }
-
-    pub fn custom_cursor_snapshot(&self) -> Option<(u32, u32, Vec<u8>, u32, u32)> {
-        self.pointer_state.custom_cursor_bitmap.clone()
-    }
-
-    pub fn custom_cursor_dirty(&self) -> bool {
-        self.pointer_state.custom_cursor_dirty
-    }
-
-    pub fn clear_custom_cursor_dirty(&mut self) {
-        self.pointer_state.custom_cursor_dirty = false;
-    }
-
-    pub fn tray_state(&self) -> &crate::frame::TrayState {
-        &self.chrome.tray
     }
 
     pub fn menu_items_for(&self, root_id: &[u8]) -> Vec<crate::frame::MenuItemInfo> {
@@ -466,10 +363,6 @@ impl GfxState {
             .collect();
         items.sort_by_key(|i| (i.z, i.id.clone()));
         items
-    }
-
-    pub fn take_menu_popup_requests(&mut self) -> Vec<(Option<Vec<u8>>, i64)> {
-        std::mem::take(&mut self.chrome.menu_popup_requests)
     }
 
     pub(crate) fn has_child_menu(&self, id: &[u8]) -> bool {

@@ -33,7 +33,7 @@ pub(super) fn check_masked_transition(
     let mut gfx = GfxState::new(table.clone(), config);
     crate::attach_store(&mut gfx, masked_transition_store());
     if let Some(assets) = assets {
-        gfx.set_resident_assets(assets);
+        gfx.assets.set_resident_assets(assets);
     }
     let cg = |key, value| arg(&table, "CG", key, value);
     for ev in [

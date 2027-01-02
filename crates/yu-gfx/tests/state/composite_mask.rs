@@ -81,7 +81,7 @@ fn composite_masked_transition_matches_compositor_evidence() {
                 height: 1,
                 rgba: pixels,
             });
-            let frozen = CopyId(state.next_copy());
+            let frozen = CopyId(state.surfaces.next_copy());
             let surface = yu_gfx::FrozenSurface::Asset(
                 yu_gfx::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_bytes()), std::rc::Rc::clone(&texture))
                     .unwrap(),
@@ -144,7 +144,7 @@ fn non_normal_composite_uses_cropped_asset_origin() {
     let mut state = state();
     let path = LayerId::new(b"crop");
     state.create_image(&path, TextureRef::SolidBlack1x1, None);
-    let mut layer = state.layer(&path).unwrap().clone();
+    let mut layer = state.tree.layer(&path).unwrap().clone();
     layer.blend = BlendMode::Add;
     layer.alpha = 256;
     let pixels = yu_gfx::surface::Texture {
@@ -206,7 +206,7 @@ fn deferred_repaint_patches_preserve_pixels_and_share_base_across_edits() {
             height: size.height,
             rgba,
         });
-        let frozen = CopyId(st.next_copy());
+        let frozen = CopyId(st.surfaces.next_copy());
         let surface =
             yu_gfx::FrozenSurface::Asset(yu_gfx::FrozenAsset::from_pixels(Rc::from(tag.as_bytes()), texture).unwrap());
         st.surfaces.frozen_pixels.insert(
@@ -254,8 +254,8 @@ fn deferred_repaint_patches_preserve_pixels_and_share_base_across_edits() {
     );
 
     let expected_initial = state.freeze_composite(&group, CopyRegion::Full).expect("group freeze");
-    let dest_surface = |st: &GfxState| match st.layer(&dest).unwrap().texture {
-        TextureRef::Snapshot(id) => st.frozen_surface(id).unwrap().clone(),
+    let dest_surface = |st: &GfxState| match st.tree.layer(&dest).unwrap().texture {
+        TextureRef::Snapshot(id) => st.surfaces.frozen_surface(id).unwrap().clone(),
         ref other => panic!("expected snapshot, got {other:?}"),
     };
 

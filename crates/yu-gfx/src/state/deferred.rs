@@ -59,27 +59,14 @@ impl GfxState {
             })));
     }
 
-    pub(crate) fn defer_copy(&mut self, kind: CopyKind, source: &LayerId, dest: &LayerId, offsets: CopyOffsetPair) {
-        self.surfaces.deferred_ops.push(DeferredOp::Copy(Box::new(DeferredCopy {
-            kind,
-            source: source.clone(),
-            dest: dest.clone(),
-            offsets,
-        })));
-    }
-
     pub fn retry_pending_ops(&mut self) {
         self.retry_deferred_ops();
-    }
-
-    pub fn pending_op_count(&self) -> usize {
-        self.surfaces.deferred_ops.len()
     }
 
     pub(crate) fn subtree_has_deferred_ops(&self, root: &LayerId) -> bool {
         let mut stack = vec![root.clone()];
         while let Some(id) = stack.pop() {
-            if self.has_deferred_ops(&id) {
+            if self.surfaces.has_deferred_ops(&id) {
                 return true;
             }
             if let Some(node) = self.tree.nodes.get(&id) {
@@ -87,13 +74,6 @@ impl GfxState {
             }
         }
         false
-    }
-
-    pub(crate) fn has_deferred_ops(&self, id: &LayerId) -> bool {
-        self.surfaces.deferred_ops.iter().any(|op| match op {
-            DeferredOp::Image(image) => &image.source == id || image.target.as_ref() == Some(id),
-            DeferredOp::Copy(copy) => &copy.source == id || &copy.dest == id,
-        })
     }
 
     pub(crate) fn retry_deferred_ops(&mut self) {

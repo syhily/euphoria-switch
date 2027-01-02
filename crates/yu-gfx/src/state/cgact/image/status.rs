@@ -55,7 +55,7 @@ impl GfxState {
                     )) => {
                         let snapshot = matches!(texture, TextureRef::Snapshot(_));
                         if self.update_surface(source, None, SurfaceEdit::Transform(transform)) {
-                            self.next_texture_seq();
+                            self.tree.next_texture_seq();
                             return None;
                         }
                         if snapshot {

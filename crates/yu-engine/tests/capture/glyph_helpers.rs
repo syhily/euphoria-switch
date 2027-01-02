@@ -160,6 +160,7 @@ pub(super) fn check_glyph_copy(
         gfx.on_event(&ev);
     }
     let TextureRef::Snapshot(id) = gfx
+        .tree
         .layer(&yu_gfx::path::normalize(b"saved", None, false).path)
         .unwrap()
         .texture
@@ -208,8 +209,8 @@ pub(super) fn check_glyph_copy(
                 "DBG base={base} frame={frame} src_tex={:?} src_surface={:?} diags={:?} pending={}",
                 gfx.tree.nodes.get(&src).map(|n| n.layer.texture.clone()),
                 gfx.layer_surface(&src).map(|s| s.to_texture().rgba),
-                gfx.diagnostics(),
-                gfx.pending_op_count()
+                gfx.diag.diagnostics(),
+                gfx.surfaces.pending_op_count()
             );
         }
         assert_eq!(screen.rgba, colours, "text base {base} frame {frame}");

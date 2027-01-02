@@ -102,7 +102,7 @@ impl Engine {
 
     pub fn set_window_host_state(&self, no: u8, host: yu_gfx::WindowHostState) {
         if let Some(state) = &self.state {
-            state.borrow_mut().set_window_host_state(no, host);
+            state.borrow_mut().windows_state.set_window_host_state(no, host);
         }
     }
 
@@ -115,7 +115,7 @@ impl Engine {
     pub fn take_menu_popup_requests(&mut self) -> Vec<(Option<Vec<u8>>, i64)> {
         self.state
             .as_ref()
-            .map_or_default(|s| s.borrow_mut().take_menu_popup_requests())
+            .map_or_default(|s| s.borrow_mut().chrome.take_menu_popup_requests())
     }
 
     pub fn background_exec_enabled(&self) -> bool {
@@ -125,14 +125,14 @@ impl Engine {
     pub fn take_mouse_warp(&mut self) -> (Option<i64>, Option<i64>) {
         self.state
             .as_ref()
-            .map_or((None, None), |s| s.borrow_mut().take_mouse_warp())
+            .map_or((None, None), |s| s.borrow_mut().pointer_state.take_mouse_warp())
     }
 
     pub fn mouse_cursor_command(&self) -> (i64, Vec<u8>, (u32, u32)) {
         self.state.as_ref().map_or((0, Vec::new(), (0, 0)), |s| {
             let b = s.borrow();
             let (kind, asset, hx, hy) = {
-                let (k, a, (hx, hy)) = b.mouse_cursor_info();
+                let (k, a, (hx, hy)) = b.pointer_state.mouse_cursor_info();
                 (k, a.to_vec(), hx, hy)
             };
             (kind, asset, (hx, hy))
@@ -142,8 +142,8 @@ impl Engine {
     pub fn custom_cursor_snapshot(&self) -> Option<(u32, u32, Vec<u8>, u32, u32)> {
         let state = self.state.as_ref()?;
         let mut b = state.borrow_mut();
-        b.clear_custom_cursor_dirty();
-        b.custom_cursor_snapshot()
+        b.pointer_state.clear_custom_cursor_dirty();
+        b.pointer_state.custom_cursor_snapshot()
     }
 
     pub fn text_tunnel(&self) -> Option<yu_format::text::TunnelTable> {
@@ -157,7 +157,7 @@ impl Engine {
     }
 
     pub fn tray_state(&self) -> Option<yu_gfx::TrayState> {
-        self.state.as_ref().map(|s| s.borrow().tray_state().clone())
+        self.state.as_ref().map(|s| s.borrow().chrome.tray_state().clone())
     }
 
     pub fn menu_items_for(&self, root_id: &[u8]) -> Vec<yu_gfx::MenuItemInfo> {
@@ -232,7 +232,7 @@ impl Engine {
         connect_command_text(&mut state.borrow_mut(), self.text_composer.clone());
         self.renderer
             .textures_mut()
-            .set_resident_assets(state.borrow().resident_assets());
+            .set_resident_assets(state.borrow().assets.resident_assets());
         self.renderer.reset();
         if self.renderer.install_surface_sink(&state) {
             log::info!(target: "yu-render", "[surface-sink] gpu command sink reinstalled after restart");

@@ -12,7 +12,7 @@ impl GfxState {
         let TextureRef::Snapshot(copy_id) = node.layer.texture else {
             return Err("dest texture not snapshot");
         };
-        let surface = self.frozen_surface(copy_id).ok_or("copy pixels missing")?;
+        let surface = self.surfaces.frozen_surface(copy_id).ok_or("copy pixels missing")?;
         let key = surface.source_file().ok_or("copy source not a single asset")?.clone();
         let canvas = surface.canvas();
         let (origin, covered) = match surface {

@@ -136,12 +136,12 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         probe_order.clone(),
         auxiliary_tuning,
     );
-    auxiliary_store.set_resident_assets(state.borrow().resident_assets());
+    auxiliary_store.set_resident_assets(state.borrow().assets.resident_assets());
     let auxiliary_store = Rc::new(RefCell::new(auxiliary_store));
     let sampler = Rc::clone(&auxiliary_store);
     {
         let loader = Rc::clone(&sampler);
-        state.borrow_mut().set_asset_loader(move |key| {
+        state.borrow_mut().assets.set_asset_loader(move |key| {
             let pixels = loader.borrow_mut().load_shared(key)?;
             Some(pixels)
         });

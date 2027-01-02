@@ -159,9 +159,10 @@ fn swap_renames_recorded_image_and_copy_bindings() {
     for key in ["A.png", "B.png", "C.png"] {
         assets.publish(Rc::from(key.as_bytes()), &keepalive);
     }
-    state.set_resident_assets(assets);
+    state.assets.set_resident_assets(assets);
     state.on_event(&VmEvent::FrameStart { frame: 2 });
     let merged = state
+        .surfaces
         .surface_version(&a)
         .expect("the deferred merge followed the identity and answers to A");
     assert_eq!(merged.kind, yu_gfx::SurfaceCommandKind::Merge);
@@ -174,6 +175,7 @@ fn swap_renames_recorded_image_and_copy_bindings() {
         "the merge source now answers to B"
     );
     let copied = state
+        .surfaces
         .surface_version(&c)
         .expect("the deferred copy followed its source and landed on C");
     assert_eq!(copied.kind, yu_gfx::SurfaceCommandKind::Copy);
@@ -183,5 +185,5 @@ fn swap_renames_recorded_image_and_copy_bindings() {
             &b"A.png"[..]
         )))]
     );
-    assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
+    assert!(state.diag.diagnostics().is_empty(), "{:?}", state.diag.diagnostics());
 }

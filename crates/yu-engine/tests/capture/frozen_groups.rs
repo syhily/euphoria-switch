@@ -148,7 +148,10 @@ pub(super) fn frozen_group_versions(kind: &str, visible: bool) -> (CompositorFra
     }
     let mut capture = GfxCapture::new(glyph_store());
     let mut check = |name: &[u8], expected: Vec<u8>| {
-        let layer = gfx.layer(&yu_gfx::path::normalize(name, None, false).path).unwrap();
+        let layer = gfx
+            .tree
+            .layer(&yu_gfx::path::normalize(name, None, false).path)
+            .unwrap();
         let TextureRef::Snapshot(id) = layer.texture else {
             panic!("missing group snapshot")
         };

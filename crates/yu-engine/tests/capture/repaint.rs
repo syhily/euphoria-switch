@@ -57,7 +57,10 @@ pub(super) fn repaint_crop(store: &mut TextureStore) -> (CompositorFrame, GfxSta
         gfx.on_event(&ev);
     }
     let ids = [b"original".as_slice(), b"opaque", b"faded"].map(|name| {
-        let layer = gfx.layer(&yu_gfx::path::normalize(name, None, false).path).unwrap();
+        let layer = gfx
+            .tree
+            .layer(&yu_gfx::path::normalize(name, None, false).path)
+            .unwrap();
         let TextureRef::Snapshot(id) = layer.texture else {
             panic!("snapshot")
         };
@@ -119,7 +122,7 @@ pub(super) fn partial_repaint(store: &mut TextureStore) -> (GfxState, [CopyId; 3
         gfx.on_event(&ev);
     }
     let ids = [b"before".as_slice(), b"alpha", b"left"].map(|key| {
-        let layer = gfx.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
+        let layer = gfx.tree.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
         let TextureRef::Snapshot(id) = layer.texture else {
             panic!("snapshot")
         };

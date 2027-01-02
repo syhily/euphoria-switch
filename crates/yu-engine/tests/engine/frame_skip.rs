@@ -40,7 +40,7 @@ fn skip_reuses_output_and_preserves_the_dirty_frame() {
         .apply_cg_parts(b"SKIP_TEST", None, &args, engine.frame, None, None);
     let path = yu_gfx::path::normalize(b"SKIP_TEST", None, false).path;
     assert!(
-        engine.state.as_ref().unwrap().borrow().layer(&path).is_some(),
+        engine.state.as_ref().unwrap().borrow().tree.layer(&path).is_some(),
         "the test layer must be created"
     );
     let skipped = engine.tick().unwrap();

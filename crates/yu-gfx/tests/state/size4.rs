@@ -63,7 +63,7 @@ fn size4_value_selects_box_filter_or_supersampler() {
     let size = SizeU32 { width: 5, height: 4 };
     state.create_image(&a, TextureRef::Asset(std::sync::Arc::from(&key[..])), Some(size));
     state.create_image(&b, TextureRef::SolidBlack1x1, Some(size));
-    state.set_resident_assets(assets);
+    state.assets.set_resident_assets(assets);
     let act = |state: &mut GfxState, value: i64| {
         let args = vec![
             ArgValue::new(slot("ID"), Value::Str(b"A".to_vec())),
@@ -72,7 +72,7 @@ fn size4_value_selects_box_filter_or_supersampler() {
             ArgValue::new(slot("SX"), Value::Int(3)),
             ArgValue::new(slot("SY"), Value::Int(3)),
         ];
-        let before = state.diagnostics().len();
+        let before = state.diag.diagnostics().len();
         state.on_event(
             &(VmEvent::DomainCall {
                 frame: 1,
@@ -83,14 +83,14 @@ fn size4_value_selects_box_filter_or_supersampler() {
                 pc: None,
             }),
         );
-        state.diagnostics()[before..]
+        state.diag.diagnostics()[before..]
             .iter()
             .map(|d| (d.code.clone(), d.severity))
             .collect::<Vec<_>>()
     };
     let source = state.layer_surface(&a).unwrap();
     let shown = |state: &GfxState| match &state.tree.nodes[&b].layer.texture {
-        TextureRef::Snapshot(id) => state.frozen_surface(*id).unwrap().to_texture().rgba,
+        TextureRef::Snapshot(id) => state.surfaces.frozen_surface(*id).unwrap().to_texture().rgba,
         other => panic!("B shows {other:?}"),
     };
     assert!(act(&mut state, 4).is_empty());
@@ -104,7 +104,7 @@ fn size4_value_selects_box_filter_or_supersampler() {
             .rgba
     );
     let second = act(&mut state, 1);
-    assert!(second.is_empty(), "{second:?} all={:?}", state.diagnostics());
+    assert!(second.is_empty(), "{second:?} all={:?}", state.diag.diagnostics());
     assert_eq!(
         shown(&state),
         source

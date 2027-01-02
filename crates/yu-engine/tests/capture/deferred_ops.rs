@@ -51,7 +51,12 @@ pub(super) fn cgact_size_wins_regardless_of_parameter_order() {
     let image = capture.capture(&mut gfx, b"page").unwrap().unwrap();
     assert_eq!((image.width, image.height), (4, 4));
     assert_eq!(image.rgba, PAPER.repeat(16));
-    assert!(!gfx.diagnostics().iter().any(|diag| diag.severity == "Unimplemented"));
+    assert!(
+        !gfx.diag
+            .diagnostics()
+            .iter()
+            .any(|diag| diag.severity == "Unimplemented")
+    );
 }
 
 #[test]
@@ -169,21 +174,30 @@ pub(super) fn deferred_image_ops_execute_when_their_asset_arrives() {
     reference.insert_rgba(b"late.png", 2, 2, pixels.clone());
     reference.insert_rgba(b"never.png", 2, 2, pixels.clone());
     let mut ready = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(8, 8)));
-    ready.set_resident_assets(reference.resident_assets());
+    ready.assets.set_resident_assets(reference.resident_assets());
     ready.set_asset_size(b"late.png", SizeU32 { width: 2, height: 2 });
     ready.set_asset_size(b"never.png", SizeU32 { width: 2, height: 2 });
     setup(&mut ready, 1);
-    assert_eq!(ready.pending_op_count(), 0, "every operation baked at command time");
+    assert_eq!(
+        ready.surfaces.pending_op_count(),
+        0,
+        "every operation baked at command time"
+    );
     let mut capture = GfxCapture::new(glyph_store());
     let expected = capture.capture(&mut ready, b"scaled").unwrap().unwrap();
 
     let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(8, 8)));
-    gfx.set_resident_assets(store.resident_assets());
+    gfx.assets.set_resident_assets(store.resident_assets());
     setup(&mut gfx, 1);
-    assert_eq!(gfx.pending_op_count(), 3, "all three operations wait for pixels");
+    assert_eq!(
+        gfx.surfaces.pending_op_count(),
+        3,
+        "all three operations wait for pixels"
+    );
     assert!(matches!(
-        gfx.layer(&yu_gfx::path::normalize(b"scaled", None, false).path)
+        gfx.tree
+            .layer(&yu_gfx::path::normalize(b"scaled", None, false).path)
             .unwrap()
             .texture,
         yu_gfx::TextureRef::SolidBlack1x1
@@ -195,7 +209,7 @@ pub(super) fn deferred_image_ops_execute_when_their_asset_arrives() {
         gfx.on_event(&ev);
     }
     assert_eq!(
-        gfx.pending_op_count(),
+        gfx.surfaces.pending_op_count(),
         2,
         "the two ops behind the missing asset keep waiting"
     );
@@ -206,7 +220,8 @@ pub(super) fn deferred_image_ops_execute_when_their_asset_arrives() {
         "the retried operation is the command-time result"
     );
     assert!(matches!(
-        gfx.layer(&yu_gfx::path::normalize(b"blocked", None, false).path)
+        gfx.tree
+            .layer(&yu_gfx::path::normalize(b"blocked", None, false).path)
             .unwrap()
             .texture,
         yu_gfx::TextureRef::SolidBlack1x1
@@ -217,7 +232,7 @@ pub(super) fn deferred_image_ops_execute_when_their_asset_arrives() {
     for ev in [VmEvent::FrameStart { frame: 3 }, VmEvent::FrameEnd { frame: 3 }] {
         gfx.on_event(&ev);
     }
-    assert_eq!(gfx.pending_op_count(), 0);
+    assert_eq!(gfx.surfaces.pending_op_count(), 0);
     let got = capture.capture(&mut gfx, b"blocked").unwrap().unwrap();
     let want = capture.capture(&mut ready, b"blocked").unwrap().unwrap();
     assert_eq!(got.rgba, want.rgba);

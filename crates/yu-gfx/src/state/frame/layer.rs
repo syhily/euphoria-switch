@@ -29,8 +29,8 @@ impl GfxState {
         edit: Option<&SurfaceEdit<'_>>,
         ignore_text: bool,
     ) -> Option<crate::FrozenSurface> {
-        let layer = self.layer(id)?;
-        if self.text_pending(id) && edit.is_none() && !ignore_text {
+        let layer = self.tree.layer(id)?;
+        if self.text.text_pending(id) && edit.is_none() && !ignore_text {
             return None;
         }
         if let Some(surface) = self.resident_surface(id) {
@@ -57,7 +57,7 @@ impl GfxState {
                 }
                 None => None,
             },
-            TextureRef::Snapshot(id) => self.frozen_surface(*id).cloned(),
+            TextureRef::Snapshot(id) => self.surfaces.frozen_surface(*id).cloned(),
             TextureRef::Movie { asset, frame } => self
                 .assets
                 .movie_loader

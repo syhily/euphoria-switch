@@ -40,8 +40,20 @@ fn repeated_scales_and_transforms_keep_the_latest_background() {
             state.borrow_mut().on_event(&VmEvent::FrameEnd { frame });
         }
         renderer.render_frame(&gpu.borrow().frame()).unwrap();
-        let actual = gpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
-        let expected = cpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
+        let actual = gpu
+            .borrow()
+            .surfaces
+            .surface_version(&t)
+            .unwrap()
+            .read_pixels()
+            .unwrap();
+        let expected = cpu
+            .borrow()
+            .surfaces
+            .surface_version(&t)
+            .unwrap()
+            .read_pixels()
+            .unwrap();
         if let Some(error) = pollster::block_on(scope.pop()) {
             panic!("frame {frame}: {error}");
         }
@@ -110,7 +122,7 @@ fn resample_tables_are_per_axis() {
         ));
         gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame });
         let path = normalize(layer.as_bytes(), None, false).path;
-        let held = gpu.borrow().surface_version(&path).unwrap();
+        let held = gpu.borrow().surfaces.surface_version(&path).unwrap();
         assert_eq!(held.read_pixels().unwrap().width as i64, sx);
     };
     let stats = |renderer: &mut yu_render::wgpu::WgpuRenderer| renderer.surface_sink_stats().unwrap();

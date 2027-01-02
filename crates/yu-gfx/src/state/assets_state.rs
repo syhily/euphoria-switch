@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 
 use rustc_hash::FxHashMap;
 
+use crate::SizeU32;
 use crate::layer::MovieInfo;
 use crate::layer::MovieOverlay;
-use crate::layer::SizeU32;
 use crate::layer::SubtitleOverlay;
 use crate::state::AssetLoader;
 use crate::state::MovieLoader;
@@ -29,4 +29,28 @@ pub struct Assets {
     pub preload_pending: BTreeSet<Vec<u8>>,
 
     pub(super) preloaded: BTreeSet<Vec<u8>>,
+}
+
+impl Assets {
+    pub fn set_resident_assets(&mut self, assets: crate::ResidentAssets) {
+        self.resident_assets = assets;
+    }
+    pub fn asset_size(&self, key: &[u8]) -> Option<SizeU32> {
+        self.asset_sizes.get(key).copied()
+    }
+    pub fn set_asset_loader(&mut self, load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static) {
+        self.asset_loader = Some(Box::new(load));
+    }
+    pub fn set_movie_loader(
+        &mut self,
+        load: impl Fn(&[u8], u32) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static,
+    ) {
+        self.movie_loader = Some(Box::new(load));
+    }
+    pub fn resident_assets(&self) -> crate::ResidentAssets {
+        self.resident_assets.clone()
+    }
+    pub fn take_preloads(&mut self) -> Vec<Vec<u8>> {
+        std::mem::take(&mut self.preload_pending).into_iter().collect()
+    }
 }

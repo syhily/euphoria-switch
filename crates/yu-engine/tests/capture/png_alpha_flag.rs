@@ -46,7 +46,7 @@ fn make_state(w: u32, h: u32, png: &[u8]) -> GfxState {
         yu_gfx::MipFilter::Point,
     );
     let mut gfx = GfxState::new(screen_copy_table(), config);
-    let assets = gfx.resident_assets();
+    let assets = gfx.assets.resident_assets();
     assets.set_alpha_channel(key.clone(), true);
     assets.publish(key, &tex);
     gfx.set_asset_size(b"stand.png", SizeU32 { width: w, height: h });
@@ -66,7 +66,7 @@ fn load_src(gfx: &mut GfxState) {
     ));
     let src = LayerId::new(b":/W0/SRC");
     assert!(
-        !gfx.layer(&src).unwrap().alpha_aware,
+        !gfx.tree.layer(&src).unwrap().alpha_aware,
         "CG[FILE] keeps raw field clear until synced"
     );
 }
@@ -85,10 +85,10 @@ fn render(gfx: &GfxState, store: TextureStore) -> Vec<[u8; 4]> {
 fn run_with(w: u32, h: u32, act: impl FnOnce(&mut GfxState, &ParamTable)) -> Vec<[u8; 4]> {
     let png = fixture_png(w, h);
     let mut gfx = make_state(w, h, &png);
-    let shared = gfx.resident_assets();
+    let shared = gfx.assets.resident_assets();
     let loader_store = std::rc::Rc::new(std::cell::RefCell::new(store_for(&png)));
     let loader = std::rc::Rc::clone(&loader_store);
-    gfx.set_asset_loader(move |key| {
+    gfx.assets.set_asset_loader(move |key| {
         let pixels = loader.borrow_mut().load_shared(key)?;
         shared.set_alpha_channel(Rc::from(key), loader.borrow().has_alpha_channel(key));
         Some(pixels)
@@ -124,10 +124,10 @@ fn first_render_without_preload_uses_png_alpha_channel_immediately() {
         yu_gfx::MipFilter::Point,
     );
     let mut gfx = GfxState::new(screen_copy_table(), config);
-    gfx.set_resident_assets(store.borrow().resident_assets());
+    gfx.assets.set_resident_assets(store.borrow().resident_assets());
     let loader_store = Rc::clone(&store);
-    let shared = gfx.resident_assets();
-    gfx.set_asset_loader(move |key| {
+    let shared = gfx.assets.resident_assets();
+    gfx.assets.set_asset_loader(move |key| {
         let pixels = loader_store.borrow_mut().load_shared(key)?;
         shared.set_alpha_channel(Rc::from(key), loader_store.borrow().has_alpha_channel(key));
         Some(pixels)
@@ -230,12 +230,12 @@ fn cross_target_filter_copies_source_flag_to_target_and_in_place_keeps_it() {
         ));
         let dst = LayerId::new(b":/W0/DST");
         assert!(
-            gfx.layer(&dst).unwrap().alpha_aware,
+            gfx.tree.layer(&dst).unwrap().alpha_aware,
             "cross-target filter must copy flag7e"
         );
         let src = LayerId::new(b":/W0/SRC");
-        assert_eq!(gfx.layer(&src).unwrap().alpha, 256);
-        assert_eq!(gfx.layer(&src).unwrap().transform.x, 0.0);
+        assert_eq!(gfx.tree.layer(&src).unwrap().alpha, 256);
+        assert_eq!(gfx.tree.layer(&src).unwrap().transform.x, 0.0);
     });
     assert_eq!(
         px[0],

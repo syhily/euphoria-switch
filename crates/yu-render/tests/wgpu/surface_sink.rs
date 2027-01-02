@@ -120,7 +120,7 @@ fn scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<Rc<Texture>
     });
     assets.publish(Rc::from(&b"t.png"[..]), &texture);
     assets.publish(Rc::from(&b"u.png"[..]), &upper);
-    state.set_resident_assets(assets.clone());
+    state.assets.set_resident_assets(assets.clone());
     let arg = |cmd: &str, name: &str, v: Value| {
         ArgValue::new(
             table()
@@ -538,7 +538,7 @@ fn wide_scene(layers: usize) -> (Rc<std::cell::RefCell<GfxState>>, Vec<Rc<Textur
         assets.publish(Rc::from(format!("a{index}.png").as_bytes()), &texture);
         keepalive.push(texture);
     }
-    state.set_resident_assets(assets);
+    state.assets.set_resident_assets(assets);
     let gfx = Rc::new(std::cell::RefCell::new(state));
     for index in 0..layers {
         gfx.borrow_mut().on_event(&call(
@@ -607,7 +607,7 @@ fn transition_scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<
     assets.publish(Rc::from(&b"from.png"[..]), &from);
     assets.publish(Rc::from(&b"to.png"[..]), &to);
     assets.publish(Rc::from(&b"mask.png"[..]), &mask);
-    state.set_resident_assets(assets.clone());
+    state.assets.set_resident_assets(assets.clone());
     let arg = |cmd: &str, name: &str, v: Value| {
         ArgValue::new(
             table()
@@ -757,7 +757,7 @@ fn fractional_scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<
         Rc::make_mut(&mut state.tree.nodes.get_mut(&g).expect("G").layer).kind = yu_gfx::LayerKind::Group {
             size: Some(yu_gfx::SizeU32 { width: 4, height: 4 }),
         };
-        state.invalidate_order(&g);
+        state.tree.invalidate_order(&g);
         state.create_image(&u, yu_gfx::TextureRef::Asset(std::sync::Arc::from(&b"u.png"[..])), None);
         let layer = Rc::make_mut(&mut state.tree.nodes.get_mut(&u).expect("G/U").layer);
         layer.z = 2;
@@ -765,11 +765,11 @@ fn fractional_scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<
         layer.transform.y = 1.0;
         layer.transform.affine.bx = 20000.0;
         layer.transform.affine.by = 20000.0;
-        state.invalidate_order(&u);
+        state.tree.invalidate_order(&u);
         let layer = Rc::make_mut(&mut state.tree.nodes.get_mut(&t).expect("T").layer);
         layer.transform.x = 1.5;
         layer.transform.y = 0.25;
-        state.invalidate_order(&t);
+        state.tree.invalidate_order(&t);
     }
     (state, assets, keep)
 }

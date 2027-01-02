@@ -65,8 +65,8 @@ pub(super) fn frozen_copy_chain_survives_self_copy_and_releases_dead_versions() 
     }
     let second = gfx.frame();
     assert_eq!(second.frozen_pixels.len(), 2);
-    assert_eq!(gfx.frozen_surface(red), None);
-    assert_eq!(gfx.frozen_surface(blue), None);
+    assert_eq!(gfx.surfaces.frozen_surface(red), None);
+    assert_eq!(gfx.surfaces.frozen_surface(blue), None);
     assert_eq!(Surface::from_frozen(&first.frozen_pixels[&red]).rgba, [255, 0, 0, 255]);
     assert_eq!(Surface::from_frozen(&first.frozen_pixels[&blue]).rgba, [0, 0, 255, 255]);
     let pixel = |name| {

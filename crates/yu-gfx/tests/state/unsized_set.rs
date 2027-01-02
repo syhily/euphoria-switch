@@ -162,7 +162,7 @@ fn unsized_set_is_never_composed() {
         !screen_layer_ids(&frame).contains(&a.display()),
         "neither the unsized set nor its child is drawn"
     );
-    assert!(st.diagnostics().iter().all(|d| d.severity != "Recoverable"));
+    assert!(st.diag.diagnostics().iter().all(|d| d.severity != "Recoverable"));
     for (label, file) in [
         ("file_empty", vec![("FILE", EngineValue::Str(Vec::new()))]),
         ("file_image", vec![("FILE", EngineValue::Str(b"red".to_vec()))]),
@@ -173,13 +173,14 @@ fn unsized_set_is_never_composed() {
         let mut st = state();
         apply_cg_named_test(&mut st, b"G/", None, &params(&extra));
         assert!(!st.tree.nodes.contains_key(&g), "{label}: rejected on a group");
-        assert!(st.diagnostics().iter().any(|d| d.code == error::code::LAYER_KIND));
+        assert!(st.diag.diagnostics().iter().any(|d| d.code == error::code::LAYER_KIND));
     }
     let mut st = state();
     apply_cg_named_test(&mut st, b"G/A", None, &empty());
     assert!(!st.tree.nodes.contains_key(&a), "missing parent set rejects CG");
     assert!(
-        st.diagnostics()
+        st.diag
+            .diagnostics()
             .iter()
             .any(|d| d.code == error::code::LAYER_MISSING && d.detail.contains("0x18786"))
     );
@@ -216,7 +217,8 @@ fn unsized_set_is_never_composed() {
         "CGACT does not create an implicit parent set"
     );
     assert!(
-        st.diagnostics()
+        st.diag
+            .diagnostics()
             .iter()
             .any(|d| d.code == error::code::LAYER_MISSING && d.detail.contains("0x18786"))
     );

@@ -202,7 +202,7 @@ impl Sample {
         self.texture_store_bytes = renderer.map_or(0, |r| r.textures.resident_bytes());
         self.texture_store_budget = renderer.map_or(0, |r| r.textures.budget_bytes());
         if let Some(state) = engine.gfx_state() {
-            let stats = state.surface_stats();
+            let stats = state.surfaces.surface_stats();
             self.gfx_installed_bytes = stats.installed_bytes;
             self.gfx_pinned_bytes = stats.pinned_bytes;
             self.gfx_resident_layers = stats.resident_layers;
@@ -234,7 +234,7 @@ impl Sample {
         self.pinned_groups = memory.unaccounted_groups;
         self.cpu_pixels_bytes = engine
             .gfx_state()
-            .map_or(0, |state| state.surface_stats().cpu_pixels_bytes);
+            .map_or(0, |state| state.surfaces.surface_stats().cpu_pixels_bytes);
         self.report_layers = report.layers;
         self.report_visible = report.visible;
         self.report_text_draws = render.map_or(0, |r| r.text_draws);

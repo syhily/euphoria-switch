@@ -98,7 +98,7 @@ pub(super) fn cgact_pixels_against_vectors(gpu: bool) {
         let mut config = GfxConfig::new(Viewport::new(16, 16));
         config.clear = yu_gfx::Clear::explicit([0; 4]);
         let mut gfx = GfxState::new(table.clone(), config);
-        gfx.set_resident_assets(store.resident_assets());
+        gfx.assets.set_resident_assets(store.resident_assets());
         for (asset, lw, lh) in &sizes {
             gfx.set_asset_size(
                 asset,
@@ -124,7 +124,7 @@ pub(super) fn cgact_pixels_against_vectors(gpu: bool) {
             )),
         );
         let probe = yu_gfx::path::normalize(b"__probe", None, false).path;
-        let yu_gfx::TextureRef::Snapshot(id) = gfx.layer(&probe).unwrap().texture else {
+        let yu_gfx::TextureRef::Snapshot(id) = gfx.tree.layer(&probe).unwrap().texture else {
             panic!("{name}: probe snapshot missing");
         };
         let image = if gpu {
@@ -163,7 +163,7 @@ pub(super) fn soft_merge2_with_xy_only_runs_in_texture_pass() {
     let mut config = GfxConfig::new(Viewport::new(8, 8));
     config.clear = yu_gfx::Clear::explicit([0; 4]);
     let mut gfx = GfxState::new(table.clone(), config);
-    gfx.set_resident_assets(store.resident_assets());
+    gfx.assets.set_resident_assets(store.resident_assets());
     for key in [b"placeholder".as_slice(), b"thumb"] {
         gfx.set_asset_size(key, SizeU32 { width: 2, height: 2 });
     }
@@ -225,7 +225,7 @@ pub(super) fn soft_merge2_with_xy_only_runs_in_texture_pass() {
     }
 
     let probe = yu_gfx::path::normalize(b"__probe", None, false).path;
-    let yu_gfx::TextureRef::Snapshot(probe_id) = gfx.layer(&probe).unwrap().texture else {
+    let yu_gfx::TextureRef::Snapshot(probe_id) = gfx.tree.layer(&probe).unwrap().texture else {
         panic!("probe snapshot missing");
     };
     let mut renderer = SoftRenderer::new(store);
@@ -249,7 +249,7 @@ pub(super) fn size4_zero_ratio_has_no_result() {
         3,
         (0..9).flat_map(|i| [i + 1, i + 11, i + 21, i + 31]).collect(),
     );
-    gfx.set_resident_assets(store.resident_assets());
+    gfx.assets.set_resident_assets(store.resident_assets());
     gfx.set_asset_size(b"size4-input", SizeU32 { width: 3, height: 3 });
     for ev in [
         call(
@@ -317,7 +317,8 @@ pub(super) fn cgact_saido_state(set: i64) -> GfxState {
     config.clear = yu_gfx::Clear::explicit([0; 4]);
     let mut gfx = GfxState::new(table.clone(), config);
     let loader = std::rc::Rc::clone(&store);
-    gfx.set_asset_loader(move |key| loader.borrow_mut().load_shared(key));
+    gfx.assets
+        .set_asset_loader(move |key| loader.borrow_mut().load_shared(key));
     gfx.set_asset_size(b"saido-input", SizeU32 { width: 1, height: 1 });
     for ev in [
         call(

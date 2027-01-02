@@ -46,7 +46,7 @@ fn fixture() -> (
     let renderer = yu_render::wgpu::WgpuRenderer::new_with_context(textures, ctx).ok();
 
     let mut state = empty_state();
-    let assets = state.resident_assets();
+    let assets = state.assets.resident_assets();
     let mut keepalive = Vec::new();
     for (key, rgba) in [(b"a.png".as_slice(), &a_rgba), (b"b.png".as_slice(), &b_rgba)] {
         let tex = std::rc::Rc::new(yu_gfx::surface::Texture {

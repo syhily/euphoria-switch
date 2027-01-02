@@ -36,7 +36,7 @@ pub(super) fn save_on_a_released_sink_fails_instead_of_capturing_transparent_pix
         rgba: (0..16).flat_map(|i| [i * 3, 255 - i * 3, i, 255]).collect(),
     });
     assets.publish(Rc::from(&b"t.png"[..]), &tile);
-    gfx.set_resident_assets(assets);
+    gfx.assets.set_resident_assets(assets);
     let state = Rc::new(RefCell::new(gfx));
     let mut renderer =
         WgpuRenderer::new_with_context(empty_store(), crate::test_gpu_context().expect("gpu adapter available"))
@@ -98,7 +98,7 @@ pub(super) fn transition_on_a_released_sink_keeps_the_old_version() {
         rgba: (0..16).flat_map(|i| [i * 3, 255 - i * 3, i, 255]).collect(),
     });
     assets.publish(Rc::from(&b"t.png"[..]), &tile);
-    gfx.set_resident_assets(assets);
+    gfx.assets.set_resident_assets(assets);
     let state = Rc::new(RefCell::new(gfx));
     let mut renderer =
         WgpuRenderer::new_with_context(empty_store(), crate::test_gpu_context().expect("gpu adapter available"))
@@ -137,7 +137,7 @@ pub(super) fn transition_on_a_released_sink_keeps_the_old_version() {
         state.borrow_mut().on_event(&ev);
     }
     let out = yu_gfx::path::normalize(b"OUT", None, false).path;
-    let before = state.borrow().surface_version(&out).map(|version| version.id);
+    let before = state.borrow().surfaces.surface_version(&out).map(|version| version.id);
     assert!(
         FrameRenderer::install_surface_sink(&mut renderer, &state),
         "reinstalling the sink retires the sink that produced T's version"
@@ -154,17 +154,18 @@ pub(super) fn transition_on_a_released_sink_keeps_the_old_version() {
         ],
     ));
     assert_eq!(
-        state.borrow().surface_version(&out).map(|version| version.id),
+        state.borrow().surfaces.surface_version(&out).map(|version| version.id),
         before,
         "a transition that could not read its gpu source publishes nothing"
     );
     assert!(
         state
             .borrow()
+            .diag
             .diagnostics()
             .iter()
             .any(|diag| diag.code == "gpu.surface_sink.released"),
         "{:?}",
-        state.borrow().diagnostics()
+        state.borrow().diag.diagnostics()
     );
 }

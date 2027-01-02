@@ -72,7 +72,7 @@ fn failed_readback_keeps_the_old_version_and_reports() {
     };
     let mut twin = settled_scene();
     let twin_readbacks = Rc::new(Cell::new(0));
-    twin.state.set_surface_sink(Box::new(FakeGpuSink {
+    twin.state.surfaces.set_surface_sink(Box::new(FakeGpuSink {
         readbacks: Rc::clone(&twin_readbacks),
         failing: Rc::new(Cell::new(false)),
         executed: RefCell::new(Vec::new()),
@@ -87,7 +87,7 @@ fn failed_readback_keeps_the_old_version_and_reports() {
     let mut scene = settled_scene();
     let readbacks = Rc::new(Cell::new(0));
     let failing = Rc::new(Cell::new(false));
-    scene.state.set_surface_sink(Box::new(FakeGpuSink {
+    scene.state.surfaces.set_surface_sink(Box::new(FakeGpuSink {
         readbacks: Rc::clone(&readbacks),
         failing: Rc::clone(&failing),
         executed: RefCell::new(Vec::new()),
@@ -95,19 +95,23 @@ fn failed_readback_keeps_the_old_version_and_reports() {
         pending: RefCell::new(None),
     }));
     scene.paint("B", PAINT_SET);
-    scene.state.surface_version(&layer_id("B")).expect("gpu version");
+    scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("B"))
+        .expect("gpu version");
     assert_eq!(
         readbacks.get(),
         0,
         "nothing reads a gpu version back until a read point"
     );
-    assert_eq!(scene.state.surface_version(&layer_id("A")), None);
+    assert_eq!(scene.state.surfaces.surface_version(&layer_id("A")), None);
 
     failing.set(true);
     let merge_op = merge(&mut scene);
     scene.call("CGACT", merge_op.clone());
     assert_eq!(
-        scene.state.surface_version(&layer_id("A")),
+        scene.state.surfaces.surface_version(&layer_id("A")),
         None,
         "a cpu kernel that could not read its gpu source publishes nothing"
     );
@@ -115,17 +119,19 @@ fn failed_readback_keeps_the_old_version_and_reports() {
     assert!(
         scene
             .state
+            .diag
             .diagnostics()
             .iter()
             .any(|diag| diag.code.as_str() == "gpu.fake.readback"),
         "{:?}",
-        scene.state.diagnostics()
+        scene.state.diag.diagnostics()
     );
 
     failing.set(false);
     scene.call("CGACT", merge_op);
     let merged = scene
         .state
+        .surfaces
         .surface_version(&layer_id("A"))
         .expect("the retry publishes a version");
     assert_eq!(merged.kind, SurfaceCommandKind::Merge);
@@ -144,7 +150,7 @@ fn catch_up_text_over_a_failed_readback_falls_back_without_caching() {
     scene.publish(b"b.png", &BLUE);
     let readbacks = Rc::new(Cell::new(0));
     let failing = Rc::new(Cell::new(false));
-    scene.state.set_surface_sink(Box::new(FakeGpuSink {
+    scene.state.surfaces.set_surface_sink(Box::new(FakeGpuSink {
         readbacks: Rc::clone(&readbacks),
         failing: Rc::clone(&failing),
         executed: RefCell::new(Vec::new()),
@@ -152,7 +158,7 @@ fn catch_up_text_over_a_failed_readback_falls_back_without_caching() {
         pending: RefCell::new(None),
     }));
     scene.paint("B", PAINT_SET);
-    scene.state.set_text_rasterizer(|_| {
+    scene.state.text.set_text_rasterizer(|_| {
         Some(Box::new(|rgba: &mut [u8], _: u32, _: u32| {
             rgba[..4].copy_from_slice(&[255, 0, 0, 255]);
         }))
@@ -175,11 +181,12 @@ fn catch_up_text_over_a_failed_readback_falls_back_without_caching() {
     assert!(
         scene
             .state
+            .diag
             .diagnostics()
             .iter()
             .any(|diag| diag.code.as_str() == "gfx.catchup.fallback" && diag.detail.ends_with("readback")),
         "{:?}",
-        scene.state.diagnostics()
+        scene.state.diag.diagnostics()
     );
     failing.set(false);
     let painted = scene

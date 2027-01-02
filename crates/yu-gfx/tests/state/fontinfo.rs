@@ -160,7 +160,9 @@ fn fontinfo_name_maps_engine_defaults_to_host_default_but_keeps_explicit_familie
 
     let mut state = GfxState::new(table, GfxConfig::new(Viewport::new(1024, 768)));
     let cp = |s: &str| yu_format::codec::encode(s, b"fontinfo").unwrap();
-    state.set_font_selection_meta(Some(cp("OPPO Sans 4.0")), Vec::new());
+    state
+        .text
+        .set_font_selection_meta(Some(cp("OPPO Sans 4.0")), Vec::new());
     assert_eq!(
         state
             .query_info_with("FONTINFO", &[ArgValue::new(1, Value::Int(1))], None)
@@ -186,7 +188,9 @@ fn fontinfo_name_maps_engine_defaults_to_host_default_but_keeps_explicit_familie
     );
 
     state.text.style.name = Some(cp("ＭＳ ゴシック"));
-    state.set_font_selection_meta(Some(cp("OPPO Sans 4.0")), vec![cp("ＭＳ ゴシック")]);
+    state
+        .text
+        .set_font_selection_meta(Some(cp("OPPO Sans 4.0")), vec![cp("ＭＳ ゴシック")]);
     assert_eq!(
         state
             .query_info_with("FONTINFO", &[ArgValue::new(1, Value::Int(1))], None)

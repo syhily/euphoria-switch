@@ -156,7 +156,7 @@ impl WgpuRenderer {
         self.surface_sink = Some(sink.shared());
         self.surface_state = Some(Rc::clone(state));
         self.last_surface = None;
-        state.borrow_mut().set_surface_sink(Box::new(sink));
+        state.borrow_mut().surfaces.set_surface_sink(Box::new(sink));
         Ok(())
     }
 
@@ -179,7 +179,7 @@ impl WgpuRenderer {
         let Ok(state) = state.try_borrow() else {
             return;
         };
-        let store = state.surface_stats();
+        let store = state.surfaces.surface_stats();
         let sink = SinkShared::stats(shared);
         let (store_before, sink_before) = self
             .last_surface

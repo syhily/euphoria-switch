@@ -49,8 +49,8 @@ impl GfxState {
                         | TextureRef::Movie { .. }
                 )
             });
-        self.next_texture_seq();
-        let mask_size = self.layer(&mask_path).and_then(Layer::image_size);
+        self.tree.next_texture_seq();
+        let mask_size = self.tree.layer(&mask_path).and_then(Layer::image_size);
         let mask = self.layer_surface(&mask_path);
         let mismatch = target_size.zip(mask_size).is_some_and(|(t, m)| t != m)
             || mask

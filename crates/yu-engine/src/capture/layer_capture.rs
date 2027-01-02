@@ -15,7 +15,7 @@ impl LayerCapture for GfxCapture {
     fn capture(&mut self, state: &mut GfxState, id: &[u8]) -> Result<Option<CapturedImage>, Diag> {
         self.textures_mut().begin_frame();
         let parsed = yu_gfx::path::normalize(id, None, false);
-        let Some(layer) = state.layer(&parsed.path).cloned() else {
+        let Some(layer) = state.tree.layer(&parsed.path).cloned() else {
             return Ok(None);
         };
         let texture = layer.texture.clone();
@@ -76,9 +76,11 @@ impl LayerCapture for GfxCapture {
                     );
                     Some(Surface::new(1, 1, [0, 0, 0, 255]))
                 }
-                TextureRef::Snapshot(copy_id) => {
-                    state.frozen_surface(*copy_id).map(Surface::read_frozen).transpose()?
-                }
+                TextureRef::Snapshot(copy_id) => state
+                    .surfaces
+                    .frozen_surface(*copy_id)
+                    .map(Surface::read_frozen)
+                    .transpose()?,
                 TextureRef::None | TextureRef::Offscreen(_) => None,
             }
         };

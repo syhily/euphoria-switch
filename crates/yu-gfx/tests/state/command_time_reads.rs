@@ -25,7 +25,7 @@ fn command_time_reads_load_an_asset_that_is_not_resident_yet() {
     assert!(state.layer_surface(&id).is_none());
     let loads = std::rc::Rc::new(std::cell::Cell::new(0));
     let counter = std::rc::Rc::clone(&loads);
-    state.set_asset_loader(move |key| {
+    state.assets.set_asset_loader(move |key| {
         assert_eq!(key, b"late.png");
         counter.set(counter.get() + 1);
         Some(std::rc::Rc::new(yu_gfx::surface::Texture {
@@ -169,7 +169,7 @@ fn cginfo_onmouse_of_a_hidden_transparent_layer_answers_its_own_pixel() {
         layer.visible = false;
         layer.z = 2;
     }
-    state.set_pointer(0, 0);
+    state.pointer_state.set_pointer(0, 0);
     let args = vec![
         ArgValue::new(slot("ID"), Value::Str(b":/W0/top".to_vec())),
         ArgValue::new(slot("ONMOUSE"), Value::Int(1)),
@@ -226,8 +226,8 @@ fn failed_asset_loader_marks_asset_missing_and_keeps_copy_paint_command_time() {
     let dst = LayerId::new(b":/W0/dst");
     state.create_image(&src, TextureRef::Asset(std::sync::Arc::from(&b"absent.png"[..])), None);
     state.create_image(&dst, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 8, height: 8 }));
-    state.set_asset_loader(|_| None);
-    state.set_glyph_loader(|_| None);
+    state.assets.set_asset_loader(|_| None);
+    state.text.set_glyph_loader(|_| None);
 
     let paint = |st: &mut GfxState, id: &LayerId, set: i64| {
         st.cgact_image(yu_gfx::op::ImageOpInput {

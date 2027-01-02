@@ -55,6 +55,7 @@ pub(super) fn cropped_copy(rect: [i64; 4], source: &[u8], pixels: &Surface) -> (
         gfx.on_event(&ev);
     }
     let TextureRef::Snapshot(id) = gfx
+        .tree
         .layer(&yu_gfx::path::normalize(b"THUMB", None, false).path)
         .unwrap()
         .texture

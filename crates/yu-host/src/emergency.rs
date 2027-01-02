@@ -34,7 +34,7 @@ impl EmergencyEscape {
         }
         let camouflage_active = engine
             .gfx_state()
-            .is_some_and(|g| g.layer(&LayerId::new(CAMOUFLAGE_LAYER_ID)).is_some());
+            .is_some_and(|g| g.tree.layer(&LayerId::new(CAMOUFLAGE_LAYER_ID)).is_some());
         let esc_counter_next = engine.input_counter_after_next_tick("KEY_ESC");
 
         if self.saved_mode.is_some() {

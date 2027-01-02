@@ -118,8 +118,8 @@ pub(super) fn parity(ctx: &GpuContext, checkpoint: Checkpoint<'_>) -> Result<(),
     ] {
         same_pixels(&mut cpu, &mut gpu, name, label, checkpoint)?;
     }
-    cpu.state.borrow_mut().set_pointer(10, 10);
-    gpu.state.borrow_mut().set_pointer(10, 10);
+    cpu.state.borrow_mut().pointer_state.set_pointer(10, 10);
+    gpu.state.borrow_mut().pointer_state.set_pointer(10, 10);
     let cpu_colour = cpu.on_mouse("D")?;
     let gpu_colour = gpu.on_mouse("D")?;
     checkpoint(&format!("CGINFO ONMOUSE cpu={cpu_colour:?} gpu={gpu_colour:?}"));

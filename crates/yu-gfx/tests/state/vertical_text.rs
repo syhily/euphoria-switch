@@ -117,12 +117,12 @@ fn horizontal_text_keeps_the_script_bytes_position_and_rotation() {
 #[test]
 fn vertical_text_requests_the_font_vertical_forms_for_every_glyph() {
     let mut state = build();
-    state.set_vertical_text(true);
+    state.text.set_vertical_text(true);
     for bytes in [OPEN_DOUBLE, COLON, DASH] {
         assert_eq!(draw(&mut state, bytes), (bytes.to_vec(), 10, 20, 0, true));
     }
     let mut turned = build();
-    turned.set_vertical_text(true);
+    turned.text.set_vertical_text(true);
     turned.text.style.rotation = 1;
     assert_eq!(draw(&mut turned, DASH), (DASH.to_vec(), 10, 20, 1, true));
 }
@@ -130,7 +130,7 @@ fn vertical_text_requests_the_font_vertical_forms_for_every_glyph() {
 #[test]
 fn vertical_text_undoes_the_script_nudges_for_glyphs_with_vertical_forms() {
     let mut state = build();
-    state.set_vertical_text(true);
+    state.text.set_vertical_text(true);
     assert_eq!(draw(&mut state, OPEN_CORNER), (OPEN_CORNER.to_vec(), 9, 21, 0, true));
     assert_eq!(draw(&mut state, COMMA), (COMMA.to_vec(), 10 - 14, 20 + 12, 0, true));
 }
@@ -138,7 +138,7 @@ fn vertical_text_undoes_the_script_nudges_for_glyphs_with_vertical_forms() {
 #[test]
 fn vertical_text_leaves_multi_character_draws_alone() {
     let mut state = build();
-    state.set_vertical_text(true);
+    state.text.set_vertical_text(true);
     let both = [OPEN_DOUBLE, OPEN_CORNER].concat();
     assert_eq!(draw(&mut state, &both), (both, 10, 20, 0, true));
 }

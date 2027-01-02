@@ -83,14 +83,14 @@ pub(super) fn ea_defers_normal_operations_until_frame_end() {
     assert_eq!(ea_query(&mut gfx, &table, b"page", "E"), 1);
     assert_eq!(ea_query(&mut gfx, &table, b"page", "A"), 256);
     let page = yu_gfx::path::normalize(b"page", None, false).path;
-    let layer = gfx.layer(&page).unwrap();
+    let layer = gfx.tree.layer(&page).unwrap();
     assert!(layer.pending_visible_dirty && layer.pending_alpha_dirty);
     assert_eq!((layer.pending_visible, layer.pending_alpha), (false, 128));
 
     gfx.on_event(&(VmEvent::FrameEnd { frame: 1 }));
     assert_eq!(ea_query(&mut gfx, &table, b"page", "E"), 0);
     assert_eq!(ea_query(&mut gfx, &table, b"page", "A"), 128);
-    let layer = gfx.layer(&page).unwrap();
+    let layer = gfx.tree.layer(&page).unwrap();
     assert!(!layer.pending_visible_dirty && !layer.pending_alpha_dirty);
     assert_eq!((layer.pending_visible, layer.pending_alpha), (false, 128));
 }
@@ -185,7 +185,7 @@ pub(super) fn copy_preserves_target_pending_visibility_and_copies_pending_alpha(
         gfx.on_event(&ev);
     }
     let target = yu_gfx::path::normalize(b"target", None, false).path;
-    let layer = gfx.layer(&target).unwrap();
+    let layer = gfx.tree.layer(&target).unwrap();
     assert_eq!((layer.visible, layer.alpha), (true, 256));
     assert_eq!((layer.pending_visible, layer.pending_visible_dirty), (false, true));
     assert_eq!((layer.pending_alpha, layer.pending_alpha_dirty), (100, true));
@@ -204,7 +204,7 @@ pub(super) fn fast_cg_relative_alpha_uses_live_value_for_every_write() {
         gfx.apply_cg_parts(b"page", None, &[relative.clone()], 2, None, None);
     }
     let page = yu_gfx::path::normalize(b"page", None, false).path;
-    let layer = gfx.layer(&page).unwrap();
+    let layer = gfx.tree.layer(&page).unwrap();
     assert_eq!(layer.alpha, 200);
     assert_eq!((layer.pending_alpha, layer.pending_alpha_dirty), (230, true));
 }

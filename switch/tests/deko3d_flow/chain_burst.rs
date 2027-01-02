@@ -26,7 +26,7 @@ fn measure(engine: &yu_engine::engine::Engine, stats: &mut ChainStats) {
     let Some(gfx) = engine.gfx_state() else {
         return;
     };
-    let commands = gfx.surface_commands();
+    let commands = gfx.surfaces.surface_commands();
     stats.ticks += 1;
     stats.commands += commands.len();
     let mut run: std::collections::BTreeMap<LayerId, (usize, &'static str)> = Default::default();

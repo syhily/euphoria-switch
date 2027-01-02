@@ -89,10 +89,12 @@ impl GfxState {
                 return false;
             }
 
-            if let Some(TextureRef::Snapshot(id)) = self.layer(source).map(|l| &l.texture)
+            if let Some(TextureRef::Snapshot(id)) = self.tree.layer(source).map(|l| &l.texture)
                 && self.surfaces.frozen_pixels.get(id).is_some_and(|v| v.tinted_glyph)
             {
-                if self.layer(source).is_none_or(|l| l.alpha < 256) || self.layer(t).is_none_or(|l| l.alpha < 256) {
+                if self.tree.layer(source).is_none_or(|l| l.alpha < 256)
+                    || self.tree.layer(t).is_none_or(|l| l.alpha < 256)
+                {
                     return false;
                 }
                 let Some(crate::FrozenSurface::Asset(asset)) = self.layer_surface(source) else {
@@ -108,7 +110,7 @@ impl GfxState {
             if !self.text.glyph_chains.contains_key(source)
                 && matches!(
                     self.tree.nodes.get(source).map(|n| &n.layer.texture),
-                    Some(TextureRef::Snapshot(id)) if self.frozen_surface(*id).is_none()
+                    Some(TextureRef::Snapshot(id)) if self.surfaces.frozen_surface(*id).is_none()
                 )
             {
                 match self.derive_chain_from_copy(source) {

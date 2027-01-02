@@ -487,7 +487,7 @@ fn cursor_over_button(engine: &Engine, cursor: (i64, i64)) -> bool {
             continue;
         }
         let size = layer.image_size().or_else(|| match &layer.texture {
-            yu_gfx::TextureRef::Asset(key) => gfx.asset_size(key),
+            yu_gfx::TextureRef::Asset(key) => gfx.assets.asset_size(key),
             _ => None,
         });
         if yu_host::cursor::rect_contains(

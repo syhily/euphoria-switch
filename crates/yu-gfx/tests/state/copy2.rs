@@ -77,7 +77,12 @@ fn copy2_freezes_the_copy_independently_of_the_source() {
             state.tree.nodes[&b].layer.texture
         );
     };
-    let frozen = state.frozen_surface(id).expect("frozen copy").to_texture().rgba;
+    let frozen = state
+        .surfaces
+        .frozen_surface(id)
+        .expect("frozen copy")
+        .to_texture()
+        .rgba;
     assert_eq!(frozen.chunks_exact(4).count(), 16);
     assert!(frozen.chunks_exact(4).all(|p| p == copied));
     let rebind = |state: &mut GfxState, texture: TextureRef, fill: Option<[u8; 4]>| {
@@ -87,13 +92,37 @@ fn copy2_freezes_the_copy_independently_of_the_source() {
     };
     assert_eq!(get(&evidence, "copy2_freeze.source_overwrite_ignored"), "true");
     rebind(&mut state, TextureRef::SolidBlack1x1, Some([0x99; 4]));
-    assert_eq!(state.frozen_surface(id).expect("frozen copy").to_texture().rgba, frozen);
+    assert_eq!(
+        state
+            .surfaces
+            .frozen_surface(id)
+            .expect("frozen copy")
+            .to_texture()
+            .rgba,
+        frozen
+    );
     assert_eq!(get(&evidence, "copy2_freeze.source_destroy_ignored"), "true");
     rebind(&mut state, TextureRef::None, None);
-    assert_eq!(state.frozen_surface(id).expect("frozen copy").to_texture().rgba, frozen);
+    assert_eq!(
+        state
+            .surfaces
+            .frozen_surface(id)
+            .expect("frozen copy")
+            .to_texture()
+            .rgba,
+        frozen
+    );
     assert_eq!(get(&evidence, "copy2_freeze.same_name_rebind_ignored"), "true");
     rebind(&mut state, TextureRef::SolidBlack1x1, Some([0x77; 4]));
-    assert_eq!(state.frozen_surface(id).expect("frozen copy").to_texture().rgba, frozen);
+    assert_eq!(
+        state
+            .surfaces
+            .frozen_surface(id)
+            .expect("frozen copy")
+            .to_texture()
+            .rgba,
+        frozen
+    );
     assert_eq!(get(&evidence, "copy2_freeze.site_count"), "90");
 }
 
@@ -184,7 +213,7 @@ fn copy2_region_boundaries_match_0474_vectors() {
         let TextureRef::Snapshot(id) = state.tree.nodes[&target].layer.texture else {
             panic!("{key}: COPY2 leaves a frozen snapshot");
         };
-        let tex = state.frozen_surface(id).expect("frozen copy").to_texture();
+        let tex = state.surfaces.frozen_surface(id).expect("frozen copy").to_texture();
         assert_eq!((tex.width, tex.height), size_of(key), "{key}");
         assert!(
             tex.rgba.chunks_exact(4).all(|p| p == corner),
@@ -221,7 +250,7 @@ fn copy2_region_boundaries_match_0474_vectors() {
     let TextureRef::Snapshot(id) = state.tree.nodes[&b].layer.texture else {
         panic!("copy2_1x1 onto B: COPY2 leaves a frozen snapshot");
     };
-    let tex = state.frozen_surface(id).expect("copy").to_texture();
+    let tex = state.surfaces.frozen_surface(id).expect("copy").to_texture();
     assert_eq!((tex.width, tex.height), size_of("copy2_1x1"));
     assert_eq!(tex.rgba, source_one);
 
@@ -238,9 +267,9 @@ fn copy2_region_boundaries_match_0474_vectors() {
     let TextureRef::Snapshot(id) = state.tree.nodes[&LayerId::new(b":/W0/B")].layer.texture else {
         panic!("reversed region: COPY2 leaves a frozen snapshot");
     };
-    let tex = state.frozen_surface(id).expect("frozen copy").to_texture();
+    let tex = state.surfaces.frozen_surface(id).expect("frozen copy").to_texture();
     assert_eq!((tex.width, tex.height), (1, 1));
-    assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
+    assert!(state.diag.diagnostics().is_empty(), "{:?}", state.diag.diagnostics());
 }
 
 #[test]
@@ -278,7 +307,7 @@ fn copy2_screen_source_freezes_the_presented_overlays() {
     let slot = |n: &str| table.params("CGACT").unwrap().iter().position(|p| p.name == n).unwrap() as u8;
     let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(4, 4)));
     let assets = ResidentAssets::default();
-    state.set_resident_assets(assets.clone());
+    state.assets.set_resident_assets(assets.clone());
     let a = add(&mut state, "A", 256, 0);
     let tree = [10, 20, 30, 255];
     Rc::make_mut(&mut state.tree.nodes.get_mut(&a).expect("layer").layer).fill = Some(tree);
@@ -314,10 +343,10 @@ fn copy2_screen_source_freezes_the_presented_overlays() {
         let TextureRef::Snapshot(id) = state.tree.nodes[&LayerId::new(b":/W0/S")].layer.texture else {
             panic!(
                 "COPY2 from the screen leaves a frozen snapshot: {:?}",
-                state.diagnostics()
+                state.diag.diagnostics()
             )
         };
-        state.frozen_surface(id).expect("frozen screen").to_texture()
+        state.surfaces.frozen_surface(id).expect("frozen screen").to_texture()
     };
     let pixel = |tex: &yu_gfx::surface::Texture, x: usize, y: usize| -> [u8; 4] {
         let at = (y * tex.width as usize + x) * 4;
@@ -359,11 +388,12 @@ fn copy2_screen_source_freezes_the_presented_overlays() {
     }
     assert!(
         state
+            .diag
             .diagnostics()
             .iter()
             .all(|diag| !diag.detail.contains("waits for the next tick")),
         "{:?}",
-        state.diagnostics()
+        state.diag.diagnostics()
     );
 }
 
@@ -402,7 +432,7 @@ fn copy2_screen_source_freezes_the_tree_as_it_stands_at_the_command() {
     let slot = |cmd: &str, n: &str| table.params(cmd).unwrap().iter().position(|p| p.name == n).unwrap() as u8;
     let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(4, 4)));
     let assets = ResidentAssets::default();
-    state.set_resident_assets(assets.clone());
+    state.assets.set_resident_assets(assets.clone());
     let a = add(&mut state, "A", 256, 0);
     let shown_last_frame = [10, 20, 30, 255];
     Rc::make_mut(&mut state.tree.nodes.get_mut(&a).expect("layer").layer).fill = Some(shown_last_frame);
@@ -456,10 +486,10 @@ fn copy2_screen_source_freezes_the_tree_as_it_stands_at_the_command() {
         let TextureRef::Snapshot(id) = state.tree.nodes[&LayerId::new(b":/W0/S")].layer.texture else {
             panic!(
                 "COPY2 from the screen leaves a frozen snapshot: {:?}",
-                state.diagnostics()
+                state.diag.diagnostics()
             )
         };
-        state.frozen_surface(id).expect("frozen screen").to_texture()
+        state.surfaces.frozen_surface(id).expect("frozen screen").to_texture()
     };
     let pixel = |tex: &yu_gfx::surface::Texture, x: usize, y: usize| -> [u8; 4] {
         let at = (y * tex.width as usize + x) * 4;

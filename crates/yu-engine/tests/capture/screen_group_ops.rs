@@ -90,7 +90,7 @@ pub(super) fn empty_visible_group_covers_its_parent_with_black() {
     let mut store = TextureStore::new(Box::new(MemSource::new()), Vec::new());
     store.insert_rgba(b"gray", 2, 2, [100, 100, 100, 255].repeat(4));
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(2, 2)));
-    gfx.set_resident_assets(store.resident_assets());
+    gfx.assets.set_resident_assets(store.resident_assets());
     gfx.set_asset_size(b"gray", SizeU32 { width: 2, height: 2 });
     for ev in [
         call(

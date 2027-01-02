@@ -44,7 +44,7 @@ fn empty_file_still_creates_a_layer() {
         ],
     );
     let path = path::normalize(b"EMPTY", None, false).path;
-    let layer = state.layer(&path).expect("FILE='' creates the layer");
+    let layer = state.tree.layer(&path).expect("FILE='' creates the layer");
     assert!(matches!(layer.texture, TextureRef::SolidBlack1x1));
     assert_eq!(layer.image_size(), Some(SizeU32 { width: 1, height: 1 }));
     assert_eq!(layer.fill, Some([128, 128, 128, 0]));
@@ -55,7 +55,7 @@ fn root_layer_tracks_removal_recreation_and_alpha() {
     let mut state = state();
     let root = LayerId::new(b":/OVERLAY");
     let initial_roots = state.tree.nodes.values().filter(|n| n.parent.is_none()).count();
-    assert!(state.layer(&root).is_none());
+    assert!(state.tree.layer(&root).is_none());
 
     state.create_group(&root);
     assert_eq!(
@@ -64,12 +64,12 @@ fn root_layer_tracks_removal_recreation_and_alpha() {
     );
     assert!(roots_contains(&state, &root));
 
-    state.remove_subtree(&root);
+    state.tree.remove_subtree(&root);
     assert_eq!(
         state.tree.nodes.values().filter(|n| n.parent.is_none()).count(),
         initial_roots
     );
-    assert!(state.layer(&root).is_none());
+    assert!(state.tree.layer(&root).is_none());
 
     state.create_image(&root, TextureRef::SolidBlack1x1, None);
     Rc::make_mut(&mut state.tree.nodes.get_mut(&root).unwrap().layer).alpha = 0;
@@ -124,7 +124,7 @@ fn alpha_zero_leaf_is_not_drawn_until_revealed() {
     assert!(frame.layers.iter().any(|l| l.id == shown));
 
     Rc::make_mut(&mut state.tree.nodes.get_mut(&hidden).expect("layer").layer).alpha = 256;
-    state.invalidate_order(&hidden);
+    state.tree.invalidate_order(&hidden);
     let frame = state.frame();
     let ops = screen_layer_ids(&frame);
     assert_eq!(

@@ -144,7 +144,11 @@ fn commands_record_every_op_class() {
             ),
         ]
     );
-    let trimmed = scene.state.surface_version(&layer_id("R")).expect("trimmed version");
+    let trimmed = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("R"))
+        .expect("trimmed version");
     assert_eq!(trimmed.canvas(), SizeU32 { width: 6, height: 6 });
     assert_eq!(
         scene.state.layer_surface_size(&layer_id("R")),
@@ -161,7 +165,10 @@ fn trim_materializes_a_legacy_layer_before_it_crops() {
     scene.merge("A", "R");
     scene.publish(b"a.png", &HALF_RED);
     scene.publish_sized(b"r.png", &[0; 4].repeat(16), 4, 4);
-    assert_eq!(scene.state.surface_authority(&layer_id("R")), SurfaceAuthority::Legacy);
+    assert_eq!(
+        scene.state.surfaces.surface_authority(&layer_id("R")),
+        SurfaceAuthority::Legacy
+    );
     scene.call(
         "CGACT",
         vec![
@@ -183,10 +190,14 @@ fn trim_materializes_a_legacy_layer_before_it_crops() {
         ],
     );
     assert_eq!(
-        scene.state.surface_authority(&layer_id("R")),
+        scene.state.surfaces.surface_authority(&layer_id("R")),
         SurfaceAuthority::Resident
     );
-    let trimmed = scene.state.surface_version(&layer_id("R")).expect("trimmed version");
+    let trimmed = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("R"))
+        .expect("trimmed version");
     assert_eq!(trimmed.kind, SurfaceCommandKind::Filter);
     assert_eq!(
         scene.ops(),
@@ -234,8 +245,8 @@ fn text_paint_is_a_surface_command_carrying_the_vertical_style() {
     let mut scene = Scene::new();
     scene.cg("T", "t.png", 10);
     scene.publish_sized(b"t.png", &[0; 4].repeat(64), 8, 8);
-    scene.state.set_vertical_text(true);
-    scene.state.set_text_rasterizer(|_| Some(Box::new(|_, _, _| {})));
+    scene.state.text.set_vertical_text(true);
+    scene.state.text.set_text_rasterizer(|_| Some(Box::new(|_, _, _| {})));
     scene.call(
         "CGACT",
         vec![
@@ -259,7 +270,7 @@ fn text_paint_is_a_surface_command_carrying_the_vertical_style() {
     };
     assert_eq!(scene.ops(), vec![(name_of("T"), SurfaceOp::Text(expected))]);
     assert_eq!(
-        scene.state.surface_version(&layer_id("T")).map(|v| v.kind),
+        scene.state.surfaces.surface_version(&layer_id("T")).map(|v| v.kind),
         Some(SurfaceCommandKind::Paint),
         "the glyph painted into the layer version at command time"
     );
@@ -288,7 +299,11 @@ fn load_installs_the_image_as_a_version_in_a_new_epoch() {
             image: None,
         },
     );
-    let before = scene.state.surface_version(&layer_id("T")).expect("painted version");
+    let before = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("T"))
+        .expect("painted version");
     assert_eq!(before.key.epoch, 0);
 
     assert!(
@@ -313,13 +328,17 @@ fn load_installs_the_image_as_a_version_in_a_new_epoch() {
             .state
             .install_captured(&layer_id("T"), SizeU32 { width: 3, height: 2 }, rgba.clone())
     );
-    let loaded = scene.state.surface_version(&layer_id("T")).expect("loaded version");
+    let loaded = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("T"))
+        .expect("loaded version");
     assert_eq!(loaded.kind, SurfaceCommandKind::Load);
     assert_eq!(loaded.key.epoch, 1, "LOAD starts a new layer epoch");
     assert_eq!(loaded.canvas(), SizeU32 { width: 3, height: 2 });
     assert_eq!(loaded.pixels().rgba, rgba);
     assert_eq!(
-        scene.state.layer(&layer_id("T")).map(|l| l.texture.clone()),
+        scene.state.tree.layer(&layer_id("T")).map(|l| l.texture.clone()),
         Some(TextureRef::Snapshot(loaded.snapshot.expect("bound to the layer")))
     );
     assert!(scene.state.frame().text_draws.is_empty(), "LOAD clears the old text");
@@ -340,6 +359,7 @@ fn load_installs_the_image_as_a_version_in_a_new_epoch() {
     assert_eq!(
         scene
             .state
+            .surfaces
             .surface_version(&layer_id(":/W0/fresh"))
             .map(|v| v.key.epoch),
         Some(1),

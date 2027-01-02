@@ -104,7 +104,7 @@ impl Scene {
         let config = GfxConfig::new(Viewport::new(8, 8));
         let mut state = GfxState::new(table.clone(), config);
         let assets = ResidentAssets::default();
-        state.set_resident_assets(assets.clone());
+        state.assets.set_resident_assets(assets.clone());
         Self {
             state,
             assets,
@@ -197,7 +197,7 @@ impl Scene {
     }
 
     fn install_solid_text_painter(&mut self, color: [u8; 4]) {
-        self.state.set_text_rasterizer(move |request| {
+        self.state.text.set_text_rasterizer(move |request| {
             let (x, y) = match &request {
                 TextPaintRequest::Draw(draw) => (draw.x, draw.y),
                 TextPaintRequest::Layout(layout) => layout.origin,
@@ -243,7 +243,7 @@ fn merged_asset_layers_catch_up_to_processed_pixels() {
         None,
         "a layer without pending processing keeps its existing path"
     );
-    let stats = scene.state.catch_up_stats();
+    let stats = scene.state.catch_up.catch_up_stats();
     assert_eq!(stats.attempts, 1);
     assert!(stats.fallbacks.iter().all(|&n| n == 0), "{stats:?}");
 }
@@ -251,7 +251,7 @@ fn merged_asset_layers_catch_up_to_processed_pixels() {
 #[test]
 fn catch_up_feeds_cginfo_onmouse_and_color() {
     let mut scene = merged_scene();
-    scene.state.set_pointer(0, 0);
+    scene.state.pointer_state.set_pointer(0, 0);
     let b = Value::Str(b"B".to_vec());
     let rgb = i64::from(MERGED[2]) | (i64::from(MERGED[1]) << 8) | (i64::from(MERGED[0]) << 16);
     let onmouse = scene
@@ -281,7 +281,7 @@ fn catch_up_feeds_cginfo_onmouse_and_color() {
         .unwrap();
     assert_eq!(color, Value::Int(rgb));
     assert_eq!(
-        scene.state.catch_up_stats().image_cache_hits,
+        scene.state.catch_up.catch_up_stats().image_cache_hits,
         1,
         "both queries share the image entry"
     );
@@ -291,9 +291,9 @@ fn catch_up_feeds_cginfo_onmouse_and_color() {
 fn image_cache_hit_skips_the_replay() {
     let mut scene = merged_scene();
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
-    let before = scene.state.catch_up_stats();
+    let before = scene.state.catch_up.catch_up_stats();
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
-    let after = scene.state.catch_up_stats();
+    let after = scene.state.catch_up.catch_up_stats();
     assert_eq!(after.image_cache_hits, before.image_cache_hits + 1);
 }
 
@@ -304,7 +304,7 @@ fn text_change_repaints_text_on_the_cached_image() {
     let b = layer_id("B");
     scene.state.push_text_draw(&b, draw(&b, 0));
     assert_eq!(scene.pixels("B").as_deref(), Some([0, 255, 0, 255].as_slice()));
-    let first = scene.state.catch_up_stats();
+    let first = scene.state.catch_up.catch_up_stats();
     assert_eq!(
         first.image_cache_hits, 1,
         "the deferred merge installs the version, then the read hits it"
@@ -313,7 +313,7 @@ fn text_change_repaints_text_on_the_cached_image() {
 
     scene.state.push_text_draw(&b, draw(&b, 1));
     assert_eq!(scene.pixels("B").as_deref(), Some([0, 255, 0, 255].as_slice()));
-    let second = scene.state.catch_up_stats();
+    let second = scene.state.catch_up.catch_up_stats();
     assert_eq!(
         second.image_cache_hits, 2,
         "the image entry is reused for the new text revision"
@@ -321,7 +321,7 @@ fn text_change_repaints_text_on_the_cached_image() {
     assert_eq!(second.text_cache_hits, 0, "the new text revision is painted once");
 
     assert_eq!(scene.pixels("B").as_deref(), Some([0, 255, 0, 255].as_slice()));
-    assert_eq!(scene.state.catch_up_stats().text_cache_hits, 1);
+    assert_eq!(scene.state.catch_up.catch_up_stats().text_cache_hits, 1);
 }
 
 fn glyph_frame(layer: &str, steps: usize, first_step: usize) -> yu_model::text::TextFrame {
@@ -361,11 +361,11 @@ fn auto_text_reveal_repaints_only_the_text_layer() {
     scene.install_solid_text_painter([0, 255, 0, 255]);
     scene.state.apply_text_frame(&glyph_frame("B", 1, 0));
     assert_eq!(scene.pixels("B").as_deref(), Some([0, 255, 0, 255].as_slice()));
-    let after_first = scene.state.catch_up_stats();
+    let after_first = scene.state.catch_up.catch_up_stats();
 
     scene.state.apply_text_frame(&glyph_frame("B", 2, 1));
     assert_eq!(scene.pixels("B").as_deref(), Some([0, 255, 0, 255].as_slice()));
-    let after_second = scene.state.catch_up_stats();
+    let after_second = scene.state.catch_up.catch_up_stats();
     assert_eq!(after_second.image_cache_hits, after_first.image_cache_hits + 1);
     assert_eq!(after_second.text_cache_hits, after_first.text_cache_hits);
 }
@@ -413,6 +413,7 @@ fn screen_sources_freeze_at_command_time_through_the_store() {
     );
     let copied = scene
         .state
+        .surfaces
         .surface_version(&layer_id("S"))
         .expect("frozen screen version");
     assert_eq!(copied.kind, yu_gfx::SurfaceCommandKind::Copy);
@@ -434,6 +435,7 @@ fn screen_sources_freeze_at_command_time_through_the_store() {
     assert_eq!(
         scene
             .state
+            .surfaces
             .surface_version(&layer_id("S"))
             .and_then(|version| version.pixel(0, 0)),
         Some([0, 0, 0, 255]),
@@ -458,6 +460,7 @@ fn screen_sources_materialize_text_bearing_children() {
     );
     let copied = scene
         .state
+        .surfaces
         .surface_version(&layer_id("S"))
         .expect("frozen screen version");
     let origin = copied.pixel(0, 0).expect("B covers the origin");

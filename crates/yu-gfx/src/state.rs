@@ -28,17 +28,27 @@ mod windows_state;
 pub use core::GfxConfig;
 pub use core::GfxState;
 
+pub use assets_state::Assets;
 pub use catch_up::CatchUpStats;
 pub use catch_up::FallbackReason;
+pub use catch_up_state::CatchUpState;
 pub use cg::ScaleEdit;
 pub use cg::paint_flag;
 pub use cg::region_covers_whole;
 pub use cgact::CopyOffsetPair;
+pub use chrome::Chrome;
+pub use diagnostics::Diagnostics;
 pub use frame::ProbeCache;
 pub use frame::TextureSampler;
+pub use layer_tree::LayerTree;
 pub use node::FrozenVersion;
 pub use node::Node;
+pub use pointer_state::PointerState;
+pub use script_meta::ScriptMeta;
+pub use surface_registry::SurfaceRegistry;
 pub use text::LayerTexts;
+pub use text_runtime::TextRuntime;
+pub use windows_state::WindowsState;
 use yu_diag::Diag;
 
 use crate::error;

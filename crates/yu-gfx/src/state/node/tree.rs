@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use yu_model::event::ArgValue;
@@ -61,28 +60,6 @@ impl GfxState {
         out
     }
 
-    pub fn take_preloads(&mut self) -> Vec<Vec<u8>> {
-        std::mem::take(&mut self.assets.preload_pending).into_iter().collect()
-    }
-
-    pub(crate) fn next_seq(&mut self) -> u64 {
-        let s = self.tree.seq;
-        self.tree.seq += 1;
-        s
-    }
-
-    pub fn next_copy(&mut self) -> u64 {
-        let c = self.surfaces.copy_seq;
-        self.surfaces.copy_seq += 1;
-        c
-    }
-
-    pub(crate) fn next_texture_seq(&mut self) -> u64 {
-        let s = self.tree.texture_seq;
-        self.tree.texture_seq += 1;
-        s
-    }
-
     pub(crate) fn ensure_w0(&mut self) {
         let w0 = Self::w0();
         if self.tree.nodes.contains_key(&w0) {
@@ -90,7 +67,7 @@ impl GfxState {
         }
         let layer = Layer {
             id: w0.clone(),
-            seq: self.next_seq(),
+            seq: self.tree.next_seq(),
             kind: LayerKind::Group {
                 size: Some(viewport_to_size(self.config.viewport)),
             },
@@ -110,23 +87,13 @@ impl GfxState {
         );
     }
 
-    pub(crate) fn parent_group_exists(&self, path: &LayerId) -> bool {
-        let Some(parent) = path::parent(path) else {
-            return true;
-        };
-        if path::is_root(&parent) {
-            return true;
-        }
-        self.tree.nodes.get(&parent).is_some_and(|node| node.layer.is_group())
-    }
-
     pub fn create_group(&mut self, path: &LayerId) {
         if self.tree.nodes.contains_key(path) {
             return;
         }
         let layer = Layer {
             id: path.clone(),
-            seq: self.next_seq(),
+            seq: self.tree.next_seq(),
             kind: LayerKind::Group { size: None },
             ..Default::default()
         };
@@ -154,36 +121,10 @@ impl GfxState {
                 *p.order.borrow_mut() = None;
             }
 
-            self.invalidate_order(&parent);
+            self.tree.invalidate_order(&parent);
         } else {
             self.tree.roots.insert(path.clone());
         }
-    }
-
-    pub fn remove_subtree(&mut self, path: &LayerId) -> BTreeSet<LayerId> {
-        *self.tree.frame_order.get_mut() = None;
-        let mut removed = BTreeSet::new();
-        let mut stack = vec![path.clone()];
-        while let Some(p) = stack.pop() {
-            if let Some(node) = self.tree.nodes.remove(&p) {
-                if node.parent.is_none() {
-                    self.tree.roots.remove(&p);
-                }
-                removed.insert(p.clone());
-
-                stack.extend(node.children);
-            }
-        }
-        if let Some(parent) = path::parent(path).filter(|p| !path::is_root(p)) {
-            if let Some(p) = self.tree.nodes.get_mut(&parent) {
-                p.children.remove(path);
-                *p.order.borrow_mut() = None;
-            }
-
-            self.invalidate_order(&parent);
-        }
-
-        removed
     }
 
     pub(crate) fn flush_pending_removals(&mut self) {

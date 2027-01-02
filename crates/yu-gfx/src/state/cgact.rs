@@ -8,17 +8,12 @@ mod text;
 mod transition;
 mod update;
 
-use std::rc::Rc;
-
 pub use copy::CopyOffsetPair;
 pub(crate) use prebound::CgActSlot;
 pub(crate) use prebound::classify_cgact_slot;
 
 use crate::TextureRef;
 use crate::layer::Layer;
-use crate::layer::LayerId;
-use crate::layer::LayerKind;
-use crate::layer::SizeU32;
 use crate::state::GfxState;
 use crate::state::ScaleEdit;
 use crate::state::cg::SurfaceEdit;
@@ -36,15 +31,6 @@ impl GfxState {
                 self.assets.resident_assets.has_alpha_channel(key)
             }
             _ => false,
-        }
-    }
-
-    pub(crate) fn set_scaled_size(&mut self, id: &LayerId, size: SizeU32) {
-        if let Some(node) = self.tree.nodes.get_mut(id) {
-            let layer = Rc::make_mut(&mut node.layer);
-            layer.kind = LayerKind::Image { size: Some(size) };
-            layer.display_rect = None;
-            self.invalidate_order(id);
         }
     }
 

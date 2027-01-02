@@ -11,3 +11,9 @@ pub struct Diagnostics {
 
     pub(super) diags_cache: std::cell::RefCell<Option<(u64, Vec<error::FrameDiag>)>>,
 }
+
+impl Diagnostics {
+    pub fn diagnostics(&self) -> Vec<error::FrameDiag> {
+        self.diags.values().cloned().collect()
+    }
+}

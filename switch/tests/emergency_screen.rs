@@ -142,7 +142,7 @@ impl Rig {
         let camou_base = LayerId::new(b":/W0/CAMOUFLAGE_BASE");
         {
             let gfx = self.engine.gfx_state().expect("gfx state");
-            let layer = gfx.layer(&camou).expect("CAMOUFLAGE layer present");
+            let layer = gfx.tree.layer(&camou).expect("CAMOUFLAGE layer present");
             assert!(layer.visible, "CAMOUFLAGE layer visible");
             assert_eq!(
                 layer.texture,
@@ -155,7 +155,7 @@ impl Rig {
                 (1.0, 1.0),
                 "drawn without scaling, native 1024x768 size"
             );
-            assert!(gfx.layer(&camou_base).is_some(), "CAMOUFLAGE_BASE layer present");
+            assert!(gfx.tree.layer(&camou_base).is_some(), "CAMOUFLAGE_BASE layer present");
         }
         let report = self.engine.render_report().expect("render report");
         assert!(
@@ -196,6 +196,7 @@ impl Rig {
             self.engine
                 .gfx_state()
                 .unwrap()
+                .tree
                 .layer(&LayerId::new(b":/W0/CAMOUFLAGE"))
                 .is_none(),
             "CAMOUFLAGE layer removed"

@@ -101,7 +101,7 @@ fn resize_into_id2_matches_the_engine() {
             });
             assets.publish(key.clone(), &pixels);
             assets.set_alpha_channel(key.clone(), true);
-            state.set_resident_assets(assets);
+            state.assets.set_resident_assets(assets);
             state.create_image(
                 &src,
                 TextureRef::Asset(std::sync::Arc::from(&key[..])),
@@ -143,11 +143,12 @@ fn resize_into_id2_matches_the_engine() {
             );
             assert!(
                 state
+                    .diag
                     .diagnostics()
                     .iter()
                     .all(|d| matches!(d.severity, "Info" | "Verbose")),
                 "{case}: {:?}",
-                state.diagnostics()
+                state.diag.diagnostics()
             );
             assert_eq!(
                 state.tree.nodes.contains_key(&new),

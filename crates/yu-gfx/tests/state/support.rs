@@ -29,7 +29,7 @@ pub(crate) fn add(state: &mut GfxState, name: &str, alpha: i16, z: i64) -> Layer
     let layer = Rc::make_mut(&mut state.tree.nodes.get_mut(&id).expect("layer").layer);
     layer.alpha = alpha;
     layer.z = z;
-    state.invalidate_order(&id);
+    state.tree.invalidate_order(&id);
     id
 }
 

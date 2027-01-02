@@ -7,7 +7,7 @@ impl GfxState {
         if self.text.text_pending.is_none() {
             return;
         }
-        self.invalidate_frame();
+        self.windows_state.invalidate_frame();
         self.text.text_pending = None;
     }
 
@@ -49,6 +49,6 @@ impl GfxState {
             texts.dropped = 0;
             texts.revision = seq;
         }
-        self.bump_text_draws();
+        self.text.bump_text_draws();
     }
 }

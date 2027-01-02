@@ -26,7 +26,7 @@ impl GfxState {
         let Some(fill) = crate::FrozenFill::empty_file_canvas(size) else {
             return;
         };
-        let id = CopyId(self.next_copy());
+        let id = CopyId(self.surfaces.next_copy());
         let surface = crate::FrozenSurface::Fill(fill);
         let command = self.surface_command(path, crate::surface::command::SurfaceOp::PageClear, None);
         self.publish_surface(command, id, Rc::new(surface.clone()));
@@ -98,7 +98,7 @@ impl GfxState {
             );
             return;
         };
-        let removed = self.remove_subtree(&existing_id);
+        let removed = self.tree.remove_subtree(&existing_id);
         self.tree.recently_removed.extend(removed.iter().cloned());
         self.surfaces.deferred_ops.retain(|op| match op {
             crate::state::deferred::DeferredOp::Image(image) => {
@@ -111,7 +111,7 @@ impl GfxState {
 
         if self.text.text_draws.keys().any(|id| removed.contains(id)) {
             self.text.text_draws.retain(|id, _| !removed.contains(id));
-            self.bump_text_draws();
+            self.text.bump_text_draws();
         }
         if self
             .text
@@ -133,7 +133,7 @@ impl GfxState {
     }
 
     pub(crate) fn create_cgact_target(&mut self, path: &LayerId, texture: TextureRef, size: Option<SizeU32>) -> bool {
-        if !self.parent_group_exists(path) {
+        if !self.tree.parent_group_exists(path) {
             self.push_diag(
                 "CGACT",
                 error::recoverable(
@@ -162,7 +162,7 @@ impl GfxState {
 
         let layer = Layer {
             id: path.clone(),
-            seq: self.next_seq(),
+            seq: self.tree.next_seq(),
             z: 0,
             alpha: 256,
             pending_alpha: 0,

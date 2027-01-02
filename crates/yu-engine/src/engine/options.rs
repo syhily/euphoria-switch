@@ -28,7 +28,7 @@ pub fn text_paint(glyphs: Vec<yu_render::core::GlyphPlacement>) -> yu_gfx::state
 }
 
 pub fn connect_command_text(state: &mut GfxState, composer: Rc<RefCell<yu_render::core::TextComposer>>) {
-    state.set_text_rasterizer(move |request| match request {
+    state.text.set_text_rasterizer(move |request| match request {
         yu_gfx::state::TextPaintRequest::Draw(draw) => {
             let glyphs = composer.borrow_mut().collect_glyphs(draw).ok()?;
             Some(text_paint(glyphs))

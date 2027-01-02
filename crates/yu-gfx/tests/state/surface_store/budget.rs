@@ -90,18 +90,21 @@ fn gpu_snapshot_budget_materializes_cold_snapshots_eight_per_tick() {
     let drops = Rc::new(Cell::new(0));
     let reads = Rc::new(Cell::new(0));
     let (mut scene, _layers) = snapshot_scene(20, &drops, &reads);
-    assert_eq!(scene.state.gpu_snapshot_ledger(), (20 * BYTES_PER_SNAPSHOT, 20));
     assert_eq!(
-        scene.state.surface_stats().gpu_snapshot_versions,
+        scene.state.surfaces.gpu_snapshot_ledger(),
+        (20 * BYTES_PER_SNAPSHOT, 20)
+    );
+    assert_eq!(
+        scene.state.surfaces.surface_stats().gpu_snapshot_versions,
         20,
         "the ledger feeds the surface stats"
     );
-    scene.state.set_gpu_snapshot_budget(0);
+    scene.state.surfaces.set_gpu_snapshot_budget(0);
     for (tick, remaining) in [(1, 12), (2, 4), (3, 0)] {
         scene.state.on_event(&VmEvent::FrameStart { frame: tick });
         scene.state.on_event(&VmEvent::FrameEnd { frame: tick });
         assert_eq!(
-            scene.state.gpu_snapshot_ledger(),
+            scene.state.surfaces.gpu_snapshot_ledger(),
             (remaining * BYTES_PER_SNAPSHOT, remaining),
             "tick {tick} materializes at most eight snapshots"
         );
@@ -128,7 +131,7 @@ fn gpu_snapshot_budget_keeps_hot_snapshots_on_the_gpu() {
     let drops = Rc::new(Cell::new(0));
     let reads = Rc::new(Cell::new(0));
     let (mut scene, _layers) = snapshot_scene(3, &drops, &reads);
-    scene.state.set_gpu_snapshot_budget(3 * BYTES_PER_SNAPSHOT);
+    scene.state.surfaces.set_gpu_snapshot_budget(3 * BYTES_PER_SNAPSHOT);
     scene.state.on_event(&VmEvent::FrameStart { frame: 1 });
     scene.state.on_event(&VmEvent::FrameEnd { frame: 1 });
     assert_eq!(
@@ -136,5 +139,5 @@ fn gpu_snapshot_budget_keeps_hot_snapshots_on_the_gpu() {
         0,
         "a ledger within the budget keeps every snapshot resident"
     );
-    assert_eq!(scene.state.gpu_snapshot_ledger(), (3 * BYTES_PER_SNAPSHOT, 3));
+    assert_eq!(scene.state.surfaces.gpu_snapshot_ledger(), (3 * BYTES_PER_SNAPSHOT, 3));
 }

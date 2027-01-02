@@ -3,29 +3,14 @@ use yu_model::value::Value;
 
 use crate::error;
 use crate::state::GfxState;
-use crate::state::TextPaint;
-use crate::state::TextPaintRequest;
 use crate::state::query::clamp_color;
 use crate::state::query::flag_value;
 use crate::state::query::int_arg;
 
 impl GfxState {
     pub fn set_font_families(&mut self, families: Vec<Vec<u8>>) {
-        self.invalidate_frame();
+        self.windows_state.invalidate_frame();
         self.text.font_families = families;
-    }
-
-    pub fn set_vertical_text(&mut self, active: bool) {
-        self.text.vertical_text = active;
-    }
-
-    pub fn set_font_selection_meta(&mut self, default_name: Option<Vec<u8>>, engine_families: Vec<Vec<u8>>) {
-        self.text.font_default_name = default_name;
-        self.text.font_engine_families = engine_families;
-    }
-
-    pub fn set_text_rasterizer(&mut self, rasterize: impl FnMut(TextPaintRequest<'_>) -> Option<TextPaint> + 'static) {
-        *self.text.text_rasterizer.borrow_mut() = Some(Box::new(rasterize));
     }
 
     pub(crate) fn apply_font(&mut self, args: &[ArgValue]) {

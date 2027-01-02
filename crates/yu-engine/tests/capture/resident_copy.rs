@@ -23,7 +23,7 @@ pub(super) fn replace_before_render(store: &mut TextureStore) -> (GfxState, [Cop
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(2, 1)));
     let layer = |key: &[u8]| yu_gfx::path::normalize(key, None, false).path;
-    gfx.set_resident_assets(store.resident_assets());
+    gfx.assets.set_resident_assets(store.resident_assets());
     gfx.set_layer_asset(&layer(b"src"), b"patch".to_vec(), SizeU32 { width: 2, height: 1 });
     let copy = |dest: &[u8], kind| {
         call(
@@ -53,7 +53,7 @@ pub(super) fn replace_before_render(store: &mut TextureStore) -> (GfxState, [Cop
         gfx.on_event(&ev);
     }
     let ids = [b"old", b"new"].map(|key| {
-        let TextureRef::Snapshot(id) = gfx.layer(&layer(key)).unwrap().texture else {
+        let TextureRef::Snapshot(id) = gfx.tree.layer(&layer(key)).unwrap().texture else {
             panic!("snapshot")
         };
         id
@@ -123,7 +123,7 @@ pub(super) fn resident_copy_before_render_gpu() {
 pub(super) fn resident_crop_chain(store: &mut TextureStore) -> (GfxState, [CopyId; 3]) {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
-    gfx.set_resident_assets(store.resident_assets());
+    gfx.assets.set_resident_assets(store.resident_assets());
     let layer = |key: &[u8]| yu_gfx::path::normalize(key, None, false).path;
     store.insert_rgba(b"patch", 3, 2, [PAPER, INK, OTHER, OTHER, PAPER, INK].concat());
     gfx.set_layer_asset(&layer(b"src"), b"patch".to_vec(), SizeU32 { width: 3, height: 2 });
@@ -158,7 +158,7 @@ pub(super) fn resident_crop_chain(store: &mut TextureStore) -> (GfxState, [CopyI
         gfx.on_event(&ev);
     }
     let ids = [b"left".as_slice(), b"right", b"empty"].map(|key| {
-        let TextureRef::Snapshot(id) = gfx.layer(&layer(key)).unwrap().texture else {
+        let TextureRef::Snapshot(id) = gfx.tree.layer(&layer(key)).unwrap().texture else {
             panic!("snapshot")
         };
         id
@@ -205,7 +205,7 @@ pub(super) fn transformed_crop(store: &mut TextureStore) -> (GfxState, [CopyId; 
         gfx.on_event(&ev);
     }
     let ids = [b"before".as_slice(), b"across", b"both", b"left"].map(|key| {
-        let layer = gfx.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
+        let layer = gfx.tree.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
         let TextureRef::Snapshot(id) = layer.texture else {
             panic!("snapshot")
         };

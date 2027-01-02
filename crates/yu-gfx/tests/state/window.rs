@@ -124,7 +124,7 @@ fn window_and_windowinfo_match_0474_unicorn_vectors() {
         ArgValue::new(wslot("FLASH"), Value::Int(5)),
         ArgValue::new(wslot("FLASHTIME"), Value::Int(250)),
     ]);
-    assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
+    assert!(state.diag.diagnostics().is_empty(), "{:?}", state.diag.diagnostics());
     assert_eq!(q(&mut state, 0, "CAPTION"), Value::Str(updated_caption));
     assert_eq!(q(&mut state, 0, "A"), Value::Int(a0));
     assert_eq!(q(&mut state, 0, "E"), Value::Int(e0));
@@ -198,7 +198,7 @@ fn window_and_windowinfo_match_0474_unicorn_vectors() {
     assert_eq!(q(&mut state, 1, "CLOSEMODE"), Value::Int(field("CLOSEMODE")));
     assert_eq!(q(&mut state, 1, "MAXMODE"), Value::Int(field("MAXMODE")));
     assert_eq!(q(&mut state, 1, "MINMODE"), Value::Int(field("MINMODE")));
-    assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
+    assert!(state.diag.diagnostics().is_empty(), "{:?}", state.diag.diagnostics());
 }
 
 #[test]

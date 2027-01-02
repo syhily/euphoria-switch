@@ -7,15 +7,14 @@ use crate::text::MAX_TEXT_DRAWS_PER_LAYER;
 use crate::text::TextDraw;
 
 impl GfxState {
-    pub(crate) fn bump_text_draws(&mut self) {
-        self.text.text_draws_rev = self.text.text_draws_rev.wrapping_add(1);
-    }
-
     pub(crate) fn paint_command_text(&mut self, target: &LayerId, draw: &TextDraw) -> bool {
         if self.text.text_surface.layer.as_ref() == Some(target) && !self.text.text_surface.glyphs.is_empty() {
             return false;
         }
-        if self.surface_sink_supports(&crate::surface::command::SurfaceOp::Text(draw.clone())) {
+        if self
+            .surfaces
+            .surface_sink_supports(&crate::surface::command::SurfaceOp::Text(draw.clone()))
+        {
             let noop: crate::state::TextPaint = Box::new(|_, _, _| {});
             if self.draw_text_pixels(target, Some(draw), &noop) && self.surfaces.surface_edit_on_gpu.get() {
                 return true;
@@ -51,7 +50,7 @@ impl GfxState {
             return false;
         }
         self.text.glyph_chains.remove(target);
-        self.next_texture_seq();
+        self.tree.next_texture_seq();
         true
     }
 
@@ -68,7 +67,7 @@ impl GfxState {
             if let Some(texts) = self.text.text_draws.get_mut(target) {
                 texts.revision = seq;
             }
-            self.bump_text_draws();
+            self.text.bump_text_draws();
         }
         if dropped > 0 {
             self.push_diag(

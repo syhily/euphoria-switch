@@ -127,9 +127,10 @@ impl GfxState {
             return true;
         }
 
-        if !source_missing && self.has_deferred_ops(source) {
+        if !source_missing && self.surfaces.has_deferred_ops(source) {
             if let CopyRequest::Kind(_) = request {
-                self.defer_copy(kind, source, dest, CopyOffsetPair { x, y, x2, y2 });
+                self.surfaces
+                    .defer_copy(kind, source, dest, CopyOffsetPair { x, y, x2, y2 });
                 self.copy_deferred_attributes(kind, source, dest);
                 self.push_diag(
                     "CGACT",
@@ -152,7 +153,8 @@ impl GfxState {
             self.retry_deferred_ops();
             if self.subtree_has_deferred_ops(source) {
                 if let CopyRequest::Kind(_) = request {
-                    self.defer_copy(kind, source, dest, CopyOffsetPair { x, y, x2, y2 });
+                    self.surfaces
+                        .defer_copy(kind, source, dest, CopyOffsetPair { x, y, x2, y2 });
                     self.copy_deferred_attributes(kind, source, dest);
                     self.push_diag(
                         "CGACT",
@@ -189,7 +191,8 @@ impl GfxState {
                 .or_else(|| self.layer_surface_without_text(source));
             if upper.is_none() {
                 if let CopyRequest::Kind(_) = request {
-                    self.defer_copy(kind, source, dest, CopyOffsetPair { x, y, x2, y2 });
+                    self.surfaces
+                        .defer_copy(kind, source, dest, CopyOffsetPair { x, y, x2, y2 });
                     self.copy_deferred_attributes(kind, source, dest);
                     self.push_diag(
                         "CGACT",
@@ -227,7 +230,7 @@ impl GfxState {
             None
         };
 
-        let copy_id = CopyId(self.next_copy());
+        let copy_id = CopyId(self.surfaces.next_copy());
         if texture_copy {
             self.push_diag(
                 "CGACT",
@@ -290,13 +293,14 @@ impl GfxState {
                 if let Some(cpu) = cpu {
                     inputs.push(SurfaceInput::Surface(Rc::new(cpu.clone())));
                 }
-                match self.execute_surface(&command, &inputs) {
+                match self.surfaces.execute_surface(&command, &inputs) {
                     SurfaceOutcome::Gpu(gpu) => (*gpu.surface).clone(),
 
                     SurfaceOutcome::Cpu => match cpu {
                         Some(cpu) => {
                             let cropped = cpu.clone().copy_region(region, display);
-                            self.note_kernel(crate::surface::SurfaceCommandKind::Copy, started);
+                            self.surfaces
+                                .note_kernel(crate::surface::SurfaceCommandKind::Copy, started);
                             cropped
                         }
 
@@ -320,12 +324,12 @@ impl GfxState {
 
             (None, Some(surface), _) => {
                 let inputs = [SurfaceInput::Surface(Rc::new(surface.clone()))];
-                match self.execute_surface(&command, &inputs) {
+                match self.surfaces.execute_surface(&command, &inputs) {
                     SurfaceOutcome::Gpu(gpu) => (*gpu.surface).clone(),
 
                     SurfaceOutcome::Cpu => {
                         let cropped = surface.clone().copy_region(region, display);
-                        self.note_kernel(command.op.kind(), started);
+                        self.surfaces.note_kernel(command.op.kind(), started);
                         cropped
                     }
                 }
@@ -363,7 +367,7 @@ impl GfxState {
         self.publish_surface(command, copy_id, Rc::new(surface));
         self.bind_copy(kind, source, dest, copy_id);
         if dest != source
-            && self.text_pending(source)
+            && self.text.text_pending(source)
             && let Some(texts) = self.text.text_draws.get(source)
         {
             let draws: Vec<_> = texts.draws.iter().cloned().collect();
@@ -399,7 +403,7 @@ impl GfxState {
             return true;
         }
         if let CopyRequest::Kind(_) = request {
-            self.defer_copy(kind, source, dest, offsets);
+            self.surfaces.defer_copy(kind, source, dest, offsets);
             self.copy_deferred_attributes(kind, source, dest);
             self.push_diag(
                 "CGACT",
@@ -448,6 +452,6 @@ impl GfxState {
             layer.fill = None;
             layer.set_texture_status(LayerStatus::Executable);
         }
-        self.invalidate_order(dest);
+        self.tree.invalidate_order(dest);
     }
 }

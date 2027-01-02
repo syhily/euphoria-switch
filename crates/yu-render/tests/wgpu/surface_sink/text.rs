@@ -29,7 +29,7 @@ fn replacing_dialogue_text_preserves_the_previous_scaled_background() {
     add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
     let (gpu, _, _keep) = scene();
     renderer.install_surface_sink(&gpu).unwrap();
-    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    gpu.borrow_mut().text.set_text_rasterizer(|_| None);
     let t = normalize(b"T", None, false).path;
     let draw = |file: &[u8]| {
         gpu.borrow_mut().on_event(&call(
@@ -53,7 +53,7 @@ fn replacing_dialogue_text_preserves_the_previous_scaled_background() {
                 arg("CGACT", "Y", Value::Int(4)),
             ],
         ));
-        gpu.borrow().surface_version(&t).unwrap()
+        gpu.borrow().surfaces.surface_version(&t).unwrap()
     };
     let first = draw(b"t.png");
     let second = draw(b"u.png");
@@ -70,7 +70,7 @@ fn dialogue_burst_materializes_only_observed_text_versions() {
     add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
     let (gpu, _, _keep) = scene();
     renderer.install_surface_sink(&gpu).unwrap();
-    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    gpu.borrow_mut().text.set_text_rasterizer(|_| None);
     let t = normalize(b"T", None, false).path;
     gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
     scale(&gpu, "SIZE", 256, 64, None);
@@ -88,7 +88,7 @@ fn dialogue_burst_materializes_only_observed_text_versions() {
         ));
     };
     draw(4);
-    let first = gpu.borrow().surface_version(&t).unwrap();
+    let first = gpu.borrow().surfaces.surface_version(&t).unwrap();
     for index in 0..79 {
         draw(64 + index % 5 * 32);
     }
@@ -101,7 +101,13 @@ fn dialogue_burst_materializes_only_observed_text_versions() {
     );
     assert_eq!(stats.flushes, 1);
     assert!(stats.resident_bytes <= 3 * 256 * 64 * 4, "{stats:?}");
-    let last = gpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
+    let last = gpu
+        .borrow()
+        .surfaces
+        .surface_version(&t)
+        .unwrap()
+        .read_pixels()
+        .unwrap();
     let first = first.read_pixels().unwrap();
     assert_eq!(
         renderer.surface_sink_stats().unwrap().submits,
@@ -122,12 +128,24 @@ fn dialogue_burst_materializes_only_observed_text_versions() {
 
     gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 2 });
     draw(4);
-    let mid = gpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
+    let mid = gpu
+        .borrow()
+        .surfaces
+        .surface_version(&t)
+        .unwrap()
+        .read_pixels()
+        .unwrap();
     draw(220);
     filter(&gpu, "HORIZONTAL", None, None);
     gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 2 });
     assert_eq!(renderer.surface_sink_stats().unwrap().readbacks, 3);
-    let mirrored = gpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
+    let mirrored = gpu
+        .borrow()
+        .surfaces
+        .surface_version(&t)
+        .unwrap()
+        .read_pixels()
+        .unwrap();
     assert_eq!(white(&mid, 220, 256), 0);
     assert!(white(&mirrored, 0, 36) > 0);
 
@@ -135,7 +153,13 @@ fn dialogue_burst_materializes_only_observed_text_versions() {
     renderer.set_surface_budget(Some(1));
     draw(112);
     gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 3 });
-    let fallback = gpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
+    let fallback = gpu
+        .borrow()
+        .surfaces
+        .surface_version(&t)
+        .unwrap()
+        .read_pixels()
+        .unwrap();
     assert_ne!(fallback.rgba, mirrored.rgba);
     assert_eq!(renderer.surface_sink_stats().unwrap().readback_failures, 0);
 }
@@ -148,13 +172,13 @@ fn empty_text_draw_publishes_alias_without_readback() {
     add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
     let (gpu, _, _keep) = scene();
     renderer.install_surface_sink(&gpu).unwrap();
-    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    gpu.borrow_mut().text.set_text_rasterizer(|_| None);
     let t = normalize(b"T", None, false).path;
     gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
     scale(&gpu, "SIZE", 64, 64, None);
-    let before = gpu.borrow().surface_version(&t).unwrap();
+    let before = gpu.borrow().surfaces.surface_version(&t).unwrap();
     gfx_text(&gpu, 1000);
-    let after = gpu.borrow().surface_version(&t).unwrap();
+    let after = gpu.borrow().surfaces.surface_version(&t).unwrap();
     assert_ne!(before.id, after.id, "the empty draw still publishes a version");
     let stats = renderer.surface_sink_stats().unwrap();
     assert_eq!((stats.executed, stats.readbacks), (2, 0), "{stats:?}");
@@ -175,17 +199,17 @@ fn observed_text_prefixes_stay_independent() {
     add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
     let (gpu, _, _keep) = scene();
     renderer.install_surface_sink(&gpu).unwrap();
-    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    gpu.borrow_mut().text.set_text_rasterizer(|_| None);
     let t = normalize(b"T", None, false).path;
     gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
     scale(&gpu, "SIZE", 256, 64, None);
     gfx_text(&gpu, 4);
-    let first = gpu.borrow().surface_version(&t).unwrap();
+    let first = gpu.borrow().surfaces.surface_version(&t).unwrap();
     let first_pixels = first.read_pixels().unwrap();
     for index in 0..79 {
         gfx_text(&gpu, 64 + index % 5 * 32);
     }
-    let last = gpu.borrow().surface_version(&t).unwrap();
+    let last = gpu.borrow().surfaces.surface_version(&t).unwrap();
     let last_pixels = last.read_pixels().unwrap();
     let white = |pixels: &Texture, start, end| {
         pixels
@@ -206,7 +230,13 @@ fn observed_text_prefixes_stay_independent() {
         "the last prefix holds the later glyphs"
     );
     gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
-    let current = gpu.borrow().surface_version(&t).unwrap().read_pixels().unwrap();
+    let current = gpu
+        .borrow()
+        .surfaces
+        .surface_version(&t)
+        .unwrap()
+        .read_pixels()
+        .unwrap();
     assert_eq!(current.rgba, last_pixels.rgba, "the layer keeps the last prefix");
     assert_eq!(first.read_pixels().unwrap().rgba, first_pixels.rgba);
 }
@@ -219,7 +249,7 @@ fn frame_end_materializes_only_live_text_prefixes() {
     add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
     let (gpu, _, _keep) = scene();
     renderer.install_surface_sink(&gpu).unwrap();
-    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    gpu.borrow_mut().text.set_text_rasterizer(|_| None);
     let t = normalize(b"T", None, false).path;
     gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
     scale(&gpu, "SIZE", 256, 64, None);
@@ -237,7 +267,7 @@ fn frame_end_materializes_only_live_text_prefixes() {
     gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 2 });
     scale(&gpu, "SIZE", 256, 64, None);
     gfx_text(&gpu, 4);
-    let held = gpu.borrow().surface_version(&t).unwrap();
+    let held = gpu.borrow().surfaces.surface_version(&t).unwrap();
     for index in 0..79 {
         gfx_text(&gpu, 12 + index % 8 * 28);
     }
@@ -259,13 +289,13 @@ fn atlas_retirement_releases_the_sink_bind_groups() {
     add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
     let (gpu, assets, _keep) = scene();
     renderer.install_surface_sink(&gpu).unwrap();
-    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    gpu.borrow_mut().text.set_text_rasterizer(|_| None);
     let t = normalize(b"T", None, false).path;
     gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
     scale(&gpu, "SIZE", 64, 64, None);
     gfx_text(&gpu, 4);
     gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
-    let held = gpu.borrow().surface_version(&t).unwrap();
+    let held = gpu.borrow().surfaces.surface_version(&t).unwrap();
     assert_eq!(held.read_pixels().unwrap().width, 64);
     renderer.textures_mut().set_resident_assets(assets);
     let registry = renderer.texture_registry();
@@ -342,14 +372,14 @@ fn gpu_sink_paints_text_into_the_layer_version() {
         )
     };
     for (name, state) in [("cpu", &cpu_state), ("gpu", &gpu_state)] {
-        let assets = state.borrow().resident_assets();
+        let assets = state.borrow().assets.resident_assets();
         let texture = Rc::new(Texture {
             width: 64,
             height: 64,
             rgba: vec![0; 64 * 64 * 4],
         });
         assets.publish(Rc::from(&b"big.png"[..]), &texture);
-        state.borrow_mut().set_resident_assets(assets);
+        state.borrow_mut().assets.set_resident_assets(assets);
         let cg_arg = |n: &str, v: Value| {
             ArgValue::new(
                 table().params("CG").unwrap().iter().position(|p| p.name == n).unwrap() as u8,
@@ -368,7 +398,7 @@ fn gpu_sink_paints_text_into_the_layer_version() {
             script: None,
             pc: None,
         });
-        state.borrow_mut().set_text_rasterizer(|_| None);
+        state.borrow_mut().text.set_text_rasterizer(|_| None);
         state.borrow_mut().on_event(&VmEvent::DomainCall {
             frame: 1,
             domain: Domain::Graphics,
@@ -391,7 +421,11 @@ fn gpu_sink_paints_text_into_the_layer_version() {
         "without a sink the draw waits for the frame-time text stage"
     );
     let _ = &cpu_keep;
-    let version = gpu_state.borrow().surface_version(&u).expect("gpu text version");
+    let version = gpu_state
+        .borrow()
+        .surfaces
+        .surface_version(&u)
+        .expect("gpu text version");
     assert_eq!(version.kind, CommandKind::Paint);
     assert!(
         gpu_state.borrow().frame().text_draws.is_empty(),

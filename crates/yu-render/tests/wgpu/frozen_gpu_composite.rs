@@ -77,7 +77,7 @@ fn setup_group_copy(state: &mut GfxState, size: SizeU32, group_name: &str, dest_
                 })
                 .collect(),
         });
-        let frozen = CopyId(state.next_copy());
+        let frozen = CopyId(state.surfaces.next_copy());
         state.surfaces.frozen_pixels.insert(
             frozen,
             FrozenVersion {
@@ -117,10 +117,10 @@ fn setup_group_copy(state: &mut GfxState, size: SizeU32, group_name: &str, dest_
 }
 
 fn snapshot_of(state: &GfxState, dest: &LayerId) -> (CopyId, yu_gfx::FrozenSurface) {
-    let TextureRef::Snapshot(id) = state.layer(dest).unwrap().texture else {
+    let TextureRef::Snapshot(id) = state.tree.layer(dest).unwrap().texture else {
         panic!("expected snapshot");
     };
-    (id, state.frozen_surface(id).unwrap().clone())
+    (id, state.surfaces.frozen_surface(id).unwrap().clone())
 }
 
 fn apply_mid(state: &mut GfxState, size: SizeU32, tag: &str, blue_alpha: u8, dest: &LayerId) {
@@ -402,7 +402,7 @@ fn gpu_composites_deferred_snapshot_with_paint_patches_without_cpu_bake() {
             }
             let outer_surface = outer.finish(&PendingCache::default()).unwrap();
             assert!(outer_surface.pending_depth() > 0);
-            let outer_id = CopyId(state.next_copy());
+            let outer_id = CopyId(state.surfaces.next_copy());
             state.surfaces.frozen_pixels.insert(
                 outer_id,
                 FrozenVersion {
@@ -499,7 +499,7 @@ fn gpu_composites_empty_file_canvas_and_fills_match_cpu_without_retaining_assets
             surface.pending_depth() > 0,
             "case {case_idx} stays deferred before render"
         );
-        let outer_id = CopyId(state.next_copy());
+        let outer_id = CopyId(state.surfaces.next_copy());
         state.surfaces.frozen_pixels.insert(
             outer_id,
             FrozenVersion {

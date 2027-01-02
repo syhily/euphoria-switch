@@ -23,7 +23,7 @@ fn bind_groups_never_outlive_retired_textures() {
     add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
     let (gpu, assets, _keep) = scene();
     renderer.install_surface_sink(&gpu).unwrap();
-    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    gpu.borrow_mut().text.set_text_rasterizer(|_| None);
     let mut peak = 0;
     let mut created = 0;
     for frame in 1..=4 {
@@ -65,7 +65,7 @@ fn renderer_pipelines_prune_on_retirement() {
     add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
     let (gpu, assets, _keep) = scene();
     renderer.install_surface_sink(&gpu).unwrap();
-    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    gpu.borrow_mut().text.set_text_rasterizer(|_| None);
     scale(&gpu, "SIZE", 64, 64, None);
     let mut created = 0;
     for frame in 1..=8 {
@@ -97,7 +97,7 @@ fn a_skipped_render_settles_the_sink_encoder() {
     add_misans(yu_render::driver::FrameRenderer::text_composer(&mut renderer));
     let (gpu, assets, _keep) = scene();
     renderer.install_surface_sink(&gpu).unwrap();
-    gpu.borrow_mut().set_text_rasterizer(|_| None);
+    gpu.borrow_mut().text.set_text_rasterizer(|_| None);
     let t = normalize(b"T", None, false).path;
     gpu.borrow_mut().on_event(&VmEvent::FrameStart { frame: 1 });
     scale(&gpu, "SIZE", 256, 64, None);
@@ -105,7 +105,7 @@ fn a_skipped_render_settles_the_sink_encoder() {
         gfx_text(&gpu, 4 + index % 8 * 28);
     }
     gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
-    let held = gpu.borrow().surface_version(&t).unwrap();
+    let held = gpu.borrow().surfaces.surface_version(&t).unwrap();
     assert_eq!(renderer.surface_sink_stats().unwrap().submits, 0);
     yu_render::driver::FrameRenderer::settle_surface_sink(&mut renderer);
     assert_eq!(

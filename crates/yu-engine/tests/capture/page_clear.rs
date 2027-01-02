@@ -190,7 +190,7 @@ pub(super) fn page_clear_scenario() -> (GfxState, CopyId) {
         )),
     );
     let saved = yu_gfx::path::normalize(b"saved", None, false).path;
-    let TextureRef::Snapshot(id) = gfx.layer(&saved).unwrap().texture else {
+    let TextureRef::Snapshot(id) = gfx.tree.layer(&saved).unwrap().texture else {
         panic!("PageClear COPY2 must freeze the zero surface")
     };
     (gfx, id)

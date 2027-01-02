@@ -24,11 +24,11 @@ impl GfxState {
         if self.prepare_cgact_image_target(&input).is_none() {
             return;
         }
-        let waits = self.has_deferred_ops(&input.source)
+        let waits = self.surfaces.has_deferred_ops(&input.source)
             || input
                 .target
                 .as_ref()
-                .is_some_and(|dest| !self.tree.nodes.contains_key(dest) || self.has_deferred_ops(dest));
+                .is_some_and(|dest| !self.tree.nodes.contains_key(dest) || self.surfaces.has_deferred_ops(dest));
         if waits {
             if let Some(dest) = input
                 .target
@@ -76,7 +76,7 @@ impl GfxState {
         };
 
         let executable = status == OpStatus::Executable;
-        self.next_texture_seq();
+        self.tree.next_texture_seq();
 
         let alpha_aware = self
             .tree
@@ -149,7 +149,7 @@ impl GfxState {
                         _ => false,
                     };
                     if skipped {
-                        self.next_texture_seq();
+                        self.tree.next_texture_seq();
                         return;
                     }
                 }
@@ -182,7 +182,7 @@ impl GfxState {
                     && size.width * size.height <= 128 * 1024 * 1024 / 4
                     && self.update_surface(dest, scale_source_alpha, edit)
                 {
-                    self.set_scaled_size(dest, size);
+                    self.tree.set_scaled_size(dest, size);
                     return;
                 }
             }
@@ -198,13 +198,13 @@ impl GfxState {
                 let ry2 = y2.map_or(full.1 - 1, |v| v.round() as i64);
                 if self.update_surface(dest, None, SurfaceEdit::Resize(source, rx, ry, rx2, ry2)) {
                     if let Some(size) = self.layer_surface(dest).map(|surface| surface.canvas()) {
-                        self.set_scaled_size(dest, size);
+                        self.tree.set_scaled_size(dest, size);
                     }
                     if let Some(node) = self.tree.nodes.get_mut(dest) {
                         Rc::make_mut(&mut node.layer).alpha_aware = true;
                     }
                     self.text.glyph_chains.remove(dest);
-                    self.next_texture_seq();
+                    self.tree.next_texture_seq();
                     return;
                 }
             }
@@ -241,7 +241,7 @@ impl GfxState {
                 };
                 if self.update_surface(&dst, dst_flag, SurfaceEdit::Filter(source, region, fop)) {
                     self.text.glyph_chains.remove(&dst);
-                    self.next_texture_seq();
+                    self.tree.next_texture_seq();
                     return;
                 }
             }
@@ -284,7 +284,7 @@ impl GfxState {
                 };
                 if self.update_surface(source, None, SurfaceEdit::Filter(source, region, fop)) {
                     self.text.glyph_chains.remove(source);
-                    self.next_texture_seq();
+                    self.tree.next_texture_seq();
                     return;
                 }
             }

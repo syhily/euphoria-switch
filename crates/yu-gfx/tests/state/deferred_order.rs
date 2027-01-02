@@ -69,7 +69,7 @@ fn asset_layer(state: &mut GfxState, name: &str) -> LayerId {
 }
 
 fn publish(state: &mut GfxState, key: &[u8], rgba: [u8; 4], keep: &mut Vec<Rc<yu_gfx::surface::Texture>>) {
-    let assets = state.resident_assets();
+    let assets = state.assets.resident_assets();
     let tex = Rc::new(yu_gfx::surface::Texture {
         width: 1,
         height: 1,
@@ -124,11 +124,12 @@ fn reads_of_a_layer_with_a_queued_op_wait_for_that_op() {
         &mut state,
         &[("ID", name(&a)), ("ID2", name(&b)), ("MERGE", Value::Int(1))],
     );
-    assert_eq!(state.pending_op_count(), 1, "the merge waits for the asset");
+    assert_eq!(state.surfaces.pending_op_count(), 1, "the merge waits for the asset");
     copy2(&mut state, &b, &c);
-    assert_eq!(state.pending_op_count(), 2, "the copy waits behind the merge");
+    assert_eq!(state.surfaces.pending_op_count(), 2, "the copy waits behind the merge");
     assert!(
         state
+            .diag
             .diagnostics()
             .iter()
             .any(|d| d.detail.contains("queued behind a pending op"))
@@ -136,7 +137,7 @@ fn reads_of_a_layer_with_a_queued_op_wait_for_that_op() {
 
     publish(&mut state, b"A.png", [200, 40, 60, 255], &mut keep);
     state.retry_pending_ops();
-    assert_eq!(state.pending_op_count(), 0);
+    assert_eq!(state.surfaces.pending_op_count(), 0);
     let merged = state.layer_surface(&b).expect("merged").to_texture().rgba;
     assert_eq!(merged, [200, 40, 60, 255]);
     assert_eq!(
@@ -158,10 +159,14 @@ fn load_drops_ops_queued_on_the_layer() {
         &mut state,
         &[("ID", name(&a)), ("ID2", name(&dest)), ("MERGE", Value::Int(1))],
     );
-    assert_eq!(state.pending_op_count(), 1);
+    assert_eq!(state.surfaces.pending_op_count(), 1);
 
     assert!(state.install_captured(&dest, SizeU32 { width: 1, height: 1 }, vec![10, 20, 30, 255]));
-    assert_eq!(state.pending_op_count(), 0, "LOAD drops the op queued on the layer");
+    assert_eq!(
+        state.surfaces.pending_op_count(),
+        0,
+        "LOAD drops the op queued on the layer"
+    );
     publish(&mut state, b"A.png", [200, 40, 60, 255], &mut keep);
     state.retry_pending_ops();
     assert_eq!(
@@ -186,7 +191,7 @@ fn screen_copy_waits_for_a_child_queued_op() {
     );
     copy2(&mut state, &layer_id(":/W0/"), &shot);
     assert_eq!(
-        state.pending_op_count(),
+        state.surfaces.pending_op_count(),
         2,
         "the screen copy waits behind the child's merge"
     );
@@ -194,7 +199,7 @@ fn screen_copy_waits_for_a_child_queued_op() {
 
     publish(&mut state, b"A.png", [200, 40, 60, 255], &mut keep);
     state.retry_pending_ops();
-    assert_eq!(state.pending_op_count(), 0);
+    assert_eq!(state.surfaces.pending_op_count(), 0);
     let frozen = state
         .layer_surface(&shot)
         .expect("the screen froze after the merge ran");

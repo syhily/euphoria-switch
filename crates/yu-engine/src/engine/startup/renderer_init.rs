@@ -40,7 +40,7 @@ pub(crate) fn init_renderer_and_fonts(
     } = params;
     let renderer_started = Instant::now();
     let mut store = TextureStore::new_with_tuning(Box::new(mount), probe_order, opts.tuning);
-    store.set_resident_assets(state.borrow().resident_assets());
+    store.set_resident_assets(state.borrow().assets.resident_assets());
     let mut renderer: Box<dyn FrameRenderer> = if let Some(make) = custom {
         make(store)
     } else {
@@ -89,7 +89,7 @@ pub(crate) fn init_renderer_and_fonts(
         let default_name = renderer.host_default_cp932().or_else(|| families.first().cloned());
         let mut state = state.borrow_mut();
         state.set_font_families(families.clone());
-        state.set_font_selection_meta(default_name, Vec::new());
+        state.text.set_font_selection_meta(default_name, Vec::new());
         log::info!(
             target : "yu-font",
             "[font] host font list for FONTINFO: {} entries ({})",

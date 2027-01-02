@@ -141,7 +141,7 @@ fn empty_canvas_composites_opaque_like_job_0x65() {
         )),
     );
     gfx.on_event(&VmEvent::FrameEnd { frame: 1 });
-    let layer = gfx.layer(&yu_gfx::LayerId::new(b":/W0/L")).expect("L layer");
+    let layer = gfx.tree.layer(&yu_gfx::LayerId::new(b":/W0/L")).expect("L layer");
     assert!(!layer.alpha_aware, "FILE='' keeps the transparency flag clear");
     assert!(
         matches!(layer.texture, yu_gfx::TextureRef::Snapshot(_)),
@@ -167,7 +167,10 @@ fn empty_canvas_composites_opaque_like_job_0x65() {
         )),
     );
     gfx.on_event(&VmEvent::FrameEnd { frame: 2 });
-    assert_eq!(gfx.layer(&yu_gfx::LayerId::new(b":/W0/L")).expect("L layer").alpha, 256);
+    assert_eq!(
+        gfx.tree.layer(&yu_gfx::LayerId::new(b":/W0/L")).expect("L layer").alpha,
+        256
+    );
     let out = soft.render_frame(&gfx.frame());
     let px = |i: usize| -> [u8; 4] { out.surface.rgba[i * 4..i * 4 + 4].try_into().expect("pixel") };
     assert_eq!(&px(0)[..3], &[128, 128, 128], "A=256: job 0x65 copies the pixel");

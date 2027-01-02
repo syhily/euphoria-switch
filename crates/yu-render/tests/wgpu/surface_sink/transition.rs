@@ -52,10 +52,10 @@ fn gpu_sink_transitions_match_the_cpu_kernel() {
             "t2={t2} set={set} set2={set2} xy={xy:?} matches the cpu kernel"
         );
         assert_eq!(
-            gpu_state.borrow().layer(&out).map(|l| l.alpha_aware),
-            cpu_state.borrow().layer(&out).map(|l| l.alpha_aware)
+            gpu_state.borrow().tree.layer(&out).map(|l| l.alpha_aware),
+            cpu_state.borrow().tree.layer(&out).map(|l| l.alpha_aware)
         );
-        let stats = gpu_state.borrow().surface_stats();
+        let stats = gpu_state.borrow().surfaces.surface_stats();
         let transition = yu_gfx::SurfaceCommandKind::Transition.index();
         assert_eq!(
             stats.kind_gpu[transition], 1,
@@ -125,11 +125,12 @@ fn frozen_screen_matches_the_presented_frame_with_fractional_scaled_and_nested_l
     assert!(
         cpu_state
             .borrow()
+            .diag
             .diagnostics()
             .iter()
             .any(|diag| diag.detail.contains("was not frozen: child_not_executable")),
         "without a sink the cpu composite still refuses fractional positions: {:?}",
-        cpu_state.borrow().diagnostics()
+        cpu_state.borrow().diag.diagnostics()
     );
 
     assert!(yu_render::driver::FrameRenderer::install_surface_sink(
@@ -140,9 +141,9 @@ fn frozen_screen_matches_the_presented_frame_with_fractional_scaled_and_nested_l
     copy_screen(&gpu_state);
     let after = renderer.surface_sink_stats().expect("sink stats");
     assert!(
-        gpu_state.borrow().diagnostics().is_empty(),
+        gpu_state.borrow().diag.diagnostics().is_empty(),
         "the frame path froze the same screen: {:?}",
-        gpu_state.borrow().diagnostics()
+        gpu_state.borrow().diag.diagnostics()
     );
     assert_eq!(after.composites.saturating_sub(before.composites), 1);
     assert_eq!(after.readbacks.saturating_sub(before.readbacks), 0);

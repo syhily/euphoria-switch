@@ -131,7 +131,7 @@ impl Scene {
         let table = table();
         let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(8, 8)));
         let assets = ResidentAssets::default();
-        state.set_resident_assets(assets.clone());
+        state.assets.set_resident_assets(assets.clone());
         Self {
             state,
             assets,
@@ -250,6 +250,7 @@ impl Scene {
 
     fn version_pixels(&self, name: &str) -> Option<Vec<u8>> {
         self.state
+            .surfaces
             .surface_version(&layer_id(name))
             .map(|version| version.pixels().rgba.clone())
     }
@@ -260,6 +261,7 @@ impl Scene {
 
     fn ops(&self) -> Vec<(String, SurfaceOp)> {
         self.state
+            .surfaces
             .surface_commands()
             .into_iter()
             .map(|c| (String::from_utf8_lossy(c.target.layer.as_bytes()).into_owned(), c.op))
@@ -268,6 +270,7 @@ impl Scene {
 
     fn commands(&self) -> Vec<(SurfaceCommandKind, String, Option<SurfaceSource>)> {
         self.state
+            .surfaces
             .surface_commands()
             .into_iter()
             .map(|c| {
@@ -315,17 +318,24 @@ impl SurfaceSink for Recorder {
 fn legacy_layer_materializes_once_and_reads_hit_the_version() {
     let mut scene = Scene::new();
     scene.merged_scene();
-    assert_eq!(scene.state.surface_authority(&layer_id("B")), SurfaceAuthority::Legacy);
+    assert_eq!(
+        scene.state.surfaces.surface_authority(&layer_id("B")),
+        SurfaceAuthority::Legacy
+    );
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
-    let stats = scene.state.surface_stats();
+    let stats = scene.state.surfaces.surface_stats();
     assert_eq!(stats.versions_created, 1);
     assert_eq!(stats.resident_layers, 1);
     assert_eq!(stats.pinned_bytes, 4);
     assert_eq!(
-        scene.state.surface_authority(&layer_id("B")),
+        scene.state.surfaces.surface_authority(&layer_id("B")),
         SurfaceAuthority::Resident
     );
-    let version = scene.state.surface_version(&layer_id("B")).expect("installed version");
+    let version = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("B"))
+        .expect("installed version");
     assert_eq!(
         version.kind,
         SurfaceCommandKind::Merge,
@@ -335,11 +345,11 @@ fn legacy_layer_materializes_once_and_reads_hit_the_version() {
     assert_eq!(version.pixels().rgba, MERGED);
     assert!(version.snapshot.is_some(), "the merged version backs the layer texture");
 
-    let before = scene.state.catch_up_stats();
+    let before = scene.state.catch_up.catch_up_stats();
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
-    let after = scene.state.catch_up_stats();
+    let after = scene.state.catch_up.catch_up_stats();
     assert_eq!(after.image_cache_hits, before.image_cache_hits + 1);
-    assert_eq!(scene.state.surface_stats().versions_created, 1);
+    assert_eq!(scene.state.surfaces.surface_stats().versions_created, 1);
 }
 
 #[test]
@@ -347,7 +357,11 @@ fn resident_write_publishes_a_new_version_and_retires_the_replay_log() {
     let mut scene = Scene::new();
     scene.merged_scene();
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
-    let installed = scene.state.surface_version(&layer_id("B")).expect("installed version");
+    let installed = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("B"))
+        .expect("installed version");
 
     scene.paint("B", PAINT_SET);
     assert_eq!(scene.version_pixels("B").as_deref(), Some(PAINT_RGBA.as_slice()));
@@ -360,7 +374,11 @@ fn resident_write_publishes_a_new_version_and_retires_the_replay_log() {
             .map(|surface: FrozenSurface| surface.to_texture().rgba),
         Some(PAINT_RGBA.to_vec())
     );
-    let painted = scene.state.surface_version(&layer_id("B")).expect("published version");
+    let painted = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("B"))
+        .expect("published version");
     assert_eq!(painted.kind, SurfaceCommandKind::Paint);
     assert_ne!(painted.id, installed.id);
     assert!(painted.seq >= installed.seq);
@@ -375,7 +393,7 @@ fn resident_write_publishes_a_new_version_and_retires_the_replay_log() {
         "the published version is bound to the layer texture"
     );
 
-    let stats = scene.state.surface_stats();
+    let stats = scene.state.surfaces.surface_stats();
     assert_eq!(stats.versions_created, 2);
     assert_eq!(stats.resident_layers, 1);
     assert_eq!(stats.installed_bytes, 0, "the publish replaced the installed version");
@@ -386,10 +404,18 @@ fn copy_freezes_the_source_version_and_later_writes_leave_it_alone() {
     let mut scene = Scene::new();
     scene.merged_scene();
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
-    let installed = scene.state.surface_version(&layer_id("B")).expect("installed version");
+    let installed = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("B"))
+        .expect("installed version");
 
     scene.copy2("B", "C");
-    let copied = scene.state.surface_version(&layer_id("C")).expect("copy version");
+    let copied = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("C"))
+        .expect("copy version");
     assert_eq!(copied.kind, SurfaceCommandKind::Copy);
     assert_eq!(copied.sources, sources(SurfaceSource::Version(installed.id)));
     assert_eq!(copied.pixels().rgba, MERGED);
@@ -398,7 +424,7 @@ fn copy_freezes_the_source_version_and_later_writes_leave_it_alone() {
     assert_eq!(scene.version_pixels("B").as_deref(), Some(PAINT_RGBA.as_slice()));
     assert_eq!(copied.pixels().rgba, MERGED, "the copy is an independent version");
     assert_eq!(scene.version_pixels("C").as_deref(), Some(MERGED.as_slice()));
-    let stats = scene.state.surface_stats();
+    let stats = scene.state.surfaces.surface_stats();
     assert_eq!(stats.pinned_bytes, 4, "the copy pins the merged pixels for the layer");
     assert_eq!(stats.installed_bytes, 0);
 }
@@ -419,17 +445,25 @@ fn file_reset_and_load_bump_the_epoch() {
     let mut scene = Scene::new();
     scene.merged_scene();
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
-    let installed = scene.state.surface_version(&layer_id("B")).expect("installed version");
+    let installed = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("B"))
+        .expect("installed version");
     assert_eq!(installed.key.epoch, 0);
 
     scene.publish(b"c.png", &[0, 255, 0, 255]);
     scene.cg("B", "c.png", 20);
-    assert_eq!(scene.state.surface_version(&layer_id("B")), None);
-    assert_eq!(scene.state.surface_authority(&layer_id("B")), SurfaceAuthority::Legacy);
+    assert_eq!(scene.state.surfaces.surface_version(&layer_id("B")), None);
+    assert_eq!(
+        scene.state.surfaces.surface_authority(&layer_id("B")),
+        SurfaceAuthority::Legacy
+    );
 
     scene.merge("A", "B");
     let republished = scene
         .state
+        .surfaces
         .surface_version(&layer_id("B"))
         .expect("republished version");
     assert_eq!(republished.key.epoch, 1);
@@ -445,8 +479,11 @@ fn file_reset_and_load_bump_the_epoch() {
             .state
             .set_layer_asset(&layer_id("B"), b"d.png".to_vec(), SizeU32 { width: 1, height: 1 })
     );
-    assert_eq!(scene.state.surface_version(&layer_id("B")), None);
-    assert_eq!(scene.state.surface_authority(&layer_id("B")), SurfaceAuthority::Legacy);
+    assert_eq!(scene.state.surfaces.surface_version(&layer_id("B")), None);
+    assert_eq!(
+        scene.state.surfaces.surface_authority(&layer_id("B")),
+        SurfaceAuthority::Legacy
+    );
 }
 
 #[test]
@@ -454,12 +491,12 @@ fn swap_moves_the_slot_with_the_layer_identity() {
     let mut scene = Scene::new();
     scene.merged_scene();
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
-    assert_eq!(scene.state.surface_version(&layer_id("A")), None);
+    assert_eq!(scene.state.surfaces.surface_version(&layer_id("A")), None);
     scene.swap("A", "B");
     assert_eq!(scene.version_pixels("A").as_deref(), Some(MERGED.as_slice()));
-    assert_eq!(scene.state.surface_version(&layer_id("B")), None);
+    assert_eq!(scene.state.surfaces.surface_version(&layer_id("B")), None);
     assert_eq!(
-        scene.state.surface_authority(&layer_id("A")),
+        scene.state.surfaces.surface_authority(&layer_id("A")),
         SurfaceAuthority::Resident
     );
 }
@@ -475,30 +512,32 @@ fn swap_keeps_both_resident_versions_through_frame_end() {
     scene.paint("B", 0xff00_ff00);
     let painted_a = scene
         .state
+        .surfaces
         .surface_version(&layer_id("A"))
         .expect("A published a version");
     let painted_b = scene
         .state
+        .surfaces
         .surface_version(&layer_id("B"))
         .expect("B published a version");
     scene.swap("A", "B");
     scene.flush();
     assert_eq!(
-        scene.state.surface_version(&layer_id("A")).map(|v| v.id),
+        scene.state.surfaces.surface_version(&layer_id("A")).map(|v| v.id),
         Some(painted_b.id),
         "A keeps B's version through FrameEnd"
     );
     assert_eq!(
-        scene.state.surface_version(&layer_id("B")).map(|v| v.id),
+        scene.state.surfaces.surface_version(&layer_id("B")).map(|v| v.id),
         Some(painted_a.id),
         "B keeps A's version through FrameEnd"
     );
     assert_eq!(
-        scene.state.surface_authority(&layer_id("A")),
+        scene.state.surfaces.surface_authority(&layer_id("A")),
         SurfaceAuthority::Resident
     );
     assert_eq!(
-        scene.state.surface_authority(&layer_id("B")),
+        scene.state.surfaces.surface_authority(&layer_id("B")),
         SurfaceAuthority::Resident
     );
     assert_eq!(scene.version_pixels("A").as_deref(), Some([0, 255, 0, 255].as_slice()));
@@ -508,6 +547,7 @@ fn swap_keeps_both_resident_versions_through_frame_end() {
     scene.paint("A", 0xff00_ffff);
     let edited = scene
         .state
+        .surfaces
         .surface_version(&layer_id("A"))
         .expect("A publishes a new version");
     assert_eq!(
@@ -517,7 +557,7 @@ fn swap_keeps_both_resident_versions_through_frame_end() {
     );
     assert_eq!(scene.pixels("A").as_deref(), Some([0, 255, 255, 255].as_slice()));
     assert_eq!(
-        scene.state.surface_version(&layer_id("B")).map(|v| v.id),
+        scene.state.surfaces.surface_version(&layer_id("B")).map(|v| v.id),
         Some(painted_a.id),
         "B is untouched"
     );
@@ -529,7 +569,11 @@ fn frame_end_retires_versions_that_no_longer_back_the_layer() {
     scene.cg("A", "a.png", 10);
     scene.publish(b"a.png", &HALF_RED);
     scene.paint("A", PAINT_SET);
-    let painted = scene.state.surface_version(&layer_id("A")).expect("published version");
+    let painted = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("A"))
+        .expect("published version");
     assert!(painted.snapshot.is_some());
 
     scene.state.push_text_draw(
@@ -547,22 +591,23 @@ fn frame_end_retires_versions_that_no_longer_back_the_layer() {
     );
     scene.copy2(":/W0", "A");
     assert_eq!(
-        scene.state.surface_version(&layer_id("A")).map(|v| v.id),
+        scene.state.surfaces.surface_version(&layer_id("A")).map(|v| v.id),
         Some(painted.id),
         "a screen with a child whose text cannot be painted defers the copy"
     );
     assert!(
         scene
             .state
+            .diag
             .diagnostics()
             .iter()
             .any(|diag| diag.detail.contains("was not frozen: child_text_unpaintable")),
         "{:?}",
-        scene.state.diagnostics()
+        scene.state.diag.diagnostics()
     );
     scene.flush();
     assert_eq!(
-        scene.state.surface_version(&layer_id("A")).map(|v| v.id),
+        scene.state.surfaces.surface_version(&layer_id("A")).map(|v| v.id),
         Some(painted.id),
         "the painted version still backs the layer"
     );
@@ -574,10 +619,15 @@ fn sink_sees_command_order_and_ticks_flush() {
     let seen = Rc::new(RefCell::new(Vec::new()));
     scene
         .state
+        .surfaces
         .set_surface_sink(Box::new(Recorder { seen: Rc::clone(&seen) }));
     scene.merged_scene();
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
-    let installed = scene.state.surface_version(&layer_id("B")).expect("installed version");
+    let installed = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("B"))
+        .expect("installed version");
     scene.copy2("B", "C");
     scene.paint("B", PAINT_SET);
     let name = |name: &str| String::from_utf8_lossy(layer_id(name).as_bytes()).into_owned();
@@ -604,20 +654,27 @@ fn sink_sees_command_order_and_ticks_flush() {
     assert_eq!(seen.borrow().len(), 3, "the sink observed every command");
     assert_eq!(
         seen.borrow()[2].result,
-        scene.state.surface_version(&layer_id("B")).unwrap().id
+        scene.state.surfaces.surface_version(&layer_id("B")).unwrap().id
     );
-    assert_eq!(scene.state.surface_stats().flushes, 0);
+    assert_eq!(scene.state.surfaces.surface_stats().flushes, 0);
     scene.flush();
-    assert_eq!(scene.state.surface_stats().flushes, 1);
+    assert_eq!(scene.state.surfaces.surface_stats().flushes, 1);
     scene.state.on_event(&VmEvent::FrameStart { frame: 2 });
-    assert!(scene.state.surface_commands().is_empty(), "the journal is per tick");
-    assert_eq!(scene.state.surface_stats().commands, 3, "the counter is cumulative");
+    assert!(
+        scene.state.surfaces.surface_commands().is_empty(),
+        "the journal is per tick"
+    );
+    assert_eq!(
+        scene.state.surfaces.surface_stats().commands,
+        3,
+        "the counter is cumulative"
+    );
 }
 
 #[test]
 fn surface_stats_break_versions_down_by_kind_and_copy_source() {
     let mut scene = Scene::new();
-    scene.state.set_surface_sink(Box::new(FakeGpuSink {
+    scene.state.surfaces.set_surface_sink(Box::new(FakeGpuSink {
         readbacks: Rc::new(Cell::new(0)),
         failing: Rc::new(Cell::new(false)),
         executed: RefCell::new(Vec::new()),
@@ -631,7 +688,7 @@ fn surface_stats_break_versions_down_by_kind_and_copy_source() {
     scene.copy2(":/W0", "D");
     scene.copy2("absent", "G");
     scene.paint("B", PAINT_SET);
-    let stats = scene.state.surface_stats();
+    let stats = scene.state.surfaces.surface_stats();
     let index = |kind: SurfaceCommandKind| kind.index();
     assert_eq!(stats.kind_calls[index(SurfaceCommandKind::Merge)], 1);
     assert_eq!(
@@ -696,6 +753,7 @@ fn surface_stats_break_versions_down_by_kind_and_copy_source() {
     assert_eq!(stats.op_calls[SurfaceOpClass::Text.index()], 0);
     let scanned: usize = scene
         .state
+        .surfaces
         .surface_table()
         .into_iter()
         .filter_map(|entry| entry.version)
@@ -739,7 +797,7 @@ fn surface_stats_break_versions_down_by_kind_and_copy_source() {
         .transform
         .x = 0.5;
     scene.copy2(":/W0", "H");
-    let stats = scene.state.surface_stats();
+    let stats = scene.state.surfaces.surface_stats();
     assert_eq!(stats.freeze_refusals[FreezeRefusal::ChildNotExecutable.index()], 1);
     assert_eq!(
         stats.copy_sources[CopySource::Root.index()],
@@ -749,22 +807,27 @@ fn surface_stats_break_versions_down_by_kind_and_copy_source() {
     assert!(
         scene
             .state
+            .diag
             .diagnostics()
             .iter()
             .any(|diag| diag.detail.contains("was not frozen: child_not_executable")),
         "{:?}",
-        scene.state.diagnostics()
+        scene.state.diag.diagnostics()
     );
-    assert_eq!(scene.state.pending_op_count(), 1, "a moving condition keeps retrying");
+    assert_eq!(
+        scene.state.surfaces.pending_op_count(),
+        1,
+        "a moving condition keeps retrying"
+    );
     scene.state.retry_pending_ops();
-    assert_eq!(scene.state.pending_op_count(), 1, "and again after the retry");
+    assert_eq!(scene.state.surfaces.pending_op_count(), 1, "and again after the retry");
 
     Rc::make_mut(&mut scene.state.tree.nodes.get_mut(&layer_id("A")).expect("layer").layer)
         .transform
         .x = 0.0;
     scene.state.retry_pending_ops();
     assert_eq!(
-        scene.state.pending_op_count(),
+        scene.state.surfaces.pending_op_count(),
         0,
         "the copy ran once the child became executable"
     );
@@ -772,10 +835,14 @@ fn surface_stats_break_versions_down_by_kind_and_copy_source() {
     add(&mut scene.state, "PLAIN", 256, 5);
     add(&mut scene.state, "PLAIN/CHILD", 256, 6);
     scene.copy2(":/W0", "P");
-    let stats = scene.state.surface_stats();
+    let stats = scene.state.surfaces.surface_stats();
     assert_eq!(stats.freeze_refusals[FreezeRefusal::NestedNonGroup.index()], 1);
-    assert_eq!(scene.state.pending_op_count(), 0, "a structural refusal is not retried");
-    let diags = scene.state.diagnostics();
+    assert_eq!(
+        scene.state.surfaces.pending_op_count(),
+        0,
+        "a structural refusal is not retried"
+    );
+    let diags = scene.state.diag.diagnostics();
     let diag = diags
         .iter()
         .find(|diag| diag.detail.contains("cannot be frozen: nested_non_group"))
@@ -789,9 +856,9 @@ fn cow_bytes_count_shared_storage_replaced_by_a_publish() {
     scene.cg("A", "a.png", 10);
     scene.publish(b"a.png", &HALF_RED);
     scene.copy2("A", "C");
-    assert_eq!(scene.state.surface_stats().cow_bytes, 0);
+    assert_eq!(scene.state.surfaces.surface_stats().cow_bytes, 0);
     scene.paint("C", PAINT_SET);
-    assert_eq!(scene.state.surface_stats().cow_bytes, 4);
+    assert_eq!(scene.state.surfaces.surface_stats().cow_bytes, 4);
     assert_eq!(scene.version_pixels("C").as_deref(), Some(PAINT_RGBA.as_slice()));
     assert_eq!(
         scene

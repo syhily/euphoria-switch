@@ -50,7 +50,8 @@ fn decode_assets(gfx: &mut GfxState, store: &SharedStore) {
         .insert_rgba_with_alpha_channel(b"a", 1, 1, vec![255, 0, 0, 128]);
     store.borrow_mut().insert_rgba(b"b", 1, 1, vec![0, 0, 255, 255]);
     let loader = Rc::clone(store);
-    gfx.set_asset_loader(move |key| loader.borrow_mut().load_shared(key));
+    gfx.assets
+        .set_asset_loader(move |key| loader.borrow_mut().load_shared(key));
 }
 
 #[test]
@@ -60,7 +61,7 @@ fn save_of_a_merged_layer_reads_the_processed_pixels() {
     let mut capture = GfxCapture::with_store(Rc::clone(&store));
     let image = capture.capture(&mut gfx, b"B").unwrap().expect("layer B pixels");
     assert_eq!(image.rgba, [127, 0, 127, 255], "SAVE reads the merged pixels");
-    let stats = gfx.catch_up_stats();
+    let stats = gfx.catch_up.catch_up_stats();
     assert_eq!(stats.attempts, 1);
     assert_eq!(
         stats.image_cache_hits, 1,

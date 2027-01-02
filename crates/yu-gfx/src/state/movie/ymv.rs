@@ -102,7 +102,7 @@ impl GfxState {
     pub(crate) fn reset_movie_surface(&mut self, path: &LayerId) {
         self.surfaces.surfaces.borrow_mut().reset(path);
         self.clear_layer_texts(path);
-        self.invalidate_frame();
+        self.windows_state.invalidate_frame();
     }
 
     pub(crate) fn apply_ymv(&mut self, args: &[ArgValue]) {

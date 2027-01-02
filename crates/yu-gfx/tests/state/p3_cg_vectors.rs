@@ -35,7 +35,7 @@ fn cg(state: &mut GfxState, id: &[u8], params: &[(&str, EngineValue)]) {
 }
 
 fn has_diag(state: &GfxState, code: &str) -> bool {
-    state.diagnostics().iter().any(|d| d.code == code)
+    state.diag.diagnostics().iter().any(|d| d.code == code)
 }
 
 #[test]
@@ -103,14 +103,14 @@ fn p3_cg_vectors_match_0474_handler() {
         ],
     );
     let a = layer_path("A");
-    let layer = st.layer(&a).expect("FILE + Z creates the layer");
+    let layer = st.tree.layer(&a).expect("FILE + Z creates the layer");
     assert_eq!(layer.texture, TextureRef::Asset(std::sync::Arc::from(&b"img"[..])));
     assert_eq!(layer.z, 7);
     assert_eq!(layer.alpha, 256);
     assert!(layer.pending_visible && layer.pending_visible_dirty);
     assert_eq!(layer.pending_alpha, 128);
     assert!(layer.pending_alpha_dirty);
-    assert_eq!(st.asset_size(b"img"), Some(SizeU32 { width: 2, height: 2 }));
+    assert_eq!(st.assets.asset_size(b"img"), Some(SizeU32 { width: 2, height: 2 }));
 
     for extra in [
         vec![("A", EngineValue::Int(0))],
@@ -147,7 +147,7 @@ fn p3_cg_vectors_match_0474_handler() {
             ("E", EngineValue::Int(1)),
         ],
     );
-    let layer = st.layer(&layer_path("A")).expect("empty file layer");
+    let layer = st.tree.layer(&layer_path("A")).expect("empty file layer");
     assert_eq!(layer.fill, Some([128, 128, 128, 0]));
     assert_eq!(layer.image_size(), Some(SizeU32 { width: 1, height: 1 }));
 
@@ -166,9 +166,9 @@ fn p3_cg_vectors_match_0474_handler() {
         b"A",
         &[("E", EngineValue::Int(0)), ("A", EngineValue::Int(128))],
     );
-    let before = st.layer(&layer_path("A")).unwrap().clone();
+    let before = st.tree.layer(&layer_path("A")).unwrap().clone();
     cg(&mut st, b"A", &[("FILE", EngineValue::Str(b"other".to_vec()))]);
-    let after = st.layer(&layer_path("A")).unwrap();
+    let after = st.tree.layer(&layer_path("A")).unwrap();
     assert_eq!(after.texture, TextureRef::Asset(std::sync::Arc::from(&b"other"[..])));
     assert_eq!(after.pending_visible, before.pending_visible);
     assert_eq!(after.pending_visible_dirty, before.pending_visible_dirty);

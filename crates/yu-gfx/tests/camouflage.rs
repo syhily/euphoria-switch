@@ -42,6 +42,7 @@ fn script_camouflage_files_resolve_to_embedded_ascii_emergency_assets() {
             Some(87),
         );
         let layer = state
+            .tree
             .layer(&LayerId::new(b":/W0/CAMOUFLAGE"))
             .expect("camouflage layer created");
         assert_eq!(
@@ -67,7 +68,7 @@ fn unrelated_cg_files_keep_their_original_asset_keys() {
         None,
         None,
     );
-    let layer = state.layer(&LayerId::new(b":/W0/BG")).expect("bg layer created");
+    let layer = state.tree.layer(&LayerId::new(b":/W0/BG")).expect("bg layer created");
     assert_eq!(
         layer.texture,
         TextureRef::Asset(std::sync::Arc::from(&b"cgsys/dummy.png"[..]))

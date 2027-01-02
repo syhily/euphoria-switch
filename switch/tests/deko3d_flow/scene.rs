@@ -469,7 +469,7 @@ fn run_title_and_choice(desktop: bool) {
             }
         }
         if let Some(state) = engine.gfx_state() {
-            let stats = state.surface_stats();
+            let stats = state.surfaces.surface_stats();
             let mut cpu_kernels = 0u64;
             let mut total = 0u64;
             let mut lines = Vec::new();
@@ -527,7 +527,7 @@ fn run_title_and_choice(desktop: bool) {
         }
         tick(&mut engine, vec![]);
         let before = message_draws;
-        for command in engine.gfx_state().unwrap().surface_commands() {
+        for command in engine.gfx_state().unwrap().surfaces.surface_commands() {
             scaled |= command.op.kind() == yu_gfx::SurfaceCommandKind::Scale;
             if scaled
                 && matches!(command.op, SurfaceOp::Text(_) | SurfaceOp::Glyph)

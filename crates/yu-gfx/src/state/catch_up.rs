@@ -1,6 +1,5 @@
 mod budget;
 
-use std::collections::VecDeque;
 use std::rc::Rc;
 
 pub(crate) use budget::CatchUpCounters;
@@ -10,7 +9,6 @@ use rustc_hash::FxHashMap;
 use yu_diag::Diag;
 
 use crate::FrozenSurface;
-use crate::error;
 use crate::layer::LayerId;
 use crate::state::GfxState;
 use crate::state::TextPaintRequest;
@@ -21,8 +19,6 @@ use crate::text::TextDraw;
 const MAX_ENTRIES: usize = 16;
 
 const MAX_BYTES: usize = 32 * 1024 * 1024;
-
-const MAX_REPORTED: usize = 64;
 
 struct TextEntry {
     version: u64,
@@ -88,28 +84,14 @@ impl CatchUpCache {
     }
 }
 
-#[derive(Default)]
-pub(crate) struct CatchUpReported {
-    reasons: FxHashMap<LayerId, Vec<FallbackReason>>,
-    order: VecDeque<LayerId>,
-}
-
 impl GfxState {
-    pub fn catch_up_stats(&self) -> CatchUpStats {
-        self.catch_up.catch_up_counters.snapshot()
-    }
-
-    pub fn reset_catch_up_stats(&self) {
-        self.catch_up.catch_up_counters.reset();
-    }
-
     pub fn layer_needs_catch_up(&self, id: &LayerId) -> bool {
         self.surface_has_pending_draws(id)
     }
 
     pub fn processed_layer_pixels(&mut self, id: &LayerId) -> Option<Rc<Texture>> {
         self.retry_deferred_ops();
-        if !self.layer_needs_catch_up(id) && self.resident_version(id).is_none() {
+        if !self.layer_needs_catch_up(id) && self.surfaces.resident_version(id).is_none() {
             return None;
         }
         self.catch_up.catch_up_counters.bump_attempt();
@@ -118,7 +100,7 @@ impl GfxState {
         match pixels {
             Ok(texture) => Some(texture),
             Err(reason) => {
-                self.note_catch_up_fallback(id, reason);
+                self.catch_up.note_catch_up_fallback(id, reason);
                 None
             }
         }
@@ -135,10 +117,10 @@ impl GfxState {
     }
 
     fn catch_up_pixels(&self, id: &LayerId) -> Result<Rc<Texture>, FallbackReason> {
-        if self.layer(id).is_none() {
+        if self.tree.layer(id).is_none() {
             return Err(FallbackReason::MissingField);
         }
-        let version = match self.resident_version(id) {
+        let version = match self.surfaces.resident_version(id) {
             Some(hit) => {
                 self.catch_up.catch_up_counters.bump_image_hit();
                 self.surfaces.surfaces.borrow_mut().touch(id);
@@ -200,7 +182,7 @@ impl GfxState {
         Ok(surface)
     }
 
-    fn paint_draw(
+    pub(crate) fn paint_draw(
         rasterize: &mut TextRasterizer,
         surface: FrozenSurface,
         draw: &TextDraw,
@@ -209,25 +191,6 @@ impl GfxState {
             return Err(FallbackReason::TextUnavailable);
         };
         Ok(surface.edit_pixels(|texture| paint(&mut texture.rgba, texture.width, texture.height)))
-    }
-
-    pub(crate) fn paint_frozen_texts(
-        &self,
-        surface: FrozenSurface,
-        texts: &[TextDraw],
-    ) -> Result<FrozenSurface, FallbackReason> {
-        if texts.is_empty() {
-            return Ok(surface);
-        }
-        let mut rasterizer = self.text.text_rasterizer.borrow_mut();
-        let Some(rasterize) = rasterizer.as_mut() else {
-            return Err(FallbackReason::TextUnavailable);
-        };
-        let mut painted = surface;
-        for draw in texts {
-            painted = Self::paint_draw(rasterize, painted, draw)?;
-        }
-        Ok(painted)
     }
 
     pub(crate) fn forget_pixels(&mut self, id: &LayerId) {
@@ -241,41 +204,6 @@ impl GfxState {
         if reported.reasons.remove(id).is_some() {
             reported.order.retain(|other| other != id);
         }
-    }
-
-    fn note_catch_up_fallback(&self, id: &LayerId, reason: FallbackReason) {
-        self.catch_up.catch_up_counters.bump_fallback(reason);
-        {
-            let mut reported = self.catch_up.catch_up_reported.borrow_mut();
-            if reported
-                .reasons
-                .get(id)
-                .is_some_and(|reasons| reasons.contains(&reason))
-            {
-                return;
-            }
-            if !reported.reasons.contains_key(id) {
-                while reported.reasons.len() >= MAX_REPORTED {
-                    let Some(oldest) = reported.order.pop_front() else {
-                        break;
-                    };
-                    reported.reasons.remove(&oldest);
-                }
-                reported.order.push_back(id.clone());
-            }
-            reported.reasons.entry(id.clone()).or_default().push(reason);
-        }
-        self.catch_up.catch_up_diags.borrow_mut().push_back(
-            error::recoverable(
-                error::code::CATCH_UP_FALLBACK,
-                format!(
-                    "command-time pixels of `{}` fall back to the unprocessed texture: {}",
-                    id.display(),
-                    reason.name()
-                ),
-            )
-            .at_data(id.as_bytes().to_vec(), 0),
-        );
     }
 
     pub(crate) fn flush_catch_up_diags(&mut self) {

@@ -61,9 +61,9 @@ impl GfxState {
             && set2.is_none()
             && set_str.is_none()
             && !self.text.glyph_chains.contains_key(source)
-            && self.layer(source).is_some_and(|layer| match &layer.texture {
+            && self.tree.layer(source).is_some_and(|layer| match &layer.texture {
                 TextureRef::Asset(_) => true,
-                TextureRef::Snapshot(id) => self.frozen_surface(*id).is_some_and(|surface| match surface {
+                TextureRef::Snapshot(id) => self.surfaces.frozen_surface(*id).is_some_and(|surface| match surface {
                     crate::FrozenSurface::Fill(_) => true,
                     crate::FrozenSurface::Asset(_) => surface.source_file().is_some(),
                 }),
@@ -72,7 +72,7 @@ impl GfxState {
             && let Some(gain) = set.as_ref().and_then(EngineValue::as_int)
             && self.update_surface(source, None, SurfaceEdit::Meido(gain))
         {
-            self.next_texture_seq();
+            self.tree.next_texture_seq();
             return None;
         }
         if self.lower_glyph_chain(
@@ -109,7 +109,7 @@ impl GfxState {
                 if let Some(node) = self.tree.nodes.get_mut(target_key) {
                     Rc::make_mut(&mut node.layer).alpha_aware = degrees % 180 != 0;
                 }
-                self.next_texture_seq();
+                self.tree.next_texture_seq();
                 return None;
             }
         }

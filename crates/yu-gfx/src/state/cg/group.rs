@@ -57,9 +57,9 @@ impl GfxState {
             let diags = apply_layer_params(Rc::make_mut(&mut node.layer), params, compound, true, None);
             (diags, prev.1, node.layer.z, (node.layer.alpha > 0) != prev.0)
         };
-        let z_reordered = has_z && self.reinsert_z_tail(path, prev_z, new_z);
+        let z_reordered = has_z && self.tree.reinsert_z_tail(path, prev_z, new_z);
         if alpha_changed || z_reordered || new_z != prev_z {
-            self.invalidate_order(path);
+            self.tree.invalidate_order(path);
         }
         for d in diags {
             self.push_diag("CG", d);

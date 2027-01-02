@@ -59,7 +59,7 @@ fn zz_probe_es53back_z() {
             pc: Some(90),
         }),
     );
-    let before = state.layer(&LayerId::new(b":/W0/ES.53BACK")).unwrap().z;
+    let before = state.tree.layer(&LayerId::new(b":/W0/ES.53BACK")).unwrap().z;
     eprintln!("ZZ before={before}");
     let args = vec![
         ArgValue::new(0, Value::Str(b"ES.53BACK".to_vec())),
@@ -80,7 +80,7 @@ fn zz_probe_es53back_z() {
             pc: Some(100),
         }),
     );
-    let layer = state.layer(&LayerId::new(b":/W0/ES.53BACK")).expect("layer");
+    let layer = state.tree.layer(&LayerId::new(b":/W0/ES.53BACK")).expect("layer");
     eprintln!(
         "ZZ z={} x={} y={} w={:?} alpha_aware={}",
         layer.z,
@@ -123,7 +123,7 @@ fn z_change_reorders_cached_children() {
     );
 
     Rc::make_mut(&mut state.tree.nodes.get_mut(&b).expect("layer").layer).z = 10;
-    state.invalidate_order(&b);
+    state.tree.invalidate_order(&b);
     assert_eq!(
         screen_layer_ids(&state.frame()),
         vec![a.display(), c.display(), b.display()],

@@ -36,7 +36,7 @@ pub(super) fn frozen_image_glyph(
         source.connect_glyph_loader(&mut gfx);
         Some(source)
     };
-    gfx.set_resident_assets(store.resident_assets());
+    gfx.assets.set_resident_assets(store.resident_assets());
     let create = |id: &[u8], file: &[u8]| {
         call(
             1,
@@ -197,7 +197,10 @@ pub(super) fn frozen_image_glyph(
         gfx.on_event(&ev);
     }
     assert_eq!(capture.capture(&mut gfx, b"saved").unwrap().unwrap().rgba, expected);
-    let saved = gfx.layer(&yu_gfx::path::normalize(b"saved", None, false).path).unwrap();
+    let saved = gfx
+        .tree
+        .layer(&yu_gfx::path::normalize(b"saved", None, false).path)
+        .unwrap();
     let TextureRef::Snapshot(copy_id) = saved.texture else {
         panic!("expected glyph snapshot")
     };

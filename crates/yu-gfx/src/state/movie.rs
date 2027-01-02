@@ -20,7 +20,7 @@ use crate::state::GfxState;
 
 impl GfxState {
     pub fn set_movie_meta(&mut self, key: &[u8], info: MovieInfo) {
-        self.invalidate_frame();
+        self.windows_state.invalidate_frame();
         self.assets.movie_metas.insert(key.to_vec(), info);
     }
 
@@ -30,7 +30,7 @@ impl GfxState {
         }
 
         self.assets.movie_overlay = overlay;
-        self.invalidate_frame();
+        self.windows_state.invalidate_frame();
     }
 
     pub fn set_subtitle_overlay(&mut self, overlay: Option<SubtitleOverlay>) {
@@ -38,7 +38,7 @@ impl GfxState {
             return;
         }
         self.assets.subtitle_overlay = overlay;
-        self.invalidate_frame();
+        self.windows_state.invalidate_frame();
     }
 
     pub(crate) fn subtitle_layer_arc(overlay: &SubtitleOverlay) -> Rc<Layer> {

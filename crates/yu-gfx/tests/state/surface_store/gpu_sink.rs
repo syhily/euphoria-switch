@@ -97,9 +97,13 @@ fn gpu_sink_takes_over_a_paint_without_running_the_cpu_kernel() {
     let mut scene = Scene::new();
     scene.merged_scene();
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
-    let installed = scene.state.surface_version(&layer_id("B")).expect("installed version");
+    let installed = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("B"))
+        .expect("installed version");
     let readbacks = Rc::new(Cell::new(0));
-    scene.state.set_surface_sink(Box::new(FakeGpuSink {
+    scene.state.surfaces.set_surface_sink(Box::new(FakeGpuSink {
         readbacks: Rc::clone(&readbacks),
         failing: Rc::new(Cell::new(false)),
         executed: RefCell::new(Vec::new()),
@@ -108,7 +112,11 @@ fn gpu_sink_takes_over_a_paint_without_running_the_cpu_kernel() {
     }));
 
     scene.paint("B", PAINT_SET);
-    let version = scene.state.surface_version(&layer_id("B")).expect("gpu version");
+    let version = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("B"))
+        .expect("gpu version");
     assert_eq!(version.kind, SurfaceCommandKind::Paint);
     assert_eq!(version.canvas(), SizeU32 { width: 1, height: 1 });
     assert_eq!(
@@ -122,7 +130,11 @@ fn gpu_sink_takes_over_a_paint_without_running_the_cpu_kernel() {
         "the gpu paint reads the installed version"
     );
     assert_eq!(
-        scene.state.surface_version(&layer_id("B")).map(|v| v.sources.clone()),
+        scene
+            .state
+            .surfaces
+            .surface_version(&layer_id("B"))
+            .map(|v| v.sources.clone()),
         Some(sources(SurfaceSource::Version(installed.id)))
     );
 
@@ -145,7 +157,7 @@ fn gpu_versions_feed_later_cpu_edits_queries_and_replay() {
     scene.merged_scene();
     assert_eq!(scene.pixels("B").as_deref(), Some(MERGED.as_slice()));
     let readbacks = Rc::new(Cell::new(0));
-    scene.state.set_surface_sink(Box::new(FakeGpuSink {
+    scene.state.surfaces.set_surface_sink(Box::new(FakeGpuSink {
         readbacks: Rc::clone(&readbacks),
         failing: Rc::new(Cell::new(false)),
         executed: RefCell::new(Vec::new()),
@@ -154,7 +166,7 @@ fn gpu_versions_feed_later_cpu_edits_queries_and_replay() {
     }));
     scene.paint("B", PAINT_SET);
 
-    scene.state.set_pointer(0, 0);
+    scene.state.pointer_state.set_pointer(0, 0);
     let onmouse = scene
         .state
         .query_info_with(
@@ -174,7 +186,11 @@ fn gpu_versions_feed_later_cpu_edits_queries_and_replay() {
     assert_eq!(readbacks.get(), 1, "the query reads the gpu version back once");
 
     scene.merge("A", "B");
-    let merged = scene.state.surface_version(&layer_id("B")).expect("merged version");
+    let merged = scene
+        .state
+        .surfaces
+        .surface_version(&layer_id("B"))
+        .expect("merged version");
     assert_eq!(
         merged.kind,
         SurfaceCommandKind::Merge,

@@ -87,7 +87,7 @@ pub(crate) fn setup_dispatch_state() -> (GfxState, LayerId, LayerId) {
     let surface = yu_gfx::FrozenSurface::Asset(
         yu_gfx::FrozenAsset::from_pixels(key, std::rc::Rc::clone(&pixels)).expect("gradient asset"),
     );
-    let initial = CopyId(st.next_copy());
+    let initial = CopyId(st.surfaces.next_copy());
     st.surfaces.frozen_pixels.insert(
         initial,
         FrozenVersion {

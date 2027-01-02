@@ -173,7 +173,7 @@ impl GfxState {
         fill: &'a mut Option<crate::FrozenSurface>,
     ) -> Option<&'a crate::FrozenSurface> {
         match texture {
-            TextureRef::Snapshot(id) => self.frozen_surface(*id),
+            TextureRef::Snapshot(id) => self.surfaces.frozen_surface(*id),
             TextureRef::Asset(key) => {
                 *fill = self
                     .assets

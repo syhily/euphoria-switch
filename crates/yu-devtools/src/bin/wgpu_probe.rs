@@ -137,7 +137,7 @@ fn main() {
         );
     }
     if let Some(state) = engine.gfx_state() {
-        let table = state.surface_table();
+        let table = state.surfaces.surface_table();
         println!("surface table: {} slots", table.len());
         for entry in &table {
             match entry.version.as_ref() {
@@ -165,7 +165,7 @@ fn main() {
                 ),
             }
         }
-        let stats = state.surface_stats();
+        let stats = state.surfaces.surface_stats();
         println!(
             "surface totals: commands={} versions={} resident_layers={} installed_bytes={} pinned_bytes={}",
             stats.commands, stats.versions_created, stats.resident_layers, stats.installed_bytes, stats.pinned_bytes

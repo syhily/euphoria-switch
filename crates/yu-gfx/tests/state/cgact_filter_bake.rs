@@ -151,7 +151,7 @@ fn publish_layer(
     assets.publish(key.clone(), &tex_rc);
     ASSET_KEEPALIVE.with(|k| k.borrow_mut().push(tex_rc));
     assets.set_alpha_channel(key.clone(), false);
-    state.set_resident_assets(assets.clone());
+    state.assets.set_resident_assets(assets.clone());
     state.create_image(
         &id,
         TextureRef::Asset(std::sync::Arc::from(&key[..])),
@@ -247,7 +247,7 @@ fn survey_params(kw: &str) -> (u8, Option<i64>) {
 
 fn layer_tex(state: &GfxState, id: &LayerId) -> Texture {
     match &state.tree.nodes[id].layer.texture {
-        TextureRef::Snapshot(cid) => state.frozen_surface(*cid).unwrap().to_texture(),
+        TextureRef::Snapshot(cid) => state.surfaces.frozen_surface(*cid).unwrap().to_texture(),
         TextureRef::Asset(_) => {
             if id.display().ends_with("/B") {
                 let bgra = vec![[9u8, 19, 29, 39]; 16];
@@ -329,9 +329,9 @@ fn cgact_survey_gfx_state_bake_matches_engine_pixels_and_flags() {
 
         let (state, a_id, b_id) = run_case(kw_id, set, region, id2, false, false);
         assert!(
-            state.diagnostics().is_empty(),
+            state.diag.diagnostics().is_empty(),
             "{key}: unexpected diagnostics {:?}",
-            state.diagnostics()
+            state.diag.diagnostics()
         );
 
         let a_tex = layer_tex(&state, &a_id);
@@ -406,7 +406,7 @@ fn cgact_survey_gfx_state_bake_matches_engine_pixels_and_flags() {
         let (kw_id, set) = survey_params(kw);
         let (state, a_id, b_id) = run_case(kw_id, set, region, id2, false, false);
         assert!(
-            !state.diagnostics().is_empty(),
+            !state.diag.diagnostics().is_empty(),
             "{key}: rejected op must emit a diagnostic"
         );
         let a_tex = layer_tex(&state, &a_id);
@@ -453,7 +453,7 @@ fn cgact_frontend_set_ranges_and_flags_match_recorded_probes() {
     ] {
         for bad in [-1, 257] {
             let (state, a_id, _) = run_case(kw_id, Some(bad), None, false, false, false);
-            assert!(!state.diagnostics().is_empty(), "{kw} SET={bad} must be rejected");
+            assert!(!state.diag.diagnostics().is_empty(), "{kw} SET={bad} must be rejected");
             let t = layer_tex(&state, &a_id);
             for (i, p) in src_bgra.iter().enumerate() {
                 assert_eq!(
@@ -466,9 +466,9 @@ fn cgact_frontend_set_ranges_and_flags_match_recorded_probes() {
         for good in [0, 256] {
             let (state, _, _) = run_case(kw_id, Some(good), None, false, false, false);
             assert!(
-                state.diagnostics().is_empty(),
+                state.diag.diagnostics().is_empty(),
                 "{kw} SET={good} must be accepted: {:?}",
-                state.diagnostics()
+                state.diag.diagnostics()
             );
         }
     }
@@ -480,19 +480,19 @@ fn cgact_frontend_set_ranges_and_flags_match_recorded_probes() {
     ] {
         for bad in [-1, hi + 1] {
             let (state, _, _) = run_case(kw_id, Some(bad), None, false, false, false);
-            assert!(!state.diagnostics().is_empty(), "{kw} SET={bad} rejected");
+            assert!(!state.diag.diagnostics().is_empty(), "{kw} SET={bad} rejected");
         }
         for good in [lo, hi] {
             let (state, _, _) = run_case(kw_id, Some(good), None, false, false, false);
-            assert!(state.diagnostics().is_empty(), "{kw} SET={good} accepted");
+            assert!(state.diag.diagnostics().is_empty(), "{kw} SET={good} accepted");
         }
     }
     for sv in [-1i64, 0, 0x1000000] {
         let (state, _, _) = run_case(28, Some(sv), None, false, false, false);
         if !(0..=0xffffff).contains(&sv) {
-            assert!(!state.diagnostics().is_empty(), "MEIDO SET={sv} rejected");
+            assert!(!state.diag.diagnostics().is_empty(), "MEIDO SET={sv} rejected");
         } else {
-            assert!(state.diagnostics().is_empty(), "MEIDO SET={sv} accepted");
+            assert!(state.diag.diagnostics().is_empty(), "MEIDO SET={sv} accepted");
         }
     }
 

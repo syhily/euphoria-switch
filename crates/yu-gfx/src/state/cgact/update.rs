@@ -27,11 +27,12 @@ type AppliedEdit = (crate::FrozenSurface, Option<SizeU32>, Option<bool>);
 
 impl GfxState {
     pub(crate) fn update_surface(&mut self, target: &LayerId, flag: Option<bool>, edit: SurfaceEdit<'_>) -> bool {
-        let baked_texts = !self.text_pending(target);
-        let Some(layer) = self.layer(target) else {
+        let baked_texts = !self.text.text_pending(target);
+        let Some(layer) = self.tree.layer(target) else {
             return false;
         };
-        if matches!(&edit, SurfaceEdit::Filter(_, _, CgactFilterOp::Trim(_))) && self.resident_version(target).is_none()
+        if matches!(&edit, SurfaceEdit::Filter(_, _, CgactFilterOp::Trim(_)))
+            && self.surfaces.resident_version(target).is_none()
         {
             let Some(leaf) = self.layer_surface(target) else {
                 return false;
@@ -45,7 +46,7 @@ impl GfxState {
         let layer_texture = layer.texture.clone();
         let solid = matches!(layer_texture, TextureRef::SolidBlack1x1);
         let previous = match layer_texture {
-            TextureRef::Snapshot(id) if self.frozen_surface(id).is_some() => Some(id),
+            TextureRef::Snapshot(id) if self.surfaces.frozen_surface(id).is_some() => Some(id),
             TextureRef::Snapshot(_) | TextureRef::Offscreen(_) => {
                 return false;
             }
@@ -71,7 +72,9 @@ impl GfxState {
             SurfaceEdit::Scale(input, ..) | SurfaceEdit::ScaleHundredths(input, ..) if input != target => {
                 Some(match &layer_texture {
                     TextureRef::Asset(key) => Some(std::rc::Rc::<[u8]>::from(&key[..])),
-                    TextureRef::Snapshot(id) => self.frozen_surface(*id).and_then(|s| s.source_file().cloned()),
+                    TextureRef::Snapshot(id) => {
+                        self.surfaces.frozen_surface(*id).and_then(|s| s.source_file().cloned())
+                    }
                     _ => None,
                 })
             }
@@ -137,7 +140,7 @@ impl GfxState {
             }
             _ => {}
         }
-        let (next, filter_new_size, filter_flag) = match self.execute_surface(&command, &inputs) {
+        let (next, filter_new_size, filter_flag) = match self.surfaces.execute_surface(&command, &inputs) {
             SurfaceOutcome::Gpu(gpu) => {
                 let new_size = matches!(edit, SurfaceEdit::Filter(..)).then_some(gpu.surface.canvas());
                 ((*gpu.surface).clone(), new_size, gpu.alpha_aware)
@@ -145,7 +148,7 @@ impl GfxState {
             SurfaceOutcome::Cpu => {
                 let started = std::time::Instant::now();
                 let parts = self.apply_surface_edit(target, surface, &edit, shared, cross_file, rotation_source);
-                self.note_kernel(command.op.kind(), started);
+                self.surfaces.note_kernel(command.op.kind(), started);
                 if self.drain_readback_failure("CGACT") {
                     return false;
                 }
@@ -156,7 +159,7 @@ impl GfxState {
             }
         };
         if let Some(new_size) = filter_new_size {
-            self.set_scaled_size(target, new_size);
+            self.tree.set_scaled_size(target, new_size);
         }
         let flag = filter_flag.or(flag);
         if solid
@@ -174,7 +177,7 @@ impl GfxState {
             }
             return true;
         }
-        let id = CopyId(self.next_copy());
+        let id = CopyId(self.surfaces.next_copy());
         self.publish_surface(command, id, Rc::new(next.clone()));
         self.surfaces.frozen_pixels.insert(
             id,
@@ -260,9 +263,9 @@ impl GfxState {
                 self.layer_surface_with(target, Some(edit))
             }
             (_, _, SurfaceEdit::Mask(..)) => self.layer_surface_with(target, Some(edit)),
-            (Some(id), _, _) => self.frozen_surface(id).cloned(),
+            (Some(id), _, _) => self.surfaces.frozen_surface(id).cloned(),
             (_, true, SurfaceEdit::Repaint(_, None)) => {
-                let layer = self.layer(target).expect("checked above");
+                let layer = self.tree.layer(target).expect("checked above");
                 crate::FrozenFill::new(
                     layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
                     layer.fill.unwrap_or_default(),

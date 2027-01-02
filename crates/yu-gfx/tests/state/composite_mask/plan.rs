@@ -104,7 +104,7 @@ fn unmaterialized_composite_plan_exposes_layers_without_cpu_bake() {
             rgba: rgba.repeat((size.width * size.height) as usize),
         });
         child_texs.push(child_tex.clone());
-        let child_frozen = CopyId(state.next_copy());
+        let child_frozen = CopyId(state.surfaces.next_copy());
         state.surfaces.frozen_pixels.insert(
             child_frozen,
             FrozenVersion {
@@ -137,8 +137,8 @@ fn unmaterialized_composite_plan_exposes_layers_without_cpu_bake() {
         },
     );
 
-    let dest_surface = |st: &GfxState| match st.layer(&dest).unwrap().texture {
-        TextureRef::Snapshot(id) => st.frozen_surface(id).unwrap().clone(),
+    let dest_surface = |st: &GfxState| match st.tree.layer(&dest).unwrap().texture {
+        TextureRef::Snapshot(id) => st.surfaces.frozen_surface(id).unwrap().clone(),
         ref other => panic!("expected snapshot, got {other:?}"),
     };
     assert!(dest_surface(&state).pending_depth() > 0);
