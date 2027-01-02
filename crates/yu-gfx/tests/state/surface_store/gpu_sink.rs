@@ -213,7 +213,7 @@ fn gpu_versions_feed_later_cpu_edits_queries_and_replay() {
     control.merge("A", "B");
     let expected = control.version_pixels("B").expect("cpu reference merge");
     assert_eq!(
-        merged.pixels().get().rgba,
+        merged.pixels(yu_gfx::HoldKind::LiveSurface).get().rgba,
         expected,
         "the cpu kernel read the gpu pixels back"
     );

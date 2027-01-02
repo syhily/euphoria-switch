@@ -6,6 +6,7 @@ use atlas::GlyphAtlas;
 pub use atlas::GlyphKeyCache;
 use yu_diag::Diag;
 use yu_gfx::BlendMode;
+use yu_gfx::HoldKind;
 use yu_gfx::LayerId;
 
 use crate::core::report::code_diag;
@@ -93,7 +94,7 @@ impl TextGpuRenderer {
         }
         self.clock += 1;
         entry.last_use = self.clock;
-        Some(entry.target.share())
+        Some(entry.target.share_as(HoldKind::LiveSurface))
     }
 
     pub(crate) fn clear(&mut self) {
@@ -143,7 +144,7 @@ impl TextGpuRenderer {
         let reused = cache_key
             .and_then(|(layer, _)| self.cache.get(layer))
             .filter(|entry| entry.target.width == width && entry.target.height == height && entry.target.id != base.id)
-            .map(|entry| entry.target.share());
+            .map(|entry| entry.target.share_as(HoldKind::LiveSurface));
         let target = match reused {
             Some(target) => target,
             None => surfaces.acquire(ctx, width, height, "text_gpu")?,
@@ -246,7 +247,7 @@ impl TextGpuRenderer {
                 layer.clone(),
                 Entry {
                     identity,
-                    target: target.share(),
+                    target: target.share_as(HoldKind::Cache),
                     bytes,
                     last_use: self.clock,
                 },

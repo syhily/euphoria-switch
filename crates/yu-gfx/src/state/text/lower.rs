@@ -1,3 +1,4 @@
+use crate::HoldKind;
 use crate::error;
 use crate::layer::EngineValue;
 use crate::layer::LayerId;
@@ -157,7 +158,7 @@ impl GfxState {
                 }),
             };
             let painted = draw.image.as_ref().is_some_and(|image| {
-                let Some(asset) = self.assets.resident_assets.freeze(&image.asset) else {
+                let Some(asset) = self.assets.resident_assets.freeze(&image.asset, HoldKind::LiveSurface) else {
                     return false;
                 };
                 let Some(glyph) = crate::surface::glyph::ImageGlyph::new(image, asset.pixels()) else {

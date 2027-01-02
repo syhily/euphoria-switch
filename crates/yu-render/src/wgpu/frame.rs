@@ -14,6 +14,7 @@ pub(crate) use passes::ScreenContent;
 pub(crate) use passes::ScreenContentInput;
 pub(super) use prepare_frozen::prepare_frozen;
 use yu_diag::Diag;
+use yu_gfx::HoldKind;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 use yu_gfx::error::code;
@@ -63,6 +64,7 @@ fn texref_token(texture: &TextureRef) -> u64 {
 #[track_caller]
 pub(crate) fn resolve_ref(
     ctx: &GpuContext,
+    kind: HoldKind,
     textures: &mut TextureStore,
     gpu: &mut TextureCache,
     targets: &TargetSet,
@@ -80,38 +82,41 @@ pub(crate) fn resolve_ref(
         texref_token(texture) ^ fill_token(fill) ^ fill_token(Some(blank)).rotate_left(17),
     );
     if let Some(hit) = bases.get(&key) {
-        return Ok(hit.share());
+        return Ok(hit.share_as(kind));
     }
     let tex: GpuPixels = match texture {
         TextureRef::Movie { asset, frame } => {
             let gpu_id = gpu.ensure_movie(ctx, textures, asset, *frame)?;
-            gpu.shared(gpu_id).ok_or_else(|| code_diag("gpu.asset_missing"))?
+            gpu.shared(gpu_id, kind).ok_or_else(|| code_diag("gpu.asset_missing"))?
         }
         TextureRef::Asset(key) => {
             let gpu_id = gpu.ensure_asset(ctx, textures, key)?;
-            gpu.shared(gpu_id).ok_or_else(|| code_diag("gpu.asset_missing"))?
+            gpu.shared(gpu_id, kind).ok_or_else(|| code_diag("gpu.asset_missing"))?
         }
         TextureRef::SolidBlack1x1 => {
             let gpu_id = gpu.ensure_solid_color(ctx, fill.unwrap_or(blank))?;
             let uploaded = gpu.get(gpu_id).ok_or_else(|| code_diag("gpu.solid_missing"))?;
-            GpuPixels::new(TexRef {
-                id: uploaded.id,
-                width: uploaded.width,
-                height: uploaded.height,
-                texture: uploaded.texture.clone(),
-                view: uploaded.view.clone(),
-            })
+            GpuPixels::new_as(
+                TexRef {
+                    id: uploaded.id,
+                    width: uploaded.width,
+                    height: uploaded.height,
+                    texture: uploaded.texture.clone(),
+                    view: uploaded.view.clone(),
+                },
+                kind,
+            )
         }
         TextureRef::Snapshot(copy_id) => targets
-            .snapshot_shared(*copy_id)
+            .snapshot_shared(*copy_id, kind)
             .ok_or_else(|| code_diag(code::COPY_SNAPSHOT_MISSING))?,
         TextureRef::Offscreen(group) => targets
             .offscreen(group)
-            .map(|target| GpuPixels::new(TexRef::from_target(target)))
+            .map(|target| GpuPixels::new_as(TexRef::from_target(target), kind))
             .ok_or_else(|| code_diag("gfx.copy.source.offscreen_missing"))?,
         TextureRef::None => return Err(code_diag("gfx.copy.source.texture_none")),
     };
-    bases.insert(key, tex.share());
+    bases.insert(key, tex.share_as(HoldKind::Transient));
     Ok(tex)
 }
 

@@ -4,6 +4,7 @@ use std::rc::Rc;
 use smallvec::SmallVec;
 use yu_diag::Diag;
 
+use crate::HoldKind;
 use crate::layer::CopyId;
 use crate::layer::LayerId;
 use crate::layer::SizeU32;
@@ -127,23 +128,23 @@ impl SurfaceVersion {
     }
 
     #[track_caller]
-    pub fn read_pixels(&self) -> Result<Pixels, Diag> {
+    pub fn read_pixels(&self, kind: HoldKind) -> Result<Pixels, Diag> {
         if let Some(hit) = self.pixels.borrow().as_ref() {
-            return Ok(hit.share());
+            return Ok(hit.share_as(kind));
         }
-        let texture = self.content.read_pixels()?;
+        let texture = self.content.read_pixels(kind)?;
         *self.pixels.borrow_mut() = Some(self.memo(&texture));
         Ok(texture)
     }
 
     fn memo(&self, texture: &Pixels) -> Pixels {
-        texture.share()
+        texture.share_as(HoldKind::LiveSurface)
     }
 
-    pub fn pixels(&self) -> Pixels {
-        self.read_pixels().unwrap_or_else(|diag| {
+    pub fn pixels(&self, kind: HoldKind) -> Pixels {
+        self.read_pixels(kind).unwrap_or_else(|diag| {
             crate::surface::composite::note_readback_failure(diag);
-            Pixels::new(Texture::transparent(self.content.canvas()))
+            Pixels::new_as(Texture::transparent(self.content.canvas()), kind)
         })
     }
 
@@ -181,7 +182,7 @@ impl SurfaceVersion {
 
     pub(crate) fn shared_pixel_bytes(&self) -> usize {
         match &*self.content {
-            FrozenSurface::Asset(asset) if asset.storage.is_shared() => self.pixel_bytes(),
+            FrozenSurface::Asset(asset) if asset.storage.is_pinned() => self.pixel_bytes(),
             _ => 0,
         }
     }

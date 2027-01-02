@@ -60,7 +60,7 @@ pub struct TransitionInput {
     pub(crate) layer_a: i16,
 }
 
-#[derive(Clone, PartialEq)]
+#[derive(PartialEq)]
 pub struct Input {
     pub(crate) surface: FrozenSurface,
     mode: BlendMode,
@@ -75,6 +75,26 @@ pub struct Input {
     transition: Option<TransitionInput>,
     dst: (u32, u32),
     size: SizeU32,
+}
+
+impl Clone for Input {
+    fn clone(&self) -> Self {
+        Self {
+            surface: self.surface.shared(crate::HoldKind::Snapshot),
+            mode: self.mode,
+            raw_alpha: self.raw_alpha,
+            pixel_alpha: self.pixel_alpha,
+            flip: self.flip,
+            filter: self.filter,
+            src: self.src,
+            covered: self.covered,
+            origin: self.origin,
+            extent: self.extent,
+            transition: self.transition.clone(),
+            dst: self.dst,
+            size: self.size,
+        }
+    }
 }
 
 impl Composite {

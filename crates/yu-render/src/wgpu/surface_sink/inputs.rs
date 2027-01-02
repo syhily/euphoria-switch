@@ -2,6 +2,7 @@ use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_gfx::FrozenAsset;
 use yu_gfx::FrozenSurface;
+use yu_gfx::HoldKind;
 use yu_gfx::WeakStorageHandle;
 use yu_gfx::surface::Texture;
 
@@ -124,7 +125,7 @@ impl SinkShared {
             input.used = used;
             return self
                 .gpu
-                .shared(input.id)
+                .shared(input.id, HoldKind::LiveSurface)
                 .ok_or_else(|| Diag::fatal("gpu.surface_sink.upload", Boundary::Platform));
         }
         if let Some(texture) = self.resident_texture(asset) {
@@ -146,7 +147,7 @@ impl SinkShared {
         )?;
         let texture = self
             .gpu
-            .shared(id)
+            .shared(id, HoldKind::LiveSurface)
             .ok_or_else(|| Diag::fatal("gpu.surface_sink.upload", Boundary::Platform))?;
         self.stats.upload_bytes = self.stats.upload_bytes.saturating_add(pixels.rgba.len() as u64);
         self.input_bytes = self.input_bytes.saturating_add(pixels.rgba.len());
@@ -271,7 +272,7 @@ impl SinkShared {
             input.used = used;
             return self
                 .gpu
-                .shared(input.id)
+                .shared(input.id, HoldKind::LiveSurface)
                 .ok_or_else(|| Diag::fatal("gpu.surface_sink.fill", Boundary::Platform));
         }
         let texture = source.to_texture();
@@ -285,7 +286,7 @@ impl SinkShared {
         self.stats.upload_bytes = self.stats.upload_bytes.saturating_add(texture.rgba.len() as u64);
         let shared = self
             .gpu
-            .shared(id)
+            .shared(id, HoldKind::LiveSurface)
             .ok_or_else(|| Diag::fatal("gpu.surface_sink.upload", Boundary::Platform))?;
         self.input_bytes = self.input_bytes.saturating_add(texture.rgba.len());
         self.fill_inputs.insert(
@@ -314,7 +315,7 @@ impl SinkShared {
             input.used = used;
             return self
                 .gpu
-                .shared(input.id)
+                .shared(input.id, HoldKind::LiveSurface)
                 .ok_or_else(|| Diag::fatal("gpu.surface_sink.fill", Boundary::Platform));
         }
         let bytes = fill.canvas.width as usize * fill.canvas.height as usize * 4;
@@ -326,7 +327,7 @@ impl SinkShared {
         )?;
         let base = self
             .gpu
-            .shared(id)
+            .shared(id, HoldKind::LiveSurface)
             .ok_or_else(|| Diag::fatal("gpu.surface_sink.fill", Boundary::Platform))?;
         if fill.covered == fill.canvas {
             self.clear_texture(&base, fill.rgba)?;
@@ -334,7 +335,7 @@ impl SinkShared {
             let dot = self.gpu.clear_texture(&self.ctx, 1, 1, "surface sink fill pixel")?;
             let dot = self
                 .gpu
-                .shared(dot)
+                .shared(dot, HoldKind::LiveSurface)
                 .ok_or_else(|| Diag::fatal("gpu.surface_sink.fill", Boundary::Platform))?;
             self.clear_texture(&dot, fill.rgba)?;
             self.clear_texture(&base, fill.padding)?;

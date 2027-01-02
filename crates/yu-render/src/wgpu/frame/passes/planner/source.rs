@@ -75,6 +75,7 @@ impl Planner<'_> {
         }
         let tex = crate::wgpu::frame::resolve_ref(
             self.ctx,
+            yu_gfx::HoldKind::Transient,
             self.textures,
             self.gpu,
             self.targets,

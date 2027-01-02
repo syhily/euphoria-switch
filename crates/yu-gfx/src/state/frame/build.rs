@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use crate::HoldKind;
 use crate::frame::ColorSpace;
 use crate::frame::CompositorFrame;
 use crate::op::Op;
@@ -38,7 +39,7 @@ impl GfxState {
             self.surfaces
                 .frozen_pixels
                 .iter()
-                .map(|(&id, version)| (id, version.surface.clone())),
+                .map(|(&id, version)| (id, version.surface.shared(HoldKind::LiveSurface))),
         );
 
         f

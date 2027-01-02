@@ -227,11 +227,14 @@ impl Scene {
     }
 
     fn publish_sized(&mut self, key: &[u8], rgba: &[u8], width: u32, height: u32) {
-        let texture = Pixels::new(Texture {
-            width,
-            height,
-            rgba: rgba.to_vec(),
-        });
+        let texture = Pixels::new_as(
+            Texture {
+                width,
+                height,
+                rgba: rgba.to_vec(),
+            },
+            yu_gfx::HoldKind::LiveSurface,
+        );
         self.assets.publish(Rc::from(key), &texture);
         self.keepalive.push(texture);
     }
@@ -254,7 +257,7 @@ impl Scene {
         self.state
             .surfaces
             .surface_version(&layer_id(name))
-            .map(|version| version.pixels().get().rgba.clone())
+            .map(|version| version.pixels(yu_gfx::HoldKind::LiveSurface).get().rgba.clone())
     }
 
     fn flush(&mut self) {
@@ -344,7 +347,7 @@ fn legacy_layer_materializes_once_and_reads_hit_the_version() {
         "the deferred merge runs at the read"
     );
     assert_eq!(version.canvas(), SizeU32 { width: 1, height: 1 });
-    assert_eq!(version.pixels().get().rgba, MERGED);
+    assert_eq!(version.pixels(yu_gfx::HoldKind::LiveSurface).get().rgba, MERGED);
     assert!(version.snapshot.is_some(), "the merged version backs the layer texture");
 
     let before = scene.state.catch_up.catch_up_stats();
@@ -389,7 +392,11 @@ fn resident_write_publishes_a_new_version_and_retires_the_replay_log() {
         sources(SurfaceSource::Version(installed.id)),
         "the paint reads the version that was current when the command ran"
     );
-    assert_eq!(installed.pixels().get().rgba, MERGED, "the old reader keeps its pixels");
+    assert_eq!(
+        installed.pixels(yu_gfx::HoldKind::LiveSurface).get().rgba,
+        MERGED,
+        "the old reader keeps its pixels"
+    );
     assert!(
         painted.snapshot.is_some(),
         "the published version is bound to the layer texture"
@@ -420,11 +427,15 @@ fn copy_freezes_the_source_version_and_later_writes_leave_it_alone() {
         .expect("copy version");
     assert_eq!(copied.kind, SurfaceCommandKind::Copy);
     assert_eq!(copied.sources, sources(SurfaceSource::Version(installed.id)));
-    assert_eq!(copied.pixels().get().rgba, MERGED);
+    assert_eq!(copied.pixels(yu_gfx::HoldKind::LiveSurface).get().rgba, MERGED);
 
     scene.paint("B", PAINT_SET);
     assert_eq!(scene.version_pixels("B").as_deref(), Some(PAINT_RGBA.as_slice()));
-    assert_eq!(copied.pixels().get().rgba, MERGED, "the copy is an independent version");
+    assert_eq!(
+        copied.pixels(yu_gfx::HoldKind::LiveSurface).get().rgba,
+        MERGED,
+        "the copy is an independent version"
+    );
     assert_eq!(scene.version_pixels("C").as_deref(), Some(MERGED.as_slice()));
     let stats = scene.state.surfaces.surface_stats();
     assert_eq!(stats.pinned_bytes, 4, "the copy pins the merged pixels for the layer");
@@ -471,7 +482,7 @@ fn file_reset_and_load_bump_the_epoch() {
     assert_eq!(republished.key.epoch, 1);
     assert_eq!(republished.kind, SurfaceCommandKind::Merge);
     assert_ne!(
-        republished.pixels().get().rgba,
+        republished.pixels(yu_gfx::HoldKind::LiveSurface).get().rgba,
         [0, 255, 0, 255],
         "the merge landed in the new epoch"
     );

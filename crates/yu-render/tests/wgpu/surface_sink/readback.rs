@@ -55,7 +55,7 @@ fn pixel_queries_read_a_block_of_gpu_versions() {
     );
     assert_eq!(scaled.content.pixel(90, 70), Some(source_pixel(90, 70)));
     assert_eq!(renderer.surface_sink_stats().unwrap().readbacks, 2);
-    let full = scaled.read_pixels().unwrap();
+    let full = scaled.read_pixels(yu_gfx::HoldKind::Readback).unwrap();
     assert_eq!(full.get().pixel(20, 20), Some(source_pixel(20, 20)));
     assert_eq!(
         renderer.surface_sink_stats().unwrap().readbacks,
@@ -97,7 +97,7 @@ fn pixel_queries_read_a_block_of_gpu_versions() {
         .unwrap();
     assert_eq!(
         Some(block),
-        text.read_pixels().unwrap().get().pixel(6, 6),
+        text.read_pixels(yu_gfx::HoldKind::Readback).unwrap().get().pixel(6, 6),
         "the block matches the full read"
     );
 }

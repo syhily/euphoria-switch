@@ -3,6 +3,7 @@ mod kernels;
 
 pub use apply::apply_cgact_filter_rgba;
 
+use crate::HoldKind;
 use crate::SizeU32;
 use crate::surface::FrozenSurface;
 
@@ -70,11 +71,14 @@ impl FrozenSurface {
         let result = FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
             key,
             source_file,
-            crate::surface::Pixels::new(crate::surface::Texture {
-                width: out.width,
-                height: out.height,
-                rgba: out.rgba,
-            }),
+            crate::surface::Pixels::new_as(
+                crate::surface::Texture {
+                    width: out.width,
+                    height: out.height,
+                    rgba: out.rgba,
+                },
+                HoldKind::LiveSurface,
+            ),
         ));
         (result, new_size, flag)
     }

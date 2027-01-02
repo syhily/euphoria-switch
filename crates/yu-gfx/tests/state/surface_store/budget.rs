@@ -49,7 +49,7 @@ fn a_materialized_gpu_surface_keeps_its_texture_until_released() {
     let reads = Rc::new(Cell::new(0));
     let surface = gpu_snapshot(&drops, &reads);
     assert_eq!(surface.gpu_resident_bytes(), BYTES_PER_SNAPSHOT);
-    let pixels = surface.read_pixels().expect("readback");
+    let pixels = surface.read_pixels(yu_gfx::HoldKind::Readback).expect("readback");
     assert_eq!(pixels.get().rgba, GPU_PIXELS.repeat(4));
     assert_eq!(
         (drops.get(), surface.gpu_resident_bytes()),
@@ -59,7 +59,14 @@ fn a_materialized_gpu_surface_keeps_its_texture_until_released() {
     surface.release_gpu();
     assert!(!surface.gpu_resident_bytes() > 0, "the released copy leaves the ledger");
     assert_eq!(drops.get(), 1);
-    assert_eq!(surface.read_pixels().expect("memo").get().rgba, GPU_PIXELS.repeat(4));
+    assert_eq!(
+        surface
+            .read_pixels(yu_gfx::HoldKind::Readback)
+            .expect("memo")
+            .get()
+            .rgba,
+        GPU_PIXELS.repeat(4)
+    );
     assert_eq!(reads.get(), 1, "later reads hit the memo");
 }
 
@@ -117,7 +124,7 @@ fn gpu_snapshot_budget_materializes_cold_snapshots_eight_per_tick() {
     );
     let pixels = scene.state.surfaces.frozen_pixels[&CopyId(7)]
         .surface
-        .read_pixels()
+        .read_pixels(yu_gfx::HoldKind::Readback)
         .expect("materialized");
     assert_eq!(pixels.get().rgba, GPU_PIXELS.repeat(4));
     assert_eq!(

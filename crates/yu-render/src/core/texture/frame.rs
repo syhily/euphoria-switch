@@ -1,6 +1,7 @@
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 use yu_diag::Diag;
+use yu_gfx::HoldKind;
 use yu_gfx::TextureRef;
 
 use crate::core::texture::AssetIssue;
@@ -81,11 +82,11 @@ impl TextureStore {
     }
 
     #[track_caller]
-    pub fn resolve_shared(&mut self, key: &[u8]) -> Result<yu_gfx::Pixels, Diag> {
+    pub fn resolve_shared(&mut self, key: &[u8], kind: HoldKind) -> Result<yu_gfx::Pixels, Diag> {
         self.ensure(key);
         let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
         if let Ok(tex) = &entry.cached.result {
-            return Ok(tex.share());
+            return Ok(tex.share_as(kind));
         }
         let (diag, issue) = Self::failure_issue(entry, key);
         self.issues.insert((key.to_vec(), diag.code.clone()), issue);
@@ -122,7 +123,7 @@ impl TextureStore {
         self.insert_cached(
             std::rc::Rc::from(key),
             Cached {
-                result: Ok(pixels.share()),
+                result: Ok(pixels.share_as(HoldKind::Cache)),
             },
         );
         true

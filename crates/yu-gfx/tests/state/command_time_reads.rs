@@ -25,7 +25,7 @@ fn command_time_reads_load_an_asset_that_is_not_resident_yet() {
     assert!(state.layer_surface(&id).is_none());
     let loads = std::rc::Rc::new(std::cell::Cell::new(0));
     let counter = std::rc::Rc::clone(&loads);
-    state.assets.set_asset_loader(move |key| {
+    state.assets.set_asset_loader(move |key, _kind| {
         assert_eq!(key, b"late.png");
         counter.set(counter.get() + 1);
         Some(yu_gfx::Pixels::new(yu_gfx::surface::Texture {
@@ -226,7 +226,7 @@ fn failed_asset_loader_marks_asset_missing_and_keeps_copy_paint_command_time() {
     let dst = LayerId::new(b":/W0/dst");
     state.create_image(&src, TextureRef::Asset(std::sync::Arc::from(&b"absent.png"[..])), None);
     state.create_image(&dst, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 8, height: 8 }));
-    state.assets.set_asset_loader(|_| None);
+    state.assets.set_asset_loader(|_, _| None);
     state.text.set_glyph_loader(|_| None);
 
     let paint = |st: &mut GfxState, id: &LayerId, set: i64| {

@@ -3,6 +3,7 @@ use std::collections::HashMap;
 
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
+use yu_gfx::HoldKind;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::Pixels;
@@ -135,7 +136,7 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
     let (cached_rev, cached_sig, cached_raw) = surfaces.text_state(&id);
     if cached_sig == signature && cached_rev == revision && cached_raw == raw.hash {
         if let Some(content) = surfaces.content(&id) {
-            contents.insert(id, content.clone());
+            contents.insert(id, content.shared(yu_gfx::HoldKind::LiveSurface));
         }
         return;
     }
@@ -185,7 +186,7 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
     } else {
         match content_cpu(ctx, layers, textures, contents, &id, &raw) {
             Ok(texture) => {
-                let texture = Pixels::new(texture);
+                let texture = Pixels::new_as(texture, HoldKind::LiveSurface);
                 text.store_base(&id, base_key, &texture);
                 Ok(texture)
             }
@@ -302,13 +303,16 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
                 }
             };
             let uploaded = gpu.get(id_upload).expect("uploaded text texture exists");
-            let tex = GpuPixels::new(TexRef {
-                id: id_upload,
-                width: uploaded.width,
-                height: uploaded.height,
-                texture: uploaded.texture.clone(),
-                view: uploaded.view.clone(),
-            });
+            let tex = GpuPixels::new_as(
+                TexRef {
+                    id: id_upload,
+                    width: uploaded.width,
+                    height: uploaded.height,
+                    texture: uploaded.texture.clone(),
+                    view: uploaded.view.clone(),
+                },
+                HoldKind::LiveSurface,
+            );
             if let Some(old_id) = old_upload {
                 gpu.remove(old_id, pipelines);
             }
@@ -316,10 +320,16 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         }
     };
     if let Some(hash) = cache_hash {
-        text_uploads.layers.insert(id.clone(), (hash, tex.share()));
+        text_uploads
+            .layers
+            .insert(id.clone(), (hash, tex.share_as(HoldKind::LiveSurface)));
     }
     let content = finish_content(surfaces, tex, dims.0, dims.1, raw.display, None);
-    surfaces.set_text_content(&id, content.clone(), raw.clone());
+    surfaces.set_text_content(
+        &id,
+        content.shared(yu_gfx::HoldKind::LiveSurface),
+        raw.shared(yu_gfx::HoldKind::LiveSurface),
+    );
     if !image_missing {
         surfaces.note_text_baked(&id, revision, signature, raw.hash);
     }

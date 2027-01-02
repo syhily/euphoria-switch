@@ -2,6 +2,7 @@ use yu_diag::Diag;
 use yu_model::event::ArgValue;
 use yu_model::value::Value;
 
+use crate::HoldKind;
 use crate::error;
 use crate::layer::Layer;
 use crate::layer::LayerKind;
@@ -178,7 +179,7 @@ impl GfxState {
                 *fill = self
                     .assets
                     .resident_assets
-                    .freeze(key)
+                    .freeze(key, HoldKind::Readback)
                     .map(crate::FrozenSurface::Asset)
                     .or_else(|| {
                         if !self.assets.resident_assets.is_missing(key) {

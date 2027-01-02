@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use crate::FrozenSurface;
+use crate::HoldKind;
 use crate::state::GfxState;
 use crate::state::node::FrozenVersion;
 
@@ -90,7 +91,7 @@ impl GfxState {
             if bytes <= self.surfaces.gpu_snapshot_budget {
                 break;
             }
-            if surface.read_pixels().is_ok() {
+            if surface.read_pixels(HoldKind::Readback).is_ok() {
                 surface.release_gpu();
                 bytes = bytes.saturating_sub(resident);
             }

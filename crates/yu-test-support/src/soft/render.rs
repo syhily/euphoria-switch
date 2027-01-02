@@ -53,7 +53,7 @@ pub(crate) type Snapshots = BTreeMap<CopyId, Snapshot>;
 pub(crate) fn share_pixels(textures: &BTreeMap<LayerId, Pixels>) -> BTreeMap<LayerId, Pixels> {
     textures
         .iter()
-        .map(|(id, pixels)| (id.clone(), pixels.share()))
+        .map(|(id, pixels)| (id.clone(), pixels.share_as(yu_gfx::HoldKind::LiveSurface)))
         .collect()
 }
 
@@ -82,7 +82,9 @@ pub(super) fn resolve_source_with_override<'a>(
     if let Some(id) = layer
         && let Some(owned) = st.texture_overrides.get(id)
     {
-        return Ok(SharedSourceImage::Texture(owned.share()));
+        return Ok(SharedSourceImage::Texture(
+            owned.share_as(yu_gfx::HoldKind::LiveSurface),
+        ));
     }
     resolve_source(textures, snapshots, st, fill, texture)
 }
@@ -96,11 +98,11 @@ fn resolve_source(
 ) -> Result<SharedSourceImage, String> {
     match texture {
         TextureRef::Asset(key) => textures
-            .resolve_shared(key)
+            .resolve_shared(key, yu_gfx::HoldKind::Transient)
             .map(SharedSourceImage::Texture)
             .map_err(|diag| diag.code.to_string()),
         TextureRef::Movie { asset, frame } => textures
-            .resolve_movie_shared(asset, *frame)
+            .resolve_movie_shared(asset, *frame, yu_gfx::HoldKind::Transient)
             .map(SharedSourceImage::Texture)
             .map_err(|diag| diag.code.to_string()),
         TextureRef::SolidBlack1x1 => Ok(SharedSourceImage::Texture(Pixels::new(Texture {

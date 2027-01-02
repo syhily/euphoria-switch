@@ -88,10 +88,11 @@ policy"). Every package uses `edition = "2024"`, `style_edition = "2024"`, and e
   `gen`; access `static mut` via `core::ptr::addr_of!`/`addr_of_mut!`; prefer let-chains over nested `if let`
   without `else`; write `if !cond { body }` instead of an empty `if` branch.
 - **Pixel and texture handles**: decoded pixels (`yu_gfx::Pixels`) and GPU textures (`GpuPixels`) are copied only
-  through `share()`; the call site is the ledger. The raw `Rc`/`Weak` handles are named only in
+  through `share_as(HoldKind)`; the call site is the ledger and the kind says why the handle lives (`Cache`,
+  `Snapshot`, `LiveSurface`, `Transient`, `Readback`). The raw `Rc`/`Weak` handles are named only in
   `crates/yu-gfx/src/surface/pixels.rs` and `crates/yu-render/src/wgpu/surfaces/pixels.rs`, neither type has
   `Clone`, and `tools/euphoria_rust_style_check.py` rejects both; in debug builds the registries assert that
-  every strong handle is registered.
+  every strong handle is registered and that no `Transient` handle survives a frame.
 - **Declarations**: separate struct fields, enum variants, and adjacent `const` items by a single newline
   (blank lines only between genuinely distinct groups; convention, not script-enforced).
 

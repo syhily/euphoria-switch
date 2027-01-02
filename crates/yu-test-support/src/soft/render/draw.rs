@@ -29,7 +29,7 @@ impl Snapshot {
         if surface.pending_depth() == 0 {
             return Self::Ready {
                 surface: Arc::new(Surface::from_frozen(surface)),
-                frozen: surface.clone(),
+                frozen: surface.shared(yu_gfx::HoldKind::LiveSurface),
             };
         }
         let input = surface.clone();

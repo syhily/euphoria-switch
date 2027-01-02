@@ -1,3 +1,4 @@
+use yu_gfx::HoldKind;
 use yu_gfx::LayerId;
 use yu_gfx::Pixels;
 use yu_gfx::TextLayoutFrame;
@@ -90,7 +91,7 @@ impl TextComposer {
                     };
                     let stats = stats.paint_stats(layout.chars);
                     let composed = ComposedLayer {
-                        texture: hit.texture.share(),
+                        texture: hit.texture.share_as(HoldKind::Cache),
                         hash: hit.hash,
                         dirty: None,
                         prev_hash: None,
@@ -134,7 +135,7 @@ impl TextComposer {
 
                             let hash = incremental_identity(hit.hash, revision, visible as u64, base_key);
                             let bytes = texture.rgba.len() as u64;
-                            let texture = Pixels::new(texture);
+                            let texture = Pixels::new_as(texture, HoldKind::Cache);
                             self.cache_bytes = self.cache_bytes + bytes - bytes_before;
                             self.cache_clock += 1;
                             self.compose_cache.insert(
@@ -142,7 +143,7 @@ impl TextComposer {
                                 ComposeCacheEntry {
                                     revision,
                                     base_key,
-                                    texture: texture.share(),
+                                    texture: texture.share_as(HoldKind::Cache),
                                     kind: CachedKind::Layout {
                                         header,
                                         prefix: layout_prefix(layout, visible),
@@ -182,7 +183,7 @@ impl TextComposer {
         let (texture, stats) = self.compose_layer_layout_owned(base, layout);
         let hash = content_hash_rgba(texture.width, texture.height, &texture.rgba);
         let bytes = texture.rgba.len() as u64;
-        let texture = Pixels::new(texture);
+        let texture = Pixels::new_as(texture, HoldKind::Cache);
         self.cache_bytes += bytes;
         self.cache_clock += 1;
         self.compose_cache.insert(
@@ -190,7 +191,7 @@ impl TextComposer {
             ComposeCacheEntry {
                 revision,
                 base_key,
-                texture: texture.share(),
+                texture: texture.share_as(HoldKind::Cache),
                 kind: CachedKind::Layout {
                     header,
                     prefix: layout_prefix(layout, visible),

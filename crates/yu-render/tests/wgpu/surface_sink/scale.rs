@@ -45,14 +45,14 @@ fn repeated_scales_and_transforms_keep_the_latest_background() {
             .surfaces
             .surface_version(&t)
             .unwrap()
-            .read_pixels()
+            .read_pixels(yu_gfx::HoldKind::Readback)
             .unwrap();
         let expected = cpu
             .borrow()
             .surfaces
             .surface_version(&t)
             .unwrap()
-            .read_pixels()
+            .read_pixels(yu_gfx::HoldKind::Readback)
             .unwrap();
         if let Some(error) = pollster::block_on(scope.pop()) {
             panic!("frame {frame}: {error}");
@@ -123,7 +123,10 @@ fn resample_tables_are_per_axis() {
         gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame });
         let path = normalize(layer.as_bytes(), None, false).path;
         let held = gpu.borrow().surfaces.surface_version(&path).unwrap();
-        assert_eq!(held.read_pixels().unwrap().get().width as i64, sx);
+        assert_eq!(
+            held.read_pixels(yu_gfx::HoldKind::Readback).unwrap().get().width as i64,
+            sx
+        );
     };
     let stats = |renderer: &mut yu_render::wgpu::WgpuRenderer| renderer.surface_sink_stats().unwrap();
     size(1, "T", 64, 64);

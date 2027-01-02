@@ -7,6 +7,7 @@ use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 use yu_diag::Boundary;
 use yu_diag::Diag;
+use yu_gfx::HoldKind;
 use yu_gfx::ImageFormat;
 use yu_vfs::DataSource;
 use yu_vfs::LookupKey;
@@ -315,7 +316,7 @@ impl TextureStore {
                 self.decoded += 1;
                 self.set_alpha_channel(key, has_alpha);
                 Cached {
-                    result: Ok(yu_gfx::Pixels::new(texture)),
+                    result: Ok(yu_gfx::Pixels::new_as(texture, HoldKind::Cache)),
                 }
             }
             Err(err) => Cached {

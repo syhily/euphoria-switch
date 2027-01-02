@@ -6,6 +6,7 @@ use std::rc::Weak;
 
 use yu_diag::Diag;
 
+use crate::HoldKind;
 use crate::SizeU32;
 use crate::surface::PaintPatch;
 use crate::surface::PixelStorage;
@@ -58,7 +59,7 @@ pub(crate) fn take_readback_failure() -> Option<Diag> {
 impl PendingCache {
     pub(super) fn composite_storage(&self, op: Composite, depth: u8) -> PixelStorage {
         if depth >= MAX_PENDING_DEPTH {
-            return PixelStorage::Ready(Pixels::new(op.execute()));
+            return PixelStorage::Ready(Pixels::new_as(op.execute(), HoldKind::LiveSurface));
         }
         let hit = self.0.borrow().upgrade().filter(|cached| cached.wraps(&op));
         PixelStorage::Composite(hit.unwrap_or_else(|| {
@@ -244,20 +245,18 @@ impl Deferred {
         let read_slot = region_read.borrow();
         let read = read_slot.as_ref()?;
         if let Some((_, pixels)) = region_result.borrow().iter().find(|(cached, _)| *cached == region) {
-            return Some(Ok(pixels.share()));
+            return Some(Ok(pixels.share_as(HoldKind::Readback)));
         }
         if !region_result.borrow().is_empty() {
             return None;
         }
         let pixels = read(region);
         if let Ok(pixels) = &pixels {
-            region_result.borrow_mut().push((region, self.memo(pixels)));
+            region_result
+                .borrow_mut()
+                .push((region, pixels.share_as(HoldKind::Readback)));
         }
         Some(pixels)
-    }
-
-    fn memo(&self, pixels: &Pixels) -> Pixels {
-        pixels.share()
     }
 
     pub(crate) fn with_paints(self: &Rc<Self>, paints: &[PaintPatch]) -> Rc<Self> {
@@ -291,19 +290,19 @@ impl Deferred {
         }
     }
 
-    fn materialize(&self) -> Result<Pixels, Diag> {
+    fn materialize(&self, kind: HoldKind) -> Result<Pixels, Diag> {
         self.read_at.set(pixel_clock());
         match &self.kind {
             DeferredKind::Composite(op) => {
                 let op = op.borrow_mut().take().expect("acyclic composite");
-                Ok(Pixels::new(op.execute()))
+                Ok(Pixels::new_as(op.execute(), kind))
             }
             DeferredKind::Patched { base, paints } => {
-                let mut texture = base.read_pixels()?.get().clone();
+                let mut texture = base.read_pixels(kind)?.get().clone();
                 for &(paint, region) in paints {
                     paint.apply(&mut texture, region);
                 }
-                Ok(Pixels::new(texture))
+                Ok(Pixels::new_as(texture, kind))
             }
             DeferredKind::Lazy { read, .. } => match read.borrow().as_ref() {
                 Some(read) => read(),
@@ -331,13 +330,17 @@ impl Deferred {
     }
 
     #[track_caller]
-    pub(crate) fn read_pixels(&self) -> Result<Pixels, Diag> {
+    pub(crate) fn read_pixels(&self, kind: HoldKind) -> Result<Pixels, Diag> {
         if let Some(hit) = self.result.get() {
-            return Ok(hit.share());
+            return Ok(hit.share_as(kind));
         }
-        let made = self.materialize()?;
+        let made = self.materialize(kind)?;
         let _ = self.result.set(self.memo(&made));
         Ok(made)
+    }
+
+    fn memo(&self, pixels: &Pixels) -> Pixels {
+        pixels.share_as(HoldKind::LiveSurface)
     }
 
     pub(crate) fn pixels(&self) -> &Pixels {
@@ -345,11 +348,12 @@ impl Deferred {
             return hit;
         }
         let size = self.size();
-        match self.materialize() {
-            Ok(pixels) => self.result.get_or_init(|| pixels),
+        match self.materialize(HoldKind::LiveSurface) {
+            Ok(pixels) => self.result.get_or_init(|| self.memo(&pixels)),
             Err(diag) => {
                 note_readback_failure(diag);
-                self.fallback.get_or_init(|| Pixels::new(Texture::transparent(size)))
+                self.fallback
+                    .get_or_init(|| Pixels::new_as(Texture::transparent(size), HoldKind::LiveSurface))
             }
         }
     }

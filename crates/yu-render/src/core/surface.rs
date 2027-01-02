@@ -44,7 +44,7 @@ impl Surface {
         {
             return Ok(Self::new(fill.canvas.width, fill.canvas.height, fill.rgba));
         }
-        surface.read_pixels().map(|pixels| Self {
+        surface.read_pixels(yu_gfx::HoldKind::LiveSurface).map(|pixels| Self {
             width: pixels.get().width,
             height: pixels.get().height,
             rgba: pixels.get().rgba.clone(),

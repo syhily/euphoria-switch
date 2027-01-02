@@ -23,7 +23,7 @@ impl WgpuSurfaceSink {
         if self.shared.borrow().resident(surface) {
             return Ok(None);
         }
-        surface.read_pixels().map(Some)
+        surface.read_pixels(yu_gfx::HoldKind::Readback).map(Some)
     }
 
     pub(crate) fn scale(

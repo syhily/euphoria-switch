@@ -51,7 +51,7 @@ fn decode_assets(gfx: &mut GfxState, store: &SharedStore) {
     store.borrow_mut().insert_rgba(b"b", 1, 1, vec![0, 0, 255, 255]);
     let loader = Rc::clone(store);
     gfx.assets
-        .set_asset_loader(move |key| loader.borrow_mut().load_shared(key));
+        .set_asset_loader(move |key, kind| loader.borrow_mut().load_shared(key, kind));
 }
 
 #[test]

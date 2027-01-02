@@ -9,6 +9,7 @@ use rustc_hash::FxHashMap;
 use yu_diag::Diag;
 
 use crate::FrozenSurface;
+use crate::HoldKind;
 use crate::layer::LayerId;
 use crate::state::GfxState;
 use crate::state::TextPaintRequest;
@@ -48,7 +49,7 @@ impl CatchUpCache {
     fn text(&mut self, id: &LayerId, version: u64, text_rev: u64, auto_rev: u64) -> Option<Pixels> {
         let entry = self.texts.get(id)?;
         (entry.version == version && entry.text_rev == text_rev && entry.auto_rev == auto_rev)
-            .then(|| entry.surface.share())
+            .then(|| entry.surface.share_as(HoldKind::LiveSurface))
     }
 
     fn insert_text(&mut self, id: &LayerId, version: u64, text_rev: u64, auto_rev: u64, surface: Pixels) {
@@ -132,7 +133,9 @@ impl GfxState {
                 self.install_resident(id, std::rc::Rc::new(surface))
             }
         };
-        let pixels = version.read_pixels().map_err(|_| FallbackReason::Readback)?;
+        let pixels = version
+            .read_pixels(HoldKind::Readback)
+            .map_err(|_| FallbackReason::Readback)?;
         let text_rev = self.text.text_draws.get(id).map_or(0, |texts| texts.revision);
         let auto_rev = match self.text.text_surface.layer.as_ref() {
             Some(target) if target == id => self.text.text_surface.rev,
@@ -152,11 +155,14 @@ impl GfxState {
             return Ok(hit);
         }
         let painted = self.paint_layer_text((*version.content).clone(), id)?;
-        let texture = Pixels::new(painted.to_texture());
-        self.catch_up
-            .catch_up_cache
-            .borrow_mut()
-            .insert_text(id, stamp, text_rev, auto_rev, texture.share());
+        let texture = Pixels::new_as(painted.to_texture(), HoldKind::LiveSurface);
+        self.catch_up.catch_up_cache.borrow_mut().insert_text(
+            id,
+            stamp,
+            text_rev,
+            auto_rev,
+            texture.share_as(HoldKind::Cache),
+        );
         Ok(texture)
     }
 

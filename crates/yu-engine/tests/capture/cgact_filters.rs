@@ -318,7 +318,7 @@ pub(super) fn cgact_saido_state(set: i64) -> GfxState {
     let mut gfx = GfxState::new(table.clone(), config);
     let loader = std::rc::Rc::clone(&store);
     gfx.assets
-        .set_asset_loader(move |key| loader.borrow_mut().load_shared(key));
+        .set_asset_loader(move |key, kind| loader.borrow_mut().load_shared(key, kind));
     gfx.set_asset_size(b"saido-input", SizeU32 { width: 1, height: 1 });
     for ev in [
         call(

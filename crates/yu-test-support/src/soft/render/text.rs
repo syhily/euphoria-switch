@@ -38,7 +38,10 @@ pub(super) fn apply_layer_text(
     }
 
     let revision = frame.text_revisions.get(&layer.id).copied().unwrap_or(0);
-    let override_rc = st.texture_overrides.get(&layer.id).map(|pixels| pixels.share());
+    let override_rc = st
+        .texture_overrides
+        .get(&layer.id)
+        .map(|pixels| pixels.share_as(yu_gfx::HoldKind::LiveSurface));
     let override_hash = override_rc.as_ref().map(|t| st.memo_texture_hash(t)).or_else(|| {
         layer.fill.map(|px| {
             let mut h = 0xcbf2_9ce4_8422_2325u64;
@@ -67,7 +70,7 @@ pub(super) fn apply_layer_text(
             },
             &images,
             || match &override_rc {
-                Some(t) => Ok(t.share()),
+                Some(t) => Ok(t.share_as(yu_gfx::HoldKind::LiveSurface)),
                 None => layer_base(textures, snapshots, layer).map(Pixels::new),
             },
         ),

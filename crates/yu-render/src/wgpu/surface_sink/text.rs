@@ -6,6 +6,7 @@ use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_gfx::FrozenAsset;
 use yu_gfx::FrozenSurface;
+use yu_gfx::HoldKind;
 use yu_gfx::Pixels;
 use yu_gfx::WeakStorageHandle;
 use yu_gfx::surface::Texture;
@@ -54,21 +55,21 @@ impl TextVersion {
                         glyph.blend,
                     );
                 }
-                Ok(Pixels::new(pixels))
+                Ok(Pixels::new_as(pixels, HoldKind::LiveSurface))
             }
         }
     }
 
     fn render(&mut self, sink: &mut SinkShared) -> Result<GpuPixels, Diag> {
         match self {
-            Self::Rendered(texture) => Ok(texture.share()),
+            Self::Rendered(texture) => Ok(texture.share_as(HoldKind::LiveSurface)),
             Self::Prefix { batch, end } => {
                 let target = {
                     let batch = batch.borrow();
                     sink.render_text(&batch.base, &batch.placements[..*end])?
                 };
                 sink.stats.text_materialized = sink.stats.text_materialized.saturating_add(1);
-                *self = Self::Rendered(target.share());
+                *self = Self::Rendered(target.share_as(HoldKind::LiveSurface));
                 Ok(target)
             }
         }
@@ -244,7 +245,7 @@ impl SinkShared {
             &mut self.surfaces,
             crate::wgpu::text_gpu::TextLayerInput {
                 cache_key: None,
-                base: base.share(),
+                base: base.share_as(HoldKind::Cache),
                 base_uv: [0.0, 0.0, 1.0, 1.0],
                 base_filter: crate::wgpu::pipelines::FilterKind::Point,
                 width: base.width,

@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use crate::HoldKind;
 use crate::error;
 use crate::layer::CopyId;
 use crate::layer::LayerId;
@@ -294,7 +295,7 @@ impl GfxState {
                     inputs.push(SurfaceInput::Surface(Rc::new(cpu.clone())));
                 }
                 match self.surfaces.execute_surface(&command, &inputs) {
-                    SurfaceOutcome::Gpu(gpu) => (*gpu.surface).clone(),
+                    SurfaceOutcome::Gpu(gpu) => gpu.surface.shared(HoldKind::Snapshot),
 
                     SurfaceOutcome::Cpu => match cpu {
                         Some(cpu) => {
@@ -325,10 +326,10 @@ impl GfxState {
             (None, Some(surface), _) => {
                 let inputs = [SurfaceInput::Surface(Rc::new(surface.clone()))];
                 match self.surfaces.execute_surface(&command, &inputs) {
-                    SurfaceOutcome::Gpu(gpu) => (*gpu.surface).clone(),
+                    SurfaceOutcome::Gpu(gpu) => gpu.surface.shared(HoldKind::Snapshot),
 
                     SurfaceOutcome::Cpu => {
-                        let cropped = surface.clone().copy_region(region, display);
+                        let cropped = surface.shared(HoldKind::Snapshot).copy_region(region, display);
                         self.surfaces.note_kernel(command.op.kind(), started);
                         cropped
                     }
@@ -360,7 +361,7 @@ impl GfxState {
             copy_id,
             FrozenVersion {
                 owner: dest.clone(),
-                surface: surface.clone(),
+                surface: surface.shared(HoldKind::Snapshot),
                 tinted_glyph: false,
             },
         );

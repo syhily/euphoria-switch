@@ -12,6 +12,7 @@ pub use copy::CopyOffsetPair;
 pub(crate) use prebound::CgActSlot;
 pub(crate) use prebound::classify_cgact_slot;
 
+use crate::HoldKind;
 use crate::TextureRef;
 use crate::layer::Layer;
 use crate::state::GfxState;
@@ -26,7 +27,7 @@ impl GfxState {
         match &layer.texture {
             TextureRef::Asset(key) => {
                 if !self.assets.resident_assets.has_alpha_channel(key) && !self.assets.resident_assets.is_missing(key) {
-                    self.resident_asset(key);
+                    self.resident_asset(key, HoldKind::Cache);
                 }
                 self.assets.resident_assets.has_alpha_channel(key)
             }

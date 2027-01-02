@@ -5,6 +5,7 @@ use smallvec::SmallVec;
 use crate::CopyId;
 use crate::CopySource;
 use crate::FrozenSurface;
+use crate::HoldKind;
 use crate::LayerId;
 use crate::TextureRef;
 use crate::op::CopyRegion;
@@ -40,7 +41,7 @@ impl GfxState {
     }
 
     pub(crate) fn resident_surface(&self, layer: &LayerId) -> Option<FrozenSurface> {
-        Some((*self.surfaces.resident_version(layer)?.content).clone())
+        Some((*self.surfaces.resident_version(layer)?.content).shared(HoldKind::LiveSurface))
     }
 
     pub(crate) fn install_resident(&self, layer: &LayerId, surface: Rc<FrozenSurface>) -> Rc<SurfaceVersion> {
@@ -103,7 +104,7 @@ impl GfxState {
         clear_texts: bool,
     ) -> bool {
         let copy_id = CopyId(self.surfaces.next_copy());
-        self.publish_surface(command, copy_id, Rc::new(surface.clone()));
+        self.publish_surface(command, copy_id, Rc::new(surface.shared(HoldKind::Snapshot)));
         self.surfaces.frozen_pixels.insert(
             copy_id,
             crate::state::FrozenVersion {

@@ -193,6 +193,8 @@ impl WgpuRenderer {
         if let Some(shared) = &self.surface_sink {
             shared.borrow_mut().settle_frame();
         }
+        #[cfg(debug_assertions)]
+        crate::wgpu::surfaces::assert_transient_released();
         let mut retired = self.gpu.surfaces.take_retired();
         retired.extend(self.gpu.gpu_textures.take_retired());
         retired.extend(self.gpu.targets.take_retired());

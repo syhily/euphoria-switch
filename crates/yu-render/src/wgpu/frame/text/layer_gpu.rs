@@ -146,8 +146,12 @@ pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
         }
     };
     let content = finish_content(surfaces, target, dims.0, dims.1, raw.display, Some(raw.bilinear));
-    surfaces.set_text_content(id, content.clone(), raw.clone());
+    surfaces.set_text_content(
+        id,
+        content.shared(yu_gfx::HoldKind::LiveSurface),
+        raw.shared(yu_gfx::HoldKind::LiveSurface),
+    );
     surfaces.note_text_baked(id, *revision, *signature, raw.hash);
-    contents.insert(id.clone(), content);
+    contents.insert(id.clone(), content.shared(yu_gfx::HoldKind::LiveSurface));
     None
 }

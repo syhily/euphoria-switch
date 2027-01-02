@@ -77,6 +77,8 @@ impl GfxState {
                 self.retire_frozen_pixels();
                 self.retire_surface_versions();
                 self.surfaces.surfaces.borrow_mut().end_tick();
+                #[cfg(debug_assertions)]
+                crate::assert_transient_released("decoded pixel");
             }
             VmEvent::Text { frame, id, bytes } => {
                 self.frame = *frame;

@@ -1,4 +1,5 @@
 use rustc_hash::FxHashSet;
+use yu_gfx::HoldKind;
 use yu_vfs::DataSource;
 
 use crate::core::texture::Cached;
@@ -186,7 +187,7 @@ impl TextureStore {
                     }
                     self.prefetch_clock = self.prefetch_clock.wrapping_add(1);
                     let entry = Prefetched {
-                        tex: yu_gfx::Pixels::new(texture),
+                        tex: yu_gfx::Pixels::new_as(texture, HoldKind::Cache),
                         used: self.prefetch_clock,
                         alpha_channel,
                     };

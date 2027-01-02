@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use crate::HoldKind;
 use crate::error;
 use crate::layer::LayerId;
 use crate::layer::LayerStatus;
@@ -172,7 +173,7 @@ impl GfxState {
             crate::FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
                 Rc::default(),
                 None,
-                Pixels::new(out),
+                Pixels::new_as(out, HoldKind::LiveSurface),
             ))
             .with_display(display)
         } else {
@@ -186,7 +187,7 @@ impl GfxState {
             crate::FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
                 Rc::default(),
                 None,
-                Pixels::new(blended),
+                Pixels::new_as(blended, HoldKind::LiveSurface),
             ))
             .with_display(display)
         }

@@ -1,5 +1,6 @@
 use yu_diag::Boundary;
 use yu_diag::Diag;
+use yu_gfx::HoldKind;
 use yu_vfs::LookupKey;
 
 use crate::core::texture::Cached;
@@ -17,7 +18,7 @@ use crate::core::texture::unimplemented;
 impl TextureStore {
     pub fn resolve_movie(&mut self, asset: &[u8], frame: u32) -> Result<&Texture, Diag> {
         let key = movie_cache_key(asset, frame);
-        self.movie_frame_keyed(asset, frame, &key)?;
+        self.movie_frame_keyed(asset, frame, &key, HoldKind::Transient)?;
         let entry = self.cache.get(key.as_slice()).expect("movie frame ensured above");
         Ok(entry
             .cached
@@ -28,9 +29,9 @@ impl TextureStore {
     }
 
     #[track_caller]
-    pub fn resolve_movie_shared(&mut self, asset: &[u8], frame: u32) -> Result<yu_gfx::Pixels, Diag> {
+    pub fn resolve_movie_shared(&mut self, asset: &[u8], frame: u32, kind: HoldKind) -> Result<yu_gfx::Pixels, Diag> {
         let key = movie_cache_key(asset, frame);
-        self.movie_frame_keyed(asset, frame, &key)
+        self.movie_frame_keyed(asset, frame, &key, kind)
     }
 
     pub fn movie_container(&mut self, asset: &[u8]) -> MovieSlot {
@@ -91,7 +92,14 @@ impl TextureStore {
         slot
     }
 
-    pub(crate) fn movie_frame_keyed(&mut self, asset: &[u8], frame: u32, key: &[u8]) -> Result<yu_gfx::Pixels, Diag> {
+    #[track_caller]
+    pub(crate) fn movie_frame_keyed(
+        &mut self,
+        asset: &[u8],
+        frame: u32,
+        key: &[u8],
+        kind: HoldKind,
+    ) -> Result<yu_gfx::Pixels, Diag> {
         if !self.cache.contains_key(key) {
             let cached = self.load_movie(asset, frame);
             self.insert_cached(std::rc::Rc::from(key), cached);
@@ -111,7 +119,7 @@ impl TextureStore {
         }
         let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
         if let Ok(tex) = &entry.cached.result {
-            return Ok(tex.share());
+            return Ok(tex.share_as(kind));
         }
 
         let (diag, issue) = Self::failure_issue(entry, asset);
@@ -269,7 +277,7 @@ impl TextureStore {
         }
         self.decoded += 1;
         Cached {
-            result: Ok(yu_gfx::Pixels::new(Texture { width, height, rgba })),
+            result: Ok(yu_gfx::Pixels::new_as(Texture { width, height, rgba }, HoldKind::Cache)),
         }
     }
 }

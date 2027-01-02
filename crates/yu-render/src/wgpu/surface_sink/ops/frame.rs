@@ -4,6 +4,7 @@ use std::rc::Rc;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_gfx::FrozenSurface;
+use yu_gfx::HoldKind;
 use yu_gfx::LayerId;
 use yu_gfx::surface::composite::GpuCompositePlan;
 use yu_gfx::surface::session::SurfaceOutcome;
@@ -88,7 +89,7 @@ impl SinkShared {
                 let id = self.gpu.ensure_solid_color(&self.ctx, rgba)?;
                 let tex = self
                     .gpu
-                    .shared(id)
+                    .shared(id, HoldKind::LiveSurface)
                     .ok_or_else(|| Diag::fatal("gpu.surface_sink.solid", Boundary::Platform))?;
                 (tex, 1, 1)
             } else {
@@ -184,7 +185,7 @@ impl SinkShared {
                 let id = self
                     .gpu
                     .ensure_solid_color(&self.ctx, fill.unwrap_or(crate::core::texture::SOLID_BLACK_PX))?;
-                Ok(self.gpu.shared(id))
+                Ok(self.gpu.shared(id, HoldKind::LiveSurface))
             }
 
             yu_gfx::TextureRef::Offscreen(id) => Ok(offscreens.get(id).map(|tex| tex.share())),

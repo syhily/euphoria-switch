@@ -8,9 +8,9 @@ use std::rc::Weak;
 use yu_gfx::HandleLedger;
 use yu_gfx::HoldKind;
 use yu_gfx::Holder;
+use yu_gfx::HolderKey;
 use yu_gfx::KindCount;
 use yu_gfx::PixelHolder;
-use yu_gfx::Site;
 use yu_gfx::SiteCount;
 use yu_gfx::SiteCounts;
 use yu_gfx::Tracked;
@@ -45,6 +45,16 @@ impl From<SiteCounts> for GpuPixelRegistry {
 }
 
 impl GpuPixelRegistry {
+    #[cfg(debug_assertions)]
+    pub fn assert_released(&self, what: &str, kind: HoldKind) {
+        let held: Vec<&GpuPixelHolder> = self.holders.iter().filter(|holder| holder.kind == kind).collect();
+        assert!(
+            held.is_empty(),
+            "{what} registry: {} {kind:?} handle(s) survived the frame: {held:?}",
+            held.len()
+        );
+    }
+
     pub fn kind_bytes(&self, kind: HoldKind) -> usize {
         self.by_kind
             .iter()
@@ -87,7 +97,7 @@ pub struct WeakGpuPixels {
     inner: Weak<TexRef>,
 }
 
-fn register(inner: Rc<TexRef>, site: Site) -> GpuPixels {
+fn register(inner: Rc<TexRef>, site: HolderKey) -> GpuPixels {
     let key = Rc::as_ptr(&inner) as usize;
     let holder = REGISTRY.with(|registry| {
         let ledger = &mut registry.borrow_mut().ledger;
@@ -109,7 +119,7 @@ impl GpuPixels {
 
     #[track_caller]
     pub fn new_as(tex: TexRef, kind: HoldKind) -> Self {
-        register(Rc::new(tex), site(kind))
+        register(Rc::new(tex), (site(), kind))
     }
 
     #[track_caller]
@@ -119,7 +129,7 @@ impl GpuPixels {
 
     #[track_caller]
     pub fn share_as(&self, kind: HoldKind) -> Self {
-        register(Rc::clone(&self.inner), site(kind))
+        register(Rc::clone(&self.inner), (site(), kind))
     }
 
     pub fn get(&self) -> &TexRef {
@@ -191,7 +201,7 @@ impl WeakGpuPixels {
 
     #[track_caller]
     pub fn upgrade_as(&self, kind: HoldKind) -> Option<GpuPixels> {
-        Some(register(self.inner.upgrade()?, site(kind)))
+        Some(register(self.inner.upgrade()?, (site(), kind)))
     }
 }
 
@@ -205,6 +215,11 @@ fn holders_of(entry: &Tracked<TexRef>) -> impl Iterator<Item = GpuPixelHolder> +
             bytes: entry.bytes,
         })
         .map(GpuPixelHolder::from)
+}
+
+#[cfg(debug_assertions)]
+pub fn assert_transient_released() {
+    gpu_pixel_registry().assert_released("gpu texture", HoldKind::Transient);
 }
 
 pub fn gpu_pixel_registry() -> GpuPixelRegistry {

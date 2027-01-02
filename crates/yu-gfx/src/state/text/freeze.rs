@@ -1,3 +1,4 @@
+use crate::HoldKind;
 use crate::layer::LayerId;
 use crate::layer::TextureRef;
 use crate::op::CopyRegion;
@@ -22,7 +23,7 @@ impl GfxState {
         let TextureRef::Asset(key) = &layer.texture else {
             return Ok(self.layer_surface(source));
         };
-        if let Some(asset) = self.assets.resident_assets.freeze(key) {
+        if let Some(asset) = self.assets.resident_assets.freeze(key, HoldKind::Snapshot) {
             return Ok(Some(crate::FrozenSurface::Asset(asset)));
         }
         let Some(load) = self.text.glyph_loader.as_ref() else {

@@ -22,6 +22,7 @@ pub use hash::content_hash_rgba;
 pub use hash::text_base_key;
 pub use hash::texture_content_hash;
 use layout_cache::LayoutStats;
+use yu_gfx::HoldKind;
 use yu_gfx::Pixels;
 use yu_gfx::TextDrawKey;
 
@@ -161,7 +162,7 @@ impl Clone for ComposedLayer {
     #[track_caller]
     fn clone(&self) -> Self {
         Self {
-            texture: self.texture.share(),
+            texture: self.texture.share_as(HoldKind::Cache),
             hash: self.hash,
             dirty: self.dirty,
             prev_hash: self.prev_hash,
@@ -182,7 +183,7 @@ pub fn text_images_for_draws(
         if images.contains_key(&image.asset) {
             continue;
         }
-        if let Ok(texture) = textures.resolve_shared(&image.asset) {
+        if let Ok(texture) = textures.resolve_shared(&image.asset, HoldKind::Cache) {
             images.insert(image.asset.clone(), texture);
         }
     }

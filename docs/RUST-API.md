@@ -533,7 +533,11 @@ version 1):
   GPU textures follow the same rule as decoded pixels: `Rc<TexRef>`/`Weak<TexRef>` are named only in
   `crates/yu-render/src/wgpu/surfaces/pixels.rs`; `GpuPixels` has no `Clone`, `share()` is the only copy,
   `take_exclusive()` reclaims a sole owner's `TexRef`, `weak()`/`WeakGpuPixels::upgrade()` keep weak handles
-  from counting, and `Deref` exposes the `TexRef` fields. `queue_flights()` reports the
+  from counting, and `Deref` exposes the `TexRef` fields. `share_as(kind)`/`new_as(kind)`/
+  `upgrade_as(kind)` take a `HoldKind` (`Cache`, `Snapshot`, `LiveSurface`, `Transient`, `Readback`);
+  `PixelRegistry::by_kind`/`kind_bytes()` summarize per kind, `Pixels::is_evictable()` is true
+  without a `LiveSurface` holder, and in debug builds `pixel_registry()`/`gpu_pixel_registry()`
+  verify every strong handle against its registered holders. `queue_flights()` reports the
   which is the "why is this still alive" diagnostic behind the audit. `queue_flights()` reports the
   submissions still in flight, the peak, the longest completion lag and the throttling waits:
   every queue submission goes through `GpuContext::submit`, which waits for the oldest flight once six are

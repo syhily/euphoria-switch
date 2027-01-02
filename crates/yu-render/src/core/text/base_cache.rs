@@ -1,3 +1,4 @@
+use yu_gfx::HoldKind;
 use yu_gfx::LayerId;
 use yu_gfx::Pixels;
 
@@ -27,14 +28,14 @@ impl TextComposer {
         let entry = self.base_cache.get_mut(&key)?;
         self.cache_clock += 1;
         entry.last_use = self.cache_clock;
-        Some(entry.texture.share())
+        Some(entry.texture.share_as(HoldKind::Cache))
     }
 
     pub fn store_base(&mut self, layer: &LayerId, base_hash: u64, texture: &Pixels) {
         if !self.base_cache_enabled {
             return;
         }
-        let texture = texture.share();
+        let texture = texture.share_as(HoldKind::Cache);
         let bytes = texture.bytes() as u64;
         let key = (layer.clone(), base_hash);
         if let Some(old) = self.base_cache.remove(&key) {

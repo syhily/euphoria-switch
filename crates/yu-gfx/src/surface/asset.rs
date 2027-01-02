@@ -5,6 +5,7 @@ use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 use yu_diag::Diag;
 
+use crate::HoldKind;
 use crate::SizeU32;
 use crate::surface::PixelStorage;
 use crate::surface::Pixels;
@@ -24,6 +25,22 @@ pub struct FrozenAsset {
     pub(super) origin: (u32, u32),
     pub(super) covered: SizeU32,
     pub(super) display: SizeU32,
+}
+
+impl FrozenAsset {
+    pub(crate) fn shared(&self, kind: HoldKind) -> Self {
+        Self {
+            key: Rc::clone(&self.key),
+            source_file: self.source_file.clone(),
+            storage: self.storage.shared(kind),
+            decoded: self.decoded,
+            read_at: std::cell::Cell::new(self.read_at.get()),
+            canvas: self.canvas,
+            origin: self.origin,
+            covered: self.covered,
+            display: self.display,
+        }
+    }
 }
 
 impl Clone for FrozenAsset {
@@ -88,13 +105,13 @@ impl FrozenAsset {
     }
 
     #[track_caller]
-    pub fn read_pixels(&self) -> Result<Pixels, Diag> {
+    pub fn read_pixels(&self, kind: HoldKind) -> Result<Pixels, Diag> {
         match &self.storage {
             PixelStorage::Ready(pixels) => {
                 self.read_at.set(crate::surface::composite::pixel_clock());
-                Ok(pixels.share())
+                Ok(pixels.share_as(kind))
             }
-            PixelStorage::Composite(op) => op.read_pixels(),
+            PixelStorage::Composite(op) => op.read_pixels(kind),
         }
     }
 
@@ -194,14 +211,14 @@ impl ResidentAssets {
 
     #[track_caller]
     pub fn shared(&self, key: &[u8]) -> Option<Pixels> {
-        self.pixels.borrow().get(key)?.upgrade()
+        self.pixels.borrow().get(key)?.upgrade_as(HoldKind::Cache)
     }
 
     #[track_caller]
-    pub(crate) fn freeze(&self, key: &[u8]) -> Option<FrozenAsset> {
+    pub(crate) fn freeze(&self, key: &[u8], kind: HoldKind) -> Option<FrozenAsset> {
         let entries = self.pixels.borrow();
         let (key, weak) = entries.get_key_value(key)?;
-        let mut asset = FrozenAsset::from_pixels(Rc::clone(key), weak.upgrade()?)?;
+        let mut asset = FrozenAsset::from_pixels(Rc::clone(key), weak.upgrade_as(kind)?)?;
         asset.decoded = true;
         Some(asset)
     }

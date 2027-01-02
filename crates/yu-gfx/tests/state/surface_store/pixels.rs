@@ -16,18 +16,21 @@ const MERGED_BYTES: usize = 4;
 fn scene_with_counting_loader(decodes: &Rc<Cell<usize>>) -> Scene {
     let mut scene = Scene::new();
     let decodes = Rc::clone(decodes);
-    scene.state.assets.set_asset_loader(move |key| {
+    scene.state.assets.set_asset_loader(move |key, _kind| {
         decodes.set(decodes.get() + 1);
         let rgba = match key {
             b"a.png" => HALF_RED,
             b"b.png" => BLUE,
             _ => return None,
         };
-        Some(Pixels::new(Texture {
-            width: 1,
-            height: 1,
-            rgba: rgba.to_vec(),
-        }))
+        Some(Pixels::new_as(
+            Texture {
+                width: 1,
+                height: 1,
+                rgba: rgba.to_vec(),
+            },
+            yu_gfx::HoldKind::Cache,
+        ))
     });
     scene
 }
@@ -90,7 +93,7 @@ fn cpu_pixel_budget_evicts_decoded_copies_and_reloads_them_on_read() {
         .surfaces
         .surface_version(&layers[7])
         .expect("copy version")
-        .read_pixels()
+        .read_pixels(yu_gfx::HoldKind::Readback)
         .expect("reloaded");
     assert_eq!(pixels.get().rgba, BLUE, "the copy reloads the asset it froze");
     assert_eq!(decodes.get(), 1, "the first read after eviction decodes once");
@@ -119,7 +122,7 @@ fn cpu_pixels_read_every_tick_stay_resident() {
             .surfaces
             .frozen_surface(yu_gfx::layer::CopyId(0))
             .expect("snapshot")
-            .read_pixels()
+            .read_pixels(yu_gfx::HoldKind::Readback)
             .expect("pixels");
         assert_eq!(hot.get().rgba, HALF_RED);
         scene.state.on_event(&VmEvent::FrameEnd { frame });

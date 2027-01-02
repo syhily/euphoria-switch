@@ -61,6 +61,7 @@ pub(crate) fn resolve_source(
     };
     let tex = resolve_ref(
         ctx,
+        yu_gfx::HoldKind::LiveSurface,
         textures,
         gpu,
         targets,

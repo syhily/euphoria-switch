@@ -243,7 +243,7 @@ fn sync_layers(contents: &mut Contents, plan_layers: &[Rc<Layer>], surfaces: &mu
             contents.insert(layer.id.clone(), raw);
             contents.set_base(&layer.id, layer.texture.clone());
         } else if let Some(content) = surfaces.content(&layer.id) {
-            contents.insert(layer.id.clone(), content.clone());
+            contents.insert(layer.id.clone(), content.shared(yu_gfx::HoldKind::LiveSurface));
             contents.set_base(&layer.id, layer.texture.clone());
         }
     }

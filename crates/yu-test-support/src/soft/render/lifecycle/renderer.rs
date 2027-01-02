@@ -319,7 +319,11 @@ impl SoftRenderer {
                 color_space: frame.color_space,
                 non_screen_passes,
                 screen_ops,
-                frozen_pixels: frame.frozen_pixels.clone(),
+                frozen_pixels: frame
+                    .frozen_pixels
+                    .iter()
+                    .map(|(id, surface)| (*id, surface.shared(yu_gfx::HoldKind::LiveSurface)))
+                    .collect(),
                 checkpoint: if keep_existing_checkpoint {
                     old_checkpoint
                 } else {

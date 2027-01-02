@@ -1,4 +1,5 @@
 use yu_gfx::CopyId;
+use yu_gfx::HoldKind;
 use yu_gfx::LayerId;
 
 use crate::wgpu::textures::RenderTarget;
@@ -18,9 +19,9 @@ impl TargetSet {
     }
 
     #[track_caller]
-    pub fn snapshot_shared(&self, id: CopyId) -> Option<crate::wgpu::surfaces::GpuPixels> {
+    pub fn snapshot_shared(&self, id: CopyId, kind: HoldKind) -> Option<crate::wgpu::surfaces::GpuPixels> {
         let tex = self.snapshots.get(&id)?;
-        Some(tex.share())
+        Some(tex.share_as(kind))
     }
 
     pub(crate) fn holds_snapshot_texture(&self, id: u64) -> bool {

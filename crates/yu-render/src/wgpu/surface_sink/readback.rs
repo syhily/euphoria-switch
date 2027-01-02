@@ -4,6 +4,7 @@ use std::rc::Weak;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_gfx::FrozenSurface;
+use yu_gfx::HoldKind;
 use yu_gfx::Pixels;
 use yu_gfx::surface::Texture;
 
@@ -25,12 +26,12 @@ impl SinkShared {
         if self.resident(surface) {
             return Ok(None);
         }
-        surface.read_pixels().map(Some)
+        surface.read_pixels(yu_gfx::HoldKind::Readback).map(Some)
     }
 
     pub(crate) fn readable(&self, texture: &GpuPixels) -> yu_gfx::surface::composite::GpuReadback {
         let owner = Weak::clone(&self.owner);
-        let held = texture.share();
+        let held = texture.share_as(HoldKind::Readback);
         Rc::new(move || {
             owner
                 .upgrade()
@@ -40,7 +41,7 @@ impl SinkShared {
 
     pub(crate) fn readable_region(&self, texture: &GpuPixels) -> yu_gfx::surface::composite::GpuRegionRead {
         let owner = Weak::clone(&self.owner);
-        let held = texture.share();
+        let held = texture.share_as(HoldKind::Readback);
         Rc::new(move |region| {
             owner.upgrade().map_or_else(
                 || Err(released_diag()),
@@ -107,11 +108,14 @@ impl SinkShared {
             }
         };
         self.note_readback(started, surface.rgba.len());
-        Ok(Pixels::new(Texture {
-            width: surface.width,
-            height: surface.height,
-            rgba: surface.rgba,
-        }))
+        Ok(Pixels::new_as(
+            Texture {
+                width: surface.width,
+                height: surface.height,
+                rgba: surface.rgba,
+            },
+            HoldKind::Readback,
+        ))
     }
 
     pub(crate) fn read_back_region(
@@ -142,10 +146,13 @@ impl SinkShared {
             }
         };
         self.note_readback(started, surface.rgba.len());
-        Ok(Pixels::new(Texture {
-            width: surface.width,
-            height: surface.height,
-            rgba: surface.rgba.clone(),
-        }))
+        Ok(Pixels::new_as(
+            Texture {
+                width: surface.width,
+                height: surface.height,
+                rgba: surface.rgba.clone(),
+            },
+            HoldKind::Readback,
+        ))
     }
 }

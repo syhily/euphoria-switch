@@ -283,7 +283,8 @@ fn split_half(values: &[f64]) -> (Vec<f64>, Vec<f64>) {
 
 fn live_beyond_caches(row: &Sample) -> f64 {
     (row.malloc_live_bytes
-        .saturating_sub(row.pixel_bytes)
+        .saturating_sub(row.pixel_kind_cache_bytes)
+        .saturating_sub(row.pixel_kind_snapshot_bytes)
         .saturating_sub(row.cpu_glyph_sheets)
         .saturating_sub(row.cpu_fonts)
         .saturating_sub(row.cpu_movie_bytes)
@@ -505,7 +506,7 @@ pub(crate) fn verdicts(
             },
             detail: match row.live_slope_mib_min {
                 Some(slope) => format!(
-                    "live malloc bytes beyond every decoded pixel, glyph sheet, font, movie and sound cache {slope:+.2} MiB/min (limit {:.1}); \
+                    "live malloc bytes beyond the decoded pixel caches and snapshots, glyph sheets, fonts, movie and sound caches {slope:+.2} MiB/min (limit {:.1}); \
                      footprint minus the asset cache {:+.2}, raw footprint {:+.2} MiB/min; footprint start {:.1} end {:.1} peak {:.1} MiB",
                     thresholds.footprint_mib_per_min,
                     row.footprint_ex_assets_slope_mib_min.unwrap_or(0.0),
@@ -542,7 +543,7 @@ pub(crate) fn verdicts(
             None => Status::Inconclusive,
         },
         detail: format!(
-            "live malloc bytes beyond every decoded pixel, glyph sheet, font, movie and sound cache {} MiB/min from {:.0}s on (limit {:.1}); raw footprint {} MiB/min",
+            "live malloc bytes beyond the decoded pixel caches and snapshots, glyph sheets, fonts, movie and sound caches {} MiB/min from {:.0}s on (limit {:.1}); raw footprint {} MiB/min",
             slope_since(rows, cut, live_beyond_caches)
             .map_or_else(|| "n/a".to_string(), |slope| format!("{slope:+.2}")),
             cut,
@@ -775,6 +776,18 @@ pub(crate) fn write_report(
             first.pixel_bytes as u64,
             last.pixel_bytes as u64,
             peak(|row| row.pixel_bytes as u64),
+        ));
+        rows.push(resource_row(
+            "decoded pixels held as cache / snapshot (MiB)",
+            first.pixel_kind_cache_bytes as u64 + first.pixel_kind_snapshot_bytes as u64,
+            last.pixel_kind_cache_bytes as u64 + last.pixel_kind_snapshot_bytes as u64,
+            peak(|row| row.pixel_kind_cache_bytes as u64 + row.pixel_kind_snapshot_bytes as u64),
+        ));
+        rows.push(resource_row(
+            "decoded pixels held as live surface (MiB)",
+            first.pixel_kind_live_bytes as u64,
+            last.pixel_kind_live_bytes as u64,
+            peak(|row| row.pixel_kind_live_bytes as u64),
         ));
         rows.push(resource_row(
             "gpu textures through GpuPixels (MiB)",

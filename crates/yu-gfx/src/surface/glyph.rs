@@ -1,3 +1,4 @@
+use crate::HoldKind;
 use crate::SizeU32;
 use crate::TextImage;
 use crate::surface::Texture;
@@ -120,8 +121,10 @@ impl FrozenSurface {
                 let start = row as usize * stride + x as usize * 4;
                 rgba.extend_from_slice(&asset.pixels().rgba[start..start + width as usize * 4]);
             }
-            asset.storage =
-                crate::surface::PixelStorage::Ready(crate::surface::Pixels::new(Texture { width, height, rgba }));
+            asset.storage = crate::surface::PixelStorage::Ready(crate::surface::Pixels::new_as(
+                Texture { width, height, rgba },
+                HoldKind::LiveSurface,
+            ));
             asset.origin = (0, 0);
         }
         apply_meido(asset.storage.make_mut(), gain);

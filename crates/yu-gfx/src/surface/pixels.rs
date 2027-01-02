@@ -47,8 +47,6 @@ type SiteLabel = (&'static str, u32);
 struct SiteTable {
     labels: Vec<SiteLabel>,
 
-    kinds: Vec<HoldKind>,
-
     ids: BTreeMap<SiteLabel, u32>,
 }
 
@@ -56,32 +54,25 @@ thread_local! {
     static SITES: RefCell<SiteTable> = const {
         RefCell::new(SiteTable {
             labels: Vec::new(),
-            kinds: Vec::new(),
             ids: BTreeMap::new(),
         })
     };
 }
 
 #[track_caller]
-pub fn site(kind: HoldKind) -> Site {
+pub fn site() -> Site {
     let caller = Location::caller();
-    intern((caller.file(), caller.line()), kind)
+    intern((caller.file(), caller.line()))
 }
 
-fn intern(label: SiteLabel, kind: HoldKind) -> Site {
+fn intern(label: SiteLabel) -> Site {
     SITES.with(|table| {
         let mut table = table.borrow_mut();
         if let Some(&id) = table.ids.get(&label) {
-            assert_eq!(
-                table.kinds[id as usize], kind,
-                "{}:{} shares once as {:?} and once as {kind:?}",
-                label.0, label.1, table.kinds[id as usize]
-            );
             return Site(id);
         }
         let id = table.labels.len() as u32;
         table.labels.push(label);
-        table.kinds.push(kind);
         table.ids.insert(label, id);
         Site(id)
     })
@@ -91,53 +82,62 @@ pub fn site_label(site: Site) -> SiteLabel {
     SITES.with(|table| table.borrow().labels[site.0 as usize])
 }
 
-pub fn site_kind(site: Site) -> HoldKind {
-    SITES.with(|table| table.borrow().kinds[site.0 as usize])
-}
-
 pub fn in_path(file: &str, path: &str) -> bool {
     file.replace('\\', "/").contains(path)
 }
 
 const DETACHED: usize = usize::MAX;
 
+pub type HolderKey = (Site, HoldKind);
+
 pub struct Tracked<T: ?Sized> {
     pub bytes: usize,
 
     pub tag: u64,
 
-    holders: Vec<(Site, u32)>,
+    holders: Vec<(HolderKey, u32)>,
 
     #[cfg(debug_assertions)]
     weak: Weak<T>,
+
+    #[cfg(not(debug_assertions))]
+    pointee: std::marker::PhantomData<Weak<T>>,
 }
 
 impl<T: ?Sized> Tracked<T> {
-    fn bump(&mut self, site: Site, delta: i32) {
-        match self.holders.iter_mut().find(|(held, _)| *held == site) {
+    fn bump(&mut self, key: HolderKey, delta: i32) {
+        match self.holders.iter_mut().find(|(held, _)| *held == key) {
             Some((_, count)) => *count = (*count as i64 + i64::from(delta)).max(0) as u32,
-            None if delta > 0 => self.holders.push((site, delta as u32)),
+            None if delta > 0 => self.holders.push((key, delta as u32)),
             None => {}
         }
         self.holders.retain(|(_, count)| *count > 0);
     }
 
-    pub fn holders(&self) -> &[(Site, u32)] {
+    pub fn holders(&self) -> &[(HolderKey, u32)] {
         &self.holders
     }
 
     pub fn held_from(&self, path: &str) -> bool {
-        self.holders.iter().any(|&(site, _)| in_path(site_label(site).0, path))
+        self.holders
+            .iter()
+            .any(|&((site, _), _)| in_path(site_label(site).0, path))
+    }
+
+    pub fn held_as(&self, path: &str, kinds: &[HoldKind]) -> bool {
+        self.holders
+            .iter()
+            .any(|&((site, kind), _)| in_path(site_label(site).0, path) && kinds.contains(&kind))
     }
 
     pub fn has_holder(&self, kind: HoldKind) -> bool {
-        self.holders.iter().any(|&(site, _)| site_kind(site) == kind)
+        self.holders.iter().any(|&((_, held), _)| held == kind)
     }
 
     pub fn kinds(&self) -> [bool; 5] {
         let mut kinds = [false; 5];
-        for &(site, _) in &self.holders {
-            kinds[site_kind(site) as usize] = true;
+        for &((_, kind), _) in &self.holders {
+            kinds[kind as usize] = true;
         }
         kinds
     }
@@ -159,9 +159,9 @@ impl<T: ?Sized> Tracked<T> {
         let sites: Vec<String> = self
             .holders
             .iter()
-            .map(|&(site, count)| {
+            .map(|&((site, kind), count)| {
                 let (file, line) = site_label(site);
-                format!("{file}:{line} x{count}")
+                format!("{file}:{line} {kind:?} x{count}")
             })
             .collect();
         assert!(
@@ -172,11 +172,10 @@ impl<T: ?Sized> Tracked<T> {
         registered
     }
 }
-
 pub struct Holder {
     pub key: usize,
 
-    pub site: Site,
+    pub site: HolderKey,
 }
 
 impl Holder {
@@ -185,7 +184,11 @@ impl Holder {
         key: usize,
         bytes: usize,
         tag: u64,
-        site: Site,
+        site: HolderKey,
+        #[cfg_attr(
+            not(debug_assertions),
+            expect(unused_variables, reason = "only the debug ledger keeps a Weak")
+        )]
         inner: &Rc<T>,
     ) -> Self {
         let entry = ledger.entry(key).or_insert_with(|| Tracked {
@@ -194,6 +197,8 @@ impl Holder {
             holders: Vec::new(),
             #[cfg(debug_assertions)]
             weak: Rc::downgrade(inner),
+            #[cfg(not(debug_assertions))]
+            pointee: std::marker::PhantomData,
         });
         #[cfg(debug_assertions)]
         entry.heal_weak(inner);
@@ -201,7 +206,7 @@ impl Holder {
         Self { key, site }
     }
 
-    pub fn detached(site: Site) -> Self {
+    pub fn detached(site: HolderKey) -> Self {
         Self { key: DETACHED, site }
     }
 
@@ -215,8 +220,6 @@ impl Holder {
         }
     }
 }
-
-#[derive(Default)]
 pub struct HandleLedger<T: ?Sized> {
     pub live: BTreeMap<usize, Tracked<T>>,
 
@@ -269,7 +272,7 @@ impl<T: Sized> HandleLedger<T> {
 }
 
 pub struct SiteCount {
-    pub site: Site,
+    pub site: HolderKey,
 
     pub textures: usize,
 
@@ -287,7 +290,7 @@ pub struct SiteCounts {
 }
 
 pub fn summarize<T: ?Sized>(live: &BTreeMap<usize, Tracked<T>>) -> SiteCounts {
-    let mut sites: BTreeMap<Site, (usize, usize)> = BTreeMap::new();
+    let mut sites: BTreeMap<HolderKey, (usize, usize)> = BTreeMap::new();
     let mut by_kind = [(0usize, 0usize); 5];
     let mut bytes = 0usize;
     let mut textures = 0usize;
@@ -304,8 +307,8 @@ pub fn summarize<T: ?Sized>(live: &BTreeMap<usize, Tracked<T>>) -> SiteCounts {
                 }
             }
         }
-        for &(site, count) in &entry.holders {
-            let slot = sites.entry(site).or_insert((0, 0));
+        for &((site, kind), count) in &entry.holders {
+            let slot = sites.entry((site, kind)).or_insert((0, 0));
             slot.0 += count as usize;
             slot.1 += entry.bytes;
         }
@@ -341,6 +344,8 @@ pub struct PixelHolder {
 
     pub line: u32,
 
+    pub kind: HoldKind,
+
     pub textures: usize,
 
     pub bytes: usize,
@@ -348,10 +353,11 @@ pub struct PixelHolder {
 
 impl From<SiteCount> for PixelHolder {
     fn from(count: SiteCount) -> Self {
-        let (file, line) = site_label(count.site);
+        let (file, line) = site_label(count.site.0);
         Self {
             file,
             line,
+            kind: count.site.1,
             textures: count.textures,
             bytes: count.bytes,
         }
@@ -381,6 +387,20 @@ impl From<SiteCounts> for PixelRegistry {
 }
 
 impl PixelRegistry {
+    pub fn held_as(&self, kind: HoldKind) -> Vec<&PixelHolder> {
+        self.holders.iter().filter(|holder| holder.kind == kind).collect()
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn assert_released(&self, what: &str, kind: HoldKind) {
+        let held = self.held_as(kind);
+        assert!(
+            held.is_empty(),
+            "{what} registry: {} {kind:?} handle(s) survived the frame: {held:?}",
+            held.len()
+        );
+    }
+
     pub fn kind_bytes(&self, kind: HoldKind) -> usize {
         self.by_kind
             .iter()
@@ -425,7 +445,7 @@ pub struct WeakPixels {
     inner: Weak<Texture>,
 }
 
-fn register(inner: Rc<Texture>, site: Site) -> Pixels {
+fn register(inner: Rc<Texture>, site: HolderKey) -> Pixels {
     let key = Rc::as_ptr(&inner) as usize;
     let holder = REGISTRY.with(|registry| {
         let registry = &mut registry.borrow_mut().ledger;
@@ -447,7 +467,7 @@ impl Pixels {
 
     #[track_caller]
     pub fn new_as(texture: Texture, kind: HoldKind) -> Self {
-        register(Rc::new(texture), site(kind))
+        register(Rc::new(texture), (site(), kind))
     }
 
     #[track_caller]
@@ -457,7 +477,7 @@ impl Pixels {
 
     #[track_caller]
     pub fn share_as(&self, kind: HoldKind) -> Self {
-        register(Rc::clone(&self.inner), site(kind))
+        register(Rc::clone(&self.inner), (site(), kind))
     }
 
     pub fn has_holder(&self, kind: HoldKind) -> bool {
@@ -559,8 +579,13 @@ impl WeakPixels {
 
     #[track_caller]
     pub fn upgrade_as(&self, kind: HoldKind) -> Option<Pixels> {
-        Some(register(self.inner.upgrade()?, site(kind)))
+        Some(register(self.inner.upgrade()?, (site(), kind)))
     }
+}
+
+#[cfg(debug_assertions)]
+pub fn assert_transient_released(what: &str) {
+    pixel_registry().assert_released(what, HoldKind::Transient);
 }
 
 pub fn pixel_registry() -> PixelRegistry {
@@ -579,6 +604,21 @@ pub fn pixel_textures_in(path: &str) -> impl Iterator<Item = usize> + '_ {
         .with(|registry| held_in(&registry.borrow().ledger, path).collect::<Vec<_>>())
         .into_iter()
         .map(|(key, _)| key)
+}
+
+pub fn pixel_textures_held_as<'a>(path: &'a str, kinds: &'a [HoldKind]) -> impl Iterator<Item = usize> + 'a {
+    REGISTRY
+        .with(|registry| {
+            registry
+                .borrow()
+                .ledger
+                .live
+                .iter()
+                .filter(|(_, entry)| entry.held_as(path, kinds))
+                .map(|(key, _)| *key)
+                .collect::<Vec<_>>()
+        })
+        .into_iter()
 }
 
 pub fn pixel_bytes_in(path: &str) -> usize {

@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use crate::HoldKind;
 use crate::TextureRef;
 use crate::layer::LayerId;
 use crate::layer::SizeU32;
@@ -49,7 +50,7 @@ impl GfxState {
                 },
             )
             .map(crate::FrozenSurface::Fill),
-            TextureRef::Asset(key) => match self.resident_asset(key) {
+            TextureRef::Asset(key) => match self.resident_asset(key, HoldKind::LiveSurface) {
                 Some(asset) => Some(crate::FrozenSurface::Asset(asset)),
                 None if self.assets.resident_assets.is_missing(key) => {
                     crate::FrozenFill::new(SizeU32 { width: 1, height: 1 }, [128, 128, 128, 0])
@@ -57,7 +58,10 @@ impl GfxState {
                 }
                 None => None,
             },
-            TextureRef::Snapshot(id) => self.surfaces.frozen_surface(*id).cloned(),
+            TextureRef::Snapshot(id) => self
+                .surfaces
+                .frozen_surface(*id)
+                .map(|surface| surface.shared(HoldKind::LiveSurface)),
             TextureRef::Movie { asset, frame } => self
                 .assets
                 .movie_loader

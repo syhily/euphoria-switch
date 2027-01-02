@@ -141,8 +141,8 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     let sampler = Rc::clone(&auxiliary_store);
     {
         let loader = Rc::clone(&sampler);
-        state.borrow_mut().assets.set_asset_loader(move |key| {
-            let pixels = loader.borrow_mut().load_shared(key)?;
+        state.borrow_mut().assets.set_asset_loader(move |key, kind| {
+            let pixels = loader.borrow_mut().load_shared(key, kind)?;
             Some(pixels)
         });
     }

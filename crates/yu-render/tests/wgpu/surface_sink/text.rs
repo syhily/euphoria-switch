@@ -59,8 +59,14 @@ fn replacing_dialogue_text_preserves_the_previous_scaled_background() {
     let first = draw(b"t.png");
     let second = draw(b"u.png");
     assert_eq!(renderer.surface_sink_stats().unwrap().executed, 4);
-    assert_eq!(&first.read_pixels().unwrap().get().rgba[..4], &[0, 255, 0, 255]);
-    assert_eq!(&second.read_pixels().unwrap().get().rgba[..4], &[255, 0, 255, 255]);
+    assert_eq!(
+        &first.read_pixels(yu_gfx::HoldKind::Readback).unwrap().get().rgba[..4],
+        &[0, 255, 0, 255]
+    );
+    assert_eq!(
+        &second.read_pixels(yu_gfx::HoldKind::Readback).unwrap().get().rgba[..4],
+        &[255, 0, 255, 255]
+    );
 }
 
 #[test]
@@ -107,9 +113,9 @@ fn dialogue_burst_materializes_only_observed_text_versions() {
         .surfaces
         .surface_version(&t)
         .unwrap()
-        .read_pixels()
+        .read_pixels(yu_gfx::HoldKind::Readback)
         .unwrap();
-    let first = first.read_pixels().unwrap();
+    let first = first.read_pixels(yu_gfx::HoldKind::Readback).unwrap();
     assert_eq!(
         renderer.surface_sink_stats().unwrap().submits,
         1,
@@ -135,7 +141,7 @@ fn dialogue_burst_materializes_only_observed_text_versions() {
         .surfaces
         .surface_version(&t)
         .unwrap()
-        .read_pixels()
+        .read_pixels(yu_gfx::HoldKind::Readback)
         .unwrap();
     draw(220);
     filter(&gpu, "HORIZONTAL", None, None);
@@ -146,7 +152,7 @@ fn dialogue_burst_materializes_only_observed_text_versions() {
         .surfaces
         .surface_version(&t)
         .unwrap()
-        .read_pixels()
+        .read_pixels(yu_gfx::HoldKind::Readback)
         .unwrap();
     assert_eq!(white(&mid, 220, 256), 0);
     assert!(white(&mirrored, 0, 36) > 0);
@@ -160,7 +166,7 @@ fn dialogue_burst_materializes_only_observed_text_versions() {
         .surfaces
         .surface_version(&t)
         .unwrap()
-        .read_pixels()
+        .read_pixels(yu_gfx::HoldKind::Readback)
         .unwrap();
     assert_ne!(fallback.get().rgba, mirrored.get().rgba);
     assert_eq!(renderer.surface_sink_stats().unwrap().readback_failures, 0);
@@ -185,8 +191,8 @@ fn empty_text_draw_publishes_alias_without_readback() {
     let stats = renderer.surface_sink_stats().unwrap();
     assert_eq!((stats.executed, stats.readbacks), (2, 0), "{stats:?}");
     assert_eq!(
-        before.read_pixels().unwrap().get().rgba,
-        after.read_pixels().unwrap().get().rgba
+        before.read_pixels(yu_gfx::HoldKind::Readback).unwrap().get().rgba,
+        after.read_pixels(yu_gfx::HoldKind::Readback).unwrap().get().rgba
     );
     gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
     assert_eq!(
@@ -210,12 +216,12 @@ fn observed_text_prefixes_stay_independent() {
     scale(&gpu, "SIZE", 256, 64, None);
     gfx_text(&gpu, 4);
     let first = gpu.borrow().surfaces.surface_version(&t).unwrap();
-    let first_pixels = first.read_pixels().unwrap();
+    let first_pixels = first.read_pixels(yu_gfx::HoldKind::Readback).unwrap();
     for index in 0..79 {
         gfx_text(&gpu, 64 + index % 5 * 32);
     }
     let last = gpu.borrow().surfaces.surface_version(&t).unwrap();
-    let last_pixels = last.read_pixels().unwrap();
+    let last_pixels = last.read_pixels(yu_gfx::HoldKind::Readback).unwrap();
     let white = |pixels: &Pixels, start, end| {
         pixels
             .get()
@@ -241,14 +247,17 @@ fn observed_text_prefixes_stay_independent() {
         .surfaces
         .surface_version(&t)
         .unwrap()
-        .read_pixels()
+        .read_pixels(yu_gfx::HoldKind::Readback)
         .unwrap();
     assert_eq!(
         current.get().rgba,
         last_pixels.get().rgba,
         "the layer keeps the last prefix"
     );
-    assert_eq!(first.read_pixels().unwrap().get().rgba, first_pixels.get().rgba);
+    assert_eq!(
+        first.read_pixels(yu_gfx::HoldKind::Readback).unwrap().get().rgba,
+        first_pixels.get().rgba
+    );
 }
 
 #[test]
@@ -306,7 +315,7 @@ fn atlas_retirement_releases_the_sink_bind_groups() {
     gfx_text(&gpu, 4);
     gpu.borrow_mut().on_event(&VmEvent::FrameEnd { frame: 1 });
     let held = gpu.borrow().surfaces.surface_version(&t).unwrap();
-    assert_eq!(held.read_pixels().unwrap().get().width, 64);
+    assert_eq!(held.read_pixels(yu_gfx::HoldKind::Readback).unwrap().get().width, 64);
     renderer.textures_mut().set_resident_assets(assets);
     let registry = renderer.texture_registry();
     assert!(
@@ -434,7 +443,7 @@ fn gpu_sink_paints_text_into_the_layer_version() {
         gpu_state.borrow().frame().text_draws.is_empty(),
         "the gpu draw leaves nothing for the frame-time stage"
     );
-    let pixels = version.pixels();
+    let pixels = version.pixels(yu_gfx::HoldKind::LiveSurface);
     let text_pixels = pixels
         .get()
         .rgba

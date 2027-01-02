@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use crate::HoldKind;
 use crate::error;
 use crate::layer::CopyId;
 use crate::layer::LayerId;
@@ -178,7 +179,7 @@ impl GfxState {
             return true;
         }
         let id = CopyId(self.surfaces.next_copy());
-        self.publish_surface(command, id, Rc::new(next.clone()));
+        self.publish_surface(command, id, Rc::new(next.shared(HoldKind::Snapshot)));
         self.surfaces.frozen_pixels.insert(
             id,
             FrozenVersion {
@@ -191,7 +192,7 @@ impl GfxState {
             TextureRef::Asset(key) => {
                 let key = key.clone();
                 if !self.assets.resident_assets.has_alpha_channel(&key) {
-                    self.resident_asset(&key);
+                    self.resident_asset(&key, HoldKind::Cache);
                 }
                 self.assets.resident_assets.has_alpha_channel(&key)
             }
@@ -263,7 +264,10 @@ impl GfxState {
                 self.layer_surface_with(target, Some(edit))
             }
             (_, _, SurfaceEdit::Mask(..)) => self.layer_surface_with(target, Some(edit)),
-            (Some(id), _, _) => self.surfaces.frozen_surface(id).cloned(),
+            (Some(id), _, _) => self
+                .surfaces
+                .frozen_surface(id)
+                .map(|surface| surface.shared(HoldKind::Snapshot)),
             (_, true, SurfaceEdit::Repaint(_, None)) => {
                 let layer = self.tree.layer(target).expect("checked above");
                 crate::FrozenFill::new(

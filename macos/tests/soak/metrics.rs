@@ -6,6 +6,7 @@ use std::time::Duration;
 use euphoria_macos::process;
 use objc2_metal::MTLDevice;
 use yu_engine::engine::Engine;
+use yu_gfx::HoldKind;
 
 use crate::stats;
 
@@ -208,6 +209,16 @@ pub(crate) struct Sample {
 
     pub(crate) gpu_pixel_holders: String,
 
+    pub(crate) pixel_kind_cache_bytes: usize,
+
+    pub(crate) pixel_kind_snapshot_bytes: usize,
+
+    pub(crate) pixel_kind_live_bytes: usize,
+
+    pub(crate) pixel_kind_transient_bytes: usize,
+
+    pub(crate) pixel_kind_readback_bytes: usize,
+
     pub(crate) gpu_cached_bytes: usize,
     pub(crate) gfx_gpu_snapshot_bytes: usize,
     pub(crate) gfx_gpu_snapshot_versions: usize,
@@ -296,6 +307,11 @@ impl Sample {
         let registry = yu_gfx::pixel_registry();
         self.pixel_textures = registry.textures;
         self.pixel_bytes = registry.bytes;
+        self.pixel_kind_cache_bytes = registry.kind_bytes(HoldKind::Cache);
+        self.pixel_kind_snapshot_bytes = registry.kind_bytes(HoldKind::Snapshot);
+        self.pixel_kind_live_bytes = registry.kind_bytes(HoldKind::LiveSurface);
+        self.pixel_kind_transient_bytes = registry.kind_bytes(HoldKind::Transient);
+        self.pixel_kind_readback_bytes = registry.kind_bytes(HoldKind::Readback);
         self.pixel_holders = registry
             .holders
             .iter()
@@ -471,6 +487,14 @@ impl Sample {
             ("gpu_pixel_textures", self.gpu_pixel_textures.to_string()),
             ("gpu_pixel_bytes", self.gpu_pixel_bytes.to_string()),
             ("gpu_pixel_holders", self.gpu_pixel_holders.clone()),
+            ("pixel_kind_cache_bytes", self.pixel_kind_cache_bytes.to_string()),
+            ("pixel_kind_snapshot_bytes", self.pixel_kind_snapshot_bytes.to_string()),
+            ("pixel_kind_live_bytes", self.pixel_kind_live_bytes.to_string()),
+            (
+                "pixel_kind_transient_bytes",
+                self.pixel_kind_transient_bytes.to_string(),
+            ),
+            ("pixel_kind_readback_bytes", self.pixel_kind_readback_bytes.to_string()),
             ("gpu_cached_bytes", self.gpu_cached_bytes.to_string()),
             ("gfx_gpu_snapshot_bytes", self.gfx_gpu_snapshot_bytes.to_string()),
             ("gfx_gpu_snapshot_versions", self.gfx_gpu_snapshot_versions.to_string()),

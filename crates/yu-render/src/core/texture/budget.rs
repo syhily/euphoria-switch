@@ -118,7 +118,7 @@ impl TextureStore {
                 entry.bytes > 0
                     && !(skip_fresh && self.fresh.contains(&key[..]))
                     && !live.contains(&key[..])
-                    && entry.cached.result.as_ref().is_ok_and(|texture| texture.is_exclusive())
+                    && entry.cached.result.as_ref().is_ok_and(|texture| texture.is_evictable())
             })
             .map(|(key, entry)| (entry.used, key.clone()))
             .collect();

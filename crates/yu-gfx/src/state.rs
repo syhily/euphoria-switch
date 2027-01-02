@@ -62,7 +62,7 @@ type PixelPaint<'a> = dyn Fn(&mut [u8], u32, u32) + 'a;
 pub type TextPaint = Box<PixelPaint<'static>>;
 pub(crate) type TextRasterizer = Box<dyn FnMut(TextPaintRequest<'_>) -> Option<TextPaint>>;
 type GlyphLoader = Box<dyn Fn(&[u8]) -> Option<crate::Pixels>>;
-pub(crate) type AssetLoader = std::rc::Rc<dyn Fn(&[u8]) -> Option<crate::Pixels>>;
+pub(crate) type AssetLoader = std::rc::Rc<dyn Fn(&[u8], crate::HoldKind) -> Option<crate::Pixels>>;
 
 pub(crate) const PIXEL_EVICTIONS_PER_TICK: usize = 8;
 pub(crate) type MovieLoader = Box<dyn Fn(&[u8], u32) -> Option<crate::Pixels>>;

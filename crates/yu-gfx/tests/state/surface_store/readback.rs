@@ -39,16 +39,19 @@ fn lazy_readback_errors_are_not_memoized() {
             }))
         }),
     );
-    assert!(surface.read_pixels().is_err());
+    assert!(surface.read_pixels(yu_gfx::HoldKind::Readback).is_err());
     assert_eq!(
         surface.to_texture().rgba,
         [0, 0, 0, 0],
         "the infallible read falls back once"
     );
-    assert!(surface.read_pixels().is_err(), "nothing cached the fallback");
+    assert!(
+        surface.read_pixels(yu_gfx::HoldKind::Readback).is_err(),
+        "nothing cached the fallback"
+    );
     failing.set(false);
     assert_eq!(
-        surface.read_pixels().unwrap().get().rgba,
+        surface.read_pixels(yu_gfx::HoldKind::Readback).unwrap().get().rgba,
         [7, 8, 9, 255],
         "the next read retries"
     );
@@ -136,7 +139,11 @@ fn failed_readback_keeps_the_old_version_and_reports() {
         .surface_version(&layer_id("A"))
         .expect("the retry publishes a version");
     assert_eq!(merged.kind, SurfaceCommandKind::Merge);
-    assert_eq!(merged.pixels().get().rgba, expected, "the retry read the gpu pixels");
+    assert_eq!(
+        merged.pixels(yu_gfx::HoldKind::LiveSurface).get().rgba,
+        expected,
+        "the retry read the gpu pixels"
+    );
     assert_eq!(
         readbacks.get(),
         2,

@@ -10,6 +10,8 @@ pub use pixels::GpuPixelHolder;
 pub use pixels::GpuPixelRegistry;
 pub use pixels::GpuPixels;
 pub use pixels::WeakGpuPixels;
+#[cfg(debug_assertions)]
+pub use pixels::assert_transient_released;
 pub use pixels::gpu_pixel_bytes_in;
 pub use pixels::gpu_pixel_held_in;
 pub use pixels::gpu_pixel_holders_by_id;
@@ -63,6 +65,20 @@ pub struct Content {
     pub display: Option<(f64, f64)>,
 
     pub hash: u64,
+}
+
+impl Content {
+    pub fn shared(&self, kind: yu_gfx::HoldKind) -> Self {
+        Self {
+            tex: self.tex.share_as(kind),
+            uv: self.uv,
+            width: self.width,
+            height: self.height,
+            bilinear: self.bilinear,
+            display: self.display,
+            hash: self.hash,
+        }
+    }
 }
 
 impl Clone for Content {

@@ -130,7 +130,7 @@ fn a_skipped_render_settles_the_sink_encoder() {
             .filter(|(i, px)| (start..=end).contains(&(i % 256)) && px[..3] == [255, 255, 255])
             .count()
     };
-    let held_pixels = held.read_pixels().unwrap();
+    let held_pixels = held.read_pixels(yu_gfx::HoldKind::Readback).unwrap();
     assert!(
         white(held_pixels.get(), 0, 255) > 40,
         "the settled frame kept its glyph vertices"
@@ -284,12 +284,17 @@ fn a_released_sink_reports_readbacks_instead_of_caching_transparent_pixels() {
     let path = normalize(b"T", None, false).path;
     let surface = gpu_state.borrow().layer_surface(&path).expect("gpu version");
     drop((gpu_state, keep, renderer));
-    let diag = surface.read_pixels().expect_err("the sink died with the renderer");
+    let diag = surface
+        .read_pixels(yu_gfx::HoldKind::Readback)
+        .expect_err("the sink died with the renderer");
     assert_eq!(diag.code, "gpu.surface_sink.released");
     assert_eq!(
         surface.to_texture().rgba,
         vec![0; 4 * 4 * 4],
         "the infallible read falls back once"
     );
-    assert!(surface.read_pixels().is_err(), "nothing cached the fallback");
+    assert!(
+        surface.read_pixels(yu_gfx::HoldKind::Readback).is_err(),
+        "nothing cached the fallback"
+    );
 }

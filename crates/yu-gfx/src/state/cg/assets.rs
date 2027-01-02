@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use crate::HoldKind;
 use crate::error;
 use crate::layer::CopyId;
 use crate::layer::LayerId;
@@ -108,11 +109,14 @@ impl GfxState {
         let surface = crate::FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
             Rc::default(),
             None,
-            Pixels::new(crate::surface::Texture {
-                width: size.width,
-                height: size.height,
-                rgba,
-            }),
+            Pixels::new_as(
+                crate::surface::Texture {
+                    width: size.width,
+                    height: size.height,
+                    rgba,
+                },
+                HoldKind::LiveSurface,
+            ),
         ));
         let copy_id = crate::layer::CopyId(self.surfaces.next_copy());
         let command = self.surface_command(id, crate::surface::command::SurfaceOp::Load, None);
@@ -159,15 +163,15 @@ impl GfxState {
         true
     }
 
-    pub(crate) fn resident_asset(&self, key: &[u8]) -> Option<crate::FrozenAsset> {
-        if let Some(asset) = self.assets.resident_assets.freeze(key) {
+    pub(crate) fn resident_asset(&self, key: &[u8], kind: HoldKind) -> Option<crate::FrozenAsset> {
+        if let Some(asset) = self.assets.resident_assets.freeze(key, kind) {
             return Some(asset);
         }
         if self.assets.resident_assets.is_missing(key) {
             return None;
         }
         let loader = self.assets.asset_loader.as_ref()?;
-        let pixels = match loader(key) {
+        let pixels = match loader(key, kind) {
             Some(pixels) => pixels,
             None => {
                 self.assets.resident_assets.mark_missing(key);
@@ -175,7 +179,7 @@ impl GfxState {
             }
         };
         self.assets.resident_assets.publish(std::rc::Rc::from(key), &pixels);
-        self.assets.resident_assets.freeze(key)
+        self.assets.resident_assets.freeze(key, kind)
     }
 }
 

@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 use yu_diag::Diag;
+use yu_gfx::HoldKind;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::LIMIT;
@@ -139,9 +140,9 @@ impl TextureCache {
     }
 
     #[track_caller]
-    pub(crate) fn shared(&self, id: u64) -> Option<GpuPixels> {
+    pub(crate) fn shared(&self, id: u64, kind: HoldKind) -> Option<GpuPixels> {
         let tex = self.textures.get(&id)?;
-        Some(tex.share())
+        Some(tex.share_as(kind))
     }
 
     pub(super) fn can_overwrite(&self, id: u64, width: u32, height: u32) -> bool {
@@ -264,13 +265,16 @@ impl TextureCache {
         let id = allocate_texture_id();
         self.textures.insert(
             id,
-            crate::wgpu::surfaces::GpuPixels::new(GpuTexture {
-                id,
-                width,
-                height,
-                texture,
-                view,
-            }),
+            crate::wgpu::surfaces::GpuPixels::new_as(
+                GpuTexture {
+                    id,
+                    width,
+                    height,
+                    texture,
+                    view,
+                },
+                HoldKind::Cache,
+            ),
         );
         self.total_upload_bytes += rgba.len() as u64;
         self.total_uploads += 1;
@@ -310,13 +314,16 @@ impl TextureCache {
         let id = allocate_texture_id();
         self.textures.insert(
             id,
-            crate::wgpu::surfaces::GpuPixels::new(GpuTexture {
-                id,
-                width,
-                height,
-                texture,
-                view,
-            }),
+            crate::wgpu::surfaces::GpuPixels::new_as(
+                GpuTexture {
+                    id,
+                    width,
+                    height,
+                    texture,
+                    view,
+                },
+                HoldKind::Cache,
+            ),
         );
         Ok(id)
     }

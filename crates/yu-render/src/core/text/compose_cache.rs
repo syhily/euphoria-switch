@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use yu_gfx::HoldKind;
 use yu_gfx::LayerId;
 use yu_gfx::Pixels;
 use yu_gfx::TextDraw;
@@ -49,7 +50,7 @@ impl TextComposer {
             let (texture, stats) = self.compose_layer_refs_assets(base.get(), draws, layout, images);
             let composed = texture.map(|texture| ComposedLayer {
                 hash: content_hash_rgba(texture.width, texture.height, &texture.rgba),
-                texture: Pixels::new(texture),
+                texture: Pixels::new_as(texture, HoldKind::Cache),
                 dirty: None,
                 prev_hash: None,
             });
@@ -104,7 +105,7 @@ impl TextComposer {
             self.cache_clock += 1;
             hit.last_use = self.cache_clock;
             let composed = ComposedLayer {
-                texture: hit.texture.share(),
+                texture: hit.texture.share_as(HoldKind::Cache),
                 hash: hit.hash,
                 dirty: None,
                 prev_hash: None,
@@ -149,7 +150,7 @@ impl TextComposer {
                 let mut baked = old_baked;
                 baked.extend(draws[baked_len..].iter().map(|d| d.dedup_key()));
                 let bytes = texture.rgba.len() as u64;
-                let texture = Pixels::new(texture);
+                let texture = Pixels::new_as(texture, HoldKind::Cache);
                 if image_missing {
                     self.cache_bytes = self.cache_bytes.saturating_sub(hit.bytes);
                     return Ok((
@@ -169,7 +170,7 @@ impl TextComposer {
                     ComposeCacheEntry {
                         revision,
                         base_key,
-                        texture: texture.share(),
+                        texture: texture.share_as(HoldKind::Cache),
                         kind: CachedKind::Draws { baked },
                         hash,
                         last_use: self.cache_clock,
@@ -196,7 +197,7 @@ impl TextComposer {
         };
         let hash = content_hash_rgba(texture.width, texture.height, &texture.rgba);
         let bytes = texture.rgba.len() as u64;
-        let texture = Pixels::new(texture);
+        let texture = Pixels::new_as(texture, HoldKind::Cache);
         if image_missing {
             return Ok((
                 Some(ComposedLayer {
@@ -215,7 +216,7 @@ impl TextComposer {
             ComposeCacheEntry {
                 revision,
                 base_key,
-                texture: texture.share(),
+                texture: texture.share_as(HoldKind::Cache),
                 kind: CachedKind::Draws {
                     baked: draws.iter().map(|d| d.dedup_key()).collect(),
                 },

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
+use yu_gfx::HoldKind;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::Pixels;
@@ -99,6 +100,7 @@ pub(super) fn asset_identity_base(
     };
     let tex = resolve_ref(
         ctx,
+        yu_gfx::HoldKind::LiveSurface,
         textures,
         gpu,
         targets,
@@ -114,18 +116,15 @@ pub(super) fn asset_identity_base(
     if raw.tex.id != tex.id {
         return None;
     }
-    let asset = textures.resolve_shared(key).ok()?;
+    let asset = textures.resolve_shared(key, HoldKind::LiveSurface).ok()?;
     if raw.is_identity() {
         return Some(asset);
     }
     let region = content_region(raw);
-    Some(Pixels::new(crate::core::scale_region(
-        asset.get(),
-        raw.width,
-        raw.height,
-        Some(region),
-        raw.bilinear,
-    )))
+    Some(Pixels::new_as(
+        crate::core::scale_region(asset.get(), raw.width, raw.height, Some(region), raw.bilinear),
+        HoldKind::LiveSurface,
+    ))
 }
 
 pub(crate) fn content_cpu(

@@ -236,8 +236,22 @@ visible layers in the same tick right before the capture and rely on those chang
   `surface_sink/readback.rs`, and the per-subsystem `holds_texture`/`live_texture_ids`/`visit_textures`
   walks are gone. The macOS soak reports `gpu_pixel_textures`/`gpu_pixel_bytes` and the ten largest GPU
   holder sites.
+- Every share states why it holds the texture: `share_as(HoldKind)` with `Cache` (asset, prefetch,
+  text and movie caches, the catch-up entries), `Snapshot` (frozen versions, `frozen_pixels`,
+  `FrozenSurface::shared`), `LiveSurface` (the current layer content and its memos, pool allocations,
+  uploaded text targets), `Transient` (plan keepalive, bases, crops, command inputs) or `Readback`
+  (readback closures, region results, CGINFO reads); `share()`/`new()` default to `Transient`. The
+  holder entry is `(Site, HoldKind)`, so one `#[track_caller]` bridge may legitimately serve several
+  kinds; `pixel_registry()`/`gpu_pixel_registry()` report textures and bytes per kind, the macOS
+  soak writes `pixel_kind_*_bytes` and judges live malloc beyond the cache and snapshot kinds only,
+  and the debug build asserts at every `FrameEnd` (and after every renderer submit) that no
+  `Transient` handle survived the frame. Eviction follows the kinds: a `TextureStore` entry is
+  evictable and a frozen version reloadable unless a `LiveSurface` holder pins the pixels, so two
+  caches sharing one texture no longer pin each other. A memo stored inside a `#[track_caller]`
+  function must take its share through a plain helper, or the holder is attributed to the caller.
 - The CPU side has the same ledger and bound as the GPU one: `SurfaceStats::cpu_pixels_bytes`/
-  `cpu_pixel_storages` are the registry's bytes and count of textures held from `yu-gfx` (a command-time
+  `cpu_pixel_storages` are the registry's bytes and count of textures held from `yu-gfx` as
+  `Snapshot` or `LiveSurface` (a command-time
   `COPY` freezes the decoded asset itself, 5 MiB per 1280×1024 CG), and `GfxState::set_cpu_pixel_budget`
   (128 MiB on hosts, 32 MiB on Horizon) turns the coldest holders that were not read during the tick into a
   lazy reload through the asset loader, at most eight per tick. The engine's auxiliary `TextureStore` (the

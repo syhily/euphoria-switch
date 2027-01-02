@@ -135,6 +135,6 @@ pub(crate) fn attach_store(gfx: &mut GfxState, store: TextureStore) -> Rc<RefCel
     let store = Rc::new(RefCell::new(store));
     let loader = Rc::clone(&store);
     gfx.assets
-        .set_asset_loader(move |key| loader.borrow_mut().load_shared(key));
+        .set_asset_loader(move |key, kind| loader.borrow_mut().load_shared(key, kind));
     store
 }

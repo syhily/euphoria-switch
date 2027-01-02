@@ -267,7 +267,7 @@ fn painting_a_fill_layer_runs_on_the_gpu() {
         paint_fill(state);
     }
     let held = gpu_state.borrow().surfaces.surface_version(&fill).unwrap();
-    let gpu_pixels = held.read_pixels().unwrap();
+    let gpu_pixels = held.read_pixels(yu_gfx::HoldKind::Readback).unwrap();
     let cpu_pixels = cpu_state.borrow().layer_surface(&fill).unwrap().to_texture();
     assert_eq!(
         (gpu_pixels.get().width, gpu_pixels.get().height),

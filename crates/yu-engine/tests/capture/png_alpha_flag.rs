@@ -88,8 +88,8 @@ fn run_with(w: u32, h: u32, act: impl FnOnce(&mut GfxState, &ParamTable)) -> Vec
     let shared = gfx.assets.resident_assets();
     let loader_store = std::rc::Rc::new(std::cell::RefCell::new(store_for(&png)));
     let loader = std::rc::Rc::clone(&loader_store);
-    gfx.assets.set_asset_loader(move |key| {
-        let pixels = loader.borrow_mut().load_shared(key)?;
+    gfx.assets.set_asset_loader(move |key, kind| {
+        let pixels = loader.borrow_mut().load_shared(key, kind)?;
         shared.set_alpha_channel(Rc::from(key), loader.borrow().has_alpha_channel(key));
         Some(pixels)
     });
@@ -127,8 +127,8 @@ fn first_render_without_preload_uses_png_alpha_channel_immediately() {
     gfx.assets.set_resident_assets(store.borrow().resident_assets());
     let loader_store = Rc::clone(&store);
     let shared = gfx.assets.resident_assets();
-    gfx.assets.set_asset_loader(move |key| {
-        let pixels = loader_store.borrow_mut().load_shared(key)?;
+    gfx.assets.set_asset_loader(move |key, kind| {
+        let pixels = loader_store.borrow_mut().load_shared(key, kind)?;
         shared.set_alpha_channel(Rc::from(key), loader_store.borrow().has_alpha_channel(key));
         Some(pixels)
     });

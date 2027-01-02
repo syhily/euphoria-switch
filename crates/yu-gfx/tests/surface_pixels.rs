@@ -1,3 +1,4 @@
+use yu_gfx::HoldKind;
 use yu_gfx::Pixels;
 use yu_gfx::WeakPixels;
 use yu_gfx::pixel_bytes_in;
@@ -153,4 +154,25 @@ fn a_strong_handle_outside_the_registry_fails_the_debug_check() {
     assert_eq!(yu_gfx::pixel_registry().textures, 1);
     drop(owner);
     assert_eq!(yu_gfx::pixel_registry().textures, 0);
+}
+
+#[test]
+fn kinds_account_every_texture_once_per_kind_and_only_live_surfaces_pin() {
+    let owner = Pixels::new_as(rgba(3), HoldKind::Cache);
+    let snapshot = owner.share_as(HoldKind::Snapshot);
+    let registry = pixel_registry();
+    assert_eq!(registry.textures, 1);
+    assert_eq!(registry.kind_bytes(HoldKind::Cache), 16);
+    assert_eq!(registry.kind_bytes(HoldKind::Snapshot), 16);
+    assert_eq!(registry.held_as(HoldKind::Transient).len(), 0);
+    assert!(owner.is_evictable(), "a snapshot holder never pins a cache entry");
+    let live = owner.share_as(HoldKind::LiveSurface);
+    assert!(!owner.is_evictable(), "a live surface holder pins the pixels");
+    assert_eq!(pixel_registry().textures, 1, "three handles, one texture");
+    drop((owner, snapshot, live));
+    assert_eq!(pixel_registry().textures, 0);
+    assert_eq!(
+        pixel_registry().by_kind.iter().map(|count| count.bytes).sum::<usize>(),
+        0
+    );
 }

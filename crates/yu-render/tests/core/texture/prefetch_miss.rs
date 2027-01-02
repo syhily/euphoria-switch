@@ -220,7 +220,9 @@ fn cache_budget_evicts_only_unreferenced() {
         },
     );
 
-    let held = store.resolve_shared(b"a/img").expect("a");
+    let held = store
+        .resolve_shared(b"a/img", yu_gfx::HoldKind::LiveSurface)
+        .expect("a");
     store.begin_frame();
     store.resolve(b"b/img").expect("b");
     store.begin_frame();

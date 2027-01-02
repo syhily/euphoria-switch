@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use crate::HoldKind;
 use crate::layer::BlendMode;
 use crate::layer::Layer;
 use crate::layer::LayerId;
@@ -262,7 +263,11 @@ impl GfxState {
             }
         }
         let mut frame = self.frame();
-        let mut frozen = frame.frozen_pixels.clone();
+        let mut frozen: std::collections::BTreeMap<crate::CopyId, crate::FrozenSurface> = frame
+            .frozen_pixels
+            .iter()
+            .map(|(id, surface)| (*id, surface.shared(HoldKind::Snapshot)))
+            .collect();
         let mut passes = std::mem::take(&mut frame.passes);
         for pass in &mut passes {
             for op in &mut pass.ops {
@@ -398,7 +403,7 @@ impl GfxState {
         let TextureRef::Asset(key) = &layer.texture else {
             return Err(FreezeRefusal::OverlayNotReady);
         };
-        let surface = match self.resident_asset(&key[..]) {
+        let surface = match self.resident_asset(&key[..], HoldKind::Snapshot) {
             Some(asset) => crate::FrozenSurface::Asset(asset),
             None if self.assets.resident_assets.is_missing(&key[..]) => {
                 crate::FrozenFill::new(SizeU32 { width: 1, height: 1 }, [128, 128, 128, 0])

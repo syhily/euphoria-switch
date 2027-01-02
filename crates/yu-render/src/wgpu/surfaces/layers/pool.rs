@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use yu_diag::Diag;
+use yu_gfx::HoldKind;
 use yu_gfx::LayerId;
 
 use crate::core::report::code_diag;
@@ -37,8 +38,8 @@ impl LayerSurfaces {
         {
             self.pooled_bytes = self.pooled_bytes.saturating_sub(tex.bytes());
             self.stats.reused += 1;
-            let tex = GpuPixels::new(tex);
-            self.checked_out.push(tex.share());
+            let tex = GpuPixels::new_as(tex, HoldKind::LiveSurface);
+            self.checked_out.push(tex.share_as(HoldKind::LiveSurface));
             self.note_live();
             return Ok(tex);
         }
@@ -82,14 +83,17 @@ impl LayerSurfaces {
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         self.stats.created += 1;
         let id = crate::wgpu::textures::allocate_texture_id();
-        let tex = GpuPixels::new(TexRef {
-            id,
-            width,
-            height,
-            texture,
-            view,
-        });
-        self.checked_out.push(tex.share());
+        let tex = GpuPixels::new_as(
+            TexRef {
+                id,
+                width,
+                height,
+                texture,
+                view,
+            },
+            HoldKind::LiveSurface,
+        );
+        self.checked_out.push(tex.share_as(HoldKind::LiveSurface));
         self.note_live();
         Ok(tex)
     }

@@ -6,6 +6,7 @@ use std::rc::Rc;
 use yu_diag::Diag;
 
 use crate::FrozenFill;
+use crate::HoldKind;
 use crate::SizeU32;
 use crate::surface::FrozenAsset;
 use crate::surface::Paint;
@@ -32,6 +33,15 @@ impl Clone for FrozenSurface {
         match self {
             Self::Fill(fill) => Self::Fill(fill.clone()),
             Self::Asset(asset) => Self::Asset(asset.clone()),
+        }
+    }
+}
+
+impl FrozenSurface {
+    pub fn shared(&self, kind: HoldKind) -> Self {
+        match self {
+            Self::Fill(fill) => Self::Fill(fill.clone()),
+            Self::Asset(asset) => Self::Asset(asset.shared(kind)),
         }
     }
 }
@@ -91,13 +101,13 @@ impl FrozenSurface {
     }
 
     #[track_caller]
-    pub fn read_pixels(&self) -> Result<Pixels, Diag> {
+    pub fn read_pixels(&self, kind: HoldKind) -> Result<Pixels, Diag> {
         match self {
-            Self::Asset(asset) if asset.is_full() => asset.read_pixels(),
+            Self::Asset(asset) if asset.is_full() => asset.read_pixels(kind),
             Self::Asset(asset) => asset
-                .read_pixels()
-                .map(|pixels| Pixels::new(Self::expand(asset, pixels.get()))),
-            Self::Fill(fill) => Ok(Pixels::new(Self::fill_texture(fill))),
+                .read_pixels(kind)
+                .map(|pixels| Pixels::new_as(Self::expand(asset, pixels.get()), kind)),
+            Self::Fill(fill) => Ok(Pixels::new_as(Self::fill_texture(fill), kind)),
         }
     }
 
@@ -189,7 +199,7 @@ impl FrozenSurface {
                 },
                 read_at: std::cell::Cell::new(0),
                 canvas,
-                storage: PixelStorage::Ready(Pixels::new(other.to_texture())),
+                storage: PixelStorage::Ready(Pixels::new_as(other.to_texture(), HoldKind::Snapshot)),
                 decoded: false,
                 origin: (0, 0),
                 covered: canvas,
@@ -223,7 +233,7 @@ impl FrozenSurface {
         match self {
             Self::Asset(asset) if x < asset.covered.width && y < asset.covered.height => {
                 let pixels = asset
-                    .read_pixels()
+                    .read_pixels(HoldKind::Readback)
                     .inspect_err(|diag| crate::surface::composite::note_readback_failure(diag.clone()))
                     .ok()?;
                 pixels.get().pixel(asset.origin.0 + x, asset.origin.1 + y)
@@ -307,7 +317,7 @@ impl FrozenSurface {
                 PixelStorage::Composite(Deferred::lazy(
                     asset.canvas,
                     Rc::new(move || {
-                        loader(&key).ok_or_else(|| {
+                        loader(&key, HoldKind::Snapshot).ok_or_else(|| {
                             Diag::recoverable("surface.pixels.released", yu_diag::Boundary::Platform)
                                 .with_detail("the decoded pixels were evicted and the asset is gone")
                         })

@@ -1,3 +1,5 @@
+use yu_gfx::HoldKind;
+
 use crate::wgpu::TextureStore;
 use crate::wgpu::WgpuRenderer;
 
@@ -88,9 +90,12 @@ impl WgpuRenderer {
             return;
         }
         if self.textures.try_promote_for_upload(&key) {
-            let within_budget = self.textures.resolve_shared(&key).map_or(true, |texture| {
-                Self::warm_bytes_allowed(self.tuning.warm_upload_max_bytes, texture.bytes())
-            });
+            let within_budget = self
+                .textures
+                .resolve_shared(&key, HoldKind::Transient)
+                .map_or(true, |texture| {
+                    Self::warm_bytes_allowed(self.tuning.warm_upload_max_bytes, texture.bytes())
+                });
             if !within_budget {
                 log::debug!(target:"yu-render", "warm upload skipped: byte budget exceeded");
                 return;

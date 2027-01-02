@@ -1,6 +1,7 @@
 mod lookup;
 use yu_diag::Boundary;
 use yu_diag::Diag;
+use yu_gfx::HoldKind;
 
 use crate::core::texture::AssetIssue;
 use crate::core::texture::Cached;
@@ -28,8 +29,8 @@ impl TextureStore {
         self.has_alpha_channel(key)
     }
     #[track_caller]
-    pub fn load_shared(&mut self, key: &[u8]) -> Option<yu_gfx::Pixels> {
-        self.resolve_shared(key).ok()
+    pub fn load_shared(&mut self, key: &[u8], kind: HoldKind) -> Option<yu_gfx::Pixels> {
+        self.resolve_shared(key, kind).ok()
     }
     pub fn insert_rgba_with_alpha_channel(
         &mut self,
@@ -46,7 +47,7 @@ impl TextureStore {
         debug_assert_eq!(rgba.len(), width as usize * height as usize * 4);
         let spare = self.take_rgba_vec(key);
         self.set_alpha_channel(key, false);
-        let texture = yu_gfx::Pixels::new(Texture { width, height, rgba });
+        let texture = yu_gfx::Pixels::new_as(Texture { width, height, rgba }, HoldKind::Cache);
         let key: std::rc::Rc<[u8]> = std::rc::Rc::from(key);
         let cached = Cached { result: Ok(texture) };
         self.insert_cached(key, cached);
@@ -58,7 +59,10 @@ impl TextureStore {
             Ok(rc) => rc,
             Err(_) => return None,
         };
-        let old = std::mem::replace(slot, yu_gfx::Pixels::new(Texture::solid_black_1x1()));
+        let old = std::mem::replace(
+            slot,
+            yu_gfx::Pixels::new_as(Texture::solid_black_1x1(), HoldKind::Cache),
+        );
         match old.take_exclusive() {
             Ok(texture) => Some(texture.rgba),
             Err(old) => {
@@ -110,7 +114,7 @@ impl TextureStore {
                 self.decoded += 1;
                 self.set_alpha_channel(key, source_has_alpha_channel(&bytes));
                 Cached {
-                    result: Ok(yu_gfx::Pixels::new(texture)),
+                    result: Ok(yu_gfx::Pixels::new_as(texture, HoldKind::Cache)),
                 }
             }
             Err(err) => Cached {

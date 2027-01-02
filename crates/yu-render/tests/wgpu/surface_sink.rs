@@ -109,16 +109,22 @@ fn pattern() -> Vec<u8> {
 fn scene() -> (Rc<std::cell::RefCell<GfxState>>, ResidentAssets, Vec<Pixels>) {
     let mut state = GfxState::new(table(), GfxConfig::new(Viewport::new(4, 4)));
     let assets = ResidentAssets::default();
-    let texture = Pixels::new(Texture {
-        width: 4,
-        height: 4,
-        rgba: pattern(),
-    });
-    let upper = Pixels::new(Texture {
-        width: 4,
-        height: 4,
-        rgba: (0..16).flat_map(|i| [255 - i * 7, i * 11, 255 - i * 13, 255]).collect(),
-    });
+    let texture = Pixels::new_as(
+        Texture {
+            width: 4,
+            height: 4,
+            rgba: pattern(),
+        },
+        yu_gfx::HoldKind::LiveSurface,
+    );
+    let upper = Pixels::new_as(
+        Texture {
+            width: 4,
+            height: 4,
+            rgba: (0..16).flat_map(|i| [255 - i * 7, i * 11, 255 - i * 13, 255]).collect(),
+        },
+        yu_gfx::HoldKind::LiveSurface,
+    );
     assets.publish(Rc::from(&b"t.png"[..]), &texture);
     assets.publish(Rc::from(&b"u.png"[..]), &upper);
     state.assets.set_resident_assets(assets.clone());
@@ -531,11 +537,14 @@ fn wide_scene(layers: usize) -> (Rc<std::cell::RefCell<GfxState>>, Vec<Pixels>) 
     for index in 0..layers {
         let mut rgba = vec![0u8; 1280 * 720 * 4];
         rgba[..4].copy_from_slice(&[index as u8, 1, 2, 255]);
-        let texture = Pixels::new(Texture {
-            width: 1280,
-            height: 720,
-            rgba,
-        });
+        let texture = Pixels::new_as(
+            Texture {
+                width: 1280,
+                height: 720,
+                rgba,
+            },
+            yu_gfx::HoldKind::LiveSurface,
+        );
         assets.publish(Rc::from(format!("a{index}.png").as_bytes()), &texture);
         keepalive.push(texture);
     }

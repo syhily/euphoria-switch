@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use crate::HoldKind;
 use crate::surface::FrozenAsset;
 use crate::surface::Paint;
 use crate::surface::PixelTransform;
@@ -25,11 +26,14 @@ impl FrozenSurface {
         Some(Self::Asset(FrozenAsset::from_full_pixels(
             Rc::default(),
             self.source_file().cloned(),
-            crate::surface::Pixels::new(Texture {
-                width: new_w,
-                height: new_h,
-                rgba,
-            }),
+            crate::surface::Pixels::new_as(
+                Texture {
+                    width: new_w,
+                    height: new_h,
+                    rgba,
+                },
+                HoldKind::LiveSurface,
+            ),
         )))
     }
 

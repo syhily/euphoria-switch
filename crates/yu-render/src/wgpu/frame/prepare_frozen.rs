@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
+use yu_gfx::HoldKind;
 
 use crate::wgpu::GpuResources;
 use crate::wgpu::device::GpuContext;
@@ -165,10 +166,10 @@ impl FrozenPreparer<'_, '_> {
 
     fn source_tex(&mut self, asset: &yu_gfx::FrozenAsset) -> Result<GpuPixels, Diag> {
         Ok(match self.sources.entry(asset.storage_identity()) {
-            std::collections::hash_map::Entry::Occupied(entry) => entry.get().share(),
-            std::collections::hash_map::Entry::Vacant(entry) => {
-                entry.insert(self.gpu.frozen_asset(self.ctx, asset)?).share()
-            }
+            std::collections::hash_map::Entry::Occupied(entry) => entry.get().share_as(HoldKind::Cache),
+            std::collections::hash_map::Entry::Vacant(entry) => entry
+                .insert(self.gpu.frozen_asset(self.ctx, asset)?)
+                .share_as(HoldKind::Cache),
         })
     }
 
@@ -181,10 +182,10 @@ impl FrozenPreparer<'_, '_> {
     ) -> Result<GpuPixels, Diag> {
         let key = (source.id, origin.0, origin.1, size.0, size.1);
         if let Some(tex) = self.crops.get(&key) {
-            return Ok(tex.share());
+            return Ok(tex.share_as(HoldKind::Cache));
         }
         let tex = crop_texture(self.ctx, self.surfaces, self.writes, source, out_wh, origin, size)?;
-        self.crops.insert(key, tex.share());
+        self.crops.insert(key, tex.share_as(HoldKind::Cache));
         Ok(tex)
     }
 
@@ -192,8 +193,10 @@ impl FrozenPreparer<'_, '_> {
         let (width, height) = (fill.canvas.width, fill.canvas.height);
         if fill.covered == fill.canvas && (width, height) == (1, 1) {
             let tex = self.gpu.ensure_solid_color(self.ctx, fill.rgba)?;
-            self.targets
-                .set_snapshot(id, self.gpu.shared(tex).expect("solid color texture"));
+            self.targets.set_snapshot(
+                id,
+                self.gpu.shared(tex, HoldKind::Snapshot).expect("solid color texture"),
+            );
             return Ok(None);
         }
         let out = self
@@ -270,7 +273,7 @@ impl FrozenPreparer<'_, '_> {
     ) -> Result<Option<(GpuPixels, bool)>, Diag> {
         if let Some(rgba) = layer.solid {
             let id = self.gpu.ensure_solid_color(self.ctx, rgba)?;
-            let Some(tex) = self.gpu.shared(id) else {
+            let Some(tex) = self.gpu.shared(id, HoldKind::Transient) else {
                 return Ok(None);
             };
             self.writes.remember(&tex);

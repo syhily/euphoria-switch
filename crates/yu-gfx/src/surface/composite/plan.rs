@@ -109,7 +109,7 @@ fn gpu_layer(input: &Input) -> Option<GpuCompositeLayer> {
     Some(GpuCompositeLayer {
         solid,
         fill_canvas,
-        source: input.surface.clone(),
+        source: input.surface.shared(crate::HoldKind::LiveSurface),
         src_x: src.0,
         src_y: src.1,
         dst_x: input.dst.0,

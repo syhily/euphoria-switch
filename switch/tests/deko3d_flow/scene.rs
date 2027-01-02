@@ -274,7 +274,7 @@ fn switch_engine_prewarms_settings_textures_from_the_localization_overlay() {
     .unwrap();
     let prewarmed = renderer
         .textures_mut()
-        .resolve_shared(b"cgsys/config/back_system")
+        .resolve_shared(b"cgsys/config/back_system", yu_gfx::HoldKind::Transient)
         .unwrap();
     assert_eq!(
         prewarmed.get().rgba,

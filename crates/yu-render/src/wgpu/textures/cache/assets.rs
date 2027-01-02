@@ -1,4 +1,5 @@
 use yu_diag::Diag;
+use yu_gfx::HoldKind;
 
 use crate::core::TextureStore;
 use crate::wgpu::device::GpuContext;
@@ -17,7 +18,7 @@ impl TextureCache {
             if !entry.source.matches(asset) {
                 return None;
             }
-            let texture = entry.texture.upgrade()?;
+            let texture = entry.texture.upgrade_as(HoldKind::Cache)?;
             (entry.used, texture)
         };
         self.frozen_lru.remove(&(used, key));
@@ -74,7 +75,7 @@ impl TextureCache {
         if let Some(cached) = self.cached_frozen(asset) {
             return Ok(cached);
         }
-        let pixels = asset.read_pixels()?;
+        let pixels = asset.read_pixels(HoldKind::Readback)?;
         let started = std::time::Instant::now();
         let id = self.upload(
             ctx,
@@ -104,7 +105,7 @@ impl TextureCache {
     }
 
     pub(crate) fn ensure_asset(&mut self, ctx: &GpuContext, store: &mut TextureStore, key: &[u8]) -> Result<u64, Diag> {
-        let texture = store.resolve_shared(key)?;
+        let texture = store.resolve_shared(key, HoldKind::Readback)?;
         let generation = store.generation(key).unwrap_or(0);
         let (width, height) = (texture.get().width, texture.get().height);
         if let Some((id, cached)) = self.asset_ids.get(key).copied() {

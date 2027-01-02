@@ -28,6 +28,7 @@ pub use frozen::FrozenSurface;
 pub use pixels::HandleLedger;
 pub use pixels::HoldKind;
 pub use pixels::Holder;
+pub use pixels::HolderKey;
 pub use pixels::KindCount;
 pub use pixels::PixelHolder;
 pub use pixels::PixelRegistry;
@@ -37,10 +38,13 @@ pub use pixels::SiteCount;
 pub use pixels::SiteCounts;
 pub use pixels::Tracked;
 pub use pixels::WeakPixels;
+#[cfg(debug_assertions)]
+pub use pixels::assert_transient_released;
 pub use pixels::held_in;
 pub use pixels::pixel_bytes_in;
 pub use pixels::pixel_holders_of;
 pub use pixels::pixel_registry;
+pub use pixels::pixel_textures_held_as;
 pub use pixels::pixel_textures_in;
 pub use pixels::site;
 pub use pixels::site_label;
@@ -304,6 +308,15 @@ impl WeakStorageHandle {
     }
 }
 
+impl PixelStorage {
+    pub(crate) fn shared(&self, kind: pixels::HoldKind) -> Self {
+        match self {
+            Self::Ready(pixels) => Self::Ready(pixels.share_as(kind)),
+            Self::Composite(op) => Self::Composite(Rc::clone(op)),
+        }
+    }
+}
+
 impl Clone for PixelStorage {
     #[track_caller]
     fn clone(&self) -> Self {
@@ -333,9 +346,9 @@ impl PixelStorage {
         }
     }
 
-    pub(super) fn is_shared(&self) -> bool {
+    pub(super) fn is_pinned(&self) -> bool {
         match self {
-            Self::Ready(r) => !r.is_exclusive(),
+            Self::Ready(r) => !r.is_evictable(),
             Self::Composite(op) => Rc::strong_count(op) > 1,
         }
     }
@@ -393,15 +406,18 @@ impl PixelStorage {
         if matches!(self, Self::Composite(_)) {
             let Self::Composite(op) = std::mem::replace(
                 self,
-                Self::Ready(Pixels::new(Texture {
-                    width: 0,
-                    height: 0,
-                    rgba: Vec::new(),
-                })),
+                Self::Ready(Pixels::new_as(
+                    Texture {
+                        width: 0,
+                        height: 0,
+                        rgba: Vec::new(),
+                    },
+                    HoldKind::LiveSurface,
+                )),
             ) else {
                 unreachable!()
             };
-            let pixels = Pixels::new(op.pixels().get().clone());
+            let pixels = Pixels::new_as(op.pixels().get().clone(), HoldKind::LiveSurface);
             *self = Self::Ready(pixels);
         }
         let Self::Ready(pixels) = self else { unreachable!() };

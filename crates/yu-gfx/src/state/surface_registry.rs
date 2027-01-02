@@ -3,6 +3,7 @@ use std::rc::Rc;
 
 use crate::CopyId;
 use crate::FrozenSurface;
+use crate::HoldKind;
 use crate::LayerId;
 use crate::op::CopyKind;
 use crate::state::FrozenVersion;
@@ -111,7 +112,8 @@ impl SurfaceRegistry {
     }
 
     pub fn cpu_pixel_ledger(&self) -> (usize, usize) {
-        let keys: Vec<usize> = crate::pixel_textures_in("/yu-gfx/src/").collect();
+        let keys: Vec<usize> =
+            crate::pixel_textures_held_as("/yu-gfx/src/", &[HoldKind::Snapshot, HoldKind::LiveSurface]).collect();
         let bytes = REGISTRY.with(|registry| registry.borrow().bytes(&keys));
         (bytes, keys.len())
     }

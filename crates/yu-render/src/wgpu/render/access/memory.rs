@@ -229,6 +229,7 @@ impl WgpuRenderer {
         idle(self.gpu.surfaces.idle_pool());
         idle(self.gpu.gpu_textures.idle_pool());
         if let Some(shared) = &self.surface_sink {
+            idle(shared.borrow().surfaces.idle_pool());
             idle(shared.borrow().idle_pool());
         }
         census
